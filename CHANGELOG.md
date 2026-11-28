@@ -76,6 +76,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   The OTA instance's `zitadel` database is dumped by hand before E2E (managed) applies it there, and
   live takes it from alpha.22's tag; the move is one-way for the identity provider's database.
 
+- **CI's Semgrep moves to 1.187.0** (workplan 0119; the pin watch's #2219), from 1.186.0, by its
+  tag and index digest. Its notes name speed-ups and one fix, for directory reads when only listed
+  files are scanned; none is a security fix, and its list of languages and file extensions is
+  1.186.0's byte for byte. It runs in CI only, so nothing a self-hoster or live runs moves.
+
 ### Fixed
 
 - **Files at the top of a source are copied when you choose a destination folder that does not
