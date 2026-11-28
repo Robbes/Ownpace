@@ -115,13 +115,13 @@ const STEP_ID = 'semgrep';
 const UPLOAD_IF = "!cancelled() && github.event_name == 'push' && steps.semgrep.outputs.sarif != ''";
 
 /**
- * The image read on 2026-11-21: Semgrep 1.186.0's index, as the
+ * The image read on 2026-11-28: Semgrep 1.187.0's index, as the
  * Docker-Content-Digest of its manifest through mirror.gcr.io (whose body
  * hashes to it) and as Docker Hub's tag API gives it. Moving the image means
  * reading the new one the same way and moving this with it, in the pull
  * request that moves it, since a release can read more or fewer spots.
  */
-const SEMGREP = 'semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1';
+const SEMGREP = 'semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062';
 
 /** The rules workplan 0163 names (§5, step 3), by their own names, in the order the summary lists them. */
 const NAMED = [
@@ -281,9 +281,9 @@ describe('Semgrep in CI, one rule blocking (workplan 0163 T3 and T5, the owner�
     expect(mutate(pin!, pin!.replace(/@sha256:.*/, '')).join('\n')).toMatch(/not semgrep\/semgrep:<x\.y\.z>@sha256:<index digest>/);
     expect(mutate(pin!, pin!.replace(/:[\d.]+@/, ':latest@')).join('\n')).toMatch(/not semgrep\/semgrep:<x\.y\.z>@sha256:<index digest>/);
     expect(mutate(pin!, `ghcr.io/${pin!}`).join('\n')).toMatch(/not semgrep\/semgrep:<x\.y\.z>@sha256:<index digest>/);
-    expect(mutate(pin!, pin!.replace('1.186.0', '1.186.1')).join('\n')).toMatch(/does not name the release it pins \(Semgrep 1\.186\.1\)/);
+    expect(mutate(pin!, pin!.replace('1.187.0', '1.187.1')).join('\n')).toMatch(/does not name the release it pins \(Semgrep 1\.187\.1\)/);
     expect(mutate('linux/arm64', 'arm64').join('\n')).toMatch(/does not say its index holds linux\/arm64/);
-    expect(mutate('read on 2026-11-21', 'read').join('\n')).toMatch(/does not say the day its digest was read/);
+    expect(mutate('read on 2026-11-28', 'read').join('\n')).toMatch(/does not say the day its digest was read/);
     expect(mutate('run: node scripts/semgrep-report.mjs', 'run: docker run --rm -v "$PWD:/src" semgrep/semgrep:latest semgrep scan --config auto').join('\n')).toMatch(
       /names a Semgrep image 2 times, not once/,
     );
@@ -997,7 +997,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
   });
 
   it('reads a file by its extension as Semgrep does, and a place as read by the rules whose languages include its file (7)', () => {
-    // Semgrep 1.186.0's lang.json (its semgrep_interfaces at a5844e7c): each language's extensions, and the ones it leaves out.
+    // Semgrep 1.186.0's lang.json (its semgrep_interfaces at a5844e7c), and 1.187.0's, the same file byte for byte: each language's extensions, and the ones it leaves out.
     expect(EXTENSIONS).toEqual({ javascript: ['.cjs', '.js', '.jsx', '.mjs'], typescript: ['.ts', '.tsx'], yaml: ['.yml', '.yaml'] });
     expect(EXCLUDED).toEqual({ javascript: ['.min.js'], typescript: ['.d.ts'], yaml: [] });
     const said: Array<[string, string | null]> = [

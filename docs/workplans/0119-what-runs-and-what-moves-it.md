@@ -17,8 +17,29 @@ move together: `images.yml`, which signs, and `release.yml`'s verify job and `e2
 gate (0179 T5), which check. The pin watch held only the first two (`COSIGN_FILES` in
 `scripts/idp-pin-watch.mjs`), so the upgrade gate's could drift unseen; it now holds all three,
 and `a-pin-that-knows-it-is-behind` failed with the gate's copy alone moved, where it passed
-before. Signing with v3.1.6 is first done by `images.yml` on the merge commit, whose sign step
-fails loud.
+before. E2E (self-hosted, Postgres) run 46196069983, on the branch at `f911c97b`, from 22:19 to
+22:28 UTC, passed. Its upgrade gate installed v3.1.6 and verified alpha.21's appliance image
+(`ghcr.io/robbes/ownpace-selfhost@sha256:13b174b7…`), which `images.yml` signed with v3.1.4 at
+alpha.21's tag, with both `cosign verify` calls, and the upgrade from it passed. So a release
+signed with v3.1.4 still verifies with v3.1.6. Signing with v3.1.6 is first done by `images.yml`
+on the merge commit, whose sign step fails loud.
+
+**2026-11-28, evening: CI's Semgrep moves to 1.187.0 (the pin watch's #2219).** Read on
+2026-11-28: the tag's index digest `0c8dfa7aa1ca…`, as the Docker-Content-Digest of its manifest
+through mirror.gcr.io (whose body hashes to it) and from Docker Hub's tag API, which gives its push
+as 2026-11-24 21:38:42 UTC, past its three-day floor; in it, linux/amd64 `41508255…` and
+linux/arm64 `73ea286a…`. Upstream's notes for 1.187.0, read the same day, name five speed-ups
+(files given to the worker domains in small batches; taint rules; prefilters that answer
+case-sensitive needles from an index per target; prefilters for regexes that use character
+classes for case, such as `[fF][oO][oO]`; less prefilter and project-wide work at start) and one
+fix (directory reads, since 1.164.0, when only listed files are scanned). None is marked a
+security fix. Its `semgrep_interfaces/lang.json`, read from both releases' source distributions
+on PyPI (each matching the SHA-256 PyPI gives for it), is 1.186.0's byte for byte, so
+`scripts/semgrep-report.mjs` reads files by the same extensions. Moved in `semgrep.yml`'s
+`SEMGREP_IMAGE` and the comment above it, and in `SEMGREP` in
+`a-finding-only-an-outside-check-saw`, which failed with the pin alone moved. A newer Semgrep can
+read more or fewer spots with the same rules, so the job's summary on the pull request is read
+against `main`'s.
 
 **2026-11-27: the identity provider's pin moves to Zitadel v4.20.6, for alpha.22 (the pin watch's
 #2218).** Six commits after v4.20.5, read on 2026-11-27 from upstream's release notes and the list
