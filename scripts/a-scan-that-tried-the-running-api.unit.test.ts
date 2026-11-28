@@ -130,10 +130,14 @@ const WORKFLOW = '.github/workflows/schemathesis.yml';
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const YML = read(WORKFLOW);
 
-/** What the image was read as on 2026-11-26 (the workflow's comment). */
-const SCHEMATHESIS = 'schemathesis/schemathesis:4.34.0@sha256:7aa27b2085e944c81f5225c52c29bf072778bb5d59e6b27e1876b4757e266a14';
+/** What the image was read as on 2026-11-28 (the workflow's comment). */
+const SCHEMATHESIS = 'schemathesis/schemathesis:4.34.3@sha256:9523402ba4d9cd7c4853ab51030562de78e0f081af1d796a722651457ae2f245';
 
-/** A report in the shape Schemathesis 4.34.0 writes (`--report json`), as measured on 2026-11-26. */
+/**
+ * A report in the shape Schemathesis 4.34.0 writes (`--report json`), as measured on 2026-11-26.
+ * 4.34.3's writer, `src/schemathesis/cli/json_report.py`, is 4.34.0's byte for byte (both source
+ * distributions on PyPI, each matching the SHA-256 PyPI gives for it, read on 2026-11-28).
+ */
 function reportJson(over: Record<string, unknown> = {}, failures: Array<{ code: string; operations: string[] }> = []) {
   return {
     schemathesis_version: '4.34.0',
@@ -206,15 +210,15 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     }
   });
 
-  it('pins every action by a commit, and Schemathesis by the tag and digest read on 2026-11-26, once', () => {
+  it('pins every action by a commit, and Schemathesis by the tag and digest read on 2026-11-28, once', () => {
     for (const [, ref] of YML.matchAll(/^\s*(?:-\s+)?uses:\s*(\S+)/gm)) expect(ref).toMatch(/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/);
     const pins = [...YML.matchAll(/^\s*SCHEMATHESIS_IMAGE:\s*(\S+)\s*$/gm)].map((m) => m[1]);
     expect(pins).toEqual([SCHEMATHESIS]);
     expect(SCHEMATHESIS).toMatch(IMAGE);
     const comment = /((?:^\s*#.*\n)+)\s*SCHEMATHESIS_IMAGE:/m.exec(YML)![1];
-    expect(comment).toContain('`7aa27b2085e9…`');
-    expect(comment).toContain('2026-11-26');
-    expect(comment).toContain('4.34.0');
+    expect(comment).toContain('`9523402ba4d9…`');
+    expect(comment).toContain('2026-11-28');
+    expect(comment).toContain('4.34.3');
   });
 
   it('runs the report as its one scan step, with no continue-on-error and no if: to read a broken run as green', () => {

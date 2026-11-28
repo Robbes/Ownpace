@@ -86,6 +86,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `cosign verify` stricter about what it accepts as a signature; v3.1.5 moved one dependency. The
   pin watch now holds the upgrade gate's copy with the other two. On the branch, the upgrade gate's
   v3.1.6 verified alpha.21's appliance image, which v3.1.4 had signed.
+- **CI's Schemathesis moves to 4.34.3** (workplan 0119; the pin watch's #2219), from 4.34.0, by its
+  tag and index digest, inside its three-day floor on the owner's waiver. Its notes name a faster
+  fuzzing phase, every field of a fuzzing case generated on its own, and fixes, among them `DELETE`
+  requests that removed what existed before the run; none is a security fix. Its JSON report and
+  its failure codes are 4.34.0's, so `scripts/schemathesis-report.mjs` reads it as before. It runs
+  in CI only, against a stack of its own on a GitHub-hosted runner, so nothing a self-hoster or live
+  runs moves. On the branch it tried every operation, and the two checks that will block read as on
+  `main`'s nights.
 
 ### Fixed
 
