@@ -48,18 +48,19 @@ export function addressToFollow(address: string, host: string): string | null {
 
 /**
  * `address` as a page of this service links it, or null: `http:` or `https:`,
- * resolved against this page's own address and written again as parsed. It is
- * an address the API issued for a page of our own, such as a grant link's
- * print sheet (`components/MappingLinksPanel.tsx`), on whatever address this
- * service runs at, so the host is not compared: an appliance on its own
- * network may be `http:`. A `javascript:` or `data:` address would run in this
- * page and is never linked (workplan 0163 T4's rule; Semgrep's
- * `react-href-var`).
+ * resolved against `base`, the page's own address (`window.location.href`),
+ * and written again as parsed. It is an address the API issued for a page of
+ * our own, such as a grant link's print sheet
+ * (`components/MappingLinksPanel.tsx`), on whatever address this service runs
+ * at, so the host is not compared: an appliance on its own network may be
+ * `http:`. A `javascript:` or `data:` address would run in this page and is
+ * never linked (workplan 0163 T4's rule; Semgrep's `react-href-var`). The
+ * caller passes `base`: this file is typechecked without the DOM's names too.
  */
-export function linkableAddress(address: string): string | null {
+export function linkableAddress(address: string, base: string): string | null {
   let url: URL;
   try {
-    url = new URL(address, window.location.href);
+    url = new URL(address, base);
   } catch {
     return null;
   }

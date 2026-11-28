@@ -481,7 +481,7 @@ const MessageToSend: React.FC<{ issued: IssuedGrantLink; voice: PersonVoice; nam
   const t = useT();
   const id = React.useId();
   // The sheet is linked only as a page: http: or https: (workplan 0163 T4).
-  const sheet = linkableAddress(sheetOf(issued.url));
+  const sheet = linkableAddress(sheetOf(issued.url), window.location.href);
   const copies = issued.copies;
   const spoken = issued.voice ?? voice;
   const language = languageOf(spoken) ?? 'en';

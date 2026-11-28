@@ -196,15 +196,16 @@ describe('a page of our own, linked only as a page (linkableAddress)', () => {
   // appliance on its own network may be http:, so the host is not checked. A
   // javascript: or data: address would run in this page, so it is never linked
   // (workplan 0163 T4's rule; Semgrep's react-href-var).
+  const PAGE = 'https://app.example/mappings/m-1';
   it.each([
     ['https on any host', 'https://app.example/grant/p.link-2.sekrit/all'],
     ['http on an appliance of one\u2019s own', 'http://ownpace.local:8080/grant/p.link-2.sekrit/all'],
   ])('passes %s, as parsed', (_why, address) => {
-    expect(linkableAddress(address)).toBe(address);
+    expect(linkableAddress(address, PAGE)).toBe(address);
   });
 
-  it('resolves an address of this page\u2019s own, as the browser would', () => {
-    expect(linkableAddress('/grant/p.link-2.sekrit/all')).toBe(new URL('/grant/p.link-2.sekrit/all', window.location.href).href);
+  it('resolves an address of this page\u2019s own against the page, as the browser would', () => {
+    expect(linkableAddress('/grant/p.link-2.sekrit/all', PAGE)).toBe('https://app.example/grant/p.link-2.sekrit/all');
   });
 
   it.each([
@@ -214,7 +215,7 @@ describe('a page of our own, linked only as a page (linkableAddress)', () => {
     ['a file: address', 'file:///etc/passwd'],
     ['an address that does not parse', 'http://'],
   ])('refuses %s', (_why, address) => {
-    expect(linkableAddress(address)).toBeNull();
+    expect(linkableAddress(address, PAGE)).toBeNull();
   });
 });
 
