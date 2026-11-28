@@ -627,7 +627,7 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   runner, to be a required check by its job's name, `Semgrep`, once the owner adds it to the
   repository ruleset that holds `main`'s required checks (workplan 0163 T3 and T5, the owner's
   decision D3 of 2026-11-20):
-  Semgrep 1.186.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
+  Semgrep 1.187.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
   read-only, with eight rules fetched from Semgrep's registry by id (`RULES` in
   `scripts/semgrep-report.mjs`; no copy of a rule is kept here) for the classes an outside,
   read-only check of 2026-11-20 listed: a regular expression built at run time, a path joined from
