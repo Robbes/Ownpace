@@ -370,9 +370,11 @@ export const STALWART_FILES = [
 
 /**
  * The workflows that install cosign: images.yml signs every published image
- * with it, and release.yml's verify job checks those signatures with it.
+ * with it, release.yml's verify job checks those signatures with it, and
+ * e2e.yml's upgrade gate checks the previous release's with it (workplan 0179
+ * T5) before it runs that release.
  */
-export const COSIGN_FILES = ['.github/workflows/images.yml', '.github/workflows/release.yml'];
+export const COSIGN_FILES = ['.github/workflows/images.yml', '.github/workflows/release.yml', '.github/workflows/e2e.yml'];
 
 /**
  * The Atlas CLI `migration-lint` downloads (workplan 0119, 2026-11-01): a
