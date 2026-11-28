@@ -4,6 +4,9 @@
 
 ## Status — 2026-11-28 (update this block at the end of every session)
 
+**2026-11-28, T6 merged.** #2224 merged as `7eb28f3a`, after CI on its last head and the two E2E
+runs below on `16555e00`. Its first nights on `main` are those of 2026-11-28 and 2026-11-29.
+
 **2026-11-28, later: T6's first E2E passed on both backends, and G6 stays as built (the
 maintainer's *"G6: a"*).** E2E (self-hosted, Postgres) 46153849618 and E2E (self-hosted, PGlite)
 46154752493, both on `16555e00`, passed. On Postgres the gate took 74.3 s: G9's retry 13.4 s and
@@ -146,7 +149,7 @@ lines and §4.2 were read again there.
 | T3 A grant that copies, and *Stop copying*, on the managed smoke | builder | ✅ Merged, #2217 (`dc1ac95a`) | Runs 45976766670 and 45987424991 passed. |
 | T4 The voice chosen for a person, on the managed smoke | builder | ✅ Merged, #2217 (`dc1ac95a`) | Inside T3's section; both runs passed. |
 | T5 The appliance upgraded from the previous release | builder | ✅ Merged as #2220 (`8858cd67`), E2E 46000058137 and 46001198346 passed | D2 (a): the last steps of `e2e.yml`, Postgres only; `selfhost-upgrade.e2e.test.ts`. |
-| T6 The owner's appliance flows | builder | ✅ Built as #2224, E2E 46153849618 and 46154752493 passed (the gate about 75 s) | The maintainer's yes of 2026-11-28. G9, G7, G8 as asked; G6 as built, the maintainer's *"G6: a"* (Status of 2026-11-28). |
+| T6 The owner's appliance flows | builder | ✅ Merged as #2224 (`7eb28f3a`), E2E 46153849618 and 46154752493 passed (the gate about 75 s) | The maintainer's yes of 2026-11-28. G9, G7, G8 as asked; G6 as built, the maintainer's *"G6: a"* (Status of 2026-11-28). |
 | T7 A real browser against the real managed API | — | 🕓 After alpha.22 | D4 (b). |
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |
 
