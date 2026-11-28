@@ -586,10 +586,10 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   the web image's base lists `www.yml` too. It moves nothing: each issue gives the route for the
   move. A row that cannot read its upstream, or finds its pin ahead of every
   tag listed, fails the run and never closes an issue.
-  The cosign `images.yml` signs with and `release.yml`'s verify job checks with is a routine row
-  too, since both steps name it (`cosign-release:`) and Dependabot moves only the installer: the
-  two copies are held together. Left to cosign-installer's default, it would be a status line
-  in the summary issue and open nothing.
+  The cosign `images.yml` signs with, and `release.yml`'s verify job and `e2e.yml`'s upgrade gate
+  check with, is a routine row too, since each step names it (`cosign-release:`) and Dependabot
+  moves only the installer: the three copies are held together. Left to cosign-installer's
+  default, it would be a status line in the summary issue and open nothing.
 - `nextcloud-second-major.yml` — Mondays 05:17 UTC, on a push to `main` that touches the code
   the Nextcloud suites exercise, on a pull request that changes the leg, and on dispatch; on a
   GitHub-hosted runner, never a required check: the suites that talk to Nextcloud against the
@@ -627,7 +627,7 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   runner, to be a required check by its job's name, `Semgrep`, once the owner adds it to the
   repository ruleset that holds `main`'s required checks (workplan 0163 T3 and T5, the owner's
   decision D3 of 2026-11-20):
-  Semgrep 1.186.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
+  Semgrep 1.187.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
   read-only, with eight rules fetched from Semgrep's registry by id (`RULES` in
   `scripts/semgrep-report.mjs`; no copy of a rule is kept here) for the classes an outside,
   read-only check of 2026-11-20 listed: a regular expression built at run time, a path joined from

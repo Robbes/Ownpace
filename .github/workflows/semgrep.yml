@@ -117,15 +117,21 @@ jobs:
       security-events: write
       actions: read
     env:
-      # Semgrep 1.186.0 by its index digest, `6e1b04340e60…`, with linux/amd64
-      # (`25251de6…`) and linux/arm64 (`a05c72d9…`) in it, read on 2026-11-21
+      # Semgrep 1.187.0 by its index digest, `0c8dfa7aa1ca…`, with linux/amd64
+      # (`41508255…`) and linux/arm64 (`73ea286a…`) in it, read on 2026-11-28
       # as the Docker-Content-Digest of the tag's manifest through Google's
       # mirror of Docker Hub (mirror.gcr.io), whose body hashes to it, and the
       # same digest from Docker Hub's tag API, which gives its push as
-      # 2026-11-18 00:21:32 UTC, past its three-day floor (CONTRIBUTING.md). It
-      # was Semgrep's newest release that day. The outside check ran 1.178.0,
-      # and so did workplan 0163's three measure runs.
-      SEMGREP_IMAGE: semgrep/semgrep:1.186.0@sha256:6e1b04340e60e910fbb4ddbf3c857ab0918f064417ad5ac530014ccb3cf8c8f1
+      # 2026-11-24 21:38:42 UTC, past its three-day floor (CONTRIBUTING.md). It
+      # was Semgrep's newest release that day (the pin watch's #2219). Its notes
+      # name speed-ups (files given to workers in batches, taint rules,
+      # prefilters, less work at start) and one fix (no directory reads when
+      # only listed files are scanned); none is marked a security fix. Its
+      # language list (`semgrep_interfaces/lang.json`) is 1.186.0's byte for
+      # byte. It moved from 1.186.0 (pushed 2026-11-18), which the scan ran
+      # first; the outside check ran 1.178.0, and so did workplan 0163's three
+      # measure runs.
+      SEMGREP_IMAGE: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

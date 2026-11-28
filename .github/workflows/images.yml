@@ -373,9 +373,10 @@ jobs:
           # Named, not left to the installer's default: Dependabot moves the
           # installer and nothing moves this, so the pin watch compares it
           # with cosign's newest (idp-pin-watch.mjs). The same release as
-          # release.yml's verify job, which checks what this signs; the two
-          # move together.
-          cosign-release: 'v3.1.4'
+          # release.yml's verify job and e2e.yml's upgrade gate, which check
+          # what this signs; the three move together. v3.1.6 since 2026-11-28
+          # (workplan 0119's Status), from v3.1.4.
+          cosign-release: 'v3.1.6'
 
       - name: Sign the published image (keyless, by digest)
         if: github.event_name != 'pull_request'

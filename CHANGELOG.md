@@ -75,6 +75,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   CVE-2026-78661, which the image scans read in v4.20.5, is still in it. No setup step is expected.
   The OTA instance's `zitadel` database is dumped by hand before E2E (managed) applies it there, and
   live takes it from alpha.22's tag; the move is one-way for the identity provider's database.
+
+- **CI's Semgrep moves to 1.187.0** (workplan 0119; the pin watch's #2219), from 1.186.0, by its
+  tag and index digest. Its notes name speed-ups and one fix, for directory reads when only listed
+  files are scanned; none is a security fix, and its list of languages and file extensions is
+  1.186.0's byte for byte. It runs in CI only, so nothing a self-hoster or live runs moves.
+- **The cosign that signs the images and checks them moves to v3.1.6** (workplan 0119; the pin
+  watch's #2219), from v3.1.4, in all three places together: `images.yml`, which signs,
+  `release.yml`'s verify job and the upgrade gate in `e2e.yml`, which check. v3.1.6 makes
+  `cosign verify` stricter about what it accepts as a signature; v3.1.5 moved one dependency. The
+  pin watch now holds the upgrade gate's copy with the other two. On the branch, the upgrade gate's
+  v3.1.6 verified alpha.21's appliance image, which v3.1.4 had signed.
 - **CI's Schemathesis moves to 4.34.3** (workplan 0119; the pin watch's #2219), from 4.34.0, by its
   tag and index digest, inside its three-day floor on the owner's waiver. Its notes name a faster
   fuzzing phase, every field of a fuzzing case generated on its own, and fixes, among them `DELETE`
