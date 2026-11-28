@@ -4,6 +4,28 @@
 
 ## Status — 2026-11-28 (update this block at the end of every session)
 
+**2026-11-28, night, later: CI's Schemathesis moves on to 4.34.4, on the same waiver (the pin
+watch's #2219).** The pin watch's run on `main` after #2228 merged (46201062318, 23:19 UTC) named
+4.34.4 as newest. It was already out when 4.34.3 was read: Docker Hub's tag API gives its push as
+2026-11-27 12:12:53 UTC, and PyPI its upload at 12:09 UTC. #2219's list was from the watch's run
+of 2026-11-27 at 11:18 UTC, about an hour before, and 4.34.3 was read by its tag without asking
+the registry what was newest. Read on 2026-11-28: the tag's index digest `1d25affc81d9…`, as the
+Docker-Content-Digest of its manifest from Docker Hub's registry (whose body hashes to it) and from
+Docker Hub's tag API; in it, linux/amd64 `a1717b06…` and linux/arm64 `3937704c…`, beside two
+attestation manifests, as in 4.34.0's and 4.34.3's. Its floor would have ended on 2026-11-30 at
+12:12 UTC; the owner's waiver of 2026-11-28, *"I waive all waiting/days."*, covers it. Upstream's
+notes for 4.34.4, read in the source distribution on PyPI (matching the SHA-256 PyPI gives for
+it), name two fixes: false `low_valid_rate` warnings when `--generation-unique-inputs` skips
+duplicates sent in earlier phases, and fuzzing that sent a parameter's `example` or one known
+resource id in most requests. None is marked a security fix. Against 4.34.3, eight source files
+change, in the engine, the fuzzing phase, its warnings and how parameters are read;
+`src/schemathesis/cli/json_report.py` is 4.34.0's byte for byte, and the failure codes, the checks
+that report them and every `st run` option the report script passes are the same. Moved in
+`schemathesis.yml`'s `SCHEMATHESIS_IMAGE` and the comment above it, and in `SCHEMATHESIS` in
+`a-scan-that-tried-the-running-api`, which failed with the pin alone moved, and again with the
+comment not yet moved. CHANGELOG's entry for 4.34.3 now names 4.34.4, as alpha.22 has not been
+tagged.
+
 **2026-11-28, night: CI's Schemathesis moves to 4.34.3, inside its three-day floor on the owner's
 waiver (the pin watch's #2219).** The owner, 2026-11-28: *"I waive all waiting/days."* Read on
 2026-11-28: the tag's index digest `9523402ba4d9…`, as the Docker-Content-Digest of its manifest

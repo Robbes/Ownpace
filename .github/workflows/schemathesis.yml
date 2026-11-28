@@ -75,15 +75,16 @@ jobs:
     permissions:
       contents: read
     env:
-      # Schemathesis 4.34.3 by its index digest, `9523402ba4d9…`, with
-      # linux/amd64 (`86ec9dd3…`) and linux/arm64 (`8420e066…`) in it, read
-      # on 2026-11-28 as the Docker-Content-Digest of the tag's manifest from
-      # Docker Hub's registry, whose body hashes to it, and the same digest
-      # from Docker Hub's tag API, which gives its push as 2026-11-27 00:08:30
-      # UTC, inside the three-day floor (CONTRIBUTING.md), which the owner
-      # waived on 2026-11-28: "I waive all waiting/days." It moved from
-      # 4.34.0 (workplan 0119's Status).
-      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.34.3@sha256:9523402ba4d9cd7c4853ab51030562de78e0f081af1d796a722651457ae2f245
+      # Schemathesis 4.34.4 by its index digest, `1d25affc81d9…`, with
+      # linux/amd64 (`a1717b06…`) and linux/arm64 (`3937704c…`) in it beside
+      # two attestation manifests, read on 2026-11-28 as the
+      # Docker-Content-Digest of the tag's manifest from Docker Hub's
+      # registry, whose body hashes to it, and the same digest from Docker
+      # Hub's tag API, which gives its push as 2026-11-27 12:12:53 UTC,
+      # inside the three-day floor (CONTRIBUTING.md), which the owner waived
+      # on 2026-11-28: "I waive all waiting/days." It moved from 4.34.0 to
+      # 4.34.3, then to 4.34.4, the same night (workplan 0119's Status).
+      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.34.4@sha256:1d25affc81d9ba08d6a6720ec645d6b95722b510d6ca69ff4395ef146d3270fe
       SCHEMATHESIS_SEED: ${{ inputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

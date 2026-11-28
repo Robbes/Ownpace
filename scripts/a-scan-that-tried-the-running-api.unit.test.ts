@@ -131,11 +131,11 @@ const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const YML = read(WORKFLOW);
 
 /** What the image was read as on 2026-11-28 (the workflow's comment). */
-const SCHEMATHESIS = 'schemathesis/schemathesis:4.34.3@sha256:9523402ba4d9cd7c4853ab51030562de78e0f081af1d796a722651457ae2f245';
+const SCHEMATHESIS = 'schemathesis/schemathesis:4.34.4@sha256:1d25affc81d9ba08d6a6720ec645d6b95722b510d6ca69ff4395ef146d3270fe';
 
 /**
  * A report in the shape Schemathesis 4.34.0 writes (`--report json`), as measured on 2026-11-26.
- * 4.34.3's writer, `src/schemathesis/cli/json_report.py`, is 4.34.0's byte for byte (both source
+ * 4.34.4's writer, `src/schemathesis/cli/json_report.py`, is 4.34.0's byte for byte (both source
  * distributions on PyPI, each matching the SHA-256 PyPI gives for it, read on 2026-11-28).
  */
 function reportJson(over: Record<string, unknown> = {}, failures: Array<{ code: string; operations: string[] }> = []) {
@@ -216,9 +216,9 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     expect(pins).toEqual([SCHEMATHESIS]);
     expect(SCHEMATHESIS).toMatch(IMAGE);
     const comment = /((?:^\s*#.*\n)+)\s*SCHEMATHESIS_IMAGE:/m.exec(YML)![1];
-    expect(comment).toContain('`9523402ba4d9…`');
+    expect(comment).toContain('`1d25affc81d9…`');
     expect(comment).toContain('2026-11-28');
-    expect(comment).toContain('4.34.3');
+    expect(comment).toContain('4.34.4');
   });
 
   it('runs the report as its one scan step, with no continue-on-error and no if: to read a broken run as green', () => {
