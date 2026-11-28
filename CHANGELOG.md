@@ -92,7 +92,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   requests that removed what existed before the run; none is a security fix. Its JSON report and
   its failure codes are 4.34.0's, so `scripts/schemathesis-report.mjs` reads it as before. It runs
   in CI only, against a stack of its own on a GitHub-hosted runner, so nothing a self-hoster or live
-  runs moves.
+  runs moves. On the branch it tried every operation, and the two checks that will block read as on
+  `main`'s nights.
 
 ### Fixed
 

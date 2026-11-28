@@ -25,7 +25,13 @@ source gives the same failure codes for the same checks. Moved in `schemathesis.
 `SCHEMATHESIS_IMAGE` and the comment above it, and in `SCHEMATHESIS` in
 `a-scan-that-tried-the-running-api`, which failed with the pin alone moved, and again with the
 comment not yet moved. A newer Schemathesis can try more or fewer cases with the same settings, so
-the job's run on the pull request is read against `main`'s.
+the job's run on the pull request is read against `main`'s. Schemathesis run 46197220589, dispatched
+on the branch at `16919790`, from 22:33 to 22:35 UTC, passed: it tried all 202 operations, and the
+proof against the known-bad server held. The two checks that will block after 0178 T8
+(`ignored_auth`, `not_a_server_error`) and the second identity read as on `main`'s last three
+nights on 4.34.0 (46137389860, 45990522791, 45928370787). The two conformance checks, which block
+nothing, read at most one operation above the highest of those nights, which differ by one
+operation among themselves.
 
 **2026-11-28, evening: the cosign that signs and checks the images moves to v3.1.6 (the pin
 watch's #2219).** Upstream's notes, read the same day: v3.1.5 (tagged 2026-11-24 at 15:15 UTC,
