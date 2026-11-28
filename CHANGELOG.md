@@ -76,6 +76,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   The OTA instance's `zitadel` database is dumped by hand before E2E (managed) applies it there, and
   live takes it from alpha.22's tag; the move is one-way for the identity provider's database.
 
+- **The cosign that signs the images and checks them moves to v3.1.6** (workplan 0119; the pin
+  watch's #2219), from v3.1.4, in all three places together: `images.yml`, which signs,
+  `release.yml`'s verify job and the upgrade gate in `e2e.yml`, which check. v3.1.6 makes
+  `cosign verify` stricter about what it accepts as a signature; v3.1.5 moved one dependency. The
+  pin watch now holds the upgrade gate's copy with the other two.
+
 ### Fixed
 
 - **Files at the top of a source are copied when you choose a destination folder that does not

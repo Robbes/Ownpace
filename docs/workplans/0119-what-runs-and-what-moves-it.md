@@ -4,6 +4,22 @@
 
 ## Status — 2026-11-28 (update this block at the end of every session)
 
+**2026-11-28, evening: the cosign that signs and checks the images moves to v3.1.6 (the pin
+watch's #2219).** Upstream's notes, read the same day: v3.1.5 (tagged 2026-11-24 at 15:15 UTC,
+as the Go module proxy gives it) moves sigstore/sigstore to v1.11.4. v3.1.6 (tagged 2026-11-25
+at 21:32 UTC, so its three-day floor ended 2026-11-28 at 21:32 UTC) makes `cosign verify` require
+the predicate type a cosign signature carries (`https://sigstore.dev/cosign/sign/v1`), checks
+that a manifest read from disk matches the digest it claims, takes an attestation's timestamp
+from its payload, reads its older verifier's JSON case-sensitively, and moves sigstore-go to
+v1.4.1. None is marked a security fix, but each tightens what `verify` accepts, so the question
+for this move is whether a release signed with v3.1.4 still verifies with v3.1.6. The three copies
+move together: `images.yml`, which signs, and `release.yml`'s verify job and `e2e.yml`'s upgrade
+gate (0179 T5), which check. The pin watch held only the first two (`COSIGN_FILES` in
+`scripts/idp-pin-watch.mjs`), so the upgrade gate's could drift unseen; it now holds all three,
+and `a-pin-that-knows-it-is-behind` failed with the gate's copy alone moved, where it passed
+before. Signing with v3.1.6 is first done by `images.yml` on the merge commit, whose sign step
+fails loud.
+
 **2026-11-27: the identity provider's pin moves to Zitadel v4.20.6, for alpha.22 (the pin watch's
 #2218).** Six commits after v4.20.5, read on 2026-11-27 from upstream's release notes and the list
 of files they change. One is in what runs here: the event store's projection handlers recover from a
