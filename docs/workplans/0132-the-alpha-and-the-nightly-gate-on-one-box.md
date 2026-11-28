@@ -2,7 +2,21 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-11-26 (update this block at the end of every session)
+## Status — 2026-11-28 (update this block at the end of every session)
+
+**2026-11-28: the front's two addresses serve one and the same certificate.** Each public name of
+both stacks (live's `app`, `id`, `www` and `status`, and the OTA instance's `app`, `id` and `www`)
+resolves to two addresses of NetBird's shared reverse proxy; the bare domain resolves to one. Read
+by the owner on 2026-11-28 with one TLS handshake per address and name: for every name, both
+addresses serve the same certificate, with the same serial and the same expiry, the first of
+them on 2027-01-03. So the front does not fetch a certificate per address. The refusals of
+2026-10-28, 11-15, 11-22, 11-24 and 11-27 (`tlsv1 alert internal error`, curl exit 35, one name
+at a time) were one of the two addresses not serving one name for a while. On 2026-11-27 it was
+the OTA instance's identity provider's name, on one of the two addresses, for about an hour: E2E
+(managed) 46002378885 stopped in its bring-up on both attempts, and by 14:00 UTC both addresses
+answered again, with nothing changed on the machine. The owner was advised to keep the names as
+NetBird gives them, and to report the pattern to NetBird with its dates. Nothing on the machine
+changes for it.
 
 **2026-11-26: live runs `v0.2.0-alpha.20`, one-way over alpha.18 by pg-boss's schema and the
 identity provider's pin, on a copy of alpha.18's databases (T6, T9); what was left of Trigger.dev

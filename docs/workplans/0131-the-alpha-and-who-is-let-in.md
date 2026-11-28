@@ -2,7 +2,16 @@
 
 > **In one line:** Umbrella for the managed alpha: its decisions (free, invite-only, Dutch, no backups), an alpha note on pages and grant mail, experimental labels on `SOURCE_CARDS`, Billing wording, end-of-alpha fate, go/no-go list for 0132 to 0150 and 0152 to 0154.
 
-## Status — 2026-11-22 (update this block at the end of every session)
+## Status — 2026-11-28 (update this block at the end of every session)
+
+**2026-11-28, records: the two test organisations closed on live, and their sign-in accounts.** On
+2026-11-18 the owner closed the two test organisations on live from the support page: one with a
+window of 0 days, erased at that day's next hourly purge, and one with a window of 7, erased after
+2026-11-25. Their members' sign-in accounts stay at the identity provider until `idp-strays.sh`
+removes them, 30 days after the provider made them (privacy §9; 0135 T8). On 2026-11-28 the owner
+ran it on live, first to list and then with `--remove`. Nothing was due, so nothing was removed by
+hand: what had come due was gone already, and the daily duty `strays` (`box-duties.sh`)
+removes what comes due next, unless somebody lets it in.
 
 **2026-11-22, records: T5's *Today* column after alpha.14 on live, and the copy before alpha.12
 deleted by hand.** On the branch `claude/ownpace-public-readiness-y7orc6-records-alpha14-live`, read
