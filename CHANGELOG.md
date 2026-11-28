@@ -75,6 +75,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   CVE-2026-78661, which the image scans read in v4.20.5, is still in it. No setup step is expected.
   The OTA instance's `zitadel` database is dumped by hand before E2E (managed) applies it there, and
   live takes it from alpha.22's tag; the move is one-way for the identity provider's database.
+- **CI's Schemathesis moves to 4.34.3** (workplan 0119; the pin watch's #2219), from 4.34.0, by its
+  tag and index digest, inside its three-day floor on the owner's waiver. Its notes name a faster
+  fuzzing phase, every field of a fuzzing case generated on its own, and fixes, among them `DELETE`
+  requests that removed what existed before the run; none is a security fix. Its JSON report and
+  its failure codes are 4.34.0's, so `scripts/schemathesis-report.mjs` reads it as before. It runs
+  in CI only, against a stack of its own on a GitHub-hosted runner, so nothing a self-hoster or live
+  runs moves.
 
 ### Fixed
 

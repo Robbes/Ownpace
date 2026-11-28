@@ -4,6 +4,29 @@
 
 ## Status — 2026-11-28 (update this block at the end of every session)
 
+**2026-11-28, night: CI's Schemathesis moves to 4.34.3, inside its three-day floor on the owner's
+waiver (the pin watch's #2219).** The owner, 2026-11-28: *"I waive all waiting/days."* Read on
+2026-11-28: the tag's index digest `9523402ba4d9…`, as the Docker-Content-Digest of its manifest
+from Docker Hub's registry (whose body hashes to it) and from Docker Hub's tag API, which gives its
+push as 2026-11-27 00:08:30 UTC, so its floor would have ended on 2026-11-30 at 00:08 UTC; in it,
+linux/amd64 `86ec9dd3…` and linux/arm64 `8420e066…`. Upstream's notes, read the same day in the
+source distribution on PyPI (matching the SHA-256 PyPI gives for it): 4.34.1 fixes false positives
+in `positive_data_acceptance` and `ensure_resource_availability`; 4.34.2 fixes
+`exclude-header-characters` for some negative-mode headers; 4.34.3 makes the fuzzing phase up to
+1.9 times faster, repeats fewer refused requests in the stateful phase, generates every field of a
+fuzzing case on its own, and fixes fourteen things, among them `DELETE` requests in the fuzzing and
+stateful phases that removed resources that existed before the run. None is marked a security fix.
+Two of 4.34.3's fixes are in checks this scan does not run (`negative_data_rejection`,
+`positive_data_acceptance`); the others change what is generated and sent, or what the report's
+warnings say. Read from both releases'
+source distributions on PyPI (each matching its SHA-256): `src/schemathesis/cli/json_report.py`,
+which writes the report `scripts/schemathesis-report.mjs` reads, is 4.34.0's byte for byte, and the
+source gives the same failure codes for the same checks. Moved in `schemathesis.yml`'s
+`SCHEMATHESIS_IMAGE` and the comment above it, and in `SCHEMATHESIS` in
+`a-scan-that-tried-the-running-api`, which failed with the pin alone moved, and again with the
+comment not yet moved. A newer Schemathesis can try more or fewer cases with the same settings, so
+the job's run on the pull request is read against `main`'s.
+
 **2026-11-27: the identity provider's pin moves to Zitadel v4.20.6, for alpha.22 (the pin watch's
 #2218).** Six commits after v4.20.5, read on 2026-11-27 from upstream's release notes and the list
 of files they change. One is in what runs here: the event store's projection handlers recover from a

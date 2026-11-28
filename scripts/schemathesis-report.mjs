@@ -130,7 +130,8 @@ export const WITHHELD = CHECKS;
 
 /**
  * Schemathesis's failure codes, by the check that reports each (`st explain
- * --list`, 4.34.0, read on 2026-11-26). A code not here is listed as
+ * --list`, 4.34.0, read on 2026-11-26; 4.34.3's source gives the same codes
+ * for the same checks, read on 2026-11-28). A code not here is listed as
  * Schemathesis gave it, under no check.
  */
 export const CODES = {
