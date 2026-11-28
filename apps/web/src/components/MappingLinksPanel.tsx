@@ -85,6 +85,7 @@ import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { memberApi } from '../services/mapping-service.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { testerGuideSectionUrl } from '../services/tester-guide-link.ts';
+import { linkableAddress } from '../services/address-to-follow.ts';
 import { isAlpha } from './AlphaNote.tsx';
 import { providerName } from './ProviderTile.tsx';
 
@@ -479,6 +480,8 @@ const sheetOf = (url: string): string => `${withoutTrailing(url, '/')}/all`;
 const MessageToSend: React.FC<{ issued: IssuedGrantLink; voice: PersonVoice; name: string }> = ({ issued, voice, name }) => {
   const t = useT();
   const id = React.useId();
+  // The sheet is linked only as a page: http: or https: (workplan 0163 T4).
+  const sheet = linkableAddress(sheetOf(issued.url));
   const copies = issued.copies;
   const spoken = issued.voice ?? voice;
   const language = languageOf(spoken) ?? 'en';
@@ -537,17 +540,19 @@ const MessageToSend: React.FC<{ issued: IssuedGrantLink; voice: PersonVoice; nam
         {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
         {copied ? t('personLink.message.copied') : t('personLink.message.copy')}
       </button>
-      <p className="mt-2 text-sm">
-        <a
-          href={sheetOf(issued.url)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-blue-700 underline underline-offset-2 hover:text-blue-900"
-        >
-          {t('personLink.print', { name })}
-          <span className="sr-only"> {t('common.newTab')}</span>
-        </a>
-      </p>
+      {sheet !== null && (
+        <p className="mt-2 text-sm">
+          <a
+            href={sheet}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-blue-700 underline underline-offset-2 hover:text-blue-900"
+          >
+            {t('personLink.print', { name })}
+            <span className="sr-only"> {t('common.newTab')}</span>
+          </a>
+        </p>
+      )}
     </div>
   );
 };
