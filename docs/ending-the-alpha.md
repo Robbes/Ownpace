@@ -115,7 +115,9 @@ the owner's job.
    [billing-rehearsal-on-ota.md](./billing-rehearsal-on-ota.md) says: a tier ordered, the month
    invoiced, numbered, paid and booked, a year bought, and a withdrawal that credits and refunds
    it all.
-3. **Tell the testers, with their numbers.** No yes could be taken during the alpha, so every
+3. **Tell the testers, with their numbers.** `./deploy/compose/operator.sh testers` prints
+   every tester's address, to paste into Bcc ([operator runbook](./operator-runbook.md),
+   *Writing to the testers*). No yes could be taken during the alpha, so every
    organisation is on Free at the switch: six paths at the same time (each kind of data in a
    migration is one), 150 GB counted from the switch, and one pass a day (ADR-0014). Everything
    moved during the alpha never counts, so every organisation starts at 0 GB counted, and its

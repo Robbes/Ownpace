@@ -821,6 +821,30 @@ run once on live, before any tester, from the copy `deploy-live.sh` took before 
 steps 1 to 10, and step 11 as far as lifting the hold. It worked. Step 11's proof could not
 follow, since live had no migration and so no pass ran.
 
+## Writing to the testers
+
+The Alpha conditions promise the testers a mail at least 7 days before a reset or the end, and one
+after a breach of their data. Write from `support@ownpace.eu`. Who the testers are is in live's
+database, and one command prints every address at once, from live's own checkout:
+
+```bash
+cd ~/ownpace-live && ./deploy/compose/operator.sh testers
+```
+
+It ends with one line of addresses, separated by commas. Paste that line into **Bcc**, never into
+To or Cc, and put the support address in To: showing testers each other's addresses is a breach of
+their data, and goes in the breach register ([breach-procedure.md](./breach-procedure.md)).
+`./deploy/compose/operator.sh testers --list` first names each address's organisation, its role,
+and whether that person has signed in yet.
+
+A tester is a person in an open organisation who has signed in, or whose request you granted and
+who has not signed in yet. Left out, and counted on the first lines: your own operator address,
+and people a tester invited who have not joined. Closed organisations, and removed, declined and
+suspended members, are not read. It reads only, over the owner connection, and writes nothing.
+
+Write Dutch first, then English. If live is lost, the command cannot run, and the support mailbox
+is the list (the next section).
+
 ## If the machine is lost during the alpha
 
 Live keeps no backups during the alpha, so a lost machine takes with it everything only that
@@ -846,8 +870,10 @@ machine (0134 T4) is what prevents it.
 
 What you do:
 
-1. Tell each tester, from the list of testers (0134 T4), with the alpha conditions' paragraph on
-   backups.
+1. Tell each tester, with the alpha conditions' paragraph on backups. The support mailbox is the
+   list of testers (0134 T4; the owner, 2026-11-29): the request each of them sent you reached
+   it, and so did the copy of each invitation the service sent from it.
+   `operator.sh testers` cannot help here, since it reads live.
 2. Bring live up again as 0132 T1b to T1e do, with the copy of live's `.env` if you have one.
    A new identity provider reads its `ZITADEL_PAT_EXPIRY` date once, at its first start, and
    refuses to start on a date already past. The line can stay as it is: the bring-up

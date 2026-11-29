@@ -18,6 +18,7 @@
     "operator:moneybird": "node src/scripts/operator.ts moneybird",
     "operator:remove": "node src/scripts/operator.ts remove",
     "operator:secrets": "node src/scripts/operator.ts secrets",
+    "operator:testers": "node src/scripts/operator.ts testers",
     "seed:managed": "node src/scripts/seed-managed.ts",
     "start": "node src/index.ts",
     "test": "vitest run",
