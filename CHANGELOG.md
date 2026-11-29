@@ -31,6 +31,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Nothing the API answers changes. `apps/api/src/openapi-spec.unit.test.ts` holds each rule, so a
   new door cannot leave one out.
 
+### Fixed
+
+- **The cost estimate refuses an amount no account has** (workplan 0178, the running API's scan).
+  `POST /api/billing/estimate` priced whatever number it was given: an amount below zero made an
+  estimate below zero, and one so far past any account's that the sum overflowed, above zero or
+  below it, answered 200 with no total at all. Each amount is now from 0 up to a billion GB, hours
+  or syncs, which is past any account's and still priced to the cent; below zero or past it, the
+  estimate is refused with the API's validation 400, which names the amount. The API's description
+  says the same bounds. Nothing in the web app asks for an estimate, so nobody sees a change.
+  `apps/api/src/routes/billing/an-amount-no-account-has.unit.test.ts` holds it.
+
 ### Security
 
 - **The Mollie webhook asks Mollie only about a payment, and refuses where payments are not set

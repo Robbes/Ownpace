@@ -8501,11 +8501,14 @@ paths:
           application/json:
             schema:
               type: object
+              description: |
+                Each amount is from 0 up to a billion GB, hours or syncs, which is past any
+                account's. An amount below zero, or past a billion, is refused with 400.
               properties:
-                storageUsedGB: { type: number }
-                egressGB: { type: number }
-                computeHours: { type: number }
-                syncCount: { type: number }
+                storageUsedGB: { type: number, minimum: 0, maximum: 1000000000 }
+                egressGB: { type: number, minimum: 0, maximum: 1000000000 }
+                computeHours: { type: number, minimum: 0, maximum: 1000000000 }
+                syncCount: { type: number, minimum: 0, maximum: 1000000000 }
       responses:
         '200':
           description: The estimate, in integer cents.
