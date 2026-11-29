@@ -43,6 +43,7 @@
 #   ./deploy/compose/operator.sh check [kind]
 #   ./deploy/compose/operator.sh clean <kind> [--confirm]
 #   ./deploy/compose/operator.sh secrets
+#   ./deploy/compose/operator.sh testers [--list]
 #   ./deploy/compose/operator.sh moneybird check
 #   ./deploy/compose/operator.sh moneybird proof
 #   ./deploy/compose/operator.sh moneybird nightly
@@ -155,6 +156,7 @@ if [ "$#" -eq 0 ]; then
   echo "  ./deploy/compose/operator.sh check [kind]" >&2
   echo "  ./deploy/compose/operator.sh clean <kind> [--confirm]" >&2
   echo "  ./deploy/compose/operator.sh secrets" >&2
+  echo "  ./deploy/compose/operator.sh testers [--list]" >&2
   echo "  ./deploy/compose/operator.sh links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]" >&2
   echo "  ./deploy/compose/operator.sh close <tenant-id> <window-days> --by <your-subject> --reference <the tester's request>" >&2
   echo "  ./deploy/compose/operator.sh moneybird check" >&2

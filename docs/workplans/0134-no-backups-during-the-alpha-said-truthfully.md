@@ -2,7 +2,30 @@
 
 > **In one line:** Making the alpha's no-backups decision true on `ownpace-live`: `BACKUP_RETENTION_DAYS` equal to the days a pre-deploy copy is kept, so the erasure sentence says so, alpha-conditions wording, a runbook note on a lost machine, an off-machine `.env` copy, and a design for drilled database backups.
 
-## Status — 2026-11-08 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29: the support mailbox is the list of testers, and `operator.sh testers` prints their
+addresses (T4, open question 2).** On the branch
+`claude/ownpace-public-readiness-y7orc6-a23-testers`, #2242, on the owner's answers of 2026-11-29.
+
+- **The list.** Asked which rule ends the list of testers, for example *"until the end of the
+  Alpha, then 6 months"*, the owner answered *"Yes. The mailbox"*. So the support mailbox is the
+  list, kept until the end of the Alpha and 6 months more, and there is no separate one: T4's list
+  off the machine is that mailbox. It is at the mail provider, so it outlives a lost machine. Each
+  request's notice reaches it, and so does the copy of each invitation the service sends (privacy
+  §4.4, §4.6).
+- **The command.** Asked whether to build a command that prints every tester's address, the owner
+  answered *"Yes, make it easy for me to run and fetch all mailadressess to copy/paste into bcc"*,
+  and then *"Put it in Alpha 23"* (0146's Status). `./deploy/compose/operator.sh testers` reads
+  live's database over the owner connection and prints each tester's address once, on one line to
+  paste into Bcc. `--list` first names each address's organisation, role and state. It writes
+  nothing. It reads live, so after a lost machine the mailbox is still the list (the runbook,
+  *Writing to the testers*, and step 1 of *If the machine is lost during the alpha*).
+- **Still owed before the first invitation.** Privacy §9 keeps support mail, and the copies of the
+  service's own mail, *"until the question or problem is resolved, and then 6 months more"*. For a
+  granted request's notice and an invitation's copy, that is shorter than the owner's rule. The
+  privacy text needs the owner's rule, in their words and in Dutch. T4's copy of live's `.env`
+  stays the owner's, as on 2026-10-29.
 
 **2026-11-08: the tester guide says the copy's 7 days (T2's note).** On the branch
 `claude/ownpace-public-readiness-y7orc6-a7-records`, merged as #1843 (`d227b15f`), on the owner's
@@ -367,7 +390,7 @@ runbook's recipe and `docs/deployment.md` as fixed in #1137.
 | T1 The erasure sentence says there are no backups | ✅ **done** in #1214, merged 2026-09-27: (a) the wording and (b) the start-up check, a warning in production and fatal with the alpha setting on (open question 4, the owner's answer still owed). (c), the check of the Trigger.dev store, done 2026-09-27, merged as #1240: it found tester data, and open question 3 was answered (a) the same day. That (a) ✅ **done** in #1267, merged 2026-09-28 (`871f2d50`): a run's error, discovery's output and its logs leave Trigger.dev a reference and a category — *was:* (c)'s (a) built 2026-09-28, not merged; 📋 Decided 2026-09-24 (D1) for the setting and the wording; the start-up check 📋 Proposed | §3. The close response then says *"This deployment keeps no backups"*. The comments that say the reference deployment keeps seven days are corrected. The code default stays 7, for the reason §3 gives. (a) is the wording, (b) the start-up check, (c) *A check before the sentence is trusted*. |
 | T2 The alpha conditions say it, in Dutch first | ✅ **Done**: the paragraph is the Alpha conditions' §6 in both languages, the copy before an update and its 7 days in it (`site/legal/alpha.nl.md`:93, `site/legal/alpha.md`:291), final in #1532, merged 2026-10-07 (`6fa314a1`), on live since 2026-10-28 (0139 T10); the lawyer's pass is before the first paid tier (0139 T1); corrected 2026-11-01 — *was:* 📋 **Decided 2026-09-24** (D1, D2, D3); one sentence added 2026-09-28 for the dump before each deploy (open question 1 (b)) | §3. A paragraph drafted here for 0139's lawyer's pass. 0131 T1's note carries the short form. *(2026-10-04: since the owner's welcome (0131 D4's amendment), both Alpha mails carry the short form, and the conditions §6 the full one. The tester guide names the one copy before an update, but not its 7 days. The note is the owner's welcome only.)* *(2026-11-08: the guide says its 7 days too, in §6's words; Status.)* |
 | T3 What a lost machine costs, written down | ✅ **done** in #1238, merged 2026-09-27: the runbook's section, ADR-0020 amended, the downgrade refusal, no squash in the alpha — *was:* 📋 **Proposed** | §3. A runbook section for the owner. ADR-0020's operative rule is amended to what is built. No squash of either migration chain during the alpha. |
-| T4 The keys and the list of testers, once, off the machine | ⏳ **Owner** (recommended); *2026-10-29: not now, the owner's choice during live's alpha.2 checks: "I don't want the env away from [the machine] now" (0139 Status, 2026-10-29)* | §3. A copy of live's `.env` that only the owner can open, taken after live's first bring-up (0132 T1b to T1d) and before the first tester connects. The list of testers, because the access queue that holds it would be lost too. |
+| T4 The keys and the list of testers, once, off the machine | ⏳ **Owner** (recommended); *2026-10-29: not now, the owner's choice during live's alpha.2 checks: "I don't want the env away from [the machine] now" (0139 Status, 2026-10-29)*; *2026-11-29: the list of testers is the support mailbox, kept until the end of the Alpha and 6 months more (the owner: "Yes. The mailbox")* | §3. A copy of live's `.env` that only the owner can open, taken after live's first bring-up (0132 T1b to T1d) and before the first tester connects. The list of testers, because the access queue that holds it would be lost too. |
 | T5 Backups of both databases, encrypted, off the machine, drilled | 🅿️ **Parked (trigger: before the first paying customer, or when the alpha ends, whichever comes first)** | §3. Both databases and the roles, one retention number for the pruning and the erasure sentence, a restore drill in the managed gate and on live's timer (0132 T7), a dump before each migrating deploy of live (0132 T6), a stated RPO and RTO. The dump before each deploy comes during the alpha already, on the machine (open question 1 (b), 2026-09-28). |
 
 ## 1. What there is today
@@ -938,6 +961,9 @@ before the first invitation. T5 waits for its trigger.
 2. **T4: take the copy of `.env` and the list of testers off the machine?** Recommended: yes,
    both, before the first invitation. Where they are kept is the owner's choice, within T4's
    rules.
+   *Answered for the list, 2026-11-29: the support mailbox is the list, kept until the end of
+   the Alpha and 6 months more (the owner: "Yes. The mailbox"; the Status block). The `.env`
+   copy: not now (2026-10-29).*
 3. **The dumps of live's Trigger.dev store during the alpha.** Keep them, as the orchestration
    plane's rollback aid, if T1's check finds no tester data in the store? Or stop them for the
    alpha? Keeping them is recommended, because that store is what *"cannot be rebuilt

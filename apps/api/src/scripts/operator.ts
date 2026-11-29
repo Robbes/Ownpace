@@ -106,6 +106,7 @@ const USAGE = `Usage:
   operator:check [kind]
   operator:clean <kind> [--confirm]
   operator:secrets
+  operator:testers [--list]
   operator:links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]
   operator:close <tenant-id> <window-days> --by <your-subject> --reference <the tester's request>
   operator:moneybird check
@@ -1056,6 +1057,22 @@ async function main(): Promise<void> {
               : await nightlyMoneybird(process.env, new Date());
         for (const line of report.lines) log.info(line);
         if (!report.ok) process.exitCode = 1;
+        break;
+      }
+
+      case 'testers': {
+        // Every tester's address, ready to paste into Bcc (operator-testers.ts).
+        // Read only: it refuses a connection row security applies to, and
+        // writes nothing.
+        const { runTestersVerb } = await import('./operator-testers.ts');
+        const report = await runTestersVerb(rest, async (text, params) =>
+          (await pool.query(text, params === undefined ? undefined : [...params])).rows,
+        );
+        for (const line of report.lines) {
+          if (report.exitCode === 0) log.info(line);
+          else log.error(line);
+        }
+        if (report.exitCode !== 0) process.exitCode = report.exitCode;
         break;
       }
 
