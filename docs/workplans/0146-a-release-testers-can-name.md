@@ -4,17 +4,61 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
-**2026-11-29: alpha.22's counted nights waived, in the owner's words (T4).** On the branch
-`claude/ownpace-public-readiness-y7orc6-a22-waiver`; not merged. The owner wrote, on 2026-11-29, in
+**2026-11-29, morning: `v0.2.0-alpha.22` is released, its nights waived (T2, T4).** Read from GitHub
+on 2026-11-29. Times are UTC.
+
+- **C is `6b893c8d`**, the squash of #2232, the fold, merged on 2026-11-29 at 01:26:56. On C, all
+  green: CI run 46211234481 (its jobs 01:56:16 to 02:29:21, `ci-complete` included; it waited behind
+  `main`'s run on `81e14644`), Security Scan run 46211234522, Images run 46211234494, Semgrep run
+  46211234529, Dockerfile lint run 46211234478, CodeQL run 46211234465 and Nextcloud's second major,
+  run 46211234449. One commit reached `main` after C, as planned: the waiver (#2233), as `baaf3557`,
+  at 02:54:43.
+- **In the counted nights' place**, waived for alpha.22 (*"Yes, I waive the nights and waiting"*,
+  #2233), dispatched on `main` at C: `windows-payload.yml` run 46211245864 (win-x64, its smoke on
+  Windows included, 01:27:09 to 01:28:02); E2E (managed), run 46211250366 (01:27:12 to 01:33:24);
+  then E2E (self-hosted) on Postgres, run 46211779453 (01:34:07 to 01:43:25), and on PGlite, run
+  46212497821 (01:43:33 to 01:49:39), one at a time, each in one attempt. After the waiver, the
+  scheduled Postgres night ran on `baaf3557`, whose tree differs from C's only in the waiver (its
+  line in `scripts/release-nights.mjs`, its two guards and its records): run 46222340949 (03:53:05
+  to 04:02:42), green; and the scheduled PGlite night, run 46246591711 (09:16:35 to 09:22:30),
+  green.
+- **The image scans ran before the tag**, as the fold's entry asks: Security Scan run 46211248077,
+  dispatched on C with `image_scans`, 01:27:11 to 01:29:46, green, 19 images scanned.
+- **Release.** The owner ran it from their own account, first as a preflight alone: run 46237985988
+  (`mode` `preflight`, 07:26:10 to 07:26:57), which passed with nothing refused. Then Release run
+  46246947397 (`mode` `release`), with `waive_nights` set to the owner's words, in one attempt: its
+  preflight passed (09:20:54 to 09:21:37), and it waited at its approve job until the owner approved
+  in the `release` environment (the job ran 09:21:46 to 09:21:50); then the gate scan of C (run
+  46247060716, on `release-gate/v0.2.0-alpha.22`, 09:22:13 to 09:23:12) and the tag (09:23:43)
+  succeeded. The publish job's Security Scan on the tag, run 46247209833 (09:23:59 to 09:25:14),
+  made the release with its body and SBOM; the images, run 46247367218 (09:25:51 to 09:30:34), and
+  the Windows zip, run 46247356580 (09:25:43 to 09:27:13), both on the tag, were green; and verify
+  passed, the run ending at 09:31:33.
+- **What the release carries, uploaded by `github-actions[bot]`:** `bom.json` (925,634 bytes, with
+  the release at 09:25:08), `ownpace-appliance-win-x64-v0.2.0-alpha.22.zip` (50,227,667 bytes,
+  09:27:06) and each image's own SBOM for both platforms: eight files
+  `ownpace-{api,selfhost,web,worker}-0.2.0-alpha.22.linux-{amd64,arm64}.spdx.json` (09:30:28 to
+  09:30:29). Verify, which reads them, passed.
+- **The tag.** `v0.2.0-alpha.22` is tag object `702e3f3e…` on `6b893c8d`, made by
+  `github-actions[bot]` at 09:23:43. Its message has the lines *Release run:
+  https://github.com/Robbes/Ownpace/actions/runs/46246947397*, *Proved by: CI run #6747, Security
+  Scan run #6917 on main, windows-payload run #71; gate scan
+  https://github.com/Robbes/Ownpace/actions/runs/46247060716* and *Nights waived by Robbes, in their
+  words: "Yes, I waive the nights and waiting"*.
+- **The freeze ended with the tag.** The first merge after it was #2234, as `47682b98`, at 09:32:16.
+- **The deploy to live** of alpha.22 is one-way, from alpha.20, as the fold's entry says, and its
+  sheet is filled from this tag. The owner starts it; its record goes in 0132 once it has run.
+
+**2026-11-29: alpha.22's counted nights waived, in the owner's words (T4).** Merged as #2233
+(`baaf3557`) at 02:54:43 UTC, after C and before the Release. The owner wrote, on 2026-11-29, in
 answer to the question for alpha.22's waiver: *"Yes, I waive the nights and waiting"*.
-`v0.2.0-alpha.22` joins `WAIVER_VERSIONS` in
-`scripts/release-nights.mjs` with those words; both list guards name it, and `v0.2.0-alpha.23` is
-now the version a waiver is refused for; `docs/release.md` lists it. It waives the nights and
-nothing else: the commit, the gates and the E2E runs in their place are read as for alpha.21. As
-alpha.21's did, it merges after the fold, whose squash is C (`6b893c8d`), and before the dispatch:
-the Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which
-must be on `main`'s first-parent line. The guards: 119 of 119, and both fail with the new line
-taken out.
+`v0.2.0-alpha.22` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words; both
+list guards name it, and `v0.2.0-alpha.23` is now the version a waiver is refused for;
+`docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the E2E
+runs in their place are read as for alpha.21. As alpha.21's did, it merges after the fold, whose
+squash is C (`6b893c8d`), and before the dispatch: the Release reads `WAIVER_VERSIONS` from `main`
+as it is then, and is given C as `commit`, which must be on `main`'s first-parent line. The guards:
+119 of 119, and both fail with the new line taken out.
 
 **2026-11-29: the fold for `v0.2.0-alpha.22` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.22`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to

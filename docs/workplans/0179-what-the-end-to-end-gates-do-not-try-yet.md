@@ -2,7 +2,13 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-11-28 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29: T6's first nights on `main`.** The scheduled E2E (self-hosted, Postgres), run
+46222340949 on `baaf3557` (alpha.22's C and its waiver), 03:53:05 to 04:02:42 UTC, passed: the
+owner's flows took 76 s, and the upgrade gate after them 163 s. The scheduled PGlite night ran on
+`baaf3557` too, run 46246591711 (09:16:35 to 09:22:30 UTC), and passed: the owner's flows took 74 s;
+the upgrade gate is the Postgres night's.
 
 **2026-11-28, T6 merged.** #2224 merged as `7eb28f3a`, after CI on its last head and the two E2E
 runs below on `16555e00`. Its first nights on `main` are those of 2026-11-28 and 2026-11-29.
