@@ -11,6 +11,13 @@
  * Idempotent: Mollie may deliver the same event more than once. Re-applying a
  * terminal transition is a no-op — once an invoice is `paid`/`void` we do not
  * rewrite it, and we always answer 200 so Mollie stops retrying.
+ *
+ * Asked only about a payment (workplan 0178, the running API's scan): where
+ * payments are not set up, every post is 404 `payments_not_set_up`, not a
+ * server error; an id that is not of the form Mollie writes is 400
+ * `not_a_payment_id`, before Mollie is asked anything; and a payment Mollie
+ * does not know is acknowledged, as one without our metadata is.
+ * `a-webhook-that-asks-only-about-a-payment.unit.test.ts` holds it.
  */
 
 import { Router } from 'express';
@@ -18,12 +25,22 @@ import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Request, Response } from 'express';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/managed/schema-managed';
-import { getMollieService, type MolliePayment } from '../../services/mollie/index.ts';
+import { MollieApiError } from '@mollie/api-client';
+import { getMollieService, mollieIsSetUp, type MolliePayment } from '../../services/mollie/index.ts';
 import { getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import { log } from '@openmig/shared';
 import { serverFault } from '../../server-fault.ts';
 
 const router = idsThatAreNoUuid(Router());
+
+/**
+ * A Mollie payment id, as Mollie writes it: `tr_`, then letters and digits.
+ * Mollie's own client checks only the `tr_`, and writes the rest into the path
+ * of the request it sends with this service's key, so an id with a `/`, a `?`
+ * or a `#` in it would reach past its own part of that path. One that is not
+ * of this form is refused before Mollie is asked anything.
+ */
+export const MOLLIE_PAYMENT_ID = /^tr_[A-Za-z0-9]{1,64}$/;
 
 /**
  * What Mollie took, in cents, from its amount (`"12.00"`, always two
@@ -60,15 +77,37 @@ function invoiceStatusFor(paymentStatus: MolliePayment['status']): 'paid' | null
  */
 router.post('/mollie', async (req: Request, res: Response) => {
   try {
+    // Without a key there is no payment to ask about, so no post is ours:
+    // a refusal, not a fault of ours.
+    if (!mollieIsSetUp()) {
+      res.status(404).json({ error: 'payments_not_set_up', message: 'Payments are not set up on this service.' });
+      return;
+    }
     const paymentId = req.body?.id;
     if (!paymentId || typeof paymentId !== 'string') {
-      res.status(400).json({ error: 'Missing payment ID' });
+      res.status(400).json({ error: 'Missing payment ID', message: 'Mollie posts the payment id as `id`.' });
+      return;
+    }
+    if (!MOLLIE_PAYMENT_ID.test(paymentId)) {
+      res.status(400).json({ error: 'not_a_payment_id', message: 'This is not a Mollie payment id.' });
       return;
     }
 
     // Fetch the authoritative payment (never trust the webhook body).
     const mollieService = getMollieService();
-    const payment = await mollieService.processWebhook(paymentId);
+    let payment: Awaited<ReturnType<typeof mollieService.processWebhook>>;
+    try {
+      payment = await mollieService.processWebhook(paymentId);
+    } catch (error) {
+      if (error instanceof MollieApiError && error.statusCode === 404) {
+        // Mollie knows no such payment: nothing to record, and an
+        // acknowledgement so Mollie stops retrying, as below.
+        log.warn(`Mollie webhook ${paymentId}: Mollie knows no such payment`);
+        res.status(200).json({ received: true });
+        return;
+      }
+      throw error;
+    }
 
     const tenantId = payment.metadata?.tenantId;
     const invoiceId = payment.metadata?.invoiceId;

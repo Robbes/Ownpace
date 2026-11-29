@@ -8788,6 +8788,11 @@ paths:
         the request, because anyone can post here.
 
         `application/x-www-form-urlencoded`, which is what the provider sends.
+
+        Only an id of the form Mollie writes (`tr_`, then letters and digits)
+        is asked about; any other is refused before the provider is asked
+        anything. A payment the provider does not know is acknowledged, as one
+        that carries no metadata of ours is.
       security: []
       requestBody:
         required: true
@@ -8799,6 +8804,16 @@ paths:
                 id: { type: string, description: The provider's payment id. }
       responses:
         '200': { description: Acknowledged. }
+        '400':
+          description: '`Missing payment ID`, or `not_a_payment_id`: an id that is not of the form Mollie writes.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`payments_not_set_up`: this service has no Mollie key, so no payment of it exists.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/billing/webhooks/mollie/test:
     get:

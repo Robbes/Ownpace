@@ -242,6 +242,14 @@ class MollieService {
 // Singleton instance
 let mollieService: MollieService | null = null;
 
+/**
+ * Whether payments are set up on this service: a Mollie key is configured.
+ * Without one there is no payment to ask about, and `getMollieService` throws.
+ */
+export function mollieIsSetUp(): boolean {
+  return Boolean(process.env.MOLLIE_API_KEY);
+}
+
 export function getMollieService(): MollieService {
   if (!mollieService) {
     const apiKey = process.env.MOLLIE_API_KEY;
