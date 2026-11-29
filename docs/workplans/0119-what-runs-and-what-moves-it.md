@@ -4,6 +4,14 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29: what alpha.23 moves: nothing this plan tracks.** The fold for `v0.2.0-alpha.23`
+(0146's entry of the same day) carries what `main` merged after alpha.22's C, `6b893c8d`: 7 pull
+requests (0146's entry lists them). None moves an image, an npm package, an Action or a pin, and
+neither migration chain gains a file, so live's deploy from alpha.22 is reversible (0146). Still
+waiting, as the pin watch last read them: Stalwart v1.2.1, the owner's call; CodeQL's action
+v4.39.5, for Dependabot's pull request; and the image scans' open alerts, each on an upstream
+release (0178).
+
 **2026-11-29: what alpha.22 moves, which live takes with its deploy.** The fold for
 `v0.2.0-alpha.22` (0146's entry of the same day) carries what `main` merged after alpha.21's C,
 `c34b30f8`: 19 pull requests (0146's entry lists them). What alpha.22 moves:
