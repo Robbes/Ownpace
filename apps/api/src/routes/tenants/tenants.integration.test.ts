@@ -299,13 +299,16 @@ describe('API Tenant Isolation', () => {
   });
 
   describe('POST /api/tenants', () => {
-    it('is not available through the tenant-scoped API (501, not a silent 500)', async () => {
+    it('is not available through the tenant-scoped API (405, not a silent 500)', async () => {
       const response = await request
         .post('/api/tenants')
         .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
         .send({ name: 'New Tenant', slug: 'new-tenant' });
 
-      expect(response.status).toBe(501);
+      // 405 with the methods it takes, not the 501 it was until workplan 0178:
+      // this resource takes no POST, which is no fault of the server's.
+      expect(response.status).toBe(405);
+      expect(response.headers.allow).toBe('GET, HEAD');
     });
   });
 

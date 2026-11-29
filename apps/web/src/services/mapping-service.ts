@@ -623,7 +623,7 @@ export type Mapping = z.infer<typeof MappingSchema>;
 export type MappingListItem = z.infer<typeof MappingListItemSchema>;
 
 // Tenant API — only what the Tenants screen uses. `create` is gone because the
-// server answers it with a deliberate 501 (tenant creation is a cross-tenant
+// server answers it with a deliberate 405 (tenant creation is a cross-tenant
 // bootstrap operation, see the route's comment); `list` and `delete` had no
 // screen and went with the rest of the dead surface (0026 T2).
 export const tenantApi = {
