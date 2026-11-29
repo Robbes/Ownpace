@@ -472,7 +472,8 @@ describe('what the person is told', () => {
     const link = await mintLink('grant');
     const { calls, fetchImpl } = zammad();
     const res = await request(app({ env: {}, fetchImpl })).post(`/api/grant/${link.token}/report`).send(REPORT);
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('reporting_unavailable');
     expect(res.body.reason).toBe('Reporting a link is not set up on this service.');
     expect(calls).toEqual([]);
   });

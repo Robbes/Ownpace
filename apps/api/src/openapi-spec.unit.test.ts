@@ -321,9 +321,27 @@ describe('the spec and the routers agree', () => {
 });
 
 describe('the spec says the things a reader would otherwise get wrong', () => {
-  it('documents tenant creation as the 501 it really is', () => {
+  it('documents tenant creation as the 405 it really is, and as no server error', () => {
     const post = spec.paths?.['/api/tenants']?.post as { responses?: Record<string, unknown> };
-    expect(Object.keys(post?.responses ?? {})).toContain('501');
+    expect(Object.keys(post?.responses ?? {}).sort()).toEqual(['401', '405']);
+  });
+
+  it('documents a report where none is set up as a 404, an answer about the service, not a 5xx', () => {
+    const ops: Array<[string, 'get' | 'post']> = [
+      ['/api/problem-reports/preview', 'get'],
+      ['/api/problem-reports', 'post'],
+      ['/api/grant/{link}/report', 'post'],
+      ['/api/view/{link}/report', 'post'],
+    ];
+    for (const [path, method] of ops) {
+      const op = spec.paths?.[path]?.[method] as { responses?: Record<string, { description?: string }> };
+      const responses = op?.responses ?? {};
+      const at = `${method.toUpperCase()} ${path}`;
+      expect(Object.keys(responses), at).toContain('404');
+      // A 503 stays only for what is down for a while (a link that could not
+      // be checked just now), never for what this service does not have.
+      expect(responses['503']?.description ?? '', at).not.toMatch(/set up/);
+    }
   });
 
   it('keeps applying a deletion behind a refusal path', () => {

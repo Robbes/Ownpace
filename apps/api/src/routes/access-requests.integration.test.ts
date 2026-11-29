@@ -7,7 +7,7 @@
 // the limiter's arithmetic, `access-request-under-rls.unit.test.ts` the database's
 // refusal to let a tenant read what is written here. What only a served request
 // can show is that the route WRITES without a tenant at all — the property the
-// whole feature rests on, and the one `POST /api/tenants` answers 501 for.
+// whole feature rests on, and the one `POST /api/tenants` answers 405 for.
 //
 // UUID Family: acce0000-e29b-41d4-a716-4466554401xx
 
