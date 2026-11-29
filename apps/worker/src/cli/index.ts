@@ -42,7 +42,7 @@ import * as cutoverCli from './cutover-commands.ts';
 import { measureGoogleSyncAtTheMachine } from './measure-google-sync.ts';
 import { runCutoverGate, testMarkerOf } from '../jobs/cutover-gate.ts';
 import { raiseThePeakWhereThereIsOne } from '../the-peak-where-there-is-one.ts';
-import { log } from '@openmig/shared';
+import { log, microsoftTokenEndpoint } from '@openmig/shared';
 
 /** Parse cutover CLI arguments */
 function parseArgs(): {
@@ -303,7 +303,7 @@ async function main() {
       process.exit(1);
     }
     const provider = createTokenProvider({
-      tokenEndpoint: `https://login.microsoftonline.com/${tenantId}/oauth2/v2.0/token`,
+      tokenEndpoint: microsoftTokenEndpoint(tenantId),
       clientId: available.clientId,
       clientSecret: available.clientSecret,
       tenantId,

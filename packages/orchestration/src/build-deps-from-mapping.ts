@@ -100,7 +100,7 @@ import {
   hasCirruxDriveGrant,
   type CirruxClientEnv,
 } from '@openmig/shared';
-import { parseRecentOnly, type RecentOnlySetting } from '@openmig/shared';
+import { microsoftTokenEndpoint, parseRecentOnly, type RecentOnlySetting } from '@openmig/shared';
 import { PgLedger, PgCursorStore, organisationIsOpen, plainDb, tenantScopedDb, withTenant, type PgDatabase } from '@openmig/ledger';
 import { SecretStore } from '@openmig/core/secret-store';
 import { mailboxMapping } from '@openmig/ledger';
@@ -1651,7 +1651,7 @@ function buildImapSourceFromCredentials(
   const tokenProvider =
     !accessToken && !password && appRegistration
       ? createTokenProvider({
-          tokenEndpoint: `https://login.microsoftonline.com/${appRegistration.tenantId}/oauth2/v2.0/token`,
+          tokenEndpoint: microsoftTokenEndpoint(appRegistration.tenantId),
           clientId: appRegistration.clientId,
           clientSecret: appRegistration.clientSecret,
           refreshToken: appRegistration.refreshToken,

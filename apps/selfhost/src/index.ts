@@ -140,7 +140,7 @@ import {
 } from '@openmig/orchestration/drive-source-factory';
 import { renderMetrics, METRICS_CONTENT_TYPE, setAppEventSink, parseLogFilters, setAuditExportSink, AUDIT_PSEUDONYM_PURPOSE, auditCursorAfter, auditExportLine, parseAuditExportQuery, pseudonymizer } from '@openmig/shared';
 import { UNREADABLE_ANSWER_EVENT, loggableUrl, newReference, parseUnreadableAnswer, recordAppEvent, unreadableAnswerLogLine } from '@openmig/shared';
-import { MxCheckPace } from '@openmig/shared';
+import { MxCheckPace, microsoftTokenEndpoint } from '@openmig/shared';
 import { isCrossSiteWrite } from './cross-site.ts';
 import { answersTo, describeAllowlist, hostAllowlistFrom, namedHost } from './host-allowlist.ts';
 import {
@@ -1425,7 +1425,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               return { kind: 'not_enumerable', reason: directoryNotEnumerable(available.reason) };
             }
             const tokenProvider = createTokenProvider({
-              tokenEndpoint: `https://login.microsoftonline.com/${graphSource!.tenantId!}/oauth2/v2.0/token`,
+              tokenEndpoint: microsoftTokenEndpoint(graphSource!.tenantId!),
               clientId: available.clientId,
               clientSecret: available.clientSecret,
               tenantId: graphSource!.tenantId!,
@@ -1625,7 +1625,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
               return { kind: 'not_enumerable', reason: groupsNotEnumerable(available.reason) };
             }
             const tokenProvider = createTokenProvider({
-              tokenEndpoint: `https://login.microsoftonline.com/${graphSource.tenantId!}/oauth2/v2.0/token`,
+              tokenEndpoint: microsoftTokenEndpoint(graphSource.tenantId!),
               clientId: available.clientId,
               clientSecret: available.clientSecret,
               tenantId: graphSource.tenantId!,
@@ -2295,7 +2295,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const driveSharing = driveSharingAvailability(process.env);
         const graphToken = () => {
           const provider = createTokenProvider({
-            tokenEndpoint: `https://login.microsoftonline.com/${graphSource!.tenantId!}/oauth2/v2.0/token`,
+            tokenEndpoint: microsoftTokenEndpoint(graphSource!.tenantId!),
             clientId: (available as { clientId: string }).clientId,
             clientSecret: (available as { clientSecret: string }).clientSecret,
             tenantId: graphSource!.tenantId!,

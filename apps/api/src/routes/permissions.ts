@@ -62,6 +62,7 @@ import {
   microsoftAccountCalendarSharingNotRead,
   microsoftAccountFileSharingNotRead,
   microsoftAccountMailboxAccessNotRead,
+  microsoftTokenEndpoint,
   log,
   notReadListing,
   notReadSaid,
@@ -330,7 +331,7 @@ export const O365_NOT_READ_WITH_ITS_OWN_REGISTRATION = O365_NOT_READ_WITH_ITS_OW
 
 function graphToken(available: Available, graphTenantId: string): () => Promise<string> {
   const provider = createTokenProvider({
-    tokenEndpoint: `https://login.microsoftonline.com/${graphTenantId}/oauth2/v2.0/token`,
+    tokenEndpoint: microsoftTokenEndpoint(graphTenantId),
     clientId: available.clientId,
     clientSecret: available.clientSecret,
     tenantId: graphTenantId,

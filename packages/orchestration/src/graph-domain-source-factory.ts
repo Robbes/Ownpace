@@ -20,7 +20,7 @@
  * read, application permissions only) is combined with the delegated flow.
  */
 
-import { delegatedFlowCannotReadMailbox, entraClientIdMissing, entraFlowNotChosen } from '@openmig/shared';
+import { delegatedFlowCannotReadMailbox, entraClientIdMissing, entraFlowNotChosen, microsoftTokenEndpoint } from '@openmig/shared';
 import type {
   CalendarSource,
   ContactSource,
@@ -139,7 +139,7 @@ export function graphTokenProviderWithScope(
     });
   }
   return createTokenProvider({
-    tokenEndpoint: `https://login.microsoftonline.com/${endpoint.tenantId}/oauth2/v2.0/token`,
+    tokenEndpoint: microsoftTokenEndpoint(endpoint.tenantId),
     clientId: creds.clientId,
     clientSecret: creds.clientSecret,
     refreshToken: creds.refreshToken,

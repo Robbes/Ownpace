@@ -17,12 +17,35 @@ import type { DiscoveryDomain } from './discovery.ts';
 
 const AUTHORITY = 'https://login.microsoftonline.com';
 
+/**
+ * THE TENANT AS ONE PART OF THE PATH (workplan 0178, after the code scan). A
+ * tenant id comes from outside the code: the Microsoft 365 connection an
+ * organisation saved, an appliance's mapping file, the worker's command line,
+ * a consent's choice. Written URL-encoded, a `/`, `?` or `#` in it stays
+ * inside its own segment, on Microsoft's host; a GUID, a domain name or
+ * `common` is written exactly as it is. Empty, `.` and `..` are no segment a
+ * URL keeps (a parser drops or climbs them, `%2e` included), so they are
+ * refused rather than sent. Every address a token is asked at is built here:
+ * `scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts` holds that.
+ */
+function tenantSegment(tenant: string): string {
+  if (tenant === '' || tenant === '.' || tenant === '..') {
+    throw new Error('A Microsoft tenant id is a GUID, a domain name or "common", and this one is empty or a dot segment');
+  }
+  return encodeURIComponent(tenant);
+}
+
+/** The tenant's authority, as MSAL is given it. */
+export function microsoftAuthority(tenant: string): string {
+  return `${AUTHORITY}/${tenantSegment(tenant)}`;
+}
+
 /** Tenant-scoped, because Microsoft's are. */
 export function microsoftAuthEndpoint(tenant: string): string {
-  return `${AUTHORITY}/${encodeURIComponent(tenant)}/oauth2/v2.0/authorize`;
+  return `${microsoftAuthority(tenant)}/oauth2/v2.0/authorize`;
 }
 export function microsoftTokenEndpoint(tenant: string): string {
-  return `${AUTHORITY}/${encodeURIComponent(tenant)}/oauth2/v2.0/token`;
+  return `${microsoftAuthority(tenant)}/oauth2/v2.0/token`;
 }
 
 /**

@@ -26,7 +26,7 @@
  * So the callers hand this function values that are already known to be present.
  */
 
-import { delegatedFlowCannotReadMailbox } from '@openmig/shared';
+import { delegatedFlowCannotReadMailbox, microsoftTokenEndpoint } from '@openmig/shared';
 import type { SourceConnector, ThrottleLimiter } from '@openmig/shared';
 import {
   GraphMailSource,
@@ -130,7 +130,7 @@ export function buildGraphMailSourceFrom(
   }
 
   const tokenProvider = createTokenProvider({
-    tokenEndpoint: `https://login.microsoftonline.com/${endpoint.tenantId}/oauth2/v2.0/token`,
+    tokenEndpoint: microsoftTokenEndpoint(endpoint.tenantId),
     clientId: creds.clientId,
     clientSecret: creds.clientSecret,
     refreshToken: creds.refreshToken,

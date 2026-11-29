@@ -8,6 +8,7 @@ import type {
   OAuth2Token,
   TokenStatus,
 } from "@openmig/shared";
+import { microsoftAuthority } from "@openmig/shared";
 
 /**
  * MSAL-based TokenProvider implementation.
@@ -171,9 +172,8 @@ export class MsalTokenProvider implements TokenProvider {
     const msalNode = await import("@azure/msal-node");
 
     // Build MSAL configuration
-    const authority = this.config.tenantId
-      ? `https://login.microsoftonline.com/${this.config.tenantId}`
-      : "https://login.microsoftonline.com/common";
+    // One segment, URL-encoded, on Microsoft's host (microsoftAuthority).
+    const authority = microsoftAuthority(this.config.tenantId || "common");
 
     const msalConfig = {
       auth: {
@@ -234,9 +234,8 @@ export class MsalTokenProvider implements TokenProvider {
 
     // Dynamically import MSAL to avoid hard dependency
     const msalNode = await import("@azure/msal-node");
-    const authority = this.config.tenantId
-      ? `https://login.microsoftonline.com/${this.config.tenantId}`
-      : "https://login.microsoftonline.com/common";
+    // One segment, URL-encoded, on Microsoft's host (microsoftAuthority).
+    const authority = microsoftAuthority(this.config.tenantId || "common");
     const publicClientApp = new msalNode.PublicClientApplication({
       auth: { clientId: this.config.clientId, authority },
     });
