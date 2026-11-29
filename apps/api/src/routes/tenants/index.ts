@@ -120,10 +120,15 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
  * the new row's id to equal `app.current_tenant`, which a freshly-created tenant
  * never satisfies. Rather than attempt a doomed insert and return an opaque 500,
  * be honest — tenants are provisioned via the onboarding/seed path, not here.
+ *
+ * 405, not 501 (workplan 0178, the running API's scan): a 501 says the server
+ * cannot do this for any resource, which is a server error; what is true is
+ * that this resource takes no POST, and a 405 names the methods it does take.
  */
 router.post('/', authenticate, (_req: AuthenticatedRequest, res: Response) => {
-  res.status(501).json({
-    error: 'Not Implemented',
+  res.set('Allow', 'GET, HEAD');
+  res.status(405).json({
+    error: 'method_not_allowed',
     message:
       'Tenant creation is not available through the tenant-scoped API. Provision ' +
       'tenants via the onboarding/seed flow (a privileged, non-tenant-scoped path).',

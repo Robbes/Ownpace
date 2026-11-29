@@ -308,9 +308,10 @@ describe('the route', () => {
     });
   });
 
-  it('refuses to send when it is not', async () => {
+  it('refuses to send when it is not, 404: there is nowhere here to send it', async () => {
     const res = await request(app({ env: {} })).post('/api/problem-reports').send({ description: 'x', page: '/' });
-    expect(res.status).toBe(503);
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('reporting_unavailable');
   });
 
   it('delivers a report as a ticket, and answers its number and nothing else', async () => {

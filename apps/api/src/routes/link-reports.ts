@@ -213,7 +213,9 @@ export function linkReportRoutes(link: ReportedLink, deps: LinkReportDeps = {}):
   router.post('/:link/report', linkAuth, async (req: PersonLinkRequest, res: Response) => {
     const channel = reportChannel(deps.env);
     if (!channel) {
-      res.status(503).json({
+      // Not set up is an answer about this service, not a fault: a 404, as for
+      // a door it does not have, never a 5xx (workplan 0178).
+      res.status(404).json({
         error: 'reporting_unavailable',
         reason: 'Reporting a link is not set up on this service.',
       });

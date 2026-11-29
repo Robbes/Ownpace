@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A service that takes no reports, and a door that makes no organisation, answer a 4xx, not a
+  server error** (workplan 0178, the running API's scan). Where neither Zammad nor mail is set up,
+  `GET /api/problem-reports/preview`, `POST /api/problem-reports` and a link's
+  `POST /api/grant/{link}/report` and `POST /api/view/{link}/report` answered 503, which says that
+  the service is down for a while. They now answer 404 `reporting_unavailable`, with the same
+  sentence: the service has no such door, as for any other it does not have. The web app asks
+  first whether reports are taken and offers no form where they are not, so nobody sees a change.
+  A link's 503 stays for the one thing that is down for a while: a link that could not be checked
+  just now. `POST /api/tenants`, which makes nothing on purpose, answered 501; it now answers 405
+  `method_not_allowed`, with `Allow: GET, HEAD` and the same sentence on where an organisation is
+  made. The API's description says both.
+  `apps/api/src/routes/tenants/an-organisation-is-not-made-here.unit.test.ts` holds the 405, and
+  the report tests and `openapi-spec.unit.test.ts` the 404.
+
 ## [0.2.0-alpha.22] - 2026-11-29
 
 The Test now tells which kind of Soverin mailbox it was given: a personal mailbox's calendars,

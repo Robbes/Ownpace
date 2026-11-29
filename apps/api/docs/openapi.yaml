@@ -1070,15 +1070,22 @@ paths:
       tags: [Tenants]
       summary: Create a tenant — NOT AVAILABLE HERE
       description: |
-        Always `501`. Tenant creation is a cross-tenant bootstrap operation and
-        cannot run through a tenant-scoped request: the RLS insert policy
-        requires the new row's id to equal the current tenant, which a freshly
-        created tenant never satisfies. Documented rather than hidden, because
-        the honest refusal is the contract — tenants are provisioned by the
-        onboarding/seed path.
+        Always `405`, with `Allow: GET, HEAD`. Tenant creation is a cross-tenant
+        bootstrap operation and cannot run through a tenant-scoped request: the
+        RLS insert policy requires the new row's id to equal the current tenant,
+        which a freshly created tenant never satisfies. Documented rather than
+        hidden, because the honest refusal is the contract — tenants are
+        provisioned by the onboarding/seed path. A `405`, not the `501` it was
+        until workplan 0178: this resource takes no POST, which is no fault of
+        the server's.
       responses:
-        '501':
-          description: Not implemented, with the reason and the path that does work.
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '405':
+          description: '`method_not_allowed`, with the reason and the path that does work.'
+          headers:
+            Allow:
+              schema: { type: string }
+              description: The methods this resource takes, `GET, HEAD`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4821,8 +4828,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`reporting_unavailable`: this deployment has neither a Zammad nor mail set up, so it takes no reports.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
-          description: This deployment has neither a Zammad nor mail set up, or the link could not be checked just now.
+          description: The link could not be checked just now.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -5281,8 +5293,13 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: '`reporting_unavailable`: this deployment has neither a Zammad nor mail set up, so it takes no reports.'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
-          description: This deployment has neither a Zammad nor mail set up, or the link could not be checked just now.
+          description: The link could not be checked just now.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7295,8 +7312,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '503':
-          description: This deployment has neither a Zammad nor mail set up.
+        '404':
+          description: '`reporting_unavailable`: this deployment has neither a Zammad nor mail set up, so it takes no reports.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7377,8 +7394,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '503':
-          description: This deployment has neither a Zammad nor mail set up.
+        '404':
+          description: '`reporting_unavailable`: this deployment has neither a Zammad nor mail set up, so it takes no reports.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

@@ -4,6 +4,18 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** On the
+branch `claude/ownpace-public-readiness-y7orc6-a23-not-set-up-is-no-fault`; not merged. Of the
+operations the running API's scan flagged on 2026-11-29, read once on a throwaway stack with the
+owner's yes, those that answered a 5xx on purpose answer a 4xx now, because what they say is no
+fault of the server's. A report where none is set up answers 404 `reporting_unavailable`, not 503:
+nothing is down for a while, and the service has no such door. `POST /api/tenants` answers 405
+`method_not_allowed`, with `Allow: GET, HEAD`, not 501: this resource takes no POST, and an
+organisation is made by the onboarding path. A link's report door answers as the problem report
+does, though the scan never reaches it: the link's own check stops a made-up link first. Its 503
+stays for a link that could not be checked just now. The tests failed first, 6 of the five files'
+128, and pass after: 128 of 128.
+
 **2026-11-29: a Microsoft 365 tenant id stays one part of the path to Microsoft's sign-in
 service.** On the branch `claude/ownpace-public-readiness-y7orc6-a22-entra-tenant-segment`; not
 merged. Read again from the code after the scan's review on 2026-11-26, which listed it as

@@ -701,8 +701,10 @@ describe('the preview is signed-in, for the reporter’s organisation, and limit
     }
   });
 
-  it('answers 503 on a service that takes no reports', async () => {
-    expect((await preview(app({ env: {} }), { page: '/' })).status).toBe(503);
+  it('answers 404 on a service that takes no reports: an answer about the service, not a fault', async () => {
+    const res = await preview(app({ env: {} }), { page: '/' });
+    expect(res.status).toBe(404);
+    expect(res.body.error).toBe('reporting_unavailable');
   });
 
   it("answers a person's previews up to the hour's limit, and then 429 with Retry-After", async () => {

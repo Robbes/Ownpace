@@ -208,7 +208,9 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
   router.get('/preview', authenticate, async (req: AuthenticatedRequest, res: Response) => {
     const channel = reportChannel(deps.env);
     if (!channel) {
-      res.status(503).json({
+      // Not set up is an answer about this service, not a fault: a 404, as for
+      // a door it does not have, never a 5xx (workplan 0178).
+      res.status(404).json({
         error: 'reporting_unavailable',
         reason: 'Reporting a problem is not set up on this service.',
       });
@@ -239,7 +241,9 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
   const mayReport = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     const channel = reportChannel(deps.env);
     if (!channel) {
-      res.status(503).json({
+      // Not set up is an answer about this service, not a fault: a 404, as for
+      // a door it does not have, never a 5xx (workplan 0178).
+      res.status(404).json({
         error: 'reporting_unavailable',
         reason: 'Reporting a problem is not set up on this service.',
       });
