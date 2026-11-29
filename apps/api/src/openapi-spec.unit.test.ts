@@ -42,6 +42,7 @@ import { parse } from 'yaml';
 import { DISCOVERY_DOMAINS } from '@openmig/shared';
 import { GOOGLE_ACCOUNT_CONSENT_DOMAINS } from './routes/migrations/google-account-consent.ts';
 import { MICROSOFT_CONSENT_DOMAINS } from './routes/migrations/microsoft-consent.ts';
+import { UUID_PATH_PARAMS } from './an-id-that-is-no-uuid.ts';
 
 const API_ROOT = join(import.meta.dirname, '..');
 
@@ -624,5 +625,111 @@ describe('the password card’s server, as the route and the page both read it (
     const server = person?.properties?.accounts?.items?.properties?.server;
     expect(Object.keys(server?.properties ?? {}).sort()).toEqual(['domains', 'hosts', 'notTheAddressMail', 'published']);
     expect(server?.properties?.notTheAddressMail?.type).toBe('array');
+  });
+});
+
+describe('the answers the whole API gives before any door, on every door they reach (0178)', () => {
+  // The running API's scan (workplan 0178) reads every answer against this
+  // description. The API refuses some requests before any door: a body it
+  // cannot read and a text with a NUL character (`unreadable-body.ts`), an id
+  // that is no UUID (`an-id-that-is-no-uuid.ts`), another organisation's id
+  // (`requireTenantMatch`). Each door's description names them, in a shape that
+  // lets them through, so the scan's conformance checks flag only a real
+  // mismatch. The fuzzer reaches a different door each night; these hold all.
+  type Schema = {
+    $ref?: string;
+    anyOf?: Schema[];
+    required?: string[];
+    properties?: Record<string, Schema & { enum?: unknown[] }>;
+  };
+  type Resp = { $ref?: string; content?: Record<string, { schema?: Schema }> };
+  type Param = { $ref?: string; in?: string; name?: string };
+  type Op = { requestBody?: unknown; parameters?: Param[]; responses?: Record<string, Resp> };
+  const doc = spec as unknown as {
+    paths: Record<string, Record<string, unknown> & { parameters?: Param[] }>;
+    components: { parameters?: Record<string, Param>; schemas: Record<string, Schema> };
+  };
+  const ERROR = '#/components/schemas/Error';
+  const REFUSAL = '#/components/schemas/Refusal';
+  const SHARED = ['BadRequest', 'Unauthorized', 'Forbidden', 'NotFound'].map((n) => `#/components/responses/${n}`);
+  const byId = new Set<string>(UUID_PATH_PARAMS);
+  const param = (p: Param): Param => (p.$ref ? (doc.components.parameters?.[p.$ref.split('/').pop() ?? ''] ?? p) : p);
+  const operations = () =>
+    specOperations().map(({ method, path }) => {
+      const item = doc.paths[path] ?? {};
+      const op = (item[method] ?? {}) as Op;
+      const params = [...(item.parameters ?? []), ...(op.parameters ?? [])].map(param);
+      const namesARow = [...path.matchAll(/\{([^}]+)\}/g)].some((m) => byId.has(m[1] ?? ''));
+      return { at: `${method.toUpperCase()} ${path}`, path, op, params, namesARow };
+    });
+  const codes = (op: Op) => Object.keys(op.responses ?? {});
+  // A response lets the API-wide refusal through when it describes no body,
+  // is one of the shared refusals, or its schema is `Error` or `Refusal`, or
+  // has `Error` among its `anyOf`.
+  const letsTheApiWideThrough = (r: Resp | undefined): boolean => {
+    if (!r) return true;
+    if (r.$ref) return SHARED.includes(r.$ref);
+    const s = r.content?.['application/json']?.schema;
+    if (!s) return true;
+    if (s.$ref === ERROR || s.$ref === REFUSAL) return true;
+    return (s.anyOf ?? []).some((x) => x.$ref === ERROR);
+  };
+
+  it('names the shape of every refusal as it is: `error`, then `message`, `reason`, `details` or `hint`', () => {
+    const e = doc.components.schemas.Error ?? {};
+    expect(e.required).toEqual(['error']);
+    expect((e.anyOf ?? []).map((x) => x.required)).toEqual([['message'], ['reason'], ['details'], ['hint']]);
+  });
+
+  it('every door that takes a body names its 400: a body the API cannot read is refused before any door', () => {
+    expect(operations().filter(({ op }) => op.requestBody && !codes(op).includes('400')).map(({ at }) => at)).toEqual([]);
+  });
+
+  it('every door that takes a query names its 400: a text with a NUL character is refused before any door', () => {
+    const missing = operations().filter(({ op, params }) => params.some((p) => p.in === 'query') && !codes(op).includes('400'));
+    expect(missing.map(({ at }) => at)).toEqual([]);
+  });
+
+  it('every door that names a row by its id names its 404: an id that is no UUID names nothing', () => {
+    expect(operations().filter(({ op, namesARow }) => namesARow && !codes(op).includes('404')).map(({ at }) => at)).toEqual([]);
+  });
+
+  it("every door of one organisation names its 403, for another organisation's id", () => {
+    const missing = operations().filter(({ op, path }) => path.startsWith('/api/tenants/{tenantId}') && !codes(op).includes('403'));
+    expect(missing.map(({ at }) => at)).toEqual([]);
+  });
+
+  it("a door's own refusal lets the API-wide one through, where the API refuses first", () => {
+    const narrow: string[] = [];
+    for (const { at, op, namesARow } of operations()) {
+      if (!letsTheApiWideThrough(op.responses?.['400'])) narrow.push(`${at} 400`);
+      if (namesARow && !letsTheApiWideThrough(op.responses?.['404'])) narrow.push(`${at} 404`);
+    }
+    expect(narrow).toEqual([]);
+  });
+
+  it('names the receipt of a removal nobody asked for: `none`, with no time', () => {
+    const r = doc.components.schemas.DeletionReceipt ?? {};
+    expect(r.properties?.state?.enum).toContain('none');
+    expect(r.required).toEqual(['state']);
+    expect(read('src/routes/migrations/operating-routes.ts')).toContain("{ state: 'none' }");
+  });
+
+  it("names the cost estimate's breakdown as the route builds it", () => {
+    const src = read('src/routes/billing/index.ts');
+    const handler = src.slice(src.indexOf("router.post('/estimate'"));
+    const start = handler.indexOf('breakdown: {');
+    const built = handler.slice(start, handler.indexOf('}', start));
+    const keys = [...built.matchAll(/(\w+):\s*cost\.\w+/g)].map((m) => m[1] ?? '').sort();
+    expect(keys.length).toBeGreaterThan(0);
+    const answer = ((doc.paths['/api/billing/estimate']?.post ?? {}) as Op).responses?.['200'];
+    const ref = answer?.content?.['application/json']?.schema?.properties?.breakdown?.$ref ?? '';
+    const breakdown = doc.components.schemas[ref.split('/').pop() ?? ''] ?? {};
+    expect([...(breakdown.required ?? [])].sort()).toEqual(keys);
+    expect(Object.keys(breakdown.properties ?? {}).sort()).toEqual(keys);
+  });
+
+  it('names dismissing a decision that is answered already as its 409', () => {
+    expect(codes((doc.paths['/api/decisions/{decisionId}/dismiss']?.post ?? {}) as Op)).toContain('409');
   });
 });

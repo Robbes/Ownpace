@@ -19,6 +19,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   made. The API's description says both.
   `apps/api/src/routes/tenants/an-organisation-is-not-made-here.unit.test.ts` holds the 405, and
   the report tests and `openapi-spec.unit.test.ts` the 404.
+- **The API's description says what its doors answer** (workplan 0178, the running API's scan).
+  The scan reads every answer against `apps/api/docs/openapi.yaml`, and the description fell
+  short of the API by a few rules, not by one door each: the answers the API gives before any
+  door. A body it cannot read, or a text with a NUL character, is refused with 400; an id that is
+  no UUID with 404; another organisation's id with 403. Each door that can meet one now names it,
+  and the `Error` shape is the API's own: `error`, then `message`, `reason` or `details`. A door's
+  own refusal (an address change's, a support list's) lets the API's through. The deletion
+  receipt names `none`, which it answers for a removal nobody asked for; the cost estimate's
+  breakdown names the parts it has; and dismissing a decision answered already names its 409.
+  Nothing the API answers changes. `apps/api/src/openapi-spec.unit.test.ts` holds each rule, so a
+  new door cannot leave one out.
 
 ### Security
 
