@@ -4,6 +4,18 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29, evening: the running API's scan on alpha.23's code, quiet, and its answers as the
+description says.** Run 46280348085, dispatched by hand on `main` at `9c3ea82b` (the fold's squash,
+`6299dcbc`, and the waiver, which changes nothing the API runs), 15:47:09 to 15:51:24 UTC, is green.
+alpha.23's C came after it: #2242 adds an operator command, which none of the API's doors serves.
+Neither its server-error check nor its sign-in check flags an operation, and the second identity
+reads as on the nights before, with no leak. With #2237 and #2238 in, the response-schema check
+flags no operation, where `main`'s nights before #2237 flagged the description's own faults; the
+status-code check flags as many operations as the second hand run on #2237's branch, each there the
+431 that Node answers by itself, before the API reads the request, for a query longer than Node
+takes (§7: neither check blocks). Run by hand, it is not one of the fourteen nights T8 counts. The
+job's summary has the counts.
+
 **2026-11-29: the cost estimate refuses an amount no account has.** Merged as #2238 (`cd3b521e`) on
 2026-11-29 at 13:55 UTC. The scan's first run on the branch of #2237, which fixes the description,
 flagged `POST /api/billing/estimate`, a fault of the API, not of the description (§7), so it is
