@@ -1103,6 +1103,7 @@ paths:
             application/json:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     put:
       tags: [Tenants]
@@ -1139,6 +1140,7 @@ paths:
         has not been updated is told where to go instead of seeing what looks
         like a routing bug.
       responses:
+        '404': { $ref: '#/components/responses/NotFound' }
         '410':
           description: Retired. Use POST /api/tenants/{tenantId}/close.
           content:
@@ -1241,6 +1243,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/tenants/{tenantId}/reopen:
     parameters:
@@ -1264,6 +1267,7 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: Not closed, or the window has already passed.
           content:
@@ -1294,6 +1298,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/tenants/{tenantId}/contact:
     parameters:
@@ -1335,6 +1340,7 @@ paths:
             (`invalid_body`). `message` and `reason` carry the sentence.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/tenants/{tenantId}/members:
     parameters:
@@ -1354,6 +1360,7 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
     post:
       tags: [Tenants]
       summary: Invite a member
@@ -1394,6 +1401,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: An invited or active row for this address already exists.
           content:
@@ -1445,6 +1453,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { description: 'You are no member of this organisation.' }
 
   /api/tenants/{tenantId}/members/{memberId}:
@@ -1464,6 +1473,7 @@ paths:
             application/json:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
     patch:
       tags: [Tenants]
@@ -3695,6 +3705,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/EnqueuedRun' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -3810,28 +3821,37 @@ paths:
                     minimum: 0
                     description: How many confirmed rows the table held.
         '400':
-          description: The body names no table (`digest_required`), in English and Dutch. Nothing was recorded.
+          description: |
+            The body names no table (`digest_required`), in English and Dutch.
+            Nothing was recorded. A body the API cannot read is refused before
+            this door, in its `Error`.
           content:
             application/json:
               schema:
-                type: object
-                required: [error, message, messageNl]
-                properties:
-                  error: { type: string, enum: [digest_required] }
-                  message: { type: string }
-                  messageNl: { type: string }
+                anyOf:
+                  - type: object
+                    required: [error, message, messageNl]
+                    properties:
+                      error: { type: string, enum: [digest_required] }
+                      message: { type: string }
+                      messageNl: { type: string }
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: This organisation has no such migration, in English and in Dutch.
+          description: |
+            This organisation has no such migration, in English and in Dutch.
+            An id that is no UUID is refused before this door, in its `Error`.
           content:
             application/json:
               schema:
-                type: object
-                required: [error, message, messageNl]
-                properties:
-                  error: { type: string, enum: ['Not found'] }
-                  message: { type: string }
-                  messageNl: { type: string }
+                anyOf:
+                  - type: object
+                    required: [error, message, messageNl]
+                    properties:
+                      error: { type: string, enum: ['Not found'] }
+                      message: { type: string }
+                      messageNl: { type: string }
+                  - $ref: '#/components/schemas/Error'
         '409':
           description: |
             The table moved since the page showed it (`address_table_moved`), in
@@ -3924,6 +3944,7 @@ paths:
                             enum: [PREPARING, READY_FOR_CUTOVER, APPROVED, FAILED, ROLLED_BACK, null]
                           resetsToPreparing: { type: boolean }
                           revokesApproval: { type: boolean }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -4445,6 +4466,7 @@ paths:
                 type: object
                 properties:
                   url: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401':
           description: |
             The link was refused — see GET above. The body is
@@ -4542,7 +4564,10 @@ paths:
             was written.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AddressChangeRefusal' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/AddressChangeRefusal'
+                  - $ref: '#/components/schemas/Error'
         '401':
           description: |
             The link was refused, as by `GET /api/grant/{link}`: one sentence
@@ -5149,7 +5174,10 @@ paths:
             English and in Dutch. Nothing was written.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AddressChangeRefusal' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/AddressChangeRefusal'
+                  - $ref: '#/components/schemas/Error'
         '401':
           description: |
             The link was refused, as by `GET /api/view/{link}`: one sentence
@@ -5692,6 +5720,7 @@ paths:
                       retryAfterSeconds: { type: integer, description: "The wait the target asked for in `Retry-After`, in seconds, when it sent one it could be read from. Stock Nextcloud sends none." }
                       reason: { type: string }
                       reasonNl: { type: string, description: "`reason` in Dutch." }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: Unknown mapping. }
         '409':
@@ -6631,6 +6660,7 @@ paths:
           content:
             application/json:
               schema: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
@@ -6687,6 +6717,7 @@ paths:
           content:
             application/json:
               schema: { type: object }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/people:
@@ -7160,6 +7191,11 @@ paths:
               schema: { $ref: '#/components/schemas/DecisionClosed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: This decision does not exist, or it is answered already. Nothing was written.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/decisions/presets:
     get:
@@ -7687,7 +7723,10 @@ paths:
             Or a body that is not this shape.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AddressChangeRefusal' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/AddressChangeRefusal'
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: '`owner_or_admin_only`, managed only: the asker is a member who is not an owner or an admin.'
@@ -7758,7 +7797,10 @@ paths:
           description: '`not_an_address`, `same_address`, or a body that is not this shape.'
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/AddressChangeRefusal' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/AddressChangeRefusal'
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
           description: |
@@ -8886,7 +8928,10 @@ paths:
             recorded.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SupportPageRefused' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/SupportPageRefused'
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/support/people:
@@ -9146,7 +9191,10 @@ paths:
             is recorded.
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/SupportPageRefused' }
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/SupportPageRefused'
+                  - $ref: '#/components/schemas/Error'
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/support/money-to-give-back:
@@ -9816,7 +9864,9 @@ components:
 
   responses:
     BadRequest:
-      description: The request was refused, with the reason.
+      description: |
+        The request was refused, with the reason: a body the API cannot read,
+        a text with a NUL character, or a value this door does not take.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -9826,12 +9876,12 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Forbidden:
-      description: Authenticated, but this role may not do this.
+      description: Authenticated, but this role may not do this, or the organisation in the path is not the caller's.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     NotFound:
-      description: No such resource in this tenant.
+      description: No such resource in this tenant, or an id that is no UUID, which names nothing.
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
@@ -10005,7 +10055,10 @@ components:
         kind: { type: string, enum: [invoice, credit_note] }
     SupportPageRefused:
       type: object
-      description: A support list refused a cursor it did not give.
+      description: |
+        A support list refused a cursor it did not give. A request the API
+        refuses before the list (a text with a NUL character) gets its `Error`
+        instead.
       required: [error, field, message]
       properties:
         error: { type: string, example: Bad request }
@@ -10391,7 +10444,9 @@ components:
       type: object
       description: |
         A refusal of the address-change routes, in English and Dutch.
-        Nothing was written.
+        Nothing was written. A request the API refuses before these routes (a
+        body it cannot read, a text with a NUL character) gets its `Error`
+        instead, in English.
       required: [error, message, messageNl]
       properties:
         error:
@@ -10546,13 +10601,34 @@ components:
 
     Error:
       type: object
-      description: Every refusal has this shape. `message` is meant to be shown to a person as-is.
+      description: |
+        Every refusal names itself in `error` and says why in one of four
+        ways: `message` or `reason`, a sentence meant to be shown to a person
+        as-is (some doors give both, and `messageNl` or `reasonNl` in Dutch);
+        `details`, one entry for each field of a request the API could not
+        read; or, where `error` is the whole sentence, `hint`, what to do
+        instead. The refusals the API makes before any door (a body it cannot
+        read, a text with a NUL character, an id that is no UUID) have this
+        shape too.
       properties:
         error: { type: string, examples: ['Conflict'] }
         message:
           type: string
           examples: ['Mapping is paused — review the discovery counts and start it first (POST /start).']
-      required: [error, message]
+        reason: { type: string }
+        messageNl: { type: string }
+        reasonNl: { type: string }
+        details:
+          type: array
+          description: What the request got wrong, field by field.
+          items: { type: object }
+        hint: { type: string, description: What to do instead, where `error` is the whole sentence. }
+      required: [error]
+      anyOf:
+        - required: [message]
+        - required: [reason]
+        - required: [details]
+        - required: [hint]
 
     BrowserFacts:
       type: object
@@ -11621,16 +11697,17 @@ components:
       type: object
       description: |
         `refused` is terminal and legitimate — a gate said no and said why. It
-        is not an error state.
+        is not an error state. `none` says nobody asked for this removal: the
+        receipt is that word alone. Every other state has `requestedAt`.
       properties:
-        state: { type: string, enum: [queued, running, applied, refused, failed] }
+        state: { type: string, enum: [none, queued, running, applied, refused, failed] }
         kind: { type: string, examples: ['deleted'] }
         requestedAt: { type: string, format: date-time }
         finishedAt: { type: [string, 'null'], format: date-time }
         reason:
           type: [string, 'null']
           description: Present on `refused`/`failed`, verbatim.
-      required: [state, requestedAt]
+      required: [state]
 
     FailureGroupDecision:
       type: object
@@ -11816,17 +11893,17 @@ components:
 
     Cost:
       type: object
-      description: Integer cents throughout — no float reaches an invoice.
+      description: |
+        The estimate's breakdown, as `POST /api/billing/estimate` builds it.
+        Integer cents throughout — no float reaches an invoice.
       properties:
         baseFee: { type: integer }
         storage: { type: integer }
         egress: { type: integer }
         compute: { type: integer }
-        subtotal: { type: integer }
-        taxRate: { type: number, examples: [0.21] }
         tax: { type: integer }
         total: { type: integer }
-      required: [baseFee, subtotal, taxRate, tax, total]
+      required: [baseFee, storage, egress, compute, tax, total]
 
     PickTier:
       type: object
