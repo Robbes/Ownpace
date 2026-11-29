@@ -16,8 +16,9 @@ now, and `openapi-spec.unit.test.ts` holds it: the nine new tests failed first, 
 after. Run twice by hand on a throwaway stack on this branch's API, the scan's conformance checks
 flag the 431 that Node answers by itself, before the API reads the request, for a query longer than
 Node takes, which no description of the API names; and, in the first run only, the cost estimate,
-which answered 200 with no total for an amount below zero or past any account's. That is a fault of
-the API, not of the description, fixed in a change of its own.
+which answered 200 with no total for an amount so far past any account's, above zero or below it,
+that the sum overflows. That is a fault of the API, not of the description, fixed in a change of its
+own.
 
 **2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** On the branch
 `claude/ownpace-public-readiness-y7orc6-a23-not-set-up-is-no-fault`; not merged. Of the operations
