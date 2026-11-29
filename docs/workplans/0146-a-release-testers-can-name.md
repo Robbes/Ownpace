@@ -4,6 +4,37 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29: the fold for `v0.2.0-alpha.23` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.23`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-11-29, under a summary; [Unreleased] stays, empty. alpha.23 carries what
+`main` merged after alpha.22's C, `6b893c8d`, the commit its tag names: 7 pull requests, merged on
+2026-11-29 from 02:54 to 14:36 UTC. None came from Dependabot. No entry's words change.
+
+- workplan 0178, what the running API's scan found on a throwaway stack, read with the owner's yes:
+  the Mollie webhook asks Mollie only about a payment (#2234); a service that takes no reports
+  answers 404, and `POST /api/tenants` 405 (#2235); the API's description says what its doors answer
+  (#2237); and the cost estimate refuses an amount no account has (#2238);
+- the records: alpha.22's waiver (#2233) and release (#2236), and live's deploy of alpha.22 with the
+  scan's first quiet night (#2239).
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only the nights' waiver merges
+  to `main`, and only with the owner's words: what is still open goes into alpha.24.
+- **The nights.** The owner plans the tag for 2026-11-30, in the morning: one night at most can run
+  C before it, not two. The owner waived the nights on 2026-11-29, in their own words: *"And I waive
+  all night and waiting for this alpha"*. The waiver goes in a pull request of its own after C, and
+  the Release waits for it. In the nights' place: E2E (managed) and E2E (self-hosted) on Postgres
+  and on PGlite, dispatched on `main` at C, one at a time, beside C's push runs and its Windows
+  smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, and the
+  three E2E lanes at C, one at a time; the waiver, merged; then the Release run, which the owner
+  starts from their own account, with `commit` set to C and `waive_nights` set to the reason in
+  their own words, and the approval in the `release` environment.
+- **Live's deploy** goes from alpha.22, which live runs since 2026-11-29 at 11:42:18 UTC (0132). It
+  is **reversible** by the deploy's own rule: between alpha.22's C and this one, neither migration
+  chain gains a file and the identity provider's pin does not move; pg-boss as it was. No image and
+  no key of live's `.env` changes. The copy before alpha.22 has its last day from 2026-12-04 at
+  10:39 UTC: the deploy comes before then, or once that copy can go, from 2026-12-05 at 10:39.
+
 **2026-11-29, morning: `v0.2.0-alpha.22` is released, its nights waived (T2, T4).** Read from GitHub
 on 2026-11-29. Times are UTC.
 

@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.23] - 2026-11-29
+
+What the running API's scan found is fixed (workplan 0178). The Mollie webhook asks Mollie only
+about a payment, and refuses where payments are not set up. A service that takes no reports answers
+404, and `POST /api/tenants` 405, where both answered a server error. The cost estimate refuses an
+amount below zero or past any account's. And the API's description says what its doors answer, so
+the scan reads the API against a description that is true. Neither migration chain gains a file and
+no pin moves, so live's deploy from alpha.22 can be undone by deploying alpha.22 again.
+
 ### Changed
 
 - **A service that takes no reports, and a door that makes no organisation, answer a 4xx, not a
