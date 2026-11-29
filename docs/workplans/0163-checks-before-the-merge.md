@@ -2,7 +2,30 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-11-23 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29, night: Semgrep's two spots to read, read, for alpha.22.** Semgrep's summary on
+`main` (1.187.0, at `a54c1334`) listed 186 spots from 8 rules: 2 known and 2 to read, both in the
+web app.
+- **`js-open-redirect-from-function` in `apps/web/src/pages/Billing.tsx`.** *Pay* sets
+  `window.location.href` to what `checkoutToFollow` returns: `https:` on `www.mollie.com` exactly,
+  or nothing (T4, `services/address-to-follow.ts`). The taint rule does not take that function for
+  the check it is. Recorded in `KNOWN_FINDINGS`, with why.
+- **`react-href-var` in `apps/web/src/components/MappingLinksPanel.tsx`.** The sheet to print
+  beside a person's grant link (0176's D15 (a)) links the address the API issued, under its own
+  page, and nothing checked what kind of address it was. React already turns a `javascript:` link
+  into one that only throws. Now `linkableAddress` links it only when it is `http:` or `https:` (an
+  appliance on its own network may be `http:`), resolved against the page and written again, and
+  otherwise no sheet is linked. Recorded in `KNOWN_FINDINGS` too, as the rule flags any variable in
+  an `href`.
+- **Tests first.** `a-link-made-after-telling-them` failed with a `javascript:` address the API
+  issued: the link was there, with React's replacement. The cases of `linkableAddress` in
+  `an-address-followed-on-the-apis-word` failed before it existed. After: `106 passed`.
+  `a-finding-only-an-outside-check-saw` moved with the two entries; its fixtures read 4 known and 2
+  to read: `37 passed`.
+
+So Semgrep's summary lists no spot to read; the 182 of the two rules that never block stay in the
+summary only, as before.
 
 **2026-11-23: nine passwords in the workflows, each now made per run; the demo's mail source's
 rotated.** On `claude/ownpace-public-readiness-y7orc6-ci-credentials`, from `main` at `db37bf49`.

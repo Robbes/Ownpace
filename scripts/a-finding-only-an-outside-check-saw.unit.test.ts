@@ -474,7 +474,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
     location: { path, start: { line, col: line === 1 ? 1 : 10, offset: 0 }, end: { line, col: 20, offset: 10 } },
   });
 
-  /** One spot per rule, the two known ones among them at the files KNOWN_FINDINGS names. */
+  /** One spot per rule, the four known ones among them at the files KNOWN_FINDINGS names. */
   const everyRule: Spot[] = RULES.map((r, i) => {
     const name = nameOf(r.id);
     const known = Object.keys(KNOWN_FINDINGS[name] ?? {})[0];
@@ -559,8 +559,8 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
       const out = await at(event, stub(reports(everyRule)));
       expect(out.code, event).toBe(1);
       expect(out.sarif, `${event}: the scan finished, so its SARIF is named for the upload`).toBe(join(out.out, CODE_SCANNING_REPORT));
-      expect(out.markdown).toContain('| **8 rules** | | | **8** | **0** | **2** | **4** |');
-      expect(out.markdown).toContain('**8 spots from 8 rules: 1 under the one rule that blocks, 2 under the two rules that never block, 2 known, 4 to read.**');
+      expect(out.markdown).toContain('| **8 rules** | | | **8** | **0** | **4** | **2** |');
+      expect(out.markdown).toContain('**8 spots from 8 rules: 1 under the one rule that blocks, 2 under the two rules that never block, 4 known, 2 to read.**');
       expect(out.markdown).toContain('**1 spot of a rule that blocks: this job fails.**');
       expect(out.markdown).toContain(`Semgrep ${version} scanned 2,400 files.`);
       expect(out.lines).toContain(`Semgrep ${version} scanned 2,400 files.`);
@@ -570,7 +570,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
         expect(out.markdown).toContain(`| [\`${name}\`](https://semgrep.dev/r/${rule.id}) | none (found by the measure runs) | **yes** | 1 | 0 | 0 | 1 |`);
       }
       const href = RULES.find((r) => nameOf(r.id) === 'react-href-var')!;
-      expect(out.markdown).toContain(`| [\`react-href-var\`](https://semgrep.dev/r/${href.id}) | 9 | not yet | 1 | 0 | 0 | 1 |`);
+      expect(out.markdown).toContain(`| [\`react-href-var\`](https://semgrep.dev/r/${href.id}) | 9 | not yet | 1 | 0 | 1 | 0 |`);
       expect(out.markdown.match(/\*\*This rule blocks\*\* \(workplan 0163 T5\): each spot below fails this job\./g)).toHaveLength(1);
       expect(out.lines.filter((l) => l.startsWith('::error::') || l.startsWith('::warning::'))).toEqual([
         '::error::Semgrep: 1 spot of run-shell-injection, which blocks (workplan 0163 T5); each is marked on its line.',
@@ -579,7 +579,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
       const errors = out.lines.filter((l) => l.startsWith('::error file='));
       const warnings = out.lines.filter((l) => l.startsWith('::warning file='));
       expect(errors).toHaveLength(1);
-      expect(warnings).toHaveLength(3);
+      expect(warnings).toHaveLength(1);
       for (const spot of everyRule) {
         const rule = RULES.find((r) => r.id === spot.rule)!;
         const name = nameOf(spot.rule);
@@ -595,11 +595,11 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3’s exits)'
       const out = await at(event, stub(reports(reportOnly)));
       expect(out.code, event).toBe(0);
       expect(out.sarif, event).toBe(join(out.out, CODE_SCANNING_REPORT));
-      expect(out.markdown).toContain('**7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, 2 known, 3 to read.**');
+      expect(out.markdown).toContain('**7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, 4 known, 1 to read.**');
       expect(out.markdown).not.toContain('this job fails');
       expect(out.lines.filter((l) => l.startsWith('::error'))).toEqual([]);
-      expect(out.lines.filter((l) => l.startsWith('::warning file='))).toHaveLength(3);
-      expect(out.lines).toContain('7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, 2 known, 3 to read. No rule that blocks found a spot.');
+      expect(out.lines.filter((l) => l.startsWith('::warning file='))).toHaveLength(1);
+      expect(out.lines).toContain('7 spots from 8 rules: 0 under the one rule that blocks, 2 under the two rules that never block, 4 known, 1 to read. No rule that blocks found a spot.');
     }
   });
 

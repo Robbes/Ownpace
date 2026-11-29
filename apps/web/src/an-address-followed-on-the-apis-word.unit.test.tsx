@@ -55,7 +55,7 @@ import {
 } from '@openmig/shared';
 import { LocaleProvider } from './i18n/index.tsx';
 import { STRINGS } from './i18n/strings.ts';
-import { checkoutToFollow, consentToFollow } from './services/address-to-follow.ts';
+import { checkoutToFollow, consentToFollow, linkableAddress } from './services/address-to-follow.ts';
 import { billingApi, type Invoice } from './services/billing-service.ts';
 import type { ConnectionSummary } from './services/mapping-service.ts';
 
@@ -188,6 +188,35 @@ function wrap(locale: Locale, node: React.ReactNode) {
 afterEach(() => {
   cleanup();
   globalThis.localStorage.removeItem('ownpace.locale');
+});
+
+describe('a page of our own, linked only as a page (linkableAddress)', () => {
+  // The grant link's print sheet (MappingLinksPanel) links the address the API
+  // issued. It is our own page, on whatever address this service runs at: an
+  // appliance on its own network may be http:, so the host is not checked. A
+  // javascript: or data: address would run in this page, so it is never linked
+  // (workplan 0163 T4's rule; Semgrep's react-href-var).
+  const PAGE = 'https://app.example/mappings/m-1';
+  it.each([
+    ['https on any host', 'https://app.example/grant/p.link-2.sekrit/all'],
+    ['http on an appliance of one\u2019s own', 'http://ownpace.local:8080/grant/p.link-2.sekrit/all'],
+  ])('passes %s, as parsed', (_why, address) => {
+    expect(linkableAddress(address, PAGE)).toBe(address);
+  });
+
+  it('resolves an address of this page\u2019s own against the page, as the browser would', () => {
+    expect(linkableAddress('/grant/p.link-2.sekrit/all', PAGE)).toBe('https://app.example/grant/p.link-2.sekrit/all');
+  });
+
+  it.each([
+    ['a javascript: address', 'javascript:alert(1)'],
+    ['one in capitals, with a space before it', ' JavaScript:alert(1)'],
+    ['a data: address', 'data:text/html,<script>alert(1)</script>'],
+    ['a file: address', 'file:///etc/passwd'],
+    ['an address that does not parse', 'http://'],
+  ])('refuses %s', (_why, address) => {
+    expect(linkableAddress(address, PAGE)).toBeNull();
+  });
 });
 
 describe('the check (services/address-to-follow.ts)', () => {

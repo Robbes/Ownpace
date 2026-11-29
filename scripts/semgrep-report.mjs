@@ -287,6 +287,14 @@ export function ruleOf(reported, rules = RULES) {
  * file, with why. Known in the summary, never ignored.
  */
 export const KNOWN_FINDINGS = {
+  'js-open-redirect-from-function': {
+    'apps/web/src/pages/Billing.tsx':
+      "*Pay* sends the browser only where `checkoutToFollow` says: `https:` on Mollie's checkout host exactly, the address parsed and written again, or nowhere (`services/address-to-follow.ts`, workplan 0163 T4); the taint rule does not take that function for the check it is",
+  },
+  'react-href-var': {
+    'apps/web/src/components/MappingLinksPanel.tsx':
+      "the print sheet's address is the grant link the API issued, under its own page (`sheetOf`), and it is linked only as `linkableAddress` gives it: `http:` or `https:`, parsed and written again, so no `javascript:` or `data:` address is linked (`services/address-to-follow.ts`, the rule of workplan 0163 T4)",
+  },
   'path-join-resolve-traversal': {
     'apps/worker/src/index.ts':
       "the path is the worker CLI's own `--config` argument, given by whoever runs the command, not a value a request carries (workplan 0163 §4.3)",

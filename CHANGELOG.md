@@ -112,6 +112,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   reached, a full Alpha, a card no longer unused or not the giver's, no organisation), answers in
   English and Dutch alike.
 
+### Security
+
+- **Semgrep's last two spots to read are read, and a person's print sheet links only a web page**
+  (workplan 0163). *Pay* on the billing page already went only to Mollie's own checkout (0163 T4);
+  Semgrep cannot tell, so that spot is now recorded as known, with why. The sheet to print beside a
+  person's grant link now links its address only when it is `http:` or `https:`: React already
+  refused a `javascript:` address, and now no such link is offered at all. So Semgrep's summary
+  lists no spot to read.
+
 ## [0.2.0-alpha.21] - 2026-11-27
 
 A person's grant link now asks for each account of theirs that a migration reads from or writes to:

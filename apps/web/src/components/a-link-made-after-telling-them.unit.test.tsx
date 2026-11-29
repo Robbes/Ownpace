@@ -335,6 +335,17 @@ describe('a sheet to print for them (D15 (a))', () => {
     expect(sheet).toHaveAttribute('href', 'https://app.example/grant/p.link-2.sekrit/all');
     expect(sheet).toHaveAttribute('target', '_blank');
   });
+
+  it('links no sheet when the address the API issued is not a page (workplan 0163 T4)', async () => {
+    issueMock.mockResolvedValue({ ...ISSUED, url: 'javascript:alert(1)' });
+    renderSection();
+    await voiceSelectReady();
+    await userEvent.click(tick());
+    await userEvent.click(make());
+    await screen.findByRole('button', { name: /Copy message/ });
+    expect(screen.queryByRole('link', { name: /Print a sheet for Anna/ })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
 });
 
 /** The form, once it has asked for your own row. */
