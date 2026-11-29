@@ -60,7 +60,10 @@ let mollieWebhookResult: {
   paidAt?: string;
   metadata: Record<string, unknown> | null;
 };
+// Payments are set up here: the webhook asks Mollie only where a key is
+// configured (`a-webhook-that-asks-only-about-a-payment.unit.test.ts`).
 vi.mock('../../services/mollie/index', () => ({
+  mollieIsSetUp: () => true,
   getMollieService: () => ({
     processWebhook: async () => mollieWebhookResult,
   }),
