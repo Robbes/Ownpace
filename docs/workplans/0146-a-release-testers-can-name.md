@@ -4,10 +4,28 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29, evening: alpha.23 takes `operator.sh testers` (#2242) on the owner's word, and C moves
+(T2).** The command was offered for alpha.24. The owner answered *"Put it in Alpha 23"* (0134's
+Status). So the freeze lets in one pull request more beside the waiver: #2242, merged after the
+waiver.
+
+- **Its changelog line** is in alpha.23's section, under *Added*, with a sentence in the section's
+  summary. It is not under [Unreleased], which stays empty for the tag. alpha.23 then carries 8
+  pull requests.
+- **C.** Its squash is the new C, the commit the Release is given. The old C, `6299dcbc`, and the
+  waiver, `9c3ea82b`, stay on `main`'s first-parent line. The waiver holds as it is, since it names
+  the version, not the commit.
+- **Owed again at the new C**, as at the old one: C's push runs, its Windows smoke, the image
+  scans, and the three E2E lanes, one at a time.
+- **Live's deploy stays reversible.** With #2242, no migration file, pin, key or image moves. Of
+  the scripts the deploy and its checks run, only `operator.sh` changes: one line in its usage
+  comment and one in its help.
+
 **2026-11-29: alpha.23's counted nights waived, in the owner's words (T4).** Merged as #2241
-(`9c3ea82b`) at 15:34:30 UTC, after C and before the Release. The owner wrote, on 2026-11-29, in
-the answer that took the description's fix into alpha.23: *"And I waive all night and waiting for
-this alpha"*. The maintainer read "this alpha" as alpha.23 and said so, and the owner then planned
+(`9c3ea82b`) at 15:34:30 UTC, after the fold's squash and before the Release; #2242 merged after it
+(the entry above). The owner wrote, on 2026-11-29, in the answer that took the description's fix
+into alpha.23: *"And I waive all night and waiting for this alpha"*. The maintainer read "this
+alpha" as alpha.23 and said so, and the owner then planned
 alpha.23's tag for 2026-11-30, in the morning. `v0.2.0-alpha.23` joins `WAIVER_VERSIONS` in
 `scripts/release-nights.mjs` with those words; both list guards name it, and `v0.2.0-alpha.24` is
 now the version a waiver is refused for; `docs/release.md` lists it. It waives the nights and

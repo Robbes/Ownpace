@@ -10,8 +10,23 @@ What the running API's scan found is fixed (workplan 0178). The Mollie webhook a
 about a payment, and refuses where payments are not set up. A service that takes no reports answers
 404, and `POST /api/tenants` 405, where both answered a server error. The cost estimate refuses an
 amount below zero or past any account's. And the API's description says what its doors answer, so
-the scan reads the API against a description that is true. Neither migration chain gains a file and
-no pin moves, so live's deploy from alpha.22 can be undone by deploying alpha.22 again.
+the scan reads the API against a description that is true. Beside the scan's findings,
+`operator.sh testers` prints every tester's address, ready to paste into Bcc. Neither migration
+chain gains a file and no pin moves, so live's deploy from alpha.22 can be undone by deploying
+alpha.22 again.
+
+### Added
+
+- **Every tester's address, ready to paste into Bcc: `operator.sh testers`** (the owner,
+  2026-11-29). From live's checkout, `./deploy/compose/operator.sh testers` prints each tester's
+  address once, on one line to paste into Bcc: everyone in an open organisation who has signed in,
+  and everyone whose request was granted and who has not signed in yet. It leaves out, and counts,
+  the operators' own addresses, which send the mail, and the people a tester invited who have not
+  joined; closed organisations and removed, declined and suspended members are not read.
+  `--list` first names each address's organisation, its role and whether that person has signed
+  in. It reads only, over the owner connection, and refuses a connection row security applies to,
+  which would see nobody. The operator runbook says how to write to the testers, in *Writing to
+  the testers*. `apps/api/src/scripts/an-address-for-every-tester.unit.test.ts` holds it.
 
 ### Changed
 

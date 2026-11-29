@@ -107,7 +107,9 @@ limit the harm.
 ## 5. Tell the testers
 
 When the breach is likely to result in a high risk to them (Art. 34), tell each tester without
-undue delay, in plain words, Dutch first. It is not needed when the data was unreadable to
+undue delay, in plain words, Dutch first. `./deploy/compose/operator.sh testers --list` names
+every tester and their organisation, and ends with the line of addresses for Bcc, where the words
+are the same for all ([operator runbook](./operator-runbook.md), *Writing to the testers*). It is not needed when the data was unreadable to
 whoever got it (encrypted, and the key not compromised), when what you did since makes the high
 risk unlikely, or when telling each person would take disproportionate effort; in that last case
 a public notice takes its place (Art. 34(3)).
