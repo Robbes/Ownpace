@@ -2,7 +2,22 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-11-28 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29: a Microsoft 365 tenant id stays one part of the path to Microsoft's sign-in
+service.** On the branch `claude/ownpace-public-readiness-y7orc6-a22-entra-tenant-segment`; not
+merged. Read again from the code after the scan's review on 2026-11-26, which listed it as
+hardening, not a fault: ten places built the address a token is asked at, or the authority MSAL is
+given, as `https://login.microsoftonline.com/${tenant}/…`, from a tenant id that comes from outside
+the code (a saved connection, an appliance's mapping file, the worker's command line). The host is
+written before the first `/`, so it could not move; a `/`, `?`, `#` or a dot segment in the tenant
+id could move the path and the query, on a request that carries the stack's client credentials.
+Now `@openmig/shared`'s `microsoftTokenEndpoint` and a new `microsoftAuthority` build all of them,
+the tenant id URL-encoded as one segment, an empty one or a dot segment refused; a GUID, a domain
+name or `common` is written as before. The guard,
+`scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts`, failed first, 14 of 15, listing the
+twelve lines in nine files, and passes after (15 of 15). It allows one place, the comparison of a
+token's issuer with a `tid` it has already held to a GUID.
 
 **2026-11-28: the whole API's request limit merged (T6).** #2221 merged on 2026-11-27 as
 `3eca6e43`, after CI, E2E (self-hosted, Postgres) 46004143617, E2E (self-hosted, PGlite)

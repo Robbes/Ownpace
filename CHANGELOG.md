@@ -120,6 +120,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   person's grant link now links its address only when it is `http:` or `https:`: React already
   refused a `javascript:` address, and now no such link is offered at all. So Semgrep's summary
   lists no spot to read.
+- **A Microsoft 365 tenant id is one part of Microsoft's sign-in address, never more** (workplan
+  0178, after the code scan). The address a token is asked at is built from a tenant id that comes
+  from outside the code: a saved Microsoft 365 connection, an appliance's mapping file, the
+  worker's command line. Ten places wrote it in as it was, so a tenant id with a `/`, `?` or `#` in
+  it reached past its own part of the path; the host could not change. Every one of them now goes
+  through one helper in `@openmig/shared`, which writes the tenant id URL-encoded and refuses an
+  empty one or a dot segment. A GUID, a domain name or `common` is written exactly as before, so a
+  connection that worked keeps working. `scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts`
+  holds the helper and that no other place builds such an address.
 
 ## [0.2.0-alpha.21] - 2026-11-27
 

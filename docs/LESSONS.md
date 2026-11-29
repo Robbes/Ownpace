@@ -513,6 +513,7 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/migrations/microsoft-signed-in-account.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-microsoft-tenant-in-one-path-segment](../scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts) — A MICROSOFT TENANT IS ONE PART OF MICROSOFT'S SIGN-IN ADDRESS, NEVER MORE (workplan 0178, after the code scan).
 
 ### `apps/api/src/routes/migrations/operating-routes.ts`
 
@@ -5147,6 +5148,14 @@ Reads:
 - `apps/api/src/routes/permissions.ts`
 - `apps/worker/src/jobs/managed-drift-detect.ts`
 - `apps/worker/src/jobs/managed-group-discovery.ts`
+
+### [a-microsoft-tenant-in-one-path-segment](../scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts)
+
+A MICROSOFT TENANT IS ONE PART OF MICROSOFT'S SIGN-IN ADDRESS, NEVER MORE (workplan 0178, after the code scan).
+
+Reads:
+
+- `apps/api/src/routes/migrations/microsoft-signed-in-account.ts`
 
 ### [a-month-billed-as-one-pass](../scripts/a-month-billed-as-one-pass.unit.test.ts)
 

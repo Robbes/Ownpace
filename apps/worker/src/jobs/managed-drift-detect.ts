@@ -52,7 +52,7 @@ import { leavesAReference } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { activeOrganisations, openTaskPools } from './task-pools.ts';
 import { PgDecisionStore, PgPolicyPresetStore, tenantScopedDb, withTenant } from '@openmig/ledger';
-import { log, renderEvent, asTenantId, type DirectoryListing, type RaiseDecisionInput } from '@openmig/shared';
+import { log, renderEvent, asTenantId, microsoftTokenEndpoint, type DirectoryListing, type RaiseDecisionInput } from '@openmig/shared';
 import {
   createTokenProvider,
   listTenantMailboxes,
@@ -130,7 +130,7 @@ export async function listDirectoryOf(
     return { kind: 'not_enumerable', reason: directoryNotEnumerable(available.reason) };
   }
   const tokenProvider = createTokenProvider({
-    tokenEndpoint: `https://login.microsoftonline.com/${graphTenantId!}/oauth2/v2.0/token`,
+    tokenEndpoint: microsoftTokenEndpoint(graphTenantId!),
     clientId: available.clientId,
     clientSecret: available.clientSecret,
     tenantId: graphTenantId!,
