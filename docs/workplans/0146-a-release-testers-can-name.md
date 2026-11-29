@@ -4,8 +4,8 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
-**2026-11-29: alpha.23's counted nights waived, in the owner's words (T4).** On the branch
-`claude/ownpace-public-readiness-y7orc6-a23-waiver`; not merged. The owner wrote, on 2026-11-29, in
+**2026-11-29: alpha.23's counted nights waived, in the owner's words (T4).** Merged as #2241
+(`9c3ea82b`) at 15:34:30 UTC, after C and before the Release. The owner wrote, on 2026-11-29, in
 the answer that took the description's fix into alpha.23: *"And I waive all night and waiting for
 this alpha"*. The maintainer read "this alpha" as alpha.23 and said so, and the owner then planned
 alpha.23's tag for 2026-11-30, in the morning. `v0.2.0-alpha.23` joins `WAIVER_VERSIONS` in

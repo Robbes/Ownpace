@@ -12,6 +12,17 @@ waiting, as the pin watch last read them: Stalwart v1.2.1, the owner's call; Cod
 v4.39.5, for Dependabot's pull request; and the image scans' open alerts, each on an upstream
 release (0178).
 
+**2026-11-29, afternoon: the OTA instance's three dumps of the identity provider's database are
+deleted.** `main`'s first scheduled E2E (managed) on v4.20.6, run 46261618828 on `2df4e0af`, was
+green (12:18:59 to 12:25:17 UTC), so the set `20261128T131134Z`, taken on v4.20.5 as the way back
+from v4.20.6 (the entry of 2026-11-28 below), could go. The owner deleted its three files, the dump,
+its roles and its note, by 14:23 UTC. The two sets before it were still there, each long past the
+same rule for its own move: `20261118T212415Z`, taken on v4.20.3 before v4.20.4, since run
+44731893238 on 2026-11-20 (0135), and `20261124T151959Z`, taken on v4.20.4 before v4.20.5, since
+run 45622111528 on 2026-11-25 (13:17:44 to 13:27:07 UTC). The owner deleted their six files by
+14:56 UTC. The folder that held them is empty, and stays for the next dump. Live's own dumps are not
+among them: each is in the copy a deploy takes, and goes with that copy (0132).
+
 **2026-11-29: what alpha.22 moves, which live takes with its deploy.** The fold for
 `v0.2.0-alpha.22` (0146's entry of the same day) carries what `main` merged after alpha.21's C,
 `c34b30f8`: 19 pull requests (0146's entry lists them). What alpha.22 moves:
