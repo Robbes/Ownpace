@@ -4,36 +4,42 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
-**2026-11-29: the cost estimate refuses an amount no account has.** On the branch
-`claude/ownpace-public-readiness-y7orc6-a23-estimate-amounts`; not merged. The scan's first run on
-the branch of #2237, which fixes the description, flagged `POST /api/billing/estimate`, a fault of
-the API, not of the description (§7), so it is fixed in a change of its own. The estimate priced any
-number it was given: an amount below zero made an estimate below zero, and one so far past any
-account's that the sum overflowed, above zero or below it, answered 200 with no total. Each amount
-is now from 0 up to a billion GB, hours or syncs, past any account's and still priced to the cent;
-below zero or past it, the estimate is refused with the API's validation 400, which names the
-amount, and the description names the same bounds. `z.number()` already refused an endless amount,
-as JSON's parser makes of `1e400`, and a test holds that too. The tests failed first, 10 of 14; all
-14 pass after.
+**2026-11-29: the cost estimate refuses an amount no account has.** Merged as #2238 (`cd3b521e`) on
+2026-11-29 at 13:55 UTC. The scan's first run on the branch of #2237, which fixes the description,
+flagged `POST /api/billing/estimate`, a fault of the API, not of the description (§7), so it is
+fixed in a change of its own. The estimate priced any number it was given: an amount below zero made
+an estimate below zero, and one so far past any account's that the sum overflowed, above zero or
+below it, answered 200 with no total. Each amount is now from 0 up to a billion GB, hours or syncs,
+past any account's and still priced to the cent; below zero or past it, the estimate is refused with
+the API's validation 400, which names the amount, and the description names the same bounds.
+`z.number()` already refused an endless amount, as JSON's parser makes of `1e400`, and a test holds
+that too. The tests failed first, 10 of 14; all 14 pass after.
 
-**2026-11-29: the API's description says what its doors answer.** On the branch
-`claude/ownpace-public-readiness-y7orc6-a23-description-matches-answers`; not merged. On the owner's
-answer of 2026-11-29, *"Desc: yes"*, to the advice to fix the description for alpha.23 in a change
-of its own (§7: a conformance mismatch is a fault of the description). What the scan's conformance
-checks flagged on `main` came from a few rules, not from one door each: the answers the API gives
-before any door (a body it cannot read or a text with a NUL character, 400; an id that is no UUID,
-404; another organisation's id, 403), which some doors did not name; and an `Error` shape that asked
-for `message` where refusals carry `reason`, `details` or `hint`. Each rule is in the description
-now, and `openapi-spec.unit.test.ts` holds it: the nine new tests failed first, all nine, and pass
-after. Run twice by hand on a throwaway stack on this branch's API, the scan's conformance checks
-flag the 431 that Node answers by itself, before the API reads the request, for a query longer than
-Node takes, which no description of the API names; and, in the first run only, the cost estimate,
-which answered 200 with no total for an amount so far past any account's, above zero or below it,
-that the sum overflows. That is a fault of the API, not of the description, fixed in a change of its
-own.
+**2026-11-29: the API's description says what its doors answer.** Merged as #2237 (`bf1e08da`) on
+2026-11-29 at 13:25 UTC. On the owner's answer of 2026-11-29, *"Desc: yes"*, to the advice to fix
+the description for alpha.23 in a change of its own (§7: a conformance mismatch is a fault of the
+description). What the scan's conformance checks flagged on `main` came from a few rules, not from
+one door each: the answers the API gives before any door (a body it cannot read or a text with a NUL
+character, 400; an id that is no UUID, 404; another organisation's id, 403), which some doors did
+not name; and an `Error` shape that asked for `message` where refusals carry `reason`, `details` or
+`hint`. Each rule is in the description now, and `openapi-spec.unit.test.ts` holds it: the nine new
+tests failed first, all nine, and pass after. Run twice by hand on a throwaway stack on its branch's
+API, the scan's conformance checks flag the 431 that Node answers by itself, before the API reads
+the request, for a query longer than Node takes, which no description of the API names; and, in the
+first run only, the cost estimate, which answered 200 with no total for an amount so far past any
+account's, above zero or below it, that the sum overflows. That is a fault of the API, not of the
+description, fixed in a change of its own: #2238.
 
-**2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** On the branch
-`claude/ownpace-public-readiness-y7orc6-a23-not-set-up-is-no-fault`; not merged. Of the operations
+**2026-11-29: the first quiet night on `main`.** The scheduled scan of the running API, run
+46255188024 on `2df4e0af` (#2234 and #2235 both in), 11:01:48 to 11:06:52 UTC, is green: neither its
+server-error check nor its sign-in check flags an operation, and the second identity reads as on
+the nights before, with no leak. It is the first of the fourteen quiet nights T8 waits for (D4).
+Its conformance checks still flag the description's own faults, which block nothing (§7). The
+code-scanning alerts, as the maintainer read them the same day: none of CodeQL's and none of
+Semgrep's open; the twelve of the image scans each wait on an upstream release.
+
+**2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** Merged as
+#2235 (`2df4e0af`) on 2026-11-29 at 10:10 UTC, after alpha.22's tag. Of the operations
 the running API's scan flagged on 2026-11-29, read once on a throwaway stack with the owner's yes,
 those that answered a 5xx on purpose answer a 4xx now, because what they say is no fault of the
 server's. They were put to the owner first, with the advice to change them in alpha.23, and the

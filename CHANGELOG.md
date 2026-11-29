@@ -24,8 +24,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   short of the API by a few rules, not by one door each: the answers the API gives before any
   door. A body it cannot read, or a text with a NUL character, is refused with 400; an id that is
   no UUID with 404; another organisation's id with 403. Each door that can meet one now names it,
-  and the `Error` shape is the API's own: `error`, then `message`, `reason` or `details`. A door's
-  own refusal (an address change's, a support list's) lets the API's through. The deletion
+  and the `Error` shape is the API's own: `error`, then `message`, `reason`, `details` or `hint`. A
+  door's own refusal (an address change's, a support list's) lets the API's through. The deletion
   receipt names `none`, which it answers for a removal nobody asked for; the cost estimate's
   breakdown names the parts it has; and dismissing a decision answered already names its 409.
   Nothing the API answers changes. `apps/api/src/openapi-spec.unit.test.ts` holds each rule, so a
