@@ -5,8 +5,9 @@
 ## Status — 2026-11-29 (update this block at the end of every session)
 
 **2026-11-29: alpha.22's counted nights waived, in the owner's words (T4).** On the branch
-`claude/ownpace-public-readiness-y7orc6-a22-waiver`; not merged. The owner wrote, on 2026-11-29: *"I
-waive all nights and waiting for 22"*. `v0.2.0-alpha.22` joins `WAIVER_VERSIONS` in
+`claude/ownpace-public-readiness-y7orc6-a22-waiver`; not merged. The owner wrote, on 2026-11-29, in
+answer to the question for alpha.22's waiver: *"Yes, I waive the nights and waiting"*.
+`v0.2.0-alpha.22` joins `WAIVER_VERSIONS` in
 `scripts/release-nights.mjs` with those words; both list guards name it, and `v0.2.0-alpha.23` is
 now the version a waiver is refused for; `docs/release.md` lists it. It waives the nights and
 nothing else: the commit, the gates and the E2E runs in their place are read as for alpha.21. As

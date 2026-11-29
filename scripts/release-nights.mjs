@@ -251,7 +251,7 @@ export const WAIVER_VERSIONS = [
   'v0.2.0-alpha.20',
   // The owner, 2026-11-27: "I waive all nights and waiting for 21"
   'v0.2.0-alpha.21',
-  // The owner, 2026-11-29: "I waive all nights and waiting for 22"
+  // The owner, 2026-11-29: "Yes, I waive the nights and waiting"
   'v0.2.0-alpha.22',
 ];
 /** A GitHub login, as GITHUB_ACTOR gives it; an app's bot ends in `[bot]`. */
