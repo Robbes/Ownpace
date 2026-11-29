@@ -4,6 +4,17 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29: the cost estimate refuses an amount no account has.** On the branch
+`claude/ownpace-public-readiness-y7orc6-a23-estimate-amounts`; not merged. The scan's first run on
+the branch that fixes the description flagged `POST /api/billing/estimate`, a fault of the API, not
+of the description (§7), so it is fixed in a change of its own. The estimate priced any number it
+was given: an amount below zero made an estimate below zero, and one so far past any account's that
+the sum overflowed, above zero or below it, answered 200 with no total. Each amount is now from 0 up
+to a billion GB, hours or syncs, past any account's and still priced to the cent; below zero or past
+it, the estimate is refused with the API's validation 400, which names the amount, and the
+description names the same bounds. `z.number()` already refused an endless amount, as JSON's parser
+makes of `1e400`, and a test holds that too. The tests failed first, 10 of 14; all 14 pass after.
+
 **2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** On the branch
 `claude/ownpace-public-readiness-y7orc6-a23-not-set-up-is-no-fault`; not merged. Of the operations
 the running API's scan flagged on 2026-11-29, read once on a throwaway stack with the owner's yes,
