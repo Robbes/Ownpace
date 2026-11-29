@@ -2,7 +2,72 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-11-28 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29: live runs `v0.2.0-alpha.22`, one-way over alpha.20 by five managed migrations and
+the identity provider's pin, on a copy of alpha.20's databases (T6).** The owner deployed it on
+2026-11-29, the morning of its tag, pasting the sheet's checked blocks one at a time. alpha.21 was
+tagged without a deploy (0146's Status, 2026-11-27), so this deploy carries alpha.21's changes
+too. Times are UTC, on 2026-11-29. No values.
+
+- **The deploy log (T6 step 9).** 2026-11-29, `v0.2.0-alpha.22`: took at 11:42:18 UTC; one-way.
+  - The tag is tag object `702e3f3e…` on `6b893c8d` (#2232, the fold), made on 2026-11-29 at
+    09:23:43 by Release run 46246947397. Its message names *Proved by: CI run #6747, Security
+    Scan run #6917 on main, windows-payload run #71* and the gate scan, run 46247060716.
+  - The owner waived its counted nights, for this version alone (`WAIVER_VERSIONS`, #2233).
+    Block 6d cited the tag message's waiver line in `deploys.log` at 11:51:23.
+  - It is one-way twice over, as the dry run said: managed migrations 0064 to 0068 (alpha.21),
+    and the identity provider's pin from Zitadel `v4.20.5` to `v4.20.6` (#2223). pg-boss stays
+    at 12.39.0 and its schema at version 47; the ledger chain gains no file.
+- **The self-hosted runner, stopped for the deploy (R1).** It was stopped after a check that it
+  ran no job, so no E2E run could start on the Docker daemon live shares. It started again at
+  R2, after block 6 and before the lift.
+- **Read-only checks first (0a to 0d)**, each as the sheet expects, with one note on 0a: the line
+  in which the daily duties keep the copy before alpha.20 was again missing from what 0a reads of
+  their log, while `all 8 duties passed` was there, as on 2026-11-25 and 2026-11-26.
+- **The country (0e).** Before the hold, one line of live's `.env` set `OWNPACE_COUNTRY` to `NL`,
+  the country privacy §7 names (#2189). alpha.20 reads no such key. 2d put it in the deploy
+  shell too, since alpha.20's script, which ran this deploy, builds the site from that shell.
+- **The hold (T6 step 2)** went on at 10:53:30, with no pass in flight.
+- **The dry run (block 3)** exited 0 and said one-way, as above. Its test build of the tag's site
+  passed, with the country.
+  - 3a, on the owner's word (*"3a: yes"*), deleted the copy taken before alpha.20 (5 entries, of
+    alpha.18's databases). The take would otherwise have kept that copy and taken none of
+    alpha.20's.
+  - 3b as the sheet expects: the take would now take the copy.
+- **The take (block 4)** at 11:42:18: one-way, with the exposure check clean (notes only).
+  - The database's container was made again from its new image (libxml2 2.13.9-r5, #2184), and
+    then the pooler, inside the hold.
+  - The identity provider moved to `v4.20.6`. The worker came up healthy on pg-boss, at the
+    size its rule gives.
+  - The app answered with alpha.22's commit at `/api/version` and `/version.json`.
+  - The page carried its security headers as the template states them.
+  - `/api/ready` answered 200 and `/api/auth/mode` answered `managed`. The API ran in production.
+  - The site was built again from the tag and served.
+- **The copy before alpha.22 (block 5)** was taken at 11:39:29, of alpha.20's databases, the
+  identity provider's included. The daily duties keep it for at most 7 days: its last day starts
+  on 2026-12-04 at 10:39, it can go from 2026-12-05 at 10:39, and the daily duties delete it at
+  their run that day.
+- **After the take (blocks 6a to 6g):**
+  - the api and the worker at `6b893c8d`, on pg-boss; the database on its new image, the pooler,
+    and the identity provider on `v4.20.6`, all up and the first two healthy;
+  - the worker running and healthy, at its size;
+  - 17 job queues, none failed, and the tick holding while the hold was on; no schema refusal in
+    the worker's or the api's logs;
+  - pg-boss's schema at version 47; no ledger migration after 0075; managed migrations 0064 to
+    0068 applied;
+  - the site served from the tag: the legal texts at version 1.0 as of 2026-11-25, the page
+    about a gift in both languages, and the home page naming the Netherlands, in both languages;
+  - the identity provider ready on `v4.20.6` and still accepting the provisioning token, with
+    its organisations as `setup-zitadel.sh` expects them, and the owner's own sign-in to live
+    working.
+- **The hold went off (block 7)** at 11:58:25, after 1 hour, 4 minutes and 55 seconds. 7b's
+  checks were as the sheet expects: no hold open, no pass in flight, the box checks on time, and
+  the copy as block 5 showed it.
+- **The first daily duties after the deploy (7c and 7d), the same day.** @@7C-7D@@
+- **Next.** Live goes from alpha.22 to alpha.23. The copy before alpha.22 has its last day from
+  2026-12-04 at 10:39: alpha.23's deploy comes before then, or once the copy can go, from
+  2026-12-05 at 10:39.
 
 **2026-11-28: the front's two addresses serve one and the same certificate.** Each public name of
 both stacks (live's `app`, `id`, `www` and `status`, and the OTA instance's `app`, `id` and `www`)

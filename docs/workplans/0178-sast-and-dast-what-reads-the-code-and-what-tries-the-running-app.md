@@ -4,8 +4,16 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
-**2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** On the branch
-`claude/ownpace-public-readiness-y7orc6-a23-not-set-up-is-no-fault`; not merged. Of the operations
+**2026-11-29: the first quiet night on `main`.** The scheduled scan of the running API, run
+46255188024 on `2df4e0af` (#2234 and #2235 both in), 11:01:48 to 11:06:52 UTC, is green: neither its
+server-error check nor its sign-in check flags an operation, and the second identity reads as on
+the nights before, with no leak. It is the first of the fourteen quiet nights T8 waits for (D4).
+Its conformance checks still flag the description's own faults, which block nothing (§7). The
+code-scanning alerts, as the maintainer read them the same day: none of CodeQL's and none of
+Semgrep's open; the twelve of the image scans each wait on an upstream release.
+
+**2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** Merged as
+#2235 (`2df4e0af`) on 2026-11-29 at 10:10 UTC, after alpha.22's tag. Of the operations
 the running API's scan flagged on 2026-11-29, read once on a throwaway stack with the owner's yes,
 those that answered a 5xx on purpose answer a 4xx now, because what they say is no fault of the
 server's. They were put to the owner first, with the advice to change them in alpha.23, and the

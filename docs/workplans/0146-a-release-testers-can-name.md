@@ -47,7 +47,8 @@ on 2026-11-29. Times are UTC.
   words: "Yes, I waive the nights and waiting"*.
 - **The freeze ended with the tag.** The first merge after it was #2234, as `47682b98`, at 09:32:16.
 - **The deploy to live** of alpha.22 is one-way, from alpha.20, as the fold's entry says, and its
-  sheet is filled from this tag. The owner starts it; its record goes in 0132 once it has run.
+  sheet is filled from this tag. The owner ran it on 2026-11-29: it took at 11:42:18 UTC, one-way,
+  and its record is in 0132.
 
 **2026-11-29: alpha.22's counted nights waived, in the owner's words (T4).** Merged as #2233
 (`baaf3557`) at 02:54:43 UTC, after C and before the Release. The owner wrote, on 2026-11-29, in
