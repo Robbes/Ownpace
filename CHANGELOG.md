@@ -4,6 +4,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **The Mollie webhook asks Mollie only about a payment, and refuses where payments are not set
+  up** (workplan 0178, the running API's scan). `POST /api/billing/webhooks/mollie` takes no
+  sign-in, and asks Mollie, with this service's key, about the payment id it is posted. Mollie's
+  own client checks only that an id starts with `tr_`, so an id with a `/`, `?` or `#` in it
+  reached past its own part of the path of that request; the host could not change, and Mollie's
+  answer never goes back to the caller. Now an id that is not of the form Mollie writes (`tr_`,
+  then letters and digits) is refused, 400 `not_a_payment_id`, before Mollie is asked anything.
+  Where payments are not set up (no `MOLLIE_API_KEY`), every post was a server error; it is now
+  404 `payments_not_set_up`. A payment Mollie does not know is acknowledged, as one that carries
+  no metadata of ours already was. A refusal for a post without an id now carries a `message`, as
+  the API's description says every refusal does.
+  `apps/api/src/routes/billing/a-webhook-that-asks-only-about-a-payment.unit.test.ts` holds it.
+
 ## [0.2.0-alpha.22] - 2026-11-29
 
 The Test now tells which kind of Soverin mailbox it was given: a personal mailbox's calendars,

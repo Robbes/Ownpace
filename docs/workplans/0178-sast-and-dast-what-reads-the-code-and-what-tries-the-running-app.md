@@ -4,6 +4,23 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29: the running API's scan read once on a throwaway stack, and the Mollie webhook's
+server error fixed.** On the branch `claude/ownpace-public-readiness-y7orc6-a23-mollie-webhook`;
+not merged. With the owner's yes of 2026-11-29 to run the scan against a throwaway copy of the
+API, `scripts/schemathesis-report.mjs` ran once by hand, as `schemathesis.yml` runs it: the same
+image by digest, the same checks and settings, on a stack whose containers share one network
+namespace with nothing but loopback, on the API as `main` has it at `6b893c8d`. It read as
+`main`'s nights do. The operations its server-error check flags were named to the owner,
+privately. One is a fault, fixed on this branch: the Mollie webhook answered every post with a
+server error where payments are not set up, and, where they are, it handed Mollie's client any id
+that starts with `tr_`, which that client writes into the path of its request with this service's
+key. Now it refuses an id that is not of the form Mollie writes (400 `not_a_payment_id`) before
+Mollie is asked anything, answers 404 `payments_not_set_up` without a key, and acknowledges a
+payment Mollie does not know. The others answer a 5xx on purpose, which the check counts all the
+same; how they answer is put to the owner first. The webhook's test failed first, 13 of 15 (a 500
+where payments are not set up, an id with a `/`, `?` or `#` handed on, a 500 for a payment Mollie
+does not know), and passes after: 15 of 15.
+
 **2026-11-29: a Microsoft 365 tenant id stays one part of the path to Microsoft's sign-in
 service.** On the branch `claude/ownpace-public-readiness-y7orc6-a22-entra-tenant-segment`; not
 merged. Read again from the code after the scan's review on 2026-11-26, which listed it as
