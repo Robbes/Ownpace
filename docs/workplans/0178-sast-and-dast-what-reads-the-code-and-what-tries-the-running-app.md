@@ -4,6 +4,22 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29: the API's description says what its doors answer.** On the branch
+`claude/ownpace-public-readiness-y7orc6-a23-description-matches-answers`; not merged. On the owner's
+answer of 2026-11-29, *"Desc: yes"*, to the advice to fix the description for alpha.23 in a change
+of its own (§7: a conformance mismatch is a fault of the description). What the scan's conformance
+checks flagged on `main` came from a few rules, not from one door each: the answers the API gives
+before any door (a body it cannot read or a text with a NUL character, 400; an id that is no UUID,
+404; another organisation's id, 403), which some doors did not name; and an `Error` shape that asked
+for `message` where refusals carry `reason`, `details` or `hint`. Each rule is in the description
+now, and `openapi-spec.unit.test.ts` holds it: the nine new tests failed first, all nine, and pass
+after. Run twice by hand on a throwaway stack on this branch's API, the scan's conformance checks
+flag the 431 that Node answers by itself, before the API reads the request, for a query longer than
+Node takes, which no description of the API names; and, in the first run only, the cost estimate,
+which answered 200 with no total for an amount so far past any account's, above zero or below it,
+that the sum overflows. That is a fault of the API, not of the description, fixed in a change of its
+own.
+
 **2026-11-29: what the scan's server-error check flags on purpose answers a 4xx.** On the branch
 `claude/ownpace-public-readiness-y7orc6-a23-not-set-up-is-no-fault`; not merged. Of the operations
 the running API's scan flagged on 2026-11-29, read once on a throwaway stack with the owner's yes,
