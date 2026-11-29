@@ -128,11 +128,22 @@ function getSharedPool() {
 }
 
 // Schema validation
+
+/**
+ * An amount an estimate takes: from zero up to a billion GB, hours or syncs,
+ * which is past any account's and still priced to the cent. Below zero, an
+ * amount made an estimate below zero; so far past any account's that the sum
+ * overflowed, it made one with no total at all (the running API's scan,
+ * workplan 0178, 2026-11-29). Neither is usage anyone has. `z.number()` already
+ * refuses an endless one, as JSON's parser makes of `1e400`.
+ */
+const AN_AMOUNT = z.number().nonnegative().max(1_000_000_000);
+
 const EstimateCostSchema = z.object({
-  storageUsedGB: z.number().optional(),
-  egressGB: z.number().optional(),
-  computeHours: z.number().optional(),
-  syncCount: z.number().optional(),
+  storageUsedGB: AN_AMOUNT.optional(),
+  egressGB: AN_AMOUNT.optional(),
+  computeHours: AN_AMOUNT.optional(),
+  syncCount: AN_AMOUNT.optional(),
 });
 
 /**
