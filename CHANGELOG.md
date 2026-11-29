@@ -4,6 +4,24 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.22] - 2026-11-29
+
+The Test now tells which kind of Soverin mailbox it was given: a personal mailbox's calendars,
+contacts and tasks go to the server Soverin's own server names for it, and its files are a reasoned
+no; a mailbox with a Suite licence is not told apart yet. Files at the top of a source are copied
+when the destination folder chosen for them does not exist yet. The whole API has one request
+limit per caller's address, 1,200 a minute unless `API_MAX_REQUESTS_PER_MINUTE` says otherwise. A
+person's print sheet links only a web page; two answers stay one size when one of them wraps; and
+the giver's page hears its refusals in Dutch too. A Microsoft 365 tenant id is one part of
+Microsoft's sign-in address, never more. The identity provider moves to Zitadel v4.20.6,
+one way for its database. The end-to-end gates now walk a recommendation's code and a person's
+grant that starts their migration, upgrade the previous release's appliance in place with its
+data, and press what an owner presses on the appliance's screens. In CI only, Semgrep, cosign and
+Schemathesis move to their newest releases. Neither migration chain gains a file. Live runs
+alpha.20 since 2026-11-26, so its deploy to alpha.22 also takes alpha.21's managed migrations 0064
+to 0068, one way, and `OWNPACE_COUNTRY` is set in its `.env` first, or its home page names no
+country.
+
 ### Added
 
 - **The owner's flows on the appliance, on E2E (self-hosted)** (workplan 0179 T6; the

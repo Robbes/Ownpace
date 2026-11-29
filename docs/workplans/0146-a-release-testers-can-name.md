@@ -2,7 +2,54 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-11-27 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29: the fold for `v0.2.0-alpha.22` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.22`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-11-29, under a summary; [Unreleased] stays, empty. alpha.22 carries what
+`main` merged after alpha.21's C, `c34b30f8`, the commit its tag names: 19 pull requests, merged
+from 2026-11-27 at 03:43 UTC to 2026-11-29 at 00:58 UTC. None came from Dependabot. No entry's
+words change.
+
+- workplan 0175, one Soverin card for personal and Suite mailboxes, alpha.22's half: the Test tells
+  a personal mailbox, and a migration writes to the server it names (#2216);
+- workplan 0179, what the end-to-end gates do not try yet: the plan, with T1, a branch's migration
+  on the managed E2E stack (#2213); T2 to T4 in the managed gate (#2217); T5, the upgrade gate
+  (#2220); T6, the owner's flows on the appliance (#2224); and the gap T5's first run found, files
+  at the top of a source under a destination folder that did not exist yet (#2222);
+- workplan 0178 T6, one request limit for the whole API (#2221);
+- workplans 0176 and 0177: answers of one size, the giver's refusals in Dutch, and Google's list on
+  Gifts (#2215);
+- workplan 0163: Semgrep's last two spots to read, and a person's print sheet that links only a web
+  page (#2230); and workplan 0178, a Microsoft 365 tenant id as one part of Microsoft's sign-in
+  address (#2231);
+- the pins: the identity provider on Zitadel v4.20.6 (#2223), and in CI Semgrep 1.187.0 (#2226),
+  cosign v3.1.6 (#2227) and Schemathesis 4.34.3 and then 4.34.4 (#2228, #2229);
+- a test: the three archive gates read a second import once no pass is running (#2212);
+- the records: alpha.21's waiver (#2208) and release (#2214), and the closed test organisations,
+  the front's one certificate and two merges (#2225).
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only the nights' waiver
+  merges to `main`, and only with the owner's words: what is still open goes into alpha.23.
+- **The nights.** No two nights can run C before the tag the owner plans for 2026-11-29 at about
+  07:00 UTC. A waiver in the owner's own words, as for alpha.18 to alpha.21, goes in a pull request
+  of its own after C, and the Release waits for it. In the nights' place: E2E (managed) and E2E
+  (self-hosted) on Postgres and on PGlite, dispatched on `main` at C, one at a time, beside C's push
+  runs and its Windows smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, and the
+  three E2E lanes at C, one at a time; the waiver, merged; then the Release run, which the owner
+  starts from their own account, with `commit` set to C and `waive_nights` set to the reason in
+  their own words, and the approval in the `release` environment.
+- **Live's deploy** goes from alpha.20, which live runs since 2026-11-26 at 09:16:22 UTC; alpha.21
+  was not deployed. It is **one-way** by the deploy's own rule: between alpha.20's C and this one,
+  managed migrations 0064 to 0068 are added (alpha.21), and the identity provider's pin moves from
+  Zitadel v4.20.5 to v4.20.6 (alpha.22); no ledger migration, and pg-boss as it was. The copy taken
+  before the update holds the identity provider's database too (`dump-idp.sh`). Both Postgres
+  builds take alpha.21's image, `localhost/postgres:18.7-alpine-188a4909a850`, so live's database
+  containers are made again from it in the hold. And `OWNPACE_COUNTRY` is set in live's `.env`
+  before the deploy, set to the country privacy §7 names (#2189): alpha.20's `deploy-live.sh`,
+  which runs the deploy, hands the site's build the deploy shell's environment and not that line,
+  so the shell carries it too; without it, live's home page names no country.
 
 **2026-11-27, morning: `v0.2.0-alpha.21` is released, its nights waived (T2, T4).** Read from GitHub
 on 2026-11-27. Times are UTC.

@@ -2,7 +2,30 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-11-28 (update this block at the end of every session)
+## Status — 2026-11-29 (update this block at the end of every session)
+
+**2026-11-29: what alpha.22 moves, which live takes with its deploy.** The fold for
+`v0.2.0-alpha.22` (0146's entry of the same day) carries what `main` merged after alpha.21's C,
+`c34b30f8`: 19 pull requests (0146's entry lists them). What alpha.22 moves:
+
+- the identity provider, Zitadel `v4.20.5` to `v4.20.6` (#2223, the pin watch's #2218), one way for
+  its database: on the OTA instance after its `zitadel` database was dumped by hand (2026-11-28 at
+  13:11:34 UTC), by E2E (managed) on its branch, then the owner's hand check there; on live, the
+  copy its deploy takes before the update holds that database (`dump-idp.sh`);
+- one npm package, new in the api: `express-rate-limit` 8.7.5 (MIT), for the whole API's request
+  limit (#2221, 0178 T6); what it depends on was in the lockfile already;
+- in CI only: Semgrep 1.186.0 to 1.187.0 (#2226), cosign v3.1.4 to v3.1.6 in its three places
+  (#2227), and Schemathesis 4.34.0 to 4.34.3 and then 4.34.4 (#2228, #2229).
+
+Not moved: the pg-boss, nginx, Node, Postgres, PgBouncer, Gatus, Mailpit, Stalwart and Nextcloud
+pins, and every image's base. Neither migration chain gains a file.
+
+The scan on 4.34.4's branch, recorded here as its entry below promised: Schemathesis run
+46201752195, dispatched on `d12f1d0c`, from 23:28 to 23:31 UTC on 2026-11-28, passed. It tried
+every operation and the proof against the known-bad server held; `ignored_auth` and
+`not_a_server_error`, the two checks that will block after 0178 T8, and the second identity read as
+on `main`'s nights on 4.34.0; the two conformance checks, which block nothing, read within the range
+of those nights and the branch run on 4.34.3. The job's summary has the counts.
 
 **2026-11-28, night, later: CI's Schemathesis moves on to 4.34.4, on the same waiver (the pin
 watch's #2219).** The pin watch's run on `main` after #2228 merged (46201062318, 23:19 UTC) named
