@@ -64,7 +64,12 @@ too. Times are UTC, on 2026-11-29. No values.
 - **The hold went off (block 7)** at 11:58:25, after 1 hour, 4 minutes and 55 seconds. 7b's
   checks were as the sheet expects: no hold open, no pass in flight, the box checks on time, and
   the copy as block 5 showed it.
-- **The first daily duties after the deploy (7c and 7d), the same day.** @@7C-7D@@
+- **The first daily duties after the deploy (7c and 7d), the same day.** They ran at 13:17:04 on
+  alpha.22's checkout, and all 8 passed; their last run reads passed at 13:17:09. The deploy log's
+  last line was still block 4's take, and the copy as block 5 showed it. As in 0a, the line in which
+  they keep the copy was missing from what 7c reads of their log, while `all 8 duties passed` was
+  there, and the copy with it. In 7d, the checkout at `v0.2.0-alpha.22`, its 17 job queues, none
+  failed, and the operator's exit 0.
 - **Next.** Live goes from alpha.22 to alpha.23. The copy before alpha.22 has its last day from
   2026-12-04 at 10:39: alpha.23's deploy comes before then, or once the copy can go, from
   2026-12-05 at 10:39.
