@@ -138,6 +138,49 @@ live_sign_in_keys_set() {
   done
 }
 
+# LIVE'S SUPPORT ADDRESS (workplan 0144 T6 (a); the owner, 2026-11-29:
+# "support yes"). VITE_SUPPORT_EMAIL is the address live's pages show a tester
+# before and after sign-in (SupportLine.tsx), and the one the sign-in mails
+# name (setup-zitadel.sh). Empty, the pages show nobody to write to, while the
+# mails fall back to the service's public address; and what is not one
+# address stops setup-zitadel.sh. So stand-up-live.sh and deploy-live.sh
+# refuse live's .env with either, before anything is written, and
+# setup-zitadel.sh holds the mails to the same shape. One address: a local
+# part and a domain with a dot, and nothing a mail would carry to every tester
+# as something else (a space, a second @, a comma, a quote, or a {{ a template
+# would read as a variable).
+SUPPORT_ADDRESS_SHAPE='^[^[:space:]@{}<>",;]+@[^[:space:]@{}<>",;]+\.[A-Za-z]{2,}$'
+
+# live_support_address <env-file> — how its VITE_SUPPORT_EMAIL serves a tester,
+# one word, never the value:
+#   empty    nothing, once one pair of double quotes is off, as Compose hands
+#            the web its build argument, and the rest trimmed, as the web
+#            reads it (supportAddressFrom): the pages show nobody to write to
+#   not-one  not SUPPORT_ADDRESS_SHAPE, trimmed, as setup-zitadel.sh reads it
+#            (env_value: double quotes are part of it)
+#   ok       one address
+live_support_address() {
+  local raw web
+  raw="$(env_value "${1:-}" VITE_SUPPORT_EMAIL)"
+  web="$raw"
+  if [ "${#web}" -ge 2 ] && [ "${web:0:1}" = '"' ] && [ "${web: -1}" = '"' ]; then
+    web="${web:1:${#web}-2}"
+  fi
+  web="${web#"${web%%[![:space:]]*}"}"
+  web="${web%"${web##*[![:space:]]}"}"
+  if [ -z "$web" ]; then
+    printf 'empty'
+    return 0
+  fi
+  raw="${raw#"${raw%%[![:space:]]*}"}"
+  raw="${raw%"${raw##*[![:space:]]}"}"
+  if [[ "$raw" =~ $SUPPORT_ADDRESS_SHAPE ]]; then
+    printf 'ok'
+  else
+    printf 'not-one'
+  fi
+}
+
 # stack_kind_may_be_live <cleaned value> — true for any value but nothing and
 # the kinds known not to be live.
 stack_kind_may_be_live() {

@@ -420,6 +420,10 @@ function send(provider: Provider, supportSetting: string) {
     writeFileSync(lagFile, '0');
     const program = [
       'set -euo pipefail',
+      // The shape of one address, spelled once (SUPPORT_ADDRESS_SHAPE), from
+      // the file setup-zitadel.sh sources it from.
+      `. "${join(REPO_ROOT, 'deploy/compose')}/env-read.sh"`,
+      `. "${join(REPO_ROOT, 'deploy/compose')}/stack-kind.sh"`,
       'ISSUER=https://id.example.test',
       'ENV_FILE=/stack/.env',
       'say() { echo "[setup-zitadel] $*"; }',

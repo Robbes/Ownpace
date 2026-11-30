@@ -89,6 +89,10 @@
 #       deploy is kept: 7, workplan 0134; deploy-live.sh takes that copy, and
 #       it is deleted once the update is proven, and after day 6 by the daily
 #       duties, workplan 0139); OWNPACE_REACHABLE_HOSTS set;
+#       VITE_SUPPORT_EMAIL empty, so live's pages show a tester nobody to
+#       write to, or not one address, which stops setup-zitadel.sh
+#       (live_support_address, stack-kind.sh; workplan 0144 T6 (a), the
+#       owner, 2026-11-29: "support yes");
 #       APP_DB_USER not app_user; a gate placeholder consent client (gate-…,
 #       gatedropboxappkey); SMTP_HOST empty or mailpit, SMTP_PORT empty or
 #       not a port, NOTIFY_FROM or NOTIFY_TO empty or an address in .invalid,
@@ -722,6 +726,16 @@ check_settings() {
     _p+=("BACKUP_RETENTION_DAYS: empty, 0, or not a whole number of days above 0. On live it is the most days a dump of its databases taken before a deploy is kept, 7 (workplan 0134, open question 1 (b)), and the erasure sentence a closing organisation is given names it. deploy-live.sh takes that copy right before each update (copy-before-update.sh), you delete it once the update is proven, and the daily duties delete it after day 6 (workplan 0139).")
   [ -z "$(env_value "$ENV_FILE" OWNPACE_REACHABLE_HOSTS)" ] ||
     _p+=("OWNPACE_REACHABLE_HOSTS: set. It admits the demo's hosts on the OTA stack; live's stays empty (0136 T2).")
+  # A person to write to (workplan 0144 T6 (a); the owner, 2026-11-29:
+  # "support yes"): the address live's pages show a tester before and after
+  # sign-in, and the sign-in mails name (live_support_address, stack-kind.sh).
+  # Empty as the web reads it, the pages show nobody; not one address as
+  # setup-zitadel.sh reads it, the bring-up stops on it. deploy-live.sh refuses
+  # both at every deploy after.
+  case "$(live_support_address "$ENV_FILE")" in
+    empty) _p+=("VITE_SUPPORT_EMAIL: not set, or empty, so live's pages would show a tester nobody to write to, before and after sign-in. Set VITE_SUPPORT_EMAIL=support@ownpace.eu, the support mailbox, in live's .env (workplan 0144 T6 (a)).") ;;
+    not-one) _p+=("VITE_SUPPORT_EMAIL: not one address as setup-zitadel.sh reads it (double quotes are part of it), so the bring-up would stop on it. Write it as one address, without quotes, such as VITE_SUPPORT_EMAIL=support@ownpace.eu (workplan 0144 T6 (a)).") ;;
+  esac
   value="$(env_value "$ENV_FILE" APP_DB_USER)"
   [ -z "$value" ] || [ "$value" = app_user ] ||
     _p+=("APP_DB_USER: not app_user. The migrations grant to app_user by name (workplan 0132 T2 step 5).")
