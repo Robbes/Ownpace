@@ -285,6 +285,39 @@ describe('every port is published on an address somebody chose', () => {
 });
 
 /**
+ * THE SELF-HOSTED E2E'S TEST NEXTCLOUD TOO. `deploy/compose/dev.yml`'s
+ * `nextcloud`, which E2E (self-hosted) brings up on the machine that runs both
+ * stacks, published its port with no address, on every interface. On
+ * 2026-11-30 a run dispatched at the time of the daily duties failed their
+ * exposure check (workplan 0132). Every host-side caller (the workflow's seed
+ * and checks, `setup-nextcloud-users.sh`) asks it on 127.0.0.1, and a
+ * container reaches it by name on `ownpace_dev-network`, so loopback is all it
+ * needs. dev.yml's Postgres, which no workflow brings up on that machine, is
+ * not held here.
+ */
+describe("E2E (self-hosted)'s test Nextcloud", () => {
+  const nextcloud = publishesOf('dev.yml', readFileSync(join(COMPOSE, 'dev.yml'), 'utf8')).filter(
+    (p) => p.where === 'dev.yml:nextcloud',
+  );
+
+  it('publishes one port, on loopback alone', () => {
+    expect(nextcloud.map((p) => p.raw), 'dev.yml: no ports: entry found for nextcloud').toHaveLength(1);
+    expect(
+      nextcloud.map((p) => p.address),
+      `dev.yml:nextcloud "${nextcloud[0]?.raw}": ${nextcloud[0] ? refusal(nextcloud[0]) ?? 'not 127.0.0.1' : ''}`,
+    ).toEqual([LOOPBACK]);
+    expect(nextcloud[0]?.target).toBe('80');
+  });
+
+  it("is asked on loopback by the workflow's callers, the address it publishes on", () => {
+    const e2e = read('.github/workflows/e2e.yml');
+    const asked = [...e2e.matchAll(/http:\/\/([^:/"'\s]+):\$\{\{? ?(?:env\.)?DEV_NEXTCLOUD_PORT/g)].map((m) => m[1]);
+    expect(asked.length, 'e2e.yml asks the test Nextcloud nowhere').toBeGreaterThan(0);
+    expect([...new Set(asked)]).toEqual([LOOPBACK]);
+  });
+});
+
+/**
  * The body of one shell function in `bootstrap-managed.sh`, from its
  * `name() {` line to the first `}` at the start of a line, or '' when the
  * script has no such function.

@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **E2E (self-hosted)'s test Nextcloud publishes its port on loopback alone** (workplan 0132).
+  `deploy/compose/dev.yml`'s `nextcloud` published it on every interface, and on 2026-11-30 a run
+  at the time of the reference machine's daily duties failed their exposure check. Every
+  host-side caller asks it on 127.0.0.1, and a container reaches it by name on
+  `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
+
 ## [0.2.0-alpha.25] - 2026-11-30
 
 Four plans, Free, Small, Medium and Large, where there were five: Extra large goes, past Large the

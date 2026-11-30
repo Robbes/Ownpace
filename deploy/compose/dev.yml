@@ -58,7 +58,11 @@ services:
     ports:
       # Overridable, same pattern as postgres above — the e2e workflow picks a free
       # port at runtime instead of assuming a fixed one is available on the runner.
-      - "${DEV_NEXTCLOUD_PORT:-8082}:80"
+      # On loopback alone (workplan 0132): every host-side caller asks it on
+      # 127.0.0.1, and a container reaches it by name on dev-network. On every
+      # interface it was a port the machine's exposure check refuses, and a run
+      # of E2E (self-hosted) at the time of the daily duties failed them.
+      - "127.0.0.1:${DEV_NEXTCLOUD_PORT:-8082}:80"
     networks: [dev-network]
 
 networks:
