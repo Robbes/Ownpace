@@ -7,6 +7,17 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-11-29, in both languages, on the owner's words that evening:
+  "§9: ok" to the row as advised; then, sent the row with four phrases aligned to this text's own
+  terms (a request for access, everyone taking part, and the Dutch aanvraag voor toegang and
+  Voorwaarden voor de Alpha), "approve the alpha's legal texts, keep it version 1.0, today." Why: the owner chose on 2026-11-29 that the support mailbox is the
+  list of testers, kept until the end of the Alpha and 6 months more (workplan 0134 T4), which is
+  longer than §9's rule for support mail. What changed: §9 gains a row, right after the one for
+  support mail, for the notice of a request for access we granted and our answer, and the copy of
+  an invitation, in the support mailbox: until the end of the Alpha, and then 6 months more. The
+  Last updated line moved to 2026-11-29, in both languages; ACCEPTED_WORDS re-pins both files
+  under 1.0.
+
   Still 1.0, edited in place once more on 2026-11-25, in both languages, on the owner's answers
   that evening to two additions advised for the gift, each verbatim "Ok": §4.4's *Gifts* says
   that a declined request gives the gift back, so the giver can tell; §5 gains a row for a gift,
@@ -782,7 +793,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-11-25
+**Last updated:** 2026-11-29
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1505,6 +1516,7 @@ target. We show you the target before anything is written.
 | A sign-in account that someone created at our sign-in page but that we never let in, and that therefore opens nothing (§4.4) | 30 days after it was created, unless a request for access with that address is still open. |
 | The sign-in account of someone who was removed from an organisation and is no longer a member of any (§4.4) | 7 days after they were removed, unless a request for access or an invitation with that address is still open. |
 | Support mail and problem reports, and the copies of the service's own mail in the same mailbox (§4.5) | Until the question or problem is resolved, and then 6 months more. The same holds for the copies of the service's own mail. Then deleted from the mailbox. |
+| The notice of a request for access we granted and our answer, and the copy of an invitation, in our support mailbox (§4.4, §4.6) | Until the end of the Alpha, and then 6 months more, so that we can reach everyone taking part with the mails the Alpha conditions promise. Then deleted from the mailbox. |
 | The record of what we viewed on your account (§4.5) | Until your data is erased. What is recorded without an organisation stays after that: a search by address, and a download of the log of who did what. These are deleted 12 months after they were recorded. |
 | The copy made right before an update | Until the update it was made for is shown to work, and never longer than 7 days. It holds the service's database and our sign-in service's database; before the system that runs the background tasks is upgraded, also its database. Such a copy is made only to undo a failed update, and it does not leave the hosting environment. Data erased from the service can remain in it for at most 7 days. |
 | Records of the background tasks that run your migrations (identifiers, counts, and a category and a reference for an error; no names, addresses or content, apart from the reason one of us types when a switch-over is undone) | Until the end of the Alpha at the latest: then the background tasks start with an empty history. They are not deleted when your data is erased. |
