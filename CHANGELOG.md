@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.24] - 2026-11-30
+
+The privacy policy says how long the support mailbox keeps the list of testers, and the owner
+approves the texts testers accept again, at version 1.0. Live's deploy refuses a support address
+testers cannot use, from the deploy after this release is on live. Neither migration chain gains a
+file and no pin moves, so live's deploy from alpha.23 can be undone by deploying alpha.23 again.
+
 ### Changed
 
 - **The privacy policy says how long the support mailbox keeps the list of testers** (the owner,

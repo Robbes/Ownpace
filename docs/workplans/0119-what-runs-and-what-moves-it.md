@@ -2,7 +2,17 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-30: what alpha.24 moves: two Actions, in CI only.** The fold for `v0.2.0-alpha.24`
+(0146's entry of the same day) carries what `main` merged after alpha.23's C, `61f71459`: 4 pull
+requests (0146's entry lists them). One, from Dependabot, moves two Actions: CodeQL's action from
+v4.39.4 to v4.39.5, which the pin watch last named as waiting for Dependabot's pull request, and
+cosign's installer from v4.1.3 to v4.1.4, which still installs cosign v3.1.6 (#2248). None moves an
+image, an npm package or a pin, and neither migration chain gains a file, so live's deploy from
+alpha.23 is reversible (0146). Still waiting, as the pin watch read them on 2026-11-30 (run #28):
+Stalwart v1.2.1, the owner's call; and the image scans' open alerts, each on an upstream release
+(0178). Every other pin it reads is current, the identity provider's v4.20.6 among them.
 
 **2026-11-29: what alpha.23 moves: nothing this plan tracks.** The fold for `v0.2.0-alpha.23`
 (0146's entry of the same day) carries what `main` merged after alpha.22's C, `6b893c8d`: 7 pull
