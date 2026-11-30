@@ -10,8 +10,9 @@
  * runs as root, since its last stage names no USER, and for a base that
  * floats, since its FROM carried no digest. The image does neither: its
  * base's config says `User: stalwart`, uid and gid 2000 in its /etc/passwd
- * (read at the index digest on 2026-11-19, at v1.1.1's on 2026-11-20, and at
- * v1.2.0's Alpine build's on 2026-11-23, the same). And nothing builds the
+ * (read at the index digest on 2026-11-19, at v1.1.1's on 2026-11-20, at
+ * v1.2.0's Alpine build's on 2026-11-23, and at v1.2.2's on 2026-11-30, the
+ * same). And nothing builds the
  * file. It
  * is the `stalwart-test-custom` image of 2026-07-05; the integration tests
  * (`packages/testing/src/testcontainers-setup.ts`) and `setup-stalwart.sh`
@@ -31,8 +32,9 @@
  * v0.16.27, the last v0.16. The owner took another line for that: the pin is
  * v1.1.1 (ADR-0022, 2026-11-20), whose image carries brotli 1.1.0-2+deb13u1
  * and apt 3.0.4, and zlib 1:1.3.dfsg+really1.3.1-1+b1 still unfixed. Since
- * 2026-11-23 it is v1.2.0's Alpine build (ADR-0022 of that date, on the
- * owner's word), on Alpine 3.24, with no krb5 and zlib 1.3.2-r1: the tag a copy
+ * 2026-11-23 it is v1.2.0's Alpine build, and since 2026-11-30 v1.2.2's
+ * (ADR-0022 of those dates, on the owner's word), on Alpine 3.24, with no krb5
+ * and zlib 1.3.2-r1: the tag a copy
  * names may end in `-alpine`, and every copy names the same tag and the same
  * digest of its index, which this test holds as it holds the tag.
  */

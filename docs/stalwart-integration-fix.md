@@ -1,17 +1,17 @@
-# Stalwart v1.2.0 Testcontainers Integration — Authoritative Reference
+# Stalwart v1.2.2 Testcontainers Integration — Authoritative Reference
 
-DO NOT deviate from this. DO NOT change the pinned version (v1.2.0) except on
+DO NOT deviate from this. DO NOT change the pinned version (v1.2.2) except on
 the owner's decision, recorded in ADR-0022, with every copy moved in the same change and the
 two-phase run proved on the new tag first — see "Moving the pin" below. DO NOT put
 accounts/domains/listeners in config.json. DO NOT skip the shadow-pass tests. Prior sessions
 repeatedly re-fabricated the config below; this file is the corrected ground truth.
 
-## Verified Image: stalwartlabs/stalwart:v1.2.0-alpine (official, no custom image needed)
+## Verified Image: stalwartlabs/stalwart:v1.2.2-alpine (official, no custom image needed)
 
 **Finding**: The custom image `stalwart-test-custom:latest` provides NO benefit over the official
 image. It was previously thought to contain workarounds for config or listener issues, but those
 were solving non-problems. The official image (`stalwartlabs/stalwart:v0.16.10`, then v0.16.27,
-then v1.1.1, and v1.2.0's Alpine build `v1.2.0-alpine` now, by the digest of its index: what is
+then v1.1.1, v1.2.0's Alpine build, and v1.2.2's `v1.2.2-alpine` now, by the digest of its index: what is
 proved on each is under "Moving the pin") works correctly when used with the proper two-phase
 startup pattern.
 
@@ -56,6 +56,69 @@ the same change:
 Before it merges: the CI `integration-tests` job, then E2E (self-hosted) and E2E (managed). A tag
 that cannot open the OTA demo's volume needs that volume and the demo's ledger reset once, by hand,
 before E2E (managed): the move to v1.1.1 below says how.
+
+**v1.2.0-alpine → v1.2.2-alpine (2026-11-30, ADR-0022's update of that date; workplan 0119).** Why:
+Stalwart pushed v1.2.1 on 2026-11-25, which the pin watch named that week, and v1.2.2 on
+2026-11-30. Put to the owner for alpha.26 beside two other items, the owner answered: *"All 3 in
+the order you prefer. I waive waiting/days."*, and, on reading upstream's changelog and source
+first: *"Stalwart 1.2.2: a"*. So the age this list ends with is waived for this move: the tag was
+pushed that morning. What was read, through Docker Hub's tag API and registry (each blob read
+checked against its digest), upstream's changelog, and the source at the tags (a shallow fetch of
+`v1.2.0`, `v1.2.1` and `v1.2.2` from upstream's git), nothing built or run:
+- **The tag:** `v1.2.2-alpine`, index `sha256:d3ce3f1b…` (linux/amd64 `03ae720a…`, linux/arm64
+  `d2cf0da8…`), pushed on 2026-11-30 at 08:09:18 UTC, the newest `vX.Y.Z-alpine` then. Upstream's
+  tag `v1.2.2` is `9944df80…`.
+- **The image:** its layer history on Docker Hub, for linux/amd64 and linux/arm64, is
+  v1.2.0-alpine's step for step: the same Alpine 3.24.4 base layer (the same blob), the same
+  `apk add` and user step, and the same entrypoint, command, user `stalwart`, working directory,
+  volumes, ports, environment and healthcheck; only the package layer and the binary are new. Its
+  packages, read from that layer's `/lib/apk/db/installed` on both platforms, are v1.2.0-alpine's
+  32 but one, `zstd-libs` 1.6.0-r1 for 1.5.7-r2: curl 8.23.0, zlib 1.3.2-r1, musl 1.2.6-r3,
+  BusyBox 1.37.0 and OpenSSL 3.5.9 as they were. So `setup-stalwart.sh`'s `sh`, `echo`, `chmod`
+  and `curl`, and the Testcontainers wait's `cat`, `awk`, `grep` or `nc`, are there.
+- **The store, and the OTA demo's volume:** v1.2.2 keeps schema version 7
+  (`DATABASE_SCHEMA_VERSION_BASE`), its `crates/common/src/manager/schema.rs` and `defaults.rs`
+  are v1.2.0's byte for byte, and `crates/store` adds keys only for features not used here
+  (Exchange devices on shared folders, a mirrored blob store). So a store v1.2.0 wrote, the OTA
+  demo's included, opens as it was: nothing migrates at start, nothing is one-way, and no reset is
+  needed.
+- **Upstream's changelog, 1.2.0 to 1.2.2,** against what this repository uses (most of it is
+  Exchange, the MTA, backups, TLS client certificates and the spam filter):
+  - 1.2.2's upgrade notes: the spam-filter rules want a `SpamFilterMaintenance` update for the
+    new QR-code tags, and SMTP relay routes want their credentials in the new `auth` setting.
+    Neither is used here, and a new volume fetches the current rules;
+  - recovery mode: `crates/store/src/registry/local.rs` is v1.2.0's, so
+    `STALWART_RECOVERY_MODE`, `STALWART_RECOVERY_ADMIN` and `STALWART_HOSTNAME` read as before. A
+    normal-mode start with `STALWART_RECOVERY_ADMIN` set now warns; phase 2 sets only
+    `STALWART_HOSTNAME`;
+  - IMAP: `COMPRESS=DEFLATE` (RFC 4978) is offered by default, and imapflow, which the sources,
+    the targets and the tests use, takes it after login unless told not to, so every IMAP session
+    to this Stalwart is compressed from now on. `APPEND` and `STORE` refuse `\Recent`, which
+    nothing here sends (`KEYWORD_TO_FLAG` writes `\Seen`, `\Flagged`, `\Draft` and `\Answered`).
+    STARTTLS is answered only before login, on port 143, which is not bound.
+    `SEARCH HEADER Message-ID` with its angle brackets finds messages, and nothing here searches by
+    header. Strings with CR or LF are sent as literals;
+  - JMAP: `Email/set` refuses a patch deeper than one level, or one that both replaces and
+    patches `mailboxIds` or `keywords`; the target patches `mailboxIds/<id>` alone
+    (`jmap-target.ts`). `Mailbox/set` refuses two siblings of one name in one request, a `/get`
+    lists a repeated id once, and `sentAt` is null for a `Date` that cannot be;
+  - the management API now reads a request body only for its login and RSVP endpoints, which
+    were the only two that read one; stalwart-cli's calls are not among them.
+- **stalwart-cli 1.0.14 still provisions it, as read.** The schema it loads
+  (`resources/schema/schema.json.gz` and `schema_oss.json.gz`) has v1.2.0's value types and string
+  formats, and `x:Domain`, `x:Account` and `x:Account/User`, which the plan upserts, are v1.2.0's
+  exactly. It adds one object (`x:DataRetention/DataBackup`) and new values in ten enumerations,
+  data the CLI reads as JSON. So the CLI pin stays.
+- **What it downloads:** `defaults.rs` and the `Application` and `Security` defaults are
+  v1.2.0's. `SpamSettings` adds QR-code scanning, on by default, which decodes images in a
+  message and fetches no remote one (`qrCodeFetchRemote` defaults to false). Its WebUI still
+  comes from the release `v2`, whose tag named v2.1.2's commit (`51f47f0f…`) on 2026-11-30, read
+  from `stalwartlabs/webui`'s tags on the owner's word. So `setup-stalwart.sh`'s header and
+  "Nothing phones home" say it again.
+- **JSCalendar** still names one `recurrenceRule` (`crates/calcard`), so the calendar reason in
+  `jmap-capabilities.ts` stands.
+- **Not done:** `scripts/jmap-target-spike.ts`'s re-run, which needs a Docker daemon (workplan
+  0031 T1's trigger), as for v1.2.0.
 
 **v1.1.1 → v1.2.0-alpine (2026-11-23, ADR-0022's update of that date; workplan 0166 T9).** Why:
 an outside, read-only check of 2026-11-23, and that day's image scan, read Debian 13.7's krb5
@@ -281,7 +344,7 @@ the database and are provisioned via stalwart-cli — never in config.json. Mail
   wall).
 
 ## Two-phase startup (required — provisioning and serving cannot share one process)
-Phase 1 (provisioning): image stalwartlabs/stalwart:v1.2.0-alpine (by its index digest), config.json mounted, data volume,
+Phase 1 (provisioning): image stalwartlabs/stalwart:v1.2.2-alpine (by its index digest), config.json mounted, data volume,
   STALWART_RECOVERY_MODE=1 + STALWART_RECOVERY_ADMIN=admin:<pw>. Recovery mode exposes only the
   management API (mail listeners suspended). Provision via stalwart-cli, then STOP the container.
 Phase 2 (serving): new container, SAME config.json, SAME data volume, NO recovery env vars →
@@ -340,7 +403,7 @@ observed to prevent "LOCK: Resource temporarily unavailable" errors:
 ## Verified Findings from Integration Testing
 
 **Image**: The official `stalwartlabs/stalwart` image works correctly (v0.16.10 and
-v0.16.27, v1.1.1, and v1.2.0's Alpine build, as "Moving the pin" records). No custom image is needed. The custom image
+v0.16.27, v1.1.1, and v1.2.0's and v1.2.2's Alpine builds, as "Moving the pin" records). No custom image is needed. The custom image
 `stalwart-test-custom:latest` provided no benefit.
 
 **TLS Ports**: Stalwart in Normal Mode auto-binds TLS listeners:
@@ -358,7 +421,7 @@ v0.16.27 listen on the same seven ports: 25, 443, 465, 993, 995, 4190 and 8080. 
 publishes either — `setup-stalwart.sh` publishes 8080 and 993, Testcontainers 8080, 993 and 465.
 v1.1.1's `crates/common/src/manager/defaults.rs` inserts the same seven listeners on a new
 database (read at the tag on 2026-11-20, not yet read from a running container), and v1.2.0's is
-v1.1.1's byte for byte (read on 2026-11-23).
+v1.1.1's byte for byte (read on 2026-11-23), as is v1.2.2's (read on 2026-11-30).
 
 ## IMAP Authentication Fix (Resolved)
 

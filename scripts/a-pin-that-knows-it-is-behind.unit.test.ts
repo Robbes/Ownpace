@@ -1262,13 +1262,30 @@ describe('the routine pins, in one summary issue', () => {
     'v1.1.1', 'v1.1', 'v1.1.1-alpine', 'v1.1-alpine', 'v1.1.0', 'v1.1.0-alpine', 'v0.16.27',
   ];
 
-  it("takes v1.2.0-alpine for the newest of Docker Hub's tags on 2026-11-23, and the pin for it (ADR-0022)", async () => {
+  it("took v1.2.0-alpine for the newest of Docker Hub's tags on 2026-11-23 (ADR-0022)", () => {
     expect(newestLike('v1.1.1-alpine', HUB_STALWART_2026_11_23, 1)).toBe('v1.2.0-alpine');
     expect(newestLike('v1.2.0-alpine', HUB_STALWART_2026_11_23, 1)).toBe('v1.2.0-alpine');
     // The Debian build's tags have their own newest, which the Alpine pin is never compared with.
     expect(newestLike('v1.1.1', HUB_STALWART_2026_11_23, 1)).toBe('v1.2.0');
+  });
+
+  /**
+   * Docker Hub's Stalwart tags on 2026-11-30, after v1.2.2 and its Alpine build were pushed at 08:09
+   * UTC, newest first as it lists them. The pin moved to v1.2.2-alpine that day (ADR-0022, the
+   * owner's word, its three days waived), the newest of its shape in its major.
+   */
+  const HUB_STALWART_2026_11_30 = [
+    'latest', 'v1.2.2', 'latest-alpine', 'v1', 'v1.2.2-alpine', 'v1.2', 'v1-alpine', 'v1.2-alpine',
+    'v1.2.1-alpine', 'v1.2.1', 'v1.2.0', 'v1.2.0-alpine', 'v1.1.1', 'v1.1', 'v1.1.1-alpine', 'v1.1-alpine',
+  ];
+
+  it("takes v1.2.2-alpine for the newest of Docker Hub's tags on 2026-11-30, and the pin for it (ADR-0022)", async () => {
+    expect(newestLike('v1.2.0-alpine', HUB_STALWART_2026_11_30, 1)).toBe('v1.2.2-alpine');
+    expect(newestLike('v1.2.2-alpine', HUB_STALWART_2026_11_30, 1)).toBe('v1.2.2-alpine');
+    // The Debian build's tags have their own newest, which the Alpine pin is never compared with.
+    expect(newestLike('v1.2.0', HUB_STALWART_2026_11_30, 1)).toBe('v1.2.2');
     const row = (await routineRows(REAL, fakeNet(registry()))).rows.find((r) => r.name === 'stalwartlabs/stalwart')!;
-    expect(row).toMatchObject({ state: 'current', pin: 'v1.2.0-alpine', newest: 'v1.2.0-alpine' });
+    expect(row).toMatchObject({ state: 'current', pin: 'v1.2.2-alpine', newest: 'v1.2.2-alpine' });
   });
 
   // No pin of the compose files is held by its digest alone since alpha.18

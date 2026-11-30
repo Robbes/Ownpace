@@ -4,6 +4,19 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30, evening: the test mail server's Stalwart moves to v1.2.2's Alpine build, for
+alpha.26, its three days waived.** The owner, 2026-11-30, on the three items put to them for
+alpha.26: *"All 3 in the order you prefer. I waive waiting/days."*, and, on reading upstream's
+changelog and source first: *"Stalwart 1.2.2: a"*. Docker Hub published `v1.2.2-alpine` on
+2026-11-30 at 08:09 UTC, so its three-day floor is set aside by those words; live never runs it.
+Every copy moves by the tag and the digest of its index (`d3ce3f1b…`). ADR-0022's update of the
+same day and the fix doc's "Moving the pin" hold what was read: the same Alpine 3.24.4 base and
+build steps with one package newer (`zstd-libs` 1.6.0-r1), the store's schema version 7 and
+v1.2.0's keys, stalwart-cli v1.0.14's objects unchanged, and IMAP's `COMPRESS=DEFLATE` now offered
+by default. The pin watch named v1.2.1 on 2026-11-30 (run #28); with the pin at v1.2.2-alpine its
+Stalwart row reads current. On branch `claude/ownpace-public-readiness-y7orc6-a26-stalwart-1-2-2`,
+from `main` at `d4c35f90`.
+
 **2026-11-30, evening: pg-boss 12.40.0, moved on purpose from 12.39.0, for alpha.26; the job
 schema moves from 47 to 48, one way.** The owner, 2026-11-30, on the three items put to them for
 alpha.26 (E2E (self-hosted)'s test Nextcloud on loopback, pg-boss 12.40 and Stalwart 1.2.2):
@@ -12,7 +25,8 @@ UTC, so the three-day floor had passed of itself on 2026-11-28 and `minimumRelea
 gains no entry. Dependabot offered it alone on 2026-11-30 (#2261, after #2252 took it out of the
 group), where `a-job-schema-the-runner-was-not-proved-on` fails as it should; that pull request
 closes for this one. On branch `claude/ownpace-public-readiness-y7orc6-a26-pg-boss-12-40`, from
-`main` at `d4c35f90`.
+`main` at `d4c35f90`; merged as #2268 on 2026-11-30 at 22:14 UTC (`858295cc`), right after its
+E2E (managed) run (46523430496) passed, and #2261 closed.
 
 - **What the migration from 47 to 48 does**, read in both releases' packages from the npm registry,
   not from GitHub (`dist/migrationStore.js`, `dist/plans.js`, `dist/schema.json`): one statement,
