@@ -2,7 +2,18 @@
 
 > **In one line:** Report a problem on managed: `POST /api/problem-reports` files a Zammad ticket, or mails the support mailbox (the alpha), with facts from our records and the browser shown before sending; linked from the `unknown` failure remedy; the same for *Report this link*; plus privacy wording.
 
-## Status — 2026-11-01 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-30: EX-06, every body parser the API mounts states its limit.** On
+`claude/ownpace-public-readiness-y7orc6-a25-ex06`, from `main` at `c839c7a7`. An outside,
+read-only check found the size of a request limited only in part (`apps/api/src/index.ts:134`):
+the global `express.json()` and `express.urlencoded()` relied on body-parser's default. Both now
+read at most `API_BODY_LIMIT`, `'100kb'` (`unreadable-body.ts`, with the reason), which is that
+default, so no route's answer changes. No route needs more than 100 kB but this plan's report,
+which keeps `PROBLEM_REPORT_BODY_LIMIT` (8 MB) on its own route, mounted first. Tests: a body of
+exactly 102,400 bytes passes each parser and one byte more is 413 as the caller's; a guard reads
+every `express.json`, `.urlencoded`, `.raw` and `.text` in `apps/api/src` and refuses one without a
+`limit`. `a-screenshot-the-front-door-lets-through` resolves the new constant and still passes.
 
 **2026-11-01, records: T4's row dates #1317's merge 2026-09-28.** Docs only, on the branch
 `claude/ownpace-public-readiness-y7orc6-records-2026-11-01-later`. The row said 2026-09-29; GitHub's `merged_at` for #1317 is
