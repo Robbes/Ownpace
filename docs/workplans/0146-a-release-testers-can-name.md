@@ -2,7 +2,43 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-11-30 (update this block at the end of every session)
+## Status — 2026-12-01 (update this block at the end of every session)
+
+**2026-12-01: the fold for `v0.2.0-alpha.26` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.26`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-12-01, under a summary; [Unreleased] stays, empty. alpha.26 carries what
+`main` merged after alpha.25's C, `e3b52379`, the commit its tag names: 5 pull requests, merged on
+2026-11-30 from 16:59 UTC to 22:51 UTC. None came from Dependabot: pg-boss's update is the one
+Dependabot proposed (#2261, closed), taken by hand. No entry's words change.
+
+- pg-boss 12.40.0, its job schema from 47 to 48, one way (#2268);
+- the test mail server on Stalwart v1.2.2's Alpine build, on the owner's word (#2269);
+- the self-hosted E2E's test Nextcloud published on loopback alone (#2267);
+- the records of alpha.25's release, its nights waived, and the four plans in it (#2265);
+- alpha.25's counted nights waived in the owner's words (#2251), the one merge after alpha.25's C
+  before its tag.
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only a waiver of the nights
+  may merge to `main`, and only in the owner's words: what is still open goes into alpha.27.
+- **The nights are the owner's to count or to waive.** Their words of 2026-11-30 on alpha.26's
+  items, *"All 3 in the order you prefer. I waive waiting/days."*, set aside the three days before a
+  new upstream version is pinned. They do not name the nights, so they are not read as waiving
+  them, and the owner is asked. Counted, the rule needs four scheduled appliance runs on C between
+  C reaching `main` and the newer of two managed nights, so its earliest pass is after the managed
+  night of 2026-12-03. Waived, in the owner's own words, the waiver goes in a pull request of its
+  own after C, and the Release waits for it. Either way, E2E (managed) and E2E (self-hosted) on
+  Postgres and on PGlite are dispatched on `main` at C, one at a time, beside C's push runs and its
+  Windows smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, the
+  scan of the running API (0178), and the three E2E lanes at C; the nights, counted or waived; then
+  the Release run, which the owner starts from their own account, with `commit` set to C (and
+  `waive_nights` set to the reason in their own words, if they waive the nights), and the approval
+  in the `release` environment.
+- **Live's deploy** goes from alpha.25, which live runs since the evening of 2026-11-30 (its
+  record in 0132 follows its daily checks). It is **one-way** by the deploy's own rule: pg-boss's
+  job schema moves from 47 to 48 when the worker first starts on 12.40.0, which `deploy-live.sh`
+  says. `deploy/compose/managed.yml` is unchanged since alpha.25's C, so no pinned image moves; the
+  api, worker and web images move to alpha.26's. The way back is the copy taken before the deploy.
 
 **2026-11-30: `v0.2.0-alpha.25` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-11-30. Times are UTC.

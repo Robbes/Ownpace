@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.26] - 2026-12-01
+
+The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from
+version 47 to 48, so live's deploy of this release is one-way: the way back is the copy taken
+before it. The test mail server moves to Stalwart v1.2.2, and the self-hosted E2E's test Nextcloud
+publishes its port on loopback alone. Live runs neither test server.
+
 ### Changed
 
 - **The test mail server runs Stalwart v1.2.2's Alpine build** (ADR-0022; the owner, 2026-11-30:
