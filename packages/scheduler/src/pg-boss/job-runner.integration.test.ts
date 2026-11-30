@@ -85,7 +85,6 @@ function newRunner(): PgBossJobRunner {
     pollingIntervalSeconds: 0.5,
     monitorIntervalSeconds: 1,
     superviseIntervalSeconds: 1,
-    cronWorkerIntervalSeconds: 1,
     cronMonitorIntervalSeconds: 1,
   });
   runners.push(r);
@@ -676,8 +675,10 @@ describe('E2: a producer enqueues, and never migrates, supervises, schedules or 
     const worker = newRunner();
     await worker.start(specs);
     await worker.schedule(queue, '* * * * * *', {});
-    // The control: a worker fires it.
-    await until('the worker to fire the schedule', async () => (await jobCount(queue)) > 0, 20_000);
+    // The control: a worker fires it. pg-boss sends it at the minute, as it does any schedule made
+    // without `precision: 'second'`, and since 12.40 its first job is for the first minute that
+    // begins after the schedule was made: up to a minute away, then one cron pass.
+    await until('the worker to fire the schedule', async () => (await jobCount(queue)) > 0, 75_000);
     await worker.stop();
     // A schedule no pass has sent yet, made while no worker runs: due at once for any instance that
     // schedules. (pg-boss does not send the first one again within its window once it has sent it.)
@@ -690,7 +691,7 @@ describe('E2: a producer enqueues, and never migrates, supervises, schedules or 
     await jobsPool.query(`UPDATE ${SCHEMA}.version SET cron_on = NULL`);
     const p = newProducer(specs);
     await p.start();
-    await sleep(8_000); // more than the cron worker's interval, many times over the schedule's
+    await sleep(8_000); // more than a cron pass's interval, many times over the schedule's
     expect(await jobCount(fresh)).toBe(0);
     await p.stop();
     // Left as it found it, for any later run of this file against the same schema.
@@ -699,7 +700,7 @@ describe('E2: a producer enqueues, and never migrates, supervises, schedules or 
     await w2.unschedule(queue);
     await w2.unschedule(fresh);
     await w2.stop();
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('E3: status and cancel by the run id alone', () => {

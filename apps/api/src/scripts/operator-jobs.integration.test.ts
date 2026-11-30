@@ -103,7 +103,6 @@ beforeAll(async () => {
     pollingIntervalSeconds: 0.5,
     monitorIntervalSeconds: 1,
     superviseIntervalSeconds: 1,
-    cronWorkerIntervalSeconds: 1,
     cronMonitorIntervalSeconds: 1,
   });
   await worker.start(JOB_CATALOG);

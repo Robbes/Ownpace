@@ -84,7 +84,7 @@ import { RunSlots, workQueue, type ClaimedRun, type QueueSource, type Settlement
  * migrated. It moves with the pin and only with it, once that release's
  * migration has been read; the guard above fails until the two agree.
  */
-const PG_BOSS_SCHEMA_VERSION = 47;
+const PG_BOSS_SCHEMA_VERSION = 48;
 
 /** Thrown by a handler to fail its run now, with no further attempts. */
 export class RunNotRetried extends Error {
@@ -270,12 +270,12 @@ export interface PgBossJobRunnerOptions extends PgBossClientOptions {
    * picking up a run whose worker died; 15 here. Measured in workplan 0167.
    */
   readonly superviseIntervalSeconds?: number;
-  /** How often due cron schedules are sent. Default 5. */
-  readonly cronWorkerIntervalSeconds?: number;
   /**
    * How often one instance may run a cron pass, claimed across every instance
    * on the schema. pg-boss's default, 30, is what production uses; a schedule
-   * is sent within its due window of 60 s either way.
+   * is sent within its due window of 60 s either way. Since pg-boss 12.40 the
+   * pass sends each schedule's job itself, so there is no send-it worker's
+   * interval to set.
    */
   readonly cronMonitorIntervalSeconds?: number;
 }
@@ -744,7 +744,6 @@ export class PgBossJobRunner extends PgBossClient {
         migrate: true,
         monitorIntervalSeconds: opts.monitorIntervalSeconds ?? 15,
         superviseIntervalSeconds: opts.superviseIntervalSeconds ?? 15,
-        cronWorkerIntervalSeconds: opts.cronWorkerIntervalSeconds ?? 5,
         ...(opts.cronMonitorIntervalSeconds !== undefined ? { cronMonitorIntervalSeconds: opts.cronMonitorIntervalSeconds } : {}),
         application_name: 'ownpace-jobs',
       },

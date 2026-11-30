@@ -168,7 +168,6 @@ export interface WorkerOptions {
     | 'pollingIntervalSeconds'
     | 'monitorIntervalSeconds'
     | 'superviseIntervalSeconds'
-    | 'cronWorkerIntervalSeconds'
     | 'cronMonitorIntervalSeconds'
   >;
   /** Where `/health` listens; null for none (a test that asks `state` itself). */
