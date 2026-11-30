@@ -47,9 +47,10 @@ a tag, as for alpha.23, and said so. `v0.2.0-alpha.24` joins `WAIVER_VERSIONS` i
 `scripts/release-nights.mjs` with those words; both list guards name it, and `v0.2.0-alpha.25` is
 now the version a waiver is refused for; `docs/release.md` lists it. It waives the nights and
 nothing else: the commit, the gates and the E2E runs in their place are read as for alpha.23. As
-alpha.23's did, it merges after the fold, whose squash is C, and before the dispatch: the Release
-reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which must be on
-`main`'s first-parent line. The guards: 119 of 119, and both fail with the new line taken out.
+alpha.23's did, it merges after the fold, whose squash is C (`4137217c`), and before the dispatch:
+the Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which
+must be on `main`'s first-parent line. The guards: 119 of 119, and both fail with the new line
+taken out.
 
 **2026-11-29, evening: `v0.2.0-alpha.23` is released, its nights waived (T2, T4).** Read from GitHub
 on 2026-11-29. Times are UTC.
