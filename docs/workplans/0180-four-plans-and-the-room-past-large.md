@@ -99,9 +99,11 @@ It deletes no row, drops no column and narrows no constraint. Rows naming `xl` i
 row of either kind, so 0069 creates the table and changes nothing else.
 
 **Undoing it.** As every migration, it adds a file to the chain, so a deploy that carries it is
-one-way in the deploy's terms: the way back is the copy taken before it. Its content can also be
-undone by hand: each moved pick's former plan is in its room's note (`set_by = 'managed
-migration 0069'`), and the table can be dropped once nothing reads it.
+one-way in the deploy's terms: the way back is the copy taken before it. By hand, each
+organisation whose pick moved has a room row (`set_by = 'managed migration 0069'`) whose note
+names the former plan and its price. The moved pick keeps its id, who picked and when, but not
+the former plan, so an organisation with more than one pick could not be told apart by its rows
+alone; none is expected. The table can be dropped once nothing reads it.
 
 ## 3. During the Alpha
 
