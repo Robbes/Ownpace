@@ -147,8 +147,10 @@ type Workflow = { jobs?: Record<string, { steps?: Step[] }> };
 
 /**
  * Every `FROM node:<major>…` line in every app image, found rather than listed,
- * and every `FROM gcr.io/distroless/nodejs<major>-…` line: the API's runtime
- * stage since 0146 T13, which names its Node major in the image's name.
+ * and every `FROM gcr.io/distroless/nodejs<major>-…` line: the runtime stages'
+ * base from 0146 T13 until 2026-11-30, which named its Node major in the
+ * image's name. None does now (`base-nossl` carries no Node); a Dockerfile that
+ * went back to one is held to the same major again.
  */
 function imageNodeMajors(): ReadonlyArray<{ image: string; major: number }> {
   return readdirSync(join(REPO_ROOT, 'apps'))
@@ -255,9 +257,11 @@ describe('every gate runs the Node major the images ship', () => {
     expect(images.map((i) => i.image)).toEqual(
       expect.arrayContaining(['apps/api/Dockerfile', 'apps/selfhost/Dockerfile']),
     );
-    // The API's two: the Node image it builds on, and the distroless one it
-    // runs on (0146 T13). Both are held to the one major below.
-    expect(images.filter((i) => i.image === 'apps/api/Dockerfile')).toHaveLength(2);
+    // The API's one: the Node image it builds on. Its runtime, distroless
+    // `base-nossl` since 2026-11-30, names no Node major: it runs that image's
+    // own binary, copied in (the node-runtime stage), so the one line is both.
+    // Until then `gcr.io/distroless/nodejs<major>-…` was a second line here.
+    expect(images.filter((i) => i.image === 'apps/api/Dockerfile')).toHaveLength(1);
     for (const anchor of ANCHORS) {
       expect(
         steps.some((s) => s.where.startsWith(`${anchor} `)),

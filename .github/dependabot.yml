@@ -106,11 +106,16 @@ updates:
   # release's signed SHASUMS256.txt and .sig and the two node.exe sums are
   # pushed to it (scripts/package-appliance.mjs, above NODE_RUNTIME_SHA256, and
   # docs/windows-appliance-runbook.md give the commands). Since 2026-11-06 the
-  # selfhost runtime is distroless too, on the API's line: the two
-  # `gcr.io/distroless/nodejs…:nonroot@sha256:…` lines are one string, as the
-  # three `FROM node:` lines are (scripts/an-appliance-with-nothing-to-exec),
-  # so a pull request that moves the digest in one directory and not the other
-  # fails until both move.
+  # selfhost runtime is distroless too, on the API's line: the three
+  # `gcr.io/distroless/base-nossl-debian13:nonroot@sha256:…` lines are one
+  # string, as the three `FROM node:` lines are
+  # (scripts/an-appliance-with-nothing-to-exec), so a pull request that moves
+  # the digest in one directory and not the others fails until all move. That
+  # image carries no Node: the runtime's Node is the `FROM node:` line's,
+  # copied in with the three libraries it links and their dpkg records
+  # (apps/api/Dockerfile, the node-runtime stage), so a Node bump here moves
+  # the build's Node and the runtime's in one line. The libraries' versions are
+  # the node image's Debian packages, and move when its digest does.
   # apps/worker is the job worker's image (workplan 0167 T7), on the same two
   # FROM lines, held equal by scripts/a-worker-image-on-the-apis-base.unit.test.ts,
   # and in the group for the same reason.

@@ -40,7 +40,7 @@
 # --with-node` ships the node.exe of exactly this x.y.z, and refuses a line
 # without one. Dependabot's image bump therefore moves both. Since 2026-11-06 it
 # is the BUILD's base only, as in apps/api/Dockerfile: the runtime stage below
-# is distroless, with a Node of its own, which must be this line's version.
+# is distroless, and its Node is this line's /usr/local/bin/node, copied in.
 #
 # Debian 13 ("trixie"), named in the tag, as in apps/api/Dockerfile, which says
 # why. Node 26 since 2026-10-31, and the corepack that brings pnpm comes from npm
@@ -94,12 +94,42 @@ RUN node scripts/package-appliance.mjs --out /payload \
  && cp -r /payload/config/* /data/config/ \
  && chmod -R u=rwX,go=rX /payload /data
 
+# ---- node-runtime: the build's Node, for a runtime without one ----
+#
+# The same RUN, word for word, as apps/api/Dockerfile's node-runtime stage,
+# whose header says why each line is there: the FROM node line's binary at
+# /nodejs, the three libraries it links (libatomic1, libgcc-s1, libstdc++6),
+# and their dpkg records where distroless keeps its own, so Trivy and the SBOM
+# list them. scripts/an-appliance-with-nothing-to-exec.unit.test.ts holds the
+# two equal.
+FROM base AS node-runtime
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN set -eu; \
+    libs='libatomic1 libgcc-s1 libstdc++6'; \
+    needed=$(ldd /usr/local/bin/node | awk '$2 == "=>" { print $3 }' | xargs realpath \
+      | xargs dpkg-query -S | cut -d: -f1 | sort -u | grep -vx libc6 | tr '\n' ' '); \
+    if [ "$needed" != "$libs " ]; then \
+      echo "node links the packages '$needed'; this stage copies '$libs'" >&2; exit 1; \
+    fi; \
+    mkdir -p /rootfs/nodejs/bin /rootfs/var/lib/dpkg/status.d; \
+    cp /usr/local/bin/node /rootfs/nodejs/bin/node; \
+    cp /usr/local/LICENSE /rootfs/nodejs/LICENSE; \
+    for p in $libs; do \
+      dpkg-query -L "$p" | grep -E '^/usr/lib/[^/]+/lib[^/]+\.so[.0-9]*$' > /tmp/files; \
+      xargs cp -a --parents -t /rootfs < /tmp/files; \
+      dpkg-query -s "$p" | grep -v '^Status:' > "/rootfs/var/lib/dpkg/status.d/$p"; \
+      grep -E '  usr/lib/[^/]+/lib[^/]+\.so[.0-9]*$' "$(dpkg-query --control-path "$p" md5sums)" \
+        > "/rootfs/var/lib/dpkg/status.d/$p.md5sums"; \
+    done; \
+    chmod -R u=rwX,go=rX /rootfs
+
 # ---- runtime: distroless, non-root, health-checked ----
 #
 # THE RUNTIME IS DISTROLESS (workplan 0119 §3 item 12; the owner's decision of
 # 2026-11-03, for alpha.5), at the same line, tag and digest as
 # apps/api/Dockerfile's runtime stage, which says what the image is: Debian 13
-# with fourteen packages and Node at /nodejs/bin/node, and nothing else. No
+# with glibc, CA certificates and tzdata, and no OpenSSL (`base-nossl`), with
+# Node at /nodejs/bin/node from the stage above, and nothing else. No
 # shell, no coreutils, no package manager, no perl, util-linux or ncurses. Until
 # 2026-11-06 this stage ran on the Node image above, and removed what nothing in
 # it runs: the package managers (0146 T12), then the Debian Essentials (0119 §3
@@ -110,9 +140,9 @@ RUN node scripts/package-appliance.mjs --out /payload \
 # node:` line's x.y.z (deploy/compose/smoke-managed.sh, `api_node`), the three
 # `FROM node:` lines are one string, and the Windows payload's node.exe is that
 # x.y.z (package-appliance.mjs). E2E (self-hosted) asks this image's Node as
-# well. Dependabot moves the digest when the `nonroot` tag moves, and the two
-# files move together or the guard below fails; a new Node major is a new
-# image name, by hand.
+# well, and passes by construction: it is the same file. Dependabot moves the
+# digest when the `nonroot` tag moves, and the two files move together or the
+# guard below fails.
 #
 # What that takes, wherever the container is reached:
 # - No RUN in this stage: there is nothing to run one with. Everything comes
@@ -132,7 +162,9 @@ RUN node scripts/package-appliance.mjs --out /payload \
 #   files on an existing volume keep that group, which nothing reads, and the
 #   owner's bits are uid 10001's either way.
 #   scripts/an-appliance-with-nothing-to-exec.unit.test.ts holds all of this.
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c AS runtime
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5 AS runtime
+# Node and the libraries it links, first (the node-runtime stage above).
+COPY --from=node-runtime /rootfs/ /
 ENV NODE_ENV=production
 # Surfaced by GET /version (buildIdentity in @openmig/core).
 ARG GIT_SHA=unknown

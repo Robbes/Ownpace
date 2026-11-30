@@ -34,10 +34,11 @@
  * So this file holds:
  *
  * 1. The appliance's runtime stage is FROM the same distroless line as the
- *    API's runtime stage, one string, so the managed smoke's check that the
- *    API's Node is the `FROM node:` line's version (`api_node`) is this
- *    image's too; and on the Node major and Debian release of its build
- *    stage's Node image, whose x.y.z the Windows payload's node.exe ships.
+ *    API's runtime stage, one string (`base-nossl` since 2026-11-30, with no
+ *    Node and no OpenSSL), on the Debian release of its build stage's Node
+ *    image; its Node is that image's, whose x.y.z the Windows payload's
+ *    node.exe ships, staged by a node-runtime stage word for word the API's
+ *    and copied in first.
  * 2. It has no RUN; it runs as `10001:10001`, by number, as every existing
  *    `appdata` volume expects (not distroless's `nonroot`, 65532); it sets
  *    HOME, which no passwd line gives that uid; it starts `/nodejs/bin/node`
@@ -84,7 +85,8 @@ const NODE_PATH = '/nodejs/bin/node';
 const OLD_NODE_PATH = '/usr/local/bin/node';
 /** uid and gid: every existing `appdata` volume is uid 10001's. */
 const USER = '10001:10001';
-const DISTROLESS = /^gcr\.io\/distroless\/nodejs(\d+)-debian(\d+):nonroot@sha256:[0-9a-f]{64}$/;
+/** Distroless without OpenSSL or Node (since 2026-11-30; `nodejs<major>-debian<n>` until then). */
+const DISTROLESS = /^gcr\.io\/distroless\/base-nossl-debian(\d+):nonroot@sha256:[0-9a-f]{64}$/;
 
 type Instruction = { op: string; args: string };
 type Stage = { name: string; base: string; body: Instruction[] };
@@ -150,16 +152,23 @@ describe('the appliance runs on the API\'s distroless line, with nothing to run 
     expect(runtime.base, `${APPLIANCE_DOCKERFILE} and ${API_DOCKERFILE} run on different distroless images`).toBe(api.base);
   });
 
-  it("on the Node major and Debian release of its build stage's Node image", () => {
-    const [, nodeMajor, debian] = DISTROLESS.exec(runtime.base)!;
+  it("on the Debian release of its build stage's Node image, running that image's Node, staged as the API's", () => {
+    const [, debian] = DISTROLESS.exec(runtime.base)!;
     const build = stages.filter((s) => s.base.startsWith('node:'));
     expect(build.length, 'no FROM node: stage to build on (vacuity)').toBeGreaterThan(0);
     for (const s of build) {
       const m = /^node:(\d+)\.\d+\.\d+-([a-z]+)-slim@sha256:[0-9a-f]{64}$/.exec(s.base);
       expect(m, `${s.base} is not node:<x.y.z>-<codename>-slim@sha256:<digest>`).not.toBeNull();
-      expect(m![1], `the build stage's Node ${m![1]} and the runtime's ${nodeMajor} differ`).toBe(nodeMajor);
       expect({ trixie: '13' }[m![2]!], `${s.base}: which Debian is ${m![2]}? Name it here with the runtime's`).toBe(debian);
     }
+    // The runtime has no Node of its own: the node-runtime stage stages the
+    // build's, as the API's does, word for word (an-api-image-with-nothing-to-exec
+    // holds what that stage must be), and the runtime copies it in first.
+    const nodeStage = (s: Stage[]) => s.find((x) => x.name === 'node-runtime');
+    const apiStages = stagesOf(read(API_DOCKERFILE));
+    expect(nodeStage(stages), `${APPLIANCE_DOCKERFILE} has no node-runtime stage`).toBeDefined();
+    expect(nodeStage(stages), `${APPLIANCE_DOCKERFILE}'s node-runtime stage is not ${API_DOCKERFILE}'s`).toEqual(nodeStage(apiStages));
+    expect(runtime.body.find((i) => i.op === 'COPY')?.args, 'the runtime copies Node in first').toBe('--from=node-runtime /rootfs/ /');
     // The line the Windows payload's node.exe follows (package-appliance.mjs).
     expect(nodeLineVersion(read(APPLIANCE_DOCKERFILE)), `${APPLIANCE_DOCKERFILE} has no FROM node:<x.y.z>- line`).toMatch(/^\d+\.\d+\.\d+$/);
   });
