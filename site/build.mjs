@@ -699,7 +699,7 @@ a.verdict { text-decoration: underline; text-decoration-thickness: 1px; }
 .tier .price span { display: block; margin-top: 0.15rem; }
 .tier ul { list-style: none; padding: 0; margin: 1rem 0; font-size: 0.93rem; }
 .tier ul li { padding: 0.3rem 0; border-top: 1px solid var(--line); }
-/* The button keeps the foot of its card, so the five line up. */
+/* The button keeps the foot of its card, so the four line up. */
 .tier .start { margin: auto 0 0; padding-top: 1rem; }
 
 /* How you pay (0152 T6 (e)): a switch that needs no script and opens on yearly.
@@ -1111,11 +1111,11 @@ function tierCards(locale) {
       // Past Free's data the next tier; past its migrations the first that runs more.
       const wider = TIERS.find((w) => w.paths > t.paths) ?? next;
       const terms = free(t)
-        ? `<li>${c.tierFreeEdge(next.name, t.paths, wider.name)}</li>`
+        ? `<li>${c.tierFreeEdge(c.tierName[next.id], t.paths, c.tierName[wider.id])}</li>`
         : `<li>${c.tierNoSetup}</li>
     <li>${c.tierThree(money(total(t, 3), locale))}</li>`;
       return `<div class="tier${featured ? ' featured' : ''}">
-  <h2>${t.name}</h2>
+  <h2>${c.tierName[t.id]}</h2>
   <p class="who">${esc(c.tierText[t.id].who)}</p>
   ${prices}
   <ul>
@@ -1123,7 +1123,7 @@ function tierCards(locale) {
     <li>${c.tierData(size(t.dataGb, locale))}</li>
     ${terms}
   </ul>
-  <p class="start"><a class="btn ${featured ? 'btn-primary' : 'btn-ghost'}" href="${esc(orderHref(locale, t))}">${c.tierStart(t.name)}</a></p>
+  <p class="start"><a class="btn ${featured ? 'btn-primary' : 'btn-ghost'}" href="${esc(orderHref(locale, t))}">${c.tierStart(c.tierName[t.id])}</a></p>
 </div>`;
     }).join('') +
     '</div>'
@@ -1356,9 +1356,9 @@ function leavingPage(locale, page) {
     L.and,
   );
   const cost = free(atOnce)
-    ? L.costFree(what, atOnce.name)
-    : `${L.costPaid(what, atOnce.name, money(atOnce.monthly, locale))}${
-        free(oneByOne) ? ` ${L.costOneAtATime(oneByOne.name)}` : ''
+    ? L.costFree(what, c.tierName[atOnce.id])
+    : `${L.costPaid(what, c.tierName[atOnce.id], money(atOnce.monthly, locale))}${
+        free(oneByOne) ? ` ${L.costOneAtATime(c.tierName[oneByOne.id])}` : ''
       }`;
   // The calculator opens on this page's case: the source chosen, its data types ticked.
   const estimate = `${urlFor(locale, 'calculator')}?from=${encodeURIComponent(page.from)}&what=${objects.join(',')}`;
@@ -1400,7 +1400,7 @@ ${SPRITE}
       <a class="btn btn-primary" href="${esc(orderHref(locale, null))}">${c.ctaOrder}</a>
       <a class="btn btn-ghost" href="${urlFor(locale, 'pricing')}">${c.ctaPricing}</a>
     </div>
-    <p class="fineprint">${c.heroFree(TIERS[0].name, size(TIERS[0].dataGb, locale), TIERS[0].paths)} ${esc(c.vatIncluded)}</p>
+    <p class="fineprint">${c.heroFree(c.tierName[TIERS[0].id], size(TIERS[0].dataGb, locale), TIERS[0].paths)} ${esc(c.vatIncluded)}</p>
   </div>
   <div class="hero-picture">${heroMove({ ...c.hero, types })}</div>
   <div class="hero-leaving">
@@ -1430,7 +1430,7 @@ ${cards(c.wont)}
 
 <h2>${c.costTitle}</h2>
 <p>${c.costLede}</p>
-<p>${c.costPick(small.name, money(small.monthly, locale), money(small.annual, locale), small.paths, size(small.dataGb, locale))}</p>
+<p>${c.costPick(c.tierName[small.id], money(small.monthly, locale), money(small.annual, locale), small.paths, size(small.dataGb, locale))}</p>
 <div class="cta">
   <a class="btn btn-primary" href="${urlFor(locale, 'calculator')}">${c.ctaEstimate}</a>
   <a class="btn btn-ghost" href="${urlFor(locale, 'pricing')}">${c.ctaAllTiers}</a>
@@ -1541,7 +1541,7 @@ const CALC_GLUE = `
   // the script, the link is the plain one the page was built with.
   function order(tier, from, counted, who) {
     var q = [];
-    if (tier) q.push('tier=' + encodeURIComponent(tier.name));
+    if (tier) q.push('tier=' + encodeURIComponent(tier.en));
     if (from.length > 0) q.push('from=' + from.map(encodeURIComponent).join(','));
     if (counted.length > 0) q.push('what=' + counted.map(encodeURIComponent).join(','));
     q.push('who=' + encodeURIComponent(who));
@@ -1708,7 +1708,17 @@ function calculatorPage(locale) {
     offers: calcOffers(),
     accounts: Object.fromEntries(CUSTOMER_TYPES.map((w) => [w.id, w.accounts])),
     profiles: INDICATIVE_PROFILES,
-    tiers: TIERS.map(({ id, name, paths, dataGb, monthly, annual }) => ({ id, name, paths, dataGb, monthly, annual })),
+    // `name` in the page's language; `en`, the English name, is what the
+    // request form matches a `?tier=` against (`orderHref`), whatever the page.
+    tiers: TIERS.map(({ id, name, paths, dataGb, monthly, annual }) => ({
+      id,
+      name: COPY[locale].tierName[id],
+      en: name,
+      paths,
+      dataGb,
+      monthly,
+      annual,
+    })),
     // The plain Request access link, which the script extends with the answers.
     order: orderHref(locale, null),
     strings: c,
@@ -1837,7 +1847,7 @@ const META = {
   en: {
     home: ['Ownpace — move your data at your own pace', 'Move your mail, contacts, calendar and files from Google or Microsoft to a European provider, continuously, and switch when you are ready.'],
     how: ['How it works — Ownpace', 'What a migration looks like from the first connection to the switch.'],
-    pricing: ['Pricing — Ownpace', 'Five tiers, published in full. Priced on how many migrations run at once and how much data you have moved.'],
+    pricing: ['Pricing — Ownpace', 'Four tiers, published in full. Priced on how many migrations run at once and how much data you have moved.'],
     calculator: ['Estimate your migration — Ownpace', 'Five questions, an indicative band, and the tier your answers need. No account, no email, nothing stored.'],
     privacy: ['Privacy policy — Ownpace', 'What Ownpace holds, why, for how long, and what it never does.'],
     terms: ['Terms of service — Ownpace', 'The terms for the managed Ownpace service.'],
@@ -1849,7 +1859,7 @@ const META = {
   nl: {
     home: ['Ownpace — neem uw gegevens mee, in uw eigen tempo', 'Migreer uw e-mail, contacten, agenda en bestanden van Google of Microsoft naar een Europese aanbieder, doorlopend, en stap over wanneer u er klaar voor bent.'],
     how: ['Hoe het werkt — Ownpace', 'Hoe een migratie verloopt, van de eerste koppeling tot de overstap.'],
-    pricing: ['Prijzen — Ownpace', 'Vijf pakketten, volledig gepubliceerd. Geprijsd op hoeveel migraties tegelijk lopen en hoeveel gegevens u hebt gemigreerd.'],
+    pricing: ['Prijzen — Ownpace', 'Vier pakketten, volledig gepubliceerd. Geprijsd op hoeveel migraties tegelijk lopen en hoeveel gegevens u hebt gemigreerd.'],
     calculator: ['Schat uw migratie — Ownpace', 'Vijf vragen, een indicatieve bandbreedte, en het pakket dat uw antwoorden nodig hebben. Geen account, geen e-mail, niets wordt bewaard.'],
     privacy: ['Privacyverklaring — Ownpace', 'Wat Ownpace bewaart, waarom, hoe lang, en wat het nooit doet.'],
     terms: ['Servicevoorwaarden — Ownpace', 'De voorwaarden voor de beheerde Ownpace-dienst.'],

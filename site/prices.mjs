@@ -29,7 +29,11 @@ import { decimalMark } from './calculator.mjs';
 /** Bytes are quoted in whole GB up to 1 TB and in TB above it. */
 export const GB_PER_TB = 1000;
 
-/** @type {Tier[]} */
+/**
+ * ADR-0014's four, in ascending order: Free, Small, Medium and Large (the owner
+ * decided on 2026-11-24 that Extra large goes and Large is the last).
+ * @type {Tier[]}
+ */
 export const TIERS = [
   {
     id: 'free',
@@ -63,24 +67,19 @@ export const TIERS = [
     monthly: 4000,
     annual: 24000,
   },
-  {
-    id: 'xl',
-    name: 'Extra large',
-    paths: 50,
-    dataGb: 15 * GB_PER_TB,
-    monthly: 8000,
-    annual: 48000,
-  },
 ];
 
 /**
- * Past the published scale we look at the actual case before quoting. The
- * words that say so are each page's own (`copy.mjs`'s `beyond`): an English
- * "Talk to us" here was lower-cased into the Dutch sentence.
+ * Past the published scale we look at the actual case before quoting: past the
+ * last plan, Large, on either axis. Taken from the table's last row, so the two
+ * cannot disagree. No price, floor or amount past it is published (the owner,
+ * 2026-11-24). The words that say so are each page's own (`copy.mjs`'s
+ * `beyond`): an English "Talk to us" here was lower-cased into the Dutch
+ * sentence.
  */
 export const BEYOND = {
-  paths: 50,
-  dataGb: 15 * GB_PER_TB,
+  paths: TIERS[TIERS.length - 1].paths,
+  dataGb: TIERS[TIERS.length - 1].dataGb,
 };
 
 export const SUPPORT_EMAIL = 'support@ownpace.eu';

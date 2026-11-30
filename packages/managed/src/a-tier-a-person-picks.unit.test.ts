@@ -82,7 +82,7 @@ describe('the months a pick counts in', () => {
   it('reads months in UTC, and reads no pick made after the moment asked', () => {
     expect(monthStartOf(at('2026-10-31T23:30:00-02:00')).toISOString()).toBe('2026-11-01T00:00:00.000Z');
     expect(nextMonthStartOf(at('2026-12-15T00:00:00Z')).toISOString()).toBe('2027-01-01T00:00:00.000Z');
-    expect(pickedFloorOf([pick('xl', '2026-10-21T00:00:00Z')], OCT_20).now).toBeNull();
+    expect(pickedFloorOf([pick('large', '2026-10-21T00:00:00Z')], OCT_20).now).toBeNull();
   });
 
   it('reads the picks in the order they were made, whatever order they came in', () => {
@@ -95,13 +95,13 @@ describe('what may be picked', () => {
   const none = pickedFloorOf([], at('2026-10-20T12:00:00Z'));
 
   it('offers every tier above the one this month bills, and nothing to lower without a pick', () => {
-    expect(ids(pickOffers(tier('free'), none).raise)).toEqual(['small', 'medium', 'large', 'xl']);
-    expect(ids(pickOffers(tier('medium'), none).raise)).toEqual(['large', 'xl']);
+    expect(ids(pickOffers(tier('free'), none).raise)).toEqual(['small', 'medium', 'large']);
+    expect(ids(pickOffers(tier('medium'), none).raise)).toEqual(['large']);
     expect(pickOffers(tier('free'), none).lower).toEqual([]);
   });
 
-  it('offers nothing above Extra large', () => {
-    expect(pickOffers(tier('xl'), none).raise).toEqual([]);
+  it('offers nothing above Large, the last plan since the owner’s decision of 2026-11-24', () => {
+    expect(pickOffers(tier('large'), none).raise).toEqual([]);
   });
 
   it('offers every tier below the pick standing for the next month, down to Free', () => {
@@ -115,7 +115,7 @@ describe('what may be picked', () => {
       at('2026-10-20T12:00:00Z'),
     );
     const offers = pickOffers(tier('large'), floor);
-    expect(ids(offers.raise)).toEqual(['large', 'xl']);
+    expect(ids(offers.raise)).toEqual(['large']);
     expect(ids(offers.lower)).toEqual(['free']);
   });
 });
@@ -161,6 +161,18 @@ describe('a pick, checked against what is offered', () => {
         ok: false,
         reason: 'offer_changed',
       });
+    }
+  });
+
+  it('refuses Extra large at its old price and at any other: no plan offers it (the owner, 2026-11-24)', () => {
+    for (const billed of ['free', 'medium', 'large']) {
+      const offers = pickOffers(tier(billed), none);
+      for (const priceEur of [80, 40, 0]) {
+        expect(decidePick(offers, onMedium, { tierId: 'xl', priceEur }), `${billed}, €${priceEur}`).toEqual({
+          ok: false,
+          reason: 'offer_changed',
+        });
+      }
     }
   });
 });
@@ -224,7 +236,7 @@ describe('a pick on a real database, as the API and the tick read it', () => {
       PICKED_ELSEWHERE,
     ]);
     await withTenant(driver, PICKED_ELSEWHERE, (db) =>
-      new PgTierPickStore(db).record(PICKED_ELSEWHERE, { tierId: 'xl', priceEur: 80 }, 'someone@example.invalid', NOW),
+      new PgTierPickStore(db).record(PICKED_ELSEWHERE, { tierId: 'large', priceEur: 40 }, 'someone@example.invalid', NOW),
     );
   }, 120_000);
 
@@ -270,7 +282,7 @@ describe('a pick on a real database, as the API and the tick read it', () => {
     );
 
   it('takes no pick back: the request path may not update or delete one', async () => {
-    expect(await refusal(`UPDATE tier_pick SET tier_id = 'xl'`)).toMatch(/permission denied/);
+    expect(await refusal(`UPDATE tier_pick SET tier_id = 'large'`)).toMatch(/permission denied/);
     expect(await refusal(`DELETE FROM tier_pick`)).toMatch(/permission denied/);
   });
 

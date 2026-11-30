@@ -26,6 +26,7 @@ import { AlertCircle, Loader2 } from 'lucide-react';
 import { billingApi, CeilingSchema, type Ceiling, type CeilingYes } from '../services/billing-service.ts';
 import { serverMessage } from '../services/api.ts';
 import { useT, useFormatters } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 import InvoiceDetailsFirst from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
 
@@ -124,6 +125,8 @@ const CeilingBody: React.FC<{
   refusal: unknown;
 }> = ({ ceiling, size, eur, asking, setAsking, pending, asksToBegin, onYes, done, refusal }) => {
   const t = useT();
+  // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
+  const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
   const { moveUp, topUp, breakEven, tier, state, holds } = ceiling;
   const percent = Math.round(Math.min(ceiling.share, 1) * 100);
   const bar = state === 'reached' ? 'bg-red-500' : state === 'near' ? 'bg-amber-500' : 'bg-blue-500';
@@ -142,7 +145,7 @@ const CeilingBody: React.FC<{
   return (
     <div className="space-y-3 text-sm">
       <p className="text-gray-900">
-        {t('billing.ceiling.moved', { moved: size(ceiling.gbMoved), ceiling: size(ceiling.ceilingGb), tier: tier.name })}
+        {t('billing.ceiling.moved', { moved: size(ceiling.gbMoved), ceiling: size(ceiling.ceilingGb), tier: named(tier) })}
         {ceiling.topUps > 0 && <> {t('billing.ceiling.bands', { count: ceiling.topUps })}</>}
       </p>
       {/* What the alpha moved never counts (the owner, 2026-10-04), and is
@@ -192,17 +195,17 @@ const CeilingBody: React.FC<{
           {moveUp ? (
             <Offer
               sentence={t('billing.ceiling.moveUp', {
-                tier: moveUp.name,
+                tier: named({ id: moveUp.tierId, name: moveUp.name }),
                 monthly: eur(moveUp.monthlyEur),
                 ceiling: size(moveUp.ceilingGb),
                 paths: moveUp.paths,
               })}
-              button={holds ? t('billing.ceiling.moveUp.button', { tier: moveUp.name }) : null}
+              button={holds ? t('billing.ceiling.moveUp.button', { tier: named({ id: moveUp.tierId, name: moveUp.name }) }) : null}
               onPress={() => setAsking('move_up')}
               disabled={pending}
             />
           ) : (
-            <p className="text-gray-600">{t('billing.ceiling.talkToUs', { tier: tier.name })}</p>
+            <p className="text-gray-600">{t('billing.ceiling.talkToUs', { tier: named(tier) })}</p>
           )}
           {topUp ? (
             <Offer
@@ -216,7 +219,7 @@ const CeilingBody: React.FC<{
               disabled={pending}
             />
           ) : (
-            <p className="text-gray-600">{t('billing.ceiling.noTopUp', { tier: tier.name })}</p>
+            <p className="text-gray-600">{t('billing.ceiling.noTopUp', { tier: named(tier) })}</p>
           )}
           {breakEven && moveUp && (
             <p className="text-gray-600">
@@ -228,9 +231,9 @@ const CeilingBody: React.FC<{
                   })
                 : t('billing.ceiling.breakEven.cheaper', { saved: eur(breakEven.savedMonthlyEur) })}{' '}
               {t('billing.ceiling.betterBuy', {
-                next: moveUp.name,
+                next: named({ id: moveUp.tierId, name: moveUp.name }),
                 nextPaths: moveUp.paths,
-                tier: tier.name,
+                tier: named(tier),
                 paths: tier.paths,
               })}
             </p>
@@ -242,7 +245,7 @@ const CeilingBody: React.FC<{
         <div className="p-4 rounded-lg bg-blue-50 space-y-3" role="alertdialog" aria-live="polite">
           <p className="text-gray-900">
             {pendingYes.choice === 'move_up' && moveUp
-              ? t('billing.ceiling.confirm.moveUp', { monthly: eur(moveUp.monthlyEur), tier: moveUp.name })
+              ? t('billing.ceiling.confirm.moveUp', { monthly: eur(moveUp.monthlyEur), tier: named({ id: moveUp.tierId, name: moveUp.name }) })
               : topUp
                 ? t('billing.ceiling.confirm.topUp', { price: eur(topUp.priceEur), band: size(topUp.bandGb) })
                 : null}

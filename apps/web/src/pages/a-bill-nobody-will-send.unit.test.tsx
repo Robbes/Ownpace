@@ -130,6 +130,8 @@ const SAID = {
     paymentMethods: 'Payment methods',
     free: 'Free: nothing is invoiced on this tier',
     package: /which package looks right/i,
+    // The usage fixture's plan, by its name in the page's language.
+    medium: 'Medium',
   },
   nl: {
     charged: 'Tijdens de Alpha-fase wordt niets in rekening gebracht.',
@@ -149,6 +151,8 @@ const SAID = {
     paymentMethods: 'Betaalmethoden',
     free: 'Gratis: op dit pakket wordt niets gefactureerd',
     package: /welk pakket zou passen/i,
+    // Dutch names in Dutch copy (the owner decided on 2026-11-24).
+    medium: 'Middel',
   },
 } as const;
 
@@ -312,7 +316,7 @@ beforeEach(() => {
   });
   vi.mocked(billingApi.getPick).mockResolvedValue({
     holds: true,
-    billed: { id: 'xl', name: 'Extra large', paths: 50, dataGb: 15000, monthlyEur: 80, annualEur: 480 },
+    billed: { id: 'large', name: 'Large', paths: 24, dataGb: 6000, monthlyEur: 40, annualEur: 240 },
     picked: { now: null, next: null, nextFrom: '2026-11-01T00:00:00.000Z' },
     raise: [],
     lower: [],
@@ -338,7 +342,7 @@ describe('with the alpha setting on', () => {
 
   it.each(LOCALES)('the tier block stays under it, prices included, in %s', async (locale) => {
     await billingPage(locale);
-    const tier = await screen.findByText('Medium');
+    const tier = await screen.findByText(SAID[locale].medium);
     const title = screen.getByRole('heading', { level: 1 });
     expect(title.compareDocumentPosition(tier) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // ADR-0014's Medium: €12 a month, €72 a year. The measurement is one of
@@ -372,7 +376,8 @@ describe('with the alpha setting on', () => {
     requestPage(locale);
     const select = screen.getByLabelText(SAID[locale].package);
     // The question stays: it tells the owner roughly how large a request is.
-    expect(select.querySelectorAll('option')).toHaveLength(6);
+    // "Not sure yet" and the four plans (the owner decided on 2026-11-24).
+    expect(select.querySelectorAll('option')).toHaveLength(5);
     expect(packageHint(locale)).toBe(`${SAID[locale].tierHint} ${SAID[locale].charged}`);
   });
 
@@ -396,7 +401,7 @@ describe('with the alpha setting on', () => {
 
   it.each(LOCALES)('on a paid tier, the invoice details card says "not needed", not the amber ask, in %s', async (locale) => {
     await billingPage(locale);
-    await screen.findByText('Medium');
+    await screen.findByText(SAID[locale].medium);
     // The card's own paragraph; the line under the title holds it as its
     // second sentence, which the first case checks.
     expect(await screen.findByText(SAID[locale].notNeeded)).toBeInTheDocument();
@@ -408,7 +413,7 @@ describe('with the alpha setting on', () => {
 describe('without the setting: the page as it is today (the control)', () => {
   it.each(LOCALES)('Billing keeps its subtitle, what has moved and its tier, in %s', async (locale) => {
     await billingPage(locale);
-    await screen.findByText('Medium');
+    await screen.findByText(SAID[locale].medium);
     // A paid tier still asks for the invoice details, in amber.
     expect(await screen.findByText(SAID[locale].missing)).toBeInTheDocument();
     expect(underTheTitle()).toBe(SAID[locale].subtitle);
@@ -546,7 +551,7 @@ describe.each(DEPLOYMENTS)(
 
     it.each(LOCALES)('all the data comes first, then every kind with its count over every migration, tasks included, in %s', async (locale) => {
       await billingPage(locale);
-      await screen.findByText('Medium');
+      await screen.findByText(SAID[locale].medium);
       await screen.findByText(SAID[locale].moved[0]!);
       const section = usageSection(locale);
       SAID[locale].moved.forEach((label, i) => {

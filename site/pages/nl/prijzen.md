@@ -10,15 +10,15 @@ zes tegelijk; iemand die ze na elkaar doet, doet er één.
 
 ## Wat u wilt weten voordat u betaalt
 
-**Free is gratis.** Zes migraties tegelijk, tot 150 GB, kosten niets: niets per maand, geen
+**Gratis is gratis.** Zes migraties tegelijk, tot 150 GB, kosten niets: niets per maand, geen
 factuur, en geen kaart of factuurgegevens die u ons hoeft te geven. Dat is alles wat één
 persoon migreert, met één ronde per dag: de eerste direct na de start, de kleine
 dingen eerst en de bestanden als laatste. Een betaald pakket kopieert ronde na ronde. Meer dan
-150 GB brengt u naar Small, meer dan zes migraties tegelijk naar Medium, en we vragen het u
+150 GB brengt u naar Klein, meer dan zes migraties tegelijk naar Middel, en we vragen het u
 eerst.
 
 **U mag een hoger pakket kiezen.** Uw pakket wordt afgeleid van wat u migreert. U mag ook een
-hoger pakket kiezen, bijvoorbeeld Small voor het tempo terwijl Free zou volstaan; dat pakket is
+hoger pakket kiezen, bijvoorbeeld Klein voor het tempo terwijl Gratis zou volstaan; dat pakket is
 dan het minste dat u betaalt.
 
 **Afronden verlaagt uw rekening, automatisch.** Zodra een migratie is overgestapt, telt ze
@@ -50,7 +50,7 @@ met te laag inschatten.
 **Een jaar kost zes maanden.** Betaalt u een jaar vooruit, dan kost het de helft van de
 maandprijs. Het werkt als tegoed: elke maand betaalt de helft van de maandprijs van het pakket
 dat ze gebruikte. Een migratie afronden verlaagt dus nog steeds wat een maand kost, en een maand
-op Free kost niets. Op de 14 dagen bedenktijd na die de wet u geeft, krijgt u het tegoed niet
+op Gratis kost niets. Op de 14 dagen bedenktijd na die de wet u geeft, krijgt u het tegoed niet
 terug. Wat er na het jaar over is, betaalt de maanden daarna, tegen de volle maandprijs, tot het
 op is; daarna betaalt u per maand. Sluit u uw account, dan vervalt wat er over is. Een jaar wordt
 nooit vanzelf verlengd.
@@ -62,8 +62,8 @@ op de opslagpagina van uw eigen aanbieder.
 
 **Ruimte tekort komen hoeft niet te betekenen dat u omhoog moet.** U kunt er voor eenmaal de
 maandprijs van uw pakket een hele band ruimte bij kopen en blijven waar u zit. Pakketten kopen
-capaciteit; bijkopen koopt ruimte. Wat voor u goedkoper is, is wat wij zullen aanwijzen. Free
-kent geen bijkoop: voorbij de 150 GB is het Small.
+capaciteit; bijkopen koopt ruimte. Wat voor u goedkoper is, is wat wij zullen aanwijzen. Gratis
+kent geen bijkoop: voorbij de 150 GB is het Klein.
 
 **We verdienen niet aan onoplettendheid.** Loopt er een migratie zonder dat er nog iets te
 doen valt, dan vragen we u — met één klik — of u haar wilt houden of afronden. En we brengen

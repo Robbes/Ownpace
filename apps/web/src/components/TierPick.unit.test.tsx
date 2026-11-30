@@ -44,7 +44,6 @@ const FREE: PickTier = { id: 'free', name: 'Free', paths: 6, dataGb: 150, monthl
 const SMALL: PickTier = { id: 'small', name: 'Small', paths: 6, dataGb: 500, monthlyEur: 5, annualEur: 30 };
 const MEDIUM: PickTier = { id: 'medium', name: 'Medium', paths: 12, dataGb: 1500, monthlyEur: 12, annualEur: 72 };
 const LARGE: PickTier = { id: 'large', name: 'Large', paths: 24, dataGb: 6000, monthlyEur: 40, annualEur: 240 };
-const XL: PickTier = { id: 'xl', name: 'Extra large', paths: 50, dataGb: 15000, monthlyEur: 80, annualEur: 480 };
 
 const NEXT_FROM = '2026-11-01T00:00:00.000Z';
 
@@ -53,7 +52,7 @@ const ON_FREE: PickOffer = {
   holds: true,
   billed: FREE,
   picked: { now: null, next: null, nextFrom: NEXT_FROM },
-  raise: [SMALL, MEDIUM, LARGE, XL],
+  raise: [SMALL, MEDIUM, LARGE],
   lower: [],
 };
 
@@ -62,7 +61,7 @@ const PICKED_SMALL: PickOffer = {
   holds: true,
   billed: SMALL,
   picked: { now: SMALL, next: SMALL, nextFrom: NEXT_FROM },
-  raise: [MEDIUM, LARGE, XL],
+  raise: [MEDIUM, LARGE],
   lower: [FREE],
 };
 
@@ -71,7 +70,7 @@ const DROPPED: PickOffer = {
   holds: true,
   billed: SMALL,
   picked: { now: SMALL, next: null, nextFrom: NEXT_FROM },
-  raise: [SMALL, MEDIUM, LARGE, XL],
+  raise: [SMALL, MEDIUM, LARGE],
   lower: [],
 };
 
@@ -115,22 +114,22 @@ describe('the tiers offered', () => {
     expect(await screen.findByRole('heading', { name: 'Pick a tier' })).toBeVisible();
     expect(screen.getByText(/Your tier follows what you use/)).toBeVisible();
     const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(3);
     const small = within(items[0]!);
     expect(small.getByText('Small')).toBeVisible();
     expect(small.getByText(/€5\.00 a month/)).toBeVisible();
     expect(small.getByText('6 migrations at the same time, up to 500 GB.')).toBeVisible();
-    expect(within(items[3]!).getByText('50 migrations at the same time, up to 15 TB.')).toBeVisible();
+    expect(within(items[2]!).getByText('24 migrations at the same time, up to 6 TB.')).toBeVisible();
     // Every paid tier runs at the same pace: said once, above the list.
     expect(screen.getAllByText(/Every tier here copies pass after pass until the first migration is done/)).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Pick Small' })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Lower to|Drop the pick/ })).toBeNull();
   });
 
-  it('says the highest tier when there is none above it', async () => {
-    getPick.mockResolvedValue({ ...ON_FREE, billed: XL, raise: [] });
+  it('says the highest tier when there is none above it: Large, since the owner’s decision of 2026-11-24', async () => {
+    getPick.mockResolvedValue({ ...ON_FREE, billed: LARGE, raise: [] });
     renderCard();
-    expect(await screen.findByText('Extra large is the highest tier. For more, talk to us.')).toBeVisible();
+    expect(await screen.findByText('Large is the highest tier. For more, talk to us.')).toBeVisible();
     expect(screen.queryByRole('listitem')).toBeNull();
   });
 
@@ -138,7 +137,7 @@ describe('the tiers offered', () => {
     getPick.mockResolvedValue({ ...ON_FREE, holds: false });
     renderCard();
     expect(await screen.findByText(/During the Alpha every tier is free/)).toBeVisible();
-    expect(screen.getAllByRole('listitem')).toHaveLength(4);
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('button')).toBeNull();
   });
 });
@@ -197,8 +196,11 @@ describe('a pick', () => {
         refused({ error: 'invoice_details_first', reason: 'Your invoice details come first: …' }),
       );
       renderCard(locale);
+      // The plan by its name in the page's language: Klein in Dutch (the owner, 2026-11-24).
       fireEvent.click(
-        await screen.findByRole('button', { name: words['billing.pick.button'].replace('{tier}', 'Small') }),
+        await screen.findByRole('button', {
+          name: words['billing.pick.button'].replace('{tier}', locale === 'nl' ? 'Klein' : 'Small'),
+        }),
       );
       fireEvent.click(screen.getByRole('button', { name: words['billing.order.button'] }));
       const alert = await screen.findByRole('alert');
@@ -273,7 +275,7 @@ describe('lowering the pick', () => {
       ...PICKED_SMALL,
       billed: LARGE,
       picked: { now: LARGE, next: LARGE, nextFrom: NEXT_FROM },
-      raise: [XL],
+      raise: [],
       lower: [FREE, SMALL, MEDIUM],
     });
     renderCard();
@@ -283,12 +285,21 @@ describe('lowering the pick', () => {
 });
 
 describe('in Dutch', () => {
+  it('names each plan by its Dutch name, Klein, Middel and Groot (the owner, 2026-11-24)', async () => {
+    getPick.mockResolvedValue(ON_FREE);
+    renderCard('nl');
+    const items = await screen.findAllByRole('listitem');
+    expect(items.map((item) => item.querySelector('.font-semibold')?.textContent)).toEqual(['Klein', 'Middel', 'Groot']);
+    for (const name of ['Klein', 'Middel', 'Groot']) expect(screen.getByRole('button', { name: `Kies ${name}` })).toBeVisible();
+    expect(screen.queryByText(/\b(Small|Medium|Large)\b/)).toBeNull();
+  });
+
   it('says the card, the price, the order button and the day in Dutch', async () => {
     getPick.mockResolvedValue(PICKED_SMALL);
     renderCard('nl');
     expect(await screen.findByRole('heading', { name: STRINGS.nl['billing.pick.title'] })).toBeVisible();
-    expect(screen.getByText('U koos Small. Als basis betaalt u elke maand Small, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Kies Medium' }));
+    expect(screen.getByText('U koos Klein. Als basis betaalt u elke maand Klein, tot u het verlaagt; gebruikt u meer, dan betaalt u het pakket dat daarbij hoort.')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Kies Middel' }));
     expect(
       within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Bestelling met betalingsverplichting' }),
     ).toBeVisible();

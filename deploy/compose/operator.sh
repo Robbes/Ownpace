@@ -91,6 +91,12 @@
 # for a burst, through a day or until cleared: see operator-links.ts. Each
 # change writes an audit row.
 #
+# `ceilings` gives one organisation room past its plan (workplan 0180 T4): how
+# many migrations may run at the same time and how much data may be moved,
+# through a day or until cleared, the higher of the plan's and the room's.
+# Past Large, the last plan, that room is what the owner quotes. `--tier`
+# clears it. See operator-ceilings.ts. Each change writes an audit row.
+#
 # `moneybird check` asks the books, not the database (workplan 0111): it reads
 # the sales tax rates, the workflows and the financial accounts of the
 # administration this checkout's `.env` names in MONEYBIRD_*, and says what
@@ -158,6 +164,7 @@ if [ "$#" -eq 0 ]; then
   echo "  ./deploy/compose/operator.sh secrets" >&2
   echo "  ./deploy/compose/operator.sh testers [--list]" >&2
   echo "  ./deploy/compose/operator.sh links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]" >&2
+  echo "  ./deploy/compose/operator.sh ceilings <tenant-id> [<migrations> <data> [--until YYYY-MM-DD] [note] | --tier]" >&2
   echo "  ./deploy/compose/operator.sh close <tenant-id> <window-days> --by <your-subject> --reference <the tester's request>" >&2
   echo "  ./deploy/compose/operator.sh moneybird check" >&2
   echo "  ./deploy/compose/operator.sh moneybird proof" >&2

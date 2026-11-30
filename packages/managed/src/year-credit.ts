@@ -58,9 +58,7 @@ import type { NotificationLocale, TenantId } from '@openmig/shared';
 import { monthOf } from './billing-from.ts';
 import { sinceTheLatestWithdrawal } from './since-a-withdrawal.ts';
 import { creditDraw, invoice } from './schema-managed.ts';
-import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
-
-type PaidTierId = Exclude<ManagedTier['id'], 'free'>;
+import { MANAGED_TIERS, paidTierIdOfRecord, type ManagedTier, type PaidTierId } from './tier-calculator.ts';
 
 /** How many months a year's half price lasts. */
 export const MONTHS_IN_A_YEAR = 12;
@@ -202,6 +200,11 @@ export interface YearEvidence {
   readonly at: string;
 }
 
+/**
+ * The paid plans a stored row may name: the three, and `xl`, Extra large, in a
+ * row written before the owner's decision of 2026-11-24, which reads as Large
+ * (`paidTierIdOfRecord`).
+ */
 const PAID: ReadonlySet<string> = new Set(['small', 'medium', 'large', 'xl']);
 
 function rowsOf<T>(result: unknown): T[] {
@@ -243,7 +246,7 @@ export async function readYears(db: PgDatabase, tenantId: TenantId): Promise<Yea
     }
     return {
       reference: row.reference,
-      tierId: e.tier as PaidTierId,
+      tierId: paidTierIdOfRecord(String(e.tier)),
       cents: e.cents,
       creditFrom: e.creditFrom,
       halfFrom: e.halfFrom,
@@ -263,7 +266,7 @@ export async function readDraws(db: PgDatabase, tenantId: TenantId): Promise<Cre
   return rows.map((r) => ({
     // A date column, `YYYY-MM-DD`: its month, with no zone to render it in.
     month: r.month.slice(0, 7),
-    tierId: r.tier_id as PaidTierId,
+    tierId: paidTierIdOfRecord(r.tier_id),
     cents: Number(r.cents),
     rate: r.rate === 'half' ? 'half' : 'full',
   }));

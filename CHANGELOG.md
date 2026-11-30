@@ -6,6 +6,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Four plans: Free, Small, Medium and Large** (the owner decided on 2026-11-24). Extra large
+  goes. Past Large the answer is *contact us*, and the owner quotes it: no price past Large is
+  published. Large stays 24 migrations at the same time, 6 TB, €40 a month and €240 a year, and
+  Free, Small and Medium are unchanged. So are the top-up, one more band of the plan's data for
+  its monthly price, once (on Large another 6 TB for €40, none on Free), and a year paid ahead,
+  which stays credit. Dutch copy names the plans Gratis, Klein, Middel and Groot, on the site, in
+  the app and in the mails; the ids and the English names stay. The site, the app and the API's
+  description offer the four; a pick, a yes or a year of Extra large is refused with 409 and
+  writes nothing, and a row written before that names it (`xl`) is read as Large. ADR-0014,
+  *Amendment 2026-11-30*; workplan 0180.
+- **Past Large, the operator sets the room for one organisation** (workplan 0180 T4).
+  `./deploy/compose/operator.sh ceilings <tenant-id> <migrations> <data> [--until YYYY-MM-DD]`
+  raises its path and data ceilings, and its grant-link limit with them, until the day named or
+  until `--tier` clears it. Each ceiling is the higher of the plan's and the room's, so the room
+  never lowers one, and each change writes an audit row. Managed 0069 adds its table,
+  `ceiling_override`, under the same row security as `grant_link_allowance`, and makes a pick of
+  Extra large during the Alpha a pick of Large, with room for 50 at the same time and 15 TB until
+  the end of the Alpha (none expected on live). It deletes, drops and narrows nothing. The managed
+  chain gains a file, so a deploy that carries it is undone from the copy taken before it.
 - **The api, worker and appliance images no longer carry the system OpenSSL.** Their runtime is
   `gcr.io/distroless/base-nossl-debian13:nonroot` (`4006ac92…`), in place of
   `gcr.io/distroless/nodejs26-debian13:nonroot`: Debian 13 with glibc, CA certificates and tzdata,

@@ -213,6 +213,11 @@ export const PURGED_TABLES = [
   // T8 (d), managed 0028): a setting about the customer, with nobody left to
   // apply it to. The key would cascade; named so the receipt counts it.
   'grant_link_allowance',
+  // The room past its plan the operator gave this organisation (workplan 0180
+  // T4, managed 0069): a setting about the customer, as the allowance above
+  // is, with nobody left to apply it to. The key would cascade; named so the
+  // receipt counts it.
+  'ceiling_override',
   // That the organisation is a test, and its marker (0162 T1, managed 0062):
   // the operator's setting about the customer, as the allowance above is, with
   // nobody left to apply it to. The key would cascade; named so the receipt

@@ -4,7 +4,9 @@
  * The data ceiling and the yes that moves it (workplan 0109 T6, ADR-0014's
  * amendment of 2026-10-03): the ceiling is the highest tier moved up to plus
  * every band bought, both ways out are offered from 80%, and a yes is taken
- * only for the offer the customer was shown.
+ * only for the offer the customer was shown. Since the owner's decision of
+ * 2026-11-24 Large is the last plan, its top-up stays, and the operator's
+ * room past it raises the ceiling and never lowers it (workplan 0180 T4).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -25,6 +27,7 @@ import { MANAGED_TIERS } from './tier-calculator.ts';
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
 const small = tier('small');
 const medium = tier('medium');
+const large = tier('large');
 
 describe('the allowance', () => {
   it('is Free until the customer moves up', () => {
@@ -102,11 +105,61 @@ describe('the ceiling', () => {
     expect(ceilingOf(allowanceOf(grants), 1400).moveUp?.ceilingGb).toBe(medium.dataGb + small.dataGb);
   });
 
-  it('has no tier to move up to past Extra large: the published answer is "talk to us"', () => {
-    const xl = tier('xl');
-    const c = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'xl', bandGb: xl.dataGb }]), xl.dataGb);
+  it('has no tier to move up to past Large, the last plan: the published answer is "talk to us"', () => {
+    const c = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }]), large.dataGb);
     expect(c.moveUp).toBeNull();
-    expect(c.topUp?.priceEur).toBe(monthlyEur(xl));
+  });
+
+  it("keeps Large's top-up: another 6 TB for €40, once (the owner, 2026-11-24)", () => {
+    const c = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }]), large.dataGb);
+    expect(c.topUp).toEqual({ tierId: 'large', bandGb: 6000, priceEur: 40, ceilingGb: 12000 });
+    expect(topUpPriceEur(large)).toBe(40);
+  });
+});
+
+describe("the operator's room past the plan (workplan 0180 T4)", () => {
+  const onLarge: AllowanceGrant[] = [{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }];
+  const room = { paths: 50, dataGb: 15000, until: null };
+
+  it('raises the ceilings to the room while it stands: migrations at the same time and data', () => {
+    const a = allowanceOf(onLarge, room);
+    expect(a.tier.id).toBe('large');
+    expect(a.paths).toBe(50);
+    expect(a.ceilingGb).toBe(15000);
+    expect(a.room).toEqual(room);
+  });
+
+  it('never lowers a ceiling: a room below the plan leaves the plan’s', () => {
+    const a = allowanceOf(onLarge, { paths: 3, dataGb: 100, until: null });
+    expect(a.paths).toBe(24);
+    expect(a.ceilingGb).toBe(6000);
+  });
+
+  it('keeps every band bought on top of the room', () => {
+    const a = allowanceOf([...onLarge, { kind: 'top_up', tierId: 'large', bandGb: large.dataGb }], room);
+    expect(a.topUpGb).toBe(6000);
+    expect(a.ceilingGb).toBe(21000);
+  });
+
+  it('holds new first copies only past the room, and says the room as the ceiling', () => {
+    const c = ceilingOf(allowanceOf(onLarge, room), 10000);
+    expect(c.state).toBe('under');
+    expect(firstCopyGate(c)(4_999_999_999_999)).toBe(true);
+    expect(firstCopyGate(c)(5_000_000_000_000)).toBe(false);
+    expect(ceilingHoldReason(c, 1)).toMatchObject({ ceilingGb: 15000, moveUp: null });
+  });
+
+  it('prices a top-up by the band it adds on top of the room, and still offers no tier past Large', () => {
+    const c = ceilingOf(allowanceOf(onLarge, room), 14000);
+    expect(c.state).toBe('near');
+    expect(c.moveUp).toBeNull();
+    expect(c.topUp).toEqual({ tierId: 'large', bandGb: 6000, priceEur: 40, ceilingGb: 21000 });
+  });
+
+  it('keeps the room under a move up: the ceiling after the yes is the higher of the two', () => {
+    const c = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'medium', bandGb: medium.dataGb }], { paths: 12, dataGb: 3000, until: null }), 2900);
+    expect(c.moveUp).toEqual({ tier: large, monthlyEur: 40, ceilingGb: 6000 });
+    expect(ceilingOf(allowanceOf([], { paths: 6, dataGb: 3000, until: null }), 1000).moveUp).toMatchObject({ ceilingGb: 3000 });
   });
 });
 
@@ -117,7 +170,7 @@ describe('the break-even', () => {
   });
 
   it('never pays back at once: a top-up costs a month\'s price once, and a move up nothing once', () => {
-    for (const id of ['small', 'medium', 'large']) {
+    for (const id of ['small', 'medium']) {
       const t = tier(id);
       const b = breakEvenOf(ceilingOf(allowanceOf([{ kind: 'tier', tierId: id as 'small', bandGb: t.dataGb }]), t.dataGb))!;
       expect(b.extraOnceEur, id).toBe(monthlyEur(t));
@@ -127,8 +180,7 @@ describe('the break-even', () => {
 
   it('is not said when only one way on is offered', () => {
     expect(breakEvenOf(ceilingOf(allowanceOf([]), 240))).toBeNull();
-    const xl = tier('xl');
-    expect(breakEvenOf(ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'xl', bandGb: xl.dataGb }]), 1))).toBeNull();
+    expect(breakEvenOf(ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }]), 1))).toBeNull();
   });
 });
 
@@ -154,14 +206,20 @@ describe('a yes', () => {
     expect(decideYes(onSmall, { choice: 'move_up', tierId: 'medium', priceEur: 7 })).toEqual({ ok: false, reason: 'offer_changed' });
   });
 
-  it('to a top-up on Free is refused, and so is a move past Extra large', () => {
+  it('to a top-up on Free is refused, and so is a move past Large', () => {
     expect(decideYes(ceilingOf(allowanceOf([]), 10), { choice: 'top_up', tierId: 'free', priceEur: 0 })).toEqual({
       ok: false,
       reason: 'no_top_up_on_free',
     });
-    const xl = tier('xl');
-    const top = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'xl', bandGb: xl.dataGb }]), 1);
-    expect(decideYes(top, { choice: 'move_up', tierId: 'xl', priceEur: 0 })).toEqual({ ok: false, reason: 'talk_to_us' });
+    const top = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }]), 1);
+    expect(decideYes(top, { choice: 'move_up', tierId: 'large', priceEur: 40 })).toEqual({ ok: false, reason: 'talk_to_us' });
+  });
+
+  it("to Extra large is refused at every price: it is offered to nobody (the owner, 2026-11-24)", () => {
+    const nearLarge = ceilingOf(allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }]), 5000);
+    expect(decideYes(nearLarge, { choice: 'move_up', tierId: 'xl', priceEur: 80 })).toEqual({ ok: false, reason: 'talk_to_us' });
+    expect(decideYes(nearLarge, { choice: 'top_up', tierId: 'xl', priceEur: 80 })).toEqual({ ok: false, reason: 'offer_changed' });
+    expect(decideYes(onSmall, { choice: 'move_up', tierId: 'xl', priceEur: 80 })).toEqual({ ok: false, reason: 'offer_changed' });
   });
 });
 

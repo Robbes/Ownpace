@@ -146,7 +146,7 @@ describe('past the tier', () => {
     expect(screen.queryByRole('button', { name: /^Start \d/ })).toBeNull();
   });
 
-  it('past Extra large, says talk to us instead of a tier', async () => {
+  it('past Large, says talk to us instead of a tier', async () => {
     getPathsAtStart.mockResolvedValue({ ...PAST, needs: null });
     renderQuestion();
     expect(await screen.findByText(/No tier runs that many at the same time. Contact us/)).toBeInTheDocument();

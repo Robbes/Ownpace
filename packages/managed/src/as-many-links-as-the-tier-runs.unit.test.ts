@@ -5,8 +5,11 @@
  * the owner, 2026-09-24: "the Recommended"): `grant-link-allowance.ts` and
  * managed migration 0028.
  *
- *  - the number is the tier's migrations at the same time, Free 6 to Extra
- *    large 50, and past the table the largest tier's;
+ *  - the number is the tier's migrations at the same time, Free 6 to Large
+ *    24, and past the table the largest tier's, Large's (the owner decided on
+ *    2026-11-24 that there are four plans);
+ *  - the operator's room past the plan (`ceiling-override.ts`, managed 0069)
+ *    raises it to the room's migrations at the same time while it stands;
  *  - the operator's number replaces it while it stands, higher or lower, and
  *    an override past its day is no override;
  *  - the tier is read as the organisation's own usage screen reads it: this
@@ -36,6 +39,7 @@ const QUIET = '6b6c0000-e29b-41d4-a716-446655441001';
 const BUSY = '6b6c0000-e29b-41d4-a716-446655441002';
 const BURST = '6b6c0000-e29b-41d4-a716-446655441003';
 const HEAVY = '6b6c0000-e29b-41d4-a716-446655441004';
+const ROOMY = '6b6c0000-e29b-41d4-a716-446655441005';
 
 const NOW = new Date('2026-09-24T12:00:00Z');
 const tier = (id: string) => MANAGED_TIERS.find((t) => t.id === id)!;
@@ -60,6 +64,7 @@ beforeAll(async () => {
     [BUSY, 'Busy BV'],
     [BURST, 'Burst BV'],
     [HEAVY, 'Heavy BV'],
+    [ROOMY, 'Roomy BV'],
   ]) {
     await owner(`INSERT INTO tenant (id, name) VALUES ($1, $2)`, [id, name]);
   }
@@ -69,8 +74,15 @@ beforeAll(async () => {
      VALUES ($1, date_trunc('month', now())::date, 8, now())`,
     [BUSY],
   );
-  // Past the data axis of the table (15 TB): "talk to us".
+  // Past the data axis of the table (Large's 6 TB): "talk to us".
   await owner(`INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, 16000000000000)`, [HEAVY]);
+  // The same, with the room the operator set past the plan: 50 at the same time.
+  await owner(`INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, 16000000000000)`, [ROOMY]);
+  await owner(
+    `INSERT INTO ceiling_override (tenant_id, paths, data_gb, until, set_by, note)
+     VALUES ($1, 50, 15000, NULL, 'operator.sh fixture', 'quoted past Large')`,
+    [ROOMY],
+  );
   await owner(
     `INSERT INTO grant_link_allowance (tenant_id, live_links, until, set_by, note)
      VALUES ($1, 30, NULL, 'operator.sh fixture', 'an onboarding week')`,
@@ -83,19 +95,31 @@ afterAll(async () => {
 });
 
 describe('the number, from the tier and the override', () => {
-  it("is the tier's migrations at the same time, Free 6 to Extra large 50", () => {
+  it("is the tier's migrations at the same time, Free 6 to Large 24", () => {
     expect(MANAGED_TIERS.map((t) => [t.name, liveLinkLimit(t, undefined, NOW).limit])).toEqual([
       ['Free', 6],
       ['Small', 6],
       ['Medium', 12],
       ['Large', 24],
-      ['Extra large', 50],
     ]);
   });
 
-  it("is the largest tier's past the end of the table", () => {
-    expect(liveLinkLimit(null, undefined, NOW)).toEqual({ limit: 50, from: { kind: 'past_the_table' } });
-    expect(LIVE_LINKS_PAST_THE_TABLE).toBe(50);
+  it("is the largest tier's past the end of the table: Large's 24", () => {
+    expect(liveLinkLimit(null, undefined, NOW)).toEqual({ limit: 24, from: { kind: 'past_the_table' } });
+    expect(LIVE_LINKS_PAST_THE_TABLE).toBe(24);
+  });
+
+  it("is the room's while it stands and runs more, and the operator's own number before it", () => {
+    const room = { paths: 50, dataGb: 15000, until: null };
+    expect(liveLinkLimit(null, undefined, NOW, room)).toEqual({ limit: 50, from: { kind: 'room', until: null } });
+    expect(liveLinkLimit(tier('large'), undefined, NOW, room).limit).toBe(50);
+    // A room that runs fewer than the tier changes nothing.
+    expect(liveLinkLimit(tier('large'), undefined, NOW, { paths: 10, dataGb: 15000, until: null })).toEqual({
+      limit: 24,
+      from: { kind: 'tier', tier: tier('large') },
+    });
+    // The operator's number of live links wins over both.
+    expect(liveLinkLimit(tier('large'), { liveLinks: 2, until: null }, NOW, room).limit).toBe(2);
   });
 
   it("is the operator's while it stands, higher or lower than the tier's", () => {
@@ -136,7 +160,13 @@ describe('the number for an organisation, as the database has it', () => {
   it('follows the meter past the end of the table', async () => {
     const got = await withTenant(driver, HEAVY, (db) => liveGrantLinkLimit(db, HEAVY, NOW));
 
-    expect(got).toEqual({ limit: 50, from: { kind: 'past_the_table' } });
+    expect(got).toEqual({ limit: 24, from: { kind: 'past_the_table' } });
+  });
+
+  it("is the room's where the operator set one past the plan", async () => {
+    const got = await withTenant(driver, ROOMY, (db) => liveGrantLinkLimit(db, ROOMY, NOW));
+
+    expect(got).toEqual({ limit: 50, from: { kind: 'room', until: null } });
   });
 
   it("is the operator's where one is set", async () => {

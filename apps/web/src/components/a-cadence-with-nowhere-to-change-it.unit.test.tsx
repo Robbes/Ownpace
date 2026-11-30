@@ -337,7 +337,7 @@ describe("at Free's pace (0157 T4)", () => {
 
   it('in both languages', () => {
     expect(NL['settings.schedule.freePace']).toBe(
-      'Bij Free wordt er eenmaal per dag naar wijzigingen gekeken. Een hoger pakket kijkt tot maximaal elke 15 minuten.',
+      'Bij Gratis wordt er eenmaal per dag naar wijzigingen gekeken. Een hoger pakket kijkt tot maximaal elke 15 minuten.',
     );
     expect(NL['settings.schedule.freePace.link']).toBe('Bekijk de pakketten op de pagina Facturering.');
     expect(NL['settings.schedule.freePace.link']).toContain(NL['nav.billing']);
