@@ -4,6 +4,13 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30, evening: E2E (self-hosted)'s test Nextcloud on loopback alone, for alpha.26.** The
+later step the entry below names, on the owner's word of 2026-11-30: `deploy/compose/dev.yml`'s
+`nextcloud` publishes on 127.0.0.1 only, so a run at the time of the daily duties no longer brings
+up a port their `exposure` check refuses. Every host-side caller already asked it on 127.0.0.1,
+and a container reaches it by name; `scripts/a-port-published-on-purpose.unit.test.ts` holds
+both, and fails with either undone. A run by hand keeps clear of 12:55 to 13:30 UTC all the same.
+
 **2026-11-29, evening: live runs `v0.2.0-alpha.23`, reversible from alpha.22, on a copy of
 alpha.22's databases (T6).** The owner deployed it the evening of its tag, in one run of
 alpha.22's `deploy-live.sh`, the checkout's, pasting the sheet's checked blocks one at a time.
