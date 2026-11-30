@@ -286,10 +286,10 @@ describe.skipIf(NGINX === undefined)('and the real nginx keeps the link out of e
 
     // Stopped, so every line is written before it is read.
     await served.stop();
-    mainLevel = served.read(served.mainErrorLog);
-    stderr = served.read(served.stderrLog);
-    imageAccess = served.read(served.imageAccessLog);
-    access = served.read(served.accessLog);
+    mainLevel = await served.read(served.mainErrorLog);
+    stderr = await served.read(served.stderrLog);
+    imageAccess = await served.read(served.imageAccessLog);
+    access = await served.read(served.accessLog);
   }, 60_000);
 
   afterAll(async () => {

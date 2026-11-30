@@ -452,10 +452,13 @@ export async function checkAssets(release, version, readAt, seams = {}) {
   return lines;
 }
 
+/** UTF-8, as `res.json()` decodes; one decoder for every body (an outside, read-only check, PERF-4), since `decode` without `stream` keeps no state between calls. */
+const UTF8 = new globalThis.TextDecoder();
+
 /** bom.json's bytes as JSON, decoded as `res.json()` decoded them; null when they are not JSON, which checkBom refuses as unreadable. */
 function asJson(body) {
   try {
-    return JSON.parse(new globalThis.TextDecoder().decode(body));
+    return JSON.parse(UTF8.decode(body));
   } catch {
     return null;
   }
