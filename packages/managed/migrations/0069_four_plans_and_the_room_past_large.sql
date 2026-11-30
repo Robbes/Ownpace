@@ -61,7 +61,7 @@
 -- note above. `data_allowance` is not moved: a yes is read as Large where it is
 -- read, and its row stays the record of what was agreed.
 
-CREATE TABLE IF NOT EXISTS public.ceiling_override (
+CREATE TABLE public.ceiling_override (
     tenant_id uuid NOT NULL,
     paths integer NOT NULL,
     data_gb integer NOT NULL,
@@ -82,7 +82,6 @@ ALTER TABLE ONLY public.ceiling_override FORCE ROW LEVEL SECURITY;
 
 -- NULL-safe, as 0004 made the policies a subject-scoped read runs beside:
 -- `''::uuid` raises, and an unset tenant must read as no rows.
-DROP POLICY IF EXISTS tenant_isolation ON public.ceiling_override;
 CREATE POLICY tenant_isolation ON public.ceiling_override
   USING (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid)
   WITH CHECK (tenant_id = NULLIF(current_setting('app.current_tenant', true), '')::uuid);
