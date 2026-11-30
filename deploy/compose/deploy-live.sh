@@ -156,7 +156,12 @@
 #       the Alpha's (nothing is charged during the Alpha, and live keeps the
 #       key empty until it ends: workplan 0131 §3 T3 and T5). Those three are
 #       read as Compose hands them to the app (env_as_the_app_reads, below):
-#       KEY="" is empty, OWNPACE_STAGE="Alpha" is the Alpha. All named at
+#       KEY="" is empty, OWNPACE_STAGE="Alpha" is the Alpha. Or whose
+#       VITE_SUPPORT_EMAIL is empty as the web reads it, so its pages show a
+#       tester nobody to write to, or not one address as setup-zitadel.sh
+#       reads it, which stops the bring-up (live_support_address,
+#       stack-kind.sh; workplan 0144 T6 (a), the owner, 2026-11-29: "support
+#       yes"). All named at
 #       once, by key, before the fetch and
 #       before any docker call. "true" in double quotes is refused: env_value
 #       keeps the quotes. With them, any line that sets a key in a form the
@@ -642,6 +647,25 @@ main() {
       "  ./deploy/compose/env-upsert.sh deploy/compose/.env OWNPACE_REACHABLE_HOSTS=" \
       "  With it empty, the deploy's bring-up starts the api and the worker with the list empty.")
   fi
+  # A person to write to (workplan 0144 T6 (a); the owner, 2026-11-29:
+  # "support yes"). VITE_SUPPORT_EMAIL is the address live's pages show a
+  # tester before and after sign-in, and the one the sign-in mails name
+  # (live_support_address, stack-kind.sh). Empty as the web reads it, the
+  # pages show nobody to write to, and nothing refused that at a deploy; not
+  # one address as setup-zitadel.sh reads it, double quotes and all, the
+  # bring-up stopped on it, after the hold and the copy. By key, never the
+  # value.
+  case "$(live_support_address "$ENV_FILE")" in
+    empty)
+      unready+=("VITE_SUPPORT_EMAIL: not set, or empty, so live's pages show a tester nobody to write to, before and after sign-in (workplan 0144 T6 (a)). Set it to the address testers write to, the support mailbox:" \
+        "  ./deploy/compose/env-upsert.sh deploy/compose/.env VITE_SUPPORT_EMAIL=support@ownpace.eu" \
+        "  The web image is built with it in this deploy's bring-up, and the sign-in mails name it from then on.")
+      ;;
+    not-one)
+      unready+=("VITE_SUPPORT_EMAIL: not one address as the bring-up's setup-zitadel.sh reads it (double quotes are part of it), so the bring-up would stop on it, after the hold and the copy (workplan 0144 T6 (a)). Write it as one address, without quotes:" \
+        "  ./deploy/compose/env-upsert.sh deploy/compose/.env VITE_SUPPORT_EMAIL=support@ownpace.eu")
+      ;;
+  esac
   # No payment key during the Alpha (workplan 0131 §3 T3, and T5's step 6 for
   # the owner): nothing is charged while it runs, and live keeps
   # MOLLIE_API_KEY empty until it ends, when Mollie's live key goes in with

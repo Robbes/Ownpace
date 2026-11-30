@@ -2,7 +2,23 @@
 
 > **In one line:** What a tester is told: a Dutch tester guide, a known-limitations page guarded by the feature matrix, corrected read-only wording on site and grant page, `APPLY_FLAG_WARNING`, a support contact, Request access on sign-in, organisation closure.
 
-## Status — 2026-11-17 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-30: live's deploy refuses a support address testers cannot use (T6 (a)).** On the
+branch `claude/ownpace-public-readiness-y7orc6-a24-support-address`; not merged. T6 (a) showed a
+person to write to only once `VITE_SUPPORT_EMAIL` was in live's `.env`, and nothing refused a
+`.env` without it: the pages then show a tester nobody to write to, before and after sign-in,
+while the sign-in mails fall back to the service's public address. Advised to make the deploy
+stop on it, the owner answered on 2026-11-29: *"support yes"*. So `deploy-live.sh`, at every
+deploy, and `stand-up-live.sh`, at the first bring-up, refuse live's `.env` while the key is
+empty as the web reads it, or is not one address as `setup-zitadel.sh` reads it, double quotes
+and all, on which the bring-up stopped after the hold and the copy. Each refusal names the key,
+never its value, with the line that sets it, before anything is fetched or written. The shape of
+one address is spelled once, `SUPPORT_ADDRESS_SHAPE` in `stack-kind.sh`, and `setup-zitadel.sh`
+reads it there. A deploy runs the checks of the script in live's checkout before it moves, so
+the refusal first stands at the deploy after alpha.24 is on live; alpha.24's own deploy is run by
+alpha.23's script, and its sheet reads the key by hand, by key and never the value. That the
+line answers on live stays the owner's to see.
 
 **2026-11-17: the operator closes an organisation from its support page (0139 T7 (b)); T8 is
 unchanged.** A tester who asks to end their account is now closed by the operator from the
@@ -805,7 +821,7 @@ Everything a tester reads is written in Dutch first and translated into English 
 | T3 "Read-only" replaced by what is true | ✅ **(b), the site copy, and the setup title done** in #1529, merged 2026-10-05 (`08c84e0d`), in the owner's words (open question 2); the guard's `PENDING` is empty. ✅ **(a) and (c) done** in #1188, merged 2026-09-26. 📋 **Decided 2026-09-25 (owner)**. The password hint 📋 **Proposed** (after). The app's other *read-only* strings, P10 (b), 📋 **Later** (the owner, 2026-10-05) — *was:* (b) and the setup title 🔨 built 2026-10-05 on branch `claude/ownpace-public-readiness-y7orc6-the-site-says-ownpace-only-reads`, not merged; (b), the site copy, ⏳ **Owner** (T0); the setup title 📋 **Proposed** (after) | §3. The grant page says "read-only" only when Google enforces it. One line beside *Connect with Google*. Site copy, how-it-works, the grant-link guide and one setup title. **Before the first invitation**: the Connect line and the site copy, and the grant page if testers send grant links (0140 open question 2). |
 | T4 The warning in front of the delete switch says what the check does | ✅ **done** in #1607, merged 2026-10-16 (`256734c2`), with 0149 T6; guard `a-warning-the-check-keeps` — *was:* 📋 **Proposed** | §3. `APPLY_FLAG_WARNING` in both languages. Making removal fail closed is W18, now 0149, whose T1 to T3 land before the first invitation (0149 D1). **After**, written once 0149 T3 has landed, because T3 changes what the check does (0149 T6). |
 | T5 A destination that is not empty | ✅ **The advice, before, done** in #1439, merged 2026-10-04 (`d7ffc16e`): T1's guide, *Voordat u begint*, in both languages; 📋 **Proposed** (the confirm screen, after) — *was:* 📋 **Proposed** | §3. The advice goes into T1 (**before**). The confirm screen names what adoption means later, and an IMAP target's exception (**after**). |
-| T6 A person to write to, before and after sign-in | (a) ✅ **done** in #1269, merged 2026-09-28 (`b2703c6f`); live shows it once `VITE_SUPPORT_EMAIL` is in its `.env` and its web image is rebuilt. (c), the GitHub chooser, ✅ **done** in #1600, merged 2026-10-16 (`8a9a269c`) — *was:* (c) built 2026-10-16 (Status), not merged; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-person-to-write-to`, not merged (2026-09-28); 📋 **Proposed**; the address ⏳ **Owner** (T0) | §3. A support line on the pages outside the app, and in the sidebar when the report form is off. The GitHub chooser gets a route for the hosted service. The report form's settings reach the API since #1148 (2026-09-24) (§1). **Before the first invitation.** |
+| T6 A person to write to, before and after sign-in | (a) ✅ **done** in #1269, merged 2026-09-28 (`b2703c6f`); live shows it once `VITE_SUPPORT_EMAIL` is in its `.env` and its web image is rebuilt, and since 2026-11-30 (🔨 on branch `claude/ownpace-public-readiness-y7orc6-a24-support-address`, not merged) `deploy-live.sh` and `stand-up-live.sh` refuse live's `.env` while it is empty or not one address (Status, 2026-11-30; the owner, 2026-11-29: *"support yes"*). (c), the GitHub chooser, ✅ **done** in #1600, merged 2026-10-16 (`8a9a269c`) — *was:* (c) built 2026-10-16 (Status), not merged; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-person-to-write-to`, not merged (2026-09-28); 📋 **Proposed**; the address ⏳ **Owner** (T0) | §3. A support line on the pages outside the app, and in the sidebar when the report form is off. The GitHub chooser gets a route for the hosted service. The report form's settings reach the API since #1148 (2026-09-24) (§1). **Before the first invitation.** |
 | T7 *Request access* on the sign-in page | ✅ **done** in #1213, merged 2026-09-27; *was:* 📋 **Proposed** (D3) | §3. One link under the sign-in button, in the reader's language. **Before the first invitation.** |
 | T8 An owner can close their organisation from the screen | 📋 **Proposed** | §3. The screen for the close route that exists. The operator's path during the alpha and the identity provider's account are 0139 T7's, and the erasure sentence's word on backups is 0134 T1's. **After.** |
 
