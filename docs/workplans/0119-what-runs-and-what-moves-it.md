@@ -2,7 +2,31 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-11-30 (update this block at the end of every session)
+## Status — 2026-12-01 (update this block at the end of every session)
+
+**2026-12-01: what alpha.26 moves: pg-boss and its job schema, and two test servers.** The fold
+for `v0.2.0-alpha.26` (0146's entry of the same day) carries what `main` merged after alpha.25's
+C, `e3b52379`: 5 pull requests (0146's entry lists them).
+
+- **pg-boss 12.40.0**, from 12.39.0, and with it pg-boss's job schema from 47 to 48 (#2268, the
+  entry below), so live's deploy of alpha.26 is one-way (0146).
+- **The test mail server's Stalwart v1.2.2**, on the owner's word, its three days waived (#2269,
+  the entry below). Live never runs it.
+- **The self-hosted E2E's test Nextcloud** publishes its port on loopback alone (#2267); its image
+  does not move.
+
+Still waiting, as the pin watch read them on 2026-11-30 at 19:29 UTC (run 46495807989):
+
+- **The identity provider's v4.20.7** (issue #2266), out on 2026-11-30: the pin watch's dispatch
+  at 06:41 UTC that day still read v4.20.6 as the newest. An image scan of v4.20.7 on a branch of
+  its own (Security Scan run 46532209789, dispatched on 2026-11-30 at 22:58 UTC; nothing runs it)
+  still reads `golang.org/x/net` v0.61.0 in it, so the image's one high finding, CVE-2026-78661
+  (fixed in x/net 0.62.0), stays as in v4.20.6 (0178). Its three days end on 2026-12-03, and its
+  notes are not read yet.
+- **Atlas v1.4.2**, CI's `migration-lint`, out on 2026-11-30 at 10:18 UTC (Docker Hub's
+  `arigaio/atlas:1.4.2-community`), so its three days end on 2026-12-03 at 10:18 UTC (issue #2219).
+
+Every other pin it reads is current, Stalwart's included since #2269.
 
 **2026-11-30, evening: the test mail server's Stalwart moves to v1.2.2's Alpine build, for
 alpha.26, its three days waived.** The owner, 2026-11-30, on the three items put to them for
