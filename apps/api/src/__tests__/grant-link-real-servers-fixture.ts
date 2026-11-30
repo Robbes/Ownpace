@@ -29,9 +29,9 @@ import { SecretStore } from '@openmig/core/secret-store';
 /** The grant routes as `index.ts` mounts them. */
 export async function grantApp(): Promise<express.Express> {
   const { default: grantRoutes } = await import('../routes/grant.ts');
-  const { readingTheBody, unreadableBody } = await import('../unreadable-body.ts');
+  const { API_BODY_LIMIT, readingTheBody, unreadableBody } = await import('../unreadable-body.ts');
   const app = express();
-  app.use(readingTheBody(express.json()));
+  app.use(readingTheBody(express.json({ limit: API_BODY_LIMIT })));
   app.use('/api/grant', grantRoutes);
   app.use(unreadableBody);
   return app;

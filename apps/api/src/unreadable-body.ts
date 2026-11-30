@@ -41,6 +41,21 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { log } from '@openmig/shared';
 import { loggableUrl } from './access-log.ts';
 
+/**
+ * THE LARGEST BODY THE API'S OWN PARSERS READ (EX-06, an outside, read-only
+ * check): the JSON parser and the form parser `index.ts` mounts for every
+ * route. Written out rather than left to body-parser's default, which is the
+ * same 100 kB, so a parser added without a limit stands out, and so a change
+ * of default upstream changes nothing here. Without a limit, one request could
+ * hold as much of the server's memory as it sends.
+ *
+ * No route needs more, save one: "Report a problem" carries a screenshot and
+ * parses with `PROBLEM_REPORT_BODY_LIMIT` (`problem-report.ts`), on its own
+ * route, mounted before these. A route that needs more gets its own limit
+ * there, with its reason; this one is not raised for it.
+ */
+export const API_BODY_LIMIT = '100kb';
+
 /** A body the parser refused, and how the API answers it. */
 export interface BodyRefusal {
   /** The parser's own status: 400, 413 or 415, or another 4xx it gave. */
@@ -74,7 +89,7 @@ const handedOnByAParser = new WeakSet<object>();
 
 /**
  * `parser`, with every error it hands on marked as the parser's. Mount each
- * body parser through this: `app.use(readingTheBody(express.json()))`.
+ * body parser through this: `app.use(readingTheBody(express.json({ limit })))`.
  */
 export function readingTheBody(parser: RequestHandler): RequestHandler {
   return (req, res, next) => {
