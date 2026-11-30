@@ -29,6 +29,7 @@ import { serverMessage } from '../services/api.ts';
 import { checkoutToFollow } from '../services/address-to-follow.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters, useLocale, type StringKey } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 import StateChip from '../components/StateChip.tsx';
 import { isAlpha } from '../components/AlphaNote.tsx';
 import DataCeiling from '../components/DataCeiling.tsx';
@@ -653,7 +654,7 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
         <div className="space-y-2">
           {/* Wraps on a phone, where the tier's sentence would squeeze its name. */}
           <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
-            <span className="text-lg font-semibold text-gray-900">{tier.name}</span>
+            <span className="text-lg font-semibold text-gray-900">{tierName(t, tier)}</span>
             {isFreeTier(tier) ? (
               <span className="font-medium">{t('billing.tierFree')}</span>
             ) : (
@@ -666,15 +667,17 @@ const TierPanel: React.FC<{ usage: UsageResponse }> = ({ usage }) => {
           </div>
           {usage.holds && usage.billed.picked ? (
             // A tier the person picked is above what was used (0157 T6).
-            <p className="text-sm text-gray-600">{t('billing.tierPicked', { tier: tier.name })}</p>
+            <p className="text-sm text-gray-600">{t('billing.tierPicked', { tier: tierName(t, tier) })}</p>
           ) : capped ? (
             usage.billed.beyond.map((why) => (
               <p key={why} className="text-sm text-gray-600">
                 {why === 'bands'
-                  ? t('billing.tierBeyond.bands', { count: usage.topUps, tier: tier.name })
-                  : why === 'paths'
-                    ? t('billing.tierBeyond.paths', { tier: tier.name })
-                    : t('billing.tierBeyond.data', { tier: tier.name })}
+                  ? t('billing.tierBeyond.bands', { count: usage.topUps, tier: tierName(t, tier) })
+                  : why === 'room'
+                    ? t('billing.tierBeyond.room', { tier: tierName(t, tier) })
+                    : why === 'paths'
+                      ? t('billing.tierBeyond.paths', { tier: tierName(t, tier) })
+                      : t('billing.tierBeyond.data', { tier: tierName(t, tier) })}
               </p>
             ))
           ) : (

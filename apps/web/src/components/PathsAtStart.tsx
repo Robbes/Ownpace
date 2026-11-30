@@ -32,6 +32,7 @@ import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useT, useFormatters } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 
 export interface PathsAtStartProps {
   /** The migrations *Start* would start, in the order it starts them. */
@@ -46,6 +47,8 @@ export interface PathsAtStartProps {
 
 export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled, onAsking, onStart }) => {
   const t = useT();
+  // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
+  const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
   const { currency } = useFormatters();
   const queryClient = useQueryClient();
   const { user } = useAuthStore();
@@ -91,7 +94,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
   if (!f || !f.past) return null;
   // The table is in whole euros; `currency` takes cents.
   const eur = (whole: number): string => currency(whole * 100, 'EUR');
-  const sentence = t('paths.atStart', { after: f.after, tier: f.tier.name, paths: f.tier.paths });
+  const sentence = t('paths.atStart', { after: f.after, tier: named(f.tier), paths: f.tier.paths });
 
   if (!f.holds) {
     return (
@@ -120,11 +123,11 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
         <div className="rounded-lg border border-amber-200 bg-white p-3 space-y-2 text-gray-900">
           {needs ? (
             <>
-              <h3 className="font-medium">{t('paths.atStart.moveUp', { tier: needs.name })}</h3>
+              <h3 className="font-medium">{t('paths.atStart.moveUp', { tier: named(needs) })}</h3>
               <p>{t('paths.atStart.moveUp.what', { paths: needs.paths, monthly: eur(needs.monthlyEur) })}</p>
               {confirming ? (
                 <div role="alertdialog" aria-live="polite" className="space-y-2">
-                  <p>{t('billing.ceiling.confirm.moveUp', { monthly: eur(needs.monthlyEur), tier: needs.name })}</p>
+                  <p>{t('billing.ceiling.confirm.moveUp', { monthly: eur(needs.monthlyEur), tier: named(needs) })}</p>
                   {asksToBegin && <BeginNow />}
                   <div className="flex flex-wrap gap-2">
                     <button
@@ -156,7 +159,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
                   disabled={busy}
                   className="min-h-[44px] px-4 py-2 bg-blue-600 text-white font-medium rounded-lg hover:bg-blue-700 disabled:opacity-50"
                 >
-                  {t('paths.atStart.moveUp.button', { tier: needs.name })}
+                  {t('paths.atStart.moveUp.button', { tier: named(needs) })}
                 </button>
               )}
             </>
@@ -168,7 +171,7 @@ export const PathsAtStart: React.FC<PathsAtStartProps> = ({ mappingIds, disabled
           <h3 className="font-medium">{t('paths.atStart.fits')}</h3>
           {f.fits.length > 0 ? (
             <>
-              <p>{t('paths.atStart.fits.what', { count: f.fits.length, total, tier: f.tier.name })}</p>
+              <p>{t('paths.atStart.fits.what', { count: f.fits.length, total, tier: named(f.tier) })}</p>
               <button
                 type="button"
                 onClick={() => onStart(f.fits)}

@@ -84,9 +84,13 @@ export function atTheLimit(live: number, allowed: LiveLinkLimit): string {
       ? `as many as its tier, ${allowed.from.tier.name}, runs migrations at the same time`
       : allowed.from.kind === 'past_the_table'
         ? 'the most any tier allows'
-        : allowed.from.until
-          ? `the number set for this organisation through ${lastDayOf(allowed.from.until)}`
-          : 'the number set for this organisation';
+        : allowed.from.kind === 'room'
+          ? allowed.from.until
+            ? `as many as the room set for this organisation through ${lastDayOf(allowed.from.until)} runs migrations at the same time`
+            : 'as many as the room set for this organisation runs migrations at the same time'
+          : allowed.from.until
+            ? `the number set for this organisation through ${lastDayOf(allowed.from.until)}`
+            : 'the number set for this organisation';
   return (
     `This organisation has ${live} grant ${live === 1 ? 'link' : 'links'} that can still be used, ` +
     `and may hold ${allowed.limit} at once: ${why}. ` +

@@ -178,7 +178,7 @@ describe('the first-copy email, once per person (0154 T7)', () => {
     expect(mail!.message.body).toContain('Persoon: Anna Jansen');
     expect(mail!.message.body).toContain('Alles is aangekomen: e-mail en agenda.');
     // On Free, outside the alpha, what keeping in step means (0157 T5).
-    expect(mail!.message.body).toContain('Op Free is dat één ronde per dag.');
+    expect(mail!.message.body).toContain('Op Gratis is dat één ronde per dag.');
     expect(await claimedAt(ANNA)).not.toBeNull();
   });
 
@@ -214,6 +214,6 @@ describe("the first-copy email at Free's pace (0157 T5)", () => {
     await arrived(CARL_MAIL, 'email');
     expect(await announceFirstCopy(driver, TENANT, CARL_MAIL, channel)).toBe('sent');
     expect(sent[0]!.message.body).toContain('Alles is aangekomen: e-mail.');
-    expect(sent[0]!.message.body).not.toContain('Op Free');
+    expect(sent[0]!.message.body).not.toContain('één ronde per dag');
   });
 });

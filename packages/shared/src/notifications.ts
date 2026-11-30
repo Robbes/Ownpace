@@ -1491,7 +1491,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     orderedNotAsked: 'If you withdraw, you pay nothing for the days already used.',
     orderedTerms: 'The terms:',
     // A year's credit running out (0111 T11, slice Y3): what is left, what the
-    // month costs, in the words of its invoice line, and what to do.
+    // month costs, in the words of its invoice line, and what to do. The plan
+    // is named in the mail's language (the owner decided on 2026-11-24: Dutch
+    // names in Dutch copy); the invoice line keeps its words (workplan 0180).
     creditShort: 'Your credit does not pay for all of',
     creditLeft: 'Credit left',
     creditAtHalf: 'at half the monthly price (a year ahead)',
@@ -1565,7 +1567,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     arrivedCheck:
       'Bent u er klaar voor? Controleer dan wat er is aangekomen: open de migratie in de app en kies Verificatie.',
     arrivedOnFree:
-      'Op Free is dat één ronde per dag. Bij een hoger pakket kijken we tot maximaal iedere 15 minuten naar wijzigingen: pas het pakket aan via Facturering in de app.',
+      'Op Gratis is dat één ronde per dag. Bij een hoger pakket kijken we tot maximaal iedere 15 minuten naar wijzigingen: pas het pakket aan via Facturering in de app.',
     lessOften: 'Alles is bijgewerkt, dus we doen het nu wat rustiger aan:',
     nowSixHourly: 'Nu elke 6 uur',
     nowDaily: 'Nu eens per dag',
@@ -1579,7 +1581,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     withdrawnContract: 'De overeenkomst',
     withdrawnConcluded: 'gesloten op',
     withdrawnConfirmTo: 'Bevestiging naar',
-    withdrawnFree: 'Vanaf dat moment staat uw organisatie op Free. Uw account en uw migraties blijven, in het tempo van Free.',
+    withdrawnFree: 'Vanaf dat moment staat uw organisatie op Gratis. Uw account en uw migraties blijven, in het tempo van Gratis.',
     withdrawnCreditedInFull:
       'Voor de dagen vóór uw herroeping wordt niets in rekening gebracht: wat gefactureerd is, crediteren we volledig, met een creditnota per factuur.',
     withdrawnCreditedRest:

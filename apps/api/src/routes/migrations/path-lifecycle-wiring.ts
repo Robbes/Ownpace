@@ -50,12 +50,11 @@ import {
 } from '@openmig/ledger';
 import { sql } from 'drizzle-orm';
 import {
-  PgDataAllowanceStore,
   PgOccupancyPeakStore,
-  allowanceOf,
   holdsAtCeiling,
   pathsPastTheTier,
   pathsPastTheTierReason,
+  readAllowance,
   type PathsPastTheTier,
 } from '@openmig/managed';
 import type { DiscoveryDomain, MappingId, TenantId } from '@openmig/shared';
@@ -80,12 +79,14 @@ export class PathsNeedAYes extends Error {
 
 /** The 409 a route answers a `PathsNeedAYes` with: the sentence, the numbers, and the tier that runs them. */
 export function pathsNeedAYesBody(error: PathsNeedAYes) {
-  const { tier, after, needs } = error.past;
+  const { tier, paths, after, needs } = error.past;
   return {
     error: 'paths_need_a_yes',
     message: error.message,
     reason: error.message,
     tier: { id: tier.id, name: tier.name, paths: tier.paths },
+    // How many may run at the same time: the tier's, or the operator's room past it (0180 T4).
+    paths,
     after,
     needs: needs ? { id: needs.id, name: needs.name, paths: needs.paths } : null,
   };
@@ -98,13 +99,14 @@ function slotsHeld(db: Db, tenantId: string): Promise<number> {
 
 /**
  * Refuse a move that took slots past the agreed tier: the second count, under
- * the organisation's lock, against the highest tier it said yes to.
+ * the organisation's lock, against the highest tier it said yes to, or the
+ * operator's room past it while that stands (0180 T4). Not during the Alpha.
  */
 async function refusePastTheTier(db: Db, tenantId: string, before: number): Promise<void> {
   if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) return;
   await db.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${'path_slots:' + tenantId}))`);
   const after = await slotsHeld(db, tenantId);
-  const allowance = allowanceOf(await new PgDataAllowanceStore(db).grants(tenantId as TenantId));
+  const allowance = await readAllowance(db, tenantId as TenantId);
   const past = pathsPastTheTier(allowance, before, after);
   if (past) throw new PathsNeedAYes(past);
 }

@@ -43,6 +43,8 @@ import {
   PgTierPickStore,
   readBilledNow,
   readCeiling,
+  readStandingRoom,
+  tierNameIn,
   type BilledNow,
   type Ceiling,
   type ManagedTier,
@@ -257,7 +259,7 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
     // screen prices nothing, so this assembles the same three numbers and
     // hands them to `observedTier`, which derives the identical answer with
     // nothing written (0109 T4's rule, applied to the tenant's own screen).
-    const { metrics, peak, pathsNow, meter, grants, picks } = await withTenantDb(
+    const { metrics, peak, pathsNow, meter, grants, room, picks } = await withTenantDb(
       tenantId,
       getSharedPool(),
       async (db) => ({
@@ -267,6 +269,8 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
         // What counts, and what the alpha moved, which does not (managed 0040).
         meter: await new PgBytesMovedStore(db).read(asTenantId(tenantId)),
         grants: await new PgDataAllowanceStore(db).grants(asTenantId(tenantId)),
+        // The operator's room past the plan, while it stands (0180 T4, managed 0069).
+        room: await readStandingRoom(db, tenantId),
         // The tiers picked (0157 T6): the least the month bills.
         picks: await new PgTierPickStore(db).picks(asTenantId(tenantId)),
       }),
@@ -300,8 +304,9 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
     // What the month bills: what it used, never above the agreed tier
     // (ADR-0014; the owner, 2026-10-04), and never below a tier picked (0157
     // T6). The page names it once the alpha ends; during the alpha nothing is
-    // billed, and it names what was used.
-    const allowance = allowanceOf(grants);
+    // billed, and it names what was used. The operator's room past the plan
+    // raises the ceilings it is held against, and says why in `beyond`.
+    const allowance = allowanceOf(grants, room);
     const picked = pickedFloorOf(picks, new Date()).now;
     const billed = billedTierOf(tier, allowance, evidence.peakPaths, evidence.gbMoved, picked);
     const tierBody = (t: NonNullable<typeof tier>) => ({
@@ -326,8 +331,8 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
     // measurement is instrumentation, and the customer gets to see it).
     res.json({
       usage,
-      // What was used. Null past the end of the table: the same deliberate
-      // "talk to us" the site publishes and the calculator returns.
+      // What was used. Null past the end of the table, past Large: the same
+      // deliberate "talk to us" the site publishes and the calculator returns.
       tier: tier ? tierBody(tier) : null,
       decidedBy,
       evidence: {
@@ -508,7 +513,7 @@ async function confirmOrder(req: AuthenticatedRequest, tenantId: string, order: 
           organisation: organisation?.name ?? tenantId,
           order:
             grant.kind === 'tier'
-              ? { kind: 'tier', tier: tierName(grant.tierId), monthly: euros(grant.priceEur, locale) }
+              ? { kind: 'tier', tier: tierNameIn(grant.tierId, locale), monthly: euros(grant.priceEur, locale) }
               : { kind: 'top_up', band: `${grant.bandGb} GB`, price: euros(grant.priceEur, locale) },
           orderedAt: momentInWords(order.at, locale),
           // The last day: `until` is the end of it, exclusive.
@@ -602,7 +607,7 @@ function pathsBody(f: PathsForecast, holds: boolean) {
     held: f.held,
     after: f.after,
     past: f.past !== null,
-    // The smallest tier that runs them all; null past Extra large ("talk to us").
+    // The smallest tier that runs them all; null past Large, the last plan ("talk to us").
     needs: f.past?.needs ? pathsTier(f.past.needs) : null,
     reason: f.past ? pathsPastTheTierReason(f.past) : null,
     fits: f.fits,
@@ -1005,7 +1010,7 @@ async function confirmYear(
           organisation: organisation?.name ?? tenantId,
           order: {
             kind: 'year',
-            tier: tierName(year.tierId),
+            tier: tierNameIn(year.tierId, locale),
             price: euros(year.cents / 100, locale),
             from: monthWords(year.creditFrom, locale),
             to: monthWords(year.halfTo, locale),
@@ -1027,7 +1032,11 @@ async function confirmYear(
   }
 }
 
-/** The tier's name, as the screen and the mail say it. */
+/**
+ * The tier's English name, as the API's answers say it: the page shows it in
+ * its own language by the id. A mail says it in the mail's language
+ * (`tierNameIn`; the owner decided on 2026-11-24: Dutch names in Dutch copy).
+ */
 const tierName = (id: string) => MANAGED_TIERS.find((t) => t.id === id)?.name ?? id;
 
 /** The withdrawal function's state, as the Billing page shows it. */
@@ -1126,7 +1135,7 @@ router.post('/withdrawal', authenticate, requireBillingWrite, async (req: Authen
       kind: 'contract_withdrawn',
       organisation: organisation?.name ?? tenantId,
       name: parsed.data.name,
-      tier: tierName(outcome.tier),
+      tier: tierNameIn(outcome.tier, locale),
       since: dayInWords(outcome.since, locale),
       withdrawnAt: momentInWords(outcome.withdrawnAt, locale),
       confirmTo: parsed.data.confirmTo,

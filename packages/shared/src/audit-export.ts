@@ -136,6 +136,11 @@ export const AUDIT_DETAIL_FIELDS = {
   // applying (0108 T8 (d)): a count and a date.
   liveLinks: 'keep',
   until: 'keep',
+  // The room past the plan the operator gives one organisation (workplan 0180
+  // T4, `operator.sh ceilings`): migrations at the same time, and data in
+  // decimal GB. Counts, naming nobody.
+  paths: 'keep',
+  dataGb: 'keep',
   // A data type added, stopped or resumed (0128 T4), and the phase it was in
   // then: product vocabulary (`calendar`, `continuous`), naming nobody.
   domain: 'keep',

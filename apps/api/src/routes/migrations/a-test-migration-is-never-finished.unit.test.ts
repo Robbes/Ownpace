@@ -152,7 +152,7 @@ beforeAll(async () => {
   // about the tier.
   await query(
     `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
-     VALUES ($1, 'tier', 'xl', 15000, 0, 'room for the test')`,
+     VALUES ($1, 'tier', 'large', 6000, 0, 'room for the test')`,
     [TENANT],
   );
   await anAccount(TEST_CONN, TEST_BOX);

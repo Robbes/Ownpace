@@ -115,7 +115,14 @@ interface Leaving {
 }
 type Copy = Record<
   'en' | 'nl',
-  { htmlLang: string; files: Record<string, string>; dataTypes: Record<string, string>; leaving: Leaving }
+  {
+    htmlLang: string;
+    files: Record<string, string>;
+    dataTypes: Record<string, string>;
+    leaving: Leaving;
+    /** Each plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy). */
+    tierName: Record<string, string>;
+  }
 >;
 
 const sources = () =>
@@ -348,7 +355,7 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
     const COPY = await copy();
     const pages = await rendered();
     const { deriveTier, freeTier, money, GMAIL_IMAP_GB_PER_DAY } = await site<{
-      deriveTier: (t: unknown[], paths: number, gb: number) => { tier: { name: string; monthly: number } | null };
+      deriveTier: (t: unknown[], paths: number, gb: number) => { tier: { id: string; name: string; monthly: number } | null };
       freeTier: (t: unknown) => boolean;
       money: (cents: number, locale?: string) => string;
       GMAIL_IMAP_GB_PER_DAY: number;
@@ -373,10 +380,12 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
         const typeName = (t: string) => (t === 'photos' ? L.photos : COPY[locale].dataTypes[t]!).toLowerCase();
         const names = page.typical.map(typeName);
         const what = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} ${L.and} ${names.at(-1)}`;
+        // The plan's name in the page's language: Gratis, Klein, Middel, Groot in Dutch.
+        const named = (t: { id: string }) => COPY[locale].tierName[t.id]!;
         const expected = freeTier(atOnce)
-          ? L.costFree(what, atOnce.name)
-          : L.costPaid(what, atOnce.name, money(atOnce.monthly, locale)) +
-            (freeTier(oneByOne) ? ` ${L.costOneAtATime(oneByOne.name)}` : '');
+          ? L.costFree(what, named(atOnce))
+          : L.costPaid(what, named(atOnce), money(atOnce.monthly, locale)) +
+            (freeTier(oneByOne) ? ` ${L.costOneAtATime(named(oneByOne))}` : '');
         expect(html, `${locale}/${page.id}: the typical cost is not the calculator's`).toContain(`<p>${expected}</p>`);
         const estimate = `?from=${page.from}&amp;what=${objects.join(',')}"`;
         expect(html, `${locale}/${page.id}: the estimate does not open on this page's case`).toContain(estimate);

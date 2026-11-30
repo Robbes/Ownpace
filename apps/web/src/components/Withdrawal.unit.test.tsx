@@ -120,7 +120,7 @@ describe('the withdrawal function', () => {
 
     expect(
       await screen.findByText(
-        'Herroepen op 3 oktober 2026. Uw organisatie staat op Free. De bevestiging kon nu niet worden verstuurd: we sturen die zelf naar sam@example.invalid.',
+        'Herroepen op 3 oktober 2026. Uw organisatie staat op Gratis. De bevestiging kon nu niet worden verstuurd: we sturen die zelf naar sam@example.invalid.',
       ),
     ).toBeTruthy();
   });

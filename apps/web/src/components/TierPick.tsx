@@ -38,6 +38,7 @@ import { serverMessage } from '../services/api.ts';
 import InvoiceDetailsFirst from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
 import { useFormatters, useLocale, useT } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 import { formatDateTime } from '../i18n/datetime.ts';
 
 const QUERY_KEY = ['billing-pick'] as const;
@@ -137,6 +138,8 @@ const PickBody: React.FC<{
   refusal: unknown;
 }> = ({ offer, asking, setAsking, pending, asksToBegin, onPick, done, refusal }) => {
   const t = useT();
+  // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
+  const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
   const { locale } = useLocale();
   const { currency, number } = useFormatters();
   const { holds, picked, raise, lower } = offer;
@@ -158,8 +161,8 @@ const PickBody: React.FC<{
         <p className="text-gray-900">
           {/* While a lower pick waits, the pick holds for this month only. */}
           {lowering
-            ? t('billing.pick.standingThisMonth', { tier: picked.now.name })
-            : t('billing.pick.standing', { tier: picked.now.name })}
+            ? t('billing.pick.standingThisMonth', { tier: named(picked.now) })
+            : t('billing.pick.standing', { tier: named(picked.now) })}
         </p>
       ) : (
         <p className="text-gray-600">{t('billing.pick.lead')}</p>
@@ -167,7 +170,7 @@ const PickBody: React.FC<{
       {lowering && (
         <p className="text-gray-900">
           {picked.next
-            ? t('billing.pick.lowered', { date: nextFrom, tier: picked.next.name })
+            ? t('billing.pick.lowered', { date: nextFrom, tier: named(picked.next) })
             : t('billing.pick.loweredToNone', { date: nextFrom })}
         </p>
       )}
@@ -177,7 +180,7 @@ const PickBody: React.FC<{
         <p className="text-green-800" role="status">
           {done.lower
             ? t('billing.pick.lowerDone', { date: nextFrom })
-            : t('billing.pick.done', { tier: done.tier.name })}
+            : t('billing.pick.done', { tier: named(done.tier) })}
         </p>
       )}
       {refusal != null &&
@@ -203,7 +206,7 @@ const PickBody: React.FC<{
               <li key={tier.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
                 <div className="flex-1 min-w-[16rem] space-y-1">
                   <p className="text-gray-900">
-                    <span className="font-semibold">{tier.name}</span>
+                    <span className="font-semibold">{named(tier)}</span>
                     {' · '}
                     {t('billing.pick.monthly', { monthly: eur(tier.monthlyEur) })}
                   </p>
@@ -217,7 +220,7 @@ const PickBody: React.FC<{
                     aria-expanded={asking?.tier.id === tier.id && !asking.lower}
                     className="px-3 py-1.5 border border-blue-600 text-blue-700 rounded-lg hover:bg-blue-50 disabled:opacity-50 font-medium"
                   >
-                    {keeps(tier) ? t('billing.pick.keep', { tier: tier.name }) : t('billing.pick.button', { tier: tier.name })}
+                    {keeps(tier) ? t('billing.pick.keep', { tier: named(tier) }) : t('billing.pick.button', { tier: named(tier) })}
                   </button>
                 )}
                 {/* The question opens under the tier pressed, where the eye is. */}
@@ -225,8 +228,8 @@ const PickBody: React.FC<{
                   <Question
                     sentence={
                       keeps(tier)
-                        ? t('billing.pick.confirm.keep', { tier: tier.name, monthly: eur(tier.monthlyEur) })
-                        : t('billing.pick.confirm', { tier: tier.name, monthly: eur(tier.monthlyEur) })
+                        ? t('billing.pick.confirm.keep', { tier: named(tier), monthly: eur(tier.monthlyEur) })
+                        : t('billing.pick.confirm', { tier: named(tier), monthly: eur(tier.monthlyEur) })
                     }
                     yes={t('billing.order.button')}
                     // Keeping a pick orders nothing new, so it asks nothing.
@@ -241,7 +244,7 @@ const PickBody: React.FC<{
           </ul>
         </>
       ) : (
-        <p className="text-gray-600">{t('billing.pick.top', { tier: offer.billed.name })}</p>
+        <p className="text-gray-600">{t('billing.pick.top', { tier: named(offer.billed) })}</p>
       )}
 
       {holds && lower.length > 0 && (
@@ -255,15 +258,15 @@ const PickBody: React.FC<{
               aria-expanded={asking?.tier.id === tier.id && asking.lower}
               className="px-3 py-1.5 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50"
             >
-              {tier.id === 'free' ? t('billing.pick.drop') : t('billing.pick.lowerTo', { tier: tier.name })}
+              {tier.id === 'free' ? t('billing.pick.drop') : t('billing.pick.lowerTo', { tier: named(tier) })}
             </button>
           ))}
           {asking?.lower && (
             <Question
               sentence={
                 asking.tier.id === 'free'
-                  ? t('billing.pick.lower.confirmNone', { date: nextFrom, now: picked.now?.name ?? '' })
-                  : t('billing.pick.lower.confirm', { date: nextFrom, tier: asking.tier.name, now: picked.now?.name ?? '' })
+                  ? t('billing.pick.lower.confirmNone', { date: nextFrom, now: picked.now ? named(picked.now) : '' })
+                  : t('billing.pick.lower.confirm', { date: nextFrom, tier: named(asking.tier), now: picked.now ? named(picked.now) : '' })
               }
               yes={t('billing.pick.lower.yes')}
               onYes={() => onPick(asking.tier, false)}

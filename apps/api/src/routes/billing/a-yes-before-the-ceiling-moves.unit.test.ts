@@ -201,6 +201,21 @@ describe('POST /api/billing/ceiling/yes', () => {
     expect(res.body.error).toBe('no_top_up_on_free');
   });
 
+  it('refuses a move up or a band of Extra large, and keeps nothing (the owner, 2026-11-24: four plans)', async () => {
+    await moved(240);
+    // On Free the offer is a move up to Small, and Free has no band to buy.
+    for (const [choice, error] of [
+      ['move_up', 'offer_changed'],
+      ['top_up', 'no_top_up_on_free'],
+    ] as const) {
+      const res = await request(app).post('/api/billing/ceiling/yes').send({ choice, tierId: 'xl', priceEur: 80 });
+      expect(res.status, choice).toBe(409);
+      expect(res.body.error, choice).toBe(error);
+      expect(res.body.ceiling.moveUp.tierId).toBe('small');
+    }
+    expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
+  });
+
   it('takes no yes during the alpha, where nothing is charged', async () => {
     process.env.OWNPACE_STAGE = 'alpha';
     const res = await request(app)

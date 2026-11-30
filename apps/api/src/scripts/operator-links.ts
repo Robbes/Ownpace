@@ -35,6 +35,7 @@ import {
   lastDayOf,
   liveLinkLimit,
   readGrantLinkAllowance,
+  readStandingRoom,
   tierNow,
   type GrantLinkAllowance,
   type LiveLinkLimit,
@@ -136,11 +137,13 @@ async function standing(db: PgDatabase, tenantId: string, now: Date): Promise<Li
   }
   const tier = await tierNow(db, tenantId);
   const allowance = await readGrantLinkAllowance(db, tenantId);
+  // The room past the plan (`operator.sh ceilings`) raises the tier's number too, while it stands.
+  const room = await readStandingRoom(db, tenantId, now);
   return {
     name,
     live: await countLiveGrantLinks(db, tenantId, now),
-    limit: liveLinkLimit(tier, allowance, now),
-    tierLimit: liveLinkLimit(tier, undefined, now),
+    limit: liveLinkLimit(tier, allowance, now, room),
+    tierLimit: liveLinkLimit(tier, undefined, now, room),
     allowance,
   };
 }
@@ -192,9 +195,13 @@ export function describeStanding(s: LinksStanding): string[] {
       ? `its tier, ${s.limit.from.tier.name}`
       : s.limit.from.kind === 'past_the_table'
         ? 'past the tier table: the largest tier'
-        : s.limit.from.until
-          ? `set for it through ${lastDayOf(s.limit.from.until)}, UTC`
-          : 'set for it, until cleared';
+        : s.limit.from.kind === 'room'
+          ? s.limit.from.until
+            ? `the room set for it past its tier through ${lastDayOf(s.limit.from.until)}, UTC (operator.sh ceilings)`
+            : 'the room set for it past its tier, until cleared (operator.sh ceilings)'
+          : s.limit.from.until
+            ? `set for it through ${lastDayOf(s.limit.from.until)}, UTC`
+            : 'set for it, until cleared';
   const lines = [
     `${s.name}: ${s.live} live grant ${s.live === 1 ? 'link' : 'links'}, may hold ${s.limit.limit} at once (${source}).`,
   ];

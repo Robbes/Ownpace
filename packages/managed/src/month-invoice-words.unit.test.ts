@@ -56,9 +56,9 @@ describe("the line's words, as decision 8 took them", () => {
     );
   });
 
-  it('names the month in UTC, and Extra large by its name', () => {
-    const xl = facts({ tier: tier('xl'), by: 'picked', month: new Date('2026-12-31T23:30:00-02:00') });
-    expect(monthLine(xl, 'nl')).toBe('Ownpace Extra large, januari 2027: het pakket dat u koos');
+  it('names the month in UTC, and Large by its name', () => {
+    const large = facts({ tier: tier('large'), by: 'picked', month: new Date('2026-12-31T23:30:00-02:00') });
+    expect(monthLine(large, 'nl')).toBe('Ownpace Large, januari 2027: het pakket dat u koos');
   });
 
   it('says the peak without a day rather than invent one', () => {
