@@ -12,11 +12,14 @@ the docs checks. Six single breaks of the new code each turned a new test red: E
 as no plan, the room left out of the paths, the room left out of the grant-link limit, a moved
 pick left at €80, a yes of Extra large given no room, and the Billing page's sentence for the
 room. Managed 0069 is proved over PGlite, over a database that holds picks and yeses of Extra
-large (`the-room-past-large.unit.test.ts`). **Not proved here:** the integration tests, which
-need Docker (the purge's grant on the new table is in
+large (`the-room-past-large.unit.test.ts`). squawk 2.74.0, the build `migration-locks.yml`
+pins, checked by its sha256, read all 142 files of both chains (`migration-locks-report.mjs`):
+on 0069 it reports the lock and statement timeouts (the runner sets the lock timeout) and
+`prefer-bigint-over-int` on its two integer columns, as on 0028; report only. **Not proved
+here:** the integration tests, which need Docker (the purge's grant on the new table is in
 `a-system-role-that-is-not-the-owner.integration.test.ts`, and two seeds name Large where they
-named Extra large), and the migration lints CI runs (squawk, Atlas). The new Dutch is listed for
-the owner's reading before merge.
+named Extra large), and Atlas's lint, which needs Docker too. The new Dutch is listed for the
+owner's reading before merge.
 
 **Two choices, said here for the owner's reading.**
 
