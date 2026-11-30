@@ -3219,7 +3219,7 @@ developer's machine beside `deploy/compose/dev.yml`. It downloads its WebUI
 from `github.com/stalwartlabs/webui/releases/download/v2` on first start and
 again when its cached copy expires, 90 days on, in recovery mode too; `v2` is
 a tag upstream moves within its 2.x releases (on 2026-11-20 it named the
-commit of v2.1.0, and on 2026-11-23 v2.1.1's). It downloads its spam-filter rules from
+commit of v2.1.0, on 2026-11-23 v2.1.1's, and on 2026-11-30 v2.1.2's). It downloads its spam-filter rules from
 `github.com/stalwartlabs/spam-filter/releases/latest`, and an ASN and country
 database daily from `github.com/sapics/ip-location-db`
 (`crates/common/src/manager/defaults.rs` and `application.rs`, and

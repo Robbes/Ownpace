@@ -111,8 +111,10 @@ checked against its digest), upstream's changelog, and the source at the tags (a
   data the CLI reads as JSON. So the CLI pin stays.
 - **What it downloads:** `defaults.rs` and the `Application` and `Security` defaults are
   v1.2.0's. `SpamSettings` adds QR-code scanning, on by default, which decodes images in a
-  message and fetches no remote one (`qrCodeFetchRemote` defaults to false). So
-  `setup-stalwart.sh`'s header and "Nothing phones home" say it again.
+  message and fetches no remote one (`qrCodeFetchRemote` defaults to false). Its WebUI still
+  comes from the release `v2`, whose tag named v2.1.2's commit (`51f47f0f…`) on 2026-11-30, read
+  from `stalwartlabs/webui`'s tags on the owner's word. So `setup-stalwart.sh`'s header and
+  "Nothing phones home" say it again.
 - **JSCalendar** still names one `recurrenceRule` (`crates/calcard`), so the calendar reason in
   `jmap-capabilities.ts` stands.
 - **Not done:** `scripts/jmap-target-spike.ts`'s re-run, which needs a Docker daemon (workplan

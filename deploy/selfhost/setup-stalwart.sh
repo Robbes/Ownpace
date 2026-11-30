@@ -88,8 +88,8 @@ set -euo pipefail
 #   - its WebUI, from github.com/stalwartlabs/webui/releases/download/v2, on first start and
 #     again once its cached copy expires, 90 days on (the Application default; v0.16.27 set
 #     30). It is inserted and fetched in recovery mode (phase 1) too. `v2` is a tag upstream
-#     moves within its 2.x releases: on 2026-11-20 it named the commit of v2.1.0, and on
-#     2026-11-23 v2.1.1's;
+#     moves within its 2.x releases: on 2026-11-20 it named the commit of v2.1.0, on
+#     2026-11-23 v2.1.1's, and on 2026-11-30 v2.1.2's;
 #   - its spam-filter rules, from github.com/stalwartlabs/spam-filter/releases/latest;
 #   - an ASN and country database, refreshed daily, from github.com/sapics/ip-location-db.
 #     The cdn.jsdelivr.net addresses a database made before v0.16.18 kept are gone with
