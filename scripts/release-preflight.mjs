@@ -64,7 +64,7 @@ import { createRequire } from 'node:module';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { github, pass, refuse, note, report, output, short, getAll, slimAlert } from './release-github.mjs';
-import { parseSemVer, compareSemVer } from './release-names-agree.mjs';
+import { parseSemVer, compareSemVer, restOfLineAfter } from './release-names-agree.mjs';
 import { readNights, readWaiver, waiveNights } from './release-nights.mjs';
 import { tagDecision, peelTag } from './release-cut-tag.mjs';
 import { withoutTokens } from './release-upgrade-gates.mjs';
@@ -174,24 +174,27 @@ export function changelogFolded(changelog, version, today) {
       );
     }
   }
-  const heading = new RegExp(`^## \\[${bare(version).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\](?: - (\\d{4}-\\d{2}-\\d{2}))?`, 'm').exec(text);
-  if (!heading) {
+  const after = restOfLineAfter(text, `## [${bare(version)}]`);
+  // The heading's line, read without building a pattern from the version
+  // (JS-04): what `^## \[<version>\](?: - (\d{4}-\d{2}-\d{2}))?` found.
+  const dated = after === undefined ? undefined : /^ - (\d{4}-\d{2}-\d{2})/.exec(after)?.[1];
+  if (after === undefined) {
     lines.push(refuse('changelog-folded', `CHANGELOG.md has no section for ${bare(version)}`));
-  } else if (!heading[1]) {
+  } else if (!dated) {
     lines.push(refuse('changelog-folded', `the section for ${bare(version)} has no date`));
   } else {
-    const days = Math.round((new Date(`${utcDay(today)}T00:00:00Z`).getTime() - new Date(`${heading[1]}T00:00:00Z`).getTime()) / DAY);
+    const days = Math.round((new Date(`${utcDay(today)}T00:00:00Z`).getTime() - new Date(`${dated}T00:00:00Z`).getTime()) / DAY);
     if (days > FOLD_WINDOW.daysBefore) {
       lines.push(
         refuse(
           'changelog-folded',
-          `the section for ${bare(version)} is dated ${heading[1]}, ${days} days before this run: it is dated the day the fold merges, which is before the two nights`,
+          `the section for ${bare(version)} is dated ${dated}, ${days} days before this run: it is dated the day the fold merges, which is before the two nights`,
         ),
       );
     } else if (days < -FOLD_WINDOW.daysAfter) {
-      lines.push(refuse('changelog-folded', `the section for ${bare(version)} is dated ${heading[1]}, ${-days} days after this run`));
+      lines.push(refuse('changelog-folded', `the section for ${bare(version)} is dated ${dated}, ${-days} days after this run`));
     } else if (lines.length === 0) {
-      lines.push(pass('changelog-folded', `[Unreleased] is empty, and ${bare(version)} is dated ${heading[1]}`));
+      lines.push(pass('changelog-folded', `[Unreleased] is empty, and ${bare(version)} is dated ${dated}`));
     }
   }
   return lines;

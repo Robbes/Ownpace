@@ -455,6 +455,21 @@ describe('the output guard: counts and status codes, and nothing read from Googl
     }
   });
 
+  // JS-04, an outside, read-only check: the shapes are built where they are
+  // written, from the module's constants. Each repeated group starts with a
+  // fixed separator, so a long line, which never matches, is refused in time
+  // in proportion to it. The bound is far above a linear read.
+  it.each([
+    ['digits', `Calendar ${'1'.repeat(100_000)}x`],
+    ['codes', `Google also listed 1 member with another status (${'200: 1, '.repeat(12_500)}x`],
+    ['other codes', `Calendar 1: status 207; members 200: 1, 404: 0, other: 2 (${'404 in propstat: 1, '.repeat(5_000)}x`],
+    ['pages', `Calendar 1: status 207${', pages 1'.repeat(10_000)}x`],
+  ])('refuses a long line of %s in proportion to it', (_what, line) => {
+    const started = performance.now();
+    expect(() => countsOnly(line)).toThrow('a line that is not a count');
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+
   it('prints nothing of the hrefs, names, titles, addresses, tokens or ETags Google served', async () => {
     const google = aGoogle(twoCalendars((calendar) => there(eventHref(calendar, 'a'), true) + gone(eventHref(calendar, 'b'))));
     const { code, lines } = await run(google, aDatabase([aMigration()]));

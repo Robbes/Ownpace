@@ -812,6 +812,18 @@ export async function registryDigest(net, repo, tag) {
 
 // -------------------------------------------------------- workflows ------
 
+/** An action's name as a workflow's `uses:` gives it: no `@` and no space. */
+const ACTION_NAME = /^[^@\s]+$/;
+
+/**
+ * A `uses:` line: its indentation, the action, the commit and the version its
+ * comment names. The action is compared afterwards, not built into the
+ * pattern (JS-04); an action's name holds no `@` and no space, so this finds
+ * the lines `^(\s*(?:- )?)uses:\s*<action>@([0-9a-f]{40})(?:\s*#\s*(\S+))?`
+ * found.
+ */
+const USES_LINE = /^(\s*(?:- )?)uses:\s*([^@\s]*)@([0-9a-f]{40})(?:\s*#\s*(\S+))?/;
+
 /**
  * Every step of a workflow that uses `action`: its pinned commit, the version
  * its comment names, and its `with:` inputs. Read by indentation, since a bare
@@ -819,16 +831,15 @@ export async function registryDigest(net, repo, tag) {
  * and the step ends at the first line left of it.
  */
 export function stepsUsing(workflow, action) {
+  if (!ACTION_NAME.test(action)) throw new Error(`not an action's name: ${action}`);
   const lines = workflow.split('\n');
-  const escaped = action.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
-  const uses = new RegExp(`^(\\s*(?:- )?)uses:\\s*${escaped}@([0-9a-f]{40})(?:\\s*#\\s*(\\S+))?`);
   // A key's column, with a list item's `- ` counted as indentation.
   const columnOf = (text) => text.replace(/^(\s*)- /, (_all, space) => `${space}  `).search(/\S/);
   const quiet = (text) => text.trim() === '' || text.trim().startsWith('#');
   const steps = [];
   lines.forEach((line, i) => {
-    const m = uses.exec(line);
-    if (!m || m[1].length < 2) return;
+    const m = USES_LINE.exec(line);
+    if (!m || m[2] !== action || m[1].length < 2) return;
     const column = m[1].length;
     const opens = (text) => text.startsWith(`${' '.repeat(column - 2)}- `);
     let start = i;
@@ -845,10 +856,21 @@ export function stepsUsing(workflow, action) {
         inputs[key[1]] = key[2].replace(/\s+#.*$/, '').trim().replace(/^(['"])(.*)\1$/, '$2');
       }
     }
-    steps.push({ sha: m[2], version: m[3] ?? '', with: inputs });
+    steps.push({ sha: m[3], version: m[4] ?? '', with: inputs });
   });
   return steps;
 }
+
+/** The start of an environment variable's name `downloadStep` reads: capitals, digits and `_`. */
+const ENV_PREFIX = /^[A-Z0-9_]+$/;
+
+/**
+ * An `env:` line: a name, then its value, quoted or not, then perhaps a
+ * comment. The name's prefix is compared afterwards, not built into the
+ * pattern (JS-04); a prefix of capitals, digits and `_` finds the lines
+ * `^\s+(<prefix>[A-Z0-9_]+):\s*['"]?([^'"\s#]+)['"]?\s*(?:#.*)?$` found.
+ */
+const ENV_LINE = /^\s+([A-Z0-9_]+):\s*['"]?([^'"\s#]+)['"]?\s*(?:#.*)?$/;
 
 /**
  * The one step of `workflow` whose code downloads from `host` (a pinned
@@ -872,11 +894,11 @@ function downloadStep(workflow, host, prefix, tool) {
   while (end < lines.length && !lines[end].startsWith(`${indent}- `) && !(isCode(lines[end]) && lines[end].search(/\S/) < indent.length)) end++;
   if (urls.some((i) => i >= end)) throw new Error(`more than one step downloads from ${host}; one installs ${tool}`);
   const code = lines.slice(start, end).filter(isCode);
-  const name = new RegExp(`^\\s+(${prefix}[A-Z0-9_]+):\\s*['"]?([^'"\\s#]+)['"]?\\s*(?:#.*)?$`);
+  if (!ENV_PREFIX.test(prefix)) throw new Error(`not a prefix of an environment variable's name: ${prefix}`);
   const env = Object.fromEntries(
     code.flatMap((text) => {
-      const m = name.exec(text);
-      return m ? [[m[1], m[2]]] : [];
+      const m = ENV_LINE.exec(text);
+      return m && m[1].startsWith(prefix) && m[1].length > prefix.length ? [[m[1], m[2]]] : [];
     }),
   );
   const logical = [];
@@ -1447,11 +1469,21 @@ export function actionImages(workflow) {
   return found;
 }
 
+/** An input's name in an `action.yml`: letters, digits, `_` and `-`. */
+const INPUT_NAME = /^[A-Za-z0-9_-]+$/;
+/**
+ * A key two columns in, alone on its line. The name is compared afterwards,
+ * not built into the pattern (JS-04); for a name of `INPUT_NAME`'s shape this
+ * finds the lines `^\s{2}<input>:\s*$` found.
+ */
+const INPUT_KEY = /^\s{2}([^\s:]+):\s*$/;
+
 /** The default an action's `action.yml` gives one of its `inputs:`. */
 export function actionDefault(actionYml, input) {
+  if (!INPUT_NAME.test(input)) throw new Error(`not an input's name: ${input}`);
   const lines = actionYml.split('\n');
   const inputs = lines.findIndex((l) => /^inputs:\s*$/.test(l));
-  const at = inputs < 0 ? -1 : lines.findIndex((l, i) => i > inputs && new RegExp(`^\\s{2}${input}:\\s*$`).test(l));
+  const at = inputs < 0 ? -1 : lines.findIndex((l, i) => i > inputs && INPUT_KEY.exec(l)?.[1] === input);
   const ends = lines.findIndex((l, i) => i > inputs && /^\S/.test(l));
   if (at < 0 || (ends > 0 && at > ends)) throw new Error(`the action declares no input ${input}`);
   for (const line of lines.slice(at + 1)) {
@@ -1466,6 +1498,9 @@ export function actionDefault(actionYml, input) {
 
 // ------------------------------------------------------------- rows ------
 
+/** One part of a path between slashes. */
+const PATH_PART = /^[\w.-]+$/;
+
 /**
  * `NODE_RELEASE_KEYS` as scripts/package-appliance.mjs writes it:
  * `{ repo, commit, path, blob }`, read as text like `atlasPin`, or a refusal
@@ -1474,12 +1509,18 @@ export function actionDefault(actionYml, input) {
 export function releaseKeysPin(text) {
   const block = /^export const NODE_RELEASE_KEYS = \{$([\s\S]*?)^\};$/m.exec(text ?? '');
   if (!block) throw new Error(`${NODE_RELEASE_KEYS_FILE} has no NODE_RELEASE_KEYS`);
-  const field = (name) => new RegExp(`^  ${name}: '([^']*)',?$`, 'm').exec(block[1])?.[1];
-  const pin = { repo: field('repo'), commit: field('commit'), path: field('path'), blob: field('blob') };
+  const field = (pattern) => pattern.exec(block[1])?.[1];
+  const pin = {
+    repo: field(/^ {2}repo: '([^']*)',?$/m),
+    commit: field(/^ {2}commit: '([^']*)',?$/m),
+    path: field(/^ {2}path: '([^']*)',?$/m),
+    blob: field(/^ {2}blob: '([^']*)',?$/m),
+  };
   if (!/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/.test(pin.repo ?? '')) throw new Error(`NODE_RELEASE_KEYS names no GitHub repository: ${pin.repo}`);
   if (!/^[0-9a-f]{40}$/.test(pin.commit ?? '')) throw new Error(`NODE_RELEASE_KEYS names no commit: ${pin.commit}`);
   if (!/^[0-9a-f]{40}$/.test(pin.blob ?? '')) throw new Error(`NODE_RELEASE_KEYS names no git blob id: ${pin.blob}`);
-  if (!/^[\w.-]+(\/[\w.-]+)*$/.test(pin.path ?? '') || pin.path.split('/').includes('..')) throw new Error(`NODE_RELEASE_KEYS names no path: ${pin.path}`);
+  // Parts of `[\w.-]+` between slashes, each matched alone (JS-04): what `^[\w.-]+(\/[\w.-]+)*$` took.
+  if (!(pin.path ?? '').split('/').every((part) => PATH_PART.test(part)) || pin.path.split('/').includes('..')) throw new Error(`NODE_RELEASE_KEYS names no path: ${pin.path}`);
   return pin;
 }
 

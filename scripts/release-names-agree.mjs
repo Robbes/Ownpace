@@ -51,15 +51,19 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // SemVer 2.0.0 (https://semver.org), the grammar and section 11's precedence
 // ---------------------------------------------------------------------------
 
-const NUMERIC = '0|[1-9]\\d*';
-const PRERELEASE_ID = `(?:${NUMERIC}|\\d*[a-zA-Z-][0-9a-zA-Z-]*)`;
-const BUILD_ID = '[0-9a-zA-Z-]+';
-/** semver.org's own regular expression, in parts. */
-const SEMVER = new RegExp(
-  `^(${NUMERIC})\\.(${NUMERIC})\\.(${NUMERIC})` +
-    `(?:-(${PRERELEASE_ID}(?:\\.${PRERELEASE_ID})*))?` +
-    `(?:\\+(${BUILD_ID}(?:\\.${BUILD_ID})*))?$`,
-);
+/*
+ * semver.org's own regular expression, in parts, each part matched alone:
+ *
+ *   ^(N)\.(N)\.(N)(?:-(P(?:\.P)*))?(?:\+(B(?:\.B)*))?$
+ *
+ * A number holds no `-` or `+` and an identifier no `+`, so the first `-`
+ * starts the pre-release and the first `+` the build metadata; each is then
+ * split at its dots. The time taken is in proportion to the text, and it
+ * accepts exactly what the whole pattern did (JS-04).
+ */
+const NUMERIC = /^(?:0|[1-9]\d*)$/;
+const PRERELEASE_ID = /^(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)$/;
+const BUILD_ID = /^[0-9a-zA-Z-]+$/;
 
 /**
  * A SemVer version's parts, or null when the text is not one. The numbers stay
@@ -67,15 +71,20 @@ const SEMVER = new RegExp(
  * to 2^53.
  */
 export function parseSemVer(text) {
-  const m = typeof text === 'string' ? SEMVER.exec(text) : null;
-  if (!m) return null;
-  return {
-    major: m[1],
-    minor: m[2],
-    patch: m[3],
-    prerelease: m[4] === undefined ? [] : m[4].split('.'),
-    build: m[5] === undefined ? [] : m[5].split('.'),
-  };
+  if (typeof text !== 'string') return null;
+  const plus = text.indexOf('+');
+  const main = plus < 0 ? text : text.slice(0, plus);
+  const dash = main.indexOf('-');
+  const core = (dash < 0 ? main : main.slice(0, dash)).split('.');
+  const prerelease = dash < 0 ? [] : main.slice(dash + 1).split('.');
+  const build = plus < 0 ? [] : text.slice(plus + 1).split('.');
+  const valid =
+    core.length === 3 &&
+    core.every((n) => NUMERIC.test(n)) &&
+    prerelease.every((id) => PRERELEASE_ID.test(id)) &&
+    build.every((id) => BUILD_ID.test(id));
+  if (!valid) return null;
+  return { major: core[0], minor: core[1], patch: core[2], prerelease, build };
 }
 
 /** Two digit strings without leading zeros, compared as numbers. */
@@ -131,7 +140,20 @@ export function compareSemVer(a, b) {
 // The check
 // ---------------------------------------------------------------------------
 
-const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** The lines of `text`, split at every character a multi-line pattern's `^` and `$` take for a line's end. */
+export function linesOf(text) {
+  return String(text).split(/[\n\r\u2028\u2029]/);
+}
+
+/**
+ * What follows `start` on the first line of `text` that begins with it, or
+ * undefined when none does: what `^<start>(.*)$` (multi-line) captured, read
+ * without building a pattern from `start` (JS-04).
+ */
+export function restOfLineAfter(text, start) {
+  const line = linesOf(text).find((l) => l.startsWith(start));
+  return line?.slice(start.length);
+}
 
 /** Whether `YYYY-MM-DD` is a day the calendar has. */
 function isCalendarDate(text) {
@@ -146,14 +168,14 @@ function isCalendarDate(text) {
  */
 function changelogProblem(changelog, version) {
   const wanted = `## [${version}] - <YYYY-MM-DD>`;
-  const heading = new RegExp(`^## \\[${escapeRegExp(version)}\\](.*)$`, 'm').exec(changelog);
-  if (!heading) {
+  const heading = restOfLineAfter(changelog, `## [${version}]`);
+  if (heading === undefined) {
     return (
       `CHANGELOG.md has no section for ${version}: it needs a heading "${wanted}". ` +
       'docs/release.md renames [Unreleased] to it before the tag.'
     );
   }
-  const dated = /^ - (\d{4}-\d{2}-\d{2})\s*$/.exec(heading[1]);
+  const dated = /^ - (\d{4}-\d{2}-\d{2})\s*$/.exec(heading);
   if (!dated) {
     return `CHANGELOG.md's heading for ${version} has no date: write it "${wanted}".`;
   }

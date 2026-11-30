@@ -27,6 +27,9 @@ export interface Problem {
   readonly what: string;
 }
 
+/** Whether `path` is a Markdown file by a plain path inside the repository. */
+export declare function isPlainMarkdownPath(path: string): boolean;
+
 /** A document's first `# ` heading, outside HTML comments and fenced code. */
 export declare function firstHeading(text: string): string | undefined;
 

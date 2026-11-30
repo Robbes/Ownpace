@@ -71,7 +71,18 @@ export interface BodyRefusal {
  * name of that shape is written to the log; a `type` of another shape is not
  * the parser's.
  */
-const PARSER_TYPE = /^[a-z]+(?:\.[a-z]+)+$/i;
+const PARSER_WORD = /^[a-z]+$/i;
+
+/**
+ * Whether `type` is a parser's name: two or more letter-only words joined by
+ * dots. The words are split at the dots and each is matched alone, so the time taken is
+ * in proportion to the text; it accepts exactly what `^[a-z]+(?:\.[a-z]+)+$`
+ * (case-insensitive) did (JS-04).
+ */
+export function isParserType(type: string): boolean {
+  const words = type.split('.');
+  return words.length >= 2 && words.every((word) => PARSER_WORD.test(word));
+}
 
 /** Every error a body parser mounted through `readingTheBody` handed on. */
 const handedOnByAParser = new WeakSet<object>();
@@ -131,7 +142,7 @@ export function bodyRefusal(err: unknown): BodyRefusal | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
   const { type, status, statusCode } = err as { type?: unknown; status?: unknown; statusCode?: unknown };
   const code = typeof status === 'number' ? status : statusCode;
-  const named = typeof type === 'string' && PARSER_TYPE.test(type);
+  const named = typeof type === 'string' && isParserType(type);
   if (!named && !handedOnByABodyParser(err)) return undefined;
   if (typeof code !== 'number' || !Number.isInteger(code) || code < 400 || code > 499) return undefined;
   if (!named) {

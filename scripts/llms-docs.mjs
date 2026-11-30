@@ -41,7 +41,19 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
  * segments of letters, digits, `.`, `_` and `-`, none starting with a dot (so
  * no `..`), ending in a Markdown file, which is what llmstxt.org links.
  */
-const PATH = /^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\/)*[A-Za-z0-9_][A-Za-z0-9._-]*\.md$/;
+const SEGMENT = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
+/**
+ * Whether `path` is such a path. It is split at its slashes and each segment
+ * is matched alone, so the time taken is in proportion to the path; it
+ * accepts exactly what `^(?:[A-Za-z0-9_][A-Za-z0-9._-]*\/)*[A-Za-z0-9_][A-Za-z0-9._-]*\.md$`
+ * did (JS-04).
+ */
+export function isPlainMarkdownPath(path) {
+  const segments = String(path).split('/');
+  const file = segments.pop();
+  return file.endsWith('.md') && SEGMENT.test(file.slice(0, -'.md'.length)) && segments.every((segment) => SEGMENT.test(segment));
+}
 
 /** A CommonMark fence opener or closer: up to three spaces, then three or more backticks or tildes. */
 const FENCE = /^ {0,3}(`{3,}|~{3,})/;
@@ -82,7 +94,7 @@ export function docProblems(root = REPO_ROOT, list = MAINTAINED_DOCS) {
     topics.add(topic);
     if (docs.length === 0) out.push({ path: '', what: `the topic "${topic}" lists no document` });
     for (const { path, title } of docs) {
-      if (!PATH.test(path)) {
+      if (!isPlainMarkdownPath(path)) {
         out.push({ path, what: 'is not a Markdown file by a plain path inside the repository' });
         continue;
       }

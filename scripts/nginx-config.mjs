@@ -110,6 +110,41 @@ export function locationOf(node) {
   return { node, modifier: '', pattern: first };
 }
 
+/** A regex location this reading models: a literal, perhaps anchored with `^` and `$`, and no other metacharacter. */
+const LITERAL_LOCATION = /^\^?[^\\^$.|?*+()[\]{}]*\$?$/;
+
+/** One UTF-16 unit as a case-insensitive pattern compares it (ECMA-262, Canonicalize, without the `u` flag). */
+function canonical(unit) {
+  const upper = unit.toUpperCase();
+  if (upper.length !== 1) return unit;
+  return unit.charCodeAt(0) >= 128 && upper.charCodeAt(0) < 128 ? unit : upper;
+}
+
+/**
+ * Whether a regex location (`~`, or `~*` for `caseless`) matches `uri`. Its
+ * pattern is read, not compiled (JS-04): no config in the repository has a
+ * regex location, and the guards' own examples are literals anchored with `^`
+ * or `$`, so that is what this models, compared as such a pattern compares,
+ * in time in proportion to the URI. Any other metacharacter throws, as
+ * anything `parseNginx` cannot read does: a location read wrong is one
+ * nothing checked.
+ */
+export function regexLocationMatches(pattern, caseless, uri) {
+  if (!LITERAL_LOCATION.test(pattern)) {
+    throw new Error(`location ~ ${pattern}: a regex location this reading does not model (a literal, perhaps anchored with ^ or $)`);
+  }
+  const starts = pattern.startsWith('^');
+  let literal = starts ? pattern.slice(1) : pattern;
+  const ends = literal.endsWith('$');
+  if (ends) literal = literal.slice(0, -1);
+  const fold = (text) => (caseless ? Array.from({ length: text.length }, (_, i) => canonical(text[i])).join('') : text);
+  const [u, l] = [fold(uri), fold(literal)];
+  if (starts && ends) return u === l;
+  if (starts) return u.startsWith(l);
+  if (ends) return u.endsWith(l);
+  return u.includes(l);
+}
+
 /**
  * The location nginx chooses for a URI among one level's blocks, as the path
  * of locations from that level down to the one chosen
@@ -138,7 +173,7 @@ export function chooseLocation(level, uri) {
   }
   for (const l of locations) {
     if (l.modifier !== '~' && l.modifier !== '~*') continue;
-    if (new RegExp(l.pattern, l.modifier === '~*' ? 'i' : '').test(uri)) {
+    if (regexLocationMatches(l.pattern, l.modifier === '~*', uri)) {
       return { path: [l.node, ...(chooseLocation(l.node.children, uri)?.path ?? [])], final: true };
     }
   }
