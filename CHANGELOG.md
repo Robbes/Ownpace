@@ -25,6 +25,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Extra large during the Alpha a pick of Large, with room for 50 at the same time and 15 TB until
   the end of the Alpha (none expected on live). It deletes, drops and narrows nothing. The managed
   chain gains a file, so a deploy that carries it is undone from the copy taken before it.
+- **The api, worker and appliance images no longer carry the system OpenSSL.** Their runtime is
+  `gcr.io/distroless/base-nossl-debian13:nonroot` (`4006ac92…`), in place of
+  `gcr.io/distroless/nodejs26-debian13:nonroot`: Debian 13 with glibc, CA certificates and tzdata,
+  and no OpenSSL. Node is the build's own `node:26.13.1-trixie-slim` binary, at
+  `/nodejs/bin/node` as before, with the three libraries it links (libatomic1, libgcc-s1,
+  libstdc++6) and their dpkg records, so a scanner and the image's SBOM still list them. Node
+  links its OpenSSL statically, so nothing in the images loaded the system one, and the two
+  OpenSSL findings in the base image's system library are gone with it: ten Debian packages where
+  there were fifteen. Users, entrypoints, healthchecks and environment are unchanged; nothing to
+  do on upgrade.
 
 ## [0.2.0-alpha.24] - 2026-11-30
 

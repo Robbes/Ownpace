@@ -1192,7 +1192,11 @@ API_NODE_VERSION="${API_NODE_FOUND#* }"
 # distroless runtime workplan 0146 T13 moves it to has a Node of its own, whose
 # `nonroot` tag names no version and which no scanner lists, pinned by a digest
 # that moves apart from the node tag. Asked here, on the image this stack runs,
-# a pin moved without the other stops the run with both versions named. The
+# a pin moved without the other stops the run with both versions named. Since
+# 2026-11-30 the runtime is distroless `base-nossl`, with no Node of its own: it
+# runs the FROM node line's binary, copied in (apps/api/Dockerfile, the
+# node-runtime stage), so this holds by construction; it stays for an image
+# built before then, and for a change that would undo it. The
 # worker runs the Node of its own Dockerfile, whose FROM lines are the API's,
 # and worker_fit holds the worker this stack runs to the Node found here: so
 # the API and the jobs cannot drift apart with every check green. (Until

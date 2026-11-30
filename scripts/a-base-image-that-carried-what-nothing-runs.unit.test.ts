@@ -91,8 +91,13 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
  */
 const NODE_RUNTIMES = ['apps/selfhost/Dockerfile'];
 
-/** The distroless Node image, at its `nonroot` tag by digest: Node, and no shell or package manager. */
-const DISTROLESS = /^gcr\.io\/distroless\/nodejs\d+-debian\d+:nonroot@sha256:[0-9a-f]{64}$/;
+/**
+ * Distroless at its `nonroot` tag by digest: no shell or package manager.
+ * `base-nossl` since 2026-11-30, which carries no Node either: the runtime's is
+ * the build stage's binary alone, copied in from the `node-runtime` stage
+ * (apps/api/Dockerfile), with no npm or corepack beside it.
+ */
+const DISTROLESS = /^gcr\.io\/distroless\/base-nossl-debian\d+:nonroot@sha256:[0-9a-f]{64}$/;
 
 /**
  * What the base image and `corepack enable` install that runs a package manager.
@@ -277,6 +282,11 @@ describe.each(NODE_RUNTIMES)('%s carries no package manager at runtime', (docker
       // Distroless ships Node and no package manager, and has no shell, so a
       // RUN in this stage could not run; the files come in by COPY alone.
       expect(runtime.body.filter((i) => i.op === 'RUN').map((i) => i.args), `${dockerfile}: RUN on distroless`).toEqual([]);
+      // Its Node comes from the node-runtime stage, which stages the binary
+      // and three libraries, and nothing of npm's or corepack's.
+      for (const i of stages.find((s) => s.name === 'node-runtime')?.body ?? []) {
+        if (i.op === 'RUN') expect(i.args, `${dockerfile}: node-runtime stages a package manager`).not.toMatch(/node_modules|\/usr\/local\/bin\/(?:npm|npx|corepack|yarn|pnpm)\b/);
+      }
       return;
     }
     const missing = PACKAGE_MANAGERS.filter(

@@ -134,8 +134,8 @@ function stagesOf(text: string): Stage[] {
   return out;
 }
 
-/** The distroless Node image, at its `nonroot` tag by digest (apps/api/Dockerfile's runtime). */
-const DISTROLESS = /^gcr\.io\/distroless\/nodejs\d+-debian\d+:nonroot@sha256:[0-9a-f]{64}$/;
+/** Distroless at its `nonroot` tag by digest (apps/api/Dockerfile's runtime): `base-nossl` since 2026-11-30. */
+const DISTROLESS = /^gcr\.io\/distroless\/base-nossl-debian\d+:nonroot@sha256:[0-9a-f]{64}$/;
 
 describe('the appliance purges nothing: its runtime is distroless, with no dpkg and none of the ten', () => {
   const stages = stagesOf(read(APPLIANCE));

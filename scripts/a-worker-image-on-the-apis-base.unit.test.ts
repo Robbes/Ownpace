@@ -12,7 +12,10 @@
  * be a second Node and a second Debian nobody checks, so this file holds:
  *
  * 1. the two Dockerfiles' FROM images are the same list, tag and digest, in
- *    the same order (the build's Node line, then the runtime's distroless);
+ *    the same order (the build's Node line, then the runtime's distroless,
+ *    `base-nossl`, which has no Node), with the API's node-runtime stage, word
+ *    for word, copied into the runtime first: the same Node, libraries and
+ *    dpkg records as the API's;
  * 2. the worker's runtime stage is that distroless, has no RUN and no EXPOSE,
  *    runs as 65532:65532, starts `/nodejs/bin/node` by its path as
  *    ENTRYPOINT with `apps/worker/src/runner/main.ts` as CMD, and its
@@ -108,6 +111,15 @@ export function dockerfileProblems(worker: string, api: string): string[] {
   if (!runtime) return [...problems, `${WORKER} has no stage`];
   if (runtime.base !== want.at(-1)) problems.push(`${WORKER}'s runtime stage is ${runtime.base}, not ${API}'s runtime image`);
   const ops = (op: string) => runtime.body.filter((i) => i.op === op).map((i) => i.args);
+  // The runtime carries no Node: the API's node-runtime stage stages the build's,
+  // and the worker's is the same stage, word for word, copied in first, the same way.
+  const nodeStage = (text: string) => JSON.stringify(stagesOf(text).find((s) => s.name === 'node-runtime') ?? null);
+  if (nodeStage(api) === 'null') problems.push(`${API} has no node-runtime stage: read this rule again`);
+  else if (nodeStage(worker) !== nodeStage(api)) problems.push(`${WORKER}'s node-runtime stage is not ${API}'s, word for word: the worker would run another Node, or scan as another image`);
+  const firstCopy = (stages: Stage[]) => stages.at(-1)?.body.find((i) => i.op === 'COPY' || i.op === 'ADD')?.args;
+  if (firstCopy(stagesOf(worker)) !== firstCopy(stagesOf(api))) {
+    problems.push(`${WORKER}'s runtime stage copies ${firstCopy(stagesOf(worker)) ?? 'nothing'} first, and ${API}'s ${firstCopy(stagesOf(api)) ?? 'nothing'}`);
+  }
   if (ops('RUN').length > 0) problems.push(`${WORKER}'s runtime stage has a RUN, and its image has nothing to run one with`);
   if (ops('EXPOSE').length > 0) problems.push(`${WORKER}'s runtime stage EXPOSEs ${ops('EXPOSE').join(', ')}: its health answers on loopback only`);
   if (ops('USER').at(-1) !== '65532:65532') problems.push(`${WORKER}'s runtime stage runs as ${ops('USER').at(-1) ?? 'root'}, not 65532:65532`);
@@ -234,7 +246,7 @@ describe('the worker image is built on the API image\'s two pins', () => {
   it('reads two FROM images from each (vacuity)', () => {
     expect(fromImages(read(API))).toHaveLength(2);
     expect(fromImages(read(WORKER))).toHaveLength(2);
-    expect(fromImages(read(API))[1]).toMatch(/^gcr\.io\/distroless\/nodejs\d+-debian\d+:nonroot@sha256:[0-9a-f]{64}$/);
+    expect(fromImages(read(API))[1]).toMatch(/^gcr\.io\/distroless\/base-nossl-debian\d+:nonroot@sha256:[0-9a-f]{64}$/);
   });
 
   it(`${WORKER}: the API's FROM lines, and a runtime stage with nothing to exec`, () => {
@@ -262,6 +274,8 @@ describe('the worker image is built on the API image\'s two pins', () => {
       ['a health over a shell', worker.replace(/HEALTHCHECK[\s\S]*?\n(?=#|ENTRYPOINT)/, 'HEALTHCHECK CMD wget -q -O- http://127.0.0.1:3002/health\n'), /HEALTHCHECK is/],
       ['no commit in the image', worker.replace('ENV OPENMIG_COMMIT=$GIT_SHA\n', ''), /no `ENV OPENMIG_COMMIT=\$GIT_SHA`/],
       ['the runtime on the Node image', worker.replace(`FROM ${distroless} AS runtime`, `FROM ${node} AS runtime`), /runtime stage is node:/],
+      ['a node-runtime of its own', worker.replace("libs='libatomic1 libgcc-s1 libstdc++6'", "libs='libatomic1 libgcc-s1 libssl3t64 libstdc++6'"), /node-runtime stage is not/],
+      ['no Node in the runtime', worker.replace('COPY --from=node-runtime /rootfs/ /\n', ''), /copies --from=deps \/app \/app first/],
     ];
     for (const [what, text, expected] of cases) {
       expect(text, `${what}: the copy is the file, so this case would prove nothing`).not.toBe(what === 'the API moving alone' ? '' : worker);

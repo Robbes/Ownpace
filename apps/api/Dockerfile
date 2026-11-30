@@ -18,9 +18,10 @@
 
 # The same node tag and digest the selfhost and web images pin
 # (apps/selfhost/Dockerfile, apps/web/Dockerfile). Here it is the BUILD's base
-# only: the install runs on it, and the runtime stage below is distroless, with
-# a Node of its own. That Node must be this tag's version, and the managed smoke
-# checks it on every run (deploy/compose/smoke-managed.sh, the preflights).
+# only: the install runs on it, and the runtime stage below is distroless
+# without a Node of its own. Its Node is this tag's /usr/local/bin/node, copied
+# in by the node-runtime stage, and the managed smoke still asks it its version
+# on every run (deploy/compose/smoke-managed.sh, the preflights).
 #
 # DEBIAN 13 ("trixie"), NAMED IN THE TAG. The bare `-slim` tag is Debian 12
 # ("bookworm"): on 2026-10-25 Trivy 0.76.1 read 1 critical and 61 high findings
@@ -39,8 +40,7 @@
 # packages and the same npm. What differs from 26.13.0's is node, its header
 # and changelog, and the build's own dates and logs, read out of both
 # platforms' layers on 2026-11-12 (workplan 0119).
-# A major moves by hand, with the distroless line below, `engines`, CI's
-# setup-node and the tasks' runtime, in one pull request
+# A major moves by hand, with `engines` and CI's setup-node, in one pull request
 # (scripts/a-gate-on-a-version-nothing-ships.unit.test.ts).
 #
 # COREPACK FROM NPM. The Node image ships no corepack since Node 25, so
@@ -114,45 +114,78 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter-prod @openmig/api... \
  && chmod -R u=rwX,go=rX /app
 
-# THE RUNTIME IS DISTROLESS (workplan 0146 T13): Google's
-# gcr.io/distroless/nodejs26-debian13 (nodejs24-debian13 until 2026-10-31) at
-# its `nonroot` tag, by digest. Debian
-# 13.7 with fourteen packages (libc6, libssl3t64, libstdc++6, ca-certificates,
-# tzdata and the like) and Node, and nothing else: no shell, no coreutils, no
-# package manager, no perl, util-linux or ncurses. On 2026-10-25 Trivy 0.76.1
-# read 0 critical and 0 high findings in it, on amd64 and arm64 alike, where
-# the Node image above, with the package managers removed that this stage
-# removed until T13, read 0 and 43 (none with a fix), and Debian 12's
-# `node:24.22.1-slim` 1 and 61. On that day its /nodejs/bin/node was the base
-# stage's /usr/local/bin/node byte for byte (sha256 e32e2d16... on amd64,
-# c8c57216... on arm64). At Node 26.13.0 they were again one file, and
-# nodejs.org's own binary, read out of both images' layers on 2026-10-31
-# (0adde40d... on amd64, 66f4a883... on arm64), and so they stayed in
-# 33c86a63..., Google's rebuild of 2026-11-08 for Debian's security update of
-# zlib1g (1:1.3.dfsg+really1.3.1-1+deb13u1). This digest, uploaded 2026-11-11
-# 21:17 UTC, is that build with Node 26.13.1: its Node layer is the one of its
-# 23 layers that differs, and /nodejs/bin/node the one file in it that does,
-# with the same 15 dpkg records (zlib1g's fix among them), user and
-# entrypoint. Its /nodejs/bin/node is the FROM node line's /usr/local/bin/node
-# and nodejs.org's own binary again, one file on each platform (d931c649... on
-# amd64, de21e5b6... on arm64), read out of both images' layers and both of
-# nodejs.org's Linux tarballs on 2026-11-12 (workplan 0119).
+# NODE FOR THE RUNTIME, TAKEN FROM THE BUILD'S OWN IMAGE. The runtime stage
+# below has no Node of its own: it is distroless's `base-nossl`, which carries
+# no OpenSSL either. Node does not need one: nodejs.org's binary links OpenSSL
+# statically (`process.versions.openssl` 3.5.9, `node_shared_openssl` false), so
+# the system `libssl3t64` the Node distroless image carried was a library
+# nothing in the container loaded, and the two OpenSSL findings in the base
+# image's system library came with it. What the binary does link, read with
+# `readelf -d` on this tag's /usr/local/bin/node on 2026-11-30, the same on
+# amd64 and arm64: libc6's libraries (libc, libm, libdl, libpthread, the
+# loader), which `base-nossl` has, and three more, libatomic1, libgcc-s1 and
+# libstdc++6, which it has not. This stage stages exactly those:
+# - Node itself and its LICENSE, at /nodejs, where the distroless Node image
+#   kept them, so ENTRYPOINT, the HEALTHCHECK and every probe that asks
+#   /nodejs/bin/node by its path are unchanged. It is the FROM node line's
+#   binary, so the build and the runtime run one Node, by construction.
+# - The shared libraries of the three packages, as Debian installs them, and
+#   nothing else of theirs (no gdb or Python helpers).
+# - Each package's dpkg record and md5sums, in /var/lib/dpkg/status.d/, the way
+#   distroless lists its own: Trivy and the SBOM's scanner read that directory,
+#   so the three are scanned as packages, at the versions this image has.
+# The RUN asks `ldd` which packages Node's libraries belong to, and stops the
+# build when that set is not the three it copies: a Node that links a fourth
+# library fails here, not at the container's first start. Under bash's
+# `pipefail` (the SHELL line), so a step of a pipeline that fails fails the
+# RUN: a package with no library to copy stops it at its `grep`.
+# Then /rootfs readable by everyone and writable by root alone, last, as the
+# deps stage leaves /app.
+FROM base AS node-runtime
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN set -eu; \
+    libs='libatomic1 libgcc-s1 libstdc++6'; \
+    needed=$(ldd /usr/local/bin/node | awk '$2 == "=>" { print $3 }' | xargs realpath \
+      | xargs dpkg-query -S | cut -d: -f1 | sort -u | grep -vx libc6 | tr '\n' ' '); \
+    if [ "$needed" != "$libs " ]; then \
+      echo "node links the packages '$needed'; this stage copies '$libs'" >&2; exit 1; \
+    fi; \
+    mkdir -p /rootfs/nodejs/bin /rootfs/var/lib/dpkg/status.d; \
+    cp /usr/local/bin/node /rootfs/nodejs/bin/node; \
+    cp /usr/local/LICENSE /rootfs/nodejs/LICENSE; \
+    for p in $libs; do \
+      dpkg-query -L "$p" | grep -E '^/usr/lib/[^/]+/lib[^/]+\.so[.0-9]*$' > /tmp/files; \
+      xargs cp -a --parents -t /rootfs < /tmp/files; \
+      dpkg-query -s "$p" | grep -v '^Status:' > "/rootfs/var/lib/dpkg/status.d/$p"; \
+      grep -E '  usr/lib/[^/]+/lib[^/]+\.so[.0-9]*$' "$(dpkg-query --control-path "$p" md5sums)" \
+        > "/rootfs/var/lib/dpkg/status.d/$p.md5sums"; \
+    done; \
+    chmod -R u=rwX,go=rX /rootfs
+
+# THE RUNTIME IS DISTROLESS WITHOUT OPENSSL: Google's
+# gcr.io/distroless/base-nossl-debian13 at its `nonroot` tag, by index digest.
+# Debian 13 with glibc, CA certificates, tzdata, netbase, media-types and the
+# `nonroot` user, and nothing else: no shell, no coreutils, no package manager,
+# and no OpenSSL. With the node-runtime stage's files it has ten Debian
+# packages and Node, where gcr.io/distroless/nodejs26-debian13 (this stage's
+# base from workplan 0146 T13 until 2026-11-30) had fifteen: it also carried
+# libssl3t64, gcc-14-base, libgomp1, libzstd1 and zlib1g, none of which Node
+# loads. On 2026-11-30 Trivy 0.76.1 read 0 critical and 2 high findings in
+# that image (the two OpenSSL findings in the base image's system library, with
+# no Debian fix) and 0 and 0 in this stage's result, amd64.
 #
-# THE SAME NODE VERSION AS THE FROM NODE LINE ABOVE, CHECKED, NOT ASSUMED. The
-# managed tasks run this distroless's Node, from the prebuilt base built at this
-# digest (apps/worker/task-image/Dockerfile, 0119 §3 item 13), and
-# the two pins move apart: Dependabot moves the node tag, and this digest when
-# the `nonroot` tag moves. Nothing reads the version off this image either (the
-# `nonroot` tag names none, and Trivy lists no Node runtime in it). So the
-# managed smoke's preflights ask the API container's Node for its version and
-# stop when it is not that line's x.y.z: an E2E (managed) on a change that moves
-# one pin and not the other goes red there (deploy/compose/smoke-managed.sh,
-# `api_node` and `dockerfile_node`).
+# ONE NODE, NOT TWO PINS. Until 2026-11-30 the runtime's Node was the
+# distroless image's own, a second pin that Dependabot moved apart from the
+# FROM node line, and the managed smoke checked the two agreed. Now it is the
+# FROM node line's file, copied above, so the two cannot differ; the smoke's
+# check (deploy/compose/smoke-managed.sh, `api_node` and `dockerfile_node`)
+# still runs, and passes by construction.
 #
 # What that takes, wherever the container is reached:
 # - No RUN in this stage: there is nothing to run one with. The files come in
 #   by COPY as root's, readable by all and writable by root alone (the deps
-#   stage's last RUN): the API reads its code and cannot rewrite it.
+#   and node-runtime stages' last RUN): the API reads its code and cannot
+#   rewrite it.
 # - Node is /nodejs/bin/node and is NOT on the PATH. ENTRYPOINT and the
 #   HEALTHCHECK name it; `docker exec <api> node ...` finds nothing.
 # - Nothing execs a shell, `printenv` or a bare `node` into this container. A
@@ -167,10 +200,13 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
 #   outside the image was ever that uid's, and none inside it is now.
 #
 # The digest is the `nonroot` tag's, and Dependabot moves it when the tag
-# moves. The tag names no Node version; the image's name names the major, so a
-# new Node major is a new name, which is an edit somebody makes.
+# moves. The image's name names no Node version: a new Node major is the FROM
+# node line's, by hand (scripts/a-gate-on-a-version-nothing-ships.unit.test.ts).
 # scripts/an-api-image-with-nothing-to-exec.unit.test.ts holds all of the above.
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c AS runtime
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5 AS runtime
+# Node and the three libraries it links, first: they move with the FROM node
+# line, the app below with every commit.
+COPY --from=node-runtime /rootfs/ /
 ENV NODE_ENV=production
 # Surfaced by GET /version (buildIdentity in @openmig/core).
 ARG GIT_SHA=unknown
