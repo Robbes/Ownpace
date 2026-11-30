@@ -4,6 +4,27 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30: what alpha.25 moves: three images' runtime base, 14 npm packages, and the managed
+chain.** The fold for `v0.2.0-alpha.25` (0146's entry of the same day) carries what `main` merged
+after alpha.24's C, `4137217c`: 12 pull requests (0146's entry lists them).
+
+- **The runtime base of the api, worker and appliance images** is
+  `gcr.io/distroless/base-nossl-debian13:nonroot`, in place of
+  `gcr.io/distroless/nodejs26-debian13:nonroot`, with the build stage's own Node
+  (`node:26.13.1-trixie-slim`) and the three libraries it links, on the owner's word of 2026-11-30
+  (#2259). The system OpenSSL, which nothing in the images loaded, goes with the old base, and with
+  it the image scans' two findings in it. Dependabot moves both digests in the existing docker
+  group; a fix in `libstdc++6`, `libgcc-s1` or `libatomic1` reaches the images when Docker's node
+  image is rebuilt and its digest moves.
+- **From Dependabot, 14 npm packages** in the minor-and-patch group (#2254). pg-boss and PGlite now
+  come alone (#2252): pg-boss 12.40 brings its schema 48, and PGlite 0.6 brings PostgreSQL 19,
+  each a change of its own.
+- **The managed chain gains 0069** (#2260), so live's deploy of alpha.25 is one-way (0146).
+
+Still waiting, as the pin watch read them on 2026-11-30 (run #28): Stalwart v1.2.1, the owner's
+call; and the image scans' open alerts on the identity provider's and gatus's images, each on an
+upstream release (0178). Every other pin it reads is current.
+
 **2026-11-30: GEN-20 read again, for alpha.25: no Dockerfile changes.** An outside, read-only
 check of `c839c7a7` listed, by hadolint 2.15.1's rules, five Dockerfiles as whole files and four
 lines. hadolint 2.15.1, run by hand without a config, reports the four lines and no whole file:

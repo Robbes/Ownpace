@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.25] - 2026-11-30
+
+Four plans, Free, Small, Medium and Large, where there were five: Extra large goes, past Large the
+answer is *contact us*, and the operator can set more room for one organisation. Dutch copy names
+the plans Gratis, Klein, Middel and Groot. The api, worker and appliance images no longer carry the
+system OpenSSL. Managed migration 0069 makes a pick of Extra large a pick of Large, so live's deploy
+of this release is one-way: the way back is the copy taken before it.
+
 ### Changed
 
 - **Four plans: Free, Small, Medium and Large** (the owner decided on 2026-11-24). Extra large

@@ -4,6 +4,47 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30: the fold for `v0.2.0-alpha.25` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.25`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-11-30, under a summary; [Unreleased] stays, empty. alpha.25 carries what
+`main` merged after alpha.24's C, `4137217c`, the commit its tag names: 12 pull requests,
+merged from 2026-11-30 at 07:45 UTC to 2026-11-30 at 16:05 UTC. One came from Dependabot. No
+entry's words change.
+
+- four plans, Free, Small, Medium and Large, where there were five, and past Large the room the
+  operator sets for one organisation, with managed migration 0069 (#2260);
+- the api, worker and appliance images on a runtime base without the system OpenSSL, on the
+  owner's word of 2026-11-30 (#2259);
+- every body parser of the API states its limit, 100 kB, and answers a body over it with 413
+  (#2257), and so does the appliance's own body reader (#2258);
+- the 23 places an outside check listed take time in proportion to their text (#2255);
+- the four-plans test drops a page's scripts in any case and with any end tag, as code
+  scanning's `js/bad-tag-filter` asks (#2264);
+- file and process calls in async code awaited, and loop-invariant work done once (#2256);
+- a Dockerfile with no HEALTHCHECK held to its compose probe (#2253);
+- pg-boss and PGlite come alone from Dependabot, not in the weekly group (#2252);
+- from Dependabot, 14 npm updates in the minor-and-patch group (#2254);
+- the records of live's alpha.23 deploy and its first daily duties, of alpha.24's release, of the
+  guide's Dutch, and of four plans merged (#2247);
+- alpha.24's counted nights waived in the owner's words (#2244), the one merge after alpha.24's C
+  before its tag.
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only the nights' waiver merges
+  to `main`, and only with the owner's words: what is still open goes into alpha.26.
+- **The nights.** The owner chose on 2026-11-30 to build the four plans whole in alpha.25 and
+  waived its nights in their own words: *"i waive nights and waiting."* The waiver goes in a pull
+  request of its own after C (#2251), and the Release waits for it. In the nights' place: E2E
+  (managed) and E2E (self-hosted) on Postgres and on PGlite, dispatched on `main` at C, one at a
+  time, beside C's push runs and its Windows smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, and the
+  three E2E lanes at C, one at a time; the waiver, merged; then the Release run, which the owner
+  starts from their own account, with `commit` set to C and `waive_nights` set to the reason in
+  their own words, and the approval in the `release` environment.
+- **Live's deploy** goes from alpha.23, which live runs since 2026-11-29 at 21:03:58 UTC (0132), or
+  from alpha.24 if that deploy comes first. It is **one-way** by the deploy's own rule: the managed
+  chain gains 0069. The images of the api, the worker and the appliance move to their new runtime
+  base; no other pinned image moves. The way back is the copy taken before the deploy.
+
 **2026-11-30: `v0.2.0-alpha.24` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-11-30. Times are UTC.
 
