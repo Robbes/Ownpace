@@ -14,7 +14,11 @@
  *
  * The highest tier the organisation said yes to, on either axis: the same
  * append-only rows as the data ceiling (`data_allowance`, `allowanceOf`). Free
- * until the first yes. Its paths are how many may hold a slot at the same time.
+ * until the first yes. Its paths are how many may hold a slot at the same time,
+ * or the operator's room past it while that stands and is more
+ * (`Allowance.paths`; `ceiling-override.ts`, managed 0069): past Large, the last
+ * plan since the owner's decision of 2026-11-24, that room is what the owner
+ * quotes.
  *
  * ## When a start is refused
  *
@@ -36,9 +40,11 @@ import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
 export interface PathsPastTheTier {
   /** The agreed tier: the highest the organisation said yes to; Free until the first yes. */
   readonly tier: ManagedTier;
+  /** How many may run at the same time: the tier's, or the operator's room past it while it stands. */
+  readonly paths: number;
   /** Paths holding a slot once the start is done. */
   readonly after: number;
-  /** The smallest tier that runs them all; null past Extra large, where the answer is "talk to us". */
+  /** The smallest tier that runs them all; null past Large, the last plan, where the answer is "talk to us". */
   readonly needs: ManagedTier | null;
 }
 
@@ -47,15 +53,24 @@ export interface PathsPastTheTier {
  * goes past the agreed tier; null when it may go ahead.
  */
 export function pathsPastTheTier(allowance: Allowance, before: number, after: number): PathsPastTheTier | null {
-  if (after <= before || after <= allowance.tier.paths) return null;
-  return { tier: allowance.tier, after, needs: MANAGED_TIERS.find((t) => t.paths >= after) ?? null };
+  if (after <= before || after <= allowance.paths) return null;
+  return {
+    tier: allowance.tier,
+    paths: allowance.paths,
+    after,
+    needs: MANAGED_TIERS.find((t) => t.paths >= after) ?? null,
+  };
 }
 
 /** The refusal in words: the customer's numbers, the tier that runs them, and the other way, starting fewer. */
 export function pathsPastTheTierReason(past: PathsPastTheTier): string {
+  const runs =
+    past.paths > past.tier.paths
+      ? `${past.tier.name}, with the room set for your organisation past it, runs ${past.paths}.`
+      : `${past.tier.name} runs ${past.tier.paths}.`;
   const now =
     `Starting this would make ${past.after} migrations at the same time (each kind of data counts as one), ` +
-    `and ${past.tier.name} runs ${past.tier.paths}.`;
+    `and ${runs}`;
   return past.needs
     ? `${now} ${past.needs.name} runs ${past.needs.paths}: move up to it, or start fewer at the same time.`
     : `${now} Past ${MANAGED_TIERS[MANAGED_TIERS.length - 1]!.name}, talk to us, or start fewer at the same time.`;
@@ -100,7 +115,7 @@ export function pathsForecast(
   let running = held;
   for (const m of starting) {
     // A migration that takes no slot never waits, past the tier or not.
-    if (m.newSlots > 0 && running + m.newSlots > allowance.tier.paths) continue;
+    if (m.newSlots > 0 && running + m.newSlots > allowance.paths) continue;
     fits.push(m.mappingId);
     running += m.newSlots;
   }

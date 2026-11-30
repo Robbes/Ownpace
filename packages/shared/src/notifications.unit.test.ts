@@ -336,7 +336,7 @@ describe('everything has arrived — the first copy, once per person (0154 T7)',
       'On Free that is one pass a day. A higher tier looks for changes as often as every 15 minutes: check tiers in the Billing section in the app.',
     );
     expect(renderEvent(free, 'nl').body).toContain(
-      'Op Free is dat één ronde per dag. Bij een hoger pakket kijken we tot maximaal iedere 15 minuten naar wijzigingen: pas het pakket aan via Facturering in de app.',
+      'Op Gratis is dat één ronde per dag. Bij een hoger pakket kijken we tot maximaal iedere 15 minuten naar wijzigingen: pas het pakket aan via Facturering in de app.',
     );
     expect(renderEvent(anna, 'en').body).not.toContain('On Free');
     const msg = renderEvent({ kind: 'first_copy_complete', domains: ['file'] }, 'en');
@@ -422,7 +422,9 @@ describe('a withdrawal, received — the acknowledgement on a durable medium (01
     kind: 'contract_withdrawn',
     organisation: 'De Vries thuis',
     name: 'Sam de Vries',
-    tier: 'Small',
+    // The plan by its Dutch name, as the API says it in a Dutch mail (the owner
+    // decided on 2026-11-24: Dutch names in Dutch copy).
+    tier: 'Klein',
     since: '1 oktober 2026',
     withdrawnAt: '3 oktober 2026 om 10:04 UTC',
     confirmTo: 'sam@example.invalid',
@@ -441,10 +443,10 @@ describe('a withdrawal, received — the acknowledgement on a durable medium (01
         '',
         'Wat u stuurde:',
         '  - Naam: Sam de Vries',
-        '  - De overeenkomst: Ownpace Small, gesloten op 1 oktober 2026',
+        '  - De overeenkomst: Ownpace Klein, gesloten op 1 oktober 2026',
         '  - Bevestiging naar: sam@example.invalid',
         '',
-        'Vanaf dat moment staat uw organisatie op Free. Uw account en uw migraties blijven, in het tempo van Free.',
+        'Vanaf dat moment staat uw organisatie op Gratis. Uw account en uw migraties blijven, in het tempo van Gratis.',
         '',
         'Voor de dagen vóór uw herroeping wordt niets in rekening gebracht: wat gefactureerd is, crediteren we volledig, met een creditnota per factuur.',
         '',
@@ -454,7 +456,10 @@ describe('a withdrawal, received — the acknowledgement on a durable medium (01
   });
 
   it('says the days used are billed when we were asked to begin early, in English too', () => {
-    const en = renderEvent({ ...withdrawn, since: '1 October 2026', withdrawnAt: '3 October 2026 at 10:04 UTC', beganOnRequest: true }, 'en');
+    const en = renderEvent(
+      { ...withdrawn, tier: 'Small', since: '1 October 2026', withdrawnAt: '3 October 2026 at 10:04 UTC', beganOnRequest: true },
+      'en',
+    );
     expect(en.subject).toBe('Ownpace — we received your withdrawal');
     expect(en.body).toContain('We received your withdrawal from the contract on 3 October 2026 at 10:04 UTC. This email confirms it.');
     expect(en.body).toContain('  - The contract: Ownpace Small, concluded on 1 October 2026');
@@ -925,7 +930,8 @@ describe('an order, confirmed by email (0111 T7, slice 7e)', () => {
   const ordered = {
     kind: 'order_confirmed',
     organisation: 'De Vries thuis',
-    order: { kind: 'tier', tier: 'Small', monthly: '€ 5,00' },
+    // In a Dutch mail the API names the plan in Dutch (the owner decided on 2026-11-24).
+    order: { kind: 'tier', tier: 'Klein', monthly: '€ 5,00' },
     orderedAt: '1 oktober 2026 om 09:30 UTC',
     withdrawUntil: '15 oktober 2026',
     beganOnRequest: true,
@@ -940,7 +946,7 @@ describe('an order, confirmed by email (0111 T7, slice 7e)', () => {
         'Organisatie: De Vries thuis',
         '',
         'U bestelde met betalingsverplichting op 1 oktober 2026 om 09:30 UTC:',
-        '  - Ownpace Small, € 5,00 per maand',
+        '  - Ownpace Klein, € 5,00 per maand',
         '',
         'Met deze e-mail bevestigen we dat. Elke maand wordt vooraf gefactureerd (voorwaarden §8).',
         '',
@@ -979,16 +985,16 @@ describe('an order, confirmed by email (0111 T7, slice 7e)', () => {
   });
 
   it('says a year paid ahead: its months, its price, and that it is credit and not refunded (0111 T11)', () => {
-    const year = { kind: 'year', tier: 'Medium', price: '€ 72,00', from: 'november 2026', to: 'oktober 2027' } as const;
+    const year = { kind: 'year', tier: 'Middel', price: '€ 72,00', from: 'november 2026', to: 'oktober 2027' } as const;
     const nl = renderEvent({ ...ordered, order: year, withdrawUntil: null, beganOnRequest: false }, 'nl');
-    expect(nl.body).toContain('  - Ownpace Medium, een jaar vooruit, november 2026 tot en met oktober 2027: € 72,00');
+    expect(nl.body).toContain('  - Ownpace Middel, een jaar vooruit, november 2026 tot en met oktober 2027: € 72,00');
     expect(nl.body).toContain(
       'Met deze e-mail bevestigen we dat. Het wordt nu gefactureerd, als tegoed: elke maand van het jaar betaalt de helft ' +
         'van de maandprijs van het pakket dat ze gebruikte, en wat na het jaar over is, betaalt de maanden daarna tegen de ' +
         'volle prijs. Het wordt niet terugbetaald, en wat er over is vervalt als u uw account sluit (voorwaarden §8).',
     );
     const en = renderEvent(
-      { ...ordered, order: { ...year, price: '€72.00', from: 'November 2026', to: 'October 2027' }, withdrawUntil: null },
+      { ...ordered, order: { ...year, tier: 'Medium', price: '€72.00', from: 'November 2026', to: 'October 2027' }, withdrawUntil: null },
       'en',
     );
     expect(en.body).toContain('  - Ownpace Medium, a year ahead, November 2026 to October 2027: €72.00');
@@ -1009,7 +1015,7 @@ describe("a year's credit running out — said once, to whoever pays (0111 T11, 
     organisation: 'De Vries',
     month: 'oktober 2027',
     left: '€ 0,00',
-    tier: 'Medium',
+    tier: 'Middel',
     cost: '€ 12,00',
     halfPrice: false,
   } as const;
@@ -1023,7 +1029,7 @@ describe("a year's credit running out — said once, to whoever pays (0111 T11, 
         '',
         'Uw tegoed is niet genoeg voor heel oktober 2027:',
         '  - Tegoed over: € 0,00',
-        '  - Ownpace Medium, oktober 2027: € 12,00',
+        '  - Ownpace Middel, oktober 2027: € 12,00',
         '',
         'Wat uw tegoed niet betaalt, wordt aan het begin van elke maand gefactureerd, per maand (voorwaarden §8).',
         '',
@@ -1035,13 +1041,14 @@ describe("a year's credit running out — said once, to whoever pays (0111 T11, 
 
   it('says a month of a year at half price in its invoice line\'s words, in English, and asks nothing more', () => {
     const en = renderEvent(
-      { ...notice, organisation: 'De Vries', month: 'November 2027', left: '€32.00', tier: 'Extra large', cost: '€40.00', halfPrice: true },
+      // Large at half its €40, while less than that is left.
+      { ...notice, organisation: 'De Vries', month: 'November 2027', left: '€12.00', tier: 'Large', cost: '€20.00', halfPrice: true },
       'en',
     );
     expect(en.subject).toBe('Ownpace — your credit is running out');
     expect(en.body).toContain('Your credit does not pay for all of November 2027:');
-    expect(en.body).toContain('  - Credit left: €32.00');
-    expect(en.body).toContain('  - Ownpace Extra large, November 2027: €40.00, at half the monthly price (a year ahead)');
+    expect(en.body).toContain('  - Credit left: €12.00');
+    expect(en.body).toContain('  - Ownpace Large, November 2027: €20.00, at half the monthly price (a year ahead)');
     expect(en.body).toContain('buy another year under A year ahead on the Billing page in the app');
     expect(en.body).not.toMatch(/open the app/i);
   });

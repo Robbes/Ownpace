@@ -119,3 +119,38 @@ describe('the index points at files that exist', () => {
     }
   });
 });
+
+describe('the path pattern is built once (an outside, read-only check, PERF-4)', () => {
+  it('builds it once for the whole index, not once per guard, and finds the same paths on every pass', () => {
+    // The real generator, with RegExp's constructor counted for the one
+    // pattern that names Dockerfile: the path pattern. A literal is not
+    // counted, and neither is the copy `matchAll` makes.
+    const out = execFileSync(
+      'node',
+      [
+        '--input-type=module',
+        '-e',
+        `const Real = globalThis.RegExp;
+         let built = 0;
+         globalThis.RegExp = new Proxy(Real, {
+           construct(target, args) {
+             if (String(args[0]).includes('Dockerfile')) built += 1;
+             return Reflect.construct(target, args);
+           },
+         });
+         const g = await import(${JSON.stringify(GENERATOR)});
+         const index = g.repoIndex();
+         const guards = g.collect(undefined, index);
+         const text = "read('Dockerfile'); read('scripts/lessons.mjs'); read('lessons.mjs')";
+         const twice = [g.guardedPaths(text, index, 'x'), g.guardedPaths(text, index, 'x')];
+         console.log(JSON.stringify({ built, guards: guards.length, twice }));`,
+      ],
+      { cwd: REPO_ROOT, encoding: 'utf8' },
+    );
+    const { built, guards: count, twice } = JSON.parse(out.trim());
+    expect(count).toBeGreaterThan(20);
+    expect(built).toBe(1);
+    expect(twice[0]).toContain('scripts/lessons.mjs');
+    expect(twice[1]).toEqual(twice[0]);
+  });
+});

@@ -136,8 +136,17 @@ describe('a year, outside the alpha', () => {
       ['small', 3000],
       ['medium', 7200],
       ['large', 24000],
-      ['xl', 48000],
     ]);
+  });
+
+  it('refuses a year of Extra large, at its old €480 or any price: it is offered to nobody (the owner, 2026-11-24)', async () => {
+    for (const cents of [48000, 24000]) {
+      const res = await order('xl', cents, 0);
+      expect(res.status, `${cents}`).toBe(409);
+      expect(res.body.error).toBe('offer_changed');
+    }
+    expect(await invoicesOf(ON_FREE)).toEqual([]);
+    expect(await picksOf(ON_FREE)).toEqual([]);
   });
 
   it('orders a year of Medium from Free: one draft of the year, and a pick of Medium with its yes', async () => {

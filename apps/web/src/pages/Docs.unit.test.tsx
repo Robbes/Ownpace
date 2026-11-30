@@ -70,7 +70,7 @@ import { GRANT_PROVIDERS } from '@openmig/shared';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { STRINGS, LOCALES, type Locale } from '../i18n/strings.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
-import Docs, { GUIDE_SLUGS, GuideArticle, guideTitle, pickGuide } from './Docs.tsx';
+import Docs, { GUIDE_SLUGS, GuideArticle, guideTitle, isTableDelimiter, pickGuide } from './Docs.tsx';
 
 /**
  * The deployment facts the page reads for the own-app fold, and the edition
@@ -1114,5 +1114,63 @@ describe('a guide you can find your way around (UX sweep)', () => {
     expect(within(tabs).getByRole('link', { name: STRINGS.en['nav.docs'] })).toHaveAttribute('aria-current', 'page');
     // Above the guide's card.
     expect(tabs.compareDocumentPosition(container.querySelector('article')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+/**
+ * THE DELIMITER ROW, IN PROPORTION TO ITS LINE (JS-04, an outside, read-only
+ * check). Its pattern repeated a group that held quantifiers of its own; the
+ * row is now split at its pipes and each cell matched alone. These hold it to
+ * the pattern it replaced, kept here as the reference, on a table of examples
+ * and on generated lines, and hold its time in proportion to the line.
+ */
+describe("a table's delimiter row", () => {
+  const BEFORE = /^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
+  const LONG = 100_000;
+
+  it.each([
+    ['| --- | :-: |', true],
+    ['---|---', true],
+    ['   | --- |', true],
+    ['|-', true],
+    ['-|', true],
+    ['- |  ', true],
+    [':--:', true],
+    ['    | --- |', false],
+    ['\t| --- |', false],
+    ['|', false],
+    ['||', false],
+    ['| --- || --- |', false],
+    ['| --- | x |', false],
+    ['| :: |', false],
+    ['| --- | |', false],
+  ])('%j is one: %s', (line, expected) => {
+    expect(isTableDelimiter(line)).toBe(expected);
+    expect(BEFORE.test(line)).toBe(expected);
+  });
+
+  it('agrees with the pattern it replaced on generated lines', () => {
+    let state = 5;
+    const next = (n: number): number => {
+      state = (state * 1103515245 + 12345) % 2147483648;
+      return state % n;
+    };
+    const alphabet = ['|', '-', ':', ' ', '  ', '\t', 'x', '\n'];
+    for (let i = 0; i < 20_000; i += 1) {
+      const line = Array.from({ length: next(10) }, () => alphabet[next(alphabet.length)]!).join('');
+      expect([line, isTableDelimiter(line)]).toEqual([line, BEFORE.test(line)]);
+    }
+  });
+
+  it.each([
+    ['dashes', `${'-'.repeat(LONG)}x`],
+    ['cells', `${'|-'.repeat(LONG / 2)}x`],
+    ['spaced cells', `${'| - '.repeat(LONG / 4)}x`],
+    ['spaces after a dash', `-${' '.repeat(LONG)}x`],
+    ['spaces after a pipe', `|${' '.repeat(LONG)}x`],
+  ])('reads %s in proportion to the line', (_what, line) => {
+    const started = performance.now();
+    expect(isTableDelimiter(line)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(1500);
   });
 });

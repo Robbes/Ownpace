@@ -26,6 +26,9 @@ export const en = {
   'billing.tierDataOf': '{moved} of {ceiling}',
   'billing.tierAlphaMoved': 'Moved during the Alpha, not counted',
   'billing.tierBeyond.bands': 'That includes {count} extra band(s) bought, so {tier} still covers it.',
+  // Past the plan, within the room the operator set for the organisation
+  // (workplan 0180 T4; the owner decided on 2026-11-24: past Large, contact us).
+  'billing.tierBeyond.room': 'What was used goes past {tier}, within the extra room we set for your organisation.',
   'billing.tierBeyond.paths':
     'More migrations ran at the same time than {tier} runs, so this month bills {tier}. Nothing more starts until fewer run or you move up.',
   'billing.tierBeyond.data':
@@ -264,6 +267,8 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.tierDataOf': '{moved} van {ceiling}',
   'billing.tierAlphaMoved': 'Gemigreerd tijdens de Alpha, telt niet mee',
   'billing.tierBeyond.bands': 'Daar zit(ten) {count} bijgekocht(e) blok(ken) bij, dus valt binnen {tier}.',
+  'billing.tierBeyond.room':
+    'Wat er werd gebruikt, gaat boven {tier} uit en past binnen de extra ruimte die we voor uw organisatie hebben ingesteld.',
   'billing.tierBeyond.paths':
     'Er liepen meer migraties tegelijk dan past binnen {tier}, dus deze maand kost {tier}. Er kunnen geen nieuwe aanvangen tot er migraties worden gestopt of u naar een groter pakket gaat.',
   'billing.tierBeyond.data':
@@ -355,7 +360,7 @@ export const nl: Record<keyof typeof en, string> = {
   'billing.pick.loadFailed': 'De pakketten die u kunt kiezen konden niet worden opgehaald',
   'billing.year.title': 'Een jaar vooruit',
   'billing.year.lead':
-    'Betaal een jaar vooruit, voor de prijs van zes maanden. Het is een tegoed: elke maand van het jaar betaalt de helft van de maandprijs van het pakket dat ze gebruikte, en een maand op Free betaalt niets. Wat na het jaar over is, betaalt de maanden daarna tegen de volle prijs. Op de 14 dagen bedenktijd na die de wet u geeft, wordt het niet terugbetaald; sluit u uw account, dan vervalt wat er over is. Een jaar wordt nooit vanzelf verlengd.',
+    'Betaal een jaar vooruit, voor de prijs van zes maanden. Het is een tegoed: elke maand van het jaar betaalt de helft van de maandprijs van het pakket dat ze gebruikte, en een maand op Gratis betaalt niets. Wat na het jaar over is, betaalt de maanden daarna tegen de volle prijs. Op de 14 dagen bedenktijd na die de wet u geeft, wordt het niet terugbetaald; sluit u uw account, dan vervalt wat er over is. Een jaar wordt nooit vanzelf verlengd.',
   'billing.year.alpha': 'Tijdens de Alpha wordt niets in rekening gebracht, er valt dus nog geen jaar te kopen.',
   'billing.year.credit': 'Tegoed over: {left}.',
   'billing.year.halfMonths': 'Halve prijs van {from} tot en met {to}.',
@@ -391,16 +396,16 @@ export const nl: Record<keyof typeof en, string> = {
     'U kunt uw overeenkomst voor Ownpace {tier} tot en met {lastDay} herroepen, zonder een reden te geven.',
   'billing.withdrawal.button': 'Hier de overeenkomst herroepen',
   'billing.withdrawal.check':
-    'Controleer dit en bevestig. Vanaf dat moment staat uw organisatie op Free: uw account en uw migraties blijven, in het tempo van Free, en wat gefactureerd is, crediteren we.',
+    'Controleer dit en bevestig. Vanaf dat moment staat uw organisatie op Gratis: uw account en uw migraties blijven, in het tempo van Gratis, en wat gefactureerd is, crediteren we.',
   'billing.withdrawal.name': 'Uw naam',
   'billing.withdrawal.contract': 'De overeenkomst',
   'billing.withdrawal.contractValue': 'Ownpace {tier}, gesloten op {since}',
   'billing.withdrawal.confirmTo': 'Bevestiging naar',
   'billing.withdrawal.confirm': 'Herroeping bevestigen',
   'billing.withdrawal.notNow': 'Nu niet',
-  'billing.withdrawal.done': 'Herroepen op {date}. Uw organisatie staat op Free. Er is een bevestiging onderweg naar {email}.',
+  'billing.withdrawal.done': 'Herroepen op {date}. Uw organisatie staat op Gratis. Er is een bevestiging onderweg naar {email}.',
   'billing.withdrawal.doneNotSent':
-    'Herroepen op {date}. Uw organisatie staat op Free. De bevestiging kon nu niet worden verstuurd: we sturen die zelf naar {email}.',
+    'Herroepen op {date}. Uw organisatie staat op Gratis. De bevestiging kon nu niet worden verstuurd: we sturen die zelf naar {email}.',
   'billing.withdrawal.failed': 'Uw herroeping is niet vastgelegd:',
   'billing.paymentMethods': 'Betaalmethoden',
   'billing.method.directdebit': 'Automatische incasso',

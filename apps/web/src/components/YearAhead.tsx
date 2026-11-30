@@ -29,6 +29,7 @@ import { serverMessage } from '../services/api.ts';
 import InvoiceDetailsFirst from './InvoiceDetailsFirst.tsx';
 import { BeginNow, useYesAsksToBegin } from './BeginNow.tsx';
 import { useFormatters, useT } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 
 const QUERY_KEY = ['billing-year'] as const;
 
@@ -42,10 +43,13 @@ function refusalOf(error: unknown): { code: string | null; year: YearOffer | nul
   return { code: typeof d.error === 'string' ? d.error : null, year: parsed.success ? parsed.data : null };
 }
 
-const place = (id: string) => ['free', 'small', 'medium', 'large', 'xl'].indexOf(id);
+/** A plan's place in the table: the four, since the owner's decision of 2026-11-24. */
+const place = (id: string) => ['free', 'small', 'medium', 'large'].indexOf(id);
 
 const YearAhead: React.FC = () => {
   const t = useT();
+  // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
+  const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
   const queryClient = useQueryClient();
   const [asking, setAsking] = React.useState<YearOfferTier | null>(null);
   const [done, setDone] = React.useState<{ tier: string; from: string } | null>(null);
@@ -73,7 +77,7 @@ const YearAhead: React.FC = () => {
       void queryClient.invalidateQueries({ queryKey: ['billing-pick'] });
       void queryClient.invalidateQueries({ queryKey: ['billing-withdrawal'] });
       setAsking(null);
-      setDone({ tier: tier.name, from: monthWords(ordered.creditFrom) });
+      setDone({ tier: named(tier), from: monthWords(ordered.creditFrom) });
     },
     onError: (err) => {
       const { year: now } = refusalOf(err);
@@ -126,6 +130,8 @@ const YearBody: React.FC<{
   refusal: unknown;
 }> = ({ offer, asking, setAsking, pending, asksToBegin, onOrder, done, refusal }) => {
   const t = useT();
+  // The plan's name in the page's language (the owner, 2026-11-24: Dutch names in Dutch copy).
+  const named = (plan: { readonly id: string; readonly name: string }) => tierName(t, plan);
   const { currency, month: monthWords } = useFormatters();
   const { holds, placement, credit, heldCents, years } = offer;
   const refusedCode = refusal ? refusalOf(refusal).code : null;
@@ -185,7 +191,7 @@ const YearBody: React.FC<{
           return (
             <li key={tier.id} className="flex flex-wrap items-start justify-between gap-2 py-3">
               <p className="flex-1 min-w-[16rem] text-gray-900">
-                <span className="font-semibold">{tier.name}</span>
+                <span className="font-semibold">{named(tier)}</span>
                 {' · '}
                 {t('billing.year.price', { year, half: currency(Math.floor(tier.monthlyCents / 2), 'EUR') })}
               </p>
@@ -197,15 +203,15 @@ const YearBody: React.FC<{
                   aria-expanded={asking?.id === tier.id}
                   className="px-3 py-1.5 border border-blue-600 text-blue-700 rounded-lg hover:bg-blue-50 disabled:opacity-50 font-medium"
                 >
-                  {t('billing.year.button', { tier: tier.name })}
+                  {t('billing.year.button', { tier: named(tier) })}
                 </button>
               )}
               {/* The question opens under the tier pressed, where the eye is. */}
               {holds && asking?.id === tier.id && (
                 <Question
                   sentence={[
-                    t('billing.year.confirm', { tier: tier.name, year }),
-                    ...(picks ? [t('billing.year.confirm.pick', { tier: tier.name })] : []),
+                    t('billing.year.confirm', { tier: named(tier), year }),
+                    ...(picks ? [t('billing.year.confirm.pick', { tier: named(tier) })] : []),
                   ].join(' ')}
                   note={asksToBegin ? <BeginNow /> : null}
                   onYes={() => onOrder(tier, asksToBegin)}

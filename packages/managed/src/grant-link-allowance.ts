@@ -5,13 +5,18 @@
  * the owner, 2026-09-24: "the Recommended").
  *
  * An organisation may hold as many grant links that can still be used as its
- * tier runs migrations at the same time: Free 6, Small 6, Medium 12, Large 24,
- * Extra large 50 (ADR-0014, 2026-10-04). The tier is the one the organisation's own usage screen
- * shows, derived from what was measured without writing anything
- * (`observedTier`, as `routes/billing` reads it): a customer growing into the
- * next tier gets its number as they do. Past the end of the table the
- * published answer is "talk to us", and the largest tier's number stands until
- * somebody has.
+ * tier runs migrations at the same time (ADR-0014's table, `MANAGED_TIERS`).
+ * The tier is the one the organisation's own usage screen shows, derived from
+ * what was measured without writing anything (`observedTier`, as
+ * `routes/billing` reads it): a customer growing into the next tier gets its
+ * number as they do. Past the end of the table the published answer is "talk
+ * to us", and the largest tier's number stands until somebody has: Large's,
+ * since the owner decided on 2026-11-24 that it is the last plan.
+ *
+ * The room the operator gives one organisation past its plan
+ * (`ceiling-override.ts`, managed 0069) raises it too, while it stands: an
+ * organisation may hold as many live grant links as it may run migrations at
+ * the same time.
  *
  * The operator may set another number for one organisation, for a burst or
  * below the tier, until a date or until cleared (`grant_link_allowance`,
@@ -30,9 +35,10 @@ import { PgPathLifecycleStore } from '@openmig/ledger';
 import type { TenantId } from '@openmig/shared';
 import { PgOccupancyPeakStore } from './occupancy-peak.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
+import { readStandingRoom, type Room } from './ceiling-override.ts';
 import { MANAGED_TIERS, observedTier, type ManagedTier } from './tier-calculator.ts';
 
-/** The live grant links an organisation past the tier table may hold: the largest tier's. */
+/** The live grant links an organisation past the tier table may hold: the largest tier's, Large's 24. */
 export const LIVE_LINKS_PAST_THE_TABLE = MANAGED_TIERS[MANAGED_TIERS.length - 1]!.paths;
 
 /** The most and the fewest an override may set (the table's CHECK says the same). */
@@ -55,22 +61,28 @@ export interface LiveLinkLimit {
   readonly from:
     | { readonly kind: 'tier'; readonly tier: ManagedTier }
     | { readonly kind: 'past_the_table' }
-    | { readonly kind: 'override'; readonly until: Date | null };
+    | { readonly kind: 'override'; readonly until: Date | null }
+    /** The operator's room past the plan (`ceiling-override.ts`): its migrations at the same time. */
+    | { readonly kind: 'room'; readonly until: Date | null };
 }
 
 /**
- * The limit, from the tier and the override: the override while it stands,
- * the tier's migrations at the same time otherwise, and the largest tier's
- * past the end of the table.
+ * The limit, from the tier, the override and the room: the override while it
+ * stands; else the tier's migrations at the same time, or the largest tier's
+ * past the end of the table, unless the operator's room (already read as
+ * standing, `readStandingRoom`) runs more.
  */
 export function liveLinkLimit(
   tier: ManagedTier | null,
   allowance: Pick<GrantLinkAllowance, 'liveLinks' | 'until'> | undefined,
   now: Date = new Date(),
+  room: Room | null = null,
 ): LiveLinkLimit {
   if (allowance && (allowance.until === null || allowance.until.getTime() > now.getTime())) {
     return { limit: allowance.liveLinks, from: { kind: 'override', until: allowance.until } };
   }
+  const plan = tier ? tier.paths : LIVE_LINKS_PAST_THE_TABLE;
+  if (room && room.paths > plan) return { limit: room.paths, from: { kind: 'room', until: room.until } };
   if (tier) return { limit: tier.paths, from: { kind: 'tier', tier } };
   return { limit: LIVE_LINKS_PAST_THE_TABLE, from: { kind: 'past_the_table' } };
 }
@@ -121,11 +133,16 @@ export async function tierNow(db: PgDatabase, tenantId: string): Promise<Managed
   return observedTier(peak?.peakPaths ?? 0, pathsNow, Number(bytes) / 1e9).tier;
 }
 
-/** The organisation's limit now: its tier's number, or the operator's while it stands. */
+/** The organisation's limit now: its tier's number, the room's, or the operator's number while it stands. */
 export async function liveGrantLinkLimit(
   db: PgDatabase,
   tenantId: string,
   now: Date = new Date(),
 ): Promise<LiveLinkLimit> {
-  return liveLinkLimit(await tierNow(db, tenantId), await readGrantLinkAllowance(db, tenantId), now);
+  return liveLinkLimit(
+    await tierNow(db, tenantId),
+    await readGrantLinkAllowance(db, tenantId),
+    now,
+    await readStandingRoom(db, tenantId, now),
+  );
 }

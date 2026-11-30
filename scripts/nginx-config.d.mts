@@ -32,6 +32,9 @@ export declare function parseNginx(conf: string, file: string): NginxNode[];
 /** A location block's modifier and pattern, written apart or together (`= /x`, `=/x`). A named one is none. */
 export declare function locationOf(node: NginxNode): Location | undefined;
 
+/** Whether a regex location (`~`, or `~*` for `caseless`) matches `uri`; throws for a pattern it does not model. */
+export declare function regexLocationMatches(pattern: string, caseless: boolean, uri: string): boolean;
+
 /** The location nginx chooses for a URI among one level's blocks, as the path of locations down to it. */
 export declare function chooseLocation(
   level: readonly NginxNode[],

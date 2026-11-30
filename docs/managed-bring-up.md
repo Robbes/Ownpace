@@ -1470,10 +1470,10 @@ before the erasure gives it back, and it binds at their next sign-in. Somebody
 already in it when you close it stays in it.
 
 **How many grant links an organisation may hold at once.** As many live grant
-links as its tier runs migrations at the same time:
-Free 1, Small 4, Medium 20, Large 50, Extra large 200, and the largest past the
-end of the table. A customer who needs more for a while, to hand out a week's
-links at once, gets a number of their own:
+links as its plan runs migrations at the same time (`MANAGED_TIERS`), Large's
+past the end of the table, and the room's while one stands past its plan (see
+below). A customer who needs more for a while, to hand out a week's links at
+once, gets a number of their own:
 
 ```bash
 ./deploy/compose/operator.sh links <tenant-id>                                # where it stands
@@ -1488,6 +1488,33 @@ forgotten. It lives in `grant_link_allowance` (managed migration 0028), which th
 request path can read and never write. Setting and clearing each write an audit
 row, `grant_links.allowance_set` or `grant_links.allowance_cleared`, in the same
 transaction.
+
+**Room past Large, for one organisation** (workplan 0180 T4). There are four
+plans, Free, Small, Medium and Large, and past Large the answer is *contact
+us*: the owner quotes it (the owner decided on 2026-11-24). What the owner
+agrees is set here, for that one organisation: how many migrations may run at
+the same time, and how much data may be moved, in decimal units with the unit
+written (`15TB`, `800GB`):
+
+```bash
+./deploy/compose/operator.sh ceilings <tenant-id>                                  # where it stands
+./deploy/compose/operator.sh ceilings <tenant-id> 50 15TB --until 2027-03-31 quoted  # through that day (UTC)
+./deploy/compose/operator.sh ceilings <tenant-id> 50 15TB                          # until cleared
+./deploy/compose/operator.sh ceilings <tenant-id> --tier                           # the plan's ceilings again
+```
+
+Each ceiling is the higher of the plan's and the room's: the room never lowers
+what the organisation agreed to, and a band bought on its plan still adds on top.
+It raises the path ceiling, the question at Start, the data ceiling and the
+grant-link limit while it stands; a number set with `operator.sh links` still
+replaces the grant-link limit. One set through a day stops by itself. During the
+Alpha neither ceiling holds, so the room changes nothing a customer sees until
+the Alpha ends. It lives in `ceiling_override` (managed migration 0069), which
+the request path can read and never write. Setting and clearing each write an
+audit row, `ceilings.override_set` or `ceilings.override_cleared`, in the same
+transaction. Managed 0069 set one row itself, at 50 and 15 TB with no day, for
+each organisation that picked Extra large during the Alpha; [Ending the
+Alpha](./ending-the-alpha.md) clears those.
 
 `apps/api/src/scripts/operator-housekeeping.ts` carries a paragraph per check on
 why it is a question worth asking; `operator-housekeeping.integration.test.ts`

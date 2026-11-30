@@ -351,8 +351,10 @@ the tenant, each set transaction-locally by its own helper in `db.ts`:
 - **a grant link** (`app.current_link`, set by `withMappingLink`):
   `mapping_link`.
 
-`grant_link_allowance` has one policy for every command, on the tenant, and
-`vat_consultation` has SELECT and INSERT only. `person` has one policy for every
+`grant_link_allowance` has one policy for every command, on the tenant, and so
+has `ceiling_override` (managed `0069`, the room past its plan the operator gives
+one organisation), which the request path may read and never write, as
+`grant_link_allowance`; `vat_consultation` has SELECT and INSERT only. `person` has one policy for every
 command, on the tenant. Its `user_id`, the member a person is (managed `0061`),
 is held to one of that same tenant's members by a key to `tenant_member
 (tenant_id, user_id)`, checked past row security like every key, so the policy

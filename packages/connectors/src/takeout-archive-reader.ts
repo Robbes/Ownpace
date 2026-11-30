@@ -518,8 +518,35 @@ function asArchiveError(err: unknown): unknown {
 /** `takeout-20240506T070810Z-003.zip` → stem `takeout-20240506T070810Z`, index `003`. */
 const PART_NAME = /^(.+)-(\d+)\.zip$/i;
 
-function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** What follows a part's stem: `-`, its number and `.zip`. */
+const PART_NUMBER = /^-(\d+)\.zip$/i;
+
+/**
+ * One UTF-16 unit as a case-insensitive pattern without the `u` flag compares
+ * it (ECMA-262, Canonicalize): its upper case, unless that is more than one
+ * unit, or turns a unit outside ASCII into one inside it.
+ */
+function canonical(unit: string): string {
+  const upper = unit.toUpperCase();
+  if (upper.length !== 1) return unit;
+  return unit.charCodeAt(0) >= 128 && upper.charCodeAt(0) < 128 ? unit : upper;
+}
+
+/**
+ * The number of `candidate` when it is a part of `stem`: the stem, `-`, the
+ * number, `.zip`, letters in either case; else undefined. It answers what the
+ * pattern `^<stem>-(\d+)\.zip$` (case-insensitive) answered, without
+ * building a pattern from a file's name (JS-04): the stem is compared a unit
+ * at a time and the rest matched by a fixed pattern, so the time taken is in
+ * proportion to the name.
+ */
+export function partNumberOf(candidate: string, stem: string): number | undefined {
+  if (candidate.length <= stem.length) return undefined;
+  for (let i = 0; i < stem.length; i += 1) {
+    if (canonical(candidate[i]!) !== canonical(stem[i]!)) return undefined;
+  }
+  const found = PART_NUMBER.exec(candidate.slice(stem.length));
+  return found ? Number(found[1]) : undefined;
 }
 
 /**
@@ -543,11 +570,10 @@ export async function takeoutPartsBeside(zipPath: string, store: ArchiveStore = 
   if (!match || !match[2]!.startsWith('0')) return [zipPath];
   const stem = match[1]!;
   const width = match[2]!.length;
-  const sibling = new RegExp(`^${escapeRegExp(stem)}-(\\d+)\\.zip$`, 'i');
   const parts: Array<{ readonly path: string; readonly number: number }> = [];
   for (const candidate of await store.list(folder)) {
-    const found = sibling.exec(candidate);
-    if (found) parts.push({ path: store.join(folder, candidate), number: Number(found[1]) });
+    const number = partNumberOf(candidate, stem);
+    if (number !== undefined) parts.push({ path: store.join(folder, candidate), number });
   }
   parts.sort((a, b) => a.number - b.number);
   const have = new Set(parts.map((p) => p.number));

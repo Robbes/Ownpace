@@ -79,6 +79,8 @@ export * from './books-read-back.ts';
 export * from './since-a-withdrawal.ts';
 export * from './withdrawal.ts';
 export * from './grant-link-allowance.ts';
+// The room past Large the operator gives one organisation (workplan 0180 T4, managed migration 0069).
+export * from './ceiling-override.ts';
 export * from './people.ts';
 export * from './address-change-person.ts';
 export * from './person-link-store.ts';

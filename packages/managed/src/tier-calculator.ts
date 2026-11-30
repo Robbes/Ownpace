@@ -26,18 +26,42 @@
  * because T5's invoice line is a tier name plus exactly that.
  *
  * Past the table the answer is null — "talk to us" — the same deliberate end
- * the site publishes.
+ * the site publishes. Since the owner decided on 2026-11-24 that there are four
+ * plans, the table ends at Large: past it, the operator gives one organisation
+ * its room (`ceiling-override.ts`, managed 0069), and the owner quotes it.
+ *
+ * ## Extra large, in rows written before it went
+ *
+ * The id `xl` named Extra large, the fifth plan, until the owner's decision of
+ * 2026-11-24. It is no plan now: nothing derives it, offers it or writes it.
+ * The CHECKs of managed 0037, 0044, 0049 and 0056 still accept it, so a row
+ * written before stays readable, and every reader of a stored tier id goes
+ * through `tierIdOfRecord`, which reads it as Large: the plan an organisation
+ * that picked Extra large is on since managed 0069.
  */
 
 import type { PgDatabase } from '@openmig/ledger/db';
-import type { TenantId } from '@openmig/shared';
+import type { NotificationLocale, TenantId } from '@openmig/shared';
 import { PgOccupancyPeakStore } from './occupancy-peak.ts';
 import { PgBytesMovedStore } from './bytes-moved.ts';
 
 export const GB_PER_TB = 1000;
 
+/** The four plans' ids (the owner decided on 2026-11-24: Free, Small, Medium and Large). */
+export type TierId = 'free' | 'small' | 'medium' | 'large';
+
+/** The plans a yes, a draw or a withdrawal can name: every one but Free, which is where everybody starts. */
+export type PaidTierId = Exclude<TierId, 'free'>;
+
+/**
+ * A tier id as a stored row may hold it: one of the four, or `xl`, Extra large,
+ * in a row written before the owner's decision of 2026-11-24. Read it with
+ * `tierIdOfRecord`; never write it.
+ */
+export type RecordedTierId = TierId | 'xl';
+
 export interface ManagedTier {
-  readonly id: 'free' | 'small' | 'medium' | 'large' | 'xl';
+  readonly id: TierId;
   readonly name: string;
   /** Migrations at the same time this tier fits. */
   readonly paths: number;
@@ -49,7 +73,11 @@ export interface ManagedTier {
   readonly annualCents: number;
 }
 
-/** ADR-0014's five, in ascending order. Numbers guarded against the ADR's own table. */
+/**
+ * ADR-0014's four, in ascending order (the owner decided on 2026-11-24: Extra
+ * large goes, and Large is the last). Numbers guarded against the ADR's own
+ * table.
+ */
 export const MANAGED_TIERS: ReadonlyArray<ManagedTier> = [
   // Free since 2026-09-24, and free means no billing: no invoice, no payment
   // method, no top-up (ADR-0014's operative rules). It was called Tiny until
@@ -60,8 +88,46 @@ export const MANAGED_TIERS: ReadonlyArray<ManagedTier> = [
   { id: 'small', name: 'Small', paths: 6, dataGb: 500, monthlyCents: 500, annualCents: 3000 },
   { id: 'medium', name: 'Medium', paths: 12, dataGb: 1.5 * GB_PER_TB, monthlyCents: 1200, annualCents: 7200 },
   { id: 'large', name: 'Large', paths: 24, dataGb: 6 * GB_PER_TB, monthlyCents: 4000, annualCents: 24000 },
-  { id: 'xl', name: 'Extra large', paths: 50, dataGb: 15 * GB_PER_TB, monthlyCents: 8000, annualCents: 48000 },
 ];
+
+/**
+ * The plan a stored tier id stands for now. `xl`, Extra large, reads as Large:
+ * an organisation that picked it is on Large since managed 0069, with the
+ * operator's room past it until the end of the Alpha. An id that is no plan,
+ * now or before, is refused by name, never guessed.
+ */
+export function tierIdOfRecord(id: string): TierId {
+  if (id === 'xl') return 'large';
+  const tier = MANAGED_TIERS.find((t) => t.id === id);
+  if (!tier) throw new Error(`'${id}' names no plan, current or retired`);
+  return tier.id;
+}
+
+/** `tierIdOfRecord`, for a row that names a paid plan: a yes, a draw, a year, a withdrawal. */
+export function paidTierIdOfRecord(id: string): PaidTierId {
+  const tier = tierIdOfRecord(id);
+  if (tier === 'free') throw new Error(`a paid plan was expected, and the row names Free`);
+  return tier;
+}
+
+/**
+ * Each plan's name in Dutch copy (the owner decided on 2026-11-24): Gratis,
+ * Klein, Middel and Groot. The ids and the English names (`name`) stay. The
+ * site (`copy.mjs`) and the app (`access.tier.*`) spell the same four; a mail
+ * takes them from here.
+ */
+export const TIER_NAMES_NL: Readonly<Record<TierId, string>> = Object.freeze({
+  free: 'Gratis',
+  small: 'Klein',
+  medium: 'Middel',
+  large: 'Groot',
+});
+
+/** A plan's name in a mail's language. */
+export function tierNameIn(id: TierId, locale: NotificationLocale): string {
+  if (locale === 'nl') return TIER_NAMES_NL[id];
+  return MANAGED_TIERS.find((t) => t.id === id)!.name;
+}
 
 export interface TierDerivation {
   /** null past the end of the table: the published answer is "talk to us". */

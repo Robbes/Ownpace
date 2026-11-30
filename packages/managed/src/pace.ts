@@ -85,6 +85,12 @@ export interface BilledNow {
  * organisation's own transaction (`withTenant`, the API) and over the system
  * role's connection, which bypasses row security (the tick, granted in managed
  * migrations 0041 and 0044).
+ *
+ * The operator's room past the plan (`ceiling-override.ts`, managed 0069) is
+ * not read here: it changes no tier and no price, as the month bills the
+ * agreed tier and the owner quotes the room, and the system role is granted
+ * none of it. `allowance.room` is therefore null in what this returns; the
+ * Billing page reads the room itself for what it says beside the tier.
  */
 export async function readBilledNow(db: PgDatabase, tenantId: TenantId, now: Date): Promise<BilledNow> {
   const grants = await new PgDataAllowanceStore(db).grants(tenantId);

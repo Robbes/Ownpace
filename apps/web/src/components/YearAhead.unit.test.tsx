@@ -40,7 +40,7 @@ const WINDOW = {
   yesAsksToBegin: false,
 };
 
-const tierOf = (id: 'small' | 'medium' | 'large' | 'xl', name: string, monthlyCents: number) => ({
+const tierOf = (id: 'small' | 'medium' | 'large', name: string, monthlyCents: number) => ({
   id,
   name,
   monthlyCents,
@@ -52,7 +52,7 @@ const tierOf = (id: 'small' | 'medium' | 'large' | 'xl', name: string, monthlyCe
 const ON_SMALL: YearOffer = {
   holds: true,
   billed: { id: 'small', name: 'Small' },
-  tiers: [tierOf('small', 'Small', 500), tierOf('medium', 'Medium', 1200), tierOf('large', 'Large', 4000), tierOf('xl', 'Extra large', 8000)],
+  tiers: [tierOf('small', 'Small', 500), tierOf('medium', 'Medium', 1200), tierOf('large', 'Large', 4000)],
   placement: { creditFrom: '2026-11', halfFrom: '2026-11', halfTo: '2027-10' },
   credit: { leftCents: 0, yearMonth: false },
   heldCents: 0,
@@ -120,8 +120,9 @@ describe('the years offered', () => {
     expect(screen.getByText(/Pay a year ahead at six months' price/)).toBeVisible();
     expect(screen.getByText('It would start in November 2026, at half price to October 2027.')).toBeVisible();
     const items = screen.getAllByRole('listitem');
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(3);
     expect(within(items[1]!).getByText(/€72\.00 for the year \(€6\.00 a month, half the monthly price\)/)).toBeVisible();
+    expect(within(items[2]!).getByText(/€240\.00 for the year/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'A year of Medium' })).toBeVisible();
     expect(screen.queryByText(/Credit left/)).toBeNull();
   });
@@ -160,7 +161,10 @@ describe('the years offered', () => {
     expect(await screen.findByRole('heading', { name: 'Een jaar vooruit' })).toBeVisible();
     expect(screen.getByText('Tegoed over: € 66,00.')).toBeVisible();
     expect(screen.getByText('Halve prijs van november 2026 tot en met oktober 2027.')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Een jaar Medium' })).toBeVisible();
+    // The plans by their Dutch names (the owner, 2026-11-24): Middel and Groot.
+    expect(screen.getByRole('button', { name: 'Een jaar Middel' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Een jaar Groot' })).toBeVisible();
+    expect(screen.queryByText(/\b(Medium|Large)\b/)).toBeNull();
   });
 });
 

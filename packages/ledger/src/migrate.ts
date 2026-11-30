@@ -19,7 +19,8 @@
  * mode, or as the owner in single-tenant self-host mode.
  */
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { Pool } from 'pg';
@@ -255,7 +256,7 @@ async function applyOne(
   lockTimeout: string,
   log: (m: string) => void,
 ): Promise<void> {
-  const sql = readFileSync(join(migrationsDir, version), 'utf-8');
+  const sql = await readFile(join(migrationsDir, version), 'utf-8');
   log(`[migrate] applying ${version}`);
   await client.query('BEGIN');
   try {

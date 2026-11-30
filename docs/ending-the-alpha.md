@@ -228,6 +228,21 @@ hold (step 3), because the privacy policy promises it for the end of the Alpha.
    grep -n '^OWNPACE_BILLING_FROM' ~/.persistent/ownpace-live/.env
    ```
 
+   **And end the room an Extra large pick kept.** The owner decided on 2026-11-24 that there are
+   four plans: managed 0069 made each pick of Extra large a pick of Large, with room past Large
+   for that organisation, 50 migrations at the same time and 15 TB, until the end of the Alpha
+   (workplan 0180). No pick could be taken during the Alpha, so the list is expected to be empty.
+   Each one it names is cleared, and the plan's ceilings stand again; where the owner has
+   quoted that organisation room of its own, set what was agreed instead
+   ([managed-bring-up.md](./managed-bring-up.md), *Room past Large, for one organisation*):
+
+   ```bash
+   docker exec -i ownpace-live-db sh -c 'psql -X -At -U "$POSTGRES_USER" -d openmigrate' <<'SQL'
+   SELECT tenant_id FROM ceiling_override WHERE set_by = 'managed migration 0069';
+   SQL
+   ./deploy/compose/operator.sh ceilings <tenant-id> --tier    # for each id listed
+   ```
+
 5. **Ask whether the deploy can be undone, then deploy.** Use the tag that runs now or a newer
    release. Running the same tag again is allowed.
 
@@ -300,7 +315,7 @@ Before lifting the hold:
    ```
 
 5. **Billing, as the owner of your own organisation.** The Billing page's panel is titled *What
-   this month bills*. Its data line counts from 0 (*Moved in total, counted: 0 GB of 250 GB*), and
+   this month bills*. Its data line counts from 0 (*Moved in total, counted: 0 GB of 150 GB*, Free's ceiling), and
    what the alpha moved is on a line of its own.
 6. **The background tasks start with an empty history** (*The switch*, step 3). Nothing of
    Trigger.dev's plane is left (`remove-trigger-plane.sh --list` prints nothing), and pg-boss's

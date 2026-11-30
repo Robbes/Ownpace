@@ -105,6 +105,14 @@ describe('what it prints', () => {
     ]);
   });
 
+  it('names the room set past the plan when it runs more than the tier (0180 T4)', () => {
+    const until = new Date('2027-01-01T00:00:00.000Z');
+    const room = { limit: 50, from: { kind: 'room', until } } as const;
+    expect(describeStanding({ ...base, limit: room, tierLimit: room })).toEqual([
+      'Example Works BV: 2 live grant links, may hold 50 at once (the room set for it past its tier through 2026-12-31, UTC (operator.sh ceilings)).',
+    ]);
+  });
+
   it('says so when an override has ended', () => {
     const tiny = { limit: 1, from: { kind: 'tier', tier: tier('free') } } as const;
     const lines = describeStanding({

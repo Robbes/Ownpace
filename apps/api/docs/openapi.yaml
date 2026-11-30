@@ -3369,9 +3369,11 @@ paths:
             is open (`PlatformHeld`). `account_closed`: the organisation was
             closed (`AccountClosed`, workplan 0085 T2). `paths_need_a_yes`: the
             start would hold more migrations at the same time than the agreed
-            tier runs (workplan 0109 T6, outside the alpha), with `tier`, `after`
-            and `needs` (the smallest tier that runs them, null past Extra
-            large); every door that takes a slot answers it the same way.
+            tier runs (workplan 0109 T6, outside the alpha), or the operator's
+            room past it while that stands (workplan 0180 T4), with `tier`,
+            `paths` (how many may run: the tier's, or the room's), `after` and
+            `needs` (the smallest tier that runs them, null past Large, the last
+            plan); every door that takes a slot answers it the same way.
             `anyOf`, not `oneOf`: those bodies are an `Error` too.
           content:
             application/json:
@@ -7992,7 +7994,8 @@ paths:
         null past the end of the table, with `decidedBy` and its `evidence`),
         and what the month bills (`billed`): what it used, never above the
         agreed tier, with `beyond` saying why when what was used is past it
-        (`bands` bought cover the data, more `paths` at the same time than the
+        (`bands` bought cover the data, the operator's `room` past the tier
+        covers it (workplan 0180 T4), more `paths` at the same time than the
         tier runs, or more `data` than its ceiling). Data counts in total, for
         ever, and what moved during the alpha never counts: `evidence.gbMoved`
         is what counts, `gbMovedInTheAlpha` what does not (managed 0040).
@@ -8014,7 +8017,7 @@ paths:
                     type: object
                     properties:
                       tier: { type: object }
-                      beyond: { type: array, items: { type: string, enum: [bands, paths, data] } }
+                      beyond: { type: array, items: { type: string, enum: [bands, room, paths, data] } }
                   ceilingGb: { type: number }
                   topUps: { type: integer }
                   gbMovedInTheAlpha: { type: number }
@@ -8042,8 +8045,9 @@ paths:
       summary: Where the data stands against the ceiling, and the two ways on
       description: |
         The data ceiling of ADR-0014's amendment of 2026-10-03 (workplan 0109 T6):
-        the band of the highest tier the organisation moved up to, plus every
-        top-up band bought. `state` is `under`, `near` (from 80%, where both ways
+        the band of the highest tier the organisation moved up to, or the
+        operator's room past it while that stands and is more (workplan 0180
+        T4), plus every top-up band bought. `state` is `under`, `near` (from 80%, where both ways
         on are offered) or `reached`. `holds` is false during the alpha, where the
         ceiling only warns and no yes is taken. Read-only.
       responses:
@@ -8136,7 +8140,7 @@ paths:
         (workplan 0109 T6, the path axis): the slots held now, the slots held
         after, by the server's own rule (the refusal the start would get, 409
         `paths_need_a_yes`), the smallest tier that runs it all with its monthly
-        (`needs`; null when not past, and past Extra large), and which of them
+        (`needs`; null when not past, and past Large, the last plan), and which of them
         fit now, in the order asked. A migration's new slots are its included
         data types that never ran; a paused one kept its slots. `holds` is false
         during the alpha, where nothing waits for a yes. Read-only.
@@ -8420,7 +8424,7 @@ paths:
                     items:
                       type: object
                       properties:
-                        id: { type: string, enum: [small, medium, large, xl] }
+                        id: { type: string, enum: [small, medium, large] }
                         name: { type: string }
                         monthlyCents: { type: integer }
                         yearCents: { type: integer }
@@ -10205,7 +10209,7 @@ components:
             The published tier the usage lands on, or null past the table's
             end — the same deliberate "talk to us" the pricing page has.
           properties:
-            id: { type: string, enum: [free, small, medium, large, xl] }
+            id: { type: string, enum: [free, small, medium, large] }
             name: { type: string }
             paths: { type: integer, description: The tier's simultaneous-path capacity. }
             data_gb: { type: number, description: The tier's cumulative-data ceiling, decimal GB. }
@@ -11912,7 +11916,7 @@ components:
         the same time, and data in decimal GB) and its prices in whole euros,
         the unit a pick is recorded in.
       properties:
-        id: { type: string, enum: [free, small, medium, large, xl] }
+        id: { type: string, enum: [free, small, medium, large] }
         name: { type: string }
         paths: { type: integer }
         dataGb: { type: integer }

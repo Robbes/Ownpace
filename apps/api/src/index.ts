@@ -67,7 +67,7 @@ import {
 import { maxMigrationsPerOrganisationFromEnv } from './routes/migrations/migration-cap.ts';
 import { refuseInternalAddressesFromEnv } from '@openmig/shared/reachable-host';
 import { serverFault } from './server-fault.ts';
-import { readingTheBody, unreadableBody } from './unreadable-body.ts';
+import { API_BODY_LIMIT, readingTheBody, unreadableBody } from './unreadable-body.ts';
 import { undecodablePath } from './undecodable-path.ts';
 import { buildIdentity } from '@openmig/core';
 import { renderMetrics, METRICS_CONTENT_TYPE } from '@openmig/shared';
@@ -131,9 +131,10 @@ app.use('/api', apiRateLimit(apiLimit));
 app.use('/api/problem-reports', problemReportRoutes());
 // Through `readingTheBody`, so a body the parser could not read is known as
 // the caller's even when its error names no type (`unreadable-body.ts`).
-app.use(readingTheBody(express.json()));
+// Both with `API_BODY_LIMIT`, 100 kB, written out (`unreadable-body.ts` says why).
+app.use(readingTheBody(express.json({ limit: API_BODY_LIMIT })));
 // Mollie posts webhooks as application/x-www-form-urlencoded (id=<paymentId>).
-app.use(readingTheBody(express.urlencoded({ extended: false })));
+app.use(readingTheBody(express.urlencoded({ extended: false, limit: API_BODY_LIMIT })));
 
 // Health check — also under /api so the web image's same-origin proxy (which
 // forwards only /api/*) can reach it; the smoke script asserts that path.

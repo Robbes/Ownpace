@@ -5,7 +5,7 @@
  * server's (T3), the pay loop is reachable and role-gated (T1/T4), and the
  * payment-methods read is actually performed (T4).
  */
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import { AxiosError, type AxiosResponse } from 'axios';
@@ -112,15 +112,16 @@ const businessPartyFixture = {
  * and the tier they put the tenant on.
  *
  * The numbers are chosen so the two axes DISAGREE and the higher one wins —
- * 4 paths fits Small, but 900 GB does not (Small's ceiling is 750), so the
- * answer is Medium and `decidedBy` is `data`. A fixture where both axes agree
+ * 4 paths fits Free, but 900 GB does not even fit Small (Small's ceiling is
+ * 500), so the answer is Medium and `decidedBy` is `data`. A fixture where both axes agree
  * would pass against a screen that read either one.
  *
  * Medium is €12 a month and €72 a year in ADR-0014's table, carried in CENTS
  * — the formatter's own unit, so the screen forwards it untouched.
  */
-const MEDIUM = { id: 'medium' as const, name: 'Medium', paths: 20, dataGb: 2000, monthlyCents: 1200, annualCents: 7200 };
-const FREE = { id: 'free' as const, name: 'Free', paths: 1, dataGb: 250, monthlyCents: 0, annualCents: 0 };
+// ADR-0014's table as it stands (the four plans of the owner's decision of 2026-11-24).
+const MEDIUM = { id: 'medium' as const, name: 'Medium', paths: 12, dataGb: 1500, monthlyCents: 1200, annualCents: 7200 };
+const FREE = { id: 'free' as const, name: 'Free', paths: 6, dataGb: 150, monthlyCents: 0, annualCents: 0 };
 
 const usageFixture = {
   usage: {
@@ -137,8 +138,8 @@ const usageFixture = {
   evidence: { peakPaths: 4, peakAt: '2026-08-12', gbMoved: 900 },
   period: '2026-08',
   // Agreed to Medium: the month bills what it used.
-  billed: { tier: MEDIUM, beyond: [] as Array<'bands' | 'paths' | 'data'> },
-  ceilingGb: 2000,
+  billed: { tier: MEDIUM, beyond: [] as Array<'bands' | 'room' | 'paths' | 'data'> },
+  ceilingGb: 1500,
   topUps: 0,
   gbMovedInTheAlpha: 0,
   holds: true,
@@ -161,23 +162,23 @@ const invoiceFixture = (over: Partial<Invoice> = {}): Invoice => ({
 
 /** Free, well under its ceiling: the ceiling card says where the data stands and offers nothing. */
 const UNDER_THE_CEILING = {
-  tier: { id: 'free' as const, name: 'Free', paths: 1, monthly: 0 },
-  ceilingGb: 250,
+  tier: { id: 'free' as const, name: 'Free', paths: 6, monthly: 0 },
+  ceilingGb: 150,
   topUps: 0,
   gbMoved: 10,
   gbMovedInTheAlpha: 0,
-  share: 0.04,
+  share: 0.07,
   state: 'under' as const,
   holds: true,
-  moveUp: { tierId: 'small' as const, name: 'Small', paths: 4, monthlyEur: 5, ceilingGb: 750 },
+  moveUp: { tierId: 'small' as const, name: 'Small', paths: 6, monthlyEur: 5, ceilingGb: 500 },
   topUp: null,
   breakEven: null,
 };
 
-/** The highest tier billed: nothing above it to pick (0157 T6). */
+/** The highest tier billed, Large since the owner's decision of 2026-11-24: nothing above it to pick (0157 T6). */
 const NOTHING_TO_PICK = {
   holds: true,
-  billed: { id: 'xl' as const, name: 'Extra large', paths: 50, dataGb: 15000, monthlyEur: 80, annualEur: 480 },
+  billed: { id: 'large' as const, name: 'Large', paths: 24, dataGb: 6000, monthlyEur: 40, annualEur: 240 },
   picked: { now: null, next: null, nextFrom: '2026-11-01T00:00:00.000Z' },
   raise: [],
   lower: [],
@@ -547,15 +548,16 @@ describe('a VAT number that was actually checked (0111 T2)', () => {
  * its ceiling, and what the alpha moved on a line of its own.
  */
 describe('what this month bills', () => {
-  const SMALL = { id: 'small' as const, name: 'Small', paths: 4, dataGb: 750, monthlyCents: 500, annualCents: 3000 };
+  const SMALL = { id: 'small' as const, name: 'Small', paths: 6, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
+  const LARGE = { id: 'large' as const, name: 'Large', paths: 24, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 };
 
   it('names the tier a band keeps, not the one the data measures, and says why', async () => {
     usageMock.mockResolvedValue({
       ...usageFixture,
       tier: MEDIUM,
-      evidence: { peakPaths: 2, peakAt: '2026-08-12', gbMoved: 1000 },
+      evidence: { peakPaths: 2, peakAt: '2026-08-12', gbMoved: 800 },
       billed: { tier: SMALL, beyond: ['bands'] },
-      ceilingGb: 1500,
+      ceilingGb: 1000,
       topUps: 1,
     });
     renderBilling();
@@ -565,7 +567,33 @@ describe('what this month bills', () => {
     expect(screen.queryByText('Medium')).not.toBeInTheDocument();
     expect(screen.getByText(/per month/).textContent).toContain('5.00');
     expect(screen.getByText('That includes 1 extra band(s) bought, so Small still covers it.')).toBeInTheDocument();
-    expect(screen.getByText('1 TB of 1.5 TB')).toBeInTheDocument();
+    expect(screen.getByText('800 GB of 1 TB')).toBeInTheDocument();
+  });
+
+  it('says when the room set past the plan covers what was used, in English and Dutch (0180 T4)', async () => {
+    const PAST_LARGE = {
+      ...usageFixture,
+      tier: null,
+      decidedBy: 'paths' as const,
+      evidence: { peakPaths: 40, peakAt: '2026-08-12', gbMoved: 9000 },
+      billed: { tier: LARGE, beyond: ['room' as const] },
+      ceilingGb: 15000,
+    };
+    usageMock.mockResolvedValue(PAST_LARGE);
+    renderBilling();
+    expect(
+      await screen.findByText('What was used goes past Large, within the extra room we set for your organisation.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('9 TB of 15 TB')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing more starts/)).not.toBeInTheDocument();
+    cleanup();
+    usageMock.mockResolvedValue(PAST_LARGE);
+    renderBillingInDutch();
+    expect(
+      await screen.findByText(
+        'Wat er werd gebruikt, gaat boven Groot uit en past binnen de extra ruimte die we voor uw organisatie hebben ingesteld.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('says when more ran at the same time than the agreed tier runs', async () => {
@@ -620,7 +648,8 @@ describe('what counts and what does not, in the owner’s words (2026-10-18)', (
     expect(await screen.findByText('In totaal gemigreerd, telt mee')).toBeInTheDocument();
     expect(screen.getByText('Gemigreerd tijdens de Alpha, telt niet mee')).toBeInTheDocument();
     expect(screen.getByText('Bepaald door het aantal gelijktijdige migraties.')).toBeInTheDocument();
-    expect(await screen.findByText(/^10 GB van 250 GB gemigreerd, op Free\.$/)).toBeInTheDocument();
+    // The plan by its Dutch name (the owner, 2026-11-24): Gratis.
+    expect(await screen.findByText(/^10 GB van 150 GB gemigreerd, op Gratis\.$/)).toBeInTheDocument();
     expect(
       screen.getByText('Daarnaast is 214 GB gemigreerd tijdens de Alpha; dit telt niet mee voor uw limiet.'),
     ).toBeInTheDocument();
@@ -653,7 +682,7 @@ describe('the price on the screen is the published price (0121 T4)', () => {
     expect(screen.getByText('Most migrations at once')).toBeInTheDocument();
     expect(screen.getByText('Moved in total, counted')).toBeInTheDocument();
     // In total, for ever, against the ceiling it counts toward (the owner, 2026-10-04).
-    expect(screen.getByText('900 GB of 2 TB')).toBeInTheDocument();
+    expect(screen.getByText('900 GB of 1.5 TB')).toBeInTheDocument();
   });
 
   it('no metered breakdown survives — the retired model is off the screen', async () => {

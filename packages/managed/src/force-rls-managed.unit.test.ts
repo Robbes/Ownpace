@@ -70,6 +70,7 @@ const MANAGED_RLS_TABLES = [
   'access_request',
   'billing_party',
   'bytes_moved',
+  'ceiling_override',
   'grant_link_allowance',
   'invoice',
   'legal_acceptance',

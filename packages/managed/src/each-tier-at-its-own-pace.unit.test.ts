@@ -92,7 +92,7 @@ describe('the pace, from the tier the month bills and the stage', () => {
   });
 
   it('has no floor of its own on a paid tier', () => {
-    for (const id of ['small', 'medium', 'large', 'xl']) {
+    for (const id of ['small', 'medium', 'large']) {
       expect(leastMinutesBetweenPasses(tier(id), undefined), id).toBe(0);
     }
   });

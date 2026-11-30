@@ -92,8 +92,9 @@ describe('where a year falls (the owner, answer 1)', () => {
   });
 
   it('is bought for the tier the month bills or a higher one, never Free (the owner, answer 3)', () => {
-    expect(yearTiers(tier('medium')).map((t) => t.id)).toEqual(['medium', 'large', 'xl']);
-    expect(yearTiers(tier('free')).map((t) => t.id)).toEqual(['small', 'medium', 'large', 'xl']);
+    // Four plans since the owner's decision of 2026-11-24: Large is the highest a year is bought for.
+    expect(yearTiers(tier('medium')).map((t) => t.id)).toEqual(['medium', 'large']);
+    expect(yearTiers(tier('free')).map((t) => t.id)).toEqual(['small', 'medium', 'large']);
   });
 });
 
@@ -110,7 +111,7 @@ describe('the credit a month may draw, and its rate (the owner, answer 2)', () =
   });
 
   it('refuses a credit spent past what was given, rather than read it as nothing', () => {
-    expect(() => creditForMonth('2026-10', [y], [{ month: '2026-10', tierId: 'xl', cents: 9000, rate: 'full' }])).toThrow(
+    expect(() => creditForMonth('2026-10', [y], [{ month: '2026-10', tierId: 'large', cents: 9000, rate: 'full' }])).toThrow(
       /more was drawn than the years gave/,
     );
   });

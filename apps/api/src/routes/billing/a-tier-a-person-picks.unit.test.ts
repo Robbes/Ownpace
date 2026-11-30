@@ -14,7 +14,9 @@
  *  - a lower pick counts from the next month: this month still bills Small,
  *    and Small is offered again, to keep it, with no second yes;
  *  - nothing is taken during the alpha, and only an owner or admin picks;
- *  - another organisation's picks are not this one's.
+ *  - another organisation's picks are not this one's;
+ *  - Extra large is offered to nobody and a pick of it is refused, at its old
+ *    price or any other (the owner decided on 2026-11-24: four plans).
  *
  * UUID family 01576100-…, unused elsewhere in the repo.
  */
@@ -124,9 +126,20 @@ describe('picking a tier, outside the alpha', () => {
       holds: true,
       billed: named('free'),
       picked: { now: null, next: null, nextFrom: nextMonthStartOf(new Date()).toISOString() },
-      raise: ['small', 'medium', 'large', 'xl'].map(named),
+      raise: ['small', 'medium', 'large'].map(named),
       lower: [],
     });
+  });
+
+  it('refuses a pick of Extra large, at its old €80 or any price, and writes nothing (the owner, 2026-11-24)', async () => {
+    for (const priceEur of [80, 40, 0]) {
+      const res = await pickOf('xl', priceEur);
+      expect(res.status, `€${priceEur}`).toBe(409);
+      expect(res.body.error).toBe('offer_changed');
+      expect(res.body.pick.raise.map((t: { id: string }) => t.id)).toEqual(['small', 'medium', 'large']);
+    }
+    expect(await picks()).toEqual([]);
+    expect(await yeses()).toEqual([]);
   });
 
   it('counts a pick of Small at once, with the yes it carries', async () => {
@@ -136,7 +149,7 @@ describe('picking a tier, outside the alpha', () => {
       from: 'now',
       billed: named('small'),
       picked: { now: named('small'), next: named('small') },
-      raise: ['medium', 'large', 'xl'].map(named),
+      raise: ['medium', 'large'].map(named),
       lower: [named('free')],
     });
     expect(await picks()).toEqual([{ tier_id: 'small', price_eur: 5, picked_by: 'the-owner' }]);
@@ -156,7 +169,7 @@ describe('picking a tier, outside the alpha', () => {
     const res = await pickOf('small', 5);
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('offer_changed');
-    expect(res.body.pick.raise).toEqual(['medium', 'large', 'xl'].map(named));
+    expect(res.body.pick.raise).toEqual(['medium', 'large'].map(named));
     expect(await picks()).toHaveLength(1);
   });
 
@@ -175,7 +188,7 @@ describe('picking a tier, outside the alpha', () => {
       from: 'next_month',
       billed: named('small'),
       picked: { now: named('small'), next: null },
-      raise: ['small', 'medium', 'large', 'xl'].map(named),
+      raise: ['small', 'medium', 'large'].map(named),
       lower: [],
     });
     expect((await request(app).get('/api/billing/usage')).body.billed).toMatchObject({ tier: { id: 'small' } });
