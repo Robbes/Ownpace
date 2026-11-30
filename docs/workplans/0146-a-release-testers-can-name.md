@@ -39,6 +39,19 @@ words change.
   only on the owner's yes. The copy before alpha.23 has its last day from 2026-12-04 at 20:01 UTC:
   the deploy comes before then, or once that copy can go, from 2026-12-05 at 20:01.
 
+**2026-11-29, evening: alpha.24's counted nights waived, in the owner's words (T4).** On the branch
+`claude/ownpace-public-readiness-y7orc6-a24-waiver`; not merged. The owner wrote, on 2026-11-29, in
+the message that set the work on alpha.24: *"I waive waiting and nights, so you can work
+efficiently."* The maintainer read "waiting and nights" as the nights the preflight counts before
+a tag, as for alpha.23, and said so. `v0.2.0-alpha.24` joins `WAIVER_VERSIONS` in
+`scripts/release-nights.mjs` with those words; both list guards name it, and `v0.2.0-alpha.25` is
+now the version a waiver is refused for; `docs/release.md` lists it. It waives the nights and
+nothing else: the commit, the gates and the E2E runs in their place are read as for alpha.23. As
+alpha.23's did, it merges after the fold, whose squash is C (`4137217c`), and before the dispatch:
+the Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which
+must be on `main`'s first-parent line. The guards: 119 of 119, and both fail with the new line
+taken out.
+
 **2026-11-29, evening: `v0.2.0-alpha.23` is released, its nights waived (T2, T4).** Read from GitHub
 on 2026-11-29. Times are UTC.
 
