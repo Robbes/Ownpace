@@ -4,8 +4,58 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
-**2026-11-30: alpha.25's counted nights waived, in the owner's words (T4).** On the branch
-`claude/ownpace-public-readiness-y7orc6-a25-waiver`; not merged. The owner wrote, on 2026-11-30, in
+**2026-11-30: `v0.2.0-alpha.25` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-11-30. Times are UTC.
+
+- **C is `e3b52379`**, the squash of #2263, the fold, merged on 2026-11-30 at 16:33:39. The waiver
+  (#2251, `a2ffd150`, 16:59:42) is the one merge after it before the tag. On C, all green: CI run
+  46463305559 (its jobs 16:39:31 to 17:14:59, `ci-complete` included), Security Scan run
+  46463305876, Images run 46463305794, Semgrep run 46463305550, Dockerfile lint run 46463305686,
+  CodeQL run 46463305758 and Nextcloud's second major, run 46463305541.
+- **In the counted nights' place**, waived for alpha.25 (*"i waive nights and waiting."*, #2251),
+  dispatched on `main` at C: `windows-payload.yml` run 46463340547 (win-x64, its smoke on Windows
+  included, 16:33:52 to 16:36:16); E2E (managed), run 46463345116 (16:33:54 to 16:40:13); then E2E
+  (self-hosted) on Postgres, run 46464563306 (16:40:18 to 16:49:10), and on PGlite, run
+  46466317740 (16:49:32 to 16:55:42), one at a time, each in one attempt.
+- **The image scans ran before the tag**, as the fold's entry asks: Security Scan run 46464270747,
+  dispatched on C with `image_scans` once C's images were built, 16:38:44 to 16:42:16, green, 19
+  images scanned. So did the scan of the running API (0178): Schemathesis run 46463349725,
+  dispatched on C, 16:33:56 to 16:36:38, green.
+- **Release.** The owner ran it from their own account: first a preflight, Release run 46474167797
+  (`mode` `preflight`, 17:30:59 to 17:31:51), green; then Release run 46481984037 (`mode`
+  `release`), with `waive_nights` set to the owner's words, in one attempt. Its own preflight passed
+  (18:13:56 to 18:14:49), and it waited at its approve job until the owner approved in the
+  `release` environment (the job ran 18:15:53 to 18:15:56); then the gate scan of C (run
+  46482428279, on `release-gate/v0.2.0-alpha.25`, 18:16:14 to 18:17:11) and the tag (18:17:31)
+  succeeded. The publish job's Security Scan on the tag, run 46482760530 (18:18:01 to 18:19:20),
+  made the release with its body and SBOM; the images, run 46483110375 (18:19:57 to 18:25:13), and
+  the Windows zip, run 46483116670 (18:20:00 to 18:21:34), both on the tag, were green; and verify
+  passed, the run ending at 18:26:22.
+- **What the release carries, uploaded by `github-actions[bot]`:** `bom.json` (927,188 bytes, with
+  the release at 18:19:13), `ownpace-appliance-win-x64-v0.2.0-alpha.25.zip` (50,228,741 bytes,
+  18:21:27) and each image's own SBOM for both platforms: eight files
+  `ownpace-{api,selfhost,web,worker}-0.2.0-alpha.25.linux-*.spdx.json` (18:25:07 to 18:25:08).
+  Verify, which reads them, passed.
+- **The tag.** `v0.2.0-alpha.25` is tag object `6281402f…` on `e3b52379`, made by
+  `github-actions[bot]` at 18:17:31. Its message has the lines *Release run:
+  https://github.com/Robbes/Ownpace/actions/runs/46481984037*, *Proved by: CI run #6835, Security
+  Scan run #7017 on main, windows-payload run #78; gate scan
+  https://github.com/Robbes/Ownpace/actions/runs/46482428279* and the owner's waiver line, which
+  ends *in their words: "waived"*.
+- **After the tag**, Security Scan run 46488441450, dispatched on `main` with `image_scans`
+  (18:49:05 to 18:50:52), read the release's own images with the rest: 19 images, none past its end
+  of life. The api, worker, web and appliance images, `edge` and `release` alike, have no critical
+  or high finding: the two in the system OpenSSL that alpha.24's release images carried went with
+  the old base (#2259). In production, no critical finding; the 6 high ones are the identity
+  provider's 1 and gatus's 5, each waiting on an upstream release (0178).
+- **The freeze ended with the tag.**
+- **The deploy to live** of alpha.25 is one-way, as the fold's entry says, and goes from alpha.23:
+  on 2026-11-30 the owner chose to take live from alpha.23 straight to alpha.25, so alpha.24 is not
+  deployed. Its sheet is filled from this tag, for 2026-12-01.
+
+**2026-11-30: alpha.25's counted nights waived, in the owner's words (T4).** Merged as #2251
+(`a2ffd150`) on 2026-11-30 at 16:59:42 UTC, after the fold's squash and before the Release (the
+entries above and below). The owner wrote, on 2026-11-30, in
 the answer that chose how the four plans are built for the next alpha: *"i waive nights and
 waiting."* The maintainer read it as alpha.25's nights, the nights the preflight counts before a
 tag, as for alpha.24, and said so; the three days before a new upstream version is pinned are not
@@ -13,7 +63,7 @@ waived. `v0.2.0-alpha.25` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs
 both list guards name it, and `v0.2.0-alpha.26` is now the version a waiver is refused for;
 `docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the E2E
 runs in their place are read as for alpha.24. As alpha.24's did, it merges after the fold, whose
-squash is C, and before the dispatch: the Release reads `WAIVER_VERSIONS` from `main` as it is then,
+squash is C (`e3b52379`), and before the dispatch: the Release reads `WAIVER_VERSIONS` from `main` as it is then,
 and is given C as `commit`, which must be on `main`'s first-parent line. The guards: 119 of 119, and
 both fail with the new line taken out.
 
