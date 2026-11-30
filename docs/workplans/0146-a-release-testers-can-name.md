@@ -23,10 +23,12 @@ Dependabot proposed (#2261, closed), taken by hand. No entry's words change.
 - **The nights are the owner's to count or to waive.** Their words of 2026-11-30 on alpha.26's
   items, *"All 3 in the order you prefer. I waive waiting/days."*, set aside the three days before a
   new upstream version is pinned. They do not name the nights, so they are not read as waiving
-  them, and the owner is asked. Counted, the rule needs four scheduled appliance runs on C between
-  C reaching `main` and the newer of two managed nights, so its earliest pass is after the managed
-  night of 2026-12-03. Waived, in the owner's own words, the waiver goes in a pull request of its
-  own after C, and the Release waits for it. Either way, E2E (managed) and E2E (self-hosted) on
+  them, and the owner is asked. Counted, the rule needs two managed nights on C, and four scheduled
+  appliance runs on C between C reaching `main` and the newer of them (`scripts/release-nights.mjs`):
+  its earliest pass is after the managed night of 2026-12-02 if the appliance run scheduled for
+  2026-11-30 at 23:30 UTC starts after C reaches `main`, and of 2026-12-03 if not. Waived, in the
+  owner's own words, the waiver goes in a pull request of its own after C, and the Release waits
+  for it. Either way, E2E (managed) and E2E (self-hosted) on
   Postgres and on PGlite are dispatched on `main` at C, one at a time, beside C's push runs and its
   Windows smoke.
 - **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, the
