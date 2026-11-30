@@ -147,7 +147,22 @@ function cells(line) {
   return parts.slice(1, parts[parts.length - 1] === '' ? -1 : undefined);
 }
 
-const isSeparator = (line) => /^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(line);
+const ONLY_SPACE = /^\s*$/;
+const SEPARATOR_CELL = /^\s*:?-{2,}:?\s*$/;
+
+/**
+ * Whether `line` is a table's separator row: `| --- | :-: |`, space allowed
+ * around it. It is split at its pipes and each cell is matched alone, so the
+ * time taken is in proportion to the line; it accepts exactly what
+ * `^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$` did (JS-04).
+ */
+export function isSeparator(line) {
+  const parts = String(line).split('|');
+  const inside = parts.slice(1, -1);
+  return (
+    parts.length >= 3 && ONLY_SPACE.test(parts[0]) && ONLY_SPACE.test(parts.at(-1)) && inside.every((cell) => SEPARATOR_CELL.test(cell))
+  );
+}
 
 /**
  * Read one plan. Throws only for a first line that names another plan's number,
@@ -255,9 +270,13 @@ export function collect(dir = DIR) {
   return { plans, gaps, problems, repeats };
 }
 
-/** The generated region, BEGIN to END lines included. */
-export function assemble(dir = DIR) {
-  const { plans, gaps } = collect(dir);
+/**
+ * The generated region, BEGIN to END lines included. `collected` is what
+ * `collect(dir)` returns; a caller that needs it too passes it in, so the
+ * plans are read once (an outside, read-only check, PERF-4).
+ */
+export function assemble(dir = DIR, collected = collect(dir)) {
+  const { plans, gaps } = collected;
   // No line here sums over plans (see NO TOTALS above): every row is one plan's.
   const rows = [
     ...plans.map((p) => ({ number: p.number, file: p.file, p })),
@@ -304,8 +323,10 @@ export function check(dir = DIR) {
   const readme = readFileSync(join(dir, 'README.md'), 'utf8');
   const messages = [];
   let want;
+  let collected;
   try {
-    want = render(readme, assemble(dir));
+    collected = collect(dir);
+    want = render(readme, assemble(dir, collected));
   } catch (err) {
     return { ok: false, messages: [String(err.message ?? err)] };
   }
@@ -313,7 +334,7 @@ export function check(dir = DIR) {
     messages.push('docs/workplans/README.md is out of date with the plans\' own first lines, summaries and Status blocks.');
     messages.push('Regenerate it:  node scripts/workplan-index.mjs --write');
   }
-  const { problems, repeats } = collect(dir);
+  const { problems, repeats } = collected;
   if (problems.length) {
     messages.push('Every plan carries one line under its title that says what it is about, for the index:');
     messages.push(`  ${SUMMARY_PREFIX}<one sentence, at most ${SUMMARY_MAX} characters, no progress or dates>`);
@@ -333,22 +354,24 @@ function repeatMessages(repeats) {
   ];
 }
 
-/** Rewrite the README's region for a directory of plans. */
-export function write(dir = DIR) {
+/** Rewrite the README's region for a directory of plans, from `collect(dir)`'s answer. */
+export function write(dir = DIR, collected = collect(dir)) {
   const file = join(dir, 'README.md');
-  writeFileSync(file, render(readFileSync(file, 'utf8'), assemble(dir)));
+  writeFileSync(file, render(readFileSync(file, 'utf8'), assemble(dir, collected)));
   return file;
 }
 
 const mode = process.argv[2];
 if (mode === '--write') {
+  let collected;
   try {
-    console.log(`wrote ${write()}`);
+    collected = collect();
+    console.log(`wrote ${write(DIR, collected)}`);
   } catch (err) {
     console.error(String(err.message ?? err));
     process.exit(1);
   }
-  const { problems, repeats } = collect();
+  const { problems, repeats } = collected;
   if (problems.length) {
     console.error(`${problems.length} plan(s) have no usable one-line summary; --check will fail:`);
     for (const p of problems) console.error(`  - ${p}`);

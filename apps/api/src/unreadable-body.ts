@@ -41,6 +41,21 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { log } from '@openmig/shared';
 import { loggableUrl } from './access-log.ts';
 
+/**
+ * THE LARGEST BODY THE API'S OWN PARSERS READ (EX-06, an outside, read-only
+ * check): the JSON parser and the form parser `index.ts` mounts for every
+ * route. Written out rather than left to body-parser's default, which is the
+ * same 100 kB, so a parser added without a limit stands out, and so a change
+ * of default upstream changes nothing here. Without a limit, one request could
+ * hold as much of the server's memory as it sends.
+ *
+ * No route needs more, save one: "Report a problem" carries a screenshot and
+ * parses with `PROBLEM_REPORT_BODY_LIMIT` (`problem-report.ts`), on its own
+ * route, mounted before these. A route that needs more gets its own limit
+ * there, with its reason; this one is not raised for it.
+ */
+export const API_BODY_LIMIT = '100kb';
+
 /** A body the parser refused, and how the API answers it. */
 export interface BodyRefusal {
   /** The parser's own status: 400, 413 or 415, or another 4xx it gave. */
@@ -56,14 +71,25 @@ export interface BodyRefusal {
  * name of that shape is written to the log; a `type` of another shape is not
  * the parser's.
  */
-const PARSER_TYPE = /^[a-z]+(?:\.[a-z]+)+$/i;
+const PARSER_WORD = /^[a-z]+$/i;
+
+/**
+ * Whether `type` is a parser's name: two or more letter-only words joined by
+ * dots. The words are split at the dots and each is matched alone, so the time taken is
+ * in proportion to the text; it accepts exactly what `^[a-z]+(?:\.[a-z]+)+$`
+ * (case-insensitive) did (JS-04).
+ */
+export function isParserType(type: string): boolean {
+  const words = type.split('.');
+  return words.length >= 2 && words.every((word) => PARSER_WORD.test(word));
+}
 
 /** Every error a body parser mounted through `readingTheBody` handed on. */
 const handedOnByAParser = new WeakSet<object>();
 
 /**
  * `parser`, with every error it hands on marked as the parser's. Mount each
- * body parser through this: `app.use(readingTheBody(express.json()))`.
+ * body parser through this: `app.use(readingTheBody(express.json({ limit })))`.
  */
 export function readingTheBody(parser: RequestHandler): RequestHandler {
   return (req, res, next) => {
@@ -116,7 +142,7 @@ export function bodyRefusal(err: unknown): BodyRefusal | undefined {
   if (typeof err !== 'object' || err === null) return undefined;
   const { type, status, statusCode } = err as { type?: unknown; status?: unknown; statusCode?: unknown };
   const code = typeof status === 'number' ? status : statusCode;
-  const named = typeof type === 'string' && PARSER_TYPE.test(type);
+  const named = typeof type === 'string' && isParserType(type);
   if (!named && !handedOnByABodyParser(err)) return undefined;
   if (typeof code !== 'number' || !Number.isInteger(code) || code < 400 || code > 499) return undefined;
   if (!named) {

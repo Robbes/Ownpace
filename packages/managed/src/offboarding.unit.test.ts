@@ -125,6 +125,11 @@ async function seed(tenantId: string, suffix: string): Promise<void> {
     `INSERT INTO grant_link_allowance (tenant_id, live_links, set_by) VALUES ($1, 30, 'operator.sh fixture')`,
     [tenantId],
   );
+  // The room past the plan (workplan 0180 T4, managed 0069).
+  await conn.query(
+    `INSERT INTO ceiling_override (tenant_id, paths, data_gb, set_by) VALUES ($1, 50, 15000, 'operator.sh fixture')`,
+    [tenantId],
+  );
   // A person being moved, and the migration that is theirs (ADR-0050, managed
   // 0031): a name and an address, which is what an erasure is for.
   const { rows: [person] } = await conn.query<{ id: string }>(

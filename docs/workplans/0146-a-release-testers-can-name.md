@@ -17,6 +17,90 @@ squash is C, and before the dispatch: the Release reads `WAIVER_VERSIONS` from `
 and is given C as `commit`, which must be on `main`'s first-parent line. The guards: 119 of 119, and
 both fail with the new line taken out.
 
+**2026-11-30: the fold for `v0.2.0-alpha.25` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.25`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-11-30, under a summary; [Unreleased] stays, empty. alpha.25 carries what
+`main` merged after alpha.24's C, `4137217c`, the commit its tag names: 12 pull requests,
+merged from 2026-11-30 at 07:45 UTC to 2026-11-30 at 16:05 UTC. One came from Dependabot. No
+entry's words change.
+
+- four plans, Free, Small, Medium and Large, where there were five, and past Large the room the
+  operator sets for one organisation, with managed migration 0069 (#2260);
+- the api, worker and appliance images on a runtime base without the system OpenSSL, on the
+  owner's word of 2026-11-30 (#2259);
+- every body parser of the API states its limit, 100 kB, and answers a body over it with 413
+  (#2257), and so does the appliance's own body reader (#2258);
+- the 23 places an outside check listed take time in proportion to their text (#2255);
+- the four-plans test drops a page's scripts in any case and with any end tag, as code
+  scanning's `js/bad-tag-filter` asks (#2264);
+- file and process calls in async code awaited, and loop-invariant work done once (#2256);
+- a Dockerfile with no HEALTHCHECK held to its compose probe (#2253);
+- pg-boss and PGlite come alone from Dependabot, not in the weekly group (#2252);
+- from Dependabot, 14 npm updates in the minor-and-patch group (#2254);
+- the records of live's alpha.23 deploy and its first daily duties, of alpha.24's release, of the
+  guide's Dutch, and of four plans merged (#2247);
+- alpha.24's counted nights waived in the owner's words (#2244), the one merge after alpha.24's C
+  before its tag.
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only the nights' waiver merges
+  to `main`, and only with the owner's words: what is still open goes into alpha.26.
+- **The nights.** The owner chose on 2026-11-30 to build the four plans whole in alpha.25 and
+  waived its nights in their own words: *"i waive nights and waiting."* The waiver goes in a pull
+  request of its own after C (#2251), and the Release waits for it. In the nights' place: E2E
+  (managed) and E2E (self-hosted) on Postgres and on PGlite, dispatched on `main` at C, one at a
+  time, beside C's push runs and its Windows smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, and the
+  three E2E lanes at C, one at a time; the waiver, merged; then the Release run, which the owner
+  starts from their own account, with `commit` set to C and `waive_nights` set to the reason in
+  their own words, and the approval in the `release` environment.
+- **Live's deploy** goes from alpha.23, which live runs since 2026-11-29 at 21:03:58 UTC (0132), or
+  from alpha.24 if that deploy comes first. It is **one-way** by the deploy's own rule: the managed
+  chain gains 0069. The images of the api, the worker and the appliance move to their new runtime
+  base; no other pinned image moves. The way back is the copy taken before the deploy.
+
+**2026-11-30: `v0.2.0-alpha.24` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-11-30. Times are UTC.
+
+- **C is `4137217c`**, the squash of #2250, the fold, merged on 2026-11-30 at 07:21:01. The waiver
+  (#2244, `c839c7a7`, 07:45:23) is the one merge after it before the tag. On C, all green: CI run
+  46373044151 (its jobs 07:25:03 to 07:59:04, `ci-complete` included), Security Scan run
+  46373044017, Images run 46373044038, Semgrep run 46373043987, Dockerfile lint run 46373044154,
+  CodeQL run 46373044244 and Nextcloud's second major, run 46373044019.
+- **In the counted nights' place**, waived for alpha.24 (*"I waive waiting and nights, so you can
+  work efficiently."*, #2244), dispatched on `main` at C: `windows-payload.yml` run 46373067380
+  (win-x64, its smoke on Windows included, 07:21:15 to 07:22:18); E2E (managed), run 46373075379
+  (07:21:19 to 07:27:30); then E2E (self-hosted) on Postgres, run 46374136915 (07:29:41 to
+  07:38:08), and on PGlite, run 46375775014 (07:42:17 to 07:48:35), one at a time, each in one
+  attempt.
+- **The image scans ran before the tag**, as the fold's entry asks: Security Scan run 46373071698,
+  dispatched on C with `image_scans`, 07:21:17 to 07:24:09, green, 19 images scanned. So did the
+  scan of the running API (0178): Schemathesis run 46373079073, dispatched on C, 07:21:21 to
+  07:25:19, green.
+- **Release.** The owner ran it from their own account, as one run, without a preflight run before
+  it: Release run 46400277511 (`mode` `release`), with `waive_nights` set to the owner's words, in
+  one attempt. Its own preflight passed (10:28:12 to 10:28:57), and it waited at its approve job
+  until the owner approved in the `release` environment (the job ran 10:30:03 to 10:30:08); then the
+  gate scan of C (run 46400636882, on `release-gate/v0.2.0-alpha.24`, 10:30:27 to 10:31:24) and the
+  tag (10:31:52) succeeded. The publish job's Security Scan on the tag, run 46400927785 (10:32:16 to
+  10:33:15), made the release with its body and SBOM; the images, run 46401123124 (10:33:32 to
+  10:38:51), and the Windows zip, run 46401123024 (10:33:32 to 10:35:05), both on the tag, were
+  green; and verify passed, the run ending at 10:40:10.
+- **What the release carries, uploaded by `github-actions[bot]`:** `bom.json` (925,634 bytes, with
+  the release at 10:33:10), `ownpace-appliance-win-x64-v0.2.0-alpha.24.zip` (50,227,662 bytes,
+  10:34:57) and each image's own SBOM for both platforms: eight files
+  `ownpace-{api,selfhost,web,worker}-0.2.0-alpha.24.linux-*.spdx.json` (10:38:47). Verify, which
+  reads them, passed.
+- **The tag.** `v0.2.0-alpha.24` is tag object `7c4bbbcb…` on `4137217c`, made by
+  `github-actions[bot]` at 10:31:52. Its message has the lines *Release run:
+  https://github.com/Robbes/Ownpace/actions/runs/46400277511*, *Proved by: CI run #6787, Security
+  Scan run #6964 on main, windows-payload run #76; gate scan
+  https://github.com/Robbes/Ownpace/actions/runs/46400636882* and the owner's waiver line, which
+  ends *in their words: "waived"*.
+- **The freeze ended with the tag.**
+- **The deploy to live** of alpha.24 is reversible, from alpha.23, as the fold's entry says, and its
+  sheet is filled from this tag: on 2026-11-30 from about 14:15, once alpha.23's first daily duties
+  are read (0132), or on 2026-12-01.
+
 **2026-11-30: the fold for `v0.2.0-alpha.24` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.24`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
 its section, dated 2026-11-30, under a summary; [Unreleased] stays, empty. alpha.24 carries what
@@ -52,8 +136,9 @@ words change.
   only on the owner's yes. The copy before alpha.23 has its last day from 2026-12-04 at 20:01 UTC:
   the deploy comes before then, or once that copy can go, from 2026-12-05 at 20:01.
 
-**2026-11-29, evening: alpha.24's counted nights waived, in the owner's words (T4).** On the branch
-`claude/ownpace-public-readiness-y7orc6-a24-waiver`; not merged. The owner wrote, on 2026-11-29, in
+**2026-11-29, evening: alpha.24's counted nights waived, in the owner's words (T4).** Merged as
+#2244 (`c839c7a7`) on 2026-11-30 at 07:45:23 UTC, after the fold's squash and before the Release
+(the entries above). The owner wrote, on 2026-11-29, in
 the message that set the work on alpha.24: *"I waive waiting and nights, so you can work
 efficiently."* The maintainer read "waiting and nights" as the nights the preflight counts before
 a tag, as for alpha.23, and said so. `v0.2.0-alpha.24` joins `WAIVER_VERSIONS` in

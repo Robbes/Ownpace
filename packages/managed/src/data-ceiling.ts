@@ -36,6 +36,16 @@
  * agreed. The column is whole euros; every monthly price on the list is, and
  * `data-ceiling.unit.test.ts` says so.
  *
+ * ## Past Large, the operator's room
+ *
+ * The owner decided on 2026-11-24 that there are four plans and that Large is
+ * the last: past it, *contact us*. The room the owner then agrees is the
+ * operator's override for that organisation (`ceiling-override.ts`, managed
+ * 0069): while it stands, the data ceiling is the higher of the plan's band
+ * and the room's, with every band bought on top, and the migrations at the
+ * same time the higher of the plan's and the room's (`Allowance.paths`). The
+ * room never lowers a ceiling.
+ *
  * ## During the alpha
  *
  * The owner's answer of 2026-10-03, *"A"*: while the deployment's stage is
@@ -48,14 +58,16 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger/db';
 import type { PauseReason, TenantId } from '@openmig/shared';
 import { PgBytesMovedStore } from './bytes-moved.ts';
+import { readStandingRoom, type Room } from './ceiling-override.ts';
 import { dataAllowance } from './schema-managed.ts';
 import { sinceTheLatestWithdrawal } from './since-a-withdrawal.ts';
-import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
+import { MANAGED_TIERS, paidTierIdOfRecord, type ManagedTier, type PaidTierId } from './tier-calculator.ts';
 
-/** The tiers a yes can name: every one but Free, which is where everybody starts. */
-export type PaidTierId = 'small' | 'medium' | 'large' | 'xl';
-
-/** One yes, as the ceiling reads it. */
+/**
+ * One yes, as the ceiling reads it. Its tier is one a yes can name now (Small,
+ * Medium or Large, `PaidTierId`); a row naming `xl`, Extra large, written
+ * before the owner's decision of 2026-11-24, is read as Large (`grants()`).
+ */
 export interface AllowanceGrant {
   readonly kind: 'tier' | 'top_up';
   readonly tierId: PaidTierId;
@@ -67,10 +79,22 @@ export interface AllowanceGrant {
 export interface Allowance {
   /** The highest tier the customer moved up to; Free until they do. */
   readonly tier: ManagedTier;
-  /** The data ceiling in decimal GB: the tier's band plus every band bought. */
+  /**
+   * How many migrations may hold a slot at the same time: the tier's, or the
+   * operator's room past it while it stands and is more.
+   */
+  readonly paths: number;
+  /**
+   * The data ceiling in decimal GB: the tier's band, or the operator's room
+   * while it stands and is more, plus every band bought.
+   */
   readonly ceilingGb: number;
   /** How many top-up bands were bought. */
   readonly topUps: number;
+  /** What the bands bought add, in decimal GB. */
+  readonly topUpGb: number;
+  /** The operator's room past the tier, while it stands (managed 0069); null for none. */
+  readonly room: Room | null;
 }
 
 /** The share of the ceiling from which both ways out are offered (ADR-0014: "at 80%"). */
@@ -84,13 +108,15 @@ function tierById(id: ManagedTier['id']): ManagedTier {
 }
 
 /**
- * The allowance a set of yeses adds up to.
+ * The allowance a set of yeses adds up to, with the operator's room while it
+ * stands (`readStandingRoom`).
  *
  * The highest tier wins, whatever order the rows came in: the data axis never
  * falls, so a yes to a smaller tier after a bigger one changes nothing. Every
  * top-up counts, whichever tier it was bought on: a purchase never expires.
+ * The room raises a ceiling and never lowers one; the bands sit on top of it.
  */
-export function allowanceOf(grants: ReadonlyArray<AllowanceGrant>): Allowance {
+export function allowanceOf(grants: ReadonlyArray<AllowanceGrant>, room: Room | null = null): Allowance {
   let tierIndex = 0; // Free, where everybody starts.
   let topUpGb = 0;
   let topUps = 0;
@@ -103,7 +129,19 @@ export function allowanceOf(grants: ReadonlyArray<AllowanceGrant>): Allowance {
     }
   }
   const tier = MANAGED_TIERS[tierIndex]!;
-  return { tier, ceilingGb: tier.dataGb + topUpGb, topUps };
+  return {
+    tier,
+    paths: Math.max(tier.paths, room?.paths ?? 0),
+    ceilingGb: bandOf(tier, room) + topUpGb,
+    topUps,
+    topUpGb,
+    room,
+  };
+}
+
+/** A tier's data band, or the room's while it is more: what the bands bought sit on. */
+function bandOf(tier: ManagedTier, room: Room | null): number {
+  return Math.max(tier.dataGb, room?.dataGb ?? 0);
 }
 
 /** A tier's monthly price in whole euros, the unit a yes is recorded in. */
@@ -153,7 +191,7 @@ export interface Ceiling {
    * `reached` at the ceiling, where new first copies hold for the yes.
    */
   readonly state: 'under' | 'near' | 'reached';
-  /** Null past Extra large, where the published answer is "talk to us". */
+  /** Null past Large, the last plan, where the published answer is "talk to us". */
   readonly moveUp: MoveUpOffer | null;
   /** Null on Free, which has no top-up. */
   readonly topUp: TopUpOffer | null;
@@ -161,11 +199,12 @@ export interface Ceiling {
 
 /** The customer's ceiling, where their data stands against it, and the two ways on. */
 export function ceilingOf(allowance: Allowance, gbMoved: number): Ceiling {
-  const topUpGb = allowance.ceilingGb - allowance.tier.dataGb;
+  const { topUpGb, room } = allowance;
   const from = MANAGED_TIERS.findIndex((t) => t.id === allowance.tier.id);
   // The smallest tier above this one whose ceiling is past what has moved, so
-  // a yes to it lifts the hold rather than landing on it.
-  const next = MANAGED_TIERS.slice(from + 1).find((t) => t.dataGb + topUpGb > gbMoved) ?? null;
+  // a yes to it lifts the hold rather than landing on it. A room that stands
+  // stays under it: the ceiling after the yes is the higher of the two.
+  const next = MANAGED_TIERS.slice(from + 1).find((t) => bandOf(t, room) + topUpGb > gbMoved) ?? null;
   const topUpPrice = topUpPriceEur(allowance.tier);
   const share = allowance.ceilingGb > 0 ? gbMoved / allowance.ceilingGb : 1;
   return {
@@ -177,7 +216,7 @@ export function ceilingOf(allowance: Allowance, gbMoved: number): Ceiling {
       ? {
           tier: next,
           monthlyEur: monthlyEur(next),
-          ceilingGb: next.dataGb + topUpGb,
+          ceilingGb: bandOf(next, room) + topUpGb,
         }
       : null,
     topUp:
@@ -330,10 +369,21 @@ export function ceilingHoldReason(ceiling: Ceiling, held: number): PauseReason {
  * does each data type's pass before it starts, for the hold. The meter as it
  * counts: what the alpha moved does not (managed 0040).
  */
-export async function readCeiling(db: PgDatabase, tenantId: TenantId): Promise<Ceiling> {
-  const grants = await new PgDataAllowanceStore(db).grants(tenantId);
+export async function readCeiling(db: PgDatabase, tenantId: TenantId, now: Date = new Date()): Promise<Ceiling> {
+  const allowance = await readAllowance(db, tenantId, now);
   const bytes = await new PgBytesMovedStore(db).counted(tenantId);
-  return ceilingOf(allowanceOf(grants), Number(bytes) / BYTES_PER_GB);
+  return ceilingOf(allowance, Number(bytes) / BYTES_PER_GB);
+}
+
+/**
+ * The organisation's allowance as it stands: its yeses, and the operator's
+ * room while it stands (`ceiling-override.ts`), read in the caller's
+ * transaction (inside `withTenant`). What the path ceiling, the question at
+ * *Start* and the data ceiling are held against.
+ */
+export async function readAllowance(db: PgDatabase, tenantId: TenantId, now: Date = new Date()): Promise<Allowance> {
+  const grants = await new PgDataAllowanceStore(db).grants(tenantId);
+  return allowanceOf(grants, await readStandingRoom(db, tenantId, now));
 }
 
 /** The yeses on record, oldest first. Call inside `withTenant`, like every store here. */
@@ -347,7 +397,9 @@ export class PgDataAllowanceStore {
   /**
    * Since the organisation's latest withdrawal, if it withdrew (0111 T7,
    * managed 0049): a yes before it counts for nothing, so the agreed tier is
-   * Free again from that moment.
+   * Free again from that moment. A yes to Extra large, written before the
+   * owner's decision of 2026-11-24, reads as a yes to Large
+   * (`paidTierIdOfRecord`); a band it bought keeps its size.
    */
   async grants(tenantId: TenantId): Promise<AllowanceGrant[]> {
     const rows = await this.db
@@ -355,7 +407,7 @@ export class PgDataAllowanceStore {
       .from(dataAllowance)
       .where(and(eq(dataAllowance.tenantId, tenantId), sinceTheLatestWithdrawal(dataAllowance.consentedAt, tenantId)))
       .orderBy(asc(dataAllowance.consentedAt));
-    return rows;
+    return rows.map((row) => ({ kind: row.kind, tierId: paidTierIdOfRecord(row.tierId), bandGb: row.bandGb }));
   }
 
   /**

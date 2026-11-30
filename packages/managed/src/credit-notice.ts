@@ -38,7 +38,7 @@ import { priceOfTier, readAgreedPrices } from './month-invoice.ts';
 import { euros } from './month-invoice-words.ts';
 import { readBilledNow } from './pace.ts';
 import { creditNotice } from './schema-managed.ts';
-import type { ManagedTier } from './tier-calculator.ts';
+import { tierNameIn, type ManagedTier } from './tier-calculator.ts';
 import { addMonths, atRate, creditForMonth, monthRate, monthWords, readDraws, readYears } from './year-credit.ts';
 
 /** What one organisation's hour came to. */
@@ -124,7 +124,8 @@ export function creditNoticeEvent(
     organisation: notice.organisation,
     month: monthWords(notice.month, locale),
     left: euros(notice.leftCents, locale),
-    tier: notice.tier.name,
+    // The plan's name in the mail's language (the owner decided on 2026-11-24: Dutch names in Dutch copy).
+    tier: tierNameIn(notice.tier.id, locale),
     cost: euros(notice.costCents, locale),
     halfPrice: notice.rate === 'half',
   };

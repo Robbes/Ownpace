@@ -91,8 +91,9 @@ export type PauseReason =
       readonly held: number;
       /**
        * Moving up: the tier and its monthly price, with nothing to pay once
-       * (no setup fee since the list of 2026-09-29). Null past Extra large. A
-       * row written before then also carries `setupEur`, which is not read.
+       * (no setup fee since the list of 2026-09-29; a row written before then
+       * also carries `setupEur`, which is not read). Null past Large, the last
+       * plan since the owner decided on 2026-11-24 that there are four.
        */
       readonly moveUp: { readonly name: string; readonly monthlyEur: number } | null;
       /** One more band of the tier, once. Null on Free, which has no top-up. */

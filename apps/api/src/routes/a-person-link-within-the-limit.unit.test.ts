@@ -133,6 +133,7 @@ beforeEach(async () => {
   await q('DELETE FROM person_link WHERE tenant_id = $1', [TENANT]);
   await q('DELETE FROM mapping_link WHERE tenant_id = $1', [TENANT]);
   await q('DELETE FROM grant_link_allowance WHERE tenant_id = $1', [TENANT]);
+  await q('DELETE FROM ceiling_override WHERE tenant_id = $1', [TENANT]);
   await q('DELETE FROM occupancy_peak WHERE tenant_id = $1', [TENANT]);
 });
 
@@ -225,5 +226,23 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
     await q(`UPDATE grant_link_allowance SET until = now() - interval '1 second' WHERE tenant_id = $1`, [TENANT]);
 
     expect((await issue()).body).toMatchObject({ live: 8, limit: 6 });
+  });
+
+  it("follows the room the operator set past the plan, and the plan's number once its day has passed (0180 T4)", async () => {
+    await q(
+      `INSERT INTO ceiling_override (tenant_id, paths, data_gb, until, set_by)
+       VALUES ($1, 9, 15000, now() + interval '1 day', 'operator.sh fixture')`,
+      [TENANT],
+    );
+    for (let n = 0; n < 9; n++) expect((await issue()).status).toBe(201);
+    const tenth = await issue();
+    expect(tenth.body).toMatchObject({ error: 'grant_links_at_limit', live: 9, limit: 9 });
+    expect(tenth.body.reason).toMatch(
+      /: as many as the room set for this organisation through \d{4}-\d{2}-\d{2} runs migrations at the same time\. /,
+    );
+
+    await q(`UPDATE ceiling_override SET until = now() - interval '1 second' WHERE tenant_id = $1`, [TENANT]);
+
+    expect((await issue()).body).toMatchObject({ live: 9, limit: 6 });
   });
 });

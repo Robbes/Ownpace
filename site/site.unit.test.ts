@@ -107,11 +107,13 @@ function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: num
   // and a guard that read both would count ten rows.
   const start = adr.indexOf('\n## Operative rules');
   const operative = adr.slice(start, adr.indexOf('\n## ', start + 1));
+  // Every row that opens with a bold name, whatever the name: a fifth plan
+  // written back into the table is counted here rather than skipped.
   const rows = operative
     .split('\n')
     .map((l) => l.trim())
-    .filter((l) => /^\|\s*\*\*(Free|Small|Medium|Large|Extra large)\*\*/.test(l));
-  expect(rows.length, "ADR-0014's operative rules no longer have a five-row tier table").toBe(5);
+    .filter((l) => /^\|\s*\*\*[^*|]+\*\*\s*\|/.test(l));
+  expect(rows.length, "ADR-0014's operative rules no longer have a four-row tier table (the owner, 2026-11-24)").toBe(4);
 
   const out = new Map<string, { paths: number; data: string; monthly: number; annual: number }>();
   for (const row of rows) {
@@ -130,6 +132,84 @@ function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: num
   }
   return out;
 }
+
+/**
+ * FOUR PLANS (the owner decided on 2026-11-24; workplan 0180 T2, T6, T7):
+ * Free, Small, Medium and Large. Extra large goes, past Large is *talk to us*
+ * and the owner quotes it, so nothing past Large has a published price. In
+ * Dutch copy the plans are Gratis, Klein, Middel and Groot; the ids and the
+ * English names stay, and a request link carries the English name.
+ */
+describe('four plans, and past Large we talk (the owner, 2026-11-24)', () => {
+  type Copy = Record<'en' | 'nl', { tierName: Record<string, string>; tierStart: (name: string) => string }>;
+  /**
+   * The visible words of a page: no markup, no script, no attribute. A script's
+   * tags match in any case, and its end tag with whatever a browser takes after
+   * the name (`</SCRIPT >`, `</script foo>`): CodeQL's js/bad-tag-filter.
+   */
+  const words = (html: string) =>
+    html.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ');
+
+  it('reads a page without its scripts, whatever the case of their tags', () => {
+    const read = words('<p>a</p><SCRIPT>no</SCRIPT ><script type="module">no</script foo>b');
+    expect(read).not.toContain('no');
+    expect(read.split(/\s+/).filter(Boolean)).toEqual(['a', 'b']);
+  });
+
+  it('publishes Free, Small, Medium and Large, and no page names Extra large or five tiers', async () => {
+    const { TIERS } = await import('./prices.mjs');
+    expect(TIERS.map((t: { id: string }) => t.id)).toEqual(['free', 'small', 'medium', 'large']);
+    for (const page of await renderedPages()) {
+      expect(page.html, `${page.file} names Extra large`).not.toMatch(/Extra large|Extra groot|Extra-large/i);
+      expect(words(page.html), `${page.file} counts five tiers`).not.toMatch(/\bfive (tiers|plans)\b|\bvijf (de )?pakketten\b/i);
+    }
+  });
+
+  it("puts the end of the scale at Large's own numbers, and names no price past it", async () => {
+    const { TIERS, BEYOND } = await import('./prices.mjs');
+    const large = TIERS[TIERS.length - 1]!;
+    expect(large.id).toBe('large');
+    expect(BEYOND).toEqual({ paths: large.paths, dataGb: large.dataGb });
+    expect(BEYOND).toEqual({ paths: 24, dataGb: 6000 });
+    const pages = await renderedPages();
+    for (const [file, opening] of [
+      ['pricing.html', 'Past 24 migrations at once or 6 TB'],
+      ['nl/prijzen.html', 'Boven 24 migraties tegelijk of 6 TB'],
+    ] as const) {
+      const html = pages.find((p) => p.file === file)!.html;
+      const at = html.indexOf(opening);
+      expect(at, `${file} does not say where the scale ends`).toBeGreaterThan(-1);
+      const sentence = html.slice(at, html.indexOf('</p>', at));
+      expect(sentence, `${file} puts a price on what is past Large`).not.toMatch(/€|\bfrom\b|\bvanaf\b|\bper month\b|\bper maand\b/i);
+    }
+  });
+
+  it("names each plan in the page's language, and keeps the English name in the request link", async () => {
+    const { TIERS } = await import('./prices.mjs');
+    const { COPY } = (await import('./copy.mjs')) as unknown as { COPY: Copy };
+    expect(COPY.en.tierName).toEqual(Object.fromEntries(TIERS.map((t: { id: string; name: string }) => [t.id, t.name])));
+    expect(COPY.nl.tierName).toEqual({ free: 'Gratis', small: 'Klein', medium: 'Middel', large: 'Groot' });
+    const pages = await renderedPages();
+    const html = (file: string) => pages.find((p) => p.file === file)!.html;
+    for (const t of TIERS as Array<{ id: string; name: string }>) {
+      const dutch = COPY.nl.tierName[t.id]!;
+      expect(html('pricing.html')).toContain(`<h2>${t.name}</h2>`);
+      expect(html('nl/prijzen.html')).toContain(`<h2>${dutch}</h2>`);
+      expect(html('nl/prijzen.html')).toContain(COPY.nl.tierStart(dutch));
+      // The request form matches `?tier=` against the English name, whatever the page.
+      expect(html('nl/prijzen.html')).toContain(`tier=${encodeURIComponent(t.name)}`);
+    }
+  });
+
+  it('says no English plan name in the words of a Dutch page, the legal texts apart', async () => {
+    const legal = /^nl\/(privacy|voorwaarden|alpha)\.html$/;
+    const dutch = (await renderedPages()).filter((p) => p.locale === 'nl' && !legal.test(p.file));
+    expect(dutch.length).toBeGreaterThan(5);
+    for (const page of dutch) {
+      expect(words(page.html), `${page.file} names a plan in English`).not.toMatch(/\b(Free|Small|Medium|Large)\b/);
+    }
+  });
+});
 
 describe('the published prices agree with the decision that set them', () => {
   it('matches ADR-0014 tier for tier', async () => {
@@ -270,7 +350,7 @@ describe('the published prices agree with the decision that set them', () => {
     }
     expect(html('index.html')).toContain('<strong>Small</strong>, for one person moving everything at full pace: €5 a month');
     expect(html('nl/index.html')).toContain(
-      '<strong>Small</strong>, voor één persoon die alles op volle snelheid migreert: €5 per maand',
+      '<strong>Klein</strong>, voor één persoon die alles op volle snelheid migreert: €5 per maand',
     );
   });
 
@@ -299,7 +379,7 @@ describe('the published prices agree with the decision that set them', () => {
     const { money } = await import('./prices.mjs');
     expect(money(500)).toBe('€5');
     expect(money(250)).toBe('€2.50');
-    expect(money(48000)).toBe('€480');
+    expect(money(24000)).toBe('€240');
     expect(money(605)).toBe('€6.05');
     expect(() => money(2.5)).toThrow(/whole cents/);
   });
@@ -309,7 +389,7 @@ describe('the published prices agree with the decision that set them', () => {
     expect(size(1500)).toBe('1.5 TB');
     expect(size(1500, 'en')).toBe('1.5 TB');
     expect(size(1500, 'nl')).toBe('1,5 TB');
-    expect(size(15000, 'nl')).toBe('15 TB');
+    expect(size(6000, 'nl')).toBe('6 TB');
     expect(size(150, 'nl')).toBe('150 GB');
   });
 
@@ -321,9 +401,10 @@ describe('the published prices agree with the decision that set them', () => {
     for (const page of rendered) {
       expect(page.html, `${page.file} shows a price of €0`).not.toMatch(/€0(?![\d.,])/);
     }
+    // The plan's name in the page's language (the owner, 2026-11-24): Gratis in Dutch.
     const card = (file: string) => {
       const html = rendered.find((p) => p.file === file)!.html;
-      const at = html.indexOf('<h2>Free</h2>');
+      const at = html.indexOf(file.startsWith('nl/') ? '<h2>Gratis</h2>' : '<h2>Free</h2>');
       expect(at, `${file} has no Free card`).toBeGreaterThan(-1);
       return html.slice(at, html.indexOf('</div>\n', html.indexOf('<ul>', at)));
     };
@@ -338,7 +419,7 @@ describe('the published prices agree with the decision that set them', () => {
       'Free: 6 migrations at the same time and up to 150 GB, at one pass a day.',
     );
     expect(rendered.find((p) => p.file === 'nl/index.html')!.html).toContain(
-      'Free: 6 migraties tegelijk en tot 150 GB, met één ronde per dag.',
+      'Gratis: 6 migraties tegelijk en tot 150 GB, met één ronde per dag.',
     );
     // And no page still names the tier Free replaced, or a setup fee.
     for (const page of rendered.filter((p) => !/^(nl\/)?(privacy|terms|voorwaarden|alpha)\.html$/.test(p.file))) {

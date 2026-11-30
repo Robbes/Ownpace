@@ -265,6 +265,9 @@ const EXPECTED: Record<string, readonly string[]> = {
   // 0057): only the purge.
   credit_notice: PURGED_ONLY(),
   grant_link_allowance: PURGED_ONLY(),
+  // The room past its plan the operator gave the organisation (workplan 0180
+  // T4, managed 0069): only the purge. The tick reads no room.
+  ceiling_override: PURGED_ONLY(),
   // A place in the Alpha given as a present, by the organisation that gave it
   // (workplan 0172, managed 0065): only the purge.
   gift: PURGED_ONLY(),

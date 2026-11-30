@@ -28,7 +28,8 @@ import apiClient from './api.ts';
  * one: it is the site's own published ending, "talk to us".
  */
 export const TierSchema = z.object({
-  id: z.enum(['free', 'small', 'medium', 'large', 'xl']),
+  // The four plans (the owner decided on 2026-11-24: Extra large goes).
+  id: z.enum(['free', 'small', 'medium', 'large']),
   name: z.string(),
   paths: z.number(),
   dataGb: z.number(),
@@ -73,7 +74,8 @@ export const UsageResponseSchema = z.object({
    */
   billed: z.object({
     tier: TierSchema,
-    beyond: z.array(z.enum(['bands', 'paths', 'data'])),
+    // `room`: past the plan, within the room the operator set (workplan 0180 T4).
+    beyond: z.array(z.enum(['bands', 'room', 'paths', 'data'])),
     /** True when a tier the person picked decides it, above what was used (0157 T6). */
     picked: z.boolean().optional(),
   }),
@@ -230,7 +232,7 @@ export const PathsAtStartSchema = z.object({
   held: z.number(),
   after: z.number(),
   past: z.boolean(),
-  /** Null when not past, and past Extra large ("talk to us"). */
+  /** Null when not past, and past Large, the last plan ("talk to us"). */
   needs: PathsTierSchema.nullable(),
   reason: z.string().nullable(),
   fits: z.array(z.string()),
@@ -317,7 +319,7 @@ export const YearSchema = z.object({
   billed: z.object({ id: z.string(), name: z.string() }),
   tiers: z.array(
     z.object({
-      id: z.enum(['small', 'medium', 'large', 'xl']),
+      id: z.enum(['small', 'medium', 'large']),
       name: z.string(),
       monthlyCents: z.number().int(),
       yearCents: z.number().int(),

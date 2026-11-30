@@ -85,9 +85,9 @@ live in [README.md](./README.md), the register.
   files and tasks are separate paths. Only a carried data type is a path
   (`scope_selection.included`).
 - **A tier has two axes, and you are on the higher of them**: paths at the same time, and data
-  moved — cumulative first copies, never the alpha's. Past Extra large: *talk to us*.
-  `site/site.unit.test.ts` and `packages/managed/src/tier-calculator.unit.test.ts` parse this
-  table: prices change here.
+  moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets
+  that room (`ceiling_override`). `site/site.unit.test.ts` and
+  `packages/managed/src/tier-calculator.unit.test.ts` parse it: prices change here.
 
   | tier | paths at the same time | data moved | monthly | a year |
   |---|---|---|---|---|
@@ -95,17 +95,16 @@ live in [README.md](./README.md), the register.
   | **Small** | 6 | 500 GB | €5 | €30 |
   | **Medium** | 12 | 1.5 TB | €12 | €72 |
   | **Large** | 24 | 6 TB | €40 | €240 |
-  | **Extra large** | 50 | 15 TB | €80 | €480 |
 
 - **Free is free, and free means no billing**: no payment method, no invoice, no top-up; one
   pass a day outside the alpha (0157). Guard: `site/site.unit.test.ts` (*free*, never *€0*).
-- **`holdsASlot` (`@openmig/ledger`) is the slot rule**: `active`, `paused` and `continuous`
+- **`holdsASlot` is the slot rule**: `active`, `paused` and `continuous`
   hold a slot; `ready`, `cutover` and `done` hold none; a stop releases one only in the lane,
   whose customer is first told the bill does not stop at cutover.
 - **The month bills its peak, or a higher tier picked** (`tier-pick.ts`; invoiced in advance,
   0111). Downgrade: automatic down to it, announced, never blocking. No setup fee.
 - **Every step up is consented and paid for.** A path waits for the yes at activation; at the
-  data ceiling, outside the alpha, new first copies wait for a move up or a one-off top-up
+  data ceiling, outside the alpha, new first copies wait for a move up or a top-up
   (another band for the tier's monthly, once). Without that yes, a month bills the tier it
   was on.
 - **A year is credit at six months' price**: each month takes its tier at half price, full

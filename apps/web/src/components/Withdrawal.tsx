@@ -34,6 +34,7 @@ import { billingApi, type WithdrawalState, type Withdrawn } from '../services/bi
 import { serverMessage } from '../services/api.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useLocale, useT } from '../i18n/index.tsx';
+import { tierName } from '../i18n/tier-name.ts';
 import { formatDateTime } from '../i18n/datetime.ts';
 
 const QUERY_KEY = ['billing-withdrawal'] as const;
@@ -100,7 +101,7 @@ const Withdrawal: React.FC = () => {
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-6">
       <h2 className="text-lg font-semibold text-gray-900 mb-2">{t('billing.withdrawal.title')}</h2>
-      <p className="text-gray-700">{t('billing.withdrawal.lead', { tier: state.tier.name, lastDay })}</p>
+      <p className="text-gray-700">{t('billing.withdrawal.lead', { tier: tierName(t, state.tier), lastDay })}</p>
       {asking ? (
         <Statement
           state={state}
@@ -176,7 +177,7 @@ const Statement: React.FC<{
       </label>
       <div>
         <span className="block text-sm font-medium text-gray-700">{t('billing.withdrawal.contract')}</span>
-        <p className="mt-1 text-gray-900">{t('billing.withdrawal.contractValue', { tier: state.tier?.name ?? '', since })}</p>
+        <p className="mt-1 text-gray-900">{t('billing.withdrawal.contractValue', { tier: state.tier ? tierName(t, state.tier) : '', since })}</p>
       </div>
       <label className="block">
         <span className="block text-sm font-medium text-gray-700">{t('billing.withdrawal.confirmTo')}</span>

@@ -4,6 +4,20 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30, records: the guide's Dutch since the owner's read (T0, T1).** The owner's read of
+2026-10-17 covered the Dutch guide as it then read, unchanged since 2026-10-11. Seven pull
+requests changed its Dutch since. #1843's sentence under *Geen back-ups* is in the owner's own
+words (2026-11-08, below). *Firefox* comes first among the browsers on the owner's instruction
+(#2142; 0140's Status, 2026-11-25). The owner read the part on a family member's link and its
+closing sentence (#2180, #2197; 0176's Status). Three changes have no read recorded of the guide's
+own words: *U kiest zelf wat er wordt verwijderd* under *Voordat u begint* (#2158); the sentence
+under *Google-adressen eerst* for a person who came in with a code (#2198); and, under *Als een
+familielid een link krijgt*, the choices when making the link, the printed sheet, and the name
+and number the page shows (#2196). They were put to the owner on 2026-11-30, with one fix advised
+in the third: *Stuur ze zelf … Wij sturen ze nooit*, where the guide says *hem*, and in English
+*We never send them*, where it says *it*. Until the owner answers, T1's read covers the guide but
+for those three passages.
+
 **2026-11-30: live's deploy refuses a support address testers cannot use (T6 (a)).** On the
 branch `claude/ownpace-public-readiness-y7orc6-a24-support-address`; not merged. T6 (a) showed a
 person to write to only once `VITE_SUPPORT_EMAIL` was in live's `.env`, and nothing refused a

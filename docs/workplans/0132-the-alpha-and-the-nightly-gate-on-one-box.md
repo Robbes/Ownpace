@@ -2,7 +2,69 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-29, evening: live runs `v0.2.0-alpha.23`, reversible from alpha.22, on a copy of
+alpha.22's databases (T6).** The owner deployed it the evening of its tag, in one run of
+alpha.22's `deploy-live.sh`, the checkout's, pasting the sheet's checked blocks one at a time.
+Times are UTC, on 2026-11-29 unless a day is named. No values.
+
+- **The deploy log (T6 step 9).** 2026-11-29, `v0.2.0-alpha.23`: took at 21:03:58; reversible.
+  - The tag is tag object `71b3e947…` on `61f71459` (#2242, `operator.sh testers`, which merged
+    after the fold and the waiver on the owner's word), made on 2026-11-29 at 20:17:38 by Release
+    run 46305319050. Its message names *Proved by: CI run #6773, Security Scan run #6947 on main,
+    windows-payload run #74* and the gate scan, run 46305509162.
+  - The owner waived its counted nights, for this version alone (`WAIVER_VERSIONS`, #2241).
+    Block 6d cited the tag message's waiver line in `deploys.log` at 21:06:08.
+  - Reversible, as the dry run said: no migration in either chain, no pin, no key, no unit, no
+    legal text or page. Of the scripts the deploy and its checks run, only `operator.sh` changed,
+    its usage and help gaining `testers`.
+- **The self-hosted runner, stopped for the deploy (R1).** It was stopped after a check that it
+  ran no job, so no E2E run could start on the Docker daemon live shares, and it started again at
+  R2, after block 6 and before the lift.
+- **Read-only checks first (0a to 0d)**, each as the sheet expects, with one note on 0a: the line
+  in which the daily duties keep the copy before alpha.22 was again missing from what 0a reads of
+  their log, while `all 8 duties passed` was there.
+- **The hold (T6 step 2)** went on at 20:53:50, with no pass in flight.
+- **The dry run (block 3)** exited 0 and said reversible.
+  - 3a deleted the copy taken before alpha.22 (5 entries, of alpha.20's databases), on the
+    owner's yes. The take would otherwise have kept that copy and taken none of alpha.22's.
+  - 3b as the sheet expects: the take would now take the copy.
+- **The take (block 4)** at 21:03:58: reversible. The app answered with alpha.23's commit, and the
+  site was built again from the tag and served.
+- **The copy before alpha.23 (block 5)** was taken at 21:01:41, 5 entries, of alpha.22's
+  databases, the identity provider's included. The daily duties keep it for at most 7 days: its
+  last day starts on 2026-12-04 at 20:01, it can go from 2026-12-05 at 20:01, and the daily
+  duties delete it at their run on 2026-12-06.
+- **After the take (blocks 6a to 6g):**
+  - the api and the worker at `61f71459`, on pg-boss; the database, the pooler and the identity
+    provider kept running, not made again, since alpha.23 changes no image of theirs;
+  - 17 job queues, none failed, and the tick holding while the hold was on; no schema refusal in
+    the worker's or the api's logs;
+  - pg-boss's schema at version 47; no ledger migration after 0075; managed migrations 0064 to
+    0068 applied, and no new one;
+  - the site served from the tag, as the sheet expects;
+  - the identity provider with its organisations as `setup-zitadel.sh` expects them, and the
+    owner's own sign-in to live working, its support page included.
+- **The hold went off (block 7)** at 21:09:15, after 15 minutes and 25 seconds. 7b's checks were as
+  the sheet expects: no hold open, no pass in flight, the box checks on time, and the copy as
+  block 5 showed it.
+- **The first daily duties after the deploy (7c and 7d)**, on 2026-11-30:
+  - They ran at 13:17 from alpha.23's checkout and kept the copy before alpha.23, on day 1 of 7;
+    the line that says so was in their log this time.
+  - One of the eight failed, `exposure`. It named `ownpace-dev-nextcloud`, published on every
+    interface: an E2E (self-hosted) run, dispatched by hand at 13:16 for a pull request, had
+    brought up the appliance gate's test Nextcloud. The timer's 13:17 keeps clear of the nightly
+    runs, not of one dispatched by hand, so a run by hand keeps clear of 12:55 to 13:30. The
+    test Nextcloud on loopback alone, so that no run can trip the duty, is a later step, on the
+    owner's word.
+  - Run again by hand at 14:53, as the incident runbook says for a failed duty
+    (`systemctl --user start ownpace-box-duties.service`): all 8 duties passed, `exposure`
+    among them, and the copy was kept.
+  - 7d: the 17 job queues on pg-boss, none failed, and `operator.sh jobs` exiting 0.
+- **Next.** Live goes from alpha.23 to alpha.24. The copy before alpha.23 has its last day from
+  2026-12-04 at 20:01: alpha.24's deploy comes before then, or once the copy can go, from
+  2026-12-05 at 20:01.
 
 **2026-11-29: live runs `v0.2.0-alpha.22`, one-way over alpha.20 by five managed migrations and
 the identity provider's pin, on a copy of alpha.20's databases (T6).** The owner deployed it on
@@ -102,7 +164,7 @@ said. No values.
     --yes`). A second run found nothing left.
 - **The deploy log (T6 step 9).** 2026-11-26, `v0.2.0-alpha.20`: took at 09:16:22 UTC; one-way.
   - The tag is tag object `1ceab167…` on `70582df2` (#2152, the fold), made on 2026-11-25 at
-    14:21:43 by Release run 45632310711. Its message names *Proved by: CI run #6467, Security
+    14:21:41 by Release run 45632310711. Its message names *Proved by: CI run #6467, Security
     Scan run #6627 on main, windows-payload run #67* and the gate scan, run 45632912539.
   - The owner waived its counted nights, for this version alone (`WAIVER_VERSIONS`, #2121).
     Block 6e cited the tag message's waiver line in `deploys.log` at 09:32:19.

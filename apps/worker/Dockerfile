@@ -7,9 +7,10 @@
 # where the two differ.
 #
 # THE SAME TWO FROM LINES AS apps/api/Dockerfile, tag and digest, in the same
-# order. The worker runs the same workspace packages as the API, on the same
-# Node, and the managed smoke holds the API's Node to the FROM node line's
-# version; one pair of pins for both keeps that check true of the worker too.
+# order, and the same node-runtime stage between them. The worker runs the
+# same workspace packages as the API, on the same Node, and the managed smoke
+# holds the API's Node to the FROM node line's version; one pair of pins for
+# both keeps that check true of the worker too.
 # Dependabot moves this directory in the API's group (.github/dependabot.yml),
 # and scripts/a-worker-image-on-the-apis-base.unit.test.ts fails while the two
 # files' FROM lines differ, or the runtime stage stops being what it is below.
@@ -35,13 +36,40 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     pnpm install --frozen-lockfile --prod --filter-prod @openmig/worker... \
  && chmod -R u=rwX,go=rX /app
 
-# THE RUNTIME IS THE API'S DISTROLESS, by the same digest: Node at
-# /nodejs/bin/node, off the PATH, no shell, no package manager, no RUN
-# possible. The worker writes nothing to disk but what a run's own child may
+# NODE FOR THE RUNTIME, staged as the API stages it: the FROM node line's
+# binary at /nodejs, the three libraries it links and their dpkg records. The
+# same RUN, word for word, as apps/api/Dockerfile's node-runtime stage, whose
+# header says why each line is there
+# (scripts/a-worker-image-on-the-apis-base.unit.test.ts holds the two equal).
+FROM base AS node-runtime
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+RUN set -eu; \
+    libs='libatomic1 libgcc-s1 libstdc++6'; \
+    needed=$(ldd /usr/local/bin/node | awk '$2 == "=>" { print $3 }' | xargs realpath \
+      | xargs dpkg-query -S | cut -d: -f1 | sort -u | grep -vx libc6 | tr '\n' ' '); \
+    if [ "$needed" != "$libs " ]; then \
+      echo "node links the packages '$needed'; this stage copies '$libs'" >&2; exit 1; \
+    fi; \
+    mkdir -p /rootfs/nodejs/bin /rootfs/var/lib/dpkg/status.d; \
+    cp /usr/local/bin/node /rootfs/nodejs/bin/node; \
+    cp /usr/local/LICENSE /rootfs/nodejs/LICENSE; \
+    for p in $libs; do \
+      dpkg-query -L "$p" | grep -E '^/usr/lib/[^/]+/lib[^/]+\.so[.0-9]*$' > /tmp/files; \
+      xargs cp -a --parents -t /rootfs < /tmp/files; \
+      dpkg-query -s "$p" | grep -v '^Status:' > "/rootfs/var/lib/dpkg/status.d/$p"; \
+      grep -E '  usr/lib/[^/]+/lib[^/]+\.so[.0-9]*$' "$(dpkg-query --control-path "$p" md5sums)" \
+        > "/rootfs/var/lib/dpkg/status.d/$p.md5sums"; \
+    done; \
+    chmod -R u=rwX,go=rX /rootfs
+
+# THE RUNTIME IS THE API'S DISTROLESS, by the same digest: `base-nossl`, with
+# no OpenSSL, and Node at /nodejs/bin/node from the stage above, off the PATH,
+# no shell, no package manager, no RUN possible. The worker writes nothing to disk but what a run's own child may
 # put in /tmp, which the compose service keeps in memory on a read-only root
 # (deploy/compose/managed.yml, `worker`), and it logs to stdout and stderr
 # only.
-FROM gcr.io/distroless/nodejs26-debian13:nonroot@sha256:a84242e747fbb5aaaa0180c273b6f7130ca34b3300082192ef58eea96089eb3c AS runtime
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5 AS runtime
+COPY --from=node-runtime /rootfs/ /
 ENV NODE_ENV=production
 # THE COMMIT IN THE IMAGE, as the API's (images.yml passes GIT_SHA, and the
 # bring-up builds the api with it; it builds this one the same way once it

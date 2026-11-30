@@ -88,7 +88,7 @@ import { monthOf } from './billing-from.ts';
 import { PgOccupancyPeakStore } from './occupancy-peak.ts';
 import { readBilledNow, type BilledNow } from './pace.ts';
 import { dataAllowance, invoice, tierPick } from './schema-managed.ts';
-import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
+import { MANAGED_TIERS, tierIdOfRecord, type ManagedTier } from './tier-calculator.ts';
 import { monthStartOf, nextMonthStartOf } from './tier-pick.ts';
 import { monthLine, type BilledBy } from './month-invoice-words.ts';
 import { atRate, creditForMonth, monthRate, readDraws, readYears, splitStep, type CreditForMonth } from './year-credit.ts';
@@ -97,6 +97,20 @@ type TierId = ManagedTier['id'];
 
 /** A tier's place in the published table; Free is 0. */
 const placeOf = (id: string): number => MANAGED_TIERS.findIndex((t) => t.id === id);
+
+/**
+ * The plan a step's stored id names, or undefined for an id that names none.
+ * A step of Extra large, made before the owner's decision of 2026-11-24, reads
+ * at Large's place (`tierIdOfRecord`): no month invoices past Large any more,
+ * so a month that already asked for Extra large is in step at Large.
+ */
+function recordedPlace(id: string): TierId | undefined {
+  try {
+    return tierIdOfRecord(id);
+  } catch {
+    return undefined;
+  }
+}
 
 /** One of the month's steps, invoiced or drawn from a year's credit, as the rule reads it. */
 export interface MonthStep {
@@ -229,17 +243,17 @@ async function readMonthSteps(db: PgDatabase, tenantId: TenantId, at: Date): Pro
   const steps: MonthStep[] = [];
   for (const row of rows) {
     if (!row.reference?.startsWith(prefix)) continue;
-    const tierId = row.reference.slice(prefix.length);
+    const tierId = recordedPlace(row.reference.slice(prefix.length));
     const evidence = row.evidence as { cents?: unknown; rate?: unknown; at?: unknown } | null;
     const cents = evidence?.cents;
     // Never guessed: money read off a row is either what the row says or a refusal.
-    if (placeOf(tierId) < 0 || typeof cents !== 'number' || !Number.isInteger(cents) || !STATUSES.has(row.status)) {
+    if (tierId === undefined || typeof cents !== 'number' || !Number.isInteger(cents) || !STATUSES.has(row.status)) {
       throw new Error(`invoice ${row.reference}: its tier, its amount or its status cannot be read as a step of the month`);
     }
     // A step made before T11 has no rate: every month was full then.
     const rate = evidence?.rate === 'half' ? 'half' : 'full';
     steps.push({
-      tierId: tierId as TierId,
+      tierId,
       cents,
       status: row.status,
       rate,
@@ -252,7 +266,7 @@ async function readMonthSteps(db: PgDatabase, tenantId: TenantId, at: Date): Pro
      WHERE tenant_id = ${tenantId} AND month = ${monthStartOf(at).toISOString().slice(0, 10)}::date`);
   for (const row of resultRows<{ tier_id: string; cents: number; rate: string; drawn_at: Date | string }>(drawn)) {
     steps.push({
-      tierId: row.tier_id as TierId,
+      tierId: tierIdOfRecord(row.tier_id),
       cents: Number(row.cents),
       status: 'drawn',
       rate: row.rate === 'half' ? 'half' : 'full',

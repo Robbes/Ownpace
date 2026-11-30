@@ -26,6 +26,9 @@ export const CANNOT_BE_MET: ReadonlyMap<string, string>;
 /** Rules the runner meets for every file (a lock timeout), marked as met and given no warning. */
 export const MET_BY_THE_RUNNER: ReadonlyMap<string, string>;
 
+/** Whether `word` names a squawk rule: two or more words joined by `-`. */
+export function isRuleName(word: string): boolean;
+
 export function parseGcc(output: string): Finding[];
 export function readRun(run: { status: number | null; stdout?: string; stderr?: string; error?: Error }): Run;
 export function report(input: {

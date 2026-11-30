@@ -75,6 +75,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { log } from '@openmig/shared';
 import { describeStanding, parseLinksCommand, runLinksCommand } from './operator-links.ts';
+import { describeCeilings, parseCeilingsCommand, runCeilingsCommand } from './operator-ceilings.ts';
 import { cancelEnvForTheClose, describeClosed, parseCloseCommand } from './operator-close.ts';
 import { runCloseCommand } from '../close-account.ts';
 import { cancelRun, closeJobRunner } from '../job-runner.ts';
@@ -108,6 +109,7 @@ const USAGE = `Usage:
   operator:secrets
   operator:testers [--list]
   operator:links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]
+  operator:ceilings <tenant-id> [<migrations> <data> [--until YYYY-MM-DD] [note] | --tier]
   operator:close <tenant-id> <window-days> --by <your-subject> --reference <the tester's request>
   operator:moneybird check
   operator:moneybird proof
@@ -748,6 +750,17 @@ async function main(): Promise<void> {
         if ('error' in command) throw new Error(command.error);
         const now = await runLinksCommand(pool, command);
         for (const line of describeStanding(now)) log.info(line);
+        break;
+      }
+
+      case 'ceilings': {
+        // The room past the plan the operator gives one organisation: how
+        // many migrations at the same time, and how much data (0180 T4):
+        // operator-ceilings.ts.
+        const command = parseCeilingsCommand(rest);
+        if ('error' in command) throw new Error(command.error);
+        const now = await runCeilingsCommand(pool, command);
+        for (const line of describeCeilings(now)) log.info(line);
         break;
       }
 

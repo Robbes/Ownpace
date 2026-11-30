@@ -45,11 +45,38 @@ describe('the tier a month bills', () => {
   });
 
   it('bills the agreed tier past the end of the table, and says why', () => {
-    const xl = tier('xl');
-    expect(billed([{ kind: 'tier', tierId: 'xl', bandGb: xl.dataGb }], xl.paths + 1, 10)).toEqual({
-      tier: xl,
+    const large = tier('large');
+    expect(billed([{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }], large.paths + 1, 10)).toEqual({
+      tier: large,
       beyond: ['paths'],
       picked: false,
     });
+  });
+});
+
+describe("the month, with the operator's room past the plan (workplan 0180 T4)", () => {
+  const large = tier('large');
+  const onLarge: AllowanceGrant = { kind: 'tier', tierId: 'large', bandGb: large.dataGb };
+  const room = { paths: 50, dataGb: 15000, until: null };
+  const withRoom = (grants: AllowanceGrant[], peakPaths: number, gb: number) =>
+    billedTierOf(deriveTier(peakPaths, gb).tier, allowanceOf(grants, room), peakPaths, gb);
+
+  it('bills the agreed plan, and says the room covers what ran past it', () => {
+    expect(withRoom([onLarge], 40, 10)).toEqual({ tier: large, beyond: ['room'], picked: false });
+  });
+
+  it('says the room covers data past the plan, once the bands bought do not', () => {
+    expect(withRoom([onLarge], 3, 9000)).toEqual({ tier: large, beyond: ['room'], picked: false });
+    expect(withRoom([onLarge, { kind: 'top_up', tierId: 'large', bandGb: 6000 }], 3, 9000)).toEqual({
+      tier: large,
+      beyond: ['bands'],
+      picked: false,
+    });
+  });
+
+  it('says it once when both axes are in the room, and past it says paths or data as before', () => {
+    expect(withRoom([onLarge], 40, 9000).beyond).toEqual(['room']);
+    expect(withRoom([onLarge], 51, 10).beyond).toEqual(['paths']);
+    expect(withRoom([onLarge], 3, 15001).beyond).toEqual(['data']);
   });
 });

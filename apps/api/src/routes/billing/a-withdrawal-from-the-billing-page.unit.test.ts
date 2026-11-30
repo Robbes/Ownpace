@@ -143,7 +143,9 @@ describe('the withdrawal function on the Billing page', () => {
         kind: 'contract_withdrawn',
         organisation: 'De Vries thuis',
         name: 'Sam de Vries',
-        tier: 'Small',
+        // The plan by its Dutch name in a Dutch mail (the owner decided on 2026-11-24);
+        // the API's answer above keeps the English name, which the page says by its id.
+        tier: 'Klein',
         confirmTo: 'sam@example.invalid',
         credits: 1,
         beganOnRequest: false,

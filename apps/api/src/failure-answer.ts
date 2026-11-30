@@ -92,8 +92,26 @@ const ANSWER_STARTS = /^[^\n]*?(?::\s|\s-\s)/;
  * begins like one (`error — <html>…`) is not one. Their words carry no markup
  * and no JSON (`NO_MARKUP`).
  */
-/** Sabre's refusal as `davRefusalBody` leaves it: the exception's class, alone or then ` — ` and its message. */
-const SABRE_WORDS = /^[A-Z][A-Za-z0-9_]*(?:\\[A-Za-z0-9_]+)+(?: — .+)?$/;
+/** The first and the later parts of a Sabre exception's class, `Sabre\\DAV\\Exception\\Forbidden`. */
+const SABRE_CLASS_FIRST = /^[A-Z][A-Za-z0-9_]*$/;
+const SABRE_CLASS_PART = /^[A-Za-z0-9_]+$/;
+/** One or more characters, none of them a line break. */
+const ONE_LINE = /^.+$/;
+
+/**
+ * Sabre's refusal as `davRefusalBody` leaves it: the exception's class, alone
+ * or then ` — ` and its message. The class has no space, so it ends at the
+ * first ` — `; it is split at its backslashes and each part is matched alone,
+ * so the time taken is in proportion to the text. It accepts exactly what
+ * `^[A-Z][A-Za-z0-9_]*(?:\\[A-Za-z0-9_]+)+(?: — .+)?$` did (JS-04).
+ */
+export function isSabreWords(text: string): boolean {
+  const dash = text.indexOf(' — ');
+  if (dash >= 0 && !ONE_LINE.test(text.slice(dash + ' — '.length))) return false;
+  const [first, ...later] = (dash < 0 ? text : text.slice(0, dash)).split('\\');
+  return later.length > 0 && SABRE_CLASS_FIRST.test(first!) && later.every((part) => SABRE_CLASS_PART.test(part));
+}
+
 /** Google's GData refusal as `davRefusalBody` leaves it: its code, ` — `, its reason. */
 const GDATA_WORDS = /^[a-z][A-Za-z]* — .+$/;
 /**
@@ -166,7 +184,7 @@ function documentWords(sent: string): string | undefined {
   if (document !== undefined) return document;
   const flat = sent.replace(/\s+/g, ' ').trim();
   if (!NO_MARKUP.test(flat)) return undefined;
-  if (SABRE_WORDS.test(flat) || GDATA_WORDS.test(flat) || GDATA_CODES.has(flat) || JMAP_WORDS.test(flat)) {
+  if (isSabreWords(flat) || GDATA_WORDS.test(flat) || GDATA_CODES.has(flat) || JMAP_WORDS.test(flat)) {
     return capped(flat);
   }
   return undefined;

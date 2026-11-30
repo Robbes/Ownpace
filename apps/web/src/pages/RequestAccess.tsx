@@ -56,7 +56,9 @@ import LanguageSwitch from '../components/LanguageSwitch.tsx';
 import { answersSentence } from '../services/request-answers.ts';
 
 /**
- * ADR-0014's five, by name only.
+ * ADR-0014's four, by name only: Free, Small, Medium and Large (the owner
+ * decided on 2026-11-24 that Extra large goes; past Large, a person talks to
+ * us, and nothing here offers it).
  *
  * Deliberately NOT imported from `@openmig/managed`'s pricing: this is a text
  * field a person fills in as a guess, the server stores it verbatim without
@@ -64,7 +66,7 @@ import { answersSentence } from '../services/request-answers.ts';
  * rename of a tier a code change on both sides for no gain. The tier that gets
  * BILLED is derived from what actually runs (ADR-0014) and never from this.
  */
-const TIERS = ['Free', 'Small', 'Medium', 'Large', 'Extra large'] as const;
+const TIERS = ['Free', 'Small', 'Medium', 'Large'] as const;
 
 /** Each tier's name on the page, in its language (the owner's decisions of 2026-11-26). */
 const TIER_NAME: Record<(typeof TIERS)[number], StringKey> = {
@@ -72,7 +74,6 @@ const TIER_NAME: Record<(typeof TIERS)[number], StringKey> = {
   Small: 'access.tier.small',
   Medium: 'access.tier.medium',
   Large: 'access.tier.large',
-  'Extra large': 'access.tier.extraLarge',
 };
 
 /**

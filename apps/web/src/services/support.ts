@@ -137,7 +137,7 @@ export interface SupportMigrationDomain {
  */
 export interface SupportTenantUsage {
   readonly tier: {
-    readonly id: 'free' | 'small' | 'medium' | 'large' | 'xl';
+    readonly id: 'free' | 'small' | 'medium' | 'large';
     readonly name: string;
     readonly paths: number;
     readonly data_gb: number;

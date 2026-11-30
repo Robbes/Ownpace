@@ -57,7 +57,19 @@ export const MET_BY_THE_RUNNER = new Map([
 ]);
 
 const GCC_LINE = /^(.+?):(\d+):(\d+):\s*(\w+):\s*(.*)$/;
-const RULE_NAME = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
+const RULE_FIRST_WORD = /^[a-z][a-z0-9]*$/;
+const RULE_WORD = /^[a-z0-9]+$/;
+
+/**
+ * Whether `word` names a rule: two or more words joined by `-`. It is split at
+ * the hyphens and each word is matched alone, so the time taken is in
+ * proportion to it; it accepts exactly what `^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$`
+ * did (JS-04).
+ */
+export function isRuleName(word) {
+  const [first, ...later] = word.split('-');
+  return later.length > 0 && RULE_FIRST_WORD.test(first) && later.every((part) => RULE_WORD.test(part));
+}
 
 /**
  * squawk's `--reporter gcc` output for one file, as `{ line, column, level, rule, message }`
@@ -71,7 +83,7 @@ export function parseGcc(output) {
     if (!m) continue;
     const [, , line, column, level, rest] = m;
     const first = rest.split(/\s+/, 1)[0] ?? '';
-    const rule = RULE_NAME.test(first) ? first : 'unknown';
+    const rule = isRuleName(first) ? first : 'unknown';
     const message = rule === 'unknown' ? rest : rest.slice(first.length).trim();
     findings.push({ line: Number(line), column: Number(column), level, rule, message });
   }

@@ -184,13 +184,34 @@ describe('RequestAccess', () => {
     // The site links "Start with Medium" here. Asking the same question again
     // is how a form loses somebody.
     const user = userEvent.setup();
-    renderPage('/request-access?locale=en&tier=Extra+large');
+    renderPage('/request-access?locale=en&tier=Large');
 
     await user.type(screen.getByLabelText(/email address/i), 'someone@example.test');
     await user.click(screen.getByRole('button', { name: /send request/i }));
 
     await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
-    expect(postMock.mock.calls[0]![1]).toMatchObject({ tier: 'Extra large' });
+    expect(postMock.mock.calls[0]![1]).toMatchObject({ tier: 'Large' });
+  });
+
+  it('offers four plans, and ignores a link that still names Extra large (the owner decided on 2026-11-24)', async () => {
+    // A page cached before the four plans may still link with Extra large; past
+    // Large a person talks to us, and the form offers nothing there.
+    const user = userEvent.setup();
+    renderPage('/request-access?locale=en&tier=Extra+large');
+    const select = await screen.findByRole('combobox');
+    expect(within(select).getAllByRole('option').map((o) => o.textContent)).toEqual([
+      'Not sure yet',
+      'Free',
+      'Small',
+      'Medium',
+      'Large',
+    ]);
+
+    await user.type(screen.getByLabelText(/email address/i), 'someone@example.test');
+    await user.click(screen.getByRole('button', { name: /send request/i }));
+
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+    expect(postMock.mock.calls[0]![1]).not.toHaveProperty('tier');
   });
 
   it('ignores a tier nobody offers, rather than putting a stranger text in a select', async () => {
@@ -306,7 +327,7 @@ describe('RequestAccess, as a page', () => {
     renderInLocale('/request-access?locale=nl&tier=Medium');
     const select = await screen.findByRole('combobox');
     const names = within(select).getAllByRole('option').map((o) => o.textContent);
-    expect(names).toEqual(['Nog niet zeker', 'Gratis', 'Klein', 'Middel', 'Groot', 'Extra groot']);
+    expect(names).toEqual(['Nog niet zeker', 'Gratis', 'Klein', 'Middel', 'Groot']);
     expect(within(select).getByRole('option', { name: 'Middel' })).toHaveProperty('selected', true);
     await user.type(screen.getByLabelText(/e-mailadres/i), 'someone@example.test');
     await user.click(screen.getByRole('button', { name: /aanvraag versturen/i }));

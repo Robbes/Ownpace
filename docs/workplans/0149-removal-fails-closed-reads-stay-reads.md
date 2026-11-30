@@ -2,7 +2,28 @@
 
 > **In one line:** Apply deletions fails closed: CalDAV, CardDAV or WebDAV 412 on create recorded as adopted, failed lookups throw, removal needs a recorded version and `If-Match`, cutover gate fails with no hash compared, IMAP source uses EXAMINE.
 
-## Status — 2026-11-01 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-30, records: the runs §4's minimum asks for, on alpha.2's commit.** Docs only, on the
+branch `claude/ownpace-public-readiness-y7orc6-a24-records`; read from GitHub on 2026-11-30, times
+UTC. §4 asks for two things before the first invitation. First, the first scheduled run of the
+appliance nightly after T3 and T4 is green, its apply legs and its verification leg included.
+Second, the managed smoke's apply half is green on the OTA stack on the same commit. The first
+was met on 2026-09-28 by run #238, on `3be0ef03` (0131 T5). No E2E (managed) run used that
+commit, so the second could not be read beside it. Both are green together on alpha.2's commit,
+`f62bcbe2`, which the Release read before it tagged (0141 T14). Nothing here recorded that until
+now:
+
+- **The appliance nightly**, E2E (self-hosted): runs #296 and #297 on 2026-10-26, and #300 and
+  #301 on 2026-10-27, all four scheduled and green. In #296 every gate step passed, among them the
+  verification gate and the apply-deletion gate against the real targets.
+- **The managed smoke**, E2E (managed): runs #283 on 2026-10-26 and #284 on 2026-10-27, both
+  scheduled and green, and the smoke's apply half ran in each. #283's verdict reads
+  `verify: done   apply: applied`, then `SMOKE PASS`. At that commit the smoke fails, rather than
+  skips, an apply half that found nothing to act on, so #284's green smoke says the same.
+
+So the pair §4 asks for stands on one commit, alpha.2's. Every tag since alpha.2 carries T1 to
+T5, and so does what live runs (0131 T5).
 
 **2026-11-01, records: T6's warning was merged.** Docs only, on the branch
 `claude/ownpace-public-readiness-y7orc6-e9-records`. The entry below says the warning was built and not merged. It

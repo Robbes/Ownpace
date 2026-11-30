@@ -9,7 +9,14 @@
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';
 import { AxiosError, type AxiosResponse } from 'axios';
-import { InvoiceSchema, UsageResponseSchema, PaymentMethodSchema, billingApi } from './billing-service.ts';
+import {
+  InvoiceSchema,
+  UsageResponseSchema,
+  PaymentMethodSchema,
+  TierSchema,
+  YearSchema,
+  billingApi,
+} from './billing-service.ts';
 import apiClient, { serverMessage } from './api.ts';
 
 vi.mock('./api.ts', async (importOriginal) => ({
@@ -58,6 +65,20 @@ describe('InvoiceSchema vs the invoices route', () => {
     for (const status of ['draft', 'sent', 'paid', 'overdue', 'void']) {
       expect(InvoiceSchema.parse({ ...invoiceRow, status }).status).toBe(status);
     }
+  });
+});
+
+describe('the four plans (the owner decided on 2026-11-24: Extra large goes)', () => {
+  it('reads each of the four plans, and refuses Extra large', () => {
+    for (const id of ['free', 'small', 'medium', 'large']) {
+      expect(TierSchema.shape.id.safeParse(id).success, id).toBe(true);
+    }
+    expect(TierSchema.shape.id.safeParse('xl').success).toBe(false);
+  });
+
+  it('offers a year of the three paid plans, and of no other', () => {
+    const offer = YearSchema.shape.tiers.element.shape.id;
+    expect(offer.options).toEqual(['small', 'medium', 'large']);
   });
 });
 
@@ -114,10 +135,10 @@ describe('UsageResponseSchema vs the usage route', () => {
       period: '2026-08',
       // Past the table, the month bills the agreed tier, and says why.
       billed: {
-        tier: { id: 'xl', name: 'Extra large', paths: 200, dataGb: 15000, monthlyCents: 8000, annualCents: 48000 },
+        tier: { id: 'large', name: 'Large', paths: 24, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 },
         beyond: ['paths', 'data'],
       },
-      ceilingGb: 15000,
+      ceilingGb: 6000,
       topUps: 0,
       gbMovedInTheAlpha: 0,
       holds: true,

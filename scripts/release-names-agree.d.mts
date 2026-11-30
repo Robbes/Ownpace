@@ -16,6 +16,11 @@ export interface SemVer {
   build: string[];
 }
 
+/** The lines of `text`, split at every character a multi-line pattern takes for a line's end. */
+export declare function linesOf(text: string): string[];
+/** What follows `start` on the first line of `text` that begins with it, or undefined. */
+export declare function restOfLineAfter(text: string, start: string): string | undefined;
+
 /** A SemVer version's parts, or null when the text is not one. */
 export declare function parseSemVer(text: string): SemVer | null;
 
