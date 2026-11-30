@@ -17,6 +17,16 @@
  * apart, so the smoke holds the API's Node to that line's version on every
  * managed run (5), and the tasks' Node to the same line.
  *
+ * Since 2026-11-30 (a prototype, for the owner to decide) the runtime is
+ * `gcr.io/distroless/base-nossl-debian13:nonroot` by digest, which carries no
+ * Node and no OpenSSL. Node never loaded the system OpenSSL (nodejs.org's
+ * binary links its own statically), and the two OpenSSL findings in the base
+ * image's system library went with it. The runtime's Node is the FROM node
+ * line's `/usr/local/bin/node`, staged at `/nodejs/bin/node` by the
+ * `node-runtime` stage with the three Debian libraries it links and their
+ * dpkg records, so scanners still list and scan them. The smoke's check (5)
+ * still runs, and holds by construction.
+ *
  * What the image no longer has is what everything around it used. Before
  * T13a, seven script sites read a variable out of the container with `docker
  * exec … printenv`, three probes ran a bare `node -e` there, and two docs told
@@ -34,8 +44,12 @@
  *
  * So this file holds:
  *
- * 1. The API Dockerfile's runtime stage is distroless by digest, on the Node
- *    major of its build stage, runs as a non-root uid that does NOT own what
+ * 1. The API Dockerfile's runtime stage is distroless base-nossl by digest, on
+ *    the Debian release of its build stage; its Node is the build stage's,
+ *    copied to / first from `node-runtime`, a stage on the FROM node line that
+ *    stages Node, the libraries it links (checked against `ldd` at build) and
+ *    their dpkg records, under pipefail, and ends with the same modes as /app;
+ *    it runs as a non-root uid that does NOT own what
  *    it copies (root does, and the stage it copies from makes every file
  *    readable by all and writable by root alone, last), has no RUN (nothing
  *    could run it), starts `/nodejs/bin/node` by its path as ENTRYPOINT, and
@@ -97,7 +111,17 @@ const API_DOCKERFILE = 'apps/api/Dockerfile';
 const NODE_PATH = '/nodejs/bin/node';
 /** Where Node is on the images before T13, which a rollback still runs. */
 const OLD_NODE_PATH = '/usr/local/bin/node';
-const DISTROLESS = /^gcr\.io\/distroless\/nodejs(\d+)-debian(\d+):nonroot@sha256:[0-9a-f]{64}$/;
+/**
+ * Distroless without OpenSSL, at its `nonroot` tag by digest. It carries no
+ * Node: the runtime's is the build stage's, staged by NODE_STAGE (2026-11-30;
+ * `gcr.io/distroless/nodejs<major>-debian<n>` until then, which also carried
+ * the system OpenSSL that nothing in the image loads).
+ */
+const DISTROLESS = /^gcr\.io\/distroless\/base-nossl-debian(\d+):nonroot@sha256:[0-9a-f]{64}$/;
+/** The stage that stages the build's Node, the libraries it links and their dpkg records. */
+const NODE_STAGE = 'node-runtime';
+/** The libraries' Debian packages, as NODE_STAGE names them (readelf -d on the binary, 2026-11-30). */
+const NODE_LIBS = ['libatomic1', 'libgcc-s1', 'libstdc++6'];
 
 type Instruction = { op: string; args: string };
 type Stage = { name: string; base: string; body: Instruction[] };
@@ -134,6 +158,54 @@ function execForm(args: string): string[] | null {
   return JSON.parse(t) as string[];
 }
 
+/** The runtime's one COPY that is not /app: NODE_STAGE's tree, to /. */
+function isNodeCopy(i: Instruction): boolean {
+  return i.op === 'COPY' && i.args.trim() === `--from=${NODE_STAGE} /rootfs/ /`;
+}
+
+/**
+ * What NODE_STAGE must be, and the runtime with it: the runtime copies it to /
+ * exactly once, first; the stage builds on a stage whose base is a FROM node
+ * line (or on that line itself); it runs under pipefail; its RUN copies
+ * /usr/local/bin/node to /rootfs/nodejs/bin/node, checks the packages Node
+ * links against NODE_LIBS, writes each one's dpkg record and md5sums under
+ * /rootfs/var/lib/dpkg/status.d/, and ends making /rootfs readable by all and
+ * writable by root alone. The worker's and the appliance's guards hold their
+ * own NODE_STAGE to the API's, word for word
+ * (a-worker-image-on-the-apis-base, an-appliance-with-nothing-to-exec).
+ */
+function nodeStageProblems(stages: Stage[]): string[] {
+  const problems: string[] = [];
+  const runtime = stages.at(-1)!;
+  const copies = runtime.body.filter((i) => i.op === 'COPY' || i.op === 'ADD');
+  const nodeCopies = copies.filter(isNodeCopy);
+  if (nodeCopies.length !== 1) problems.push(`the runtime copies ${NODE_STAGE}'s /rootfs/ to / ${nodeCopies.length} times, not once`);
+  else if (copies[0] !== nodeCopies[0]) problems.push(`the runtime's first COPY is not ${NODE_STAGE}'s: Node moves with the FROM node line, the app with every commit`);
+  const stage = stages.find((s) => s.name === NODE_STAGE);
+  if (!stage) return [...problems, `no stage named ${NODE_STAGE}`];
+  const parent = stages.find((s) => s.name === stage.base);
+  const root = parent ? parent.base : stage.base;
+  if (!/^node:\d+\.\d+\.\d+-[a-z]+-slim@sha256:[0-9a-f]{64}$/.test(root)) problems.push(`${NODE_STAGE} builds on ${root}, not the FROM node line`);
+  const shell = stage.body.find((i) => i.op === 'SHELL');
+  if (!shell || !/"-o",\s*"pipefail"/.test(shell.args)) problems.push(`${NODE_STAGE} pipes without pipefail`);
+  const runs = stage.body.filter((i) => i.op === 'RUN');
+  if (runs.length !== 1) return [...problems, `${NODE_STAGE} has ${runs.length} RUNs, not one`];
+  const run = runs[0]!.args;
+  const libs = /libs='([^']*)'/.exec(run)?.[1]?.split(' ');
+  if (JSON.stringify(libs) !== JSON.stringify(NODE_LIBS)) problems.push(`${NODE_STAGE} copies ${JSON.stringify(libs)}, not ${JSON.stringify(NODE_LIBS)}`);
+  for (const [what, needle] of [
+    ['asks ldd which packages Node links', 'ldd /usr/local/bin/node'],
+    ['stops when they are not the ones it copies', 'if [ "$needed" != "$libs " ]'],
+    ['copies the build stage\'s Node to /nodejs/bin/node', 'cp /usr/local/bin/node /rootfs/nodejs/bin/node'],
+    ['writes each package\'s dpkg record where distroless keeps its own', '> "/rootfs/var/lib/dpkg/status.d/$p"'],
+    ['and its md5sums', '> "/rootfs/var/lib/dpkg/status.d/$p.md5sums"'],
+  ] as const) {
+    if (!run.includes(needle)) problems.push(`${NODE_STAGE}'s RUN no longer ${what} (${needle})`);
+  }
+  if (!/(?:^|;\s*)chmod -R u=rwX,go=rX \/rootfs$/.test(run.trim())) problems.push(`${NODE_STAGE}'s RUN does not end making /rootfs readable by all and writable by root alone`);
+  return problems;
+}
+
 // ---------------------------------------------------------------------------
 // 1. The image
 // ---------------------------------------------------------------------------
@@ -143,21 +215,43 @@ describe('the API runtime is distroless, by digest', () => {
   const runtime = stages.at(-1)!;
   const one = (op: string) => runtime.body.filter((i) => i.op === op);
 
-  it('its last stage is the runtime, FROM distroless nodejs at the nonroot tag and a digest', () => {
+  it('its last stage is the runtime, FROM distroless base-nossl at the nonroot tag and a digest', () => {
     expect(runtime.name).toBe('runtime');
     expect(runtime.base, `${API_DOCKERFILE}: the runtime stage builds FROM ${runtime.base}`).toMatch(DISTROLESS);
   });
 
-  it("on the Node major and the Debian release of the build stage's Node image", () => {
-    const [, nodeMajor, debian] = DISTROLESS.exec(runtime.base)!;
+  it("on the Debian release of the build stage's Node image", () => {
+    const [, debian] = DISTROLESS.exec(runtime.base)!;
     const build = stages.filter((s) => s.base.startsWith('node:'));
     expect(build.length, 'no FROM node: stage to build on (vacuity)').toBeGreaterThan(0);
     for (const s of build) {
-      // node:24.22.1-trixie-slim@sha256:… — the major, and trixie is Debian 13.
+      // node:26.13.1-trixie-slim@sha256:… — trixie is Debian 13.
       const m = /^node:(\d+)\.\d+\.\d+-([a-z]+)-slim@sha256:[0-9a-f]{64}$/.exec(s.base);
       expect(m, `${s.base} is not node:<x.y.z>-<codename>-slim@sha256:<digest>`).not.toBeNull();
-      expect(m![1], `the build stage's Node ${m![1]} and the runtime's ${nodeMajor} differ`).toBe(nodeMajor);
       expect({ trixie: '13' }[m![2]!], `${s.base}: which Debian is ${m![2]}? Name it here with the runtime's`).toBe(debian);
+    }
+  });
+
+  it(`runs the build's Node: ${NODE_STAGE} stages it, its libraries and their dpkg records, from the FROM node line`, () => {
+    expect(nodeStageProblems(stages)).toEqual([]);
+  });
+
+  it(`refuses each way off ${NODE_STAGE}, on a copy`, () => {
+    const text = read(API_DOCKERFILE);
+    const node = `COPY --from=${NODE_STAGE} /rootfs/ /\n`;
+    const cases: Array<[string, string, RegExp]> = [
+      ['a fourth package', text.replace("libs='libatomic1 libgcc-s1 libstdc++6'", "libs='libatomic1 libgcc-s1 libssl3t64 libstdc++6'"), /copies \["libatomic1","libgcc-s1","libssl3t64","libstdc\+\+6"\]/],
+      ['no dpkg records', text.replace(/dpkg-query -s "\$p".*\n/, ''), /dpkg record/],
+      ['no md5sums', text.replace('> "/rootfs/var/lib/dpkg/status.d/$p.md5sums"', '> /dev/null'), /md5sums/],
+      ['no check against ldd', text.replace('if [ "$needed" != "$libs " ]', 'if false'), /stops when/],
+      ['no pipefail', text.replace(/SHELL \["\/bin\/bash", "-o", "pipefail", "-c"\]\n/, ''), /pipefail/],
+      ['no chmod last', text.replace('; \\\n    chmod -R u=rwX,go=rX /rootfs\n', '\n'), /readable by all/],
+      ['Node copied after the app', text.replace(node, '').replace('COPY --from=deps /app /app\n', `COPY --from=deps /app /app\n${node}`), /first COPY/],
+      ['Node from another image', text.replace(`FROM base AS ${NODE_STAGE}`, `FROM debian:13 AS ${NODE_STAGE}`), /not the FROM node line/],
+    ];
+    for (const [what, copy, expected] of cases) {
+      expect(copy, `${what}: the copy is the file, so this case would prove nothing`).not.toBe(text);
+      expect(nodeStageProblems(stagesOf(copy)).join('\n'), what).toMatch(expected);
     }
   });
 
@@ -165,8 +259,8 @@ describe('the API runtime is distroless, by digest', () => {
     expect(one('RUN').map((i) => i.args)).toEqual([]);
   });
 
-  it('copies only into /app, as root\'s, and runs as a uid that is not root and owns none of it', () => {
-    const copies = runtime.body.filter((i) => i.op === 'COPY' || i.op === 'ADD');
+  it('copies only into /app (and Node into /), as root\'s, and runs as a uid that is not root and owns none of it', () => {
+    const copies = runtime.body.filter((i) => (i.op === 'COPY' || i.op === 'ADD') && !isNodeCopy(i));
     expect(copies.length, 'nothing copied into the runtime (vacuity)').toBeGreaterThan(0);
     const user = one('USER');
     expect(user, 'the runtime names its USER, not inheriting it unsaid').toHaveLength(1);
@@ -187,7 +281,7 @@ describe('the API runtime is distroless, by digest', () => {
     // COPY keeps a file's mode, and a checkout made under a umask of 077 has
     // 0600 files, which a root-owned /app would keep from the API. So the
     // source stage sets the modes after everything that writes there.
-    const sources = runtime.body.filter((i) => i.op === 'COPY').map((c) => /--from=(\S+)/.exec(c.args)?.[1]);
+    const sources = runtime.body.filter((i) => i.op === 'COPY' && !isNodeCopy(i)).map((c) => /--from=(\S+)/.exec(c.args)?.[1]);
     expect(sources.length).toBeGreaterThan(0);
     for (const from of sources) {
       expect(from, 'the runtime copies /app out of a stage of this Dockerfile').toBeDefined();
