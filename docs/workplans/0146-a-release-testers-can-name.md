@@ -2,7 +2,55 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-30: the fold for `v0.2.0-alpha.24` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.24`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-11-30, under a summary; [Unreleased] stays, empty. alpha.24 carries what
+`main` merged after alpha.23's C, `61f71459`, the commit its tag names: 4 pull requests, merged from
+2026-11-29 at 20:40 UTC to 2026-11-30 at 06:49 UTC. One came from Dependabot. No entry's
+words change.
+
+- the privacy policy's §9 row for the support mailbox's copies of a granted request and of an
+  invitation, and the owner's approval of the texts, given again at version 1.0 (#2245);
+- live's deploy refuses a support address testers cannot use, from the deploy after alpha.24 is on
+  live (#2246);
+- the records of alpha.23's release, of the OTA instance's dumps deleted, and of its code scanned
+  (#2243);
+- from Dependabot, in CI only: CodeQL's action from v4.39.4 to v4.39.5, and cosign's installer from
+  v4.1.3 to v4.1.4, which still installs cosign v3.1.6 (#2248).
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only the nights' waiver merges
+  to `main`, and only with the owner's words: what is still open goes into alpha.25.
+- **The nights.** The owner chose on 2026-11-30 to fold that morning and tag the same day (*"A"*):
+  no night can run C before the tag. The owner waived the nights on 2026-11-29, in their own words:
+  *"I waive waiting and nights, so you can work efficiently."* The waiver goes in a pull request of
+  its own after C (#2244), and the Release waits for it. In the nights' place: E2E (managed) and
+  E2E (self-hosted) on Postgres and on PGlite, dispatched on `main` at C, one at a time, beside C's
+  push runs and its Windows smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, and the
+  three E2E lanes at C, one at a time; the waiver, merged; then the Release run, which the owner
+  starts from their own account, with `commit` set to C and `waive_nights` set to the reason in
+  their own words, and the approval in the `release` environment.
+- **Live's deploy** goes from alpha.23, which live runs since 2026-11-29 at 21:03:58 UTC (0132). It
+  is **reversible** by the deploy's own rule: between alpha.23's C and this one, neither migration
+  chain gains a file and the identity provider's pin does not move; pg-boss as it was. No pinned
+  image moves. The sheet reads the support address in live's `.env` before the deploy and sets it
+  only on the owner's yes. The copy before alpha.23 has its last day from 2026-12-04 at 20:01 UTC:
+  the deploy comes before then, or once that copy can go, from 2026-12-05 at 20:01.
+
+**2026-11-29, evening: alpha.24's counted nights waived, in the owner's words (T4).** On the branch
+`claude/ownpace-public-readiness-y7orc6-a24-waiver`; not merged. The owner wrote, on 2026-11-29, in
+the message that set the work on alpha.24: *"I waive waiting and nights, so you can work
+efficiently."* The maintainer read "waiting and nights" as the nights the preflight counts before
+a tag, as for alpha.23, and said so. `v0.2.0-alpha.24` joins `WAIVER_VERSIONS` in
+`scripts/release-nights.mjs` with those words; both list guards name it, and `v0.2.0-alpha.25` is
+now the version a waiver is refused for; `docs/release.md` lists it. It waives the nights and
+nothing else: the commit, the gates and the E2E runs in their place are read as for alpha.23. As
+alpha.23's did, it merges after the fold, whose squash is C (`4137217c`), and before the dispatch:
+the Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which
+must be on `main`'s first-parent line. The guards: 119 of 119, and both fail with the new line
+taken out.
 
 **2026-11-29, evening: `v0.2.0-alpha.23` is released, its nights waived (T2, T4).** Read from GitHub
 on 2026-11-29. Times are UTC.
