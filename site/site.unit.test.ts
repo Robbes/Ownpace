@@ -142,8 +142,19 @@ function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: num
  */
 describe('four plans, and past Large we talk (the owner, 2026-11-24)', () => {
   type Copy = Record<'en' | 'nl', { tierName: Record<string, string>; tierStart: (name: string) => string }>;
-  /** The visible words of a page: no markup, no script, no attribute. */
-  const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<[^>]+>/g, ' ');
+  /**
+   * The visible words of a page: no markup, no script, no attribute. A script's
+   * tags match in any case, and its end tag with whatever a browser takes after
+   * the name (`</SCRIPT >`, `</script foo>`): CodeQL's js/bad-tag-filter.
+   */
+  const words = (html: string) =>
+    html.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ');
+
+  it('reads a page without its scripts, whatever the case of their tags', () => {
+    const read = words('<p>a</p><SCRIPT>no</SCRIPT ><script type="module">no</script foo>b');
+    expect(read).not.toContain('no');
+    expect(read.split(/\s+/).filter(Boolean)).toEqual(['a', 'b']);
+  });
 
   it('publishes Free, Small, Medium and Large, and no page names Extra large or five tiers', async () => {
     const { TIERS } = await import('./prices.mjs');
