@@ -30,13 +30,13 @@
   "devDependencies": {
     "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@eslint/js": "10.0.1",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@types/pg": "catalog:",
     "@types/supertest": "^7.2.1",
-    "@typescript-eslint/eslint-plugin": "^8.73.0",
-    "@typescript-eslint/parser": "^8.73.0",
+    "@typescript-eslint/eslint-plugin": "^8.74.0",
+    "@typescript-eslint/parser": "^8.74.0",
     "@typescript/native": "npm:typescript@7.0.2",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "catalog:",
     "esbuild": "^0.28.2",
@@ -50,8 +50,8 @@
     "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
     "typescript": "npm:@typescript/typescript6@6.0.2",
-    "typescript-eslint": "^8.73.0",
-    "vitest": "5.1.1",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "5.1.2",
     "yaml": "^2.9.1"
   }
 }
