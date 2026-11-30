@@ -7,8 +7,8 @@
 **2026-11-30: the fold for `v0.2.0-alpha.25` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.25`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
 its section, dated 2026-11-30, under a summary; [Unreleased] stays, empty. alpha.25 carries what
-`main` merged after alpha.24's C, `4137217c`, the commit its tag names: 11 pull requests,
-merged from 2026-11-30 at 07:45 UTC to 2026-11-30 at 15:30 UTC. One came from Dependabot. No
+`main` merged after alpha.24's C, `4137217c`, the commit its tag names: 12 pull requests,
+merged from 2026-11-30 at 07:45 UTC to 2026-11-30 at 16:05 UTC. One came from Dependabot. No
 entry's words change.
 
 - four plans, Free, Small, Medium and Large, where there were five, and past Large the room the
@@ -18,6 +18,8 @@ entry's words change.
 - every body parser of the API states its limit, 100 kB, and answers a body over it with 413
   (#2257), and so does the appliance's own body reader (#2258);
 - the 23 places an outside check listed take time in proportion to their text (#2255);
+- the four-plans test drops a page's scripts in any case and with any end tag, as code
+  scanning's `js/bad-tag-filter` asks (#2264);
 - file and process calls in async code awaited, and loop-invariant work done once (#2256);
 - a Dockerfile with no HEALTHCHECK held to its compose probe (#2253);
 - pg-boss and PGlite come alone from Dependabot, not in the weekly group (#2252);

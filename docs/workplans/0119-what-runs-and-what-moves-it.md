@@ -6,7 +6,7 @@
 
 **2026-11-30: what alpha.25 moves: three images' runtime base, 14 npm packages, and the managed
 chain.** The fold for `v0.2.0-alpha.25` (0146's entry of the same day) carries what `main` merged
-after alpha.24's C, `4137217c`: 11 pull requests (0146's entry lists them).
+after alpha.24's C, `4137217c`: 12 pull requests (0146's entry lists them).
 
 - **The runtime base of the api, worker and appliance images** is
   `gcr.io/distroless/base-nossl-debian13:nonroot`, in place of
