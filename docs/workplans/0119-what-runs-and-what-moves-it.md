@@ -4,6 +4,18 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30: pg-boss and PGlite come alone, not in Dependabot's group.** Dependabot's weekly
+group of 2026-11-30 (#2249, fifteen updates) failed CI on one guard: pg-boss 12.40.0 migrates the
+jobs schema to version 48, and `PG_BOSS_SCHEMA_VERSION` stays at 47 until someone has read that
+migration and moves the pin and the constant together (ADR-0054). The same group carried PGlite
+0.6.0, which is PostgreSQL 19: an existing self-hosted data directory, made by the PostgreSQL major
+before it, then needs carrying over, and nothing here does that yet. `.github/dependabot.yml`'s npm
+entry now leaves both out of the group (`exclude-patterns`), with the reason beside them, so each
+comes as a pull request of its own, taken when its work is done: for pg-boss, the migration read,
+the pin and the constant moved together, and live's deploy then one-way; for PGlite, a way to carry
+a data directory over. The rest of the group comes again without them. The cooldown, the schedule
+and every other entry stay as they are.
+
 **2026-11-30: what alpha.24 moves: two Actions, in CI only.** The fold for `v0.2.0-alpha.24`
 (0146's entry of the same day) carries what `main` merged after alpha.23's C, `61f71459`: 4 pull
 requests (0146's entry lists them). One, from Dependabot, moves two Actions: CodeQL's action from
