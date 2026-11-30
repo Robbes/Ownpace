@@ -240,7 +240,10 @@ export const SAID = {
 
 /**
  * Every line with a variable part, by shape. The only variable parts any of
- * them admits are digits, a status code, yes or no, a UUID and a date.
+ * them admits are digits, a status code, yes or no, a UUID and a date. Each
+ * pattern is built where it is written, from this module's constants only,
+ * never from a value handed in (JS-04); every repeated group in them starts
+ * with a fixed separator, so each takes time in proportion to its line.
  */
 const COUNT = String.raw`\d+`;
 const CODE = String.raw`\d{3}`;
@@ -252,19 +255,19 @@ const PAGES = String.raw`(?:, pages \d+)?(?:, still truncated)?`;
 const STATUS = String.raw`status \d{3}(?: without sync-level \(400 with it\))?`;
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const SHAPES: readonly RegExp[] = [
-  `Migration ${UUID}, created \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} UTC, (?:the only one|the newest of ${COUNT}) whose calendars come from Google over CalDAV\\.`,
-  `Calendars in this account: ${COUNT}\\.`,
-  `Calendar ${COUNT}: ${STATUS}${PAGES}; members 200: ${COUNT}, 404: ${COUNT}, ${OTHER}; sync token: ${YES_NO}; calendar data: ${YES_NO}\\.`,
-  `Calendar ${COUNT}: status ${CODE}${PAGES}; changed \\(200\\): ${COUNT}, removed \\(404\\): ${COUNT}, ${OTHER}; new sync token: ${YES_NO}\\.`,
-  `Calendar ${COUNT}: no answer, the request failed before Google answered\\.`,
-  `Calendar ${COUNT}: not read again, the first reading (?:had no answer|answered ${CODE}|was not complete|gave no sync token)\\.`,
-  `Verdict: A is the reader\\. Google listed ${COUNT} removed events? as 404, and ${COUNT} changed (?:one|ones) as 200 \\(workplan 0164 §3\\.1\\)\\.`,
-  `The change was listed \\(${COUNT} changed\\), so the second reading did answer\\.`,
-  `Google also listed ${COUNT} members? with another status \\(${CODES}\\): read (?:it|them) before deciding\\.`,
-  `Stopped: Google's sign-in answered ${CODE}, so nothing more was read\\.`,
-  `Stopped: Google answered ${CODE} to the PROPFIND (?:for the calendar home|that lists the calendars); no calendar was read\\.`,
-  `Stopped: the database answered SQLSTATE [0-9A-Z]{5}, so nothing was measured\\.`,
-].map((shape) => new RegExp(`^${shape}$`));
+  new RegExp(`^Migration ${UUID}, created \\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2} UTC, (?:the only one|the newest of ${COUNT}) whose calendars come from Google over CalDAV\\.$`),
+  new RegExp(`^Calendars in this account: ${COUNT}\\.$`),
+  new RegExp(`^Calendar ${COUNT}: ${STATUS}${PAGES}; members 200: ${COUNT}, 404: ${COUNT}, ${OTHER}; sync token: ${YES_NO}; calendar data: ${YES_NO}\\.$`),
+  new RegExp(`^Calendar ${COUNT}: status ${CODE}${PAGES}; changed \\(200\\): ${COUNT}, removed \\(404\\): ${COUNT}, ${OTHER}; new sync token: ${YES_NO}\\.$`),
+  new RegExp(`^Calendar ${COUNT}: no answer, the request failed before Google answered\\.$`),
+  new RegExp(`^Calendar ${COUNT}: not read again, the first reading (?:had no answer|answered ${CODE}|was not complete|gave no sync token)\\.$`),
+  new RegExp(`^Verdict: A is the reader\\. Google listed ${COUNT} removed events? as 404, and ${COUNT} changed (?:one|ones) as 200 \\(workplan 0164 §3\\.1\\)\\.$`),
+  new RegExp(`^The change was listed \\(${COUNT} changed\\), so the second reading did answer\\.$`),
+  new RegExp(`^Google also listed ${COUNT} members? with another status \\(${CODES}\\): read (?:it|them) before deciding\\.$`),
+  new RegExp(`^Stopped: Google's sign-in answered ${CODE}, so nothing more was read\\.$`),
+  new RegExp(`^Stopped: Google answered ${CODE} to the PROPFIND (?:for the calendar home|that lists the calendars); no calendar was read\\.$`),
+  new RegExp(`^Stopped: the database answered SQLSTATE [0-9A-Z]{5}, so nothing was measured\\.$`),
+];
 
 const FIXED_LINES: ReadonlySet<string> = new Set<string>(Object.values(SAID));
 

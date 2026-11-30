@@ -147,7 +147,22 @@ function cells(line) {
   return parts.slice(1, parts[parts.length - 1] === '' ? -1 : undefined);
 }
 
-const isSeparator = (line) => /^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$/.test(line);
+const ONLY_SPACE = /^\s*$/;
+const SEPARATOR_CELL = /^\s*:?-{2,}:?\s*$/;
+
+/**
+ * Whether `line` is a table's separator row: `| --- | :-: |`, space allowed
+ * around it. It is split at its pipes and each cell is matched alone, so the
+ * time taken is in proportion to the line; it accepts exactly what
+ * `^\s*\|(\s*:?-{2,}:?\s*\|)+\s*$` did (JS-04).
+ */
+export function isSeparator(line) {
+  const parts = String(line).split('|');
+  const inside = parts.slice(1, -1);
+  return (
+    parts.length >= 3 && ONLY_SPACE.test(parts[0]) && ONLY_SPACE.test(parts.at(-1)) && inside.every((cell) => SEPARATOR_CELL.test(cell))
+  );
+}
 
 /**
  * Read one plan. Throws only for a first line that names another plan's number,

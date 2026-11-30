@@ -2281,6 +2281,7 @@ reading a file drops off its entry by itself.
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
+- [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts) — A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
 
 ### `docs/windows-appliance-runbook.md`
@@ -3561,6 +3562,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/release-verify.mjs`
 
+- [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts) — A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
 - [a-release-page-with-no-sbom](../scripts/a-release-page-with-no-sbom.unit.test.ts) — A RELEASE PAGE WITH NO SBOM: neither release this repository has published is complete, and nothing said so (workplan 0146, Status of 2026-10-23).
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
 
@@ -5384,6 +5386,15 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
 - `packages/ledger/migrations/0001_baseline.sql`
+
+### [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts)
+
+A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
+
+Reads:
+
+- `docs/testing.md`
+- `scripts/release-verify.mjs`
 
 ### [a-pause-a-dispatcher-called-a-finish](../scripts/a-pause-a-dispatcher-called-a-finish.unit.test.ts)
 
