@@ -332,3 +332,45 @@ describe('--check (the drift guard CI runs)', () => {
     expect(job).toContain('node scripts/workplan-index.mjs --check');
   });
 });
+
+describe('reads every plan once (an outside, read-only check, PERF-4)', () => {
+  /** How often `--check` and `--write` read each file, counted under the real generator. */
+  function reads(mode: '--check' | '--write', dir: string): Record<string, number> {
+    const out = execFileSync(
+      'node',
+      [
+        '--input-type=module',
+        '-e',
+        `import fs from 'node:fs';
+         import { syncBuiltinESMExports } from 'node:module';
+         const counts = {};
+         const read = fs.readFileSync;
+         fs.readFileSync = (path, ...rest) => {
+           if (String(path).startsWith(${JSON.stringify(dir)})) counts[String(path)] = (counts[String(path)] ?? 0) + 1;
+           return read(path, ...rest);
+         };
+         syncBuiltinESMExports();
+         const g = await import(${JSON.stringify(GENERATOR)});
+         if (${JSON.stringify(mode)} === '--check') g.check(${JSON.stringify(dir)});
+         else g.write(${JSON.stringify(dir)});
+         console.log(JSON.stringify(counts));`,
+      ],
+      { encoding: 'utf8' },
+    );
+    return JSON.parse(out.trim());
+  }
+
+  it('--check and --write read each plan and the README once, as the index they write did not change', () => {
+    const dir = fixture({ '0101-a.md': plan('0101'), '0102-b.md': plan('0102') });
+    const before = call('assemble', dir).ok;
+    for (const mode of ['--write', '--check'] as const) {
+      expect(reads(mode, dir)).toEqual({
+        [join(dir, 'README.md')]: 1,
+        [join(dir, '0101-a.md')]: 1,
+        [join(dir, '0102-b.md')]: 1,
+      });
+    }
+    expect(call('assemble', dir).ok).toBe(before);
+    expect(call('check', dir).ok).toEqual({ ok: true, messages: [] });
+  });
+});

@@ -72,6 +72,16 @@ const OUT = join(REPO_ROOT, 'docs', 'LESSONS.md');
 const EXTENSIONS = ['ts', 'tsx', 'mjs', 'sh', 'yml', 'yaml', 'md', 'sql', 'json', 'example', 'template', 'conf'];
 /** File names with no extension that a guard plausibly reads. */
 const NAMES = ['Dockerfile'];
+/**
+ * A path in a string literal, with one of EXTENSIONS or one of NAMES. Built
+ * once, not once per guard (an outside, read-only check, PERF-4): it depends
+ * on the two lists only. Shared safely because `matchAll` iterates a copy and
+ * leaves this one's `lastIndex` alone.
+ */
+const LITERAL_PATH = new RegExp(
+  `['"\`]((?:[\\w./@-]+\\.(?:${EXTENSIONS.join('|')})|(?:[\\w./@-]+/)?(?:${NAMES.join('|')})))['"\`]`,
+  'g',
+);
 
 /** The guard files, by location. */
 export function guardFiles(dir = GUARD_DIR) {
@@ -162,10 +172,7 @@ export function headline(text) {
  */
 export function guardedPaths(text, index, self) {
   const found = new Set();
-  const extensions = EXTENSIONS.join('|');
-  const names = NAMES.join('|');
-  const literal = new RegExp(`['"\`]((?:[\\w./@-]+\\.(?:${extensions})|(?:[\\w./@-]+/)?(?:${names})))['"\`]`, 'g');
-  for (const match of text.matchAll(literal)) {
+  for (const match of text.matchAll(LITERAL_PATH)) {
     const raw = match[1];
     if (raw === self || basename(raw) === self) continue;
     if (raw.includes('/')) {

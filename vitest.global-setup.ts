@@ -3,7 +3,7 @@ import {
   startTestEnvironment,
   stopTestEnvironment,
 } from './packages/testing/src/testcontainers-setup.ts';
-import { readFileSync } from 'node:fs';
+import { readdir, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -12,7 +12,6 @@ const __dirname = dirname(__filename);
 
 async function runMigration(postgresUrl: string): Promise<void> {
   const { Pool } = await import('pg');
-  const { readdirSync } = await import('node:fs');
 
   // Retry logic for connection stability
   const maxRetries = 5;
@@ -70,12 +69,12 @@ async function runMigration(postgresUrl: string): Promise<void> {
 
           console.log('[Migration] Running ledger schema migrations...');
           for (const migrationsDir of chains) {
-            const migrationFiles = readdirSync(migrationsDir)
+            const migrationFiles = (await readdir(migrationsDir))
               .filter(f => f.endsWith('.sql'))
               .sort();
             for (const migrationFile of migrationFiles) {
               const migrationPath = join(migrationsDir, migrationFile);
-              const migrationSql = readFileSync(migrationPath, 'utf-8');
+              const migrationSql = await readFile(migrationPath, 'utf-8');
               console.log(`[Migration] Running ${migrationFile}...`);
               await client.query(migrationSql);
             }
