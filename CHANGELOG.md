@@ -4,6 +4,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The test mail server runs Stalwart v1.2.2's Alpine build** (ADR-0022; the owner, 2026-11-30:
+  *"All 3 in the order you prefer. I waive waiting/days."* and *"Stalwart 1.2.2: a"*).
+  Development, the integration tests, both E2E workflows and the OTA demo start
+  `stalwartlabs/stalwart:v1.2.2-alpine`, every copy by that tag and the digest of its index
+  (`d3ce3f1b…`). It is two patch releases of v1.2 on the same Alpine 3.24.4 base and build steps,
+  with the same packages but `zstd-libs` 1.6.0-r1, the same user (uid and gid 2000), entrypoint,
+  command, volumes, ports and healthcheck, and v1.2.0's database schema (version 7), so the OTA
+  demo's volume opens as it was: no reset. Its IMAP now offers `COMPRESS=DEFLATE`, which the IMAP
+  client here takes, and its stricter IMAP and JMAP checks refuse nothing this product sends
+  (`docs/stalwart-integration-fix.md`, "Moving the pin"). Docker Hub published it on 2026-11-30 at
+  08:09 UTC; CONTRIBUTING.md's three days are waived for this test image alone, on the owner's
+  words above. stalwart-cli stays at v1.0.14. Live never runs it.
+
 ### Fixed
 
 - **E2E (self-hosted)'s test Nextcloud publishes its port on loopback alone** (workplan 0132).

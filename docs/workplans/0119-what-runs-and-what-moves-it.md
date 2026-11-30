@@ -4,6 +4,19 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30, evening: the test mail server's Stalwart moves to v1.2.2's Alpine build, for
+alpha.26, its three days waived.** The owner, 2026-11-30, on the three items put to them for
+alpha.26: *"All 3 in the order you prefer. I waive waiting/days."*, and, on reading upstream's
+changelog and source first: *"Stalwart 1.2.2: a"*. Docker Hub published `v1.2.2-alpine` on
+2026-11-30 at 08:09 UTC, so its three-day floor is set aside by those words; live never runs it.
+Every copy moves by the tag and the digest of its index (`d3ce3f1b…`). ADR-0022's update of the
+same day and the fix doc's "Moving the pin" hold what was read: the same Alpine 3.24.4 base and
+build steps with one package newer (`zstd-libs` 1.6.0-r1), the store's schema version 7 and
+v1.2.0's keys, stalwart-cli v1.0.14's objects unchanged, and IMAP's `COMPRESS=DEFLATE` now offered
+by default. The pin watch named v1.2.1 on 2026-11-30 (run #28); with the pin at v1.2.2-alpine its
+Stalwart row reads current. On branch `claude/ownpace-public-readiness-y7orc6-a26-stalwart-1-2-2`,
+from `main` at `d4c35f90`.
+
 **2026-11-30: what alpha.25 moves: three images' runtime base, 14 npm packages, and the managed
 chain.** The fold for `v0.2.0-alpha.25` (0146's entry of the same day) carries what `main` merged
 after alpha.24's C, `4137217c`: 12 pull requests (0146's entry lists them).
