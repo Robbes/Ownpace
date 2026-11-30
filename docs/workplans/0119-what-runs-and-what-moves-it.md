@@ -17,6 +17,81 @@ by default. The pin watch named v1.2.1 on 2026-11-30 (run #28); with the pin at 
 Stalwart row reads current. On branch `claude/ownpace-public-readiness-y7orc6-a26-stalwart-1-2-2`,
 from `main` at `d4c35f90`.
 
+**2026-11-30, evening: pg-boss 12.40.0, moved on purpose from 12.39.0, for alpha.26; the job
+schema moves from 47 to 48, one way.** The owner, 2026-11-30, on the three items put to them for
+alpha.26 (E2E (self-hosted)'s test Nextcloud on loopback, pg-boss 12.40 and Stalwart 1.2.2):
+*"All 3 in the order you prefer. I waive waiting/days."* npm lists 12.40.0 at 2026-11-25 21:33
+UTC, so the three-day floor had passed of itself on 2026-11-28 and `minimumReleaseAgeExclude`
+gains no entry. Dependabot offered it alone on 2026-11-30 (#2261, after #2252 took it out of the
+group), where `a-job-schema-the-runner-was-not-proved-on` fails as it should; that pull request
+closes for this one. On branch `claude/ownpace-public-readiness-y7orc6-a26-pg-boss-12-40`, from
+`main` at `d4c35f90`; merged as #2268 on 2026-11-30 at 22:14 UTC (`858295cc`), right after its
+E2E (managed) run (46523430496) passed, and #2261 closed.
+
+- **What the migration from 47 to 48 does**, read in both releases' packages from the npm registry,
+  not from GitHub (`dist/migrationStore.js`, `dist/plans.js`, `dist/schema.json`): one statement,
+  `ALTER TABLE pgboss.queue ADD COLUMN IF NOT EXISTS paused_on timestamp with time zone`,
+  nullable and with no default, so no row is rewritten. pg-boss runs it as it ran 47's: in one
+  transaction, under its advisory lock on the schema, after an assertion that the version row
+  reads 47, and with the version row set to 48. Its `uninstall` drops the column again, but
+  nothing here runs pg-boss's rollback, and a runner of 12.39.0 refuses version 48 at its start
+  (`PG_BOSS_SCHEMA_VERSION`), so for us it is one way.
+- **What `paused_on` is for.** 12.40.0's new `pauseQueue()` and `resumeQueue()`: a fetch from a
+  queue whose row has it set returns nothing, and the monitor warns (`queue_paused`) while such a
+  queue holds jobs. The runner calls neither, so the column stays NULL here; the fetch's gate is
+  one `NOT EXISTS` on the queue's own row.
+- **What else 12.40.0 changes in what the runner asks of it**, read in the same diff:
+  - A schedule at the minute is now sent by the cron pass itself, as one sent every second
+    already was: one job for each minute an occurrence falls in, and beside it a row on pg-boss's
+    own `__pgboss__send-it` queue, born `completed`, so that an instance of an older release
+    drops its own copy of that occurrence in a rolling upgrade. The send-it worker is gone; the
+    instance that holds the cron claim forwards what older instances left on that queue.
+    `cronWorkerIntervalSeconds` now does nothing and warns once per process
+    (`PGBOSS_DEP_CRON_WORKER_INTERVAL`), so the runner no longer sets it, and the option leaves
+    `PgBossJobRunnerOptions`, the worker's `tuning` and the three integration tests that set it.
+  - A schedule at the minute now keeps its place by `pgboss.schedule.sent_on`, as one sent every
+    second already did: an occurrence at or before it gets no job. `schedule()` sets `sent_on`
+    when it makes or changes a definition, so a new schedule's first job is for the first minute
+    that begins after it was made, where 12.39.0 also sent the minute it was made in. The worker
+    registers its nine schedules on every start with the same expression and zone, which keeps
+    their place; the default `missed` policy, `skip`, is unchanged.
+  - A `complete()` or `fail()` that lost its connection is tried twice more, fenced to the
+    fetched attempt, but only inside pg-boss's own `work()`, which the runner does not call.
+  - `getWarnings()` pages by key rather than by offset, and `drain()` runs a flow pass between
+    rounds; the runner calls neither.
+
+  The failure sentences `operator.sh jobs` reads, the seven days before a settled job is deleted,
+  and the absence of an archive table are 12.39.0's; the comments that name them say 12.40.0, and
+  those in `smoke-managed.sh` and `deploy-live.sh` that described the send-it job say what it
+  does now. Its dependencies resolve to the versions in the tree already: `cron-parser` 5.10.6
+  (now pinned exactly), `pg` 8.23.1, `rrule-temporal` 2.3.0 and `serialize-error` 13.1.0; its
+  engines (Node 22.12 or later) and its one peer dependency are unchanged.
+- **What moved.** `packages/scheduler/package.json` pins `12.40.0`, `pnpm-lock.yaml` with it (five
+  lines: the specifier, the resolution and the integrity, `sha512-iGnTn4NF…`, the registry's
+  own), and `PG_BOSS_SCHEMA_VERSION` in `packages/scheduler/src/pg-boss/job-runner.ts` is 48;
+  `a-job-schema-the-runner-was-not-proved-on` fails until the two agree. The pin watch has no
+  pg-boss row, so none moves.
+- **The migration, run.** On a throwaway cluster from `scripts/local-pg.sh`: a schema installed by
+  12.39.0 read version 47, with one queue, one schedule (`*/5 * * * *`, UTC) and one job; started
+  under 12.40.0 it read 48, and of the schema's columns, indexes, functions, constraints,
+  triggers, enums and relations, read before and after, the one change was
+  `pgboss.queue.paused_on` (`timestamp with time zone`, nullable, no default). The queue, the
+  schedule and the job were still there, `paused_on` NULL. A schedule at the minute under 12.40.0
+  then made its job from the cron pass, with one `__pgboss__send-it` row, `completed`, beside it,
+  and an instance given `cronWorkerIntervalSeconds` raised the deprecation warning once.
+  The runner's, the worker's and `operator.sh jobs`' integration tests, run against the same
+  cluster, passed but for one: E2's control, which gave a schedule made that moment 20 s to send
+  its first job, the minute it was made in. It now waits up to 75 s, the first minute that begins
+  after, and the runner's file then passed whole (31 tests); the worker's and `operator.sh
+  jobs`' passed (29, and one skipped that needs the Testcontainers Nextcloud).
+- **For live:** one-way. `deploy-live.sh` reads a move of pg-boss's version in the lockfile or of
+  `PG_BOSS_SCHEMA_VERSION` as one-way, as it did for 12.39.0 (*moves pg-boss in pnpm-lock.yaml:
+  12.39.0 -> 12.40.0*, *moves pg-boss's schema version (PG_BOSS_SCHEMA_VERSION): 47 -> 48*), so
+  live's deploy to alpha.26 is one-way, and its way back is the copy taken before the checkout.
+  **For OTA:** an E2E (managed) run on the branch migrates OTA's shared database to 48, and
+  `main`'s next nightly then refuses until the branch merges, as on 2026-11-23. So that run is
+  the branch's last, dispatched just before the merge.
+
 **2026-11-30: what alpha.25 moves: three images' runtime base, 14 npm packages, and the managed
 chain.** The fold for `v0.2.0-alpha.25` (0146's entry of the same day) carries what `main` merged
 after alpha.24's C, `4137217c`: 12 pull requests (0146's entry lists them).

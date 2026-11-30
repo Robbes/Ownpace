@@ -3360,7 +3360,7 @@ catalog_queues() { # catalog_queues [catalog.ts] — the names; 1 and nothing wh
 
 # EVERY JOB THIS RUN SAW, COMPLETED, AND AT LEAST ONE: pg-boss's "no runner at
 # all" is "no job ran" (workplan 0167 T7). Read from `pgboss.job` through the
-# connection that reads the ledger (`q`): pg-boss 12.39.0 has no archive table,
+# connection that reads the ledger (`q`): pg-boss 12.40.0 has no archive table,
 # and keeps a finished job in `pgboss.job` until its deletion time, a week by
 # default, so every job created since this smoke's start is there. By queue
 # and state:
@@ -3375,9 +3375,10 @@ catalog_queues() { # catalog_queues [catalog.ts] — the names; 1 and nothing wh
 #    the wait is said beside its queue ("after a retry"), every time alike;
 #  - a schedule's job still created or active is the next tick, and said;
 #  - pg-boss's own queues, `__pgboss__*`, are judged as schedules are: its
-#    timekeeper (schedules on, as the worker runs it) puts one job on
-#    `__pgboss__send-it` for each schedule occurrence. The catalog names none
-#    of them, and a failed or retrying one fails like any other;
+#    timekeeper (schedules on, as the worker runs it) files one job on
+#    `__pgboss__send-it` beside each schedule occurrence it sends, born
+#    completed since pg-boss 12.40. The catalog names none of them, and a
+#    failed or retrying one fails like any other;
 #  - any other queue the catalog does not name is a failure: something
 #    enqueued onto a queue no worker works;
 #  - no job asked for that completed is a failure, the pg-boss form of "no

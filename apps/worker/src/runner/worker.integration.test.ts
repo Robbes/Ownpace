@@ -168,7 +168,6 @@ async function startWorker(
       pollingIntervalSeconds: 0.5,
       monitorIntervalSeconds: 1,
       superviseIntervalSeconds: 1,
-      cronWorkerIntervalSeconds: 1,
       cronMonitorIntervalSeconds: 1,
     },
     health: { host: '127.0.0.1', port: 0 },

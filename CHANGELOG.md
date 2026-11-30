@@ -19,6 +19,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   08:09 UTC; CONTRIBUTING.md's three days are waived for this test image alone, on the owner's
   words above. stalwart-cli stays at v1.0.14. Live never runs it.
 
+- **The managed edition's job runner is on pg-boss 12.40.0, from 12.39.0, and its job schema moves
+  from version 47 to 48, one way** (workplan 0119; the owner, 2026-11-30: *"All 3 in the order you
+  prefer."*). pg-boss's migration adds one nullable column, `pgboss.queue.paused_on`, in one
+  transaction under its own lock; the worker runs it when it first starts on 12.40.0, and the
+  runner's `PG_BOSS_SCHEMA_VERSION` is 48, so a worker or API of an earlier release refuses the
+  migrated schema rather than run on it. The deploy to this release is therefore one-way, which
+  `deploy-live.sh` says; the way back is the copy taken before it. pg-boss's cron pass now sends a
+  schedule's job itself, with a completed row on pg-boss's own `__pgboss__send-it` queue beside
+  it, and has no send-it worker any more, so the runner stops setting `cronWorkerIntervalSeconds`,
+  which 12.40.0 ignores with a deprecation warning. No job, queue or schedule of ours changes.
+
 ### Fixed
 
 - **E2E (self-hosted)'s test Nextcloud publishes its port on loopback alone** (workplan 0132).
