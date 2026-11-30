@@ -1263,6 +1263,14 @@ describe("refused before anything changes: live's .env, key by key, never a valu
     ['TRUST_PROXY 4: one more than can stand in front, so the leftmost entry, the caller\'s own', { TRUST_PROXY: '4' }, 'TRUST_PROXY'],
     ['TRUST_PROXY 22', { TRUST_PROXY: '22' }, 'TRUST_PROXY'],
     ['OWNPACE_REACHABLE_HOSTS set', { OWNPACE_REACHABLE_HOSTS: 'nextcloud' }, 'OWNPACE_REACHABLE_HOSTS', 'nextcloud'],
+    // A person to write to (0144 T6 (a); the owner, 2026-11-29: "support yes"):
+    // empty as the web reads it, live's pages show nobody; not one address as
+    // setup-zitadel.sh reads it, double quotes and all, the bring-up stops on it.
+    ['VITE_SUPPORT_EMAIL absent: the pages would show nobody to write to', { VITE_SUPPORT_EMAIL: undefined }, 'VITE_SUPPORT_EMAIL'],
+    ['VITE_SUPPORT_EMAIL empty, as managed.env.example writes it', { VITE_SUPPORT_EMAIL: '' }, 'VITE_SUPPORT_EMAIL'],
+    ['VITE_SUPPORT_EMAIL in empty double quotes', { VITE_SUPPORT_EMAIL: '""' }, 'VITE_SUPPORT_EMAIL'],
+    ['VITE_SUPPORT_EMAIL in double quotes, which setup-zitadel.sh reads with them', { VITE_SUPPORT_EMAIL: '"helpdesk-q3@example.test"' }, 'VITE_SUPPORT_EMAIL', 'helpdesk-q3'],
+    ['VITE_SUPPORT_EMAIL not one address', { VITE_SUPPORT_EMAIL: 'helpdesk-q3' }, 'VITE_SUPPORT_EMAIL', 'helpdesk-q3'],
     ["the gate's placeholder Google client", { GOOGLE_OAUTH_CLIENT_ID: 'gate-google-q1' }, 'GOOGLE_OAUTH_CLIENT_ID', 'gate-google-q1'],
     ["the gate's placeholder Dropbox key", { DROPBOX_OAUTH_CLIENT_ID: 'gatedropboxappkey' }, 'DROPBOX_OAUTH_CLIENT_ID', 'gatedropboxappkey'],
     ['APP_DB_USER not app_user', { APP_DB_USER: 'someone-q4' }, 'APP_DB_USER', 'someone-q4'],

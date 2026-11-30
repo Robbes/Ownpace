@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Live's deploy refuses a support address testers cannot use** (the owner, 2026-11-29:
+  *"support yes"*). `deploy-live.sh` and `stand-up-live.sh` refuse live's `.env` while
+  `VITE_SUPPORT_EMAIL` is empty, so its pages would show a tester nobody to write to before and
+  after sign-in, or is not one address, on which the bring-up's `setup-zitadel.sh` stopped after
+  the hold and the copy (workplan 0144 T6 (a)). Each names the key, never its value, with the
+  line that sets it, before anything is fetched or written. The shape of one address is spelled
+  once, `SUPPORT_ADDRESS_SHAPE` in `stack-kind.sh`, which `setup-zitadel.sh` now reads too. A
+  deploy runs the checks of the script already in live's checkout, so this one stands from the
+  deploy after this release is on live.
+
 ## [0.2.0-alpha.23] - 2026-11-29
 
 What the running API's scan found is fixed (workplan 0178). The Mollie webhook asks Mollie only

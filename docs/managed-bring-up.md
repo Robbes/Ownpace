@@ -2380,6 +2380,13 @@ Never send a password."*, in English and Dutch, with the address as a mail
 link. Signed in, the sidebar shows *Help: …* where *Report a problem* would be,
 for as long as the form is off. Empty shows nothing new.
 
+On `ownpace-live` it is not left empty: `stand-up-live.sh` and `deploy-live.sh`
+refuse live's `.env` while it is empty, so the pages would show a tester nobody
+to write to, or while it is not one address, on which the bring-up's
+`setup-zitadel.sh` would stop (workplan 0144 T6 (a); the owner, 2026-11-29:
+*"support yes"*). Each refusal names the key, never its value, with the line
+that sets it.
+
 ```
 VITE_SUPPORT_EMAIL=support@example.eu
 ```
