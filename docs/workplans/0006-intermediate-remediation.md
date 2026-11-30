@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-11-26: A to V done; P, Q and R merged for alpha.20, U and V for alpha.21 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-11-30: A to W done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -27,6 +27,7 @@
 | T — An error dropped where free space is read (ERR-1), two lists of packages (SBOM-1, twice), two doors open on purpose (GEN-33, twice) and a page built from constants (JS-02): six findings of an outside, read-only check on `49672bab`, 2026-11-25 | ✅ Done 2026-11-25 (§T): ERR-1 true and fixed in `destination-space.ts`, every dropped failure now a log line, with tests; SBOM-1 already fixed by §Q and #2137, and read again against alpha.20's published lists on 2026-11-25: the same as the lockfile's at C; GEN-33 both and JS-02 false positives, nothing changed | asked for, 2026-11-25 |
 | U — The api, worker and appliance images' runtime: `libzstd1` 1.5.7+dfsg-1, CVE-2026-124851 (IMG-5), code scanning alert #2098 on `ownpace-worker` at alpha.20 and `:edge`, 2026-11-25 | ✅ Fixed 2026-11-25 on branch `claude/ownpace-public-readiness-y7orc6-zstd-cve`, merged as #2172 the same day (`76244379`), in alpha.21 (§U): the distroless `nodejs26-debian13:nonroot` digest `ffa8a754…` → `a84242e7…` in the api, worker and appliance Dockerfiles, which carries `libzstd1` 1.5.7+dfsg-1+deb13u1 and moves nothing else; not reachable in the images it was found in. The first image scan after the merge (run 45720739726, on `7b3b43a0`) reads the three `:edge` images without it; the alert's legs on alpha.20's images close with alpha.21's tag | asked for, 2026-11-25 |
 | V — Errors dropped in three tests' resets between cases (ERR-1, four spots) and two jobs written twice (CODE-3): an outside, read-only check on `7b3b43a0`, 2026-11-26 | ✅ Done 2026-11-26 (§V): one ERR-1 spot already fixed by #2174 (`e0c271ab`); the three in tests by #2177 (`98f3b720`), whose resets now fail the case instead of passing silently; CODE-3 by #2178 (`515417ef`), where the deletion and relocation jobs share one run, each handing in its core call and its words, with E2E (managed) green; the other copies the check listed read and left | asked for, 2026-11-26 |
+| W — The appliance's own body reader held whatever a request sent: the class of EX-06 (an outside, read-only check on `c839c7a7`, 2026-11-30), which named the API's parsers | ✅ Done 2026-11-30 on branch `claude/ownpace-public-readiness-y7orc6-a25-selfhost-body` (§W): `readJson` reads at most 100 kB, as the API's `API_BODY_LIMIT`, stops collecting past it, and the appliance answers 413 and closes the connection; every door that read an unusable body as empty or as none still refuses one over the limit | asked for, 2026-11-30 |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -838,6 +839,35 @@ out), the largest copies with every place they occur; the owner asked for
   and `escapeXml`, written in six files. Not worth it: the CalDAV and CardDAV protocol helpers,
   `jmap-contact-target.ts`'s constructor, the item-shape literals in `caldav-target-writer.ts`,
   `box-file-source.ts:163`, and `scripts/drive-export-stability.ts:214`, a measurement script.
+
+
+## W — The appliance's own body reader gets the API's limit (the class of EX-06, 2026-11-30)
+
+An outside, read-only check found the API's request size limited only in part (EX-06,
+`apps/api/src/index.ts`; #2257 states every parser's limit there). The appliance is not Express:
+its routes read JSON through `readJson`, which collected whatever a request sent.
+
+- **What changed.** `apps/selfhost/src/request-body.ts` holds `readJson` and `readJsonOrNone`,
+  moved from `index.ts`. They read at most `APPLIANCE_BODY_LIMIT_BYTES`, 100 kB, as the API's
+  parsers. Past it the reader drops what it held, stops listening, lets the rest drain unread and
+  rejects with `BodyTooLarge`; a declared length over it is refused before a byte is read. The
+  server's catch answers it 413 `body_too_large`, with `Connection: close`, and logs one warning
+  line, not a fault. An empty body is still `undefined` and a body that is not JSON still the
+  parse's `SyntaxError`.
+- **Every caller read.** Each takes a small object (a state, a note of at most 1,000 characters,
+  a decision, an address pair, a digest, a report of an unreadable answer), and the same routes on
+  the managed edition sit behind the API's 100 kB parser, so none gets a larger limit. Seven doors
+  read a body they could not use as empty (`.catch(() => ({}))`, five), as none
+  (`/unreadable-answers`), or as their own 400 (a decision's resolve). Each now passes
+  `BodyTooLarge` on (`unlessTooLarge`), so a body over the limit is refused and never acted on as
+  an empty one. `address-changes.ts` and `readJsonOrNone` already passed on all but a parse error.
+- **Tests.** `a-body-over-the-appliance-limit.unit.test.ts` (the reader: exactly the limit read,
+  one byte over refused, refused before the body ends with no listener left, a declared length
+  refused unread, the empty and non-JSON answers as before);
+  `a-body-over-the-limit-on-the-appliance.unit.test.ts` (the real appliance over PGlite: 100 kB
+  reaches the door, one byte more is 413 with the connection closed, declared or in chunks, and
+  each swallowing door refuses it too; with the old `.catch(() => ({}))` put back on apply-all,
+  its case fails). `drain` discards and keeps no limit.
 
 ---
 
