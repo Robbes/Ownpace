@@ -330,16 +330,37 @@ function labelAddresses(groups) {
   return out;
 }
 
+/** One label of a name these print: letters, digits and hyphens. */
+const NAME_LABEL = /^[a-z0-9-]+$/;
+const NAME_LABEL_ANY_CASE = /^[a-z0-9-]+$/i;
+/** The last label of a host these print: two or more letters. */
+const TOP_LABEL = /^[a-z]{2,}$/i;
+
+/*
+ * The names below are split at their dots and each label is matched alone, so
+ * the time taken is in proportion to the name (JS-04). Each accepts exactly
+ * what its pattern did: `^https:\/\/(?:[a-z0-9-]+\.)+ownpace\.eu$` and
+ * `^(?:[a-z0-9-]+\.)+[a-z]{2,}$` (case-insensitive), each matched against the
+ * value as text.
+ */
+
 /** An issuer to print: only a name under ownpace.eu, which cannot be an address. */
-function shownIssuer(issuer) {
-  return /^https:\/\/(?:[a-z0-9-]+\.)+ownpace\.eu$/.test(issuer) ? issuer : 'an issuer that is not an ownpace.eu name (not printed)';
+export function shownIssuer(issuer) {
+  const text = String(issuer);
+  const labels = text.startsWith('https://') ? text.slice('https://'.length).split('.') : [];
+  const underOurs =
+    labels.length >= 3 && labels.at(-2) === 'ownpace' && labels.at(-1) === 'eu' && labels.every((label) => NAME_LABEL.test(label));
+  return underOurs ? issuer : 'an issuer that is not an ownpace.eu name (not printed)';
 }
 
 /** A redirect's host to print: a name, never an address, and never the rest of the URL. */
-function shownHost(host) {
+export function shownHost(host) {
   const bare = host.replace(/^\[|\]$/g, '');
   if (isIP(bare)) return 'an address (not printed)';
-  return /^(?:[a-z0-9-]+\.)+[a-z]{2,}$/i.test(host) ? host : 'a host (not printed)';
+  const labels = host.split('.');
+  const top = labels.pop();
+  const aName = labels.length >= 1 && TOP_LABEL.test(top) && labels.every((label) => NAME_LABEL_ANY_CASE.test(label));
+  return aName ? host : 'a host (not printed)';
 }
 
 /**

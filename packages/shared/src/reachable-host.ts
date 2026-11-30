@@ -314,8 +314,21 @@ export function refusesInternalAddresses(): boolean {
   return active !== undefined;
 }
 
-/** A host name as the allow list takes it: labels of letters, digits and hyphens, and nothing else. */
-const LISTED_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.?$/i;
+/** One label of a listed host name: letters, digits and hyphens, at most 63, a hyphen at neither end. */
+const LISTED_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+/**
+ * A host name as the allow list takes it: labels of letters, digits and
+ * hyphens, and nothing else, with one closing dot allowed. The name is split
+ * at its dots and each label is matched alone, so the time taken is in
+ * proportion to the name. It accepts exactly what
+ * `^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.?$`
+ * (case-insensitive) did (JS-04).
+ */
+export function isListedName(entry: string): boolean {
+  const name = entry.endsWith('.') ? entry.slice(0, -1) : entry;
+  return name.split('.').every((label) => LISTED_LABEL.test(label));
+}
 
 /**
  * THE OPERATOR'S ALLOW LIST (0136 T2), as `OWNPACE_REACHABLE_HOSTS` holds it:
@@ -331,7 +344,7 @@ const LISTED_NAME = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-
 export function reachableHostsFrom(value: string | undefined): string[] {
   const entries = (value ?? '').split(/[\s,]+/).filter((entry) => entry !== '');
   for (const entry of entries) {
-    if (isIP(unbracket(entry)) !== 0 || !LISTED_NAME.test(entry)) {
+    if (isIP(unbracket(entry)) !== 0 || !isListedName(entry)) {
       throw new Error(
         `OWNPACE_REACHABLE_HOSTS: "${entry}" is not a host name. The list takes exact names only, ` +
           'with no wildcards, ranges, addresses or ports.',

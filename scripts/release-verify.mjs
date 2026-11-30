@@ -62,7 +62,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { github, pass, refuse, note, render, report, short } from './release-github.mjs';
 import { nodeRuntimeVersion } from './package-appliance.mjs';
-import { compareSemVer, parseSemVer } from './release-names-agree.mjs';
+import { compareSemVer, linesOf, parseSemVer } from './release-names-agree.mjs';
 import { FIRST_IMAGE_SBOM_RELEASE, SBOM_PLATFORMS, checkImageSbom, sbomFileName } from './image-sbom.mjs';
 
 export const IMAGES = ['api', 'web', 'selfhost', 'worker'];
@@ -157,6 +157,8 @@ export function verifySums(sums, hashOf) {
 
 /** The `NODE_RUNTIME_SHA256` literal in `scripts/package-appliance.mjs`'s text. */
 const RUNTIME_PINS = /^export const NODE_RUNTIME_SHA256 = \{$([\s\S]*?)^\};$/m;
+/** The rest of a platform's line in it: the sum, its closing quote, perhaps a comma. */
+const PINNED_SUM = /^([0-9a-f]{64})',?$/;
 
 /**
  * The SHA-256 the packager's text pins for one runtime: the `NODE_RUNTIME_SHA256`
@@ -168,9 +170,17 @@ const RUNTIME_PINS = /^export const NODE_RUNTIME_SHA256 = \{$([\s\S]*?)^\};$/m;
 export function pinnedRuntimeIn(packagerText, version, platform) {
   const block = RUNTIME_PINS.exec(packagerText ?? '');
   if (!block) return null;
-  const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const entry = new RegExp(`^  '${literal(version)}': \\{$([\\s\\S]*?)^  \\},?$`, 'm').exec(block[1]);
-  const sum = entry && new RegExp(`^    '${literal(platform)}': '([0-9a-f]{64})',?$`, 'm').exec(entry[1]);
+  // Read a line at a time (JS-04): the version's `{` line, the first `}` line
+  // after it, and the platform's line between them. This is what the
+  // multi-line patterns `^  '<version>': \{$([\s\S]*?)^  \},?$` and
+  // `^    '<platform>': '([0-9a-f]{64})',?$` found, in time in proportion
+  // to the text: the first took time in the square of it on a text that
+  // opened the version many times and never closed it.
+  const lines = linesOf(block[1]);
+  const opens = lines.indexOf(`  '${version}': {`);
+  const closes = opens < 0 ? -1 : lines.findIndex((line, i) => i > opens && (line === '  }' || line === '  },'));
+  const named = `    '${platform}': '`;
+  const sum = closes < 0 ? null : lines.slice(opens + 1, closes).map((line) => (line.startsWith(named) ? PINNED_SUM.exec(line.slice(named.length)) : null)).find(Boolean);
   if (!sum) throw new Error(`scripts/package-appliance.mjs at the tag pins no ${platform} sum for Node ${version} in NODE_RUNTIME_SHA256`);
   return sum[1];
 }

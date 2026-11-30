@@ -107,6 +107,11 @@ export type CertificateAnswer =
 /** The name Caddy's own local CA gives itself, the issuer of the Trigger.dev dashboard front's certificate. */
 export declare const CADDY_LOCAL_CA: string;
 
+/** An issuer to print: itself when it is a name under ownpace.eu, else a sentence saying it is not printed. */
+export declare function shownIssuer<T>(issuer: T): T | string;
+/** A redirect's host to print: itself when it is a name, else a sentence saying it is not printed. */
+export declare function shownHost(host: string): string;
+
 /** Whether a certificate's issuer, by its common names, is Caddy's own local CA. */
 export declare function fromCaddyLocalCa(issuer: readonly string[]): boolean;
 

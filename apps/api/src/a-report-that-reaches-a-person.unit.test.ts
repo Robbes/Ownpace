@@ -497,8 +497,9 @@ describe('the API', () => {
   it('mounts the report route before its global JSON parser, whose limit a screenshot exceeds', () => {
     const index = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'index.ts'), 'utf8');
     const route = index.indexOf("app.use('/api/problem-reports'");
-    // The global parser, mounted through `readingTheBody` (`unreadable-body.ts`).
-    const parser = index.search(/app\.use\((?:readingTheBody\()?express\.json\(\)/);
+    // The global parser, mounted through `readingTheBody` (`unreadable-body.ts`),
+    // with its limit written out (EX-06).
+    const parser = index.search(/app\.use\((?:readingTheBody\()?express\.json\(\{ limit: API_BODY_LIMIT \}\)/);
     expect(route).toBeGreaterThan(-1);
     expect(parser).toBeGreaterThan(-1);
     expect(route).toBeLessThan(parser);

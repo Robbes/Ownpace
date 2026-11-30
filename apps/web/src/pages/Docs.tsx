@@ -259,13 +259,31 @@ const QUOTE = /^ {0,3}> ?/;
  * own lines are indented.
  */
 const LIST_ITEM = /^( {0,3})([-*]|(\d{1,9})[.)])( {1,4}|$)/;
+/** One cell of a table's delimiter row: `---`, `:--`, `--:` or `:-:`, with space around it. */
+const DELIMITER_CELL = /^\s*:?-+:?\s*$/;
+/** What may stand before a delimiter row's opening `|`: at most three spaces. */
+const DELIMITER_INDENT = /^ {0,3}$/;
+/** What may follow its closing `|`: space only. */
+const ONLY_SPACE = /^\s*$/;
+
 /**
- * GFM's delimiter row under a table's header: `| --- | :-: |`. Its end is
- * `(?:\|\s*)?$`, not `\|?\s*$`: the space before a closing `|` is the last
- * cell's own, and two `\s*` side by side made a long run of spaces quadratic
- * (workplan 0163, 2026-11-23).
+ * Whether `line` is GFM's delimiter row under a table's header:
+ * `| --- | :-: |`. The row is split at its pipes and each cell is matched
+ * alone, so the time taken is in proportion to the line. It accepts exactly
+ * what `^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$` did (JS-04),
+ * whose end was already `(?:\|\s*)?$` and not `\|?\s*$`, because two `\s*`
+ * side by side made a long run of spaces quadratic (workplan 0163,
+ * 2026-11-23).
  */
-const TABLE_DELIMITER = /^ {0,3}\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*(?:\|\s*)?$/;
+export function isTableDelimiter(line: string): boolean {
+  const parts = line.split('|');
+  // An opening `|`: only up to three spaces stand before it. Those spaces
+  // hold no dash, so they are never a cell of their own.
+  const first = parts.length > 1 && DELIMITER_INDENT.test(parts[0]!) ? 1 : 0;
+  // A closing `|`: only space follows it, and it is not the opening one.
+  const end = parts.length - 1 > first && ONLY_SPACE.test(parts[parts.length - 1]!) ? parts.length - 1 : parts.length;
+  return end > first && parts.slice(first, end).every((cell) => DELIMITER_CELL.test(cell));
+}
 /** A line that ends a paragraph because it starts a block of its own. */
 const BLOCK_START = /^(#{1,4}\s| {0,3}```| {0,3}>|\s*[-*]\s|\s*\d+[.)]\s)/;
 
@@ -284,7 +302,7 @@ type Block =
 /** Whether `lines[i]` opens a table: a row with a `|`, then the delimiter row. */
 function opensTable(lines: readonly string[], i: number): boolean {
   const next = lines[i + 1];
-  return lines[i]!.includes('|') && next !== undefined && next.includes('-') && TABLE_DELIMITER.test(next);
+  return lines[i]!.includes('|') && next !== undefined && next.includes('-') && isTableDelimiter(next);
 }
 
 /**

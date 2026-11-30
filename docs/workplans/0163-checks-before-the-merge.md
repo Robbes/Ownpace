@@ -2,7 +2,43 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-11-30 (update this block at the end of every session)
+
+**2026-11-30: JS-04, the 23 places an outside, read-only check listed, each rewritten.** On
+`claude/ownpace-public-readiness-y7orc6-a25-js04`, from `main` at `c839c7a7`. The check (Semgrep
+1.178.0) listed 23 lines under CWE-1333; the owner asked for them fixed in alpha.25.
+- **Reproduced, all 23,** with Semgrep 1.178.0 and the registry's two rules: 12 lines under
+  `detect-redos` and 11 under `detect-non-literal-regexp`, 24 spots (`takeout-archive-reader.ts:546`
+  is reported twice).
+- **Timed first,** each pattern against crafted inputs of 1,000, 10,000 and 100,000 characters
+  (long runs two quantifiers can both take, ending in a non-match). One was super-linear:
+  `release-verify.mjs`'s `NODE_RUNTIME_SHA256` entry, on a text that opens the version many times
+  and never closes it (2.5 ms at 10,000 characters, 266 ms at 100,000; 950 ms at 20,000 lines).
+  It reads the packager's text at a tag, never anything from outside. Every other one stayed
+  under 3.5 ms at 100,000 characters.
+- **What changed.** A pattern that repeated a group holding its own quantifier is now the text
+  split at its separator (`.`, `\`, `/`, `|`, `-`), each part matched alone by a pattern without
+  one: the domain and parser type in the API, a Sabre class, the guides' delimiter row, the listed
+  host names, the probe's names, a path, a squawk rule, SemVer and the workplan separator row. A
+  pattern built from a value now compares the value as text and matches the rest with a fixed
+  pattern (`stepsUsing`, `downloadStep`, `actionDefault`), names its fields as literals
+  (`releaseKeysPin`), or reads a line at a time (the CHANGELOG headings, the runtime sums). The
+  Takeout part's stem is compared a UTF-16 unit at a time by ECMA-262's Canonicalize, which is how
+  the `i` flag without `u` compares, so a non-ASCII name answers as before. The measurement's
+  shapes are built where each is written. `nginx-config.mjs` reads a regex location rather than
+  compiling it: no config here has one, and the guards' examples are literals anchored with `^`
+  or `$`; any other metacharacter now throws, as anything `parseNginx` cannot read does.
+- **Same matches.** Each replaced pattern is kept in its test as the reference, and each new form
+  is held to it on a table of examples and on 5,000 to 30,000 generated texts per place (the
+  Takeout stem with `ſ`, `K` (Kelvin), `ß`, `ı` and accented letters). Every test that was there
+  before passes.
+- **Linear.** Each place has a test of crafted 100,000-character inputs with a bound of 1.5 s,
+  as the earlier ones; the runtime sums' test (100,000 opening lines) would take about 24 s on
+  the old pattern.
+- **What Semgrep says now** over the tree, with the same two rules: 1 spot outside tests, was 25,
+  the JSON-schema `pattern` of `apps/api/src/__tests__/doors-that-start-work.ts`, which the check
+  did not list. The tests carry 6 more files' spots, the reference patterns themselves. D3 stands:
+  both rules still never block.
 
 **2026-11-29, night: Semgrep's two spots to read, read, for alpha.22.** Semgrep's summary on
 `main` (1.187.0, at `a54c1334`) listed 186 spots from 8 rules: 2 known and 2 to read, both in the
