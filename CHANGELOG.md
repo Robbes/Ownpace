@@ -6,6 +6,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **The privacy policy says how long the support mailbox keeps the list of testers** (the owner,
+  2026-11-29). §9 gains a row, right after the one for support mail: the notice of a request for
+  access we granted and our answer, and the copy of an invitation, stay in the support mailbox
+  until the end of the Alpha and 6 months more, so that everyone taking part can be reached with
+  the mails the Alpha conditions promise. The owner chose that the mailbox is the list (workplan
+  0134 T4), and §9's rule for support mail was shorter. Still version 1.0, edited in place in both
+  languages, as no tester has accepted any version; Last updated 2026-11-29.
+  `scripts/a-version-the-tester-accepted.unit.test.ts` pins the new words.
 - **Live's deploy refuses a support address testers cannot use** (the owner, 2026-11-29:
   *"support yes"*). `deploy-live.sh` and `stand-up-live.sh` refuse live's `.env` while
   `VITE_SUPPORT_EMAIL` is empty, so its pages would show a tester nobody to write to before and

@@ -177,6 +177,15 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // grant-link branch builds it (0174 §4.3).
   // The terms' pins are of both changes together: workplan 0173's §2 (#2158, merged first) and this
   // §5, recomputed on the merged files.
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-11-29 (the owner, verbatim: "§9: ok", then "approve the
+  // alpha's legal texts, keep it version 1.0, today."): §9 gains a row for the notice of a request
+  // for access we granted and our answer, and the copy of an invitation, in the support mailbox,
+  // kept until the end of the Alpha and 6 months more: the owner's rule for the list of testers
+  // (workplan 0134 T4). The Last updated line moved to 2026-11-29, in both languages. No tester had
+  // accepted any version, so the number stays 1.0, edited in place, as on 2026-10-14, 2026-10-21,
+  // 2026-11-22, 2026-11-23 and 2026-11-25. Only the two privacy pins move. As before, an acceptance
+  // of 1.0 recorded before these words reach a stack counts for them, and only the owner's own and
+  // test accounts can hold one.
   'alpha.md@1.0': '4e1c6cece0e428a5d4b44f12d542eb82a5723ff7a85ab3fe8923c32247cb72ee',
   'alpha.nl.md@1.0': '8ac0875daae58e0b2bb9c151f6abb3b0f55dab652790d396c17de2297c90bcbe',
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
@@ -187,8 +196,8 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // owner's answers to two additions advised for the gift (each verbatim "Ok"): Gifts (Cadeaus)
   // says that a declined request gives the gift back, so the giver can tell, and §5 gains a row
   // for a gift, its purpose and its lawful basis.
-  'privacy.md@1.0': 'e13b690656a9a3eb60144801b0fa22f7d043f3bd2cb7c20ec94c394311b92bb2',
-  'privacy.nl.md@1.0': '7a478632f66b57355df2d3d08973c5999391a59f80be0e12f90a68a3735cef2c',
+  'privacy.md@1.0': '9577146df18970665c4951a435e4d50c535e0172752404b0793cd87d315df1fa',
+  'privacy.nl.md@1.0': '1e26b6869d43cbe64975a0c19bd57c4f30857966763d436225794c5383da8bf7',
   'terms.md@1.0': '0c905a3111a06bf080ec4f929c31e178eb52ef935262451448172ca7cd910d2f',
   'terms.nl.md@1.0': '6da308638c45a9822855a8c74281ae33efd902cf586e30b850549509947bbcdb',
 };

@@ -4,6 +4,19 @@
 
 ## Status — 2026-11-29 (update this block at the end of every session)
 
+**2026-11-29, later: privacy §9 says how long the support mailbox keeps the list of testers (T4,
+open question 2).** On the branch `claude/ownpace-public-readiness-y7orc6-a24-privacy-tester-list`;
+not merged. What the entry below left owed before the first invitation is in the text now.
+Advised to give §9 a row for the list, the owner answered *"§9: ok"*; sent the row's words, with
+four phrases aligned to the texts' own terms, they wrote *"approve the alpha's legal texts, keep it
+version 1.0, today."* (0139's Status). §9 gains a row right after the one for support mail, in
+both languages: the notice of a request for access we granted and our answer, and the copy of an
+invitation, in the support mailbox, *"Until the end of the Alpha, and then 6 months more, so that
+we can reach everyone taking part with the mails the Alpha conditions promise. Then deleted from
+the mailbox."* The text stays 1.0, edited in place, as no tester has accepted any version;
+privacy's Last updated line moves to 2026-11-29, and `ACCEPTED_WORDS` re-pins both files. T4's
+copy of live's `.env` stays the owner's, as on 2026-10-29.
+
 **2026-11-29: the support mailbox is the list of testers, and `operator.sh testers` prints their
 addresses (T4, open question 2).** On the branch
 `claude/ownpace-public-readiness-y7orc6-a23-testers`, #2242, on the owner's answers of 2026-11-29.
