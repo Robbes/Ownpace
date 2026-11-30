@@ -2699,8 +2699,11 @@ name_the_organisation "$(wanted_organisation_name)"
 # leave a tester with nobody to write to, so empty is the service's public
 # support address, the site's own SUPPORT_EMAIL (site/prices.mjs), which
 # scripts/a-sign-in-page-in-our-own-words.unit.test.ts holds this to. Anything
-# that is not one address stops the run before anything is written: a mail
-# would carry it to every tester, and a {{ in it would be read as a variable.
+# that is not one address (SUPPORT_ADDRESS_SHAPE, stack-kind.sh) stops the run
+# before anything is written: a mail would carry it to every tester, and a {{
+# in it would be read as a variable. On live, stand-up-live.sh and
+# deploy-live.sh refuse it empty or not one address before then
+# (live_support_address): the web shows nobody to write to when it is empty.
 #
 # WRITTEN WHOLE, WHEN IT DIFFERS, AND READ BACK. A field left out of the write
 # is a field removed (`setDefaultMessageText` at v4.19.4), so all seven go every
@@ -2714,7 +2717,7 @@ name_the_organisation "$(wanted_organisation_name)"
 SIGN_IN_MAILS="${SCRIPT_DIR}/sign-in-mails.json"
 SIGN_IN_MAIL_TYPES=(init verifyemail passwordreset password_change passwordless_registration)
 sign_in_mail_support() {   # <VITE_SUPPORT_EMAIL's value> — the address the mails name
-  local v="$1" shape='^[^[:space:]@{}<>",;]+@[^[:space:]@{}<>",;]+\.[A-Za-z]{2,}$'
+  local v="$1" shape="$SUPPORT_ADDRESS_SHAPE"   # one address (stack-kind.sh)
   v="${v#"${v%%[![:space:]]*}"}"
   v="${v%"${v##*[![:space:]]}"}"
   if [ -z "$v" ]; then

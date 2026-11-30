@@ -676,6 +676,10 @@ const LIVE_ENV = [
   // the deploy refuses a .env without either (the owner, 2026-10-04).
   'NODE_ENV=production',
   'ALERT_ENABLED=true',
+  // The address live's pages show a tester before and after sign-in (0144 T6
+  // (a)): the deploy refuses it empty, or not one address (the owner,
+  // 2026-11-29: "support yes").
+  'VITE_SUPPORT_EMAIL=support@example.eu',
   // The issuer the web image was built with, which its policy names (0158 T4).
   `VITE_OIDC_ISSUER=${ISSUER}`,
   '',
@@ -3989,6 +3993,101 @@ describe('the deploy on one runner, and the plane it removed (0167 T7, T9)', () 
       expect(r.status, r.out).toBe(0);
       expect(r.out).toMatch(/NOTE: the deploy left the working tree changed/);
       expect(r.out).not.toMatch(/task deploy|set-task-env|--profile trigger|trigger-api/);
+    },
+    CASE_MS,
+  );
+});
+
+// A person to write to (workplan 0144 T6 (a); the owner, 2026-11-29: "support yes").
+// VITE_SUPPORT_EMAIL is the address live's pages show a tester before and after sign-in, and the
+// one the sign-in mails name. Empty as the web reads it (one pair of double quotes off, then
+// trimmed: supportAddressFrom, SupportLine.tsx), the pages show nobody to write to, and nothing
+// refused that at a deploy. Not one address as setup-zitadel.sh reads it, double quotes and all,
+// the bring-up stopped on it, after the hold and the copy. Both are refused now, before the fetch
+// or any docker call, by key, never by value.
+const SUPPORT_LINE = 'VITE_SUPPORT_EMAIL=support@example.eu';
+/** An address in live's .env, never to be printed. */
+const SUPPORT_VALUE = 'helpdesk-q2@example.eu';
+
+describe("live's .env names a person to write to (workplan 0144 T6 (a); the owner, 2026-11-29: \"support yes\")", () => {
+  it('the fixture carries the line, so every other case here gets past it', () => {
+    expect(LIVE_ENV.split('\n')).toContain(SUPPORT_LINE);
+  });
+
+  it('setup-zitadel.sh reads the shape the deploy and the first bring-up hold it to, from one place', () => {
+    const shape = /^SUPPORT_ADDRESS_SHAPE='(.+)'$/m.exec(readFileSync(join(COMPOSE_DIR, 'stack-kind.sh'), 'utf8'));
+    expect(shape, 'stack-kind.sh defines SUPPORT_ADDRESS_SHAPE').not.toBeNull();
+    const zitadel = readFileSync(join(COMPOSE_DIR, 'setup-zitadel.sh'), 'utf8');
+    const fn = zitadel.slice(zitadel.indexOf('sign_in_mail_support() {'), zitadel.indexOf('\n}\n', zitadel.indexOf('sign_in_mail_support() {')));
+    expect(fn).toContain('shape="$SUPPORT_ADDRESS_SHAPE"');
+    expect(fn, 'a second copy of the shape').not.toContain("shape='");
+  });
+
+  // [label, the line in place of live's, the words that say why]
+  const REFUSED: Array<[string, string, string]> = [
+    ['the key on no line', '', 'nobody to write to'],
+    ['the key empty, as managed.env.example writes it', 'VITE_SUPPORT_EMAIL=', 'nobody to write to'],
+    ['empty double quotes, which Compose hands the web as empty', 'VITE_SUPPORT_EMAIL=""', 'nobody to write to'],
+    ['empty single quotes', "VITE_SUPPORT_EMAIL=''", 'nobody to write to'],
+    ['spaces in double quotes, which the web trims away', 'VITE_SUPPORT_EMAIL="   "', 'nobody to write to'],
+    ['an address in double quotes, which setup-zitadel.sh reads with them', `VITE_SUPPORT_EMAIL="${SUPPORT_VALUE}"`, 'not one address'],
+    ['two addresses', `VITE_SUPPORT_EMAIL=${SUPPORT_VALUE},support@example.eu`, 'not one address'],
+    ['a name without a domain', 'VITE_SUPPORT_EMAIL=helpdesk-q2', 'not one address'],
+    ['a variable a mail would read', 'VITE_SUPPORT_EMAIL=helpdesk-q2{{.Code}}@example.eu', 'not one address'],
+  ];
+
+  it.each(REFUSED)(
+    'refused: %s',
+    (_label, line, why) => {
+      const dotEnv = LIVE_ENV.replace(`${SUPPORT_LINE}\n`, line ? `${line}\n` : '');
+      const s = stage({ releases: [NEXT], dotEnv });
+      for (const args of [[NEXT.tag], ['--dry-run', NEXT.tag]]) {
+        const r = run(s, args);
+        expect(r.status, `${args.join(' ')}:\n${r.out}`).toBe(1);
+        expect(r.out).toContain('[deploy-live] refused: ');
+        expect(r.out).toContain('VITE_SUPPORT_EMAIL:');
+        expect(r.out).toContain(why);
+        expect(r.out).toContain('0144 T6 (a)');
+        expect(r.out).toContain('env-upsert.sh deploy/compose/.env VITE_SUPPORT_EMAIL=support@ownpace.eu');
+        expect(r.out, "the file's own value is never printed").not.toContain('helpdesk-q2');
+        expect(r.out).toContain('The checkout and the stack are as they were.');
+        expect(r.out, 'it fetched before refusing').not.toContain('fetching tags');
+        expectNothingChanged(s, r.out);
+        expect(called(s, 'copy-before-update'), 'a copy was taken for a deploy that is refused').toEqual([]);
+      }
+    },
+    CASE_MS,
+  );
+
+  // [label, the line in place of live's]
+  const TAKEN: Array<[string, string]> = [
+    ['one address, as live has it', SUPPORT_LINE],
+    ['one address in single quotes, which every reader takes off', `VITE_SUPPORT_EMAIL='${SUPPORT_VALUE}'`],
+    ['one address and a comment after it', `VITE_SUPPORT_EMAIL=${SUPPORT_VALUE}   # the support mailbox`],
+  ];
+
+  it.each(TAKEN)(
+    'taken by the dry run: %s',
+    (_label, line) => {
+      const s = stage({ releases: [NEXT], dotEnv: LIVE_ENV.replace(`${SUPPORT_LINE}\n`, `${line}\n`) });
+      const r = run(s, ['--dry-run', NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(r.out).toContain(`dry run: a deploy of ${NEXT.tag} now would be reversible.`);
+      expect(r.out).not.toContain('VITE_SUPPORT_EMAIL');
+      expect(r.out, "the file's own value is never printed").not.toContain('helpdesk-q2');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'named with the other settings at once, not one per run',
+    () => {
+      const dotEnv = LIVE_ENV.replace(`${SUPPORT_LINE}\n`, '').replace('ALERT_ENABLED=true\n', '');
+      const s = stage({ releases: [NEXT], dotEnv });
+      const r = run(s, ['--dry-run', NEXT.tag]);
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toContain('ALERT_ENABLED:');
+      expect(r.out).toContain('VITE_SUPPORT_EMAIL:');
     },
     CASE_MS,
   );
