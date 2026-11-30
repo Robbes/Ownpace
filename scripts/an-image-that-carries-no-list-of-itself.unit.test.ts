@@ -192,6 +192,24 @@ describe('release-verify: each image SBOM on the release', () => {
     expect(lines[0]!.sentence).toBe('ownpace-api-0.2.0-alpha.20.linux-amd64.spdx.json: SPDX-2.3 of linux/amd64, deb 113, generic 1, npm 144');
   });
 
+  it('decodes every file with one decoder, made before the loop (an outside, read-only check, PERF-4)', async () => {
+    const Real = globalThis.TextDecoder;
+    let made = 0;
+    globalThis.TextDecoder = class extends Real {
+      constructor(...args: ConstructorParameters<typeof Real>) {
+        super(...args);
+        made += 1;
+      }
+    };
+    try {
+      const lines = await checkImageSboms(release([...files.keys()].map((n) => asset(n))), V, digests, seams);
+      expect(lines.filter((l) => l.kind === 'pass')).toHaveLength(8);
+    } finally {
+      globalThis.TextDecoder = Real;
+    }
+    expect(made).toBe(0);
+  });
+
   it('refuses a file missing, empty, not uploaded, naming another index, or with no index to hold it to; notes a release before alpha.20', async () => {
     const names = [...files.keys()];
     const lines = await checkImageSboms(
