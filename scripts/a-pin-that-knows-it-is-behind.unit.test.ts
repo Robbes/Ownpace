@@ -2750,6 +2750,16 @@ describe('the whole watch, one issue per row', () => {
     });
   };
 
+  it('asks the network for nothing twice in a whole run (an outside, read-only check, PERF-4)', async () => {
+    // Each row's request names its own image, tag or file, and the tag lists
+    // are shared between rows: no answer is asked for again while it holds.
+    const net = everything() as Net & { asked: string[] };
+    const report = await watch(REAL, net);
+    expect([...report.issues, ...report.routine].filter((r) => r.state === 'error')).toEqual([]);
+    expect(net.asked.length).toBeGreaterThan(20);
+    expect(net.asked.filter((url, i) => net.asked.indexOf(url) !== i)).toEqual([]);
+  });
+
   it('gives each row its own title, the identity provider its old one, and prints a table', async () => {
     const report = await watch(REAL, everything());
     expect(report.issues.map((r) => r.key)).toEqual(['zitadel', 'trigger', 'clickhouse', 'taskNode', 'pnpm', 'typescript', 'routine']);

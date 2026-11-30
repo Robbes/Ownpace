@@ -46,7 +46,7 @@
  * hadolint reports them in CI now, report only (below), and each image's
  * build proves what its RUNs do. A HEALTHCHECK in every image (DL3057, off by
  * default in hadolint): compose gives each service its probe, or none on
- * purpose. And a Dockerfile's user against the image it builds on: a base
+ * purpose, and 12 below holds that. And a Dockerfile's user against the image it builds on: a base
  * that sets a user of its own, as Stalwart's does, still ends as root by this
  * file's reading when the Dockerfile names none, which is how the check read
  * it.
@@ -82,11 +82,25 @@
  * 11. THE REPORT LINTS EVERY DOCKERFILE THIS FILE FINDS, after one pull, one
  *     sandboxed run each, and calls known exactly what EXCEPTIONS (by
  *     hadolint's code for the rule, RULE_CODES) or KNOWN_FINDINGS explain.
+ *
+ * And, since an outside, read-only check of 2026-11-30 listed as GEN-20 the
+ * five Dockerfiles with no HEALTHCHECK, each as a whole file (hadolint's
+ * DL3057, off by default and not turned on here):
+ *
+ * 12. A DOCKERFILE WITH NO HEALTHCHECK IS PROBED BY COMPOSE, OR RUN AS NO
+ *     SERVICE: every service in a compose file under deploy/ built from it
+ *     has a `healthcheck` with a `test` and no `disable`, or no service is
+ *     built from it and NO_SERVICE says why. The probes stay in compose: they
+ *     read the stack's own variables (the database's user, the pooler's
+ *     password), and an instruction added to a Postgres Dockerfile is a new
+ *     image name and a database restart on every stack (its header, THE
+ *     NAME).
  */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { join, dirname } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { join, dirname, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { parse as parseYaml } from 'yaml';
@@ -740,4 +754,99 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
     expect(unreported).toContain(`\`${goaccess}\`: DL3064 (KNOWN_FINDINGS) is known, and hadolint did not report it here`);
   });
 
+});
+
+/**
+ * The Dockerfiles with no HEALTHCHECK that no compose service is built from,
+ * with why none is wanted (12). One that gains a HEALTHCHECK, or a service
+ * built from it, fails until it leaves this list.
+ */
+export const NO_SERVICE: Readonly<Record<string, string>> = {
+  'deploy/compose/goaccess/Dockerfile':
+    'a one-shot command, not a service: site-visits.sh runs it once a day with `docker run --rm`, it counts and exits, ' +
+    'and its exit status is the check',
+  'packages/testing/fixtures/stalwart/Dockerfile':
+    'nothing builds it any more (its header): the integration tests and setup-stalwart.sh start upstream\'s image itself, ' +
+    'and check its readiness themselves',
+};
+
+/** Each service of a compose file under deploy/ that is built from a Dockerfile here: `{ compose, service, dockerfile, probed }`. */
+export function builtServices(read: (rel: string) => string, composeFiles: readonly string[]) {
+  const out: { compose: string; service: string; dockerfile: string; probed: boolean }[] = [];
+  for (const compose of composeFiles) {
+    const doc = parseYaml(read(compose), { merge: true, logLevel: 'error' }) as { services?: Record<string, Record<string, unknown> | null> } | null;
+    for (const [service, def] of Object.entries(doc?.services ?? {})) {
+      const build = def?.['build'];
+      if (build === undefined) continue;
+      const { context, dockerfile = 'Dockerfile' } = (typeof build === 'string' ? { context: build } : build) as { context: string; dockerfile?: string };
+      const health = def?.['healthcheck'] as { test?: unknown; disable?: unknown } | undefined;
+      out.push({
+        compose,
+        service,
+        dockerfile: relative(REPO_ROOT, join(REPO_ROOT, dirname(compose), context, dockerfile)),
+        probed: health?.disable !== true && health?.test !== undefined && health.test !== 'NONE' && !(Array.isArray(health.test) && health.test[0] === 'NONE'),
+      });
+    }
+  }
+  return out;
+}
+
+/** What breaks 12: a Dockerfile with no HEALTHCHECK that a service runs unprobed, or that runs as no service and NO_SERVICE does not explain; and a stale entry. */
+export function unprobed(
+  files: readonly string[],
+  services: ReturnType<typeof builtServices>,
+  read: (rel: string) => string,
+  noService: Readonly<Record<string, string>> = NO_SERVICE,
+): string[] {
+  const out: string[] = [];
+  for (const file of files) {
+    if (instructionsOf(read(file)).some((i) => i.keyword === 'HEALTHCHECK')) {
+      if (noService[file] !== undefined) out.push(`${file} has a HEALTHCHECK now: take it out of NO_SERVICE`);
+      continue;
+    }
+    const by = services.filter((s) => s.dockerfile === file);
+    for (const s of by.filter((s) => !s.probed)) out.push(`${file} has no HEALTHCHECK, and ${s.compose}'s ${s.service} is built from it with no healthcheck`);
+    if (by.length === 0 && noService[file] === undefined) out.push(`${file} has no HEALTHCHECK and no compose service is built from it: say why in NO_SERVICE, or give it a probe`);
+    if (by.length > 0 && noService[file] !== undefined) out.push(`${file} is in NO_SERVICE, but ${by.map((s) => `${s.compose}'s ${s.service}`).join(', ')} is built from it: take it out`);
+  }
+  for (const file of Object.keys(noService)) {
+    if (!files.includes(file)) out.push(`NO_SERVICE names ${file}, which is no Dockerfile here: take it out`);
+  }
+  return out;
+}
+
+describe('a Dockerfile with no HEALTHCHECK (12: GEN-20 of an outside, read-only check, 2026-11-30)', () => {
+  const composeFiles = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', 'deploy'], { cwd: REPO_ROOT, encoding: 'utf8' })
+    .split('\n')
+    .filter((f) => /\.ya?ml$/.test(f));
+
+  it('is probed by every compose service built from it, or runs as no service and NO_SERVICE says why', () => {
+    const services = builtServices(read, composeFiles);
+    // The reading is not empty: the databases and the pooler are built here, each with its probe.
+    expect(services.map((s) => `${s.compose} ${s.service}`)).toEqual(
+      expect.arrayContaining(['deploy/compose/managed.yml postgres', 'deploy/compose/managed.yml pgbouncer', 'deploy/selfhost/compose.yml postgres']),
+    );
+    expect(unprobed(dockerfiles(), services, read)).toEqual([]);
+    for (const why of Object.values(NO_SERVICE)) expect(why.length).toBeGreaterThan(40);
+  });
+
+  it('refuses a service with no probe, a disabled one, an unexplained unbuilt file and a stale entry', () => {
+    const files = { 'a/Dockerfile': 'FROM x:1\n', 'b/Dockerfile': 'FROM x:1\n', 'c/Dockerfile': 'FROM x:1\nHEALTHCHECK CMD ["/bin/true"]\n' } as Record<string, string>;
+    const compose = (svc: string) => `services:\n  db:\n    build: ../a\n${svc}`;
+    const run = (svc: string, noService: Record<string, string>) => {
+      const all: Record<string, string> = { ...files, 'deploy/x.yml': compose(svc) };
+      const r = (rel: string) => all[rel]!;
+      return unprobed(Object.keys(files), builtServices(r, ['deploy/x.yml']), r, noService);
+    };
+    const probe = '    healthcheck:\n      test: ["CMD", "/bin/true"]\n';
+    expect(run(probe, { 'b/Dockerfile': 'x' })).toEqual([]);
+    expect(run('', { 'b/Dockerfile': 'x' }).join()).toMatch(/a\/Dockerfile has no HEALTHCHECK, and deploy\/x\.yml's db/);
+    expect(run(probe + '      disable: true\n', { 'b/Dockerfile': 'x' }).join()).toMatch(/db is built from it with no healthcheck/);
+    expect(run(probe, {}).join()).toMatch(/b\/Dockerfile has no HEALTHCHECK and no compose service/);
+    expect(run(probe, { 'b/Dockerfile': 'x', 'a/Dockerfile': 'x', 'c/Dockerfile': 'x', 'z/Dockerfile': 'x' })).toEqual([
+      "a/Dockerfile is in NO_SERVICE, but deploy/x.yml's db is built from it: take it out",
+      'c/Dockerfile has a HEALTHCHECK now: take it out of NO_SERVICE',
+      'NO_SERVICE names z/Dockerfile, which is no Dockerfile here: take it out',
+    ]);
+  });
 });
