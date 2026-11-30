@@ -4,6 +4,20 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30: GEN-20 read again, for alpha.25: no Dockerfile changes.** An outside, read-only
+check of `c839c7a7` listed, by hadolint 2.15.1's rules, five Dockerfiles as whole files and four
+lines. hadolint 2.15.1, run by hand without a config, reports the four lines and no whole file:
+DL3018 at lines 52 and 86 of `deploy/compose/goaccess/Dockerfile`, which `.hadolint.yaml` ignores by
+the owner's decision of 2026-11-19 (no exact apk or apt versions), and DL3066 at lines 148 and 178
+of `deploy/compose/pgbouncer/Dockerfile`, which `a-dockerfile-that-ends-as-root`'s EXCEPTIONS
+explain; with `.hadolint.yaml`, the two DL3066 only.
+The five whole files (GoAccess, the pooler, both Postgres images and the Stalwart fixture) are the
+five with no HEALTHCHECK, hadolint's DL3057 (off by default): each ends as a numbered user that is
+not root, builds on a base pinned by tag and index digest, and has no ADD. The guard now holds the
+reason the rule stays off (its rule 12): every compose service built from a Dockerfile with no
+HEALTHCHECK has a probe of its own, and the two that no service runs, GoAccess's one-shot count and
+the fixture nothing builds, are listed with why.
+
 **2026-11-30: pg-boss and PGlite come alone, not in Dependabot's group.** Dependabot's weekly
 group of 2026-11-30 (#2249, fifteen updates) failed CI on one guard: pg-boss 12.40.0 migrates the
 jobs schema to version 48, and `PG_BOSS_SCHEMA_VERSION` stays at 47 until someone has read that
