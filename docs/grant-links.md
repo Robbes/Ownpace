@@ -120,9 +120,9 @@ gives each migration's reason, once each, and each names what to fix:
 ### How many at once
 
 On the managed service, an organisation may hold as many grant links that can still be used as
-its tier runs migrations at the same time: Free 1, Small 4, Medium 20, Large 50, Extra large
-200. The tier is the one your usage screen shows, so an organisation running more migrations
-gets more links as it grows. Only live links count: a link that was used, revoked or has expired
+your plan runs migrations at the same time. The plan is the one your usage screen shows, so an
+organisation running more migrations gets more links as it grows; past Large, the last plan,
+it is Large's number, or more once we have set room for your organisation past Large. Only live links count: a link that was used, revoked or has expired
 does not, and a progress link never does, since it grants nothing. A person's link counts once,
 whatever it covers, and a migration's link sent before counts while it is live. When you need more at once,
 for an onboarding week say, ask us: we can set another number for your organisation, until a

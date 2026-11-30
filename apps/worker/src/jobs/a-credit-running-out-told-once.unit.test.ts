@@ -108,7 +108,8 @@ describe("a year's credit running out, told once", () => {
     expect(sent[0]!.message.body).toContain('Organisatie: In het Nederlands BV');
     expect(sent[0]!.message.body).toContain('Uw tegoed is niet genoeg voor heel oktober 2027:');
     expect(sent[0]!.message.body).toContain('  - Tegoed over: € 0,00');
-    expect(sent[0]!.message.body).toContain('  - Ownpace Medium, oktober 2027: € 12,00');
+    // The plan by its Dutch name in a Dutch mail (the owner decided on 2026-11-24).
+    expect(sent[0]!.message.body).toContain('  - Ownpace Middel, oktober 2027: € 12,00');
 
     expect(await creditNoticeOfOrganisation(driver as unknown as Pool, IN_DUTCH, new Date('2027-09-01T01:23:00Z'), send)).toBe('said_before');
     expect(sent).toHaveLength(1);

@@ -15,7 +15,11 @@
  * Billing page can say it (the owner, 2026-10-04): data that bands bought
  * cover (*"tiers buy lanes; top-ups buy room"*, so a top-up keeps the tier);
  * more at the same time than the agreed tier runs; or more moved than its
- * ceiling, where new items wait for a yes.
+ * ceiling, where new items wait for a yes. And, past Large since the owner's
+ * decision of 2026-11-24, `room`: more ran or moved than the agreed tier
+ * covers, within the room the operator gave the organisation past it
+ * (`ceiling-override.ts`), which the owner quotes; the month still bills the
+ * agreed tier here.
  *
  * A tier the person picked is the least the month bills (workplan 0157 T6;
  * ADR-0014, *Amendment 2026-10-04, evening*: *"The month bills the higher of
@@ -29,7 +33,7 @@ import type { Allowance } from './data-ceiling.ts';
 import { MANAGED_TIERS, type ManagedTier } from './tier-calculator.ts';
 
 /** Why the measurement is past the tier billed. */
-export type BeyondTheTier = 'bands' | 'paths' | 'data';
+export type BeyondTheTier = 'bands' | 'room' | 'paths' | 'data';
 
 export interface BilledTier {
   /** The tier the month bills: what it used, never above the agreed tier, never below the pick. */
@@ -41,9 +45,9 @@ export interface BilledTier {
 }
 
 /**
- * The tier the month bills, from the measured tier (null past Extra large),
- * the agreed allowance, the measurement behind it, and the least the picks let
- * the month bill (`pickedFloorOf(…).now`; null for none).
+ * The tier the month bills, from the measured tier (null past Large, the last
+ * plan), the agreed allowance, the measurement behind it, and the least the
+ * picks let the month bill (`pickedFloorOf(…).now`; null for none).
  */
 export function billedTierOf(
   measured: ManagedTier | null,
@@ -60,9 +64,13 @@ export function billedTierOf(
     if (floor && place(floor) > place(measured)) return { tier: floor, beyond: [], picked: true };
     return { tier: measured, beyond: [], picked: false };
   }
-  const beyond: BeyondTheTier[] = [];
-  if (gbCounted > agreed.dataGb && gbCounted <= allowance.ceilingGb) beyond.push('bands');
-  if (peakPaths > agreed.paths) beyond.push('paths');
-  if (gbCounted > allowance.ceilingGb) beyond.push('data');
-  return { tier: agreed, beyond, picked: false };
+  const why = new Set<BeyondTheTier>();
+  if (gbCounted > agreed.dataGb && gbCounted <= allowance.ceilingGb) {
+    // The bands alone cover it, or it takes the room's band under them.
+    why.add(gbCounted <= agreed.dataGb + allowance.topUpGb ? 'bands' : 'room');
+  }
+  if (peakPaths > agreed.paths) why.add(peakPaths <= allowance.paths ? 'room' : 'paths');
+  if (gbCounted > allowance.ceilingGb) why.add('data');
+  const order: readonly BeyondTheTier[] = ['bands', 'room', 'paths', 'data'];
+  return { tier: agreed, beyond: order.filter((w) => why.has(w)), picked: false };
 }

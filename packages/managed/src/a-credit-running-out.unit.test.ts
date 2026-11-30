@@ -122,7 +122,8 @@ describe('the month before the credit runs out', () => {
       organisation: 'Runs Out BV',
       month: 'oktober 2027',
       left: '€ 0,00',
-      tier: 'Medium',
+      // The plan's Dutch name in a Dutch mail (the owner, 2026-11-24).
+      tier: 'Middel',
       cost: '€ 12,00',
       halfPrice: false,
     });
@@ -140,21 +141,22 @@ describe('the month before the credit runs out', () => {
   });
 
   it('is news again for another year, here the hour after a move up, at half price', async () => {
-    // Bought in September, which is billed: its credit pays from October.
-    await buy(RUNS_OUT, 'medium', '2027-09-15T10:00:00Z');
+    // Bought in September, which is billed: its credit pays from October. A
+    // year of Small, €30.00 of credit; the credit pays any plan the month bills.
+    await buy(RUNS_OUT, 'small', '2027-09-15T10:00:00Z');
     expect(await claim(RUNS_OUT, '2027-09-15T10:24:00Z')).toEqual({ kind: 'covered' });
     expect(await month(RUNS_OUT, '2027-10-01T00:23:00Z')).toEqual({ kind: 'drawn', tier: 'medium', drawnCents: 600 });
     expect(await claim(RUNS_OUT, '2027-10-01T00:24:00Z')).toEqual({ kind: 'covered' });
-    // Extra large, at half its €80.00: 4000 − 600 more this month leaves 3200 of 7200.
-    await pick(RUNS_OUT, 'xl', '2027-10-05T09:00:00Z');
-    expect(await month(RUNS_OUT, '2027-10-05T09:23:00Z')).toEqual({ kind: 'drawn', tier: 'xl', drawnCents: 3400 });
+    // Large, the highest plan, at half its €40.00: 2000 − 600 more this month leaves 1000 of 3000.
+    await pick(RUNS_OUT, 'large', '2027-10-05T09:00:00Z');
+    expect(await month(RUNS_OUT, '2027-10-05T09:23:00Z')).toEqual({ kind: 'drawn', tier: 'large', drawnCents: 1400 });
     expect(await claim(RUNS_OUT, '2027-10-05T09:24:00Z')).toEqual({
       kind: 'claimed',
       organisation: 'Runs Out BV',
       month: '2027-11',
-      leftCents: 3200,
-      tier: { id: 'xl', name: 'Extra large' },
-      costCents: 4000,
+      leftCents: 1000,
+      tier: { id: 'large', name: 'Large' },
+      costCents: 2000,
       rate: 'half',
     });
     expect(await claim(RUNS_OUT, '2027-10-05T10:24:00Z')).toEqual({ kind: 'said_before' });

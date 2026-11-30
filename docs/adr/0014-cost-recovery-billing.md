@@ -1,14 +1,14 @@
 # ADR-0014: Cost-recovery billing for the managed edition
 
-- **Status:** Accepted 2026-06-20; amended eleven times and retitled once (latest 2026-10-12,
-  when a year's start, its tier and a notice before its credit runs out were settled);
+- **Status:** Accepted 2026-06-20; amended twelve times and retitled once (latest 2026-11-30,
+  when four plans replaced five and past Large the operator sets the room);
   consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-06-20; consolidated 2026-10-03
 - **Deciders:** owner
 - **Relates to:** [ADR-0029](./0029-public-site-is-server-rendered-and-legible.md) (the public
   page), [ADR-0036](./0036-the-managed-edition-is-its-own-package-and-its-own-chain.md) (where
   the machinery lives), [ADR-0039](./0039-no-open-core-and-what-ops-privacy-means.md) (the
-  mission outranks the subgoal); workplans 0088, 0109, 0117, 0128 and 0152
+  mission outranks the subgoal); workplans 0088, 0109, 0117, 0128, 0152 and 0180
 - **History:** the record as it read before consolidation, word for word —
   [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md)
 
@@ -22,9 +22,9 @@
   files and tasks are separate paths. Only a carried data type is a path
   (`scope_selection.included`).
 - **A tier has two axes, and you are on the higher of them**: paths at the same time, and data
-  moved — cumulative first copies, never the alpha's. Past Extra large: *talk to us*.
-  `site/site.unit.test.ts` and `packages/managed/src/tier-calculator.unit.test.ts` parse this
-  table: prices change here.
+  moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets
+  that room (`ceiling_override`). `site/site.unit.test.ts` and
+  `packages/managed/src/tier-calculator.unit.test.ts` parse it: prices change here.
 
   | tier | paths at the same time | data moved | monthly | a year |
   |---|---|---|---|---|
@@ -32,17 +32,16 @@
   | **Small** | 6 | 500 GB | €5 | €30 |
   | **Medium** | 12 | 1.5 TB | €12 | €72 |
   | **Large** | 24 | 6 TB | €40 | €240 |
-  | **Extra large** | 50 | 15 TB | €80 | €480 |
 
 - **Free is free, and free means no billing**: no payment method, no invoice, no top-up; one
   pass a day outside the alpha (0157). Guard: `site/site.unit.test.ts` (*free*, never *€0*).
-- **`holdsASlot` (`@openmig/ledger`) is the slot rule**: `active`, `paused` and `continuous`
+- **`holdsASlot` is the slot rule**: `active`, `paused` and `continuous`
   hold a slot; `ready`, `cutover` and `done` hold none; a stop releases one only in the lane,
   whose customer is first told the bill does not stop at cutover.
 - **The month bills its peak, or a higher tier picked** (`tier-pick.ts`; invoiced in advance,
   0111). Downgrade: automatic down to it, announced, never blocking. No setup fee.
 - **Every step up is consented and paid for.** A path waits for the yes at activation; at the
-  data ceiling, outside the alpha, new first copies wait for a move up or a one-off top-up
+  data ceiling, outside the alpha, new first copies wait for a move up or a top-up
   (another band for the tier's monthly, once). Without that yes, a month bills the tier it
   was on.
 - **A year is credit at six months' price**: each month takes its tier at half price, full
@@ -96,6 +95,9 @@ either axis the answer is *talk to us* — the only number not published, becaus
 the scale the case has to be looked at. Sizes are decimal (1 TB = 1,000 GB), as the site
 publishes them (`scripts/a-screen-that-quoted-a-retired-price.unit.test.ts`).
 
+**Amended 2026-11-30** (*Amendment 2026-11-30*, below): four plans, so the end of the scale is
+Large on either axis, and the operator sets the room past it for one organisation.
+
 **The data axis is cumulative and counts each item's first successful copy.** The cost it
 stands for, the initial copy, is spent once, so a monthly allowance would be blown in month one
 and idle ever after. Re-copies, retries, updates and delta passes do not count: nobody pays
@@ -116,6 +118,9 @@ Medium is 20 paths rather than the arithmetic 16 so that a household of four kee
 Medium → Large (€8 → €39) is the one steep step, and it should be crossed by an SME buying
 engagement, not by a family that added a Dropbox. Small is 750 GB because a single person on a
 2 TB consumer plan a third full is still a single-person migration.
+
+**Amended 2026-11-30** (*Amendment 2026-11-30*, below): the sentence *"Large and Extra large
+include real engagement"* is struck. As first decided:
 
 **The tier boundary is a service boundary.** Tiny, Small and Medium are self-service — a manual
 and a ticket queue, no phone. Large and Extra large include real engagement. The price gap
@@ -793,6 +798,58 @@ should pay at least the monthly price for the days used, the owner kept the year
 credit a customer may spend on any tier, and the lawyer's question 27 on what a withdrawn year
 costs.
 
+## Amendment 2026-11-30 — four plans: Extra large goes, and past Large the operator sets the room
+
+The owner decided on 2026-11-24:
+
+- **Four plans**: Free, Small, Medium and Large. Extra large goes. Past Large: *talk to us*,
+  and the owner quotes it. No price, floor or amount past Large is published.
+- **Large is unchanged**: 24 migrations at the same time, 6 TB, €40 a month and €240 a year.
+  Free, Small and Medium are unchanged too.
+- **Dutch names in Dutch copy**: Gratis, Klein, Middel and Groot. The ids (`free`, `small`,
+  `medium`, `large`) and the English names stay.
+- **The top-up stays**: one more band of the plan's data for the plan's monthly price, once,
+  and none on Free.
+- **A year paid ahead stays credit** (*Amendment 2026-10-04*, *Amendment 2026-10-12*).
+- **An organisation that picked Extra large during the Alpha** becomes a pick of Large, with an
+  operator override at 50 migrations at the same time and 15 TB until the end of the Alpha, so
+  nobody loses room they picked.
+- **The room past Large is given by the operator, for one organisation**: an override of the
+  path and data ceilings, until a date or until cleared.
+
+**What it replaces.** In the operative rules, the table's fifth row and *"Past Extra large:
+talk to us"*. In the *Decision*, *The tiers*: past Extra large on either axis is past Large
+now, and in its service boundary the sentence *"Large and Extra large include real
+engagement"* is struck. In *Amendment 2026-10-04, evening*: *"Past Extra large, 50 paths or
+15 TB, is talk to us"* is past Large, 24 paths or 6 TB. Their text stays as the record.
+
+**What does not change.** The top-up: on Large another 6 TB costs €40, once. A year paid ahead.
+The step up, consented and paid for, up to Large. During the Alpha the path and data ceilings
+hold nothing (*Amendment 2026-10-03*, *Not during the alpha*), so a tester above 24 at the same
+time or 6 TB keeps running; the usage screen says *contact us* past Large instead of naming a
+plan. Rows written before this amendment that name Extra large (`xl`) stay readable: the CHECKs
+of managed 0037, 0044, 0049 and 0056 keep accepting it, and every reader of a stored tier id
+reads it as Large (`tierIdOfRecord`). Nothing writes it any more. `access_request.tier`, the
+guess a person types at the door, is free text and stays as it is.
+
+**The room past Large.** One row per organisation, `ceiling_override` (managed 0069), set,
+shown and cleared by the operator with `operator.sh ceilings`, built like the operator's number
+of live grant links (`grant_link_allowance`, managed 0028): migrations at the same time and data
+in decimal GB, until a day or until cleared, with an audit row for each change. While it
+stands, each ceiling is the higher of the plan's and the room's, so it never lowers what an
+organisation agreed to; bands bought sit on top of it. The path ceiling, the question at
+*Start*, the data ceiling and the grant-link limit read it. The month still bills the agreed
+plan; what the owner quotes for the room is not built.
+
+**Built (workplan 0180).** The tables (`MANAGED_TIERS`, `site/prices.mjs`) and their guards;
+the ids in the API's description, the web app and the request form; managed 0069, which makes
+the table and moves each pick of Extra large to a pick of Large at Large's price with the
+operator's room until the end of the Alpha, keeping the former plan in the room's note; the
+operator's command; the words in both languages, Dutch with the Dutch names. The legal texts
+are not changed here, and name no Extra large: the Dutch terms name the plan *Free* in Dutch
+text, and a change to a legal text is a new version, in both languages, that every tester
+accepts again (`site/legal/README.md`).
+
 ## Amendment log
 
 - **2026-06-20** — Accepted: cost recovery, with a flat baseline and a metered pass-through for
@@ -862,6 +919,13 @@ costs.
   1.6 §8), and a withdrawn year's days used stay at the year's rate. Built: 0111 T11, Y1 to Y3.
   Record: *Amendment 2026-10-12 — where a year starts, what it is bought for, and a notice
   before its credit runs out*.
+- **2026-11-30** — Four plans, recording the owner's decision of 2026-11-24: Extra large goes;
+  past Large, *talk to us*, and the operator sets the room for one organisation
+  (`ceiling_override`, managed 0069, `operator.sh ceilings`); Large and the others unchanged;
+  Dutch names in Dutch copy; the top-up and the year stay; a pick of Extra large during the
+  Alpha becomes Large with the room until the end of the Alpha. The sentence that Large and
+  Extra large include real engagement is struck. Built: workplan 0180. Record: *Amendment
+  2026-11-30 — four plans: Extra large goes, and past Large the operator sets the room*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

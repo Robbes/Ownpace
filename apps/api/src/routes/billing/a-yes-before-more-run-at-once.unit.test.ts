@@ -267,6 +267,15 @@ describe('POST /api/billing/paths/yes', () => {
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
   });
 
+  it('refuses Extra large, at its old €80 or any price: no plan past Large (the owner, 2026-11-24)', async () => {
+    for (const priceEur of [80, 40]) {
+      const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'xl', priceEur });
+      expect(res.status, `€${priceEur}`).toBe(409);
+      expect(res.body.error).toBe('not_a_step_up');
+    }
+    expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
+  });
+
   it('refuses a tier that is not a step up', async () => {
     await yesTo('medium');
     const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'small', priceEur: eur(small) });

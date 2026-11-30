@@ -56,10 +56,9 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import type { PgDatabase } from '@openmig/ledger/db';
 import type { NotificationLocale, TenantId } from '@openmig/shared';
 import { recordCreditNote } from './credit-note.ts';
-import type { PaidTierId } from './data-ceiling.ts';
 import { billingParty, contractWithdrawal, dataAllowance } from './schema-managed.ts';
 import { sinceTheLatestWithdrawal } from './since-a-withdrawal.ts';
-import { MANAGED_TIERS } from './tier-calculator.ts';
+import { MANAGED_TIERS, paidTierIdOfRecord, type PaidTierId } from './tier-calculator.ts';
 
 /** The days a consumer has to withdraw (terms §7). */
 export const WITHDRAWAL_DAYS = 14;
@@ -222,11 +221,13 @@ async function readWithdrawalFacts(
   now: Date,
 ): Promise<{ partyKind: 'consumer' | 'business' | null; window: WithdrawalWindow }> {
   const [party] = await db.select({ kind: billingParty.kind }).from(billingParty).where(eq(billingParty.tenantId, tenantId));
-  const commitments = await db
+  const rows = await db
     .select({ at: dataAllowance.consentedAt, tierId: dataAllowance.tierId, beganOnRequest: dataAllowance.beganOnRequest })
     .from(dataAllowance)
     .where(and(eq(dataAllowance.tenantId, tenantId), sinceTheLatestWithdrawal(dataAllowance.consentedAt, tenantId)))
     .orderBy(asc(dataAllowance.consentedAt));
+  // A yes to Extra large, written before the owner's decision of 2026-11-24, reads as Large.
+  const commitments = rows.map((row) => ({ ...row, tierId: paidTierIdOfRecord(row.tierId) }));
   // The request is the concluding yes's: the days used run from it (slice 7e).
   const beganOnRequest = commitments[0]?.beganOnRequest ?? false;
   const partyKind = party?.kind ?? null;

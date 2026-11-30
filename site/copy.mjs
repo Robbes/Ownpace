@@ -82,7 +82,7 @@ export const COPY = {
       'Ownpace copies your mail, contacts, calendar, tasks and files to a European provider you choose — and keeps the copy in step until <em>you</em> decide to switch over. No weekend deadline. No switching everything in one go. Your old account stays exactly where it is, for as long as you keep it.',
     ctaOrder: 'Request access',
     ctaPricing: 'See what it costs',
-    ctaAllTiers: 'All five tiers, in full',
+    ctaAllTiers: 'All four tiers, in full',
     // The calculator's button, under the tier cards and in the home page's
     // What it costs (workplan 0152 T6 (c)): the header no longer lists it.
     ctaEstimate: 'Work out what yours costs',
@@ -354,6 +354,11 @@ export const COPY = {
     tierNoSetup: 'No setup fee',
     tierThree: (m) => `${m} for a three-month migration, paying monthly`,
     tierStart: (name) => `Start with ${name}`,
+    // Each plan's name in the page's language, by its id (the owner decided on
+    // 2026-11-24: Dutch names in Dutch copy; the ids and the English names
+    // stay). The English ones are prices.mjs's, and site.unit.test.ts holds
+    // them equal; a request link carries the English name whatever the page.
+    tierName: { free: 'Free', small: 'Small', medium: 'Medium', large: 'Large' },
     // Each tier's subtitle, in the page's language (workplan 0152 T1
     // (b)): they lived in prices.mjs in English only, so the Dutch pricing page
     // printed them in English. No tier says "most people" any more: nothing
@@ -370,9 +375,6 @@ export const COPY = {
       },
       large: {
         who: 'A household, or a small business',
-      },
-      xl: {
-        who: 'An organisation, or an IT partner',
       },
     },
     tierFree: 'Free',
@@ -477,8 +479,8 @@ export const COPY = {
       assumptionsVersion:
         'Assumptions v{0}, {1} — judgement, not yet measured. They will be replaced by medians from real counts, and this line will say so. Until then: argue with them above, every field is yours.',
       noscript:
-        'This estimator runs one small script, on this page and nowhere else on the site. Without it, nothing is lost: the five tiers are published in full on the pricing page.',
-      seeAllTiers: 'All five tiers, in full',
+        'This estimator runs one small script, on this page and nowhere else on the site. Without it, nothing is lost: the four tiers are published in full on the pricing page.',
+      seeAllTiers: 'All four tiers, in full',
     },
   },
 
@@ -523,7 +525,7 @@ export const COPY = {
       'Ownpace kopieert uw e-mail, contacten, agenda, taken en bestanden naar een Europese aanbieder die u zelf kiest — en houdt die kopie bij tot <em>u</em> besluit over te stappen. Geen weekend waarin alles af moet. Niet alles in één keer. Uw oude account blijft precies waar het is, zolang u het aanhoudt.',
     ctaOrder: 'Toegang aanvragen',
     ctaPricing: 'Bekijk wat het kost',
-    ctaAllTiers: 'Alle vijf de pakketten, volledig',
+    ctaAllTiers: 'Alle vier de pakketten, volledig',
     ctaEstimate: 'Reken uit wat het u kost',
     heroFree: (name, data, paths) =>
       `${name}: ${paths} migraties tegelijk en tot ${data}, met één ronde per dag. Alle prijzen staan er volledig op — geen offerte, geen verkoopgesprek.`,
@@ -727,7 +729,7 @@ export const COPY = {
     pricingRules: {
       heading: 'Wat u wilt weten voordat u betaalt',
       questions: [
-        ['Free is gratis.', 'Kan het gratis?'],
+        ['Gratis is gratis.', 'Kan het gratis?'],
         ['U mag een hoger pakket kiezen.', 'Mag ik een hoger pakket kiezen?'],
         ['Afronden verlaagt uw rekening, automatisch.', 'Gaat de rekening omlaag als ik klaar ben?'],
         ['Pauzeren verlaagt hem niet.', 'Verlaagt pauzeren de rekening?'],
@@ -747,6 +749,7 @@ export const COPY = {
     tierNoSetup: 'Geen inrichtingskosten',
     tierThree: (m) => `${m} voor een migratie van drie maanden, per maand betaald`,
     tierStart: (name) => `Begin met ${name}`,
+    tierName: { free: 'Gratis', small: 'Klein', medium: 'Middel', large: 'Groot' },
     tierText: {
       free: {
         who: 'Eén persoon, één ronde per dag',
@@ -759,9 +762,6 @@ export const COPY = {
       },
       large: {
         who: 'Een huishouden, of een mkb-bedrijf',
-      },
-      xl: {
-        who: 'Een organisatie, of een IT-partner',
       },
     },
     tierFree: 'Gratis',
@@ -849,8 +849,8 @@ export const COPY = {
       assumptionsVersion:
         'Aannames v{0}, {1} — inschatting, nog niet gemeten. Ze worden vervangen door medianen uit echte tellingen, en deze regel zal dat dan zeggen. Tot die tijd: wees het er gerust mee oneens, elk veld is van u.',
       noscript:
-        'Deze rekenhulp draait één klein script, op deze pagina en nergens anders op de site. Zonder dat script mist u niets: de vijf pakketten staan volledig op de prijzenpagina.',
-      seeAllTiers: 'Alle vijf de pakketten, volledig',
+        'Deze rekenhulp draait één klein script, op deze pagina en nergens anders op de site. Zonder dat script mist u niets: de vier pakketten staan volledig op de prijzenpagina.',
+      seeAllTiers: 'Alle vier de pakketten, volledig',
     },
   },
 };

@@ -113,7 +113,7 @@ beforeAll(async () => {
   // `a-start-past-the-tier.unit.test.ts` holds.
   await q(
     `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
-     VALUES ($1, 'tier', 'xl', 15000, 0, 'room for the test')`,
+     VALUES ($1, 'tier', 'large', 6000, 0, 'room for the test')`,
     [TENANT],
   );
   // A Google source with the organisation's client and no token: what a
@@ -252,7 +252,7 @@ describe('a grant lands on a migration of a person whose move was started', () =
       await q(`DELETE FROM scope_selection WHERE mapping_id = $1 AND domain <> 'email'`, [ALSO_RUNNING]);
       await q(
         `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
-         VALUES ($1, 'tier', 'xl', 15000, 0, 'room for the test')`,
+         VALUES ($1, 'tier', 'large', 6000, 0, 'room for the test')`,
         [TENANT],
       );
     }

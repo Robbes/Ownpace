@@ -191,7 +191,8 @@ describe('the public site renders', () => {
         return { cards: tops.length, baselines: new Set(tops).size, hidden: tops.filter((t) => t < 0).length };
       });
     const yearly = await baselines();
-    expect(yearly.cards, 'the pricing page lost a tier').toBe(5);
+    // Four plans, Free, Small, Medium and Large (ADR-0014, amended 2026-11-30).
+    expect(yearly.cards, 'the pricing page lost a tier').toBe(4);
     expect(yearly.hidden, 'a card shows no price').toBe(0);
     expect(yearly.baselines, 'the tier prices sit at different heights').toBe(1);
     await page.click('label[for="pay-month"]');
@@ -249,7 +250,8 @@ describe('the public site renders', () => {
       const tops = await wide.page.$$eval('.tier .when-year .price-year', (years) =>
         years.map((y) => Math.round(y.getBoundingClientRect().top)),
       );
-      expect(tops.length, `${path}: no paid card shows its year`).toBe(4);
+      // The three paid plans; Free has no year (ADR-0014, amended 2026-11-30).
+      expect(tops.length, `${path}: no paid card shows its year`).toBe(3);
       expect(new Set(tops).size, `${path}: the paid cards' years are not in line (${tops.join(', ')})`).toBe(1);
       await wide.page.close();
     }

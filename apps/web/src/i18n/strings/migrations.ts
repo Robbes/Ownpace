@@ -555,7 +555,7 @@ export const en = {
 export const nl: Record<keyof typeof en, string> = {
   'failure.withheld':
     'De eigen melding van de aanbieder wordt niet getoond: de persoon heeft dit account zelf gekoppeld, en die melding kan hun bestanden vermelden. Support kan de melding lezen via de referentie.',
-  'pace.free.label': 'Free:',
+  'pace.free.label': 'Gratis:',
   'pace.free.oneMigration': 'één ronde per dag, van maximaal 50 minuten.',
   'pace.free.eachMigration': 'één ronde per dag voor elke migratie, van maximaal 50 minuten.',
   'pace.free.next': 'Volgende ronde: {time}.',
@@ -572,7 +572,7 @@ export const nl: Record<keyof typeof en, string> = {
   'mappings.empty.cta': 'Migratie starten',
   'mappings.action.triggerSync': 'Synchroniseer nu',
   'mappings.sync.freePace':
-    'Free omvat één migratieronde per dag. De volgende ronde begint op {time}. Een hoger pakket kijkt zo vaak als tot elke 15 minuten naar wijzigingen en migreert deze.',
+    'Gratis omvat één migratieronde per dag. De volgende ronde begint op {time}. Een hoger pakket kijkt zo vaak als tot elke 15 minuten naar wijzigingen en migreert deze.',
   'mappings.action.pause': 'Pauzeren',
   'hub.connections': 'Van {source} naar {target}',
   'hub.lands.folder': 'De kopieën komen in de map {folder} van de bestemming.',

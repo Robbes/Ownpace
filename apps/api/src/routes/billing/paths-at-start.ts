@@ -21,13 +21,7 @@
 import { and, eq, inArray } from 'drizzle-orm';
 import { PgPathLifecycleStore } from '@openmig/ledger';
 import { pathLifecycle, scopeSelection } from '@openmig/ledger/schema-pg';
-import {
-  PgDataAllowanceStore,
-  allowanceOf,
-  pathsForecast,
-  type PathsForecast,
-  type StartingMigration,
-} from '@openmig/managed';
+import { pathsForecast, readAllowance, type PathsForecast, type StartingMigration } from '@openmig/managed';
 import type { TenantId } from '@openmig/shared';
 
 type Db = ConstructorParameters<typeof PgPathLifecycleStore>[0];
@@ -62,13 +56,16 @@ export async function startingMigrations(
   return mappingIds.map((mappingId) => ({ mappingId, newSlots: newSlots.get(mappingId) ?? 0 }));
 }
 
-/** The question at *Start* for these migrations, against the organisation's agreed tier. */
+/**
+ * The question at *Start* for these migrations, against the organisation's
+ * agreed tier, and the operator's room past it while it stands (0180 T4).
+ */
 export async function readPathsForecast(
   db: Db,
   tenantId: TenantId,
   mappingIds: readonly string[],
 ): Promise<PathsForecast> {
   const held = await new PgPathLifecycleStore(db).slotsHeld(tenantId);
-  const allowance = allowanceOf(await new PgDataAllowanceStore(db).grants(tenantId));
+  const allowance = await readAllowance(db, tenantId);
   return pathsForecast(allowance, held, await startingMigrations(db, tenantId, mappingIds));
 }

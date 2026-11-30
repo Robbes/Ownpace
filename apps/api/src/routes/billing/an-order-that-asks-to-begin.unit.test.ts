@@ -139,7 +139,8 @@ describe('the order buttons ask to begin, without a tick box', () => {
       event: {
         kind: 'order_confirmed',
         organisation: 'De Vries thuis',
-        order: { kind: 'tier', tier: 'Small', monthly: expect.stringContaining(String(SMALL)) },
+        // The plan by its Dutch name in a Dutch mail (the owner decided on 2026-11-24).
+        order: { kind: 'tier', tier: 'Klein', monthly: expect.stringContaining(String(SMALL)) },
         beganOnRequest: true,
         terms: 'https://www.ownpace.eu/nl/voorwaarden.html',
       },
