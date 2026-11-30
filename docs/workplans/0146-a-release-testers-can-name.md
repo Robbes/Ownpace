@@ -4,6 +4,19 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30: alpha.25's counted nights waived, in the owner's words (T4).** On the branch
+`claude/ownpace-public-readiness-y7orc6-a25-waiver`; not merged. The owner wrote, on 2026-11-30, in
+the answer that chose how the four plans are built for the next alpha: *"i waive nights and
+waiting."* The maintainer read it as alpha.25's nights, the nights the preflight counts before a
+tag, as for alpha.24, and said so; the three days before a new upstream version is pinned are not
+waived. `v0.2.0-alpha.25` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words;
+both list guards name it, and `v0.2.0-alpha.26` is now the version a waiver is refused for;
+`docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the E2E
+runs in their place are read as for alpha.24. As alpha.24's did, it merges after the fold, whose
+squash is C, and before the dispatch: the Release reads `WAIVER_VERSIONS` from `main` as it is then,
+and is given C as `commit`, which must be on `main`'s first-parent line. The guards: 119 of 119, and
+both fail with the new line taken out.
+
 **2026-11-30: the fold for `v0.2.0-alpha.24` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.24`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
 its section, dated 2026-11-30, under a summary; [Unreleased] stays, empty. alpha.24 carries what
