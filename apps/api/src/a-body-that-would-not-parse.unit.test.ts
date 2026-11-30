@@ -43,12 +43,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import request from 'supertest';
 import { inspect } from 'node:util';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import http from 'node:http';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import type { NextFunction, Request, Response } from 'express';
 import { log, setAppEventSink, type AppEvent } from '@openmig/shared';
+import { API_BODY_LIMIT } from './unreadable-body.ts';
 
 vi.mock('./middleware/auth.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./middleware/auth.ts')>();
@@ -228,6 +232,67 @@ describe('a body too large', () => {
     heardNowhere(res, ['FORM-F6']);
     refusedAsTheCallers(res, 413, 'body_too_large', /too large/);
     loggedOnce('parameters.too.many', 'POST /api/billing/webhooks/mollie');
+  });
+});
+
+/**
+ * THE LIMIT, WRITTEN OUT (EX-06, an outside, read-only check). The JSON and
+ * form parsers read at most `API_BODY_LIMIT`, 100 kB (102,400 bytes): a body
+ * of exactly that passes them, one byte more is 413. Sent to a path no route
+ * answers, so what is held is the parser's answer alone: a body it passed
+ * reaches the 404. The one route with a larger limit of its own, "Report a
+ * problem", is held to it in `a-report-that-reaches-a-person.unit.test.ts`:
+ * its largest report passes, and a larger body is 413.
+ */
+describe('the most a body may carry', () => {
+  const LIMIT_BYTES = 100 * 1024;
+  const SOURCE = dirname(fileURLToPath(import.meta.url));
+  const jsonOf = (bytes: number) => `{"pad":"${'a'.repeat(bytes - '{"pad":""}'.length)}"}`;
+  const formOf = (bytes: number) => `pad=${'a'.repeat(bytes - 'pad='.length)}`;
+
+  it('is written out on every body parser the API mounts, in every source file', () => {
+    // A parser added later without one would read up to body-parser's
+    // default, whatever that is then; each says its own limit.
+    const sources = readdirSync(SOURCE, { recursive: true, encoding: 'utf8' }).filter(
+      (file) => file.endsWith('.ts') && !file.endsWith('.test.ts'),
+    );
+    // Code lines only: a comment may name a parser without mounting one.
+    const code = (file: string) =>
+      readFileSync(join(SOURCE, file), 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line))
+        .join('\n');
+    const parsers = sources.flatMap((file) =>
+      [...code(file).matchAll(/express\.(?:json|urlencoded|raw|text)\(([^)]*)\)/g)].map((m) => [file, m[0], m[1]!] as const),
+    );
+    expect(parsers.map(([file]) => file)).toEqual(
+      expect.arrayContaining(['index.ts', join('routes', 'problem-reports.ts')]),
+    );
+    for (const [file, call, options] of parsers) expect(options, `${file}: ${call}`).toMatch(/\blimit:/);
+  });
+
+  it('is 100 kB for both parsers, written out', () => {
+    expect(API_BODY_LIMIT).toBe('100kb');
+    expect(Buffer.byteLength(jsonOf(LIMIT_BYTES))).toBe(LIMIT_BYTES);
+    expect(Buffer.byteLength(formOf(LIMIT_BYTES))).toBe(LIMIT_BYTES);
+  });
+
+  it.each([
+    ['JSON', 'application/json', jsonOf],
+    ['a form', 'application/x-www-form-urlencoded', formOf],
+  ])('%s of exactly the limit passes the parser', async (_what, contentType, bodyOf) => {
+    const res = await json('/api/no-route-here', bodyOf(LIMIT_BYTES), contentType);
+    expect(res.status, res.text).toBe(404);
+    expect(printed.filter((line) => line.includes('too.large'))).toEqual([]);
+  });
+
+  it.each([
+    ['JSON', 'application/json', jsonOf],
+    ['a form', 'application/x-www-form-urlencoded', formOf],
+  ])('%s one byte over the limit is 413, as the caller\'s', async (_what, contentType, bodyOf) => {
+    const res = await json('/api/no-route-here', bodyOf(LIMIT_BYTES + 1), contentType);
+    refusedAsTheCallers(res, 413, 'body_too_large', /too large/);
+    loggedOnce('entity.too.large', 'POST /api/no-route-here');
   });
 });
 

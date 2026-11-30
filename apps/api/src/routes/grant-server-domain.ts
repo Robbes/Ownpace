@@ -52,8 +52,16 @@ export function addressDomain(account: string): string | null {
   const at = account.trim().lastIndexOf('@');
   if (at <= 0) return null;
   const domain = account.trim().slice(at + 1).toLowerCase();
-  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain) ? domain : null;
+  const labels = domain.split('.');
+  return labels.length >= 2 && labels.every((label) => DOMAIN_LABEL.test(label)) ? domain : null;
 }
+
+/**
+ * One label of `addressDomain`'s answer. The labels are split at the dots and
+ * each is matched alone, so the time taken is in proportion to the text; it
+ * accepts exactly what `^[a-z0-9-]+(\.[a-z0-9-]+)+$` did (JS-04).
+ */
+const DOMAIN_LABEL = /^[a-z0-9-]+$/;
 
 /** The MX hosts of a domain, or null when no resolver could say. */
 export type MxReader = (domain: string) => Promise<ReadonlyArray<string> | null>;

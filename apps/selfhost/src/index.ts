@@ -106,6 +106,7 @@ import type {
 } from '@openmig/shared';
 import { claimLegacyMappingRows, loadConfigDir, uuidFromString, type LoadedMapping } from './config-dir.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
+import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
 import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddressChanges } from './address-changes.ts';
 import { buildStatusReport, type MappingStatusInput } from './status.ts';
 import { startTransition, finishTransition, updateTransition } from './lifecycle.ts';
@@ -1795,7 +1796,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         let body: unknown;
         try {
           body = await readJson(req);
-        } catch {
+        } catch (err) {
+          if (err instanceof BodyTooLarge) throw err;
           body = undefined;
         }
         const report = parseUnreadableAnswer(body);
@@ -2654,7 +2656,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const grantId = decodeURIComponent(sharingDecisionMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
-        const body = ((await readJson(req).catch(() => ({}))) ?? {}) as {
+        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           action?: string;
           reason?: string;
           grantee?: string;
@@ -2719,7 +2721,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingApplyAllMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
-        const body = ((await readJson(req).catch(() => ({}))) ?? {}) as { note?: string };
+        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as { note?: string };
         const note =
           typeof body.note === 'string' && body.note.trim()
             ? body.note.trim().slice(0, 500)
@@ -2754,7 +2756,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingApplyFolderMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
-        const body = ((await readJson(req).catch(() => ({}))) ?? {}) as {
+        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           parentKey?: unknown;
           confirmed?: unknown;
           note?: unknown;
@@ -2818,7 +2820,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingAnnounceMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
-        const body = ((await readJson(req).catch(() => ({}))) ?? {}) as {
+        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           note?: string;
           locale?: string;
           confirmResend?: boolean;
@@ -3139,6 +3141,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         try {
           body = await readJson(req);
         } catch (err) {
+          if (err instanceof BodyTooLarge) throw err;
           return sendJson(res, 400, {
             error: 'invalid_json',
             reason: err instanceof Error ? err.message : String(err),
@@ -3498,7 +3501,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const m = mappings.find((x) => x.config.mappingId === id);
         if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
 
-        const body = ((await readJson(req).catch(() => ({}))) ?? {}) as {
+        const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           action?: unknown;
           domain?: unknown;
           category?: unknown;
@@ -4103,6 +4106,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       }
       return sendJson(res, 404, { error: 'not found' });
     } catch (err) {
+      // A body over the limit (`request-body.ts`) is the caller's: 413, and the
+      // connection closes after it, so what is left of the body is never read
+      // as a next request.
+      if (err instanceof BodyTooLarge) {
+        log.warn(`[selfhost] refused a ${req.method} to ${loggableUrl(req.url)}: its body is over ${err.limit} bytes.`);
+        res.setHeader('connection', 'close');
+        return sendJson(res, 413, {
+          error: 'body_too_large',
+          message: 'The request body is too large for this appliance.',
+        });
+      }
       // Log it, with the stack, before answering. A failing request used to
       // leave NOTHING in the container logs: the message went into the response
       // body and nowhere else, so the diagnostics artifact — the only thing we
@@ -4180,44 +4194,6 @@ function drain(req: IncomingMessage): Promise<void> {
     req.on('end', () => resolve());
     req.on('error', reject);
   });
-}
-
-/**
- * Read a JSON request body. The first appliance route to carry one is the
- * decision queue's resolve (0028 T1) — the owner's answer is the payload.
- * An empty body resolves to undefined; malformed JSON rejects, and the
- * caller answers 400 with the parse error verbatim (rule 9).
- */
-function readJson(req: IncomingMessage): Promise<unknown> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
-    req.on('data', (c: Buffer) => chunks.push(c));
-    req.on('end', () => {
-      const text = Buffer.concat(chunks).toString('utf8');
-      if (!text) return resolve(undefined);
-      try {
-        resolve(JSON.parse(text));
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on('error', reject);
-  });
-}
-
-/**
- * `readJson`, with a body that is not JSON read as no body, for the two routes
- * whose own 400 says what to send when there is none. Only the parse's
- * `SyntaxError`: anything else, such as a request the client cut short, goes on
- * to the handler's catch, which logs it (rule 9).
- */
-async function readJsonOrNone(req: IncomingMessage): Promise<unknown> {
-  try {
-    return await readJson(req);
-  } catch (err) {
-    if (err instanceof SyntaxError) return undefined;
-    throw err;
-  }
 }
 
 async function shutdown(
