@@ -31,8 +31,9 @@
  * one log Docker keeps.
  */
 
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import { closeSync, existsSync, openSync } from 'node:fs';
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { get } from 'node:http';
 import { createServer as createNetServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -86,7 +87,7 @@ export interface AppNginx {
   /** What nginx wrote to its standard error. */
   readonly stderrLog: string;
   /** A log's text, or nothing when nginx never wrote it. */
-  read(log: string): string;
+  read(log: string): Promise<string>;
   /** Stops nginx gracefully, so every line is written. Safe to call twice. */
   stop(): Promise<void>;
   /** Stops it and removes everything it was given. */
@@ -95,14 +96,14 @@ export interface AppNginx {
 
 /** The template, served by the real nginx on a loopback port, once it answers. */
 export async function serveTheTemplate(options: ServeOptions): Promise<AppNginx> {
-  const dir = mkdtempSync(join(tmpdir(), 'ownpace-web-nginx-'));
+  const dir = await mkdtemp(join(tmpdir(), 'ownpace-web-nginx-'));
   // Readable by nginx's workers, which drop to `nobody` when the test runs as root.
-  chmodSync(dir, 0o755);
+  await chmod(dir, 0o755);
   const html = join(dir, 'html');
-  mkdirSync(html);
+  await mkdir(html);
   for (const [path, content] of Object.entries(options.files)) {
-    mkdirSync(dirname(join(html, path)), { recursive: true });
-    writeFileSync(join(html, path), content);
+    await mkdir(dirname(join(html, path)), { recursive: true });
+    await writeFile(join(html, path), content);
   }
   const port = await aFreePort();
   const accessLog = join(dir, 'access.log');
@@ -120,7 +121,7 @@ export async function serveTheTemplate(options: ServeOptions): Promise<AppNginx>
     if (conf.split(from).length !== 2) throw new Error(`the template no longer says \`${from}\` once`);
     conf = conf.replace(from, to);
   }
-  writeFileSync(
+  await writeFile(
     join(dir, 'nginx.conf'),
     [
       `pid ${join(dir, 'nginx.pid')};`,
@@ -141,11 +142,23 @@ export async function serveTheTemplate(options: ServeOptions): Promise<AppNginx>
     ].join('\n'),
   );
 
-  const read = (log: string): string => (existsSync(log) ? readFileSync(log, 'utf8') : '');
+  const read = async (log: string): Promise<string> => {
+    try {
+      return await readFile(log, 'utf8');
+    } catch (err) {
+      // Only a log nginx never wrote reads as nothing; any other failure surfaces.
+      if ((err as NodeJS.ErrnoException).code === 'ENOENT') return '';
+      throw err;
+    }
+  };
   const args = ['-p', dir, '-c', join(dir, 'nginx.conf'), '-e', mainErrorLog];
-  const check = spawnSync(options.nginx, ['-t', ...args], { encoding: 'utf8' });
+  const check = await new Promise<{ status: number | null; stderr: string }>((done) => {
+    execFile(options.nginx, ['-t', ...args], { encoding: 'utf8' }, (err, _stdout, stderr) =>
+      done({ status: err ? (typeof err.code === 'number' ? err.code : null) : 0, stderr }),
+    );
+  });
   if (check.status !== 0) {
-    rmSync(dir, { recursive: true, force: true });
+    await rm(dir, { recursive: true, force: true });
     throw new Error(`nginx -t refused the rendered template:\n${check.stderr}`);
   }
   // Its standard error goes to a file, as the container's goes to Docker's log.
@@ -177,8 +190,8 @@ export async function serveTheTemplate(options: ServeOptions): Promise<AppNginx>
     } catch (err) {
       if (Date.now() > until) {
         await stop();
-        const logs = `${read(mainErrorLog)}${read(stderrLog)}`;
-        rmSync(dir, { recursive: true, force: true });
+        const logs = `${await read(mainErrorLog)}${await read(stderrLog)}`;
+        await rm(dir, { recursive: true, force: true });
         throw new Error(`nginx did not answer:\n${logs}`, { cause: err });
       }
       await new Promise((r) => setTimeout(r, 50));
@@ -196,7 +209,7 @@ export async function serveTheTemplate(options: ServeOptions): Promise<AppNginx>
     stop,
     remove: async () => {
       await stop();
-      rmSync(dir, { recursive: true, force: true });
+      await rm(dir, { recursive: true, force: true });
     },
   };
 }
