@@ -1120,8 +1120,8 @@ compose_reports_project() {
 # (managed-sync-tick.ts): `running` rows younger than STALE_RUN_AFTER_MS. The
 # last is pg-boss's (workplan 0167 T7): its jobs created, retrying or active
 # outside the schedule queues (the tick's minute is no work waiting) and
-# pg-boss's own `__pgboss__*` queues (its timekeeper's send-it job comes and
-# goes every minute, hold or not), or `-`
+# pg-boss's own `__pgboss__*` queues (its timekeeper files a send-it job every
+# minute, hold or not), or `-`
 # while the schema pgboss holds no pg-boss yet. Asked through query_to_xml in
 # the CASE's other arm, so that a schema without pg-boss's table is never
 # parsed for it.
