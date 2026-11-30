@@ -4,6 +4,10 @@
 
 ## Status — 2026-11-30 (update this block at the end of every session)
 
+**2026-11-30, released in `v0.2.0-alpha.25`.** The tag names C, `e3b52379`, made at 18:17:31
+UTC (0146). Live gets the four plans with its deploy from alpha.23, one-way for 0069, planned for
+2026-12-01. L1 to L3 stay later steps.
+
 **2026-11-30, merged as #2260 (`a0382c0a`), for alpha.25.** CI was green on its head,
 `68e785dc`, the integration tests and the migration lint among it, which the build could not run.
 E2E (self-hosted, postgres) and (self-hosted, pglite) passed on `2fe0570d`, and carried over: the
