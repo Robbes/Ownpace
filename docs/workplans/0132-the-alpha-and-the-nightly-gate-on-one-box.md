@@ -102,7 +102,7 @@ said. No values.
     --yes`). A second run found nothing left.
 - **The deploy log (T6 step 9).** 2026-11-26, `v0.2.0-alpha.20`: took at 09:16:22 UTC; one-way.
   - The tag is tag object `1ceab167…` on `70582df2` (#2152, the fold), made on 2026-11-25 at
-    14:21:43 by Release run 45632310711. Its message names *Proved by: CI run #6467, Security
+    14:21:41 by Release run 45632310711. Its message names *Proved by: CI run #6467, Security
     Scan run #6627 on main, windows-payload run #67* and the gate scan, run 45632912539.
   - The owner waived its counted nights, for this version alone (`WAIVER_VERSIONS`, #2121).
     Block 6e cited the tag message's waiver line in `deploys.log` at 09:32:19.
