@@ -61,9 +61,10 @@
  * the operator's `config/`: both survive it, and the Google tokens in `.env`
  * still work at Google. Until alpha.27 a run after the wipe refused and
  * withdrew nothing all the same (0006 §X, RSK-01 F1, left as it was in
- * alpha.26). Now, when it cannot read the database (none at the address,
- * none of the appliance's tables, no organisation in it, or no database in the
- * PGlite directory), it withdraws what its environment holds, as it does before
+ * alpha.26). Now, when it cannot read the database (nothing answers at the
+ * address, there is none to name, it holds none of the appliance's tables or no
+ * organisation, or there is no database in the PGlite directory), it withdraws
+ * what its environment holds, as it does before
  * a wipe; says plainly what it could not read and why; lists what only the
  * operator can remove from the mapping files, or every provider's page when
  * those are gone too; and ends WITHOUT THE DATA, exit 2, never "Done": the
@@ -81,8 +82,9 @@
  *   pnpm --filter @openmig/selfhost forget-me --dry-run  # report only
  */
 
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, realpathSync } from 'node:fs';
+import { join, posix, win32 } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   createPgDb,
   pgDriver,
@@ -117,6 +119,14 @@ import { DEFAULT_CONFIG_DIR, loadConfigDir, type LoadedMapping } from './config-
 const UNDEFINED_TABLE = '42P01';
 
 /**
+ * The connection errors that mean nothing answered at the address: the shape a
+ * wipe leaves, its database container gone with it. A database that answers,
+ * if only to refuse (a wrong password, no such database, too many
+ * connections), is there, and stops the run before anything is withdrawn.
+ */
+const NO_ANSWER = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT']);
+
+/**
  * What this command could read of the appliance's database: its organisations
  * and the connection they came on, or, when it read none, why — in a sentence
  * for the operator. `done` gives back whatever was opened.
@@ -133,7 +143,17 @@ function messageOf(err: unknown): string {
 }
 
 function codeOf(err: unknown): unknown {
-  return typeof err === 'object' && err !== null ? (err as { code?: unknown }).code : undefined;
+  if (typeof err !== 'object' || err === null) return undefined;
+  const { code, errors } = err as { code?: unknown; errors?: unknown };
+  // Node tries each address a name resolves to and, when all fail, throws an
+  // AggregateError, whose own code can be missing: the first attempt's says it.
+  if (code === undefined && Array.isArray(errors) && errors.length > 0) return codeOf(errors[0]);
+  return code;
+}
+
+/** A message as a sentence: one full stop at its end, never two. */
+function asSentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
 }
 
 function nothingRead(why: string, close: () => Promise<void> = () => Promise.resolve()): TheData {
@@ -162,7 +182,12 @@ async function readTheData(): Promise<TheData> {
       const made = await createPgliteDb({ dataDir });
       opened = { driver: made.driver, close: made.close };
     } catch (err) {
-      return nothingRead(`The database in ${dataDir} could not be opened (${messageOf(err)}).`);
+      // A database is there, and it would not open: not what a wipe leaves.
+      throw new Error(
+        `The database in ${dataDir} (SELFHOST_PGLITE_DIR) could not be opened: ` +
+          `${asSentence(messageOf(err))} Nothing has been withdrawn.`,
+        { cause: err },
+      );
     }
   } else {
     const url = process.env.DATABASE_URL;
@@ -171,19 +196,23 @@ async function readTheData(): Promise<TheData> {
         'DATABASE_URL is not set, and SELFHOST_PERSISTENCE is not `pglite`, so there is no database to read.',
       );
     }
-    try {
-      const db = createPgDb(url);
-      opened = { driver: pgDriver(db.$pool), close: () => db.close() };
-    } catch (err) {
-      return nothingRead(`The database could not be reached (${messageOf(err)}).`);
-    }
+    const db = createPgDb(url);
+    opened = { driver: pgDriver(db.$pool), close: () => db.close() };
   }
 
   let conn: LedgerConnection;
   try {
     conn = await opened.driver.acquire();
   } catch (err) {
-    return nothingRead(`The database could not be reached (${messageOf(err)}).`, opened.close);
+    if (NO_ANSWER.has(codeOf(err) as string)) {
+      return nothingRead(`The database could not be reached (${messageOf(err)}).`, opened.close);
+    }
+    await opened.close();
+    throw new Error(
+      `The database answered, and refused the connection: ${asSentence(messageOf(err))} Nothing ` +
+        'has been withdrawn. Set DATABASE_URL to the one the appliance uses, and run forget-me again.',
+      { cause: err },
+    );
   }
   const done = async (): Promise<void> => {
     conn.release();
@@ -366,7 +395,10 @@ function mappingsOrWhy(
   try {
     mappings = loadConfigDir(dir);
   } catch (err) {
-    return { why: `The mapping files in ${dir} (CONFIG_DIR) could not be read: ${messageOf(err)}.`, cause: err };
+    return {
+      why: `The mapping files in ${dir} (CONFIG_DIR) could not be read: ${asSentence(messageOf(err))}`,
+      cause: err,
+    };
   }
   if (mappings.length === 0) return { why: `There is no mapping file in ${dir} (CONFIG_DIR).` };
   return { mappings };
@@ -419,13 +451,18 @@ function writeEnvironmentOutcomes(fromEnvironment: ReadonlyArray<EnvironmentOutc
 }
 
 /** How a run that withdrew what it could ends when the database could not be read. */
-const WITHOUT_THE_DATA_NEXT =
-  'If you have already deleted the data, that is all forget-me can withdraw: remove what the ' +
-  'list above names, in your own accounts, and then delete the file that holds the ' +
-  "appliance's environment.\n" +
-  "If you have not deleted it, this is the wrong database, or it is not running: set DATABASE_URL " +
-  '(or SELFHOST_PERSISTENCE=pglite and SELFHOST_PGLITE_DIR) to the one the appliance uses and run ' +
-  'forget-me again BEFORE deleting anything.\n';
+function withoutTheDataNext(pglite: boolean): string {
+  return (
+    'If you have already deleted the data, that is all forget-me can withdraw: remove what the ' +
+    'list above names, in your own accounts, and then delete the file that holds the ' +
+    "appliance's environment.\n" +
+    (pglite
+      ? 'If you have not deleted it, this is the wrong directory: set SELFHOST_PGLITE_DIR to the one ' +
+        'the appliance keeps its database in, and run forget-me again BEFORE deleting anything.\n'
+      : 'If you have not deleted it, this is the wrong database, or it is not running: set ' +
+        'DATABASE_URL to the one the appliance uses, and run forget-me again BEFORE deleting anything.\n')
+  );
+}
 
 /**
  * The run when the database could not be read: after a wipe, or at the wrong
@@ -485,7 +522,7 @@ async function forgetWithoutTheData(notRead: string, dryRun: boolean): Promise<n
         'its credentials.\n'
       : "\nWITHOUT THE DATA. forget-me could not read the appliance's database, so it withdrew only " +
         'what it found in its own environment, which is where the appliance keeps its credentials.\n') +
-      WITHOUT_THE_DATA_NEXT,
+      withoutTheDataNext(process.env.SELFHOST_PERSISTENCE === 'pglite'),
   );
   return 2;
 }
@@ -574,8 +611,32 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
   }
 }
 
-// Only when run directly, so the tests can import `forgetMe` without it firing.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/^.*?(?=\/)/, ''))) {
+/**
+ * Whether Node was asked to run this file, so the tests can import `forgetMe`
+ * without it firing. The script's path against this module's own, each in the
+ * platform's form. Until alpha.27 the module's URL was matched against the
+ * script's path from its first '/', which a Windows path, having none, never
+ * matched: there `forget-me` printed nothing and exited 0.
+ */
+export function isTheScript(
+  scriptPath: string | undefined,
+  moduleUrl: string,
+  windows = process.platform === 'win32',
+): boolean {
+  if (!scriptPath) return false;
+  const own = fileURLToPath(moduleUrl, { windows });
+  if (windows) return own.toLowerCase() === win32.resolve(scriptPath).toLowerCase();
+  const given = posix.resolve(scriptPath);
+  if (own === given) return true;
+  try {
+    // Node runs the script by its real path, which a symlink on the way differs from.
+    return own === realpathSync(given);
+  } catch {
+    return false;
+  }
+}
+
+if (isTheScript(process.argv[1], import.meta.url)) {
   forgetMe(process.argv.slice(2))
     .then((code) => process.exit(code))
     .catch((error: unknown) => {

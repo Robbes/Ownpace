@@ -125,7 +125,10 @@ A wrong `DATABASE_URL` looks exactly like an already-wiped appliance — neither
 has an organisation in it for `forget-me` to read — so its WITHOUT THE DATA
 ending names that possibility too. If you see it and you have **not** deleted
 anything yet, check the address before you believe the bad news, and run it
-again before you delete anything.
+again before you delete anything. A database that answers with an error, such
+as a wrong password, or a PGlite directory whose database will not open, is
+not a wiped appliance: `forget-me` stops there, before anything is withdrawn,
+and says why.
 
 ## On the Windows appliance
 

@@ -16,11 +16,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   each token that is set, as before a wipe; says what it could not read, and why; lists what only
   the operator can remove from the mapping files, or every provider's page when those are gone too;
   and ends *WITHOUT THE DATA*, exit 2, never *Done*, or *NOT DONE*, exit 1, when a line failed. A
-  database that answers with any other error still stops it before anything is withdrawn. It no
-  longer opens PGlite on a directory with no database in it, which made an empty one there.
-  `docs/selfhost-ending-the-service.md` says so, and how to run it on the Windows appliance, whose
-  `uninstall-task.cmd -IncludeData` deletes `secrets.cmd` with the rest of its data.
-  `apps/selfhost/src/forget-me.unit.test.ts` holds it.
+  database that answers with an error, a wrong password included, and a PGlite database that will
+  not open still stop it before anything is withdrawn. It no longer opens PGlite on a directory
+  with no database in it, which made an empty one there, and it now runs on Windows at all: it
+  knew itself as the script it was run as by a `/` in the path, so there it printed nothing and
+  exited 0. `docs/selfhost-ending-the-service.md` says so, and how to run it on the Windows
+  appliance, whose `uninstall-task.cmd -IncludeData` deletes `secrets.cmd` with the rest of its
+  data. `apps/selfhost/src/forget-me.unit.test.ts` holds it.
 
 ## [0.2.0-alpha.26] - 2026-12-01
 

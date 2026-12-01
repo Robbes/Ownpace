@@ -235,6 +235,25 @@ describe('after the data is wiped: the tokens in the environment are still withd
     expect(closed.count).toBe(1);
   });
 
+  it('withdraws them when every address the name resolves to refuses, which Node reports in one error', async () => {
+    storage.acquireError = Object.assign(new AggregateError([
+      Object.assign(new Error('connect ECONNREFUSED ::1:5432'), { code: 'ECONNREFUSED' }),
+      Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:5432'), { code: 'ECONNREFUSED' }),
+    ]), {});
+    const code = await run();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(code).toBe(2);
+  });
+
+  it('refuses, withdrawing nothing, when the database answers and refuses the connection', async () => {
+    // A wrong password, or no such database: the data is there, at that
+    // address, and nothing a wipe leaves looks like this.
+    storage.acquireError = Object.assign(new Error('password authentication failed for user "x"'), { code: '28P01' });
+    await expect(run()).rejects.toThrow(/answered, and refused the connection: .*Nothing has been withdrawn/);
+    expect(revoke).not.toHaveBeenCalled();
+    expect(closed.count).toBe(1);
+  });
+
   it('withdraws them when the database holds none of the appliance’s tables', async () => {
     storage.tenantQueryError = Object.assign(new Error('relation "tenant" does not exist'), { code: '42P01' });
     const code = await run();
@@ -264,7 +283,23 @@ describe('after the data is wiped: the tokens in the environment are still withd
     expect(readdirSync(dir)).toEqual([]);
     expect(revoke).toHaveBeenCalledTimes(1);
     expect(out).toContain(`There is no database in ${dir} (SELFHOST_PGLITE_DIR)`);
+    // The next step names the setting a PGlite appliance has, not a server it has not.
+    expect(out).toMatch(/this is the wrong directory: set SELFHOST_PGLITE_DIR/);
+    expect(out).not.toMatch(/set DATABASE_URL/);
     expect(code).toBe(2);
+  });
+
+  it('refuses, withdrawing nothing, when a PGlite database is there and will not open', async () => {
+    // Not what a wipe leaves: the data is there, in a form this PGlite cannot
+    // read (another version, a damaged or locked directory).
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, 'PG_VERSION'), '19\n');
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    createPgliteDb.mockRejectedValue(new Error('database files are incompatible with server'));
+    await expect(run()).rejects.toThrow(/could not be opened: database files are incompatible with server\. Nothing has been withdrawn\./);
+    expect(revoke).not.toHaveBeenCalled();
   });
 
   it('opens a PGlite directory that holds a database, as before', async () => {
@@ -561,6 +596,27 @@ describe('what only you can remove comes from the mapping files', () => {
     vi.stubEnv('CONFIG_DIR', dir);
     await expect(run()).rejects.toThrow(/no mapping file/i);
     expect(revokeStoredCredentials).not.toHaveBeenCalled();
+  });
+});
+
+describe('run as a script, on either kind of machine', () => {
+  // Until alpha.27 the module's URL was matched against the script's path from
+  // its first '/', and a Windows path has none: `forget-me` printed nothing
+  // there, exited 0, and the guide's next step deletes `secrets.cmd`.
+  it('knows itself by a Windows path', async () => {
+    const { isTheScript } = await import('./forget-me.ts');
+    const url = 'file:///C:/Users/op/Ownpace/apps/selfhost/src/forget-me.ts';
+    expect(isTheScript('C:\\Users\\op\\Ownpace\\apps\\selfhost\\src\\forget-me.ts', url, true)).toBe(true);
+    expect(isTheScript('c:\\users\\op\\ownpace\\apps\\selfhost\\src\\forget-me.ts', url, true)).toBe(true);
+    expect(isTheScript('C:\\Users\\op\\Ownpace\\apps\\selfhost\\src\\index.ts', url, true)).toBe(false);
+  });
+
+  it('knows itself by a POSIX path, and not when it is only imported', async () => {
+    const { isTheScript } = await import('./forget-me.ts');
+    const url = 'file:///srv/ownpace/apps/selfhost/src/forget-me.ts';
+    expect(isTheScript('/srv/ownpace/apps/selfhost/src/forget-me.ts', url, false)).toBe(true);
+    expect(isTheScript('/srv/ownpace/node_modules/vitest/vitest.mjs', url, false)).toBe(false);
+    expect(isTheScript(undefined, url, false)).toBe(false);
   });
 });
 
