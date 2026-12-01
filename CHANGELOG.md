@@ -57,6 +57,15 @@ publishes its port on loopback alone. Live runs neither test server.
   read is still overwritten, as D4 accepted. It reaches only a target whose ETags are weak.
   `packages/engines/src/target-edit-protection.unit.test.ts` holds it.
 
+- **A card or event is found by its UID on a target that writes a line end as `&#xD;`** (0006 §X:
+  an outside, read-only check of 2026-12-01, RSK-01 F25). Both editions. The reader of a DAV
+  target's answers decoded a character reference only in decimal, `&#13;`, so on a server that
+  writes the hex form, `&#xD;` stayed in every UID it sent: verification found none of the cards
+  and events there, and no lookup by UID matched. It also decoded `&#38;amp;` twice, to `&` where
+  the text is `&amp;`, and threw on a reference past U+10FFFF. Now one pass reads each reference
+  once, in either form, and leaves one that names no character as it was written.
+  `packages/engines/src/dav-multistatus.unit.test.ts` holds it.
+
 ## [0.2.0-alpha.25] - 2026-11-30
 
 Four plans, Free, Small, Medium and Large, where there were five: Extra large goes, past Large the

@@ -119,6 +119,40 @@ describe('unescapeXml', () => {
     // "&amp;lt;" is the literal text "&lt;", not "<".
     expect(unescapeXml('&amp;lt;')).toBe('&lt;');
   });
+
+  // AN OUTSIDE, READ-ONLY CHECK OF 2026-12-01 (RSK-01 F25). Only the decimal
+  // form `&#13;` was decoded. A server that writes a CR as `&#xD;` left it in
+  // every card's UID, so no card on that target was found by its UID.
+  it('decodes the hex form of a character reference too', () => {
+    expect(unescapeXml('UID:a&#xD;')).toBe('UID:a\r');
+    expect(unescapeXml('&#x41;&#65;')).toBe('AA');
+  });
+
+  it('leaves a reference to no character as it was written, and does not throw', () => {
+    // Past U+10FFFF, `String.fromCodePoint` threw a RangeError; a surrogate is
+    // no character either.
+    expect(() => unescapeXml('&#1114112;')).not.toThrow();
+    expect(unescapeXml('&#1114112;')).toBe('&#1114112;');
+    expect(unescapeXml('&#xD800;')).toBe('&#xD800;');
+  });
+
+  it('decodes each reference once: "&#38;amp;" is the literal text "&amp;"', () => {
+    expect(unescapeXml('&#38;amp;')).toBe('&amp;');
+  });
+
+  it('lets a UID lookup match a card whose line ends were written as &#xD;&#xA;', () => {
+    const book = (card: string): string =>
+      `<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:card="urn:ietf:params:xml:ns:carddav">` +
+      `<d:response><d:href>/dav/c/1.vcf</d:href><d:propstat><d:prop><card:address-data>${card}` +
+      `</card:address-data></d:prop></d:propstat></d:response></d:multistatus>`;
+    expect(
+      findHrefByUid(book('BEGIN:VCARD&#xD;&#xA;VERSION:3.0&#xD;&#xA;UID:abc-123&#xD;&#xA;FN:X&#xD;&#xA;END:VCARD'), 'abc-123', 'address-data'),
+    ).toBe('/dav/c/1.vcf');
+    // And where only the CR is escaped.
+    expect(
+      findHrefByUid(book('BEGIN:VCARD&#xD;\nVERSION:3.0&#xD;\nUID:abc-123&#xD;\nFN:X&#xD;\nEND:VCARD'), 'abc-123', 'address-data'),
+    ).toBe('/dav/c/1.vcf');
+  });
 });
 
 describe('extractUid', () => {
