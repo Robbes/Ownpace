@@ -46,6 +46,27 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
 
+- **An event, card or file deleted on a target with weak ETags is not written there again when
+  its source changes** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F19; workplans
+  0149 and 0168). Both editions. A weak ETag cannot go as `If-Match`, so a CalDAV, CardDAV or
+  WebDAV rewrite of such a copy reads it first and compares (0149 D4). A read that found nothing,
+  or that failed, counted as "no version to compare", and the write, sent with no precondition,
+  made the copy the person had deleted again, where a strong version reports it gone from the
+  target (0168). Now 404 or 410 reports it gone and writes nothing; any other answer that is not
+  2xx fails the item, and its retry asks again; and a copy still ours is written with
+  `If-Match: *`, so one deleted after the read is refused and reported gone too. An edit after the
+  read is still overwritten, as D4 accepted. It reaches only a target whose ETags are weak.
+  `packages/engines/src/target-edit-protection.unit.test.ts` holds it.
+
+- **A card or event is found by its UID on a target that writes a line end as `&#xD;`** (0006 §X:
+  an outside, read-only check of 2026-12-01, RSK-01 F25). Both editions. The reader of a DAV
+  target's answers decoded a character reference only in decimal, `&#13;`, so on a server that
+  writes the hex form, `&#xD;` stayed in every UID it sent: verification found none of the cards
+  and events there, and no lookup by UID matched. It also decoded `&#38;amp;` twice, to `&` where
+  the text is `&amp;`, and threw on a reference past U+10FFFF. Now one pass reads each reference
+  once, in either form, and leaves one that names no character as it was written.
+  `packages/engines/src/dav-multistatus.unit.test.ts` holds it.
+
 - **On the Windows appliance, `uninstall-task.ps1 -IncludeData` asks before it deletes the
   migration ledger, and deletes only the appliance's own data folder** (0006 §X: an outside,
   read-only check of 2026-12-01, RSK-01 F15). The script and the runbook said it asks; it did not,

@@ -47,7 +47,7 @@ interface Sent {
  * A DAV server holding one object at version `current` (none when undefined,
  * and nothing at all when `gone`). It honours `If-Match` as a real server does:
  * a PUT or DELETE naming another version, or any version when there is none to
- * match, is refused with 412.
+ * match, is refused with 412, and `*` matches whatever object is there.
  */
 function davServer(options: { current?: string; gone?: boolean; putEtag?: string } = {}) {
   const sent: Sent[] = [];
@@ -65,7 +65,9 @@ function davServer(options: { current?: string; gone?: boolean; putEtag?: string
       }
       if (o.method === 'PUT' || o.method === 'DELETE') {
         const ifMatch = call.headers['If-Match'];
-        if (ifMatch !== undefined && (options.gone || ifMatch !== `"${options.current}"`)) return answer(412);
+        if (ifMatch !== undefined && (options.gone || (ifMatch !== '*' && ifMatch !== `"${options.current}"`))) {
+          return answer(412);
+        }
         if (o.method === 'DELETE') return answer(204);
         // A server takes the whole body before it answers, which is when a
         // streamed PUT's digest becomes a fact about the file.
@@ -275,11 +277,13 @@ describe('a rewrite', () => {
       expect(s.of('PUT')[0]!.headers['If-Match']).toBeUndefined();
     });
 
-    it(`${w.name}: a weak version keeps the read and the comparison, and no If-Match (D4)`, async () => {
+    it(`${w.name}: a weak version keeps the read and the comparison, and asks only that the copy is still there (D4)`, async () => {
       const same = davServer({ current: 'v1' });
       expect((await w.rewrite(w.make(same.client) as never, 'W/v1')).updated).toBe(true);
       expect(same.of('HEAD')).toHaveLength(1);
-      expect(same.of('PUT')[0]!.headers['If-Match']).toBeUndefined();
+      // Never the weak version itself, which could not match; `*` refuses a
+      // copy deleted after the read (RSK-01 F19).
+      expect(same.of('PUT')[0]!.headers['If-Match']).toBe('*');
 
       const changed = davServer({ current: 'somebody-elses-edit' });
       expect((await w.rewrite(w.make(changed.client) as never, 'W/v1')).conflicted).toBe(true);
@@ -315,6 +319,30 @@ describe('a chunked WebDAV rewrite', () => {
     expect(s.of('HEAD')).toHaveLength(1);
     expect(s.of('MKCOL'), 'no upload was begun over the edit').toHaveLength(0);
     expect(s.of('PUT'), 'no piece went out over the edit').toHaveLength(0);
+  });
+
+  it('with a weak version and the copy deleted on the target, says it is gone and begins no upload', async () => {
+    // The MOVE that assembles the pieces can carry no `If-Match: *` of its own
+    // (Sabre checks `If-Match` there against the upload, not the file), so the
+    // read before the upload is what keeps a deleted copy deleted (RSK-01 F19).
+    const s = davServer({ gone: true });
+    const writer = new WebDAVTargetWriter(
+      { url: `${BASE}/files/alice/`, username: 'alice', password: 'pw', uploadChunkBytes: 2 },
+      { ledger: emptyLedger, tenantId: TENANT, mappingId: MAPPING, httpClient: s.client },
+    );
+    const result = await writer.upsertFile(
+      '',
+      {
+        item: { path: 'notes.txt', name: 'notes.txt', isDirectory: false, size: 5, modifiedAt: '', sourceRef: '' },
+        content: new TextEncoder().encode('large'),
+      } as never,
+      { overwrite: true, expectedTargetVersion: 'W/v1' },
+    );
+
+    expect(result.goneFromTarget).toBe(true);
+    expect(s.of('MKCOL'), 'no upload was begun').toHaveLength(0);
+    expect(s.of('PUT'), 'no piece went out').toHaveLength(0);
+    expect(s.of('MOVE'), 'nothing was assembled').toHaveLength(0);
   });
 });
 
