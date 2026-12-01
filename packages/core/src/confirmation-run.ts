@@ -121,6 +121,17 @@ export interface ConfirmationRecorder {
     runId: string;
     finding: { itemId: string; answer: ConfirmedFinding['answer'] };
   }): Promise<void>;
+  /**
+   * Write whatever `record` is still holding. Optional: a recorder that writes
+   * each finding as it is recorded holds nothing.
+   *
+   * The pass awaits it as the last step of its work, BEFORE the run row says
+   * the pass is over, so the confirmed list is complete the moment the run
+   * lands, and a write that fails closes the run `failed` rather than leaving
+   * it `succeeded` over answers nobody wrote down (an outside, read-only check
+   * of 2026-12-01, RSK-01 F13).
+   */
+  flush?(): Promise<void>;
 }
 
 /**
@@ -371,6 +382,14 @@ export async function runConfirmationPass(args: {
         if (await outOfBytes(spends)) break;
       }
     }
+    // Rule 3, before the row closes: the answers the recorder still holds are
+    // written while the pass can still fail over them. The row closed first
+    // used to say `succeeded`, or `cancelled`, while up to a batch of answers
+    // was still unwritten, so a list read when the run landed could miss
+    // them, and a write that then failed was only logged (an outside,
+    // read-only check of 2026-12-01, RSK-01 F13). Inside the try, so a
+    // failed write closes the run `failed`, as any other failure does.
+    await args.ledger.flush?.();
   } catch (err) {
     // Rule 3: what is already recorded stays recorded — nothing is undone here.
     // The counters go on the row so a person can see how far it got, which is
