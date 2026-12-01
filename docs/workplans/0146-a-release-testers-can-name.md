@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: alpha.27 parked again, for the PGlite gates and the plan for one error field (T2).**
+The owner wrote on 2026-12-01, of plan 0181's first two tasks and the plan for one error field:
+*"Can you add these to 27?"* and *"I waive the waiting and nights"*. Two pull requests join
+alpha.27 after #2288. The plan 0182 (#2289, merged as `723eca74`), whose eight decisions the owner
+took the same day, *"0182: all advised"*: its work is alpha.28's. And #2290: 0181 T1's
+measurements and T4's upgrade gate on the PGlite night, with 0182's decisions recorded. The plan
+merged first and #2290 merges last: **alpha.27's C is #2290's squash**, and every check owed
+before the tag runs on it again: its push runs, its Windows smoke, the image scans, the scan of
+the running API and the three E2E lanes, one at a time. On #2288's squash, `ed23a698`, only E2E
+(managed) ran, run 46756748663, which passed; no self-hosted lane ran on it. The waiver (#2287)
+stands for this C too. [Unreleased] stays empty: #2290's entry is in
+alpha.27's section, and a plan gets none.
+
 **2026-12-01: alpha.27 parked for the outside check's data finding (T2).** An outside, read-only
 check of 2026-12-01 at 01:00 quoted five places under "data" (RSK-09), and one was true: when the
 job queue refused a scan's job, `verify/start` answered 502 with the queue's own error and stored
@@ -24,13 +37,14 @@ same words. `v0.2.0-alpha.27` joins `WAIVER_VERSIONS` in `scripts/release-nights
 both list guards name it, and `v0.2.0-alpha.28` is now the version a waiver is refused for;
 `docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the E2E
 runs in their place are read as for alpha.26. C was the fold's squash, `6d1dc39d` (#2286), until
-the owner parked alpha.27 for the outside check's data finding (above): C is now #2288's squash,
+the owner parked alpha.27 for the outside check's data finding, then #2288's squash, `ed23a698`,
+until the owner parked it again for 0181's gates and plan 0182 (above): C is now #2290's squash,
 and the three E2E lanes run on it, one at a time; the release's entry names each run and its
 result, and the Release waits for all three. The lanes dispatched on `6d1dc39d` from 20:26 UTC,
 E2E (managed) run 46737659051 the first, prove the fold, not C. As alpha.26's did, it merged after
 the first C, as `5966e881`, and before the dispatch, and it stands for the new C: the Release reads
 `WAIVER_VERSIONS` from `main` as it is at the dispatch, and is given C as `commit`, which must be on
-`main`'s first-parent line, as #2288's squash is, after it. The guards: 119 of 119, and both fail
+`main`'s first-parent line, as #2290's squash is, after it. The guards: 119 of 119, and both fail
 with the new line taken out.
 
 **2026-12-01: the fold for `v0.2.0-alpha.27` (T2).** `package.json` and the API contract say
@@ -55,9 +69,10 @@ moved for two of its alerts, by hand. No entry's words change.
   before its tag.
 
 - **C and the freeze.** C was this fold's squash until alpha.27 was parked for the outside check's
-  data finding (above); it is now #2288's squash. From the fold until the tag only a waiver of the
-  nights, in the owner's words, and #2288 may merge to `main`: what is still open goes into
-  alpha.28.
+  data finding, then #2288's squash until it was parked again for 0181's gates and plan 0182
+  (above); it is now #2290's squash. From the fold until the tag only a waiver of the nights, in
+  the owner's words, #2288, the plan #2289 and #2290 may merge to `main`, #2290 last: what is
+  still open goes into alpha.28.
 - **The nights are waived** in the owner's words of 2026-12-01, for alpha.27 and alpha.28: *"I
   waive nights and waiting for both alphas"*. The waiver goes in a pull request of its own after
   C, and the Release waits for it. E2E (managed) and E2E (self-hosted) on Postgres and on PGlite

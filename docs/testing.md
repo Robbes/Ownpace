@@ -434,10 +434,11 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   the source over IMAPS, builds + starts the self-host appliance, and runs the restart-resume
   idempotency gate, then tears down. Installs `stalwart-cli` itself (same install
   step as `integration-tests`, see below) since it drives `setup-stalwart.sh`'s provisioning phase.
-  **The upgrade gate** (workplan 0179 T5), last, on the Postgres night and a Postgres dispatch
-  only: `scripts/previous-release.mjs` names the release to upgrade from (the newest
-  `CHANGELOG.md` release whose tag is published and is not this commit, so on the tagged commit
-  itself it is the release before), the step reads its index digest from GHCR and runs both
+  **The upgrade gate** (workplan 0179 T5), last, on both nights and every dispatch, Postgres and
+  PGlite (workplan 0181 T4; the Postgres night alone until alpha.27):
+  `scripts/previous-release.mjs` names the release to upgrade from (the newest `CHANGELOG.md`
+  release whose tag is published and is not this commit, so on the tagged commit itself it is the
+  release before), the step reads its index digest from GHCR and runs both
   `cosign verify` calls of `scripts/release-verify.mjs` on that digest, and
   `test/e2e/selfhost-upgrade.e2e.test.ts` starts that appliance by digest in a compose project of
   its own (`deploy/selfhost/compose.upgrade.yml`: its own container names and config directory),
@@ -446,9 +447,13 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   that the ledger's counts per data type and state are the ones read before, and that a pass
   after the upgrade completes and changes none of them. Every status is read through
   `statusAfterAPass`. It says when the two sides carry the same migrations: the upgrade is then
-  of the code only. Not covered: a newer Postgres, PGlite's state directory (by hand,
-  `scripts/upgrade-drill.sh`) and the managed edition. Its pure parts are held by
-  `scripts/the-release-an-upgrade-starts-from.unit.test.ts` and
+  of the code only. On the PGlite night the database is a directory the appliance holds open, so
+  the gate stops the appliance and reads the directory in a one-off container of its project with
+  the image's own Node and PGlite (`PGLITE_READ` in `test/e2e/upgrade-gate-lib.ts`): the released
+  image's engine before the upgrade, this build's after it, the same two queries as on Postgres.
+  Not covered: a newer Postgres server, Windows (0181 T5) and the managed edition;
+  `scripts/upgrade-drill.sh` stays the by-hand check of the released image swapped in place. Its
+  pure parts are held by `scripts/the-release-an-upgrade-starts-from.unit.test.ts` and
   `test/e2e/upgrade-gate-lib.unit.test.ts`.
   **The owner-flows gate** (workplan 0179 T6), after the archive gates and before the upgrade
   gate, on both backends: `test/e2e/selfhost-owner-flows.e2e.test.ts`, three mappings of its own

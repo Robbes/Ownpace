@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01, T1 measured and T4 built, in alpha.27.** The owner asked the same day for this
+plan's first two tasks in alpha.27: *"Can you add these to 27?"*, and *"I waive the waiting and
+nights"*. Both are in #2290. **T1** (§4.1) measured the carry-over on the appliance's own schema,
+the ledger chain's 73 migrations, with a ledger of a million items. The chunked way (§3.2 step 4)
+carried it in 73 s with at most 1.0 GB, every one of the 34 tables equal row for row. One whole
+dump of the same ledger does not fit in the dump tool at all, so the chunked way is T2's. PGlite
+lets a second process open a directory another holds open, and its `postmaster.pid` cannot tell
+an open directory from a crashed one (§3.2 step 1), so T2 holds a lock of the appliance's own.
+PostgreSQL 19's release notes are still to be read; T2 reads them against our SQL before it
+merges. **T4**: 0179 T5's upgrade gate now runs on the PGlite night and on PGlite dispatches too,
+and reads the directory with each image's own engine. The move itself (T2, T3), T5, T6 and T7
+stay alpha.28's. T5 waits for the owner's answer to D6 (b).
+
 **2026-12-01, planned; nothing is built.** Written from `main` at `7d83b00a`, for alpha.27,
 on the owner's words of that day: *"Also take into alpha 27 other work we had to do."* The
 Dependabot pull request #2262 (`@electric-sql/pglite` 0.5.17 to 0.6.1) stays open and untouched
@@ -20,10 +33,10 @@ before T5.
 | Task | Owner | State | Note |
 |---|---|---|---|
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
-| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ⬜ Not started | S. Settles the way rows move (§3.2) before T2 builds it. |
-| T2 The carry-over in the appliance | builder | 🕓 alpha.28, after T1 | M to L. §3. |
+| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes go to T2. |
+| T2 The carry-over in the appliance | builder | 🕓 alpha.28, after T1 | M to L. §3. PostgreSQL 19's release notes read against our SQL first. |
 | T3 PGlite 0.6.1 itself | builder | 🕓 With T2, in one pull request | S. Takes #2262's change. |
-| T4 The upgrade gate on PGlite | builder | 🕓 alpha.28, first | M. 0179 T5's gate, on the PGlite night too. |
+| T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01 in #2290 (alpha.27) | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
 | T5 Windows: an in-place upgrade from the previous release | builder | 🕓 alpha.28, first | M. A phase of `windows-payload.yml`. |
 | T6 The tests' engine | builder | 🕓 alpha.28 | S. |
 | T7 Docs and the release notes | builder | 🕓 With T2 | S. |
@@ -101,10 +114,12 @@ PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses th
 
 1. **Refuse early, change nothing.** Free space in the data root must be at least twice the
    directory's size plus a margin (a copy to read and the new cluster); the directory must not be
-   held open. PGlite writes
-   `postmaster.pid` while a directory is open and removes it on a clean close (seen in this plan's
-   test); a crash leaves it, so its presence alone cannot tell the two apart, and T1 settles how
-   the carry-over does.
+   held open. PGlite cannot say whether it is (T1, §4.1): its `postmaster.pid` names the process
+   `-42`, whichever wrote it, and stays after a crash; and PGlite opens a directory another
+   process holds open, without a word, both then writing to it. So the appliance holds a lock of
+   its own on the data root from its start to its clean stop, and the carry-over refuses while
+   another process holds it. A crashed directory needs no more than step 2: the old engine,
+   opening the copy, replays its journal, as at any start after a crash.
 2. **Read a copy, never the original.** The 18 directory is copied to the work area and the old
    engine opens the copy: opening can replay the journal of a directory not closed cleanly, which
    writes. The original stays as it was, byte for byte, until the swap.
@@ -114,14 +129,15 @@ PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses th
 4. **Move the schema, then the rows, then the rest.** The schema's first half
    (`pg_dump --schema-only --section=pre-data`), then each table's rows in bounded chunks through
    PGlite's `/dev/blob` (`COPY … TO` on the old engine, `COPY … FROM` on the new), then indexes,
-   constraints and policies (`--section=post-data`), then each sequence's position. One whole dump
-   restored by `exec` also works and is simpler, but holds the dump in memory twice, so its peak
-   grows with the ledger (§4); T1 chooses on the appliance's real schema and a ledger of a million
-   rows.
+   constraints and policies (`--section=post-data`), then each sequence's position. T1 chose this
+   way on the appliance's own schema (§4.1): 73 s and 1.0 GB at most for a million items. One
+   whole dump restored by `exec` is simpler, but its peak grows with the ledger, and at a million
+   items the dump tool cannot even make it: it is more SQL than Node holds in one string.
 5. **Check before the swap.** For every table, the row count and a checksum of its rows in key
    order are equal on both engines; so are the sequences' positions, the roles, the extensions,
-   the policies, and the migration ledger. Then a marker file in the work directory says it was
-   verified. Any difference stops here, with the original untouched.
+   the policies, and the migration ledger. Rights and constraints are compared by what they allow,
+   not as printed: T1 found two differences of form (§4.1). Then a marker file in the work
+   directory says it was verified. Any difference stops here, with the original untouched.
 6. **Swap.** Rename the 18 directory to its kept name, then the work directory to the
    directory's name. Both renames stay inside the data root, on one volume; on Windows nothing
    holds a handle by then, since the child process has ended.
@@ -174,6 +190,33 @@ the appliance's own schema: that is T1.
 The chunked way is faster and its memory does not grow with the ledger, so it is the plan's way
 unless T1 finds otherwise on the real schema. Row security, the policy and the sequence's next
 value came through the whole dump; the chunked run's table had no policy, so T1 checks them there.
+
+### 4.1 T1: the appliance's own schema, and a million items (2026-12-01)
+
+Measured as above, one run each: PGlite 0.5.17 (PostgreSQL 18.7) and 0.6.1 (19.0) under npm
+aliases of their own in one Node 22 process, and `@electric-sql/pglite-tools` 0.5.1. The 18
+directory was made as the appliance makes it: the ledger chain's 73 migrations applied the
+runner's way, one transaction per file, recorded in `schema_migrations`. Then a ledger of
+1,000,000 items in five data types and four states, with `item`'s unique key, 13 indexes and row
+security. Beside it went 2,000 runs, 100,000 run events and a few rows more: 1,103,128 rows in 34
+tables, a 2.08 GB directory, 1.1 GB of it the journal of the bulk insert.
+
+| What | Result |
+|---|---|
+| The copy of the 18 directory | 1 to 5 s. |
+| Both engines open | 2.7 to 3.1 s, 0.88 to 1.0 GB. |
+| The chunked way: the schema's first half, the rows in 50,000-row chunks in key order, then the second half | 0.5 s; 40.9 s for 1,103,128 rows; 25.1 s for indexes, constraints and policies. |
+| The chunked way, in all | 72.5 s, the copy included, and 1.0 GB at most, the check included. The 19 directory is 1.88 GB. |
+| The check (§3.2 step 5) | 24 s. All 34 tables equal, by row count and a checksum of every row in key order. The role, both extensions, 117 policies, 90 indexes, the trigger, row security on all 34 tables, 38 functions, the default privileges and the 73 migrations are equal too. |
+| Two differences of form, none of meaning | 19's deparser prints `mailbox_mapping_test_marker_check` with one pair of brackets fewer. `deployment_key`, whose one grant is its owner's default, comes back with no grant written: the same rights. |
+| One whole dump of the same ledger | Fails inside the dump tool: `pgDump` decodes the dump into one string, and it is longer than Node allows a string to be (about 537 million characters). |
+| An open directory | `postmaster.pid` names the process `-42` and the time it opened. A second process opened the directory while the first held it, and both wrote to it. |
+| A crashed directory | After a SIGKILL the file stays. The next open replays the journal and removes it at its clean close. PGlite 0.6.1 stopped on that 18 directory in 0.28 s, and no file changed. |
+
+So the chunked way is T2's. Its memory stays the same at any ledger size, and its time grows
+with the rows: about 70 s for a million, once per appliance. The whole dump fails at a million
+items. PostgreSQL 19's release notes were not read for T1; T2 reads their incompatibilities
+against our SQL before it merges.
 
 ## 5. The way back
 
