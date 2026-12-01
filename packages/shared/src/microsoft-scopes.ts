@@ -53,7 +53,7 @@ export function isMicrosoftTenant(tenant: string): boolean {
   const labels = tenant.split('.');
   // The last label is never all digits: that is an IPv4 address (`10.0.0.1`),
   // which names no directory, and no top-level domain is numeric.
-  return labels.length >= 2 && labels.every((label) => TENANT_LABEL.test(label)) && !/^[0-9]+$/.test(labels.at(-1)!);
+  return labels.length >= 2 && labels.every((label) => TENANT_LABEL.test(label)) && !/^[0-9]+$/.test(labels[labels.length - 1]!);
 }
 
 /**
