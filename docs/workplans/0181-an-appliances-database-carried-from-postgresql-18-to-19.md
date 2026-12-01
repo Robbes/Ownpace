@@ -1,0 +1,306 @@
+# Workplan 0181 — An appliance's database carried from PostgreSQL 18 to 19
+
+> **In one line:** PGlite 0.6 is PostgreSQL 19, and it cannot open the PostgreSQL 18 directory every PGlite appliance holds today: how that data is carried over at the appliance's first start, how that is proved on Linux and Windows, the way back, and the owner's six decisions.
+
+## Status — 2026-12-01 (update this block at the end of every session)
+
+**2026-12-01, planned; nothing is built.** Written from `main` at `7d83b00a`, for alpha.27,
+on the owner's words of that day: *"Also take into alpha 27 other work we had to do."* The
+Dependabot pull request #2262 (`@electric-sql/pglite` 0.5.17 to 0.6.1) stays open and untouched
+until T3; #2252 keeps PGlite out of Dependabot's npm group for this reason. The owner's decisions
+D1 to D6 (§7.2) are open. **The advice, in one line:** this plan in alpha.27; the two gates first
+(T4, T5), then the move and its carry-over together in the first alpha after alpha.27 (D1 (b));
+carried over by itself at the first start (D2 (a)); the old directory kept beside the new one
+(D3 (a)), for as long as a supported release runs PostgreSQL 18 (D4 (a)); live's deploy
+rehearsals kept on PostgreSQL 18 (D5 (c)); Windows proved on GitHub's Windows runner, and once by
+hand if the owner still runs a Windows appliance with data (D6 (a) and (b)).
+
+| Task | Owner | State | Note |
+|---|---|---|---|
+| T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
+| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ⬜ Not started | S. Settles the way rows move (§3.2) before T2 builds it. |
+| T2 The carry-over in the appliance | builder | 🕓 After D1 to D4 | M to L. §3. |
+| T3 PGlite 0.6.1 itself | builder | 🕓 With T2, in one pull request | S. Takes #2262's change. |
+| T4 The upgrade gate on PGlite | builder | 🕓 After D1 | M. 0179 T5's gate, on the PGlite night too. |
+| T5 Windows: an in-place upgrade from the previous release | builder | 🕓 After D1 and D6 | M. A phase of `windows-payload.yml`. |
+| T6 The tests' engine | builder | 🕓 After D5 | S. |
+| T7 Docs and the release notes | builder | 🕓 With T2 | S. |
+| T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
+
+## 1. In short
+
+- **Every PGlite appliance holds a PostgreSQL 18 directory.** The appliance has run PGlite's 0.5
+  line since before its first release (`v0.1.0-rc.1` pins `^0.5.4`), and that line is
+  PostgreSQL 18: read in the builds of 0.5.0 and 0.5.4 (18.3), 0.5.9 (18.6) and 0.5.17 (18.7).
+  `scripts/release-line.json` names `v0.1.0-rc.1` as the oldest release an appliance's ledger
+  upgrades from, so every directory a supported release made is an 18 one.
+- **PGlite 0.6 is PostgreSQL 19, and it cannot open one.** 0.6.0's one change is *"PostgreSQL
+  19.0"*; 0.6.1 is five fixes on top (§6). PostgreSQL's majors do not share an on-disk format,
+  and PGlite has no `pg_upgrade`. Taken as Dependabot offers it, an appliance on PGlite would
+  stop at its first start after the upgrade, with a message that does not say why (§2).
+- **So the move needs a carry-over:** the old engine reads the 18 directory, the new one writes a
+  19 directory from it, and the appliance checks the two agree before it swaps them. This plan
+  tried that on the two packages from npm: both engines run in one Node process, PostgreSQL 19's
+  `pg_dump` reads the 18 engine, and 300,000 rows moved in 12 seconds with every row equal (§4).
+- **The way back is the old directory, kept.** Nothing touches it before the swap; after the
+  swap the previous release can open it again once it is moved back (§5).
+- **Nothing forces the move today.** 0.5.17 carries PostgreSQL 18.7, the newest 18 that Docker
+  Hub's `postgres` image carries on 2026-12-01 (its newest 19 is 19.0). It becomes pressing if a
+  PostgreSQL 18 fix arrives that no 0.5 release carries: npm shows no tag for a 0.5 line, and
+  nothing read for this plan says whether one will come.
+- **Advice:** gates first, then the move, in the first alpha after alpha.27 (§7).
+
+## 2. What changes on disk
+
+- **Today.** `SELFHOST_PGLITE_DIR` is a PostgreSQL 18 cluster (`PG_VERSION` reads `18`): at
+  `/data/state/pglite` in the `appdata` volume (`compose.pglite.yml`), at
+  `C:\ProgramData\OpenMigrate\pglite` on Windows (`install-task.ps1`'s data root), or inside the
+  payload when started by hand. 18.3 to 18.7 share one format, so every 0.5 release opens every
+  other's directory.
+- **PGlite 0.6.1 on an 18 directory.** In this plan's test it stopped within a quarter of a
+  second with *"PGlite failed to initialize properly"*, which names neither version, and changed
+  no file in the directory (every file's checksum, before and after). PGlite 0.5.17 on a 19
+  directory stopped the same way, again changing nothing. So a failed open is harmless, and the
+  new build must read `PG_VERSION` itself, before PGlite does, to say what is wrong.
+- **After the move.** The same path holds a PostgreSQL 19 cluster (`PG_VERSION` reads `19`),
+  written by the carry-over. Beside it, in the same data root: the 18 directory, kept and renamed
+  with the date (D3), and, while a carry-over runs, its work directory. The sizes stay alike:
+  44 MB became 44 MB at 20,000 rows, and 257 MB became 222 MB at 300,000 (a cluster written fresh
+  is compact).
+- **Untouched.** The appliance on the bundled Postgres server (the default `compose.yml`) keeps
+  its PostgreSQL 18.7 image; live and the OTA stack run PostgreSQL 18 servers; neither runs PGlite.
+
+## 3. Carrying an appliance's data from 18 to 19
+
+### 3.1 When and where
+
+Before anything opens the database, the appliance reads `PG_VERSION`. Two entry points open it
+today, and both get this check: `start()` in `apps/selfhost/src/index.ts` (the container and the
+Windows payload's `start.mjs`) and `apps/selfhost/src/forget-me.ts`.
+
+| `PG_VERSION` | What happens |
+|---|---|
+| absent, no work directory | A new install: PGlite 0.6 makes a 19 cluster, as today. |
+| `19` | Opened as today. |
+| `18` | Carried over first (§3.2), then opened. |
+| anything else | Refused: one message naming the version found and the directory. |
+
+`forget-me` does not carry over: on an 18 directory it asks the operator to start the appliance
+once first, so the one carry-over happens where its logs are read.
+
+### 3.2 The steps
+
+The carry-over runs in a Node process of its own, which the appliance starts and waits for: it
+loads both engines, which this plan measured at about 0.56 GB together where one takes 0.43 to
+0.48 GB, and the memory goes back when it ends. The old engine is PGlite 0.5.17 under an npm alias
+of its own, pinned exactly, imported by nothing but the carry-over, and excluded from Dependabot.
+The dump tool is `@electric-sql/pglite-tools` 0.5.1, the release that pairs with 0.6.1: its
+PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses the newer `pg_dump`.
+
+1. **Refuse early, change nothing.** Free space in the data root must be at least twice the
+   directory's size plus a margin (a copy to read and the new cluster); the directory must not be
+   held open. PGlite writes
+   `postmaster.pid` while a directory is open and removes it on a clean close (seen in this plan's
+   test); a crash leaves it, so its presence alone cannot tell the two apart, and T1 settles how
+   the carry-over does.
+2. **Read a copy, never the original.** The 18 directory is copied to the work area and the old
+   engine opens the copy: opening can replay the journal of a directory not closed cleanly, which
+   writes. The original stays as it was, byte for byte, until the swap.
+3. **Make the 19 cluster** in the work directory with the new engine, `pgcrypto` loaded as the
+   driver loads it. Make the roles the old cluster has beyond PostgreSQL's own: `pg_dump` leaves
+   roles out, and the appliance's chain makes `app_user`, which every grant and policy names.
+4. **Move the schema, then the rows, then the rest.** The schema's first half
+   (`pg_dump --schema-only --section=pre-data`), then each table's rows in bounded chunks through
+   PGlite's `/dev/blob` (`COPY … TO` on the old engine, `COPY … FROM` on the new), then indexes,
+   constraints and policies (`--section=post-data`), then each sequence's position. One whole dump
+   restored by `exec` also works and is simpler, but holds the dump in memory twice, so its peak
+   grows with the ledger (§4); T1 chooses on the appliance's real schema and a ledger of a million
+   rows.
+5. **Check before the swap.** For every table, the row count and a checksum of its rows in key
+   order are equal on both engines; so are the sequences' positions, the roles, the extensions,
+   the policies, and the migration ledger. Then a marker file in the work directory says it was
+   verified. Any difference stops here, with the original untouched.
+6. **Swap.** Rename the 18 directory to its kept name, then the work directory to the
+   directory's name. Both renames stay inside the data root, on one volume; on Windows nothing
+   holds a handle by then, since the child process has ended.
+7. **Start as usual.** This build's migrations run on the carried-over database, as after any
+   upgrade, and the downgrade guard and every other rule of the quickstart's *Upgrades* hold.
+
+### 3.3 Interrupted, and started again
+
+At each start the appliance reads what is there and goes on from it; a carry-over is never half
+resumed, only finished or begun again.
+
+| The directory | The work directory | The kept directory | At the next start |
+|---|---|---|---|
+| `18` | any | any | The work directory is removed and the carry-over begins again, with a kept name of its own date. |
+| absent | verified | present | The second rename is done (a stop between the two renames), then the start goes on. |
+| absent | not verified, or absent | present | Refused: the kept directory is named and the operator is told how to put it back. A state the steps above never leave. |
+| `19` | present | any | The leftover work directory is removed, with a log line, and the start goes on. |
+
+### 3.4 What the operator sees
+
+- **On the way:** log lines that say the directory was made by PostgreSQL 18 and is being
+  carried over to 19, a line per large table, and at the end the rows and tables carried, the
+  time taken, and the kept directory's path and size. Once the database is open, one event on the
+  appliance's log page (0129) says the same in one sentence.
+- **When it cannot:** the appliance does not start. One message says what failed, that nothing in
+  the directory was changed, and the two ways on: start it again (a carry-over begins anew each
+  time), or go back to the release it came from (§5). The exit is non-zero: Docker restarts the
+  container and each start tries again; on Windows the task stops and its lines are in the data
+  root's `logs` folder.
+- **At every later start,** while the kept directory is there: one line with its path, its size,
+  and how to remove it.
+
+## 4. What was measured for this plan
+
+On a Linux build machine, Node 22, the two packages from npm, one run each, on a synthetic table
+(a uuid key, `jsonb`, `bytea`, text, a `bigserial`, an index, row security and one policy). Not
+the appliance's own schema: that is T1.
+
+| What | Result |
+|---|---|
+| A fresh engine, ready | 18.7: 2.2 to 2.4 s, 0.43 to 0.45 GB. 19.0: 2.0 to 2.2 s, 0.45 to 0.48 GB (three runs each). |
+| PGlite 0.6.1 opening an 18 directory | Stopped in 0.23 s, *"PGlite failed to initialize properly"*; no file changed. |
+| PGlite 0.5.17 opening a 19 directory | Stopped in 0.13 s, the same words; no file changed. |
+| PostgreSQL 18's `pg_dump` (pglite-tools 0.4.17) on 20,000 rows | 0.26 s, 5.3 MB, one `INSERT` per row; no roles. |
+| PostgreSQL 19's `pg_dump` (pglite-tools 0.5.1) on the 18 engine | Works: 0.7 s, the same SQL as 18's own but for its comments. |
+| Both engines in one process, 20,000 rows (44 MB) | One dump restored by `exec`: 5.6 s, 0.56 GB at most; every row equal (count, and a checksum of every value). |
+| 300,000 rows (257 MB), one dump | 19 s (3.3 to dump 93 MB, 15.9 to restore), 1.07 GB at most; every row equal; the 19 directory 222 MB. |
+| 300,000 rows, schema dump and rows in 50,000-row chunks | 11.9 s, 0.83 GB at most; every row equal. |
+
+The chunked way is faster and its memory does not grow with the ledger, so it is the plan's way
+unless T1 finds otherwise on the real schema. Row security, the policy, and the sequence's next
+value came through both ways.
+
+## 5. The way back
+
+- **Before the swap:** nothing in the directory has changed. The appliance refuses to start and
+  says so; the release it came from opens the directory as before.
+- **After the swap:** the previous release cannot open the 19 directory (it stops at once, with
+  PGlite's own words, changing nothing). To go back: stop the appliance, move the 19 directory
+  aside, rename the kept directory back, start the previous release. What is lost is what the
+  ledger recorded after the carry-over, and the older release's next pass may copy those items
+  again. So the docs advise going forward (a fix in a new release) unless the 19 database is
+  unusable.
+- **The operator's backup** (the quickstart asks for one before every upgrade) is the second way
+  back. A backup of an 18 directory restores into a 19 build, which carries it over at its next
+  start; a backup of a 19 directory does not restore into an older build, as today a database
+  newer than the build is refused.
+
+## 6. What else the 0.6 line brings or breaks
+
+- **The package.** 0.6.0 is PostgreSQL 19.0, nothing else. 0.6.1 fixes: `idb://` keeping a
+  truncated file, quoting a mixed-case key in `live.*`, faster `loadDataDir` and `clone()`,
+  `clone()` sharing a directory, and `syncToFs()` waiting for a sync already queued. We use none
+  of `idb://`, `live.*` or `clone()`; the appliance's Node file system (`dist/fs/nodefs.js`) is the
+  same file in both versions, and the README is unchanged. The unit tier's pristine cluster uses
+  `loadDataDir`, which gets faster.
+- **Extensions.** `pgcrypto`, the one the driver loads, keeps its import path. 0.6 adds two
+  contrib modules of PostgreSQL 19 (`pg_plan_advice`, `pg_stash_advice`) we do not load.
+- **Size.** `pglite.wasm` 9.1 to 9.5 MB, `pglite.data` 6.2 to 6.3 MB, the package 26.4 to 27.0 MB
+  unpacked. Keeping the old engine and the dump tool for the carry-over adds about 28 MB unpacked
+  to the image and the payload, and about 9 MB to the Windows zip, which is 47.9 MB for alpha.26.
+- **Our code on 19.** CI passed on #2262's head (`8ac87d4e`, run 46646193555 of 2026-12-01): the
+  four unit shards, the integration tests on both architectures, the UI tests and the lint, so
+  our migrations and queries run on PostgreSQL 19 in memory. Not run on 0.6 yet: E2E
+  (self-hosted) on PGlite, the Windows payload, and any upgrade.
+- **PostgreSQL 19's own release notes** were not read for this plan; T1 reads their list of
+  incompatibilities against our SQL.
+- **The tests that stand in for live's PostgreSQL 18.** 101 test files of the API and 21 of the
+  worker run on PGlite, and so do the rehearsals of live's deploy scripts
+  (`one-copy-before-each-update`, `a-deploy-from-a-named-tag`,
+  `a-deploy-the-owner-waited-hours-to-prove`, `a-rehearsal-that-cleans-up`). Moved to 0.6, they
+  run on 19 while live, the OTA stack and the integration tests run 18: D5.
+- **Two majors at once.** Until a plan of its own moves the servers, the appliance on PGlite runs
+  19 and everything else 18. Migrations already run on both engines (ADR-0028); CI's unit tier
+  then tries them on 19 and the integration tier on 18.
+- **Words that stop being true.** `pglite-driver.ts` says PGlite means *"no major-version upgrade
+  to perform on somebody's laptop"*; `scripts/upgrade-drill.sh`, run by hand before a release,
+  exists for exactly this (*"a format change between releases would break every appliance upgrade
+  in the field"*) and would stop at the first release on 0.6 without a carry-over. T3 and T7
+  correct both.
+
+## 7. Order, sizes and the owner's decisions
+
+### 7.1 The tasks in order
+
+Sizes: S is under a day, M one to three days, L more. Run time is per run, on the one runner.
+
+| # | What | Size | Adds to a run | Why here |
+|---|---|---|---|---|
+| T1 | The carry-over on the appliance's own schema and on a ledger of a million rows: time, peak memory, both ways of §3.2; how an open directory is told from a crashed one; PostgreSQL 19's incompatibilities read against our SQL | S | nothing | T2 builds what T1 measured, not what this plan guessed. |
+| T4 | 0179 T5's upgrade gate on the PGlite night and on PGlite dispatches, from the previous release | M | about 3 min | It holds today's PGlite upgrades too, before anything moves; on the move's branch it is the carry-over's proof with real data. |
+| T5 | `windows-payload.yml`: the previous release's zip (its published asset, its sums checked) started on a data root, rows written through its own engine, stopped; this payload started on the same data root; then the way back | M | a few minutes, on GitHub's Windows runner | Windows has no other upgrade proof since the by-hand run of 2026-08-13. |
+| T2 | The carry-over (§3), tests first: an 18 directory made by the old engine in the test, carried over with every row equal; each step failing in turn leaves the original untouched and the appliance refusing with its message; a stop between the two renames finished at the next start; too little space refused before anything is written; a `17` or `20` directory refused | M to L | about the carry-over's time, once per appliance | The move itself. |
+| T3 | PGlite 0.6.1, as #2262 has it; the driver's header corrected; ADR-0028 gets an operative rule (a PGlite release that moves PostgreSQL's major carries a directory over at start); `dependabot.yml`'s comment, and the alias excluded | S | nothing | One pull request with T2: either alone breaks an appliance or carries nothing. |
+| T6 | The tests' engine, as D5 answers | S | nothing | With T3. |
+| T7 | The quickstart's *Upgrades* and *Backup*, the Windows runbook, `docs/release.md` (the drill now carries over), `upgrade-drill.sh`'s header, the CHANGELOG, and a line for appliance operators in the release notes: back up first | S | nothing | With T2. |
+| T8 | The old engine and the carry-over removed, with their gate leg | S | less | When D4 says. |
+
+**Advice: T1 now; T4 and T5 next, each its own pull request, merged before the move; then T2, T3,
+T6 and T7 as one pull request that merges only when T4's gate and T5's phase pass on its branch.**
+T4 and T5 come first because they hold the upgrade an appliance does today, so they earn their
+place even if the move waited; and on the move's branch the previous release is still on 0.5, so
+they are the carry-over's proof with real data. Once the first release on 0.6 is out, the
+previous release is on 19 too: T4 then keeps a second leg, from the last release on PostgreSQL 18,
+for as long as D4 keeps the carry-over.
+
+### 7.2 Decisions for the owner
+
+- **D1. Which alpha.** (a) alpha.27, held until T1 to T7 pass; (b) this plan in alpha.27, the
+  move in the first alpha after it, as that alpha's one change that is one-way for appliances;
+  (c) wait for PGlite's next 0.6 releases, or PostgreSQL 19.1, before building. **Advice: (b).**
+  The move is one-way for every PGlite appliance, needs two gates that do not exist yet, and
+  nothing forces it today; alpha.27's other fixes should not wait for it.
+- **D2. How the data is carried over.** (a) By the appliance itself at its first start, the old
+  directory kept; (b) by a command the operator runs, the appliance refusing an 18 directory until
+  then; (c) not at all: the appliance refuses an 18 directory, and the operator starts empty and
+  rebuilds the ledger from the targets with a reindex, losing its decisions, failures and history.
+  **Advice: (a)**, as the schema's migrations run today: the quickstart promises an in-place
+  upgrade, and an operator who misses a step in (b) gets an appliance that will not start.
+- **D3. The old directory afterwards.** (a) Kept beside the new one, named with the date, until
+  the operator removes it, and named in the log at every start; (b) removed by the appliance some
+  days later; (c) not kept, the operator's backup being the way back. **Advice: (a).** It is the
+  way back that needs no backup, and it costs one copy of the directory's size.
+- **D4. How long the carry-over stays.** (a) While `scripts/release-line.json`'s oldest supported
+  ledger release runs PostgreSQL 18, which every release from `v0.1.0-rc.1` to the last on 0.5
+  does: it goes when the owner moves that line past them, and a guard holds the two together;
+  (b) a fixed number of releases; (c) for good. **Advice: (a)**, as it ties the promise to the
+  one place that already says which upgrades are supported.
+- **D5. The tests that stand in for live's PostgreSQL 18.** (a) All move to 19 with the
+  appliance, 18 staying covered by the integration tests, the managed chain's upgrade proof on
+  Postgres 18 and E2E (managed); (b) all stay on the 18 engine while live runs 18; (c) the
+  rehearsals of live's deploy scripts stay on 18 and the rest moves. **Advice: (c).** Those
+  rehearsals are the only tries of live's copy and deploy SQL before a hold, and the 18 engine is
+  in the repository anyway until T8, when live's own move decides again; the API and worker tests
+  gain nothing from staying behind.
+- **D6. Windows.** (a) T5's phase on GitHub's Windows runner, with rows written by the previous
+  payload's own engine, as the gate; (b) also once by hand, on the owner's own Windows appliance
+  with real data, before the release, as on 2026-08-13. **Advice: (a), and (b) if the owner still
+  runs a Windows appliance with data:** the runner has no sources, so only (b) carries a real
+  ledger across on Windows.
+
+## 8. How it is proved, and done means
+
+- **Off the stack (T2):** the unit cases of §7.1, each failing before the carry-over exists.
+- **E2E (self-hosted, PGlite) with T4's gate, on the move's branch:** the previous release's
+  appliance (PGlite 0.5, PostgreSQL 18) copies the seeded sources, then this build (0.6, 19)
+  starts on the same volume: carried over, the ledger's counts equal before and after, every
+  migration applied, and a pass after it that creates nothing.
+- **Windows (T5), on the move's branch:** carried over, healthy, the rows equal, the kept
+  directory there; then the previous payload starts on the kept directory moved back.
+- **By hand before the release:** `scripts/upgrade-drill.sh` from the previous release, and D6
+  (b) if answered so.
+- **Done means:** all of the above green on the move's last head, with E2E (self-hosted, Postgres)
+  and CI; merged after the owner's answers; released in the alpha D1 names, its notes telling
+  appliance operators to back up first; this plan's Status block saying so.
+
+## 9. Out of scope
+
+- **Moving live, the OTA stack and the bundled appliance's server to PostgreSQL 19.** A plan of
+  its own, one-way for live, when PostgreSQL 19 has a few releases behind it.
+- **PGlite in a browser.** Nothing here runs one.
+- **Related:** ADR-0028 (PGlite in the appliance), workplans 0015 (the Windows appliance), 0016
+  (PGlite's adoption), 0025 T5 (the upgrade drill) and 0179 T5 (the upgrade gate); #2252 and
+  `dependabot.yml`, which keep PGlite out of the npm group; #2262.
