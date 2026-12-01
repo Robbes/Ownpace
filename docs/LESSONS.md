@@ -3269,6 +3269,10 @@ reading a file drops off its entry by itself.
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [idp-wiring](../scripts/idp-wiring.unit.test.ts) — The identity provider's wiring (ADR-0042), checked where it is checkable.
 
+### `scripts/check-fixture-uuid-collisions.sh`
+
+- [a-fixture-uuid-the-collision-guard-could-not-see](../scripts/a-fixture-uuid-the-collision-guard-could-not-see.unit.test.ts) — A FIXTURE UUID THE COLLISION GUARD COULD NOT SEE (an outside, read-only check of 2026-12-01, RSK-01 F16).
+
 ### `scripts/clock-watch.mjs`
 
 - [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
@@ -4787,6 +4791,14 @@ Reads:
 - `packages/testing/fixtures/stalwart/Dockerfile`
 - `packages/testing/src/testcontainers-setup.ts`
 - `scripts/a-service-that-phones-home.unit.test.ts`
+
+### [a-fixture-uuid-the-collision-guard-could-not-see](../scripts/a-fixture-uuid-the-collision-guard-could-not-see.unit.test.ts)
+
+A FIXTURE UUID THE COLLISION GUARD COULD NOT SEE (an outside, read-only check of 2026-12-01, RSK-01 F16).
+
+Reads:
+
+- `scripts/check-fixture-uuid-collisions.sh`
 
 ### [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts)
 
