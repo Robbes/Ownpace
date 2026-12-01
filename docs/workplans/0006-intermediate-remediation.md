@@ -941,8 +941,11 @@ Postgres and on PGlite, one at a time, on the commit it merged.
     set where it runs, takes its list from the mapping files, and ends in *NOT DONE*, with a
     non-zero exit, when anything failed; the guide says how to run it with the appliance's
     environment. It withdraws a token no mapping reads any more too, on purpose: that token still
-    works at Google. Left as it was: run after the data is wiped, it refuses and sends the
-    operator to each provider by hand, though the tokens in `.env` survive a `down -v`.
+    works at Google. Left as it was then: run after the data is wiped, it refused and sent the
+    operator to each provider by hand, though the tokens in `.env` survive a `down -v`. #2282
+    closes that for alpha.27: after a wipe it withdraws the tokens in its environment all the
+    same, lists what only the operator can remove from the mapping files, or every provider's page
+    when those are gone too, and ends *WITHOUT THE DATA*, exit 2, never *Done*.
   - **F15.** `uninstall-task.ps1 -IncludeData` said it asked first and did not: the script
     declared no `ConfirmImpact`, and PowerShell asks only at High. It now asks, removes by literal
     path, and refuses a data root without the appliance's own `pglite` and `config` folders before
