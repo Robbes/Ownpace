@@ -865,9 +865,18 @@ jobs:
       # THE UPGRADE GATE (workplan 0179 T5; the maintainer's D2 (a) of
       # 2026-11-27). The previous release's appliance, with data, upgraded in
       # place to the build the gates above ran: its own compose project beside
-      # theirs (deploy/selfhost/compose.upgrade.yml), on the Postgres night and
-      # a Postgres dispatch only, and LAST, because its calendars and address
-      # books merge into the target accounts the gates above read.
+      # theirs (deploy/selfhost/compose.upgrade.yml), and LAST, because its
+      # calendars and address books merge into the target accounts the gates
+      # above read.
+      #
+      # ON BOTH NIGHTS, and on every dispatch, Postgres and PGlite (workplan
+      # 0181 T4; the Postgres night alone until then). On PGlite the released
+      # appliance's engine writes the state directory and this build's must
+      # open it: what an appliance on PGlite does at every upgrade, and the
+      # proof, with data, of the one that moves PGlite's own PostgreSQL (0181).
+      # The test reads the night's backend from SELFHOST_COMPOSE_OVERRIDE, adds
+      # compose.pglite.yml to its project on the PGlite night, and reads that
+      # ledger with the appliance stopped, by each image's own engine.
       #
       # WHICH RELEASE, the same way every night: scripts/previous-release.mjs,
       # the newest CHANGELOG.md release whose tag is published and is not this
@@ -883,13 +892,11 @@ jobs:
       # docs give operators (ADR-0040, either of the repository's names). The
       # same cosign as images.yml, which signs what this checks.
       - name: Install cosign (the upgrade gate's signature check)
-        if: env.SELFHOST_COMPOSE_OVERRIDE == ''
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           cosign-release: 'v3.1.6' # images.yml's, which signs what this checks
 
       - name: The release the upgrade starts from, by digest and signature (0179 T5)
-        if: env.SELFHOST_COMPOSE_OVERRIDE == ''
         run: |
           set -euo pipefail
           release="$(node scripts/previous-release.mjs)"
@@ -935,7 +942,6 @@ jobs:
       # gates above read the same name. UPGRADE_TO_IMAGE is the image the
       # "Build + start" step built from this checkout.
       - name: Run Upgrade Gate (0179 T5 — the previous release, with data, upgraded in place)
-        if: env.SELFHOST_COMPOSE_OVERRIDE == ''
         env:
           UPGRADE_TO_IMAGE: ghcr.io/robbes/ownpace-selfhost:edge
         run: |
@@ -1034,9 +1040,11 @@ jobs:
         run: |
           docker compose $SELFHOST_COMPOSE_FILES down -v --remove-orphans || true
           # The upgrade gate's own project (0179 T5), which its test takes down
-          # itself; again here for a run that stopped inside it.
+          # itself; again here for a run that stopped inside it, with the
+          # night's PGlite file when it has one (0181 T4), as the test names it.
           UPGRADE_CONFIG_DIR=/nonexistent docker compose -p ownpace-upgrade-gate -f deploy/selfhost/compose.yml \
-            -f deploy/selfhost/compose.dev.yml -f deploy/selfhost/compose.upgrade.yml down -v --remove-orphans || true
+            -f deploy/selfhost/compose.dev.yml ${SELFHOST_COMPOSE_OVERRIDE:+-f "$SELFHOST_COMPOSE_OVERRIDE"} \
+            -f deploy/selfhost/compose.upgrade.yml down -v --remove-orphans || true
           docker rm -f ownpace-dev-stalwart || true
           docker volume rm ownpace-dev-stalwart-data || true
           docker compose -f deploy/compose/dev.yml -f deploy/compose/dev.ci.yml down --remove-orphans || true

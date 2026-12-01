@@ -4,12 +4,18 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
-**2026-12-01, planned; nothing is built.** Written from `main` at `ed23a698` (alpha.27's C) and
-merged in alpha.27, on the owner's words of that day: *"Can you add these to 27?"* and *"I waive
-the waiting and nights"*. The work it plans is alpha.28's, as the owner decided earlier the same
-day, when offered one field for the API's error messages: *"2 not yet, in next alpha"*. The
-worker's own failed scan, which 0006 §Y left for alpha.28 to go with the API's one error field,
-is T6 here. The decisions (§7.2) are the owner's, and none is taken yet.
+**2026-12-01, planned and decided; nothing is built.** Written from `main` at `ed23a698`
+(alpha.27's C) and merged in alpha.27, on the owner's words of that day: *"Can you add these to
+27?"* and *"I waive the waiting and nights"*. The work it plans is alpha.28's, as the owner
+decided earlier the same day, when offered one field for the API's error messages: *"2 not yet,
+in next alpha"*. The worker's own failed scan, which 0006 §Y left for alpha.28 to go with the
+API's one error field, is T6 here. The owner decided D1 to D8 (§7.2) the same day, all as
+advised: *"0182: all advised"*. **What that sets, in one line:** `message` and `messageNl`
+carry the sentence and its Dutch, `error` is always a code, and the 46 `reasonNl` become
+`messageNl` (D1 to D3); no alpha answers both fields, the API and its readers changing together,
+group by group (D4); a fault of the worker's own is stored as a sentence of ours with a reference
+(D5); the appliance moves with the API in alpha.28 (D6); explanations in answers that are not
+refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8).
 
 | Task | Owner | State | Note |
 |---|---|---|---|
@@ -244,36 +250,47 @@ every route not yet moved, and the web reads both fields, so no step breaks a pa
   with `reason`, so fewer change; the web reads it first; and a code in `error` beside it is the
   half of RFC 9457 a program uses. With one writer (T1), serving problem details later would be a
   change in one place.
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D2. What `error` holds.** (a) Always a code; (b) as today, a code, a status's name or a
   sentence. **Advice: (a).** A code is what outside software matches, and a sentence in `error`
   is a second place an error's text can land unnoticed (§2.4).
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D3. Dutch.** (a) `messageNl` beside `message`, where the server has the Dutch; (b) one
   `message` in the reader's language, chosen by the request's `Accept-Language`; (c) no Dutch from
   the server, the web wording every refusal from its code. **Advice: (a).** It is today's pairs
   under one name: the 46 `reasonNl` become `messageNl`, the Dutch the owner has read stays next to
   its English and its tests, and nothing negotiates.
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D4. A time when both fields are answered.** (a) None: the API and its readers in this
   repository change together, group by group, with the web reading both until T7; (b) every
   refusal answers both `message` and `reason`, and both Dutch fields, for one alpha, then drops
   `reason`. **Advice: (a).** The callers this repository knows are its own and change in the same
   pull requests, the managed web and API deploy together, and the appliance serves its own web;
   (b) doubles every refusal for callers nobody has named.
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D5. The worker's stored faults.** (a) A fault of the worker's own is stored as a sentence of
   ours with a reference, as #2288 did for the API's doors, and a target's refusal as today; (b) as
   today. **Advice: (a)**, for the reason 0006 §Y gave: the rule should not depend on which
   process caught the error.
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D6. The appliance.** (a) The same shape, in alpha.28 with the API; (b) later. **Advice:
   (a).** One reader reads both editions, and until both move it keeps every fallback. The
   appliance's owner still reads an error's full text by design (0136 T3): this changes where the
   sentence is, not what it says.
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D7. Explanations in answers that are not refusals** (§6). (a) Left as they are; (b) renamed
   to `message` too. **Advice: (a).** They are fields of a door's own answer, each read by its own
   page, and not what the owner was offered; renaming them is a change of its own, if it is ever
   wanted.
+  **Decided: (a)**, the owner, 2026-12-01.
 - **D8. The order.** (a) As §7.1: the guard and the reader first, the API in groups, the old
   fields last; (b) one pull request for everything. **Advice: (a).** About 570 answers and 200
   test reads in one pull request cannot be reviewed; groups of 50 to 160 can, and the guard keeps
   each honest.
+  **Decided: (a)**, the owner, 2026-12-01.
+
+**Decided.** The owner, 2026-12-01: all eight as advised, *"0182: all advised"*. The work stays
+alpha.28's, as the owner decided before the plan was written (*"2 not yet, in next alpha"*).
 
 ## 8. How it is proved, and done means
 

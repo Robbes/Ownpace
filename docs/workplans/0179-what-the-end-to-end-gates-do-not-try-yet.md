@@ -2,7 +2,13 @@
 
 > **In one line:** A read of the three E2E workflows and the managed UI smoke as they stand on `main` at `4283d37`: what a person does with Ownpace that no gate tries end to end, in what order to add it, and what each costs on the one self-hosted runner.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-12-01 (update this block at the end of every session)
+
+**2026-12-01: T5's upgrade gate on the PGlite night too (0181 T4).** The gate ran on the Postgres
+night and a Postgres dispatch only, as D2 (a) advised until it held. #2290 runs it on both nights
+and every dispatch, for 0181 T4 (the appliance's move to PostgreSQL 19 needs it on PGlite), in
+alpha.27. On PGlite the gate stops the appliance and reads its directory with each image's own
+engine; the rest is T5's, unchanged.
 
 **2026-11-29: T6's first nights on `main`.** The scheduled E2E (self-hosted, Postgres), run
 46222340949 on `baaf3557` (alpha.22's C and its waiver), 03:53:05 to 04:02:42 UTC, passed: the
@@ -154,7 +160,7 @@ lines and §4.2 were read again there.
 | T2 The recommendation door, on the managed smoke | builder | ✅ Merged, #2217 (`dc1ac95a`) | Run 45987424991 passed, after 45976766670's one failure was fixed. |
 | T3 A grant that copies, and *Stop copying*, on the managed smoke | builder | ✅ Merged, #2217 (`dc1ac95a`) | Runs 45976766670 and 45987424991 passed. |
 | T4 The voice chosen for a person, on the managed smoke | builder | ✅ Merged, #2217 (`dc1ac95a`) | Inside T3's section; both runs passed. |
-| T5 The appliance upgraded from the previous release | builder | ✅ Merged as #2220 (`8858cd67`), E2E 46000058137 and 46001198346 passed | D2 (a): the last steps of `e2e.yml`, Postgres only; `selfhost-upgrade.e2e.test.ts`. |
+| T5 The appliance upgraded from the previous release | builder | ✅ Merged as #2220 (`8858cd67`), E2E 46000058137 and 46001198346 passed | D2 (a): the last steps of `e2e.yml`, Postgres only until #2290 runs them on PGlite too (0181 T4); `selfhost-upgrade.e2e.test.ts`. |
 | T6 The owner's appliance flows | builder | ✅ Merged as #2224 (`7eb28f3a`), E2E 46153849618 and 46154752493 passed (the gate about 75 s) | The maintainer's yes of 2026-11-28. G9, G7, G8 as asked; G6 as built, the maintainer's *"G6: a"* (Status of 2026-11-28). |
 | T7 A real browser against the real managed API | — | 🕓 After alpha.22 | D4 (b). |
 | T8 Soverin | — | 🕓 Later | D3 (a): stand-ins first, a real account later. |

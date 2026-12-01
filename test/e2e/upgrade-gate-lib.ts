@@ -92,3 +92,99 @@ export function folderTakenBack(status: number): true {
   if (status === 204 || status === 404) return true;
   throw new Error(`DELETE of the gate's folder on the target answered ${status}, so what it wrote there stays`);
 }
+
+/** The override the PGlite night layers on the appliance's compose files (`SELFHOST_COMPOSE_OVERRIDE`). */
+export const PGLITE_OVERRIDE = 'deploy/selfhost/compose.pglite.yml';
+
+/**
+ * Which database the night's appliance keeps, from the override the workflow
+ * exports: none on the Postgres night, the PGlite file on the PGlite one
+ * (workplan 0181 T4). Anything else is refused: the gate reads the ledger a
+ * different way on each, and must not guess which.
+ */
+export function backendOf(override: string): 'postgres' | 'pglite' {
+  if (override === '') return 'postgres';
+  if (override === PGLITE_OVERRIDE) return 'pglite';
+  throw new Error(`the upgrade gate does not know the override "${override}": it reads a Postgres or a PGlite appliance`);
+}
+
+/**
+ * The gate's compose files for the night: the appliance's, the PGlite file on
+ * the PGlite night, and the gate's own LAST. Both of the last two set
+ * `CONFIG_DIR` for `app`, and compose takes a key from the last file that has
+ * it, so the gate's directory, with its one mapping, is the one both images read.
+ */
+export function upgradeComposeFiles(override: string): string[] {
+  const files = ['deploy/selfhost/compose.yml', 'deploy/selfhost/compose.dev.yml'];
+  if (backendOf(override) === 'pglite') files.push(PGLITE_OVERRIDE);
+  files.push('deploy/selfhost/compose.upgrade.yml');
+  return files;
+}
+
+/** The ledger's counts per data type and state: one query, on either backend. */
+export const LEDGER_COUNTS_SQL = 'SELECT domain, status, count(*)::int AS n FROM item GROUP BY 1, 2 ORDER BY 1, 2';
+
+/** The migrations the database records: one query, on either backend. */
+export const MIGRATIONS_SQL = 'SELECT version FROM schema_migrations ORDER BY 1';
+
+/** Marks the one line of the PGlite read the gate reads; PGlite may print lines of its own. */
+export const READ_MARK = 'UPGRADE-GATE-READ ';
+
+/**
+ * The PGlite night's read (workplan 0181 T4). A PGlite appliance has no server
+ * to ask: its database is a directory one process holds open. So the gate
+ * stops the appliance (SIGTERM, on which it closes the directory), and runs
+ * this module with the IMAGE'S OWN Node and PGlite, in a one-off container of
+ * its project on the same volume: the released image's before the upgrade,
+ * this build's after it, so each side is read by the engine that wrote it. It
+ * opens the directory as the appliance does (`pgcrypto` loaded), asks the same
+ * two queries as the Postgres night, prints one marked line, and closes it.
+ *
+ * Run from the image's working directory, `/app`, where the payload keeps
+ * `node_modules/@electric-sql/pglite` (`scripts/package-appliance.mjs`), so its
+ * imports resolve there. Plain JavaScript: the image runs no TypeScript.
+ */
+export const PGLITE_READ = [
+  "import { PGlite } from '@electric-sql/pglite';",
+  "import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';",
+  'const dir = process.env.SELFHOST_PGLITE_DIR;',
+  "if (!dir) throw new Error('SELFHOST_PGLITE_DIR is not set, so there is no PGlite directory to read');",
+  'const db = new PGlite(dir, { extensions: { pgcrypto } });',
+  'try {',
+  `  const ledger = await db.query(${JSON.stringify(LEDGER_COUNTS_SQL)});`,
+  `  const migrations = await db.query(${JSON.stringify(MIGRATIONS_SQL)});`,
+  '  console.log(' +
+    JSON.stringify(READ_MARK) +
+    " + JSON.stringify({ ledger: ledger.rows.map((r) => r.domain + '|' + r.status + '|' + r.n), migrations: migrations.rows.map((r) => r.version) }));",
+  '} finally {',
+  '  await db.close();',
+  '}',
+].join('\n');
+
+/** What one read of an appliance's database gives the gate. */
+export type DatabaseRead = { ledger: Record<string, number>; migrations: string[] };
+
+/**
+ * The PGlite read's output, as the gate reads it: exactly one marked line, a
+ * ledger read as `ledgerCounts` reads psql's (an empty one refused), and the
+ * migrations as file names. Anything else is refused rather than compared.
+ */
+export function pgliteRead(stdout: string): DatabaseRead {
+  const marked = stdout.split('\n').filter((line) => line.startsWith(READ_MARK));
+  if (marked.length === 0) throw new Error('the PGlite read printed no line the gate reads, so it read nothing');
+  if (marked.length > 1) throw new Error(`the PGlite read printed ${marked.length} lines the gate reads, where it prints one`);
+  let read: unknown;
+  try {
+    read = JSON.parse(marked[0]!.slice(READ_MARK.length));
+  } catch {
+    throw new Error(`the PGlite read printed a line the gate cannot read: ${marked[0]!.slice(0, 200)}`);
+  }
+  const { ledger, migrations } = (read ?? {}) as { ledger?: unknown; migrations?: unknown };
+  const strings = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+  if (!strings(ledger) || !strings(migrations)) {
+    throw new Error(`the PGlite read printed a line the gate cannot read: ${marked[0]!.slice(0, 200)}`);
+  }
+  const notAFile = migrations.find((v) => !/^\d{4}_[a-z0-9_]+\.sql$/.test(v));
+  if (notAFile !== undefined) throw new Error(`the PGlite read gave a migration that is not a migration file: ${notAFile}`);
+  return { ledger: ledgerCounts(ledger.join('\n')), migrations };
+}

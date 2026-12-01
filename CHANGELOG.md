@@ -43,10 +43,22 @@ reference, no longer in the job queue's own words, the one finding of the same c
 that was true, for which this release was parked. A Microsoft 365 tenant id is taken only in a
 form Microsoft takes. The database, pooler and web images take OpenSSL 3.5.10-r0 for
 CVE-2026-124709, and GoAccess is built without OpenSSL; the developer tools' minimatch moves to
-11.0.10, and CI's migration lint to Atlas v1.4.2. No migration and no job schema moves, so live's
-deploy of this release is reversible.
+11.0.10, and CI's migration lint to Atlas v1.4.2. The nightly upgrade gate now upgrades an
+appliance on PGlite too, in place and with its data, from the release before. No migration and no
+job schema moves, so live's deploy of this release is reversible.
 
 ### Changed
+
+- **The upgrade gate runs on the PGlite night too** (workplan 0181 T4; the owner, 2026-12-01:
+  *"Can you add these to 27?"*). The gate that upgrades the previous release's appliance in place,
+  with data, to the build the night tested (0179 T5) ran on the Postgres night and a Postgres
+  dispatch only. It now runs on both nights and on every dispatch of E2E (self-hosted). On PGlite
+  the database is a directory the appliance holds open, so the gate stops the appliance and reads
+  the directory in a one-off container, with the image's own Node and PGlite: the released image's
+  before the upgrade, this build's after it, the same two queries as on Postgres. An appliance on
+  PGlite is upgraded that way at every release, and PGlite's move to PostgreSQL 19, alpha.28's
+  (0181), needs exactly this proof with real data. Nothing deployed changes.
+  `test/e2e/upgrade-gate-lib.unit.test.ts` holds it, the read run against a real PGlite directory.
 
 - **A Microsoft 365 tenant id is taken only in a form Microsoft takes** (the owner, 2026-12-01:
   *"1 yes"*): a GUID, a domain name such as `contoso.onmicrosoft.com` (whose last label is not all
