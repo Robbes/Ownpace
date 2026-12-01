@@ -531,6 +531,20 @@ describe('upsertEmail', () => {
     await expect(target().upsertEmail('INBOX', raw, [])).rejects.toThrow(/No Message-ID found/);
   });
 
+  it('refuses a Message-ID that is empty inside its brackets, rather than adopt another such message', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F23). `< >` was read
+    // as a space, the lookup normalised that to nothing, and any message
+    // already there whose own id normalised to nothing matched it: this one
+    // would have been recorded as that one, and never written.
+    boxes.set('INBOX', [{ uid: 3, messageId: ' ' }]);
+    const raw = {
+      rfc822: new TextEncoder().encode(['Message-ID: < >', 'From: a@dev.local', '', 'another'].join('\r\n')),
+    } as unknown as RawMessage;
+
+    await expect(target().upsertEmail('INBOX', raw, [])).rejects.toThrow(/No Message-ID found/);
+    expect(boxes.get('INBOX')).toHaveLength(1);
+  });
+
   it('marks a message \\Seen by default rather than leaving it unread', async () => {
     await target().upsertEmail('INBOX', rawMessage(), []);
     // A migration that silently marked a mailbox unread would hand the owner

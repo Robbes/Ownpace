@@ -161,7 +161,7 @@ describe('drive sharing', () => {
   });
 
   it('follows paging', async () => {
-    const http = client(page([{ roles: ['read'] }], 'https://graph/next'), page([{ roles: ['write'] }]));
+    const http = client(page([{ roles: ['read'] }], 'https://graph.microsoft.com/v1.0/drives/d/items/i/permissions?$skiptoken=next'), page([{ roles: ['write'] }]));
     const result = await listDriveItemPermissions('d', 'i', 'file', token, http, APP);
 
     if (result.kind !== 'listed') throw new Error('expected a listing');
@@ -205,7 +205,7 @@ describe('when a read fails', () => {
   it('refuses to report a partial set as complete', async () => {
     // A nextLink that never ends would otherwise page forever, or — worse —
     // be cut short and reported as the whole picture.
-    const http = client(page([{ roles: ['read'] }], 'https://graph/loop'));
+    const http = client(page([{ roles: ['read'] }], 'https://graph.microsoft.com/v1.0/drives/d/items/i/permissions?$skiptoken=loop'));
     const result = await listDriveItemPermissions('d', 'i', 'file', token, http, APP);
 
     expect(result.kind).toBe('not_discoverable');

@@ -64,21 +64,48 @@ const GOOGLE_KINDS = new Set([
   'google',
 ]);
 
+/**
+ * How a revocation reaches its endpoint: a `TokenFetch`, handed the signal
+ * that stops the request when the revocation's time is up. A `TokenFetch`
+ * still fits; one that ignores the signal is not stopped by it.
+ */
+export type RevokeFetch = (
+  url: string,
+  init: Parameters<TokenFetch>[1] & { readonly signal: AbortSignal },
+) => ReturnType<TokenFetch>;
+
 export interface HttpTokenRevokerOptions {
-  readonly fetchImpl?: TokenFetch;
+  readonly fetchImpl?: RevokeFetch;
   readonly googleRevokeEndpoint?: string;
+  /**
+   * How long one revocation may take, the answer's body included. Past it the
+   * request is stopped and the outcome is `failed`, with the reason.
+   */
+  readonly timeoutMs?: number;
 }
 
-const defaultFetch: TokenFetch = (url, init) =>
-  fetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });
+/**
+ * THE REVOCATION HAS A TIME LIMIT (an outside, read-only check of 2026-12-01,
+ * RSK-01 T1). It had none of its own, so an endpoint that took the connection
+ * and never answered held an erasure for as long as undici waits on headers
+ * and then on a body, five minutes each, and a purge that much again for each
+ * connection. Thirty seconds, as the Cirrux token endpoint gets
+ * (`cirrux-token-provider.ts`).
+ */
+const DEFAULT_TIMEOUT_MS = 30_000;
+
+const defaultFetch: RevokeFetch = (url, init) =>
+  fetch(url, { method: init.method, headers: { ...init.headers }, body: init.body, signal: init.signal });
 
 export class HttpTokenRevoker implements TokenRevoker {
-  private readonly fetchImpl: TokenFetch;
+  private readonly fetchImpl: RevokeFetch;
   private readonly googleEndpoint: string;
+  private readonly timeoutMs: number;
 
   constructor(options: HttpTokenRevokerOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? defaultFetch;
     this.googleEndpoint = options.googleRevokeEndpoint ?? GOOGLE_REVOKE_ENDPOINT;
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   async revoke(input: {
@@ -121,11 +148,13 @@ export class HttpTokenRevoker implements TokenRevoker {
       };
     }
 
+    const signal = AbortSignal.timeout(this.timeoutMs);
     try {
       const res = await this.fetchImpl(this.googleEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({ token }).toString(),
+        signal,
       });
 
       if (res.ok) return { kind, status: 'revoked' };
@@ -153,6 +182,17 @@ export class HttpTokenRevoker implements TokenRevoker {
         reason: `Google refused the revocation (HTTP ${res.status}${body ? `: ${body.slice(0, 120)}` : ''}).`,
       };
     } catch (err) {
+      if (signal.aborted) {
+        // Stopped by the time limit, not refused: the request may have
+        // arrived, so this cannot say the token is still live, only that
+        // nobody confirmed it is not.
+        const limit = this.timeoutMs % 1000 === 0 ? `${this.timeoutMs / 1000}s` : `${this.timeoutMs}ms`;
+        return {
+          kind,
+          status: 'failed',
+          reason: `Google did not answer within ${limit}, so whether the revocation took effect is not known.`,
+        };
+      }
       return {
         kind,
         status: 'failed',

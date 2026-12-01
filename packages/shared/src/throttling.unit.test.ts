@@ -16,6 +16,7 @@ import {
   type ThrottleConfig,
   DEFAULT_THROTTLE_CONFIG,
   createThrottleLimiterFromMapping,
+  parseRetryAfterMs,
 } from './throttling.ts';
 
 /** A config that only varies where a test says it does. */
@@ -186,6 +187,31 @@ describe('ThrottleLimiter', () => {
       const limiter = new ThrottleLimiter();
       const waitTime = limiter.parseRetryAfterHeader('invalid');
       expect(waitTime).toBe(60000);
+    });
+
+    it('never answers a wait below zero', () => {
+      // An outside, read-only check of 2026-12-01 (RSK-01 F5): `-1` read as
+      // minus a second, and a loop that adds up what it waited took that as
+      // time given back.
+      expect(parseRetryAfterMs('-1')).toBe(0);
+      expect(parseRetryAfterMs('-120')).toBe(0);
+      expect(parseRetryAfterMs(new Date(Date.now() - 60_000).toUTCString())).toBe(0);
+      expect(parseRetryAfterMs('0')).toBe(0);
+    });
+
+    it('backs off on an ask of no wait at all, as on no header', () => {
+      // `Retry-After: 0` asked for no pause, and was given none: the limiter
+      // answered a 429 by asking again at once, as often as it retries. An ask
+      // of zero, below zero or a date already past says nothing about how long
+      // to wait, so it gets the backoff a 429 without the header gets.
+      const limiter = new ThrottleLimiter({ ...FAST, baseBackoffMs: 1000, jitterMs: 0 });
+      const past = new Date(Date.now() - 60_000).toUTCString();
+
+      expect(limiter.handleRateLimited(429, '0')).toBe(1000);
+      expect(limiter.handleRateLimited(429, '-1')).toBe(1000);
+      expect(limiter.handleRateLimited(503, past)).toBe(1000);
+      // A real ask is still the server's word.
+      expect(limiter.handleRateLimited(429, '3')).toBe(3000);
     });
 
     it('should handle 429 response with Retry-After header', async () => {

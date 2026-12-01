@@ -21,7 +21,9 @@ import { graphFailure } from './graph-refusal.ts';
 import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, ThrottleLimiter, FileItem } from '@openmig/shared';
 import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 import { splitByWindow } from './file-window.ts';
+import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { fileVersion, log, STREAM_FILES_LARGER_THAN_BYTES } from '@openmig/shared';
 
@@ -178,7 +180,8 @@ export class GraphDriveSource implements FileSource {
       let nextLink: string | undefined;
       do {
         const response = await this.makeRequest({
-          url: nextLink ?? url,
+          // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+          url: linkOnOrigin(nextLink ?? url, this.baseUrl, 'Listing drive folders'),
           method: 'GET',
           headers: {
             'Accept': 'application/json',
@@ -310,7 +313,9 @@ export class GraphDriveSource implements FileSource {
     let next: string | undefined = url;
     while (next !== undefined) {
       const response = await this.makeRequest({
-        url: next,
+        // Only on this connection's origin, a stored cursor's link included
+        // (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(next, this.baseUrl, failure),
         method: 'GET',
         headers: { Accept: 'application/json' },
       });
@@ -944,31 +949,44 @@ export class GraphDriveSource implements FileSource {
    */
   private async sendRaw(options: HttpRequestOptions): Promise<Response> {
     const token = await this.config.tokenProvider.getToken();
+    // What this one request has spent waiting on 429 and 503, across every
+    // call of `attempt` below, the limiter's own retries included.
+    let waitedMs = 0;
 
     const attempt = async (): Promise<Response> => {
-      const response = await fetch(options.url, {
-        method: options.method,
-        headers: {
-          'Authorization': `Bearer ${token.accessToken}`,
-          ...options.headers,
-        },
-        body: typeof options.body === 'string' ? options.body : undefined,
-      });
+      for (;;) {
+        const response = await fetch(options.url, {
+          method: options.method,
+          headers: {
+            'Authorization': `Bearer ${token.accessToken}`,
+            ...options.headers,
+          },
+          body: typeof options.body === 'string' ? options.body : undefined,
+        });
 
-      // Handle 429/503 responses with Retry-After
-      if ((response.status === 429 || response.status === 503) && this.throttleLimiter) {
+        // Handle 429/503 responses with Retry-After
+        if (!((response.status === 429 || response.status === 503) && this.throttleLimiter)) return response;
+
         // Discard the throttle response's own body before asking again. An
         // unread body holds its connection open, and a retry loop that leaks
         // one per attempt exhausts the pool exactly when the provider has
         // asked us to slow down.
         await response.body?.cancel().catch(() => {});
-        const retryAfter = response.headers.get('retry-after');
-        const waitTime = this.throttleLimiter.handleRateLimited(response.status, retryAfter || undefined);
-        await new Promise(resolve => setTimeout(resolve, waitTime));
-        return attempt(); // Retry
-      }
 
-      return response;
+        // THE WAITS HAVE A FLOOR AND A BUDGET, as `fetchWithRateLimitRetry`'s
+        // do (an outside, read-only check of 2026-12-01, RSK-01 F5). This
+        // asked again after each wait with no end, and the limiter answered
+        // `Retry-After: 0` with a wait of 0ms: one request after another for
+        // as long as the pass ran. Spent, the 429 goes back to the limiter,
+        // whose retries end, and its error names the status.
+        const remaining = RATE_LIMIT_TOTAL_BUDGET_MS - waitedMs;
+        if (remaining <= 0) return response;
+        const retryAfter = response.headers.get('retry-after');
+        const asked = this.throttleLimiter.handleRateLimited(response.status, retryAfter || undefined);
+        const waitTime = Math.min(Math.max(asked, RATE_LIMIT_BASE_BACKOFF_MS), remaining);
+        await new Promise(resolve => setTimeout(resolve, waitTime));
+        waitedMs += waitTime;
+      }
     };
 
     // If throttling is enabled, use the throttle limiter

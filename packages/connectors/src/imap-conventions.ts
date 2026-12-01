@@ -25,6 +25,7 @@
  * @see docs/workplans/0032-imapflow-migration.md — T3b
  */
 
+import { isUsableMessageId } from '@openmig/shared';
 import type { DownloadMeter, SyncCursor, TokenProvider, MailKeyword, SpecialUse } from '@openmig/shared';
 
 /**
@@ -180,10 +181,14 @@ export function mapImapSpecialUse(attributes: string[]): SpecialUse {
  * removed.
  *
  * Returns null when the envelope carried nothing — the caller counts that as
- * `unkeyable` and the sync derives an id from the body bytes.
+ * `unkeyable` and the sync derives an id from the body bytes. Nothing includes
+ * an id that is empty inside its brackets, `<>` or `< >` (`isUsableMessageId`;
+ * an outside, read-only check of 2026-12-01, RSK-01 F23): returned verbatim,
+ * it gave every message carrying one the same natural key, so only the first
+ * was ever copied.
  */
 export function messageIdFromEnvelopeValue(raw: unknown): string | null {
-  if (typeof raw !== 'string' || raw === '') return null;
+  if (typeof raw !== 'string' || !isUsableMessageId(raw)) return null;
   // Already bracketed: returned VERBATIM. Trimming here would be a silent
   // normalisation, and the decision about whether a padded id should be
   // trimmed belongs in one place rather than smuggled into a helper.
@@ -204,12 +209,16 @@ export function messageIdFromEnvelopeValue(raw: unknown): string | null {
  * which keeps its brackets. The two never meet — one is the source's natural
  * key, the other the target's lookup key — and writing that down is cheaper
  * than rediscovering it. Keeping both in one file is the point of this file.
+ *
+ * Trimmed AFTER the brackets come off, as `findByNaturalKey` normalises the
+ * other side: `< >` was a space, which that lookup read as an empty id and
+ * matched to any message whose own id was as empty (RSK-01 F23). It is no id.
  */
 export function extractMessageIdFromRfc822(raw: Uint8Array | string): string | null {
   const content = typeof raw === 'string' ? raw : Buffer.from(raw).toString('utf-8');
   const match = content.match(/Message-ID:\s*([^\r\n]+)/i);
   if (match) {
-    return match[1]?.trim().replace(/[<>]/g, '') || null;
+    return match[1]?.replace(/[<>]/g, '').trim() || null;
   }
   return null;
 }

@@ -82,6 +82,7 @@ import type {
 import type { GraphDateTimeTimeZone } from './graph-todo-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 import { graphItemVersion } from './graph-item-version.ts';
 import { bodyText, escapeText, fold, recurrenceToRrule } from './graph-todo-source.ts';
 import { ianaZoneOf, offsetMinutes, vtimezoneLines, wallIn, wallStamp } from './graph-time-zones.ts';
@@ -355,7 +356,8 @@ export class GraphCalendarSource implements CalendarSource {
         throw new Error(`${failure}: paging passed ${MAX_PAGES} pages — refusing to keep requesting.`);
       }
       const response = await this.makeRequest({
-        url: next,
+        // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(next, this.baseUrl, failure),
         method: 'GET',
         headers: { Accept: 'application/json', ...headers },
       });
