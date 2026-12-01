@@ -4643,7 +4643,7 @@ the user gosu dropped to, it never does. What that means for you:
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
   tag. The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5
-  and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.9-r2 from
+  and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.10-r0 from
   Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for
   CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26) and CVE-2026-124709
   (workplan 0119), which the base does not carry yet. On
@@ -4746,8 +4746,8 @@ they went with the plane (workplan 0167 T9).
 `deploy/compose/pgbouncer`: `edoburu/pgbouncer:v1.26.1-p0` at the digest its
 Dockerfile pins, with seven Alpine packages at the versions that carry their
 fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
-zlib 1.4-r0, and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.9-r2
-(CVE-2026-124709). As pulled, the image held 79 high findings in the first five
+zlib 1.4-r0, and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.10-r0
+(with the fix for CVE-2026-124709). As pulled, the image held 79 high findings in the first five
 (the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its
 entrypoint and its healthcheck are as they were.

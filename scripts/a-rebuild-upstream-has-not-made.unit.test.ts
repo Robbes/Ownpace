@@ -18,8 +18,8 @@
  * So `deploy/compose/pgbouncer/Dockerfile` builds upstream's image with those
  * five at the versions Alpine's 3.24 serves, until upstream's image carries
  * them; and since 2026-12-01 with OpenSSL's libcrypto3 and libssl3 at
- * 3.5.9-r2 too, which the image scan of that day read at CVE-2026-124709 in
- * the same base (workplan 0119). Its header says what was read, the risk
+ * 3.5.10-r0 too (the fix for CVE-2026-124709, which the image scan of that day
+ * read in the same base, is 3.5.9-r2; workplan 0119). Its header says what was read, the risk
  * taken and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND TWO RUNS. One FROM,
@@ -93,9 +93,9 @@ const NAME = 'localhost/pgbouncer';
 
 /** What the first RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
 const PINS: Readonly<Record<string, string>> = {
-  libcrypto3: '3.5.9-r2',
+  libcrypto3: '3.5.10-r0',
   libpq: '18.7-r0',
-  libssl3: '3.5.9-r2',
+  libssl3: '3.5.10-r0',
   musl: '1.2.6-r3',
   'musl-utils': '1.2.6-r3',
   'postgresql18-client': '18.7-r0',
@@ -617,7 +617,7 @@ describe("the pooler is upstream's image with seven Alpine packages at exact ver
     expect(unserved.status).toBe(1);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's libcrypto3 3.5.9-r2, libpq 18.7-r0, libssl3 3.5.9-r2, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed",
+      "Alpine's libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',

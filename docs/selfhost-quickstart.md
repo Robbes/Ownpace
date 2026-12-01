@@ -275,7 +275,7 @@ The first start builds the database's image, which takes a few seconds:
 compose pulls the official `postgres:18.7-alpine` image by the digest
 `deploy/selfhost/postgres/Dockerfile` pins, removes gosu from it (a critical
 finding a scanner reports in that image, which needs gosu only to drop from
-root), takes libxml2 2.13.9-r5 and OpenSSL's libcrypto3 and libssl3 3.5.9-r2
+root), takes libxml2 2.13.9-r5 and OpenSSL's libcrypto3 and libssl3 3.5.10-r0
 from Alpine's mirror (`dl-cdn.alpinelinux.org`; with Alpine's fixes for
 CVE-2026-86144 and CVE-2026-124709, which the image does not carry yet), and starts
 it as PostgreSQL's own user, uid 70. So the first start needs Docker Hub and
@@ -881,7 +881,7 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   the Dockerfile needs nothing BuildKit adds.
 - **`up` stops while it builds the database's image, at the step that takes
   libxml2 2.13.9-r5, or at the one that takes libcrypto3 and libssl3
-  3.5.9-r2** (apk says it is `unable to select packages`, or the step says
+  3.5.10-r0** (apk says it is `unable to select packages`, or the step says
   `libxml2 is … in the base, not 2.13.9-r2`, or `libcrypto3 is … in the base,
   not 3.5.9-r0`): this release's database build takes those packages from
   Alpine's mirror at exactly those versions. If this machine cannot reach

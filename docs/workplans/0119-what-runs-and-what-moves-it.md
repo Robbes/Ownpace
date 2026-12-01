@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
-**2026-12-01, evening: OpenSSL 3.5.9-r2 in the images built here, under the three-day floor's
+**2026-12-01, evening: OpenSSL 3.5.10-r0 in the images built here, under the three-day floor's
 security-fix exception, for CVE-2026-124709; GoAccess without OpenSSL, on the owner's word.** On
 branch `claude/ownpace-public-readiness-y7orc6-a27-openssl`, from `main` at `7d83b00a`.
 
@@ -15,25 +15,32 @@ branch `claude/ownpace-public-readiness-y7orc6-a27-openssl`, from `main` at `7d8
   and at alpha.26 and the site's nginx (3.5.9-r1), both Postgres builds and GoAccess (3.5.9-r0),
   and the pooler (3.5.8-r0, on Alpine 3.24.2). Alpine's fix is 3.5.9-r2. The test-only Mailpit and
   Stalwart carry it too, and stay as they are: live runs neither.
+- **3.5.10-r0, not 3.5.9-r2.** The branch first pinned 3.5.9-r2. Alpine's x86_64 index served it at
+  16:39 UTC (`build (postgres)`, `build (pgbouncer, amd64)` and `build (web)` took it), and its
+  aarch64 index did not, at 16:40, 17:40 or 18:41 UTC (`build (pgbouncer, arm64)` and the arm64
+  image-scan legs: `unable to select packages`). By 18:41 UTC x86_64's served 3.5.10-r0, OpenSSL's
+  next 3.5 release, in its place, as the web image's floor showed (`3.5.9-r1 -> 3.5.10-r0`), and
+  the exact pins could no longer be met on either platform. So the Postgres builds and the pooler
+  take 3.5.10-r0, which carries the fix.
 - **Why the exception.** The move clears a finding the image scan reads on the current pins, so it
   is taken under the floor's exception for a security fix (`docs/security-fix-fast-path.md`,
   switch 2; MinIO's entry of 2026-10-31 is the model), and no waiver was asked for. Alpine's index
-  was not read for the day 3.5.9-r2 was built; the builds of this branch prove that its mirror
-  serves it for both platforms.
+  was not read for the day either build was made; the builds of this branch, on both platforms,
+  are what prove the mirror serves the version they name.
 - **Not reachable here.** Nothing here speaks QUIC: PostgreSQL's and PgBouncer's TLS, psql's and
   apk's run over TCP, both nginx configurations listen for plain HTTP on port 80, and GoAccess
   never starts the TLS server it linked OpenSSL for. The fix goes all the same: a finding nobody
   can reach still hides the next one that somebody can.
 - **What moves, per image.**
-  - Both Postgres builds: a RUN of their own takes libcrypto3 and libssl3 at exactly 3.5.9-r2 and
+  - Both Postgres builds: a RUN of their own takes libcrypto3 and libssl3 at exactly 3.5.10-r0 and
     refuses a base that carries any but 3.5.9-r0 (THE WAY OUT in its comment), held by
-    `a-database-started-as-root`. The name moves to `localhost/postgres:18.7-alpine-576dd64f8d7b`
+    `a-database-started-as-root`. The name moves to `localhost/postgres:18.7-alpine-71bb631e36a1`
     in `managed.yml`, `dev.yml` and `deploy/selfhost/compose.yml`.
-  - The pooler: its packages' RUN takes the two with its five, at exactly 3.5.9-r2, and its checks,
-    images.yml's job and `a-rebuild-upstream-has-not-made` name seven. The name moves to
-    `localhost/pgbouncer:v1.26.1-p0-c3e857c611de`.
-  - The web image: a RUN first in its runtime stage takes the two at 3.5.9-r2 or later, and
-    refuses a base that already carries the fix. A floor, not an exact version: live builds the
+  - The pooler: its packages' RUN takes the two with its five, at exactly 3.5.10-r0, and its
+    checks, images.yml's job and `a-rebuild-upstream-has-not-made` name seven. The name moves to
+    `localhost/pgbouncer:v1.26.1-p0-05dc80ac838e`.
+  - The web image: a RUN first in its runtime stage takes the two at 3.5.9-r2 or later (it took
+    3.5.10-r0 at 18:41 UTC), and refuses a base that already carries the fix. A floor, not an exact version: live builds the
     web image at every deploy, and an exact version Alpine's mirror had replaced would stop a
     deploy at its build.
   - GoAccess, on the owner's word of 2026-12-01: *"Yes, goaccess without OpenSSL"*, asked after
