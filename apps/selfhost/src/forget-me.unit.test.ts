@@ -21,10 +21,19 @@
  * may now delete the data", with exit 0 even when an outcome had failed. The
  * cases below pin the other way round: the environment's tokens go to the
  * revoker, the list comes from the mapping files, and a failure is NOT DONE.
+ *
+ * AND AFTER A WIPE (0006 §X F1, left as it was in alpha.26). `docker compose
+ * down -v` takes the database and leaves `.env` and the mapping files, so the
+ * tokens it withdraws still work at Google and are still where it reads them.
+ * Run then, it refused and withdrew nothing. It now withdraws them as it does
+ * before a wipe, says what it could not read and why, lists what only the
+ * operator can remove from the mapping files where they survive and from every
+ * provider where they do not, and never says Done: exit 2, or NOT DONE (1)
+ * over a failure. It never makes a database where there is none.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -34,25 +43,45 @@ vi.mock('@openmig/orchestration/revoke-stored-credentials', () => ({
 }));
 
 const rowsByQuery = { tenants: [] as unknown[] };
+/** How the storage answers: a connection it cannot make, or a tenant query that fails. */
+const storage = { acquireError: null as Error | null, tenantQueryError: null as Error | null };
 const released = { count: 0 };
+const closed = { count: 0 };
 const queries: string[] = [];
+
+/** One fake driver for both backends: the same connection, the same answers. */
+const fakeDriver = () => ({
+  acquire: () =>
+    storage.acquireError
+      ? Promise.reject(storage.acquireError)
+      : Promise.resolve({
+          query: (text: string) => {
+            queries.push(text);
+            if (text.includes('FROM tenant') && storage.tenantQueryError) {
+              return Promise.reject(storage.tenantQueryError);
+            }
+            return Promise.resolve({ rows: text.includes('FROM tenant') ? rowsByQuery.tenants : [] });
+          },
+          release: () => {
+            released.count++;
+          },
+        }),
+});
+
+/** The PGlite opener, counted: one call where there is no database would make one. */
+const createPgliteDb = vi.fn();
 
 vi.mock('@openmig/ledger', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openmig/ledger')>()),
-  createPgDb: () => ({ $pool: {}, close: () => Promise.resolve() }),
-  pgDriver: () => ({
-    acquire: () =>
-      Promise.resolve({
-        query: (text: string) => {
-          queries.push(text);
-          return Promise.resolve({ rows: text.includes('FROM tenant') ? rowsByQuery.tenants : [] });
-        },
-        release: () => {
-          released.count++;
-        },
-      }),
+  createPgDb: () => ({
+    $pool: {},
+    close: () => {
+      closed.count++;
+      return Promise.resolve();
+    },
   }),
-  createPgliteDb: () => Promise.resolve({ driver: {}, close: () => Promise.resolve() }),
+  pgDriver: () => fakeDriver(),
+  createPgliteDb: (...args: unknown[]) => createPgliteDb(...args),
 }));
 
 /** What the real revoker is handed. Google is never called from a unit test. */
@@ -79,6 +108,7 @@ const ENVIRONMENT = [
   'GOOGLE_SERVICE_ACCOUNT_KEY',
   'CONFIG_DIR',
   'SELFHOST_PERSISTENCE',
+  'SELFHOST_PGLITE_DIR',
 ] as const;
 
 const IMAP_SOURCE = {
@@ -126,8 +156,13 @@ beforeEach(async () => {
   out = '';
   err = '';
   rowsByQuery.tenants = [];
+  storage.acquireError = null;
+  storage.tenantQueryError = null;
   released.count = 0;
+  closed.count = 0;
   queries.length = 0;
+  createPgliteDb.mockReset();
+  createPgliteDb.mockImplementation(async () => ({ driver: fakeDriver(), close: () => Promise.resolve() }));
   revokeStoredCredentials.mockReset();
   revokeStoredCredentials.mockResolvedValue([]);
   revoke.mockReset();
@@ -154,38 +189,175 @@ const run = async (argv: string[] = []) => {
   return forgetMe(argv);
 };
 
-describe('when the data is already gone', () => {
-  it('refuses rather than reporting a tidy nothing', async () => {
-    const code = await run();
-    expect(code).toBe(2);
-    expect(out).toBe('');
-  });
-
-  it('says the grants are still live — the fact that matters', async () => {
-    await run();
-    expect(err).toMatch(/still live/i);
-    expect(err).toMatch(/not affected/i);
-  });
-
-  it('names where to go by hand, per provider', async () => {
-    await run();
-    for (const provider of ['Google', 'Microsoft', 'Dropbox', 'Nextcloud', 'Proton']) {
-      expect(err).toContain(provider);
-    }
-  });
-
-  it('allows for it simply being the wrong database', async () => {
-    // The other reading of "no tenants", and cheap to be wrong about.
-    await run();
-    expect(err).toMatch(/wrong database/i);
-    expect(err).toMatch(/BEFORE deleting anything/);
-  });
-
-  it('never revokes anything in that state', async () => {
+describe('after the data is wiped: the tokens in the environment are still withdrawn', () => {
+  // `down -v` takes the database and leaves `.env` and the mapping files. The
+  // tokens in `.env` still work at Google, and forget-me can still reach them.
+  beforeEach(() => {
+    configWith({ source: GMAIL_SOURCE, target: JMAP_TARGET });
     vi.stubEnv('GOOGLE_MAIL_REFRESH_TOKEN', MAIL_TOKEN);
+  });
+
+  it('withdraws them when the database holds no organisation, and says why it read nothing else', async () => {
+    const code = await run();
+    expect(revoke).toHaveBeenCalledWith({ kind: 'gmail', credentials: { refreshToken: MAIL_TOKEN } });
+    expect(out).toContain('GOOGLE_MAIL_REFRESH_TOKEN (gmail): revoked\n');
+    expect(out).toMatch(/The database holds no organisation/);
+    expect(out).toMatch(/WITHOUT THE DATA/);
+    expect(code).toBe(2);
+  });
+
+  it('never says Done, nor that the data may now be deleted', async () => {
+    await run();
+    expect(out).not.toMatch(/^Done\./m);
+    expect(out).not.toMatch(/You may now delete/);
+  });
+
+  it('still allows for it simply being the wrong database', async () => {
+    // The other reading of "no data", and cheap to be wrong about.
+    await run();
+    expect(out).toMatch(/wrong database/i);
+    expect(out).toMatch(/BEFORE deleting anything/);
+  });
+
+  it('reads no stored credential, and releases the connection it had', async () => {
     await run();
     expect(revokeStoredCredentials).not.toHaveBeenCalled();
+    expect(released.count).toBe(1);
+    expect(closed.count).toBe(1);
+  });
+
+  it('withdraws them when the database cannot be reached: its container went with the wipe', async () => {
+    storage.acquireError = Object.assign(new Error('getaddrinfo ENOTFOUND postgres'), { code: 'ENOTFOUND' });
+    const code = await run();
+    expect(revoke).toHaveBeenCalledWith({ kind: 'gmail', credentials: { refreshToken: MAIL_TOKEN } });
+    expect(out).toMatch(/The database could not be reached \(getaddrinfo ENOTFOUND postgres\)/);
+    expect(code).toBe(2);
+    expect(closed.count).toBe(1);
+  });
+
+  it('withdraws them when the database holds none of the appliance’s tables', async () => {
+    storage.tenantQueryError = Object.assign(new Error('relation "tenant" does not exist'), { code: '42P01' });
+    const code = await run();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toMatch(/The database holds none of the appliance's tables/);
+    expect(code).toBe(2);
+    expect(released.count).toBe(1);
+  });
+
+  it('withdraws them when DATABASE_URL is not set: after a wipe there is no database to name', async () => {
+    vi.stubEnv('DATABASE_URL', undefined);
+    const code = await run();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toMatch(/DATABASE_URL is not set/);
+    expect(code).toBe(2);
+  });
+
+  it('makes no PGlite database where there is none, and withdraws them all the same', async () => {
+    // Opening PGlite on a directory with no database in it makes one there:
+    // a wiped appliance would be left holding an empty database it never had.
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    const code = await run();
+    expect(createPgliteDb).not.toHaveBeenCalled();
+    expect(readdirSync(dir)).toEqual([]);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toContain(`There is no database in ${dir} (SELFHOST_PGLITE_DIR)`);
+    expect(code).toBe(2);
+  });
+
+  it('opens a PGlite directory that holds a database, as before', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, 'PG_VERSION'), '18\n');
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    rowsByQuery.tenants = [{ id: TENANT, name: 'Acme' }];
+    const code = await run();
+    expect(createPgliteDb).toHaveBeenCalledWith({ dataDir: dir });
+    expect(revokeStoredCredentials).toHaveBeenCalledTimes(1);
+    expect(code).toBe(0);
+    expect(out).toMatch(/You may now delete the data/);
+  });
+
+  it('still refuses, withdrawing nothing, over a database error that is not one of those', async () => {
+    // Reachable, with its tables, and failing for another reason: not the
+    // shape a wipe leaves, so nothing irreversible happens on a guess.
+    storage.tenantQueryError = Object.assign(new Error('permission denied for table tenant'), { code: '42501' });
+    await expect(run()).rejects.toThrow(/permission denied/);
     expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('lists what only the operator can remove from the mapping files that survived', async () => {
+    await run();
+    expect(out).toMatch(/Only you can remove these/);
+    expect(out).toContain('https://myaccount.google.com/permissions');
+    expect(out).toContain('your mail provider’s account or security settings');
+    // The mapping's own providers, not every provider there is.
+    expect(out).not.toContain('https://www.dropbox.com/account/connected_apps');
+  });
+
+  it('never prints a token', async () => {
+    await run();
+    expect(out + err).not.toContain(MAIL_TOKEN);
+    expect(out).not.toContain('undefined');
+  });
+
+  it('is NOT DONE when a mapping reads Google and the token is not set where it runs', async () => {
+    vi.stubEnv('GOOGLE_MAIL_REFRESH_TOKEN', undefined);
+    const code = await run();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(out).toMatch(/GOOGLE_MAIL_REFRESH_TOKEN \(gmail\): failed — .*not set where forget-me runs/);
+    expect(out).toMatch(/NOT DONE/);
+    expect(code).toBe(1);
+  });
+
+  it('is NOT DONE when Google refuses one', async () => {
+    revoke.mockResolvedValue({ kind: 'gmail', status: 'failed', reason: 'Google refused the revocation (HTTP 503).' });
+    const code = await run();
+    expect(out).toMatch(/GOOGLE_MAIL_REFRESH_TOKEN \(gmail\): failed — Google refused/);
+    expect(out).toMatch(/NOT DONE/);
+    expect(out).not.toMatch(/You may now delete/);
+    expect(code).toBe(1);
+  });
+
+  it('withdraws every token set when the mapping files are gone too, and lists every provider', async () => {
+    vi.stubEnv('CONFIG_DIR', join(tmpdir(), 'ownpace-forget-me-no-such-dir'));
+    vi.stubEnv('GOOGLE_REFRESH_TOKEN', DRIVE_TOKEN);
+    const code = await run();
+    expect(revoke).toHaveBeenCalledWith({ kind: 'gmail', credentials: { refreshToken: MAIL_TOKEN } });
+    expect(revoke).toHaveBeenCalledWith({ kind: 'google_drive', credentials: { refreshToken: DRIVE_TOKEN } });
+    expect(out).toMatch(/The mapping files in .* \(CONFIG_DIR\) could not be read/);
+    expect(out).toMatch(/every provider/);
+    for (const where of [
+      'https://myaccount.google.com/permissions',
+      'https://entra.microsoft.com',
+      'https://www.dropbox.com/account/connected_apps',
+      'Devices & sessions',
+      'https://account.proton.me',
+    ]) {
+      expect(out).toContain(where);
+    }
+    expect(code).toBe(2);
+  });
+
+  it('says so when no Google token is set and none is read: there was nothing to withdraw', async () => {
+    configWith({ source: IMAP_SOURCE, target: JMAP_TARGET });
+    vi.stubEnv('GOOGLE_MAIL_REFRESH_TOKEN', undefined);
+    const code = await run();
+    expect(revoke).not.toHaveBeenCalled();
+    expect(out).toMatch(/No Google refresh token is set in this command's environment/);
+    expect(code).toBe(2);
+  });
+
+  it('withdraws nothing in a dry run, and ends the same way', async () => {
+    const code = await run(['--dry-run']);
+    expect(revoke).not.toHaveBeenCalled();
+    expect(out).toMatch(/dry run — nothing has been revoked/);
+    expect(out).toMatch(/Nothing was revoked/);
+    expect(out).toMatch(/WITHOUT THE DATA/);
+    expect(code).toBe(2);
   });
 });
 
