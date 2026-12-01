@@ -104,7 +104,13 @@ import type {
   PeopleResponse,
   PersonMigration,
 } from '@openmig/shared';
-import { claimLegacyMappingRows, loadConfigDir, uuidFromString, type LoadedMapping } from './config-dir.ts';
+import {
+  DEFAULT_CONFIG_DIR,
+  claimLegacyMappingRows,
+  loadConfigDir,
+  uuidFromString,
+  type LoadedMapping,
+} from './config-dir.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
 import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
 import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddressChanges } from './address-changes.ts';
@@ -125,6 +131,7 @@ import {
   streamConfirmedListCsv,
 } from '@openmig/orchestration/confirmed-list-read';
 import { runConfirmationOver } from '@openmig/orchestration/run-confirmation-pass';
+import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpressure';
 import {
   localeOf,
   log,
@@ -213,8 +220,6 @@ import {
   collectTenantAttention,
   attentionForScreen,
 } from './digest-collect.ts';
-
-const DEFAULT_CONFIG_DIR = '/data/config';
 
 /**
  * The role served requests run as, so that RLS is actually in force.
@@ -2056,15 +2061,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
        * Streamed, and the writes are AWAITED for backpressure: this is bounded
        * by nothing, which is what "full" means, and buffering a family-sized
        * account into one string would be the memory failure the paging exists
-       * to avoid with an extra step.
+       * to avoid with an extra step. Through the helper the managed API uses
+       * too, which also ends the wait when the client goes away: waiting for
+       * `drain` alone, the export never settled and the catch below never
+       * logged it (an outside, read-only check of 2026-12-01, RSK-01 F3).
        */
       if (req.method === 'GET' && req.url === '/confirmed-list/export') {
         res.writeHead(200, {
           'content-type': 'text/csv; charset=utf-8',
           'content-disposition': 'attachment; filename="confirmed.csv"',
         });
-        const write = (chunk: string): Promise<void> =>
-          res.write(chunk) ? Promise.resolve() : new Promise((r) => res.once('drain', () => r()));
         try {
           for (const m of mappings) {
             await streamConfirmedListCsv(
@@ -2073,7 +2079,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                 tenantId: m.config.tenantId as TenantId,
                 mappingId: m.mailboxMappingId as MappingId,
               },
-              write,
+              (chunk) => writeWithBackpressure(res, chunk),
             );
           }
           res.end();

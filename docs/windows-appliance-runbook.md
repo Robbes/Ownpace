@@ -788,7 +788,13 @@ Stops and removes the task and its generated launcher, and **leaves
 `C:\ProgramData\OpenMigrate` alone** — that is the migration ledger, the record
 of what has already been copied, and deleting it is how a re-run duplicates a
 customer's mailbox (hard rule 2). `-IncludeData` exists for someone who means
-it, and prompts.
+it, and prompts: PowerShell asks *Are you sure you want to perform this
+action?* before anything is deleted, and Enter is its *Yes*, so read the
+question. It deletes only the folder `-DataRoot` names, by its literal path,
+and only when that folder holds the appliance's own `pglite` and `config`
+folders, which `install-task.ps1` makes; an empty `-DataRoot`, or a folder
+without them, is refused before the task is touched, so nothing has changed and
+the command can be run again with the right one.
 
 ## Phase 4 — the installer
 
