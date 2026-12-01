@@ -88,7 +88,7 @@ beforeEach(() => {
         refreshToken: 'the-revoked-token',
         clientId: 'own-client-id',
         clientSecret: 'own-secret',
-        tenantId: 'contoso-tenant',
+        tenantId: 'contoso.onmicrosoft.com',
       }),
     ),
   };
@@ -102,13 +102,13 @@ describe('replacing a Microsoft account’s token keeps the directory its regist
       clientSecret: 'own-secret',
       refreshToken: 'a-new-token',
     });
-    expect(creds).toMatchObject({ refreshToken: 'a-new-token', clientId: 'own-client-id', tenantId: 'contoso-tenant' });
+    expect(creds).toMatchObject({ refreshToken: 'a-new-token', clientId: 'own-client-id', tenantId: 'contoso.onmicrosoft.com' });
   });
 
   it('keeps it for the deployment’s registration too, where neither side holds a pair', async () => {
-    h.row.secretRef = JSON.stringify(storedWith({ refreshToken: 'the-revoked-token', tenantId: 'contoso-tenant' }));
+    h.row.secretRef = JSON.stringify(storedWith({ refreshToken: 'the-revoked-token', tenantId: 'contoso.onmicrosoft.com' }));
     const creds = await rotate({ username: 'anna@contoso.example', refreshToken: 'a-new-token' });
-    expect(creds.tenantId).toBe('contoso-tenant');
+    expect(creds.tenantId).toBe('contoso.onmicrosoft.com');
   });
 
   it('gives a different registration none of the old one’s directory', async () => {
@@ -127,9 +127,9 @@ describe('replacing a Microsoft account’s token keeps the directory its regist
       clientId: 'own-client-id',
       clientSecret: 'own-secret',
       refreshToken: 'a-new-token',
-      tenantId: 'fabrikam-tenant',
+      tenantId: 'fabrikam.onmicrosoft.com',
     });
-    expect(creds.tenantId).toBe('fabrikam-tenant');
+    expect(creds.tenantId).toBe('fabrikam.onmicrosoft.com');
   });
 });
 

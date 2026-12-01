@@ -2038,7 +2038,11 @@ paths:
                 clientSecret: { type: string, description: The client secret. }
                 tenantId:
                   type: string
-                  description: The directory, when this caller brings their own registration.
+                  description: |
+                    The directory, when this caller brings their own
+                    registration: its GUID or one of its domain names, or
+                    `common`, `organizations` or `consumers`, in any case.
+                    Anything else is refused with `invalid_microsoft_tenant`.
                 locale:
                   type: string
                   enum: [en, nl]
@@ -2063,7 +2067,11 @@ paths:
           description: |
             `invalid_body`, `half_client_pair` (one half of a client pair),
             `no_microsoft_client` (nothing sent and nothing configured, naming
-            both ways forward), `raw_ip_callback` or `unreachable_callback`.
+            both ways forward), `invalid_microsoft_tenant` (the tenant sent, or
+            this deployment's `MICROSOFT_OAUTH_TENANT`, is in none of the forms
+            Microsoft takes: a GUID, a domain name, or "common",
+            "organizations" or "consumers"), `raw_ip_callback` or
+            `unreachable_callback`.
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /api/migrations/microsoft/callback:
