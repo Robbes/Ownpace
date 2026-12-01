@@ -6,6 +6,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **A Microsoft 365 tenant id is taken only in a form Microsoft takes** (the owner, 2026-12-01:
+  *"1 yes"*): a GUID, a domain name such as `contoso.onmicrosoft.com` (whose last label is not all
+  digits), or `common`, `organizations` or `consumers`, in any case. A value pasted with a space
+  around it is read as the tenant and stored without one, as the consent and a sync pass already
+  read it. Anything else is refused where it is entered, before it is stored, with one sentence
+  that names the three forms: a migration's source and a connection's values
+  (`POST /api/migrations`, its `PUT`, the Test of one side, `POST /api/connections` and a
+  rotation, which also asks again for a stored tenant it would keep), the start of a Microsoft
+  consent (the tenant sent with a caller's own registration, and the deployment's
+  `MICROSOFT_OAUTH_TENANT`), and an appliance's mapping file or the worker's `--config`
+  (`source.tenantId`). A tenant stored before in another form could not sign in at Microsoft
+  either; it now stops where it is used, with the same sentence, before anything is asked of
+  Microsoft: a sync pass, a connection's Test, a directory read and the worker's `check-access` say
+  it, and typing the directory's GUID or domain name into the connection again ends it. `apps/api/src/routes/migrations/a-microsoft-tenant-at-every-door.unit.test.ts`
+  and `scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts` hold it.
+
 - **CI's migration lint moves to Atlas v1.4.2** (workplan 0119), from alpha.26's v1.4.1. Docker
   Hub published it on 2026-11-30 at 10:18 UTC, and it is taken inside its three-day floor, on the
   owner's words of 2026-12-01 for alpha.27 and alpha.28: *"I waive nights and waiting for both

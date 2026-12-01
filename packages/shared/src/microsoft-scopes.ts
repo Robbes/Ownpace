@@ -18,20 +18,58 @@ import type { DiscoveryDomain } from './discovery.ts';
 const AUTHORITY = 'https://login.microsoftonline.com';
 
 /**
+ * WHAT MICROSOFT TAKES AS A TENANT, and the one sentence every door refuses
+ * anything else with (alpha.27; the owner, 2026-12-01: *"1 yes"*).
+ *
+ * Microsoft's sign-in address names its directory in one of three ways: the
+ * directory's GUID, one of its domain names, or one of the three words that
+ * stand for a kind of account (`common`, `organizations`, `consumers`). Case
+ * does not matter to Microsoft, so it does not matter here. A domain name is
+ * letters, digits and hyphens in at least two dot-separated labels, each 1 to
+ * 63 characters long and neither starting nor ending with a hyphen, the last
+ * not all digits, and at most 253 characters in all; a name in another script
+ * is written in its ASCII (`xn--`) form. Nothing else reaches Microsoft: not a space around a pasted
+ * value, not a trailing dot, not a GUID in braces.
+ *
+ * Each door that KEEPS a tenant refuses a malformed one with this sentence
+ * before it is stored (the create and connections doors, a consent's choice,
+ * an appliance's mapping file): `a-microsoft-tenant-at-every-door` holds that.
+ * The sentence never quotes the value it refused.
+ */
+export const MICROSOFT_TENANT_FORMS =
+  'A Microsoft tenant id is a GUID, a domain name such as contoso.onmicrosoft.com, or ' +
+  '"common", "organizations" or "consumers", and this one is none of those.';
+
+// Without the `u` flag on purpose: `i` then never folds a letter outside ASCII
+// (the Kelvin sign, a long s) onto one inside it.
+const TENANT_WORDS = /^(?:common|organizations|consumers)$/i;
+const TENANT_GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const TENANT_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+
+/** Whether `tenant` is in one of the three forms Microsoft takes, exactly as given. */
+export function isMicrosoftTenant(tenant: string): boolean {
+  if (TENANT_WORDS.test(tenant) || TENANT_GUID.test(tenant)) return true;
+  if (tenant.length > 253) return false;
+  const labels = tenant.split('.');
+  // The last label is never all digits: that is an IPv4 address (`10.0.0.1`),
+  // which names no directory, and no top-level domain is numeric.
+  return labels.length >= 2 && labels.every((label) => TENANT_LABEL.test(label)) && !/^[0-9]+$/.test(labels[labels.length - 1]!);
+}
+
+/**
  * THE TENANT AS ONE PART OF THE PATH (workplan 0178, after the code scan). A
  * tenant id comes from outside the code: the Microsoft 365 connection an
  * organisation saved, an appliance's mapping file, the worker's command line,
- * a consent's choice. Written URL-encoded, a `/`, `?` or `#` in it stays
- * inside its own segment, on Microsoft's host; a GUID, a domain name or
- * `common` is written exactly as it is. Empty, `.` and `..` are no segment a
- * URL keeps (a parser drops or climbs them, `%2e` included), so they are
- * refused rather than sent. Every address a token is asked at is built here:
+ * a consent's choice. Only a tenant in one of the three forms is written, so a
+ * `/`, `?`, `#`, a dot segment or an empty one never reaches an address; it is
+ * still written URL-encoded, which leaves every accepted form exactly as it
+ * is. A value stored before alpha.27 in another form is refused here, at its
+ * first use, with the same sentence the doors now refuse it with. Every
+ * address a token is asked at is built here:
  * `scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts` holds that.
  */
 function tenantSegment(tenant: string): string {
-  if (tenant === '' || tenant === '.' || tenant === '..') {
-    throw new Error('A Microsoft tenant id is a GUID, a domain name or "common", and this one is empty or a dot segment');
-  }
+  if (!isMicrosoftTenant(tenant)) throw new Error(MICROSOFT_TENANT_FORMS);
   return encodeURIComponent(tenant);
 }
 

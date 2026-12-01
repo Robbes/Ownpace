@@ -514,7 +514,7 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/migrations/microsoft-signed-in-account.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
-- [a-microsoft-tenant-in-one-path-segment](../scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts) — A MICROSOFT TENANT IS ONE PART OF MICROSOFT'S SIGN-IN ADDRESS, NEVER MORE (workplan 0178, after the code scan).
+- [a-microsoft-tenant-in-one-path-segment](../scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts) — A MICROSOFT TENANT IS ONE PART OF MICROSOFT'S SIGN-IN ADDRESS, NEVER MORE (workplan 0178, after the code scan), AND ONLY IN ONE OF ITS THREE FORMS (alpha.27, the owner's "1 yes" of 2026-12-01).
 
 ### `apps/api/src/routes/migrations/operating-routes.ts`
 
@@ -5182,7 +5182,7 @@ Reads:
 
 ### [a-microsoft-tenant-in-one-path-segment](../scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts)
 
-A MICROSOFT TENANT IS ONE PART OF MICROSOFT'S SIGN-IN ADDRESS, NEVER MORE (workplan 0178, after the code scan).
+A MICROSOFT TENANT IS ONE PART OF MICROSOFT'S SIGN-IN ADDRESS, NEVER MORE (workplan 0178, after the code scan), AND ONLY IN ONE OF ITS THREE FORMS (alpha.27, the owner's "1 yes" of 2026-12-01).
 
 Reads:
 

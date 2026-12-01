@@ -25,6 +25,7 @@ import {
   type DropboxNativeFilePolicies,
 } from './dropbox-native-policy.ts';
 import { withoutEither } from './runs-at-the-ends.ts';
+import { MICROSOFT_TENANT_FORMS, isMicrosoftTenant } from './microsoft-scopes.ts';
 
 export type SourceAuth =
   | { readonly kind: 'xoauth2'; readonly tokenFromEnv: string }
@@ -1029,6 +1030,20 @@ function reqString(obj: Record<string, unknown>, key: string, path: string): str
   return v;
 }
 
+/**
+ * A Graph source's Microsoft tenant: required, and in one of the three forms
+ * Microsoft takes (alpha.27), so a mapping file with a malformed one is
+ * refused where it is read, naming the field, rather than at the first sync.
+ */
+function reqMicrosoftTenant(obj: Record<string, unknown>, path: string): string {
+  // Trimmed first, as the `microsoft` source's tenant is and as a pass reads
+  // a stored one, so a value pasted with a space around it is the same value.
+  const tenant = reqString(obj, 'tenantId', path).trim();
+  if (tenant === '') throw new ConfigError(`${path}: expected a non-empty string`);
+  if (!isMicrosoftTenant(tenant)) throw new ConfigError(`${path}: ${MICROSOFT_TENANT_FORMS}`);
+  return tenant;
+}
+
 function reqInt(obj: Record<string, unknown>, key: string, path: string): number {
   const v = obj[key];
   if (typeof v !== 'number' || !Number.isInteger(v)) {
@@ -1090,7 +1105,7 @@ function parseSource(obj: Record<string, unknown>): SourceConfig {
     return {
       type: 'graph-calendar',
       baseUrl: obj['baseUrl'] as string | undefined,
-      tenantId: reqString(obj, 'tenantId', 'source.tenantId'),
+      tenantId: reqMicrosoftTenant(obj, 'source.tenantId'),
       // Optional: unset means the signed-in user (/me). See the type's comment.
       ...(obj['mailbox'] === undefined ? {} : { mailbox: String(obj['mailbox']) }),
     };
@@ -1099,7 +1114,7 @@ function parseSource(obj: Record<string, unknown>): SourceConfig {
     return {
       type: 'graph-contacts',
       baseUrl: obj['baseUrl'] as string | undefined,
-      tenantId: reqString(obj, 'tenantId', 'source.tenantId'),
+      tenantId: reqMicrosoftTenant(obj, 'source.tenantId'),
       // Optional: unset means the signed-in user (/me). See the type's comment.
       ...(obj['mailbox'] === undefined ? {} : { mailbox: String(obj['mailbox']) }),
     };
@@ -1108,7 +1123,7 @@ function parseSource(obj: Record<string, unknown>): SourceConfig {
     return {
       type: 'graph-todo',
       baseUrl: obj['baseUrl'] as string | undefined,
-      tenantId: reqString(obj, 'tenantId', 'source.tenantId'),
+      tenantId: reqMicrosoftTenant(obj, 'source.tenantId'),
       // Optional: unset means the signed-in user (/me). See the type's comment.
       ...(obj['mailbox'] === undefined ? {} : { mailbox: String(obj['mailbox']) }),
     };
@@ -1133,7 +1148,7 @@ function parseSource(obj: Record<string, unknown>): SourceConfig {
     return {
       type: 'graph-drive',
       baseUrl: obj['baseUrl'] as string | undefined,
-      tenantId: reqString(obj, 'tenantId', 'source.tenantId'),
+      tenantId: reqMicrosoftTenant(obj, 'source.tenantId'),
       // Optional: unset means the signed-in user (/me). See the type's comment.
       ...(obj['mailbox'] === undefined ? {} : { mailbox: String(obj['mailbox']) }),
     };
@@ -1142,7 +1157,7 @@ function parseSource(obj: Record<string, unknown>): SourceConfig {
     return {
       type: 'graph-mail',
       baseUrl: obj['baseUrl'] as string | undefined,
-      tenantId: reqString(obj, 'tenantId', 'source.tenantId'),
+      tenantId: reqMicrosoftTenant(obj, 'source.tenantId'),
       // Optional: unset means the signed-in user (/me). See the type's comment.
       ...(obj['mailbox'] === undefined ? {} : { mailbox: String(obj['mailbox']) }),
     };
@@ -1189,6 +1204,9 @@ function parseSource(obj: Record<string, unknown>): SourceConfig {
     // string here would build `login.microsoftonline.com//oauth2/v2.0/…`
     // (0114 T1's first refusal).
     const tenantId = (obj.tenantId === undefined ? '' : String(obj.tenantId)).trim();
+    if (tenantId !== '' && !isMicrosoftTenant(tenantId)) {
+      throw new ConfigError(`source.tenantId: ${MICROSOFT_TENANT_FORMS}`);
+    }
     return {
       type: 'microsoft',
       user: reqString(obj, 'user', 'source.user'),

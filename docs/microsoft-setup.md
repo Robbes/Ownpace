@@ -41,7 +41,9 @@ consent runs against, and no authority will find an application the registration
 offered to that directory.
 
 If you *are* single-tenant on purpose, set `MICROSOFT_OAUTH_TENANT` to your tenant id or
-domain so the two halves agree.
+domain so the two halves agree: the directory's GUID or one of its domain names, the forms
+Microsoft takes. Any other value stops every consent that would use it, with a sentence that
+names those forms.
 
 ### Redirect URI
 

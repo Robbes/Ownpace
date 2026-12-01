@@ -176,6 +176,8 @@ import {
   dropboxDeploymentClient,
   microsoftDeploymentClient,
   halfMicrosoftClientPairProblem,
+  isMicrosoftTenant,
+  MICROSOFT_TENANT_FORMS,
   providerClientFacts,
   resolveGoogleClient,
   resolveDropboxClient,
@@ -1291,7 +1293,24 @@ export const CreateMappingBase = z.object({
     username: z.string(),
     password: z.string().optional(),
     useSsl: z.boolean().default(true),
-    tenantId: z.string().optional(),
+    /**
+     * The Microsoft tenant of an `oauth2`, `graph` or `microsoft` source, in
+     * one of the three forms Microsoft takes (alpha.27): a GUID, a domain
+     * name, or `common`, `organizations` or `consumers`, as
+     * `isMicrosoftTenant` reads them. Trimmed first, as the consent and a
+     * pass read it, so a value pasted with a space around it is stored
+     * without one. Empty is no tenant: a `microsoft` account may have none,
+     * and the create door demands one of `graph` and `oauth2` (the
+     * superRefine below). Anything else is refused here with
+     * `MICROSOFT_TENANT_FORMS`, before it is stored. The connections door
+     * checks a kind's values against this same object (`configShapeFor`), so
+     * it refuses the same value with the same sentence.
+     */
+    tenantId: z
+      .string()
+      .trim()
+      .refine((tenant) => tenant === '' || isMicrosoftTenant(tenant), { message: MICROSOFT_TENANT_FORMS })
+      .optional(),
     clientId: z.string().optional(),
     clientSecret: z.string().optional(),
     /** Google Drive only (workplan 0042): the delegated OAuth refresh token. */
