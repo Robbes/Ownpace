@@ -1644,8 +1644,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             );
           },
           record: async (input) => {
-            const { created } = await new PgGroupDefStore(db).upsert(tenantId as TenantId, input);
-            return { created };
+            const { created, row } = await new PgGroupDefStore(db).upsert(tenantId as TenantId, input);
+            return { created, pattern: row.pattern };
           },
           // The S-or-D question, for an address the source did not classify
           // (workplan 0028 T3). `shared_address_pattern` is the second

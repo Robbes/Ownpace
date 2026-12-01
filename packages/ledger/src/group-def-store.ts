@@ -69,7 +69,9 @@ export class PgGroupDefStore {
    * Returns whether the row was created, so a caller can tell "new since last
    * time" from "seen again" without a second query — the same distinction the
    * decision store's `raise` makes, and for the same reason: only the first
-   * sighting is news.
+   * sighting is news. The row is the one stored, so its pattern is the one the
+   * address has now: this pass's, or one recorded before it, such as the
+   * owner's answer, which discovery then does not ask for again.
    */
   async upsert(
     tenantId: TenantId,
@@ -99,12 +101,19 @@ export class PgGroupDefStore {
     // Seen before: refresh what the directory says now. `status` and
     // `targetGroupRef` are untouched on purpose — those are T2's record of
     // what was done on the target, and discovery has no business rewinding it.
+    //
+    // The pattern, the group id and the name only when this pass HAS one. A
+    // pass that could not classify the address says nothing about its
+    // pattern, and writing that silence as NULL erased the owner's answer
+    // (`setPattern`) every morning, which asked the question, and mailed it,
+    // again (an outside, read-only check of 2026-12-01, RSK-01 F20). What the
+    // directory does state still replaces what it stated before.
     const updated = await this.db
       .update(schemaPg.groupDef)
       .set({
-        sourceGroupId: values.sourceGroupId,
-        displayName: values.displayName,
-        pattern: values.pattern,
+        ...(values.sourceGroupId !== null ? { sourceGroupId: values.sourceGroupId } : {}),
+        ...(values.displayName !== null ? { displayName: values.displayName } : {}),
+        ...(values.pattern !== null ? { pattern: values.pattern } : {}),
         members: values.members,
         membersKnown: values.membersKnown,
         updatedAt: sql`now()`,

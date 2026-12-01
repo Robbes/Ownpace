@@ -109,6 +109,57 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   id. Row security already kept each to its own; the statements now say the organisation
   themselves. `apps/selfhost/src/config-dir.unit.test.ts` holds it.
 
+- **An owner's answer about a shared address stays answered** (workplans 0027 and 0028 T3; 0006
+  §X: an outside, read-only check of 2026-12-01, RSK-01 F20). In both editions, the discovery of
+  shared addresses that runs every morning records an address the old system could not classify,
+  as a shared mailbox or a distribution list, without a pattern, and it wrote that over the
+  pattern the owner had chosen. The same pass then asked again: a fresh question waiting on the
+  owner, and a fresh mail about it, every morning. Discovery now leaves the stored pattern, the
+  group's id and its name as they are when it has nothing to say about them, and asks only about
+  an address that still has no pattern. `packages/ledger/src/group-def-store.unit.test.ts` and
+  `packages/core/src/run-group-discovery.unit.test.ts` hold it.
+
+- **A confirmation writes its last findings before its run is closed** (0006 §X: an outside,
+  read-only check of 2026-12-01, RSK-01 F13). In both editions a confirmation pass writes what it
+  finds 500 items at a time, and it closed its run as succeeded before the last of them were
+  written. A confirmed list read the moment the run finished could miss up to 499 answers, and a
+  last write that failed was only logged, under a run that said it had succeeded. The pass now
+  writes them before it closes the run, and a write that fails closes the run as failed, with the
+  reason. `packages/core/src/a-run-closed-before-its-last-findings.unit.test.ts` and
+  `packages/orchestration/src/a-confirmation-closed-before-its-last-findings.unit.test.ts` hold it.
+
+- **A data type ended before its first copy no longer holds back the mail that everything has
+  arrived** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F14). The mail waits until
+  every data type of a person's migrations has finished one complete pass. A data type ended
+  before that never finishes one, because ending it stops its passes, so the mail never went. It
+  is now left out, as a stopped data type is; one ended after its first copy still counts.
+  `packages/shared/src/a-first-copy-of-everything-a-person-has.unit.test.ts` holds it.
+
+- **The appliance refuses a throttle that would never let a request through** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F9). A mapping file's
+  `domains.<type>.throttleConfig` took any whole number for `maxConcurrent` and
+  `requestsPerSecond`. Below 1, the appliance's limiter waited for ever before the first request,
+  and 0 was quietly replaced by the default. A value below 1 is now refused when the file is
+  read, with the field's name. The shared rate budget also refuses a burst below one token, which
+  could never grant one. `packages/shared/src/config.unit.test.ts` and
+  `packages/ledger/src/pg-rate-budget.unit.test.ts` hold it.
+
+- **Pruning runs up to a billing date needs the organisation whose date it is** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F10). `pruneRuns` took a dated safe point without
+  an organisation and would then have pruned every organisation's runs up to one organisation's
+  date. Nothing called it that way: the managed job names the organisation, and the appliance
+  bills nobody. The type now requires the organisation with a date, and the function refuses a
+  missing or empty one before it deletes anything. `packages/ledger/src/retention.unit.test.ts`
+  holds it.
+
+- **A cutover step's details no longer set its ledger row's own fields** (0006 §X: an outside,
+  read-only check of 2026-12-01, RSK-01 F8). The cutover store copied all of a step's details onto
+  the ledger row it saved, so a detail named like one of the row's fields would have set it: its
+  state, its phase, or the migration it belongs to. Every caller passes fixed names today. The
+  row now takes only when the grace period started, as text, and whether copying goes on through
+  it, as yes or no; the cutover's event trail still keeps every detail.
+  `packages/ledger/src/a-cutover-ledger-per-data-type.unit.test.ts` holds it.
+
 ### Security
 
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
