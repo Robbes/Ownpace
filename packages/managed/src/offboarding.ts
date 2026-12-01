@@ -348,6 +348,29 @@ export interface CloseResult {
 }
 
 /**
+ * A close of an organisation that is closed already (0006 §X, RSK-01 F11's
+ * first edge, alpha.27). Its window stands until a reopen undoes it, as the
+ * support page has said since it could close one: the reopen withdraws the
+ * request that stood, and the close after it asks again, each on the record
+ * with its own time. A second close in place of the two wrote a second request
+ * beside the first, and the purge completed both; moving the first would have
+ * changed a promise the customer was given, and calling it withdrawn would say
+ * the organisation reopened when it did not. Each door answers it in its own
+ * words: 409 at both routes, this sentence at `operator.sh close`.
+ */
+export class OrganisationClosedAlready extends Error {
+  readonly tenantId: string;
+  constructor(tenantId: string) {
+    super(
+      `${tenantId} is closed already: its window stands until a reopen undoes it. ` +
+        'For another window, reopen it while its window is open, then close it again. Nothing was changed.',
+    );
+    this.name = 'OrganisationClosedAlready';
+    this.tenantId = tenantId;
+  }
+}
+
+/**
  * Close a tenant: stop the service now, schedule the purge for later.
  *
  * Immediate (window 0) sets `purgeAfter` to now rather than purging inline, so
@@ -377,25 +400,40 @@ export async function closeTenant(
   // is a fact about the tenant; when we promised to delete it is a promise made
   // to a customer, and an appliance has no customers to promise anything to.
   //
-  // The status update goes FIRST and is the one that decides whether this
-  // close is allowed to happen: it carries the `status <> 'deleting'` guard, so
-  // a close racing a purge that has already begun fails here, before any date
-  // is written.
-  const rows = await db.execute(sql`
-    UPDATE tenant
-       SET status = 'closed'
-     WHERE id = ${tenantId}::uuid AND status <> 'deleting'
-    RETURNING id
-  `);
-  if (resultRows(rows).length === 0) {
+  // The status is read FIRST, and it decides whether this close is allowed to
+  // happen, before any date is written. The tenant's row is held from this
+  // read until the close commits (`FOR NO KEY UPDATE`, the lock the UPDATE
+  // below would take anyway): a reopen, a purge or another close writing the
+  // row is waited for, and what it committed is what is read. So the answer is
+  // decided on the row as it stands, and not on a read that a reopen could
+  // overtake between two statements. Two closes at the same moment: the
+  // second waits for the first, then finds it closed.
+  const found = resultRows<{ status: string }>(
+    await db.execute(sql`SELECT status FROM tenant WHERE id = ${tenantId}::uuid FOR NO KEY UPDATE`),
+  );
+  const status = found[0]?.status;
+  // Gone, or its purge has begun: there is nothing left to close.
+  if (status === undefined || status === 'deleting') {
     throw new Error(
       `Cannot close tenant ${tenantId}: it does not exist, or its purge has already started.`,
     );
   }
+  // Closed, with its dates: its window stands until a reopen undoes it. The
+  // dates are read in a statement of their own, once the row is held, so they
+  // are the ones the close that was waited for committed; neither a close nor
+  // a reopen commits while the row is held. A tenant marked closed with no
+  // closure row has no window ("no row = not closed", managed 0001, which left
+  // a half-written close's status as it was), and no door writes one: it is
+  // closed here as an open one is, which gives it the dates no purge could find
+  // it without, as a close always did.
+  if (status === 'closed') {
+    const closure = await db.execute(sql`SELECT 1 FROM tenant_closure WHERE tenant_id = ${tenantId}::uuid`);
+    if (resultRows(closure).length > 0) throw new OrganisationClosedAlready(tenantId);
+  }
+  await db.execute(sql`UPDATE tenant SET status = 'closed' WHERE id = ${tenantId}::uuid`);
 
-  // Upsert, not insert: closing an already-closed tenant with a different
-  // window is a real thing to do, and it must move the date rather than fail on
-  // a primary key.
+  // Upsert, not insert: a closure row left beside an open tenant, which a
+  // reopen deletes, is replaced rather than failing on a primary key.
   await db.execute(sql`
     INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
     VALUES (${tenantId}::uuid, ${now}, ${purgeAfter}, ${closedBy})
@@ -414,6 +452,10 @@ export async function closeTenant(
   // given cannot. Storing only the date would leave nobody able to say how it
   // was arrived at, and storing only the number would leave the date to be
   // recomputed under whatever retention happens to be current.
+  //
+  // One record per close, and so one request standing per erasure: a close
+  // reaches here only for a tenant with no window standing, whose request a
+  // reopen withdrew if it ever had one (0006 §X, RSK-01 F11).
   await db.execute(sql`
     INSERT INTO erasure_record (
       tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at

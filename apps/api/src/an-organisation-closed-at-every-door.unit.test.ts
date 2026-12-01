@@ -912,6 +912,25 @@ describe('once the owner closes the organisation', () => {
     ).toBe(true);
   });
 
+  // 0006 §X, RSK-01 F11: a second close wrote a second erasure request beside
+  // the first, and the purge completed both.
+  it('a second close answers 409 not_open, as documented, and its window and request stay as they were', async () => {
+    const closure = 'SELECT closed_at, purge_after, closed_by FROM tenant_closure WHERE tenant_id = $1';
+    const before = await rows(closure, [TENANT]);
+    const requests = 'SELECT count(*)::int AS n FROM erasure_record WHERE purged_at IS NULL AND withdrawn_at IS NULL';
+    const standing = await rows<{ n: number }>(requests);
+
+    const res = await asOwner(`/api/tenants/${TENANT}/close`).send({ windowDays: 0 });
+
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body.error).toBe('not_open');
+    expect(res.body.reason).toMatch(/closed already: its window stands until a reopen undoes it/);
+    const door = { name: 'close', path: `/api/tenants/${TENANT}/close`, spec: '/api/tenants/{tenantId}/close', accepted: 200 };
+    expect(CHECKER.satisfies(CHECKER.responseSchema(door, '409').schema, res.body)).toBe(true);
+    expect(await rows(closure, [TENANT]), 'the refused close moved the window').toEqual(before);
+    expect(await rows<{ n: number }>(requests), 'the refused close wrote a second request').toEqual(standing);
+  });
+
   it('reading stays open: the migration, its queues, the organisation', async () => {
     expect((await request(app).get(`/api/migrations/${ACTIVE}`)).status).toBe(200);
     expect((await request(app).get(`/api/migrations/${ACTIVE}/deletions`)).status).toBe(200);

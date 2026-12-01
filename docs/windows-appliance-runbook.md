@@ -796,6 +796,12 @@ folders, which `install-task.ps1` makes; an empty `-DataRoot`, or a folder
 without them, is refused before the task is touched, so nothing has changed and
 the command can be run again with the right one.
 
+`-IncludeData` deletes `config\secrets.cmd` with the rest: the only copy on the
+machine of the Google refresh tokens in it, each of which still works at Google
+afterwards. Withdraw them first, with `forget-me`:
+[Ending the service on the appliance](./selfhost-ending-the-service.md#on-the-windows-appliance)
+says how.
+
 ## Phase 4 — the installer
 
 Only once Phase 3 is stable. ADR-0027 says WiX or Inno Setup, *"whichever proves
