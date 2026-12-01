@@ -332,6 +332,51 @@ describe('the staged payload', () => {
     }
   });
 
+  it('asks before -IncludeData deletes, and deletes only the appliance data root it was named', () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F15). The script said
+    // it asks first, and it did not: `SupportsShouldProcess` without a
+    // `ConfirmImpact` is Medium, PowerShell asks only at High, so
+    // `-IncludeData` ran `Remove-Item -Recurse -Force $DataRoot` straight
+    // after three warnings. Through `-Path`, so wildcards in it were expanded,
+    // and on whatever `-DataRoot` was typed, from an elevated prompt.
+    //
+    // Asserted on the text, as the secrets.cmd grant above is: CI has no
+    // PowerShell, so this pins the three lines, not their effect on Windows.
+    const text = readFileSync(join(payload, 'scripts/uninstall-task.ps1'), 'utf-8');
+    const code = text
+      .split('\n')
+      .filter((l) => !l.trim().startsWith('#'))
+      .join('\n');
+
+    // 1. It asks: High is the level PowerShell's default $ConfirmPreference asks at.
+    expect(code).toMatch(
+      /\[CmdletBinding\(\s*SupportsShouldProcess\s*=\s*\$true\s*,\s*ConfirmImpact\s*=\s*'High'\s*\)\]/,
+    );
+    expect(code).toMatch(/\$PSCmdlet\.ShouldProcess\(/);
+
+    // 2. Every removal names its path literally: no wildcard is ever expanded.
+    const removals = code.match(/Remove-Item\b[^\n]*/g) ?? [];
+    expect(removals.length, 'no Remove-Item found -- this check would be vacuous').toBeGreaterThan(0);
+    for (const removal of removals) expect(removal).toMatch(/\s-LiteralPath\s/);
+
+    // 3. A data root that is empty, or that does not hold the appliance's own
+    //    folders (install-task.ps1 makes `pglite` and `config` in it), is
+    //    refused -- and refused before the task or anything else is touched.
+    expect(code).toMatch(/IsNullOrWhiteSpace\(\$DataRoot\)\)\s*\{\s*throw /);
+    const check = code.indexOf("@('pglite', 'config')");
+    expect(check, 'no check for the pglite and config folders').toBeGreaterThan(-1);
+    const guard = code.slice(check, code.indexOf('throw ', check) + 'throw '.length);
+    expect(guard).toMatch(/Test-Path -LiteralPath \(Join-Path \$\w+ \$\w+\) -PathType Container/);
+    expect(check).toBeLessThan(code.indexOf('Get-ScheduledTask'));
+    const deletion = code.search(/Remove-Item -LiteralPath \$\w+ -Recurse -Force/);
+    expect(deletion, 'the data root is no longer deleted by its literal path').toBeGreaterThan(check);
+
+    // And install-task.ps1 still makes the two folders this check asks for.
+    const install = readFileSync(join(payload, 'scripts/install-task.ps1'), 'utf-8');
+    expect(install).toContain("$pgliteDir = Join-Path $DataRoot 'pglite'");
+    expect(install).toContain("$configDir = Join-Path $DataRoot 'config'");
+  });
+
   it('ships the migration chain byte-identical to the container image', () => {
     // Same bytes means the squash-equivalence proof still covers the appliance.
     // A payload that shipped subtly different SQL would diverge silently.

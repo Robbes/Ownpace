@@ -84,6 +84,13 @@ export interface ThrottleStats {
  * because we could not read its header is the one response guaranteed to be
  * wrong.
  *
+ * NEVER BELOW ZERO (an outside, read-only check of 2026-12-01, RSK-01 F5). A
+ * negative number read as a negative wait, and a loop that adds up what it
+ * waited took it as time given back. `0`, below zero and a date already past
+ * all come back as 0, and 0 asks for no pause at all: a caller that waits in a
+ * loop treats it as no header and backs off instead (`handleRateLimited`,
+ * `fetchWithRateLimitRetry`), or it asks again at once, without end.
+ *
  * Standalone (and not just a `ThrottleLimiter` method) because connectors that
  * speak `fetch` directly need it without taking on the limiter's token bucket
  * and concurrency gate.
@@ -91,7 +98,7 @@ export interface ThrottleStats {
 export function parseRetryAfterMs(headerValue: string): number {
   const seconds = parseInt(headerValue, 10);
   if (!isNaN(seconds)) {
-    return seconds * 1000;
+    return Math.max(0, seconds * 1000);
   }
 
   const date = new Date(headerValue);
@@ -294,11 +301,13 @@ export class ThrottleLimiter {
   // touching four connectors. Underscored so the unused-symbol check stays on.
   handleRateLimited(_responseStatus: number, retryAfterHeader?: string): number {
     this.stats.throttleEvents++;
-    
-    if (retryAfterHeader) {
-      return this.parseRetryAfterHeader(retryAfterHeader);
-    }
-    
+
+    // An ask of no wait (`0`, below zero, a date already past) says nothing
+    // about how long to wait, and obeyed it is a retry at once: it gets the
+    // backoff a 429 without the header gets (RSK-01 F5).
+    const asked = retryAfterHeader ? this.parseRetryAfterHeader(retryAfterHeader) : 0;
+    if (asked > 0) return asked;
+
     // Default backoff if no Retry-After header
     return this.calculateBackoff(0);
   }

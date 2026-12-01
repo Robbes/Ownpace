@@ -39,6 +39,7 @@ import {
   type PermissionListing,
 } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
+import { linkOffOrigin } from './graph-link.ts';
 
 export interface GraphPermissionOptions {
   readonly baseUrl?: string;
@@ -247,6 +248,11 @@ async function getAll<T>(
           'partial set of permissions as complete',
       };
     }
+
+    // Only on the origin the first page was asked of, which every caller
+    // builds from the configured base URL (RSK-01 F18, `graph-link.ts`).
+    const offOrigin = linkOffOrigin(url, first);
+    if (offOrigin !== undefined) return { ok: false, reason: offOrigin };
 
     let res;
     try {

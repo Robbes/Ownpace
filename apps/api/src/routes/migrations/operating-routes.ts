@@ -72,6 +72,7 @@ import {
   runningConfirmation,
   type ConfirmedListScope,
 } from '@openmig/orchestration/confirmed-list-read';
+import { writeWithBackpressure } from '@openmig/orchestration/write-with-backpressure';
 import { channelIsOn, tellMessage } from '../../access-notify.ts';
 import {
   DELETIONS_MEANING,
@@ -2147,7 +2148,10 @@ router.get(
  * Streamed a page at a time rather than assembled and sent: this is bounded by
  * nothing, which is what "full" means, and buffering a family-sized account
  * into one string in the API is the memory failure the paging above exists to
- * avoid.
+ * avoid. Each page waits for the socket, through the helper the appliance uses
+ * too, which also ends the wait when the client goes away: waiting for `drain`
+ * alone, the export never settled and the catch below never logged it (an
+ * outside, read-only check of 2026-12-01, RSK-01 F3).
  */
 router.get(
   '/:mappingId/confirmed-list/export',
@@ -2162,7 +2166,7 @@ router.get(
         'Content-Disposition',
         `attachment; filename="confirmed-${s.mappingId}.csv"`,
       );
-      await streamConfirmedListCsv(scopeOf(s), (chunk) => send(res, chunk));
+      await streamConfirmedListCsv(scopeOf(s), (chunk) => writeWithBackpressure(res, chunk));
       res.end();
     } catch (error) {
       // Once bytes are on the wire the status is already sent, and a JSON error
@@ -2178,22 +2182,9 @@ router.get(
   },
 );
 
-/**
- * Write one chunk, WAITING when the socket is full.
- *
- * `res.write` answering false means the kernel buffer is full and Node is now
- * holding the rest in memory. Ignoring that on a family-sized account undoes
- * the paging above exactly: the rows would be read a page at a time and then
- * pile up unsent, which is the memory failure with an extra step. So this waits
- * for `drain`, and the export goes out at the speed the client reads it.
- */
+/** The confirmed list's scope for a mapping this request may read. */
 function scopeOf(s: Scoped): ConfirmedListScope {
   return { source: pool(), tenantId: s.tenantId as TenantId, mappingId: s.mappingId as MappingId };
-}
-
-function send(res: Response, chunk: string): Promise<void> {
-  if (res.write(chunk)) return Promise.resolve();
-  return new Promise((resolve) => res.once('drain', resolve));
 }
 
 export default router;

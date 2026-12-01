@@ -1324,6 +1324,40 @@ it('follows nextLink to the SECOND page instead of re-requesting the first', asy
       await expect(source.listSince(folder)).rejects.toThrow('Failed to list contacts');
     });
 
+    it('without a limiter, a 429 that never lifts fails the listing instead of being asked again without end', async () => {
+      // An outside, read-only check of 2026-12-01 (RSK-01 F5) found this loop's
+      // twin in the Graph drive source. Here, with no limiter (the appliance
+      // builds none unless the mapping sets a throttle), a 429 was waited out
+      // and asked again with no end: a minute at a time without a Retry-After,
+      // and at once on `Retry-After: 0`. It is now waited out ONCE, the rule the
+      // calendar, To Do and Google sources keep, and then reported.
+      const waits: number[] = [];
+      const timer = vi.spyOn(global, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+        waits.push(ms ?? 0);
+        fn();
+        return {} as never;
+      }) as never);
+      let requests = 0;
+      const client: HttpClient = {
+        request: vi.fn().mockImplementation(async () => {
+          // Waits return at once here, so an endless loop would hang the run.
+          if (++requests > 2_000) throw new Error('still asking after 2000 requests: the retry loop has no end');
+          return { status: 429, body: '{"error":{"code":"TooManyRequests"}}', headers: { 'retry-after': '0' } };
+        }),
+      };
+
+      try {
+        const source = new GraphContactsSource(createMockTokenProvider(), 'test-tenant-id', undefined, {
+          httpClient: client,
+        });
+        await expect(source.listFolders()).rejects.toThrow(/Failed to list contact folders: 429/);
+        expect(requests).toBe(2);
+        expect(waits).toHaveLength(1);
+      } finally {
+        timer.mockRestore();
+      }
+    });
+
     it('should skip contacts that fail to process', async () => {
       const tokenProvider = createMockTokenProvider();
       const mockClient = createMockHttpClient([

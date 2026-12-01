@@ -150,12 +150,18 @@ export async function fetchWithRateLimitRetry(
     // 28s of a 120s budget. Only the server's word is worth obeying; our own
     // guess is only ever worth capping.
     const header = response.headers.get('retry-after');
+    // AN ASK OF NO WAIT IS NO ASK (an outside, read-only check of 2026-12-01,
+    // RSK-01 F5). `Retry-After: 0`, a negative number and a date already past
+    // all ask for no pause, and obeying that was a wait of 0ms: it spent none
+    // of the budget, so the budget never ran out, and the request went again
+    // at once, without end, one request and one log line per lap. Such a
+    // header says nothing about how long to wait, so it takes the no-header
+    // branch, whose backoff rises and whose budget ends the loop.
+    const asked = header ? parseRetryAfterMs(header) : 0;
     let waitMs: number;
     let probingSooner = false;
 
-    if (header) {
-      const asked = parseRetryAfterMs(header);
-
+    if (asked > 0) {
       // BELIEVE A SERVER THAT ASKS FOR LONGER THAN WE CAN WAIT.
       //
       // Probing early only pays off if the server might recover inside the
@@ -192,7 +198,10 @@ export async function fetchWithRateLimitRetry(
         return response;
       }
 
-      waitMs = Math.min(asked, RATE_LIMIT_MAX_WAIT_MS, remaining);
+      // Never shorter than the base backoff, the wait the no-header branch
+      // starts from: a server asking for a tenth of a second at a time would
+      // otherwise be asked ten times a second. The budget still caps it.
+      waitMs = Math.min(Math.max(asked, RATE_LIMIT_BASE_BACKOFF_MS), RATE_LIMIT_MAX_WAIT_MS, remaining);
       probingSooner = asked > waitMs;
     } else {
       // Jitter so a pool of workers throttled in the same instant does not

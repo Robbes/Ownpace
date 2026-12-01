@@ -282,6 +282,63 @@ describe('the store, for one data type', () => {
       { domain: 'email', state: 'PREPARING' },
     ]);
   });
+
+  it('keeps from a transition’s metadata only the two fields its row stores', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F8). The whole of the
+    // metadata was merged into the ledger before it was saved, so a key named
+    // like one of the row's own fields was written as that field: its state,
+    // its phase, even the migration it belongs to. Every caller passes fixed
+    // keys today; the row now takes the grace period's start and whether it
+    // copies through it, and nothing else, while the event keeps it all.
+    const OTHER_MAPPING = '0128f700-e29b-41d4-a716-446655440006';
+    await query(
+      `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, 'active')
+       ON CONFLICT (id) DO NOTHING`,
+      [OTHER_MAPPING, TENANT, MAILBOX],
+    );
+    await store().initializeCutover({ tenantId: TENANT, mappingId: MAPPING, startedBy: 'test' });
+    await store().transitionState(TENANT, MAPPING, 'FAILED', {
+      failureReason: 'a test',
+      state: 'COMPLETED',
+      phase: 'COMPLETION',
+      mappingId: OTHER_MAPPING,
+    });
+
+    expect(await ledgerRows()).toEqual([{ domain: null, state: 'FAILED' }]);
+    expect(await query(`SELECT phase FROM cutover_state WHERE mapping_id = $1`, [MAPPING])).toEqual([
+      { phase: 'rollback' },
+    ]);
+    expect(await query(`SELECT state FROM cutover_state WHERE mapping_id = $1`, [OTHER_MAPPING])).toEqual([]);
+    const failed = (await store().getEventHistory(TENANT, MAPPING)).at(-1);
+    expect(failed).toMatchObject({ toState: 'FAILED', reason: 'a test' });
+    expect(failed?.metadata).toMatchObject({ state: 'COMPLETED', phase: 'COMPLETION', mappingId: OTHER_MAPPING });
+  });
+
+  it('carries the grace period’s start and whether it copies through it, each only as its own type', async () => {
+    const graceRow = async () =>
+      (await query<{ copies_through_grace: boolean; grace_period_started_at: Date | null }>(
+        `SELECT copies_through_grace, grace_period_started_at FROM cutover_state WHERE mapping_id = $1`,
+        [MAPPING],
+      ))[0];
+    await store().initializeCutover({ tenantId: TENANT, mappingId: MAPPING, startedBy: 'test' });
+    await store().transitionState(TENANT, MAPPING, 'READY_FOR_CUTOVER', { verifiedBy: 'test' });
+    await store().transitionState(TENANT, MAPPING, 'APPROVED', { approvedBy: 'test' });
+    // Of the wrong type, neither is taken.
+    await store().transitionState(TENANT, MAPPING, 'CUTOVER_IN_PROGRESS', {
+      copiesThroughGrace: 'yes',
+      gracePeriodStartedAt: 12345,
+    });
+    expect(await graceRow()).toEqual({ copies_through_grace: false, grace_period_started_at: null });
+
+    await query(`UPDATE cutover_state SET state = 'APPROVED' WHERE mapping_id = $1`, [MAPPING]);
+    await store().transitionState(TENANT, MAPPING, 'CUTOVER_IN_PROGRESS', { copiesThroughGrace: true });
+    await store().transitionState(TENANT, MAPPING, 'GRACE_PERIOD', { gracePeriodStartedAt: '2026-12-01T08:00:00.000Z' });
+    const row = await graceRow();
+    expect(row?.copies_through_grace).toBe(true);
+    expect(row?.grace_period_started_at && new Date(row.grace_period_started_at).toISOString()).toBe(
+      '2026-12-01T08:00:00.000Z',
+    );
+  });
 });
 
 describe('the grace window, per data type', () => {

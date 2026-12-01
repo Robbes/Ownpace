@@ -204,3 +204,32 @@ describe('targetFolderPrefix — the merge-or-subfolder choice (owner decision 2
     expect(row!.collection!.startsWith('Gmail'), 'never the target spelling').toBe(false);
   });
 });
+
+/**
+ * A MESSAGE-ID THAT IS NO ID AT ALL (an outside, read-only check of
+ * 2026-12-01, RSK-01 F23). `<>` and `< >` normalise to nothing, so every
+ * message listed with one was keyed by the hash of `mid:`: the first was
+ * copied and every other skipped as already there, and verification, reading
+ * the same key on both sides, passed. A server's listing hands such an id on
+ * as it is, as Graph's `internetMessageId` does, so the key reads it as no id:
+ * the message is keyed by the id derived from its own bytes.
+ */
+describe('runShadowPass — a Message-ID that is empty inside its brackets', () => {
+  it('copies every such message, each under its own key, and the next pass copies none', async () => {
+    const source = new MemorySource();
+    source.add({ folderPath: 'INBOX', messageId: '<>', rfc822: 'Message-ID: <>\r\nSubject: A\r\n\r\nhello' });
+    source.add({ folderPath: 'INBOX', messageId: '< >', rfc822: 'Message-ID: < >\r\nSubject: B\r\n\r\nworld' });
+    source.add({ folderPath: 'INBOX', messageId: '<>', rfc822: 'Message-ID: <>\r\nSubject: C\r\n\r\nagain' });
+    const target = new MemoryTarget();
+    const ledger = new MemoryLedger();
+
+    const first = await runShadowPass(deps(source, target, ledger));
+    expect(first).toMatchObject({ scanned: 3, created: 3 });
+    expect(target.size()).toBe(3);
+    expect(ledger.size()).toBe(3);
+
+    const second = await runShadowPass(deps(source, target, ledger));
+    expect(second).toMatchObject({ scanned: 3, created: 0 });
+    expect(target.size()).toBe(3);
+  });
+});

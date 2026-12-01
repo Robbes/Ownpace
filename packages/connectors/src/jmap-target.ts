@@ -180,6 +180,24 @@ interface JmapSession {
 }
 
 /**
+ * Whether an account the JMAP server lists is the configured address's own, by EXACT rules
+ * (an outside, read-only check of 2026-12-01, RSK-01 F7): its `email` or its
+ * `name` is the whole address, in any case, or its `name` is the address's
+ * whole local part, which is how Stalwart names an account. Never a substring:
+ * `shared` is no name for `target-shared@…`. The pick and the check after it
+ * both ask this, so the check can catch what the pick got wrong.
+ */
+function namesTheLogin(account: { readonly name?: string; readonly email?: string }, address: string): boolean {
+  const wanted = address.toLowerCase();
+  if (wanted === '') return false;
+  const at = wanted.lastIndexOf('@');
+  const localPart = at > 0 ? wanted.slice(0, at) : wanted;
+  const email = account.email?.toLowerCase();
+  const name = account.name?.toLowerCase();
+  return email === wanted || name === wanted || (name !== undefined && name !== '' && name === localPart);
+}
+
+/**
  * JMAP target writer implementation.
  */
 export class JmapTargetWriter implements TargetWriter, TargetReindexer {
@@ -263,28 +281,42 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
 
     // CRITICAL: Resolve accountId by matching the configured target email against session accounts
     // NEVER take the first account blindly - this caused emails to be written to the wrong account
+    //
+    // AND NEVER BY A SUBSTRING (an outside, read-only check of 2026-12-01,
+    // RSK-01 F7). The match was `username.includes(name + '@')`, and the first
+    // account in the server's order that passed it won: `shared` passes for
+    // `target-shared@…`. A server listing such an account before the login's
+    // own had the whole mailbox written into it, and the check below repeated
+    // the same test (F24), so it passed. The rules are now `namesTheLogin`'s,
+    // and the login's own mail account (the server's `primaryAccounts` for
+    // mail) wins among the accounts they name. When they name only others, this
+    // refuses: an account that shares the address's local part and is not
+    // this login's own is somebody else's.
     let resolvedAccountId: string | null = null;
-    
-    if (session.accounts) {
-      // Try to find the account that matches the configured username (full email address)
-      for (const [accountId, accountInfo] of Object.entries(session.accounts)) {
-        const accountEmail = accountInfo.email || accountInfo.name;
-        
-        // Match by exact email or by name if email is not available
-        if (accountEmail === this.config.username || 
-            (accountInfo.email === this.config.username) ||
-            (accountInfo.name && this.config.username.includes(accountInfo.name + '@'))) {
-          resolvedAccountId = accountId;
-          break;
-        }
+    const mailPrimary = session.primaryAccounts?.['urn:ietf:params:jmap:mail'] || undefined;
+    const named = Object.entries(session.accounts ?? {})
+      .filter(([, accountInfo]) => namesTheLogin(accountInfo, this.config.username))
+      .map(([accountId]) => accountId);
+
+    if (mailPrimary !== undefined && named.includes(mailPrimary)) {
+      resolvedAccountId = mailPrimary;
+    } else if (named.length > 0) {
+      if (mailPrimary !== undefined || named.length > 1) {
+        throw new Error(
+          `Account mismatch: configured target is '${this.config.username}', and the JMAP server ` +
+            `names it by account ${named.map((id) => `'${id}'`).join(', ')}, which ` +
+            (mailPrimary !== undefined
+              ? `is not this login's own mail account ('${mailPrimary}')`
+              : 'is more than one, with no primary mail account to choose between them') +
+            '. This is a critical safety check to prevent writing emails to the wrong account.',
+        );
       }
+      resolvedAccountId = named[0]!;
+    } else if (mailPrimary !== undefined) {
+      // If no match found, try primaryAccounts as fallback; checked below.
+      resolvedAccountId = mailPrimary;
     }
-    
-    // If no match found, try primaryAccounts as fallback
-    if (!resolvedAccountId && session.primaryAccounts?.['urn:ietf:params:jmap:mail']) {
-      resolvedAccountId = session.primaryAccounts['urn:ietf:params:jmap:mail'];
-    }
-    
+
     // HARD FAIL if we couldn't resolve an accountId
     if (!resolvedAccountId) {
       throw new Error(
@@ -295,15 +327,14 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
       );
     }
     
-    // Verify the resolved account matches expected target
+    // Verify the resolved account matches expected target, by the same exact
+    // rules as the pick above (F24): a substring here could not catch one there.
     const resolvedAccountInfo = session.accounts?.[resolvedAccountId];
     if (resolvedAccountInfo) {
       const resolvedEmail = resolvedAccountInfo.email || resolvedAccountInfo.name;
-      
+
       // Hard fail if the resolved account doesn't match the configured target
-      if (resolvedEmail !== this.config.username && 
-          !this.config.username.includes(resolvedAccountInfo.name + '@') &&
-          resolvedAccountInfo.email !== this.config.username) {
+      if (!namesTheLogin(resolvedAccountInfo, this.config.username)) {
         throw new Error(
           `Account mismatch: configured target is '${this.config.username}' but resolved account ` +
           `'${resolvedAccountId}' has email/name '${resolvedEmail}'. This is a critical safety check ` +

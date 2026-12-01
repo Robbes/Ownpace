@@ -35,6 +35,7 @@ import {
   type GroupListing,
 } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
+import { linkOffOrigin } from './graph-link.ts';
 
 export type { GroupListing, DiscoveredGroup, GroupStore };
 
@@ -122,6 +123,10 @@ export async function listMailEnabledGroups(
       };
     }
 
+    // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+    const offOrigin = linkOffOrigin(url, base);
+    if (offOrigin !== undefined) return { kind: 'not_enumerable', reason: groupsNotEnumerable(offOrigin) };
+
     const page: Fetched<GraphGroupPage> = await getJson(url, token, httpClient);
     if (!page.ok) return { kind: 'not_enumerable', reason: groupsNotEnumerable(page.reason) };
 
@@ -194,6 +199,10 @@ export async function listGroupMembers(
           'to report a partial membership as complete',
       };
     }
+
+    // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+    const offOrigin = linkOffOrigin(url, base);
+    if (offOrigin !== undefined) return { kind: 'not_enumerable', reason: offOrigin };
 
     const page: Fetched<GraphMemberPage> = await getJson(url, token, httpClient);
     if (!page.ok) return { kind: 'not_enumerable', reason: page.reason };

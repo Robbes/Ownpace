@@ -26,7 +26,9 @@ import type { TokenProvider } from '@openmig/shared';
 import type { GraphContactsSourceConfig, GraphContactFolder, GraphContact, GraphContactsDeltaCursor, VCardFieldMapping } from './graph-contacts-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 import { graphItemVersion } from './graph-item-version.ts';
+import { rateLimitWaitMs } from './rate-limit-once.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
 import { log } from '@openmig/shared';
 
@@ -97,7 +99,8 @@ export class GraphContactsSource implements ContactSource {
 
     // Paginate through all contact folders
     do {
-      const url = nextLink ?? `${this.scope}/contactFolders`;
+      // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+      const url = linkOnOrigin(nextLink ?? `${this.scope}/contactFolders`, this.baseUrl, 'Listing contact folders');
       const response = await this.makeRequest({
         url,
         method: 'GET',
@@ -208,7 +211,9 @@ export class GraphContactsSource implements ContactSource {
         );
       }
       const response = await this.makeRequest({
-        url: nextLink ?? firstUrl,
+        // Only on this connection's origin, the stored cursor's link included
+        // (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(nextLink ?? firstUrl, this.baseUrl, `Listing contacts in "${folder.path}"`),
         method: 'GET',
         headers: {
           'Accept': 'application/json',
@@ -385,49 +390,30 @@ export class GraphContactsSource implements ContactSource {
       );
     }
 
-    const response = await this.httpClient.request({
-      ...options,
-      headers: {
-        'Authorization': `Bearer ${token.accessToken}`,
-        ...options.headers,
-      },
-    });
+    const send = () =>
+      this.httpClient.request({
+        ...options,
+        headers: {
+          'Authorization': `Bearer ${token.accessToken}`,
+          ...options.headers,
+        },
+      });
+    const response = await send();
 
-    // Handle 429/503 responses with Retry-After (without throttle limiter)
-    if ((response.status === 429 || response.status === 503)) {
-      const retryAfter = response.headers['retry-after'] as string | undefined;
-      const waitTime = retryAfter ? this.parseRetryAfterHeader(retryAfter) : 60000;
-      await new Promise(resolve => setTimeout(resolve, waitTime));
-      return this.makeRequest(options); // Retry
+    // Without a limiter, a 429 or a 503 is waited out ONCE and then handed
+    // back for the caller to report: the rule the calendar, To Do and Google
+    // sources keep (`rate-limit-once.ts`). It was waited out and asked again
+    // with no end, a minute at a time without a Retry-After and at once on
+    // `Retry-After: 0`, for as long as the pass ran (an outside, read-only
+    // check of 2026-12-01 found the drive source's twin of it, RSK-01 F5).
+    if (response.status === 429 || response.status === 503) {
+      const waitMs = rateLimitWaitMs(response.headers['retry-after'] as string | undefined);
+      if (waitMs === undefined) return response;
+      await new Promise(resolve => setTimeout(resolve, waitMs));
+      return send();
     }
 
     return response;
-  }
-
-  /**
-   * Parse Retry-After header value.
-   */
-  private parseRetryAfterHeader(headerValue: string): number {
-    // Try to parse as seconds (integer)
-    const seconds = parseInt(headerValue, 10);
-    if (!isNaN(seconds)) {
-      return seconds * 1000;
-    }
-
-    // Try to parse as HTTP-date
-    try {
-      const date = new Date(headerValue);
-      if (!isNaN(date.getTime())) {
-        const now = Date.now();
-        const retryAt = date.getTime();
-        return Math.max(0, retryAt - now);
-      }
-    } catch {
-      // Ignore parsing errors
-    }
-
-    // Default to 60 seconds if parsing fails
-    return 60000;
   }
 
   /**

@@ -113,3 +113,95 @@ describe('JMAP method-level errors', () => {
     expect(parsed.methodCalls[0]![1]).not.toHaveProperty('properties');
   });
 });
+
+/**
+ * WHICH ACCOUNT THE MAIL GOES INTO (an outside, read-only check of 2026-12-01,
+ * RSK-01 F7 and F24).
+ *
+ * The account was picked by `username.includes(name + '@')`, a SUBSTRING test,
+ * and the first account in the server's order that passed it won: `shared`
+ * passes for `target-shared@…`, because `shared@` is inside it. The check after
+ * the pick repeated the same test, so it could not catch it. A server that
+ * lists such an account before the login's own wrote the whole mailbox into
+ * it, and the ledger recorded every message as copied.
+ */
+describe('the account the mail target writes into', () => {
+  /** A server listing these accounts; collects every accountId a method call names. */
+  function serverWith(accounts: Record<string, unknown>): string[] {
+    const accountIds: string[] = [];
+    mockFetch((url, init) => {
+      if (url.includes('.well-known/jmap')) return { apiUrl: 'https://mail.example.com/jmap', ...accounts };
+      const parsed = JSON.parse(String(init?.body ?? '{}')) as {
+        methodCalls?: Array<[string, { accountId?: string }, string]>;
+      };
+      for (const [, args] of parsed.methodCalls ?? []) {
+        if (args.accountId !== undefined) accountIds.push(args.accountId);
+      }
+      return { methodResponses: [['Email/query', { ids: [], total: 0 }, 'c1']] };
+    });
+    return accountIds;
+  }
+
+  const drain = async (username: string) => {
+    const writer = new JmapTargetWriter({ ...CONFIG, username } as never);
+    for await (const _e of writer.listEntries()) { /* drain */ }
+  };
+
+  it("writes into the login's own account, not one whose name merely ends its local part", async () => {
+    // The pair the integration tests' own Stalwart holds side by side.
+    const accountIds = serverWith({
+      accounts: { s: { name: 'shared' }, o: { name: 'target-shared' } },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'o' },
+    });
+
+    await drain('target-shared@example.com');
+
+    expect(accountIds.length).toBeGreaterThan(0);
+    expect(new Set(accountIds)).toEqual(new Set(['o']));
+  });
+
+  it('refuses when the only account named for the address is not the login’s own mail account', async () => {
+    // `target` is the address's local part, exactly, which is how Stalwart
+    // names an account. But the server says the login's own mail account is
+    // another: a second principal of that name, shared with this login, is
+    // not where this login's mail goes.
+    serverWith({
+      accounts: { x: { name: 'target' }, p: { name: 'someone-else' } },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'p' },
+    });
+
+    await expect(drain('target@example.com')).rejects.toThrow(/Account mismatch/);
+  });
+
+  it('refuses the primary account when its name only CONTAINS the login’s (F24)', async () => {
+    // The check after the pick: `shared` is no name for `target-shared@…`.
+    serverWith({
+      accounts: { o: { name: 'shared' } },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'o' },
+    });
+
+    await expect(drain('target-shared@example.com')).rejects.toThrow(/Account mismatch/);
+  });
+
+  it('matches the full address whatever its case', async () => {
+    const accountIds = serverWith({
+      accounts: { a1: { name: 'target@example.com' } },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'a1' },
+    });
+
+    await drain('Target@Example.com');
+
+    expect(new Set(accountIds)).toEqual(new Set(['a1']));
+  });
+
+  it('still finds a Stalwart account named by the bare local part, among others', async () => {
+    const accountIds = serverWith({
+      accounts: { b: { name: 'source' }, c: { name: 'target' }, d: { name: 'shared' } },
+      primaryAccounts: { 'urn:ietf:params:jmap:mail': 'c' },
+    });
+
+    await drain('target@example.com');
+
+    expect(new Set(accountIds)).toEqual(new Set(['c']));
+  });
+});
