@@ -389,6 +389,10 @@ async function openEngine(kind: 'old' | 'new', dir: string): Promise<{ db: Engin
  */
 export async function carryOver(input: CarryOverInput, say: Say = () => {}): Promise<CarryOverSummary> {
   const chunkRows = input.chunkRows ?? 50_000;
+  // It bounds each chunk in the SQL (LIMIT): a whole number, checked before anything runs.
+  if (typeof chunkRows !== 'number' || !Number.isSafeInteger(chunkRows) || chunkRows < 1) {
+    throw new Error(`the chunk size must be a whole number, at least 1; it was ${JSON.stringify(input.chunkRows)}`);
+  }
   const t0 = performance.now();
   const bytesBefore = bytesIn(input.from);
 

@@ -30,6 +30,7 @@ import { createPgliteDb } from './pglite-driver.ts';
 import { keptDirectories, pgVersionOf, pgliteLayout } from './pglite-directory.ts';
 import { holdPgliteLock } from './pglite-lock.ts';
 import { PgliteNotReady, readyPgliteDirectory } from './pglite-ready.ts';
+import { carryOver } from './pglite-carry-over.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations', import.meta.url));
 const T = '11111111-1111-4111-8111-111111111111';
@@ -300,6 +301,21 @@ describe('what else a start can find where the database should be', () => {
     const root = freshRoot();
     const dir = join(root, 'pglite');
     expect(await readyPgliteDirectory({ dir, log: quiet })).toEqual({ kept: [] });
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it('refuses a chunk size that is not a whole number before it reads or writes anything', async () => {
+    // The size goes into the SQL that bounds each chunk (LIMIT): a whole number, or nothing runs.
+    const root = freshRoot();
+    const input = {
+      from: join(root, 'pglite'),
+      readCopy: join(root, 'read'),
+      to: join(root, 'new'),
+      verified: join(root, 'verified.json'),
+    };
+    for (const chunkRows of [0, -1, 2.5, Number.NaN, '500 ; DROP TABLE item' as unknown as number]) {
+      await expect(carryOver({ ...input, chunkRows }), String(chunkRows)).rejects.toThrow(/whole number, at least 1/);
+    }
     expect(readdirSync(root)).toEqual([]);
   });
 
