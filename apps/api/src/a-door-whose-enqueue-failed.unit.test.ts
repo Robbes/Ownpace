@@ -187,9 +187,13 @@ afterAll(async () => {
 
 beforeEach(async () => {
   // Each press from the same starting state: a queued receipt or a running
-  // verification would be joined rather than enqueued again.
+  // verification would be joined rather than enqueued again, and Start on an
+  // active migration enqueues nothing (a failed enqueue leaves it active).
   await rows('DELETE FROM apply_receipt WHERE tenant_id = $1', [TENANT]);
   await rows('DELETE FROM verification_run WHERE tenant_id = $1', [TENANT]);
+  await rows(`UPDATE mailbox_mapping SET status = 'paused' WHERE id = ANY($1::uuid[])`, [
+    [DRAFT_EVERY_DOOR, DRAFT_START, DRAFT_UNREACHABLE],
+  ]);
   logged = [];
   vi.spyOn(log, 'error').mockImplementation((...args: unknown[]) => {
     logged.push(args.map((a) => (typeof a === 'string' ? a : inspect(a))).join(' '));

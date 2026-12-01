@@ -182,7 +182,9 @@ export async function enqueueIfFree(
 /**
  * The one enqueue in this API, handed out only by the two doors above: the
  * producer's. The switch is read first, so an old `.env` that still names
- * Trigger.dev fails the press with its sentence rather than enqueueing.
+ * Trigger.dev fails the press rather than enqueueing; its sentence is the
+ * log's, and the person who pressed is told a fault, as for any failed
+ * enqueue (`enqueueFailedSentence`).
  */
 const enqueue: Enqueue = async (taskId, payload, options = {}) => {
   jobRunner();
@@ -193,11 +195,14 @@ const enqueue: Enqueue = async (taskId, payload, options = {}) => {
  * The enqueue itself, reached only through the enqueue the two doors above hand
  * out; not exported, so no door can enqueue round the hold through it
  * (`a-hold-that-holds-every-door`). A queue the worker has not made (it never
- * started on this schema) fails here, naming the queue, and the door lands
- * that on its row as any failed enqueue. A connection that failed is said in
- * `QUEUE_UNREACHABLE`, with no address, and logged as it was: node-postgres
- * names the host and port it could not reach. The doors say no error's text
- * to the person who pressed (`enqueueFailedSentence`).
+ * started on this schema) fails here, naming the queue and the schema, which is
+ * for the log: a door lands a fault with a reference on its row, as for any
+ * failed enqueue. A connection that failed is thrown as `QUEUE_UNREACHABLE`,
+ * which names no address, and logged as it was: node-postgres names the host
+ * and port it could not reach. The five doors that catch a failed enqueue say
+ * that sentence as it is, and a fault for anything else
+ * (`enqueueFailedSentence`); the three that let it go to `serverFault` say a
+ * fault for both. None says an error's text to the person who pressed.
  */
 async function enqueueOnPgBoss(
   taskId: string,
@@ -211,7 +216,7 @@ async function enqueueOnPgBoss(
   } catch (err) {
     if (!isUnreachable(err)) throw err;
     log.error(`[jobs] the job queue could not be reached to enqueue "${taskId}":`, err);
-    // The cause is for the server's log; the doors echo the message alone.
+    // The cause is for the server's log; the person is told this sentence at most.
     throw new Error(QUEUE_UNREACHABLE, { cause: err });
   }
   // Only a `stately` queue turns a run away without an id, and none of the

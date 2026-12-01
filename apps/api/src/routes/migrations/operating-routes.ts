@@ -1859,7 +1859,13 @@ router.post(
       } catch (err) {
         // As the deletion's: no receipt left queued behind a job nobody
         // queued, and one sentence that holds nothing of the error (0006 §Y).
-        const said = enqueueFailedSentence(res, 'relocation_enqueue_failed', 'queuing the removal', err, s.mappingId);
+        const said = enqueueFailedSentence(
+          res,
+          'relocation_enqueue_failed',
+          'queuing the removal of the old copy',
+          err,
+          s.mappingId,
+        );
         await withTenantDb(s.tenantId, pool(), (db) =>
           db
             .update(schema.applyReceipt)
