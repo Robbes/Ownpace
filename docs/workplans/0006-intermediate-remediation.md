@@ -941,8 +941,11 @@ Postgres and on PGlite, one at a time, on the commit it merged.
     set where it runs, takes its list from the mapping files, and ends in *NOT DONE*, with a
     non-zero exit, when anything failed; the guide says how to run it with the appliance's
     environment. It withdraws a token no mapping reads any more too, on purpose: that token still
-    works at Google. Left as it was: run after the data is wiped, it refuses and sends the
-    operator to each provider by hand, though the tokens in `.env` survive a `down -v`.
+    works at Google. Left as it was then: run after the data is wiped, it refused and sent the
+    operator to each provider by hand, though the tokens in `.env` survive a `down -v`. #2282
+    closes that for alpha.27: after a wipe it withdraws the tokens in its environment all the
+    same, lists what only the operator can remove from the mapping files, or every provider's page
+    when those are gone too, and ends *WITHOUT THE DATA*, exit 2, never *Done*.
   - **F15.** `uninstall-task.ps1 -IncludeData` said it asked first and did not: the script
     declared no `ConfirmImpact`, and PowerShell asks only at High. It now asks, removes by literal
     path, and refuses a data root without the appliance's own `pglite` and `config` folders before
@@ -1016,8 +1019,9 @@ Postgres and on PGlite, one at a time, on the commit it merged.
     door, as the support page's Close always refused it: the window stands until a reopen undoes
     it, and a close after the reopen asks again. Moving the first request instead would have
     changed a promise the customer was given, and marking it withdrawn would have said the
-    organisation reopened. And `copy-before-update.sh since` carried no `withdrawn_at`, so a
-    rollback brought a withdrawal made after the copy back as a request that stands; it carries it
+    organisation reopened; the owner chose the refusal on 2026-12-01: *"2280: refuse"*. And
+    `copy-before-update.sh since` carried no `withdrawn_at`, so a rollback brought a withdrawal
+    made after the copy back as a request that stands; it carries it
     now, as a window of -1, the mark of a reopen before 0070, into a database restored from before
     0070. Beside it, `since` carried no `invoice_numbers` either (managed 0054): a rollback after
     an erasure lost the Moneybird numbers the erasure kept. It carries every column of the record
