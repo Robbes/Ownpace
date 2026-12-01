@@ -15,6 +15,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { validateHeaderValue } from 'node:http';
 import {
   AUDIT_EXPORT_PAGE,
   AUDIT_EXPORT_PAGE_MAX,
@@ -99,6 +100,27 @@ describe('the query a download is asked with', () => {
 
   it('refuses a cursor that is not one, by name', () => {
     expect(parseAuditExportQuery({ after: 'yesterday' })).toMatchObject({ field: 'after' });
+  });
+
+  // 0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F21. Both
+  // editions hand the cursor back in `Ownpace-Next-After` when nothing
+  // follows it. The cursor's own reading forgives the space around it and the
+  // case of its id, and a line break is space too, so a cursor that came back
+  // with one passed and then made the header write throw: a 500 for a cursor
+  // the API had just accepted.
+  it.each([
+    ['a line break after it', (c: string) => `${c}\n`],
+    ['a tab and a line break around it', (c: string) => `\t${c}\r\n`],
+    ['a space around it, and its id in capitals', (c: string) => ` ${c.toUpperCase()} `],
+  ])('hands back the cursor it read, not the text around it: %s', (_why, wrap) => {
+    const sent = auditCursorAfter(EVENT);
+
+    const asked = parseAuditExportQuery({ after: wrap(sent) });
+
+    const echoed = 'afterText' in asked ? (asked.afterText ?? '') : '';
+    expect(() => validateHeaderValue('ownpace-next-after', echoed)).not.toThrow();
+    expect(echoed).toBe(sent);
+    expect(asked).toEqual({ after: { at: EVENT.at, id: ID }, afterText: sent, limit: AUDIT_EXPORT_PAGE });
   });
 
   it(`serves a page of 1 to ${AUDIT_EXPORT_PAGE_MAX} lines, and refuses any other by name`, () => {

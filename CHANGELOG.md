@@ -71,6 +71,16 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   invented time, and the purge passes it by as well. The tasks' system role may now read the two
   columns the purge picks by. `packages/managed/src/offboarding.unit.test.ts` holds it.
 
+- **The audit export's download hands back the cursor it read, so one sent with a line break around
+  it no longer answers 500** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F21).
+  Both downloads, the appliance's `GET /audit-export` and the operator's
+  `GET /api/support/audit-export`, read a cursor without the space around it and with its id in
+  either case, and when nothing followed it they handed it back in `Ownpace-Next-After` as it was
+  sent. A line break around a cursor they had accepted made that header's write throw. They now
+  hand back the cursor as read, without the space around it and its id in lower case.
+  `packages/shared/src/a-download-that-resumes.unit.test.ts` and
+  `apps/api/src/routes/support-audit-export.unit.test.ts` hold it.
+
 ### Security
 
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
