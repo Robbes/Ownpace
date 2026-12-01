@@ -44,6 +44,65 @@ publishes its port on loopback alone. Live runs neither test server.
   at the time of the reference machine's daily duties failed their exposure check. Every
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
+- **A server answering 429 or 503 with `Retry-After: 0` no longer holds a request for good**
+  (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F5). The JMAP mail target, a JMAP
+  server's first read and its quota read, and the Dropbox source waited as long as the header
+  asked, and an ask of no wait at all (`0`, a negative number, a date already past) was a wait of
+  0ms: it spent none of the two-minute budget, so the request went again at once, without end, with
+  a log line each time, and the pass stood still. Such an ask now gets the rising backoff a 429
+  without the header gets, no wait is shorter than a quarter of a second, and when the budget is
+  spent the 429 is reported as before. `Retry-After` is never read as below zero, and the shared
+  throttle limiter backs off on such an ask too. The Microsoft 365 files source's own retry, which
+  asked again after each wait with no end, has the same floor and budget and then leaves the 429 to
+  the limiter, whose retries end; the Microsoft 365 contacts source without a limiter, which waited
+  a minute at a time (or not at all) and asked again without end, now waits once and reports the
+  429, as the calendar and To Do sources do. `jmap-rate-limit.unit.test.ts`,
+  `graph-drive-source.unit.test.ts` and `graph-contacts-source.unit.test.ts` in
+  `packages/connectors/src`, and `packages/shared/src/throttling.unit.test.ts`, hold it.
+- **Every message whose Message-ID is `<>` or `< >` is copied** (0006 §X: an outside, read-only
+  check of 2026-12-01, RSK-01 F23). Such an id is nothing once its brackets and spaces are off, so
+  every message in a mapping that carried one shared one natural key: the first was copied, every
+  other was recorded as already there and never copied, and verification, reading the same key on
+  both sides, passed. An id that is empty inside its brackets now counts as none, from an IMAP
+  listing and from Microsoft 365's alike: the message is counted among those given an id, and keyed
+  by the id derived from its own bytes, which replaces the empty one in the copy. A mapping that
+  already copied one such message copies that one once more, under its new key, beside the earlier
+  copy; the ones that were skipped are copied. `generated-message-id.unit.test.ts` in
+  `packages/shared/src`, `packages/core/src/reconcile.unit.test.ts`, and
+  `imapflow-source.unit.test.ts` and `imapflow-dav-target.unit.test.ts` in
+  `packages/connectors/src` hold it.
+- **Revoking a Google grant gives up after thirty seconds** (0006 §X: an outside, read-only check
+  of 2026-12-01, RSK-01 T1). The revocation sent when a connection is removed or an account is
+  erased had no time limit of its own, so an endpoint that took the request and never answered held
+  it for as long as Node's HTTP client waits, five minutes for the answer to start and five for its
+  body, and a purge that much again for every connection. Past thirty seconds the request is now
+  stopped, and the outcome is `failed`, saying Google did not answer in time and so whether the
+  revocation took effect is not known; it is never thrown.
+  `packages/connectors/src/token-revoker.unit.test.ts` holds it.
+
+### Security
+
+- **A JMAP mail target writes only into the login's own account** (0006 §X: an outside, read-only
+  check of 2026-12-01, RSK-01 F7 and F24). The account was picked by whether the configured address
+  contained the account's name followed by `@`, and the first account the server listed that passed
+  won: an account named `shared` passed for `target-shared@…`. A login that could see such an
+  account, listed before its own, had its whole mailbox imported into it, with every message
+  recorded as copied, and the check after the pick repeated the same test, so it passed. An account
+  now matches only exactly: its full address, in any case, or the address's whole local part, which
+  is how Stalwart names an account. Of the accounts that match, the login's own mail account (the
+  server's primary one for mail) is written into; when only another matches, or the primary does
+  not, the target refuses before writing anything.
+  `packages/connectors/src/jmap-error-handling.unit.test.ts` holds it.
+- **A paging link from Microsoft 365 is followed only on the connection's own origin** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F4 and F18). The nine Microsoft Graph listings
+  (mail, calendar, contacts, To Do, files, the tenant's mailboxes, its groups and the two sharing
+  reports) requested whatever next-page or delta address Graph's answer named, and on the next pass
+  the one stored as a cursor, with the connection's token, without checking where it pointed.
+  Nothing could reach that, as those addresses come only from Graph's own answers over TLS. They
+  are now held to the origin of the connection's base URL, a national cloud's included: an address
+  anywhere else stops that listing with a sentence naming where it pointed, and is never requested.
+  `graph-link.unit.test.ts` and `graph-directory.unit.test.ts` in `packages/connectors/src` hold
+  it.
 
 ## [0.2.0-alpha.25] - 2026-11-30
 
