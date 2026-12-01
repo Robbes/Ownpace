@@ -275,6 +275,7 @@ describe('pruneRuns', () => {
     const result = await pruneRuns(db, NOW, {
       olderThanDays: 60,
       safeUpTo: daysAgo(200),
+      tenantId: TENANT,
     });
     const { rows } = await conn.query<{ id: string }>(`SELECT id FROM run WHERE id = $1`, [A]);
     expect(rows, 'past the window, but past the proof too').toHaveLength(1);
@@ -289,13 +290,13 @@ describe('pruneRuns', () => {
     // Safety FURTHER BACK than the window is the restrictive case: only rows
     // older than 200 days are proved safe, so the 60-day window is not the
     // binding constraint and the safety point is.
-    const bySafety = await pruneRuns(db, NOW, { olderThanDays: 60, safeUpTo: daysAgo(200) });
+    const bySafety = await pruneRuns(db, NOW, { olderThanDays: 60, safeUpTo: daysAgo(200), tenantId: TENANT });
     expect(bySafety.clampedBySafety, 'the proof reaches back less far than the window').toBe(true);
     expect(bySafety.cutoff.getTime()).toBe(daysAgo(200).getTime());
 
     // Safety NEARER than the window means everything the window would delete is
     // already billed, so the window decides and nothing is being held back.
-    const byWindow = await pruneRuns(db, NOW, { olderThanDays: 60, safeUpTo: daysAgo(2) });
+    const byWindow = await pruneRuns(db, NOW, { olderThanDays: 60, safeUpTo: daysAgo(2), tenantId: TENANT });
     expect(byWindow.clampedBySafety, 'billed past the window — the window binds').toBe(false);
     expect(byWindow.cutoff.getTime()).toBe(daysAgo(60).getTime());
 
@@ -330,6 +331,22 @@ describe('pruneRuns', () => {
 
     expect((await conn.query(`SELECT id FROM run WHERE id = $1`, [A])).rows, 'the named tenant is pruned').toHaveLength(0);
     expect((await conn.query(`SELECT id FROM run WHERE id = $1`, [B])).rows, 'the other tenant is untouched').toHaveLength(1);
+  });
+
+  it('refuses a dated safe point that names no tenant, and deletes nothing', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F10). A date is one
+    // tenant's proof, from that tenant's invoices: without a tenant it would
+    // hold every tenant to it, and one billed through July would take another
+    // one's unbilled June. The type says so, and the function says it again
+    // for a caller the type cannot see.
+    await agedRun(A, 400);
+    // @ts-expect-error A dated safe point is one tenant's, so it needs a tenantId.
+    await expect(pruneRuns(db, NOW, { safeUpTo: daysAgo(2) })).rejects.toThrow(/tenantId/);
+    await expect(pruneRuns(db, NOW, { safeUpTo: daysAgo(2), tenantId: '' })).rejects.toThrow(/tenantId/);
+    await expect(
+      pruneRuns(db, NOW, { safeUpTo: daysAgo(2), tenantId: undefined as unknown as string }),
+    ).rejects.toThrow(/tenantId/);
+    expect((await conn.query(`SELECT id FROM run WHERE id = $1`, [A])).rows, 'nothing was deleted').toHaveLength(1);
   });
 
   it('takes the log with the run, and leaves verification standing', async () => {

@@ -14,10 +14,12 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { asTenantId } from '@openmig/shared';
+import { runGroupDiscovery, sharedAddressAnswer } from '@openmig/core';
 import { eq } from 'drizzle-orm';
 import { createPgliteDb } from './pglite-driver.ts';
 import { runMigrations } from './migrate.ts';
 import { PgGroupDefStore } from './group-def-store.ts';
+import { PgDecisionStore } from './decision-store.ts';
 import * as schemaPg from './schema-pg.ts';
 import type { PgDatabase } from './db.ts';
 import type { LedgerDriver } from './driver.ts';
@@ -184,6 +186,36 @@ describe('discovery running again', () => {
     expect(again.row.pattern).toBe('shared_s');
   });
 
+  it('keeps the pattern the owner chose, and what it knew, when this pass cannot say', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F20). Discovery runs
+    // every morning in both editions and records an address it cannot
+    // classify WITHOUT a pattern. This UPDATE wrote that absence over the
+    // owner's answer, so the question was asked, and mailed, again the next
+    // morning, every morning. A pass with nothing to say about the pattern,
+    // the group id or the name leaves what the row holds.
+    await groups.upsert(TENANT, {
+      sourceConnectionId: CONN_A,
+      address: 'kept@acme.nl',
+      sourceGroupId: 'graph-7',
+      displayName: 'Kept',
+      members: [],
+    });
+    expect(await groups.setPattern(TENANT, 'kept@acme.nl', 'shared_s')).toBe(1);
+
+    const again = await groups.upsert(TENANT, {
+      sourceConnectionId: CONN_A,
+      address: 'kept@acme.nl',
+      members: ['pat@acme.nl'],
+    });
+
+    expect(again.created).toBe(false);
+    expect(again.row).toMatchObject({ pattern: 'shared_s', sourceGroupId: 'graph-7', displayName: 'Kept' });
+    // What the directory says now still replaces what it said before.
+    expect(again.row.members).toEqual(['pat@acme.nl']);
+    const [stored] = (await groups.list(TENANT)).filter((g) => g.address === 'kept@acme.nl');
+    expect(stored?.pattern).toBe('shared_s');
+  });
+
   it('does NOT rewind a group the target already has', async () => {
     const { row } = await groups.upsert(TENANT, {
       sourceConnectionId: CONN_A,
@@ -288,5 +320,69 @@ describe('what counts as the same group', () => {
 
   it('never returns another tenant’s groups', async () => {
     expect(await groups.list(OTHER)).toEqual([]);
+  });
+});
+
+describe('the morning after the owner answered (an outside, read-only check of 2026-12-01, RSK-01 F20)', () => {
+  it('asks once: the answer stays on the row, and the next pass opens no question and sends no mail', async () => {
+    // The whole round, over the real stores: the daily pass as both editions
+    // wire it, and the owner's answer as both decision doors apply it. The
+    // queue holds one PENDING question per address, so an answer wiped by
+    // the next pass came back as a fresh question, and a fresh mail.
+    const decisions = new PgDecisionStore(db);
+    const mailed: string[] = [];
+    const pass = () =>
+      runGroupDiscovery({
+        tenantId: TENANT,
+        sourceConnectionId: CONN_A,
+        listGroups: async () => ({
+          kind: 'listed',
+          groups: [
+            {
+              id: 'graph-9',
+              address: 'asked@acme.nl',
+              displayName: 'Asked',
+              store: 'unknown',
+              members: { kind: 'listed', addresses: ['pat@acme.nl'] },
+            },
+          ],
+        }),
+        record: async (input) => {
+          const { created, row } = await groups.upsert(TENANT, input);
+          return { created, pattern: row.pattern };
+        },
+        raise: async (input) => {
+          const { created, decision } = await decisions.raise(input);
+          return { created, id: decision.id };
+        },
+        onRaised: async (input) => {
+          mailed.push(input.subjectKey);
+        },
+        warn: () => {},
+        error: (message) => {
+          throw new Error(message);
+        },
+      });
+    const pending = async () =>
+      (await decisions.list(TENANT, { status: 'pending' })).filter((d) => d.subjectKey === 'asked@acme.nl');
+
+    expect(await pass()).toMatchObject({ discovered: 1, unclassified: 1, asked: 1 });
+    const [question] = await pending();
+    expect(question).toBeDefined();
+
+    // The owner answers: the decision first, then the pattern it names.
+    const resolution = { pattern: 'shared_s' };
+    expect(await decisions.resolve(TENANT, question!.id, resolution, 'owner')).toBeDefined();
+    expect(await groups.setPattern(TENANT, 'asked@acme.nl', sharedAddressAnswer(resolution)!)).toBe(1);
+
+    // The next morning, and the one after.
+    for (let morning = 0; morning < 2; morning++) {
+      expect(await pass()).toMatchObject({ known: 1, unclassified: 0, asked: 0, alreadyAsked: 0, failed: 0 });
+    }
+
+    expect(await pending()).toEqual([]);
+    expect(mailed).toEqual(['asked@acme.nl']);
+    const [row] = (await groups.list(TENANT)).filter((g) => g.address === 'asked@acme.nl');
+    expect(row?.pattern).toBe('shared_s');
   });
 });

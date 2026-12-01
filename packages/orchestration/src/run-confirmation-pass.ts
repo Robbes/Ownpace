@@ -35,6 +35,12 @@
  * end of a happy path. Fifty thousand items read before the network dropped are
  * fifty thousand real answers, and a buffer that only flushed on success would
  * throw the last batch of them away.
+ *
+ * On the way out of a pass that did not throw, the pass flushes itself, as the
+ * last step of its work and before it closes the run row: the `finally` alone
+ * ran after the row already said `succeeded`, so a list read when the run
+ * landed could miss the last batch, and a write that failed there was only
+ * logged (an outside, read-only check of 2026-12-01, RSK-01 F13).
  */
 
 import type { Pool } from 'pg';
@@ -65,8 +71,9 @@ const BATCH = 500;
 /**
  * The ledger side of the pass, with a tenant scope per unit of work.
  *
- * `flush()` is exposed rather than left to a destructor: the caller calls it in
- * a `finally`, so a pass that dies keeps what it had already found (rule 3).
+ * `flush()` is exposed rather than left to a destructor: the pass calls it
+ * before it closes its run row, and the caller again in a `finally`, so a pass
+ * that dies keeps what it had already found (rule 3).
  */
 export function confirmationRecorder(
   source: Pool | LedgerDriver,
@@ -214,10 +221,11 @@ export async function runConfirmationOver(args: {
       ...(result.stoppedBefore ? { stoppedBefore: result.stoppedBefore } : {}),
     };
   } finally {
-    // Rule 3: whatever was confirmed before a failure stays confirmed. The
-    // flush is here rather than after the pass so a throw keeps the last
-    // partial batch, and `close()` is here so a throw does not strand one
-    // connection per domain.
+    // Rule 3: whatever was confirmed before a failure stays confirmed. A pass
+    // that finished has flushed already, before it closed its run row (RSK-01
+    // F13), and this finds nothing left; it is here for the pass that threw
+    // first, so the throw keeps the last partial batch. `close()` is here so a
+    // throw does not strand one connection per domain.
     await ledger.flush().catch((err: unknown) => {
       log.error(
         `[confirm] ${args.mappingId}: could not write the last batch of findings: ` +

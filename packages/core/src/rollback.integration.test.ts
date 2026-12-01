@@ -231,18 +231,22 @@ describe('Rollback Paths (integration)', () => {
 
     expect(rolledBackState.currentState).toBe('ROLLED_BACK');
     expect(rolledBackState.rolledBackAt).toBeDefined();
-    expect(rolledBackState.rollbackReason).toBe('User reported mail delivery issues');
-    expect(rolledBackState.dnsRestored).toBe(true);
 
     // Verify complete audit trail
     const events = await cutoverPersistence.getEventHistory(TEST_TENANT_ID, TEST_MAPPING_ID, 10);
     expect(events.length).toBe(6); // INIT + 4 transitions + ROLLBACK
 
-    // Verify rollback event details
+    // Verify rollback event details. The rollback's own facts are the event's:
+    // the ledger row takes only the grace period's two fields from a
+    // transition's metadata (an outside, read-only check of 2026-12-01, RSK-01 F8).
     const rollbackEvent = events.find(e => e.toState === 'ROLLED_BACK');
     expect(rollbackEvent).toBeDefined();
     expect(rollbackEvent?.fromState).toBe('GRACE_PERIOD');
     expect(rollbackEvent?.description).toContain('rolled back');
+    expect(rollbackEvent?.metadata).toMatchObject({
+      rollbackReason: 'User reported mail delivery issues',
+      dnsRestored: true,
+    });
   });
 
   /**
@@ -308,13 +312,15 @@ describe('Rollback Paths (integration)', () => {
     );
 
     expect(rolledBackState.currentState).toBe('ROLLED_BACK');
-    expect(rolledBackState.rollbackNotes).toBe('DNS restored successfully; source resume tracking noted warnings');
 
-    // Verify audit trail shows the rollback from GRACE_PERIOD
+    // Verify audit trail shows the rollback from GRACE_PERIOD, with its notes
     const events = await cutoverPersistence.getEventHistory(TEST_TENANT_ID, TEST_MAPPING_ID, 10);
     const rollbackEvent = events.find(e => e.toState === 'ROLLED_BACK');
     expect(rollbackEvent).toBeDefined();
     expect(rollbackEvent?.fromState).toBe('GRACE_PERIOD');
+    expect(rollbackEvent?.metadata?.rollbackNotes).toBe(
+      'DNS restored successfully; source resume tracking noted warnings',
+    );
   });
 
   /**
@@ -356,13 +362,13 @@ describe('Rollback Paths (integration)', () => {
     );
 
     expect(rolledBackState.currentState).toBe('ROLLED_BACK');
-    expect(rolledBackState.dnsRestored).toBe(false);
 
     // Verify audit trail
     const events = await cutoverPersistence.getEventHistory(TEST_TENANT_ID, TEST_MAPPING_ID, 10);
     const rollbackEvent = events.find(e => e.toState === 'ROLLED_BACK');
     expect(rollbackEvent).toBeDefined();
     expect(rollbackEvent?.fromState).toBe('APPROVED');
+    expect(rollbackEvent?.metadata?.dnsRestored).toBe(false);
   });
 
   /**
@@ -435,14 +441,14 @@ describe('Rollback Paths (integration)', () => {
     );
 
     expect(rolledBackState.currentState).toBe('ROLLED_BACK');
-    expect(rolledBackState.itemsAddedDuringCutover).toBe(itemsAddedDuringCutover);
-    expect(rolledBackState.rollbackNotes).toContain('preserved');
-    expect(rolledBackState.rollbackNotes).toContain('non-destructive');
 
     // Verify audit trail documents the non-destructive nature
     const events = await cutoverPersistence.getEventHistory(TEST_TENANT_ID, TEST_MAPPING_ID, 10);
     const rollbackEvent = events.find(e => e.toState === 'ROLLED_BACK');
     expect(rollbackEvent).toBeDefined();
     expect(rollbackEvent?.fromState).toBe('GRACE_PERIOD');
+    expect(rollbackEvent?.metadata?.itemsAddedDuringCutover).toBe(itemsAddedDuringCutover);
+    expect(rollbackEvent?.metadata?.rollbackNotes).toContain('preserved');
+    expect(rollbackEvent?.metadata?.rollbackNotes).toContain('non-destructive');
   });
 });

@@ -233,33 +233,35 @@ function rowCount(result: unknown): number {
   return typeof count === 'number' ? count : 0;
 }
 
-/** What a caller must supply before any run row is deleted. */
-export interface PruneRunsOptions extends PruneOptions {
+/**
+ * What a caller must supply before any run row is deleted: how far back it is
+ * proved safe to forget (`safeUpTo`), and, for a proof that is a date, whose.
+ *
+ * `safeUpTo` is REQUIRED, because the two ways of having no date mean opposite
+ * things. There is deliberately NO DEFAULT. Optional, the appliance would
+ * silently inherit whichever behaviour the managed edition needed: either it
+ * prunes nothing (and the machine that can least afford an ever-growing table
+ * — a Pi on an SD card — is the one that never prunes), or it prunes
+ * everything (and a managed deployment whose invoicing has stalled quietly
+ * deletes the evidence for months nobody has billed). Both are one forgotten
+ * argument away, so the argument cannot be forgotten.
+ *
+ * A date names its tenant, in the type and again when the function runs (an
+ * outside, read-only check of 2026-12-01, RSK-01 F10): see
+ * {@link BilledUpTo.tenantId}.
+ */
+export type PruneRunsOptions = PruneOptions & (BilledUpTo | NothingIsBilled);
+
+/** The managed answer: one tenant, proved safe up to the end of its newest invoiced period. */
+export interface BilledUpTo {
   /**
-   * How far back it is proved safe to forget — and it is REQUIRED, because the
-   * two ways of having no date mean opposite things.
-   *
-   * A `Date` is the managed answer: the end of the newest invoiced period
-   * that is over. Nothing at or after that instant is deleted, however old the
-   * window says it is.
-   *
-   * `'nothing-is-billed'` is the appliance answer: it bills nobody, has no
-   * invoice table to ask, and every run row older than the window is therefore
-   * safe. This is not a bypass — it is a different, and true, statement about
-   * the deployment.
-   *
-   * There is deliberately NO DEFAULT. Optional, the appliance would silently
-   * inherit whichever behaviour the managed edition needed: either it prunes
-   * nothing (and the machine that can least afford an ever-growing table — a
-   * Pi on an SD card — is the one that never prunes), or it prunes everything
-   * (and a managed deployment whose invoicing has stalled quietly deletes the
-   * evidence for months nobody has billed). Both are one forgotten argument
-   * away, so the argument cannot be forgotten.
+   * The end of the newest invoiced period that is over. Nothing at or after
+   * that instant is deleted, however old the window says it is.
    */
-  readonly safeUpTo: Date | 'nothing-is-billed';
+  readonly safeUpTo: Date;
 
   /**
-   * Restrict the prune to one tenant.
+   * The one tenant this date is the proof for, and the prune is restricted to.
    *
    * NOT an optimisation — it is what makes `safeUpTo` mean anything on a
    * multi-tenant deployment. Invoicing is per tenant, so "the newest invoiced
@@ -269,10 +271,23 @@ export interface PruneRunsOptions extends PruneOptions {
    * tenant signed up yesterday, with no invoice yet, would stop retention for
    * everybody.
    *
-   * So the caller loops, and each tenant is pruned to its own proof. Omit it
-   * only where there is nothing to prove — the appliance, which is one
-   * deployment and bills nobody.
+   * So the caller loops, and each tenant is pruned to its own proof. Required
+   * with a date, and refused when it is empty: a date with no tenant would hold
+   * every tenant to one tenant's proof.
    */
+  readonly tenantId: string;
+}
+
+/** The appliance answer. */
+export interface NothingIsBilled {
+  /**
+   * The appliance bills nobody, has no invoice table to ask, and every run row
+   * older than the window is therefore safe. This is not a bypass — it is a
+   * different, and true, statement about the deployment.
+   */
+  readonly safeUpTo: 'nothing-is-billed';
+
+  /** Restrict the prune to one tenant. Not needed here: there is nothing to prove. */
   readonly tenantId?: string;
 }
 
@@ -318,6 +333,15 @@ export async function pruneRuns(
   const batchSize = options.batchSize ?? DEFAULT_RETENTION_BATCH;
   const maxBatches = options.maxBatches ?? DEFAULT_MAX_BATCHES;
   if (days < 1) throw new Error(`Retention window must be at least one day, got ${days}`);
+  // The type says a date names its tenant; this says it again, for a caller
+  // the type cannot see (an outside, read-only check of 2026-12-01, RSK-01 F10).
+  const tenantNamed = typeof options.tenantId === 'string' && options.tenantId.trim() !== '';
+  if (options.safeUpTo !== 'nothing-is-billed' && !tenantNamed) {
+    throw new Error(
+      'pruneRuns: a dated safeUpTo is one tenant\'s proof and needs that tenantId; ' +
+        'without one it would hold every tenant to it. Nothing was deleted.',
+    );
+  }
 
   const byWindow = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
   // The window is a ceiling on what MAY go; the safety point is a floor under

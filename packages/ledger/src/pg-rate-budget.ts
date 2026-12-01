@@ -99,6 +99,10 @@ export class PgRateBudget implements RateBudget {
     this.rate = config.requestsPerSecond;
     this.burst = config.burst ?? config.requestsPerSecond;
     if (!(this.rate > 0)) throw new Error(`requestsPerSecond must be positive, got ${this.rate}`);
+    // A bucket capped below one token never grants one, and `acquire` would
+    // wait for it for ever; a rate below one with no burst is that bucket (an
+    // outside, read-only check of 2026-12-01, RSK-01 F9).
+    if (!(this.burst >= 1)) throw new Error(`burst must be at least 1, got ${this.burst}`);
     // REFUSED HERE, not at the first request. A bad tenant is a wiring fault,
     // and a wiring fault should stop the build of the deps rather than surface
     // as a Postgres cast error in the middle of somebody's migration, one per

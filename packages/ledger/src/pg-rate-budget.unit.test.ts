@@ -200,6 +200,19 @@ describe('PgRateBudget', () => {
     expect(() => new PgRateBudget(db, { tenantId: TENANT, requestsPerSecond: 0 })).toThrow(/positive/);
     expect(() => new PgRateBudget(db, { tenantId: TENANT, requestsPerSecond: -1 })).toThrow(/positive/);
   });
+
+  it('refuses a burst that could never hold one token', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F9). A bucket capped
+    // below one token never grants one, and `acquire` waits for it for ever.
+    // No caller passes a burst today; a rate below one with none is the same
+    // bucket, since the burst then defaults to the rate.
+    for (const burst of [0, -1, 0.5, Number.NaN]) {
+      expect(() => new PgRateBudget(db, { tenantId: TENANT, requestsPerSecond: 5, burst })).toThrow(/burst/);
+    }
+    expect(() => new PgRateBudget(db, { tenantId: TENANT, requestsPerSecond: 0.5 })).toThrow(/burst/);
+    // A slow rate with room for one token is a real, slow bucket.
+    expect(() => new PgRateBudget(db, { tenantId: TENANT, requestsPerSecond: 0.5, burst: 1 })).not.toThrow();
+  });
 });
 
 /**

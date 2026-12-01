@@ -186,8 +186,8 @@ export async function groupsOfOrganisation(
       listGroups: () => edges.listGroups(source),
 
       record: async (input) => {
-        const { created } = await groups.upsert(tenantId, input);
-        return { created };
+        const { created, row } = await groups.upsert(tenantId, input);
+        return { created, pattern: row.pattern };
       },
 
       // The S-or-D question, for an address the source did not classify

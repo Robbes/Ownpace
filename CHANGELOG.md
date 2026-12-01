@@ -45,6 +45,7 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   at the time of the reference machine's daily duties failed their exposure check. Every
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
+
 - **A server answering 429 or 503 with `Retry-After: 0` no longer holds a request for good**
   (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F5). The JMAP mail target, a JMAP
   server's first read and its quota read, and the Dropbox source waited as long as the header
@@ -60,6 +61,7 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   429, as the calendar and To Do sources do. `jmap-rate-limit.unit.test.ts`,
   `graph-drive-source.unit.test.ts` and `graph-contacts-source.unit.test.ts` in
   `packages/connectors/src`, and `packages/shared/src/throttling.unit.test.ts`, hold it.
+
 - **Every message whose Message-ID is `<>` or `< >` is copied** (0006 §X: an outside, read-only
   check of 2026-12-01, RSK-01 F23). Such an id is nothing once its brackets and spaces are off, so
   every message in a mapping that carried one shared one natural key: the first was copied, every
@@ -72,6 +74,7 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   `packages/shared/src`, `packages/core/src/reconcile.unit.test.ts`, and
   `imapflow-source.unit.test.ts` and `imapflow-dav-target.unit.test.ts` in
   `packages/connectors/src` hold it.
+
 - **Revoking a Google grant gives up after thirty seconds** (0006 §X: an outside, read-only check
   of 2026-12-01, RSK-01 T1). The revocation sent when a connection is removed or an account is
   erased had no time limit of its own, so an endpoint that took the request and never answered held
@@ -80,6 +83,120 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   stopped, and the outcome is `failed`, saying Google did not answer in time and so whether the
   revocation took effect is not known; it is never thrown.
   `packages/connectors/src/token-revoker.unit.test.ts` holds it.
+
+- **An event, card or file deleted on a target with weak ETags is not written there again when
+  its source changes** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F19; workplans
+  0149 and 0168). Both editions. A weak ETag cannot go as `If-Match`, so a CalDAV, CardDAV or
+  WebDAV rewrite of such a copy reads it first and compares (0149 D4). A read that found nothing,
+  or that failed, counted as "no version to compare", and the write, sent with no precondition,
+  made the copy the person had deleted again, where a strong version reports it gone from the
+  target (0168). Now 404 or 410 reports it gone and writes nothing; any other answer that is not
+  2xx fails the item, and its retry asks again; and a copy still ours is written with
+  `If-Match: *`, so one deleted after the read is refused and reported gone too. An edit after the
+  read is still overwritten, as D4 accepted. It reaches only a target whose ETags are weak.
+  `packages/engines/src/target-edit-protection.unit.test.ts` holds it.
+
+- **A card or event is found by its UID on a target that writes a line end as `&#xD;`** (0006 §X:
+  an outside, read-only check of 2026-12-01, RSK-01 F25). Both editions. The reader of a DAV
+  target's answers decoded a character reference only in decimal, `&#13;`, so on a server that
+  writes the hex form, `&#xD;` stayed in every UID it sent: verification found none of the cards
+  and events there, and no lookup by UID matched. It also decoded `&#38;amp;` twice, to `&` where
+  the text is `&amp;`, and threw on a reference past U+10FFFF. Now one pass reads each reference
+  once, in either form, and leaves one that names no character as it was written.
+  `packages/engines/src/dav-multistatus.unit.test.ts` holds it.
+
+- **On the Windows appliance, `uninstall-task.ps1 -IncludeData` asks before it deletes the
+  migration ledger, and deletes only the appliance's own data folder** (0006 §X: an outside,
+  read-only check of 2026-12-01, RSK-01 F15). The script and the runbook said it asks; it did not,
+  because PowerShell asks only for a `ConfirmImpact` of High and the script declared none. So
+  `-IncludeData` ran `Remove-Item -Recurse -Force` on whatever `-DataRoot` named straight after its
+  warnings, from an elevated prompt, through `-Path`, which expands wildcards. Now it asks, names
+  every path it removes literally, and refuses an empty `-DataRoot`, or a folder without the
+  `pglite` and `config` folders `install-task.ps1` makes, before it touches the task, so a refusal
+  changes nothing. `scripts/package-appliance.unit.test.ts` holds the three on the script's text.
+
+- **The address table's *Apply the new addresses here too* works on an appliance opened over plain
+  http on a home-network address** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01
+  F17). A browser offers `crypto.subtle` only to a page served over https or from localhost, and
+  the page took the press digest with it, so there every press said *Not saved: Cannot read
+  properties of undefined (reading 'digest')*. Where `crypto.subtle` is missing, the page now takes
+  the same SHA-256 with `apps/web/src/services/sha256.ts`, a small implementation with no
+  dependency; elsewhere nothing changes.
+  `apps/web/src/services/a-press-either-edition-sends.unit.test.ts` holds it with `crypto.subtle`
+  taken away, against the published test vectors, and byte for byte against `crypto.subtle`.
+
+- **A confirmed-list export whose client goes away mid-download ends, and is logged, in both
+  editions** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F3). Each edition's export
+  waited for the socket to drain and for nothing else, and a client that has gone never drains, so
+  the request never finished and the log never said the download died. One helper for both now,
+  `@openmig/orchestration/write-with-backpressure`, also stops waiting when the response closes or
+  errors, and writes nothing to one already closed. `an-export-the-client-left.unit.test.ts` holds
+  it, on a real server whose client disconnects mid-export.
+
+- **The fixture UUID guard reads every integration test, and UUIDs in either case** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F16). `scripts/check-fixture-uuid-collisions.sh`
+  matched lower-case UUIDs only and read `packages/` and `apps/` only, so the same uuid written in
+  two cases, or in a `scripts/` integration test, passed as no collision in the shared test
+  database. It now reads the whole repository but `node_modules`, case-insensitively, and stops on
+  a file it cannot read. No collision exists today.
+  `scripts/a-fixture-uuid-the-collision-guard-could-not-see.unit.test.ts` holds it.
+
+- **On the appliance, an upgraded mapping claims its old ledger row only in its own organisation**
+  (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F22). The claim found and named the
+  row by id alone, and two organisations whose ids share their first sixteen characters share that
+  id. Row security already kept each to its own; the statements now say the organisation
+  themselves. `apps/selfhost/src/config-dir.unit.test.ts` holds it.
+
+- **An owner's answer about a shared address stays answered** (workplans 0027 and 0028 T3; 0006
+  §X: an outside, read-only check of 2026-12-01, RSK-01 F20). In both editions, the discovery of
+  shared addresses that runs every morning records an address the old system could not classify,
+  as a shared mailbox or a distribution list, without a pattern, and it wrote that over the
+  pattern the owner had chosen. The same pass then asked again: a fresh question waiting on the
+  owner, and a fresh mail about it, every morning. Discovery now leaves the stored pattern, the
+  group's id and its name as they are when it has nothing to say about them, and asks only about
+  an address that still has no pattern. `packages/ledger/src/group-def-store.unit.test.ts` and
+  `packages/core/src/run-group-discovery.unit.test.ts` hold it.
+
+- **A confirmation writes its last findings before its run is closed** (0006 §X: an outside,
+  read-only check of 2026-12-01, RSK-01 F13). In both editions a confirmation pass writes what it
+  finds 500 items at a time, and it closed its run as succeeded before the last of them were
+  written. A confirmed list read the moment the run finished could miss up to 499 answers, and a
+  last write that failed was only logged, under a run that said it had succeeded. The pass now
+  writes them before it closes the run, and a write that fails closes the run as failed, with the
+  reason. `packages/core/src/a-run-closed-before-its-last-findings.unit.test.ts` and
+  `packages/orchestration/src/a-confirmation-closed-before-its-last-findings.unit.test.ts` hold it.
+
+- **A data type ended before its first copy no longer holds back the mail that everything has
+  arrived** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F14). The mail waits until
+  every data type of a person's migrations has finished one complete pass. A data type ended
+  before that never finishes one, because ending it stops its passes, so the mail never went. It
+  is now left out, as a stopped data type is; one ended after its first copy still counts.
+  `packages/shared/src/a-first-copy-of-everything-a-person-has.unit.test.ts` holds it.
+
+- **The appliance refuses a throttle that would never let a request through** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F9). A mapping file's
+  `domains.<type>.throttleConfig` took any whole number for `maxConcurrent` and
+  `requestsPerSecond`. Below 1, the appliance's limiter waited for ever before the first request,
+  and 0 was quietly replaced by the default. A value below 1 is now refused when the file is
+  read, with the field's name. The shared rate budget also refuses a burst below one token, which
+  could never grant one. `packages/shared/src/config.unit.test.ts` and
+  `packages/ledger/src/pg-rate-budget.unit.test.ts` hold it.
+
+- **Pruning runs up to a billing date needs the organisation whose date it is** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F10). `pruneRuns` took a dated safe point without
+  an organisation and would then have pruned every organisation's runs up to one organisation's
+  date. Nothing called it that way: the managed job names the organisation, and the appliance
+  bills nobody. The type now requires the organisation with a date, and the function refuses a
+  missing or empty one before it deletes anything. `packages/ledger/src/retention.unit.test.ts`
+  holds it.
+
+- **A cutover step's details no longer set its ledger row's own fields** (0006 §X: an outside,
+  read-only check of 2026-12-01, RSK-01 F8). The cutover store copied all of a step's details onto
+  the ledger row it saved, so a detail named like one of the row's fields would have set it: its
+  state, its phase, or the migration it belongs to. Every caller passes fixed names today. The
+  row now takes only when the grace period started, as text, and whether copying goes on through
+  it, as yes or no; the cutover's event trail still keeps every detail.
+  `packages/ledger/src/a-cutover-ledger-per-data-type.unit.test.ts` holds it.
 
 ### Security
 
@@ -94,6 +211,7 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   server's primary one for mail) is written into; when only another matches, or the primary does
   not, the target refuses before writing anything.
   `packages/connectors/src/jmap-error-handling.unit.test.ts` holds it.
+
 - **A paging link from Microsoft 365 is followed only on the connection's own origin** (0006 §X: an
   outside, read-only check of 2026-12-01, RSK-01 F4 and F18). The nine Microsoft Graph listings
   (mail, calendar, contacts, To Do, files, the tenant's mailboxes, its groups and the two sharing
@@ -104,6 +222,7 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   anywhere else stops that listing with a sentence naming where it pointed, and is never requested.
   `graph-link.unit.test.ts` and `graph-directory.unit.test.ts` in `packages/connectors/src` hold
   it.
+
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
   command injection on Windows when a batch file is spawned; the owner, 2026-12-01: *"Take
   cross-spawn@7.1.2 inside its three-day cooldown: it fixes GHSA-ghv9-86vm-4v8m"*). Every path to it
@@ -115,6 +234,22 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   `minimumReleaseAgeExclude` takes `cross-spawn@7.1.2` on those words; the entry expires by itself
   once the tree moves past it. The lockfile changes this one package, through eslint's own range
   (`^7.0.6`).
+
+- **On the appliance, `forget-me` withdraws the Google refresh tokens the appliance holds, and says
+  NOT DONE when anything could not be withdrawn** (0006 §X: an outside, read-only check of
+  2026-12-01, RSK-01 F1). The appliance keeps its credentials in its environment, never in its
+  database, and `forget-me` read only the database. So it withdrew nothing, while
+  `docs/selfhost-ending-the-service.md` said Google refresh tokens were withdrawn at Google; it
+  listed what only the operator can remove from the kinds the appliance writes whatever the source,
+  so a Gmail migration was sent to a mail password and never to Google; and it ended *Done. You may
+  now delete the data*, exit 0, even after a failure. Now each of `GOOGLE_MAIL_REFRESH_TOKEN`,
+  `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_REFRESH_TOKEN` and `GOOGLE_CONTACTS_REFRESH_TOKEN` set
+  where it runs is withdrawn at Google, one line each, and a mapping that reads one it cannot see
+  is a failure that says what to do. The list comes from the sources and targets in the mapping
+  files, and any failure ends in *NOT DONE*, with a non-zero exit and no *You may now delete*. The
+  page says how to run it with the appliance's environment, and no longer says that `down -v`
+  removes `.env` or that anything calls Dropbox. `apps/selfhost/src/forget-me.unit.test.ts` holds
+  it.
 
 ## [0.2.0-alpha.25] - 2026-11-30
 

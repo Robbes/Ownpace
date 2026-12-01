@@ -46,6 +46,21 @@ describe('a person’s first copy', () => {
     expect(first).toEqual({ complete: true, domains: ['email'] });
   });
 
+  it('leaves out a data type ended before it arrived, as it does a stopped one', () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F14). Ending a data
+    // type (`done`) stops its passes, so one ended before a pass over it
+    // reached the end never arrives, and waiting for it held the mail back
+    // for good.
+    expect(
+      firstCopyOf([{ dataTypes: [dt('email'), dt('file', { phase: 'done', completed: false })] }]),
+    ).toEqual({ complete: true, domains: ['email'] });
+    // One ended after it arrived has arrived, and is named.
+    expect(firstCopyOf([{ dataTypes: [dt('email'), dt('file', { phase: 'done' })] }])).toEqual({
+      complete: true,
+      domains: ['email', 'file'],
+    });
+  });
+
   it('counts one paused after it arrived as arrived', () => {
     expect(firstCopyOf([{ dataTypes: [dt('email', { phase: 'paused' })] }]).complete).toBe(true);
   });
