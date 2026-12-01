@@ -359,12 +359,14 @@ export interface CloseResult {
  * words: 409 at both routes, this sentence at `operator.sh close`.
  */
 export class OrganisationClosedAlready extends Error {
-  constructor(readonly tenantId: string) {
+  readonly tenantId: string;
+  constructor(tenantId: string) {
     super(
       `${tenantId} is closed already: its window stands until a reopen undoes it. ` +
         'For another window, reopen it while its window is open, then close it again. Nothing was changed.',
     );
     this.name = 'OrganisationClosedAlready';
+    this.tenantId = tenantId;
   }
 }
 
