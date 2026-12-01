@@ -27,17 +27,34 @@ import type { Response } from 'express';
 import { log, loggableError, newReference, recordAppEvent } from '@openmig/shared';
 
 /**
- * Log the fault with a reference and answer with a safe sentence carrying it.
+ * Log a fault under a new reference, record it for the operator's log page,
+ * and hand back the sentence a person is told of it: the one `serverFault`
+ * answers with a 500.
+ *
+ * Its own function for the doors that answer a fault with another status, or
+ * keep what they said on a row the person reads later: the four whose job
+ * could not be queued and Start's first pass (`enqueueFailedSentence` in
+ * `enqueue-unless-held.ts`; workplan 0006 §Y). One sentence, so a fault reads
+ * the same wherever it is said, and its reference finds its log line.
  *
  * `doing` completes both "…failed" in the log and "Something went wrong …" in
- * the response, so it reads as a gerund: `'listing connections'`.
+ * the sentence, so it reads as a gerund: `'listing connections'`. A fault of
+ * one migration names it, `mappingId`, on the log line and in the event, and
+ * never in the sentence.
  */
-export function serverFault(res: Response, code: string, doing: string, error: unknown): void {
+export function faultSentence(
+  res: Response,
+  code: string,
+  doing: string,
+  error: unknown,
+  mappingId?: string,
+): string {
   const ref = newReference();
+  const of = mappingId ? ` (mapping ${mappingId})` : '';
   // The shared log reads every error through `loggableError` (workplan 0168);
   // it is read here too, so a log put in its place, as the tests put one,
   // is handed the same.
-  log.error(`[api] ${doing} failed [ref ${ref}]:`, loggableError(error));
+  log.error(`[api] ${doing} failed${of} [ref ${ref}]:`, loggableError(error));
   // And on the operator's log page (0129 T1), searchable by the same
   // reference: the code as the event, the organisation when the request had
   // one, and never the error's text. Not awaited: `recordAppEvent` never
@@ -48,14 +65,18 @@ export function serverFault(res: Response, code: string, doing: string, error: u
     event: `api.${code}`,
     reference: ref,
     ...(typeof tenantId === 'string' && tenantId ? { tenantId } : {}),
+    ...(mappingId ? { mappingId } : {}),
   });
-  res.status(500).json({
-    error: code,
-    // Written for a tester (the owner, 2026-10-14): what to do with the
-    // reference, which is to mention it to us. Where it leads, the log, is
-    // ours; the sentence used to send the reader there.
-    reason:
-      `Something went wrong ${doing} — this is a fault on our side, not something ` +
-      `your input caused. Reference ${ref}: mention it when you contact us.`,
-  });
+  // Written for a tester (the owner, 2026-10-14): what to do with the
+  // reference, which is to mention it to us. Where it leads, the log, is
+  // ours; the sentence used to send the reader there.
+  return (
+    `Something went wrong ${doing} — this is a fault on our side, not something ` +
+    `your input caused. Reference ${ref}: mention it when you contact us.`
+  );
+}
+
+/** Log the fault with a reference and answer a 500 with a safe sentence carrying it. */
+export function serverFault(res: Response, code: string, doing: string, error: unknown): void {
+  res.status(500).json({ error: code, reason: faultSentence(res, code, doing, error) });
 }

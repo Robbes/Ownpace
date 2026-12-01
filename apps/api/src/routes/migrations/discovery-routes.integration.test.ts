@@ -172,7 +172,10 @@ describe('discovery/confirm routes (0013 T4/T5)', () => {
     // the mapping is active above, and the tick still picks it up.
     expect(res.body.firstRun).toBeDefined();
     if (res.body.firstRun.queued === false) {
-      expect(res.body.firstRun.reason).toContain('JOBS_DATABASE_URL');
+      // A fault of ours, said with a reference: the setting the error names
+      // is for the log, under that reference (workplan 0006 §Y).
+      expect(res.body.firstRun.reason).toMatch(/fault on our side.*Reference [0-9a-f]{8}/);
+      expect(res.body.firstRun.reason).not.toContain('JOBS_DATABASE_URL');
     } else {
       expect(typeof res.body.firstRun.runId).toBe('string');
     }

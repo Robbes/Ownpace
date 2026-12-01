@@ -10,10 +10,13 @@ The edges alpha.26 left open after the outside, read-only check of 2026-12-01 cl
 organisation that is closed already is refused instead of writing a second erasure request, the
 rollback from the copy before an update withdraws again a request withdrawn after the copy, and
 the appliance's `forget-me` still withdraws the Google tokens in its environment after a wipe. A
-Microsoft 365 tenant id is taken only in a form Microsoft takes. The database, pooler and web
-images take OpenSSL 3.5.10-r0 for CVE-2026-124709, and GoAccess is built without OpenSSL; the
-developer tools' minimatch moves to 11.0.10, and CI's migration lint to Atlas v1.4.2. No migration
-and no job schema moves, so live's deploy of this release is reversible.
+scan, a removal or a pass whose job could not be queued says so in a sentence of ours with a
+reference, no longer in the job queue's own words, the one finding of the same check's "data" list
+that was true, for which this release was parked. A Microsoft 365 tenant id is taken only in a
+form Microsoft takes. The database, pooler and web images take OpenSSL 3.5.10-r0 for
+CVE-2026-124709, and GoAccess is built without OpenSSL; the developer tools' minimatch moves to
+11.0.10, and CI's migration lint to Atlas v1.4.2. No migration and no job schema moves, so live's
+deploy of this release is reversible.
 
 ### Changed
 
@@ -42,6 +45,24 @@ and no job schema moves, so live's deploy of this release is reversible.
   findings, line for line. Nothing deployed changes.
 
 ### Fixed
+
+- **A scan, a removal, a confirmation pass or a first pass whose job could not be queued says so
+  in a sentence of ours, never in the error's words** (0006 §Y: an outside, read-only check of
+  2026-12-01, D2, the one finding of its "data" list that was true; the owner parked this release
+  for it: *"B"*). When the job queue refused a verification's job, `POST …/verify/start` answered
+  502 with the error's own message, and landed the run it had opened as failed with `Could not
+  enqueue the scan: ` and that message, which the report route and the Check page read back. What
+  a job queue's driver says names what it could not reach or read: a host, a port, a role, a table
+  or a setting. Four more doors did the same: a deletion and a relocation followed through, in
+  their 502 and on their receipt, a confirmation pass, in its 502, and Start, in
+  `firstRun.reason`. Each now says one sentence, in its answer and on its row alike: the one a
+  fault on our side is said in everywhere else, with a reference that finds the error in the
+  server's log and the fault on the operator's log page. A queue that could not be reached keeps
+  its own sentence, *"The job queue could not be reached, so nothing was enqueued. Try again
+  shortly."*, which names no address. The statuses, the `error` labels and the rows' `failed`
+  stay, so the pages read them as before. Managed only.
+  `apps/api/src/a-door-whose-enqueue-failed.unit.test.ts` presses all eight doors that start work
+  with an enqueue that throws such words, and failed on the old code.
 
 - **A close of an organisation that is closed already is refused, instead of writing a second
   erasure request beside the first** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01

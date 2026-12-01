@@ -268,14 +268,18 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
         .set(auth);
       expect(res.status).toBe(502);
       expect(res.body.error).toBe('Could not queue the removal');
-      expect(res.body.message).toMatch(/no job queue in this environment/);
+      // Said as a fault of ours, with a reference, and never in the error's
+      // own words, which the log keeps under that reference (workplan 0006 §Y).
+      expect(res.body.message).not.toMatch(/no job queue in this environment/);
+      expect(res.body.message).toMatch(/fault on our side.*Reference [0-9a-f]{8}/);
 
       const receipt = await request
         .get(`/api/migrations/${MAPPING}/deletions/${HASH_QUEUEFAIL}/receipt`)
         .set(auth);
       expect(receipt.status).toBe(200);
       expect(receipt.body.state).toBe('failed');
-      expect(receipt.body.error).toMatch(/Could not enqueue the removal/);
+      // The receipt says what the press answered: the same sentence, the same reference.
+      expect(receipt.body.error).toBe(res.body.message);
       expect(receipt.body.finishedAt).toBeDefined();
     });
 

@@ -243,6 +243,8 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
         'HELD_DEFAULT',
         'QUEUE_UNREACHABLE',
         'durationSeconds',
+        // What a door says of a failed enqueue, never the error (workplan 0006 §Y): no enqueue.
+        'enqueueFailedSentence',
         'enqueueIfFree',
         'enqueueUnlessHeld',
         'isUnreachable',

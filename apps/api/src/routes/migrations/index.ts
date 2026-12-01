@@ -101,7 +101,7 @@ import { HttpTokenRevoker } from '@openmig/connectors';
 import { revokeCredentialRow } from '@openmig/orchestration/revoke-stored-credentials';
 import type { TokenRevoker } from '@openmig/shared';
 import { cutoverBeginRefusal, prepareTransition } from '@openmig/core/cutover-state';
-import { enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
+import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
 import { freePaceRefusal, paceFor, paceOfOrganisation, scheduleRefusalAtPace } from './free-pace.ts';
 import { recordVisit } from './visits.ts';
 import { pressSyncNow } from './sync-now.ts';
@@ -4828,9 +4828,12 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
         });
         firstRun = { queued: true, runId: run.id };
       } catch (err) {
-        const reason = err instanceof Error ? err.message : String(err);
-        log.error(`[start] mapping ${mappingId}: could not enqueue the first pass:`, reason);
-        firstRun = { queued: false, reason };
+        // The activation stands, and the tick still picks the migration up.
+        // What is said of the pass holds nothing of the error (0006 §Y).
+        firstRun = {
+          queued: false,
+          reason: enqueueFailedSentence(res, 'start_enqueue_failed', 'queuing the first pass', err, mappingId),
+        };
       }
     }
 

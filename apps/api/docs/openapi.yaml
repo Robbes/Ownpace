@@ -3364,6 +3364,12 @@ paths:
         within the day is activated, and its pass waits for the pace:
         `firstRun` is `queued: false` with `nextPassAt`, and the sync tick
         starts the pass then (workplan 0157 T4).
+
+        A first pass that could not be queued leaves the migration active, for
+        the sync tick to pick up: `firstRun` is `queued: false`, and its
+        `reason` is a fault on our side with the reference the log keeps the
+        error under, or the job queue's own sentence when it could not be
+        reached. Never the error's own words (workplan 0006 §Y).
       responses:
         '200':
           description: Started.
@@ -5462,6 +5468,16 @@ paths:
                 anyOf:
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
+        '502':
+          description: |
+            The removal could not be queued. Its receipt is landed `failed`,
+            and the answer's `message` and the receipt's `error` say the same
+            sentence: a fault on our side with the reference the log keeps the
+            error under, or the job queue's own sentence when it could not be
+            reached. Never the error's own words (workplan 0006 §Y).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/migrations/{mappingId}/deletions/{hash}/receipt:
     parameters:
@@ -5472,8 +5488,10 @@ paths:
       summary: What happened to an applied deletion
       description: |
         A failed receipt's `error` is the target's message in our words, as
-        the failures queue says a failure (workplan 0136 T3, second step). A
-        refusal's `reason` is a gate's, and reads as written.
+        the failures queue says a failure (workplan 0136 T3, second step), or,
+        when its job could not be queued, the sentence the press answered
+        (workplan 0006 §Y). A refusal's `reason` is a gate's, and reads as
+        written.
       responses:
         '200':
           description: The receipt.
@@ -6101,6 +6119,14 @@ paths:
                 anyOf:
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
+        '502':
+          description: |
+            As a deletion's: the removal could not be queued, its receipt is
+            landed `failed`, and the answer and the receipt say the same
+            sentence, never the error's own words (workplan 0006 §Y).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/migrations/{mappingId}/moves/{hash}/receipt:
     parameters:
@@ -6111,8 +6137,10 @@ paths:
       summary: What happened to an applied relocation
       description: |
         A failed receipt's `error` is the target's message in our words, as
-        the failures queue says a failure (workplan 0136 T3, second step). A
-        refusal's `reason` is a gate's, and reads as written.
+        the failures queue says a failure (workplan 0136 T3, second step), or,
+        when its job could not be queued, the sentence the press answered
+        (workplan 0006 §Y). A refusal's `reason` is a gate's, and reads as
+        written.
       responses:
         '200':
           description: The receipt.
@@ -6289,7 +6317,12 @@ paths:
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
-          description: The pass could not be enqueued; nothing was written, so nothing is left claiming to run.
+          description: |
+            The pass could not be enqueued; nothing was written, so nothing is
+            left claiming to run. `message` is a fault on our side with the
+            reference the log keeps the error under, or the job queue's own
+            sentence when it could not be reached; never the error's own words
+            (workplan 0006 §Y).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -6538,7 +6571,12 @@ paths:
                   - { $ref: '#/components/schemas/PlatformHeld' }
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
-          description: The scan could not be enqueued; the run row is landed as failed with the reason.
+          description: |
+            The scan could not be enqueued. The run row is landed `failed`,
+            and the answer's `message` and the report's `error` say the same
+            sentence: a fault on our side with the reference the log keeps the
+            error under, or the job queue's own sentence when it could not be
+            reached. Never the error's own words (workplan 0006 §Y).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
