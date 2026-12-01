@@ -19,6 +19,7 @@ import { addressTableDigestInput } from '@openmig/shared';
 import { isSelfHost, mappingPath, operatingBaseUrl } from './edition.ts';
 import { onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
+import { sha256 } from './sha256.ts';
 
 const client: AxiosInstance = axios.create({
   timeout: 30000,
@@ -108,14 +109,21 @@ export async function deleteAddressChange(oldKey: string): Promise<AddressChange
  * SHA-256, in hex, of its CONFIRMED rows as `addressTableDigestInput` writes
  * them, which is what both editions' servers compare (`addressTablePressDigest`),
  * taken with the browser's own SHA-256.
+ *
+ * Or with `sha256.ts` where the browser has none: `crypto.subtle` exists only
+ * in a secure context, and the appliance opened over plain http on a
+ * home-network address is not one. Every press there said "Not saved: Cannot
+ * read properties of undefined (reading 'digest')" (an outside, read-only check
+ * of 2026-12-01, RSK-01 F17). The two give the same bytes; the test pins it.
  */
 export async function pressDigestOf(
   rows: ReadonlyArray<Pick<AddressChange, 'oldKey' | 'newAddress' | 'state'>>,
 ): Promise<string> {
   const confirmed = rows.filter((r) => r.state === 'confirmed');
   const bytes = new TextEncoder().encode(addressTableDigestInput(confirmed));
-  const hash = await crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+  const subtle = globalThis.crypto?.subtle;
+  const hash = subtle ? new Uint8Array(await subtle.digest('SHA-256', bytes)) : sha256(bytes);
+  return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 /**
