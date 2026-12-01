@@ -4,6 +4,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **OpenSSL's CVE-2026-124709 leaves the images built here: the databases, the pooler and the web
+  image take Alpine's libcrypto3 and libssl3 3.5.9-r2, and GoAccess no longer carries OpenSSL**
+  (workplan 0119; the image scan of 2026-12-01, Security Scan run 46677513045, read it at one high
+  in each library of each image; for GoAccess, the owner, 2026-12-01: *"Yes, goaccess without
+  OpenSSL"*). The flaw is a memory leak in OpenSSL's QUIC stream handling, and nothing here speaks
+  QUIC: PostgreSQL's and PgBouncer's TLS run over TCP, and both nginx configurations listen for
+  plain HTTP on port 80. The databases, the pooler and the web image take Alpine's fix from its
+  signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2), so no waiver was needed.
+  - Both Postgres builds take the two libraries at exactly 3.5.9-r2, in a RUN of their own that
+    refuses a base carrying any but 3.5.9-r0, under a new name,
+    `localhost/postgres:18.7-alpine-576dd64f8d7b`, which each machine builds at its next `up`,
+    restarting its databases once.
+  - The pooler's build takes them with its five packages, seven now, at exactly 3.5.9-r2, as
+    `localhost/pgbouncer:v1.26.1-p0-c3e857c611de`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The web image's build takes them at 3.5.9-r2 or later, over the 3.5.9-r1 of its base, and
+    refuses a base that carries the fix. It names a floor, not an exact version: live builds the
+    image at every deploy, and Alpine's mirror keeps only a package's newest build. Its build needs
+    Alpine's mirror (`dl-cdn.alpinelinux.org`) as well as Docker Hub until nginx's image carries
+    the fix.
+  - GoAccess links OpenSSL only for a TLS server of its own, which the site's visit count never
+    starts. It is built without it now, and its image removes apk and, with it, Alpine's
+    libcrypto3 and libssl3; its build fails if the package database still lists either, if a file
+    of theirs is left, or if the binary loads one. The first visit count after a deploy builds it.
+  - The site's nginx (`deploy/compose/www.yml`) still runs 3.5.9-r1: it is upstream's image as
+    pulled, and upstream had not rebuilt the tag on 2026-12-01, so its pin waits for that rebuild.
+
 ## [0.2.0-alpha.26] - 2026-12-01
 
 The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from

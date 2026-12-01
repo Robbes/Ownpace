@@ -4582,7 +4582,11 @@ journal of whatever ran it), 2 refused.
 `GIT_SHA`, and the three containers. There is no task bundle to deploy: until
 alpha.18 the Trigger.dev plane had one, with notes here on each of its
 services; an update from alpha.17 to alpha.18 removes what is left of its
-containers in the `plane` phase (*Trigger.dev's plane, removed*).
+containers in the `plane` phase (*Trigger.dev's plane, removed*). Since
+2026-12-01 the web image's build also takes OpenSSL's libcrypto3 and libssl3,
+3.5.9-r2 or later, from Alpine's mirror (`dl-cdn.alpinelinux.org`), until
+nginx's own image carries that fix (`apps/web/Dockerfile`, workplan 0119), so
+an update needs that mirror as well as Docker Hub.
 
 **The stores' and the fronts' images move with the checkout, never with a
 `docker pull`.** The database, the pooler, the demo's Nextcloud, the site's nginx and the web image's base are
@@ -4639,8 +4643,10 @@ the user gosu dropped to, it never does. What that means for you:
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
   tag. The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5
-  from Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fix for
-  CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26), which the base does not carry yet. On
+  and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.9-r2 from
+  Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for
+  CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26) and CVE-2026-124709
+  (workplan 0119), which the base does not carry yet. On
   `v0.2.0-alpha.4` to `v0.2.0-alpha.7` it also took four of Alpine's security
   updates from that mirror, which PostgreSQL 18.7's image, from alpha.8 to
   alpha.13, carried itself, so those releases needed no package mirror. The
@@ -4738,10 +4744,11 @@ they went with the plane (workplan 0167 T9).
 `v0.2.0-alpha.8`. `pgbouncer` runs
 `localhost/pgbouncer:<base tag>-<12 hex>`, which compose builds from
 `deploy/compose/pgbouncer`: `edoburu/pgbouncer:v1.26.1-p0` at the digest its
-Dockerfile pins, with five Alpine packages at the versions that carry their
+Dockerfile pins, with seven Alpine packages at the versions that carry their
 fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
-and zlib 1.4-r0. As pulled, the image held 79 high findings in those five (the
-image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
+zlib 1.4-r0, and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.9-r2
+(CVE-2026-124709). As pulled, the image held 79 high findings in the first five
+(the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its
 entrypoint and its healthcheck are as they were.
 
@@ -4749,7 +4756,7 @@ entrypoint and its healthcheck are as they were.
   data phase finds no image of that name at its first `up` of the pooler (the
   forced recreate after a replaced `postgres`, else `up_wait pgbouncer`) and
   builds it, pulling the pinned base from Docker Hub when the machine does not
-  have it and the five packages from Alpine's mirror
+  have it and the seven packages from Alpine's mirror
   (`dl-cdn.alpinelinux.org`), then recreates `pgbouncer` because its image
   changed: the OTA stack at the E2E (managed) run of the branch or the next
   nightly gate, live inside `deploy-live.sh`'s hold and drain, from the tag.

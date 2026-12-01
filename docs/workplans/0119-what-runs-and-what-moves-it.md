@@ -4,6 +4,54 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01, evening: OpenSSL 3.5.9-r2 in the images built here, under the three-day floor's
+security-fix exception, for CVE-2026-124709; GoAccess without OpenSSL, on the owner's word.** On
+branch `claude/ownpace-public-readiness-y7orc6-a27-openssl`, from `main` at `7d83b00a`.
+
+- **The finding.** The image scan after alpha.26's tag (Security Scan run 46677513045, dispatched
+  on `main` at `c996cebc` with `image_scans`, 2026-12-01 15:18–15:20 UTC; report job
+  142750342423) read CVE-2026-124709, high, a memory leak in OpenSSL's QUIC stream handling, once
+  in libcrypto3 and once in libssl3 of every production image on Alpine: the web image at `:edge`
+  and at alpha.26 and the site's nginx (3.5.9-r1), both Postgres builds and GoAccess (3.5.9-r0),
+  and the pooler (3.5.8-r0, on Alpine 3.24.2). Alpine's fix is 3.5.9-r2. The test-only Mailpit and
+  Stalwart carry it too, and stay as they are: live runs neither.
+- **Why the exception.** The move clears a finding the image scan reads on the current pins, so it
+  is taken under the floor's exception for a security fix (`docs/security-fix-fast-path.md`,
+  switch 2; MinIO's entry of 2026-10-31 is the model), and no waiver was asked for. Alpine's index
+  was not read for the day 3.5.9-r2 was built; the builds of this branch prove that its mirror
+  serves it for both platforms.
+- **Not reachable here.** Nothing here speaks QUIC: PostgreSQL's and PgBouncer's TLS, psql's and
+  apk's run over TCP, both nginx configurations listen for plain HTTP on port 80, and GoAccess
+  never starts the TLS server it linked OpenSSL for. The fix goes all the same: a finding nobody
+  can reach still hides the next one that somebody can.
+- **What moves, per image.**
+  - Both Postgres builds: a RUN of their own takes libcrypto3 and libssl3 at exactly 3.5.9-r2 and
+    refuses a base that carries any but 3.5.9-r0 (THE WAY OUT in its comment), held by
+    `a-database-started-as-root`. The name moves to `localhost/postgres:18.7-alpine-576dd64f8d7b`
+    in `managed.yml`, `dev.yml` and `deploy/selfhost/compose.yml`.
+  - The pooler: its packages' RUN takes the two with its five, at exactly 3.5.9-r2, and its checks,
+    images.yml's job and `a-rebuild-upstream-has-not-made` name seven. The name moves to
+    `localhost/pgbouncer:v1.26.1-p0-c3e857c611de`.
+  - The web image: a RUN first in its runtime stage takes the two at 3.5.9-r2 or later, and
+    refuses a base that already carries the fix. A floor, not an exact version: live builds the
+    web image at every deploy, and an exact version Alpine's mirror had replaced would stop a
+    deploy at its build.
+  - GoAccess, on the owner's word of 2026-12-01: *"Yes, goaccess without OpenSSL"*, asked after
+    being told that GoAccess links OpenSSL only for a TLS server of its own, which this stack never
+    starts. It is built without `--with-openssl` and openssl-dev, and its run stage ends by
+    removing apk-tools, libcrypto3 and libssl3 (and with them libapk, ssl_client, zlib and the CA
+    bundle, which only they needed); the build then fails if the package database lists any of
+    them or is gone, if a file of OpenSSL's libraries is left, or if the binary loads one. Its
+    header counts six changes against upstream now.
+  - The site's nginx (`www.yml`): upstream had not rebuilt `nginx:1.31.10-alpine-slim` that day
+    (its registry still served the pinned digest, `c293b287…`), so the pin waits for that rebuild,
+    a new digest that Dependabot offers for `apps/web/Dockerfile`, and the pin watch then says
+    `www.yml` differs. Until then the site's nginx carries 3.5.9-r1.
+- **What a deploy does with it.** The next deploy builds the new Postgres and pooler images and
+  recreates both databases and the pooler once, inside the hold, as the libxml2 move did (#2184);
+  the web image's build reaches Alpine's mirror too; and the first daily visit count after the
+  deploy builds GoAccess afresh.
+
 **2026-12-01: cross-spawn 7.1.2, inside its three-day floor, for alpha.26.** GHSA-ghv9-86vm-4v8m
 (critical) reached the audit after the fold, in `cross-spawn` 7.0.6, which only eslint pulls in. The
 owner, 2026-12-01: *"Take cross-spawn@7.1.2 inside its three-day cooldown: it fixes
