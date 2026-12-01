@@ -32,6 +32,7 @@
  * than a refusal in the wrong shape.
  */
 
+import { STATUS_CODES } from 'node:http';
 import type { Response } from 'express';
 
 /** What a refusal says, in the shape every refusal answers (0182 §3). */
@@ -48,6 +49,9 @@ export interface Refusal {
   readonly hint?: never;
 }
 
+/** A refusal's own fields: what `said` may hold, and nothing else. */
+const A_REFUSALS_OWN = new Set(['error', 'message', 'messageNl']);
+
 /** The names a door's own fields may not take: the refusal's own, and the old ones. */
 const NOT_A_DOORS_FIELD = ['error', 'message', 'messageNl', 'reason', 'reasonNl', 'hint'] as const;
 
@@ -58,6 +62,16 @@ export type DoorFields = Readonly<Record<string, unknown>> & {
 
 /** A code: lowercase letters, digits and underscores, starting with a letter (D2). */
 const CODE = /^[a-z][a-z0-9_]*$/;
+
+/**
+ * Every status's name as a code would spell it (`not_found`, `too_many_requests`):
+ * no code, since the status already says it (D2).
+ */
+const A_STATUS_NAME = new Set(
+  Object.values(STATUS_CODES).flatMap((name) =>
+    name ? [name.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== '').join('_')] : [],
+  ),
+);
 
 /**
  * Answer a refusal: `status`, from 400 up and not 500, with `{ error,
@@ -79,16 +93,30 @@ export function writeRefusal(res: Response, status: number, said: Refusal, field
       `writeRefusal: error ${JSON.stringify(said.error)} is no code; a code is lowercase letters, digits and underscores`,
     );
   }
+  if (A_STATUS_NAME.has(said.error)) {
+    throw new TypeError(
+      `writeRefusal: error ${said.error} is a status's name, which the status already says; the code says what was refused`,
+    );
+  }
   if (typeof said.message !== 'string' || said.message.trim() === '') {
     throw new TypeError(`writeRefusal: ${said.error} has no message, the sentence for the person who pressed`);
   }
-  if (said.messageNl !== undefined && (typeof said.messageNl !== 'string' || said.messageNl.trim() === '')) {
-    throw new TypeError(`writeRefusal: ${said.error} has an empty messageNl; leave it out where there is no Dutch`);
+  if (said.messageNl !== undefined) {
+    if (typeof said.messageNl !== 'string') {
+      throw new TypeError(`writeRefusal: ${said.error} has a messageNl that is no string; leave it out where there is no Dutch`);
+    }
+    if (said.messageNl.trim() === '') {
+      throw new TypeError(`writeRefusal: ${said.error} has an empty messageNl; leave it out where there is no Dutch`);
+    }
+  }
+  for (const key of Object.keys(said)) {
+    if (!A_REFUSALS_OWN.has(key)) {
+      throw new TypeError(
+        `writeRefusal: ${said.error} says ${key}, which no refusal says; a door's own field goes in fields, and the sentence is message`,
+      );
+    }
   }
   for (const key of NOT_A_DOORS_FIELD) {
-    if (key in said && !['error', 'message', 'messageNl'].includes(key)) {
-      throw new TypeError(`writeRefusal: ${said.error} says ${key}, which no refusal says; the sentence is message`);
-    }
     if (fields && key in fields) {
       throw new TypeError(`writeRefusal: ${said.error} has a field of its own named ${key}, which is the refusal's`);
     }

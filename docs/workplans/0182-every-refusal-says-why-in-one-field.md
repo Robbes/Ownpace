@@ -23,6 +23,14 @@ is T6 here. The decisions (§7.2) are the owner's, and none is taken yet.
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
 
+**2026-12-01: T1 and T2 built, in #2291, for alpha.28.** `writeRefusal`
+(`apps/api/src/write-refusal.ts`) writes the one shape and refuses a sentence or a status's name as
+the code, an empty sentence, a 500 and the old fields. `every-refusal-goes-through-the-writer.unit.test.ts`
+lists the 571 refusals written in place in 47 files, as §2.1 counted them, and the four consent
+pages that answer from 400 up another way, each list held at or under where it started.
+`serverMessage` says `reasonNl` beside `reason`, so the rate limit's 429 reaches a Dutch reader in
+Dutch. It merges after alpha.27's tag.
+
 ## 1. In short
 
 - **Two fields say the same thing.** A refusal says why in `message` or in `reason`, and in its

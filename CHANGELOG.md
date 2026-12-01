@@ -14,11 +14,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   status's name as the code, a refusal with no sentence, a 500, which stays a fault said with a
   reference by `serverFault`, or the old `reason`, `reasonNl` and `hint`.
   `every-refusal-goes-through-the-writer.unit.test.ts` reads the API's sources with TypeScript's
-  parser and lists the 571 refusals written in place today, in 47 files, by file and count: the
-  list only shrinks as the route groups move to the writer (0182 T3), and one more written in
-  place, in any file, fails it. `messagePair` (`@openmig/shared`) puts a sentence and its Dutch on
-  the wire as `message` and `messageNl`, as `reasonPair` does for `reason`. Nothing the API
-  answers changes yet.
+  parser and lists, by file and count, the 571 refusals written in place today, in 47 files, and
+  the four consent pages that answer from 400 up another way: each list only shrinks, file by
+  file, from where it started, as the route groups move to the writer (0182 T3), and one more
+  written in place or answered another way, in any file, fails it. `messagePair`
+  (`@openmig/shared`) puts a sentence and its Dutch on the wire as `message` and `messageNl`, as
+  `reasonPair` does for `reason`. Nothing the API answers changes yet.
 
 ### Fixed
 

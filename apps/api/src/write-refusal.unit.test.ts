@@ -37,9 +37,11 @@ describe('writeRefusal: what it answers', () => {
   });
 
   it('leaves out a Dutch it was not given', async () => {
-    const res = await request(answering((r) => writeRefusal(r, 404, { error: 'not_found', message: 'No such migration.' }))).get('/');
+    const res = await request(
+      answering((r) => writeRefusal(r, 404, { error: 'migration_not_found', message: 'No such migration.' })),
+    ).get('/');
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'not_found', message: 'No such migration.' });
+    expect(res.body).toEqual({ error: 'migration_not_found', message: 'No such migration.' });
     expect(Object.keys(res.body)).not.toContain('messageNl');
   });
 
@@ -76,11 +78,21 @@ describe('writeRefusal: what it will not write', () => {
     for (const code of ['Not found', 'Unauthorized', 'Validation error', 'too-many', 'TooMany', '', '1st', 'a b']) {
       expect(thrown(() => writeRefusal(res, 400, { error: code, message: 'x' }))).toMatch(/code/);
     }
+    for (const code of ['not_found', 'unauthorized', 'bad_request', 'forbidden', 'conflict', 'too_many_requests', 'bad_gateway']) {
+      expect(thrown(() => writeRefusal(res, 409, { error: code, message: 'x' }))).toMatch(/status's name/);
+    }
   });
 
-  it('no sentence for the person (D1)', () => {
+  it('no sentence for the person (D1), or a Dutch that is none', () => {
     expect(thrown(() => writeRefusal(res, 400, { error: 'invalid', message: '' }))).toMatch(/message/);
-    expect(thrown(() => writeRefusal(res, 400, { error: 'invalid', message: 'x', messageNl: '' }))).toMatch(/messageNl/);
+    expect(thrown(() => writeRefusal(res, 400, { error: 'invalid', message: 'x', messageNl: '' }))).toMatch(/empty messageNl/);
+    const nothing = { error: 'invalid', message: 'x', messageNl: null } as unknown as Refusal;
+    expect(thrown(() => writeRefusal(res, 400, nothing))).toMatch(/messageNl that is no string/);
+  });
+
+  it("a field beside the refusal's own, handed in with them rather than as the door's", () => {
+    const withDetails = { error: 'invalid', message: 'x', details: [] } as unknown as Refusal;
+    expect(thrown(() => writeRefusal(res, 400, withDetails))).toMatch(/says details/);
   });
 
   it('a status that is no refusal, and a 500, which is a fault with a reference (`serverFault`)', () => {
