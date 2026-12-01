@@ -204,12 +204,12 @@ tables, a 2.08 GB directory, 1.1 GB of it the journal of the bulk insert.
 | What | Result |
 |---|---|
 | The copy of the 18 directory | 1 to 5 s. |
-| Both engines open | 2.7 s, 0.88 GB. |
+| Both engines open | 2.7 to 3.1 s, 0.88 to 1.0 GB. |
 | The chunked way: the schema's first half, the rows in 50,000-row chunks in key order, then the second half | 0.5 s; 40.9 s for 1,103,128 rows; 25.1 s for indexes, constraints and policies. |
 | The chunked way, in all | 72.5 s, the copy included, and 1.0 GB at most, the check included. The 19 directory is 1.88 GB. |
 | The check (§3.2 step 5) | 24 s. All 34 tables equal, by row count and a checksum of every row in key order. The role, both extensions, 117 policies, 90 indexes, the trigger, row security on all 34 tables, 38 functions, the default privileges and the 73 migrations are equal too. |
 | Two differences of form, none of meaning | 19's deparser prints `mailbox_mapping_test_marker_check` with one pair of brackets fewer. `deployment_key`, whose one grant is its owner's default, comes back with no grant written: the same rights. |
-| One whole dump of the same ledger | Fails inside the dump tool: `pgDump` decodes the dump into one string, and it is longer than Node allows (512 MiB). |
+| One whole dump of the same ledger | Fails inside the dump tool: `pgDump` decodes the dump into one string, and it is longer than Node allows a string to be (about 537 million characters). |
 | An open directory | `postmaster.pid` names the process `-42` and the time it opened. A second process opened the directory while the first held it, and both wrote to it. |
 | A crashed directory | After a SIGKILL the file stays. The next open replays the journal and removes it at its clean close. PGlite 0.6.1 stopped on that 18 directory in 0.28 s, and no file changed. |
 
