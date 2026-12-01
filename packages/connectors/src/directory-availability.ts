@@ -20,6 +20,8 @@
  * the credentials cannot.
  */
 
+import { MICROSOFT_TENANT_FORMS, isMicrosoftTenant } from '@openmig/shared';
+
 export interface DirectoryEnv {
   readonly OAUTH2_CLIENT_ID?: string | undefined;
   readonly OAUTH2_CLIENT_SECRET?: string | undefined;
@@ -85,6 +87,13 @@ export function directoryAvailability(
         'this tenant has no Microsoft 365 source connection, and only Graph can ' +
         'enumerate a directory',
     };
+  }
+
+  if (!isMicrosoftTenant(graphTenantId)) {
+    // A tenant kept before alpha.27 in none of the three forms: said here, in
+    // the sentence every door now refuses it with, before a token is asked
+    // for (the worker's `check-access` prints it after "Cannot check:").
+    return { ok: false, reason: MICROSOFT_TENANT_FORMS };
   }
 
   if (env.OAUTH2_REFRESH_TOKEN) {

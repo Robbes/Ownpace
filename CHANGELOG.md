@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A Microsoft 365 tenant id is taken only in a form Microsoft takes** (the owner, 2026-12-01:
+  *"1 yes"*): a GUID, a domain name such as `contoso.onmicrosoft.com`, or `common`,
+  `organizations` or `consumers`, in any case. Anything else is refused where it is entered, before
+  it is stored, with one sentence that names the three forms: a migration's source and a
+  connection's values (`POST /api/migrations`, its `PUT`, the Test of one side,
+  `POST /api/connections` and a rotation), the start of a Microsoft consent (the tenant sent with a
+  caller's own registration, and the deployment's `MICROSOFT_OAUTH_TENANT`), and an appliance's
+  mapping file or the worker's `--config` (`source.tenantId`). A tenant stored before in another
+  form could not sign in at Microsoft either; it now stops where it is used, with the same
+  sentence, before anything is asked of Microsoft: a sync pass, a connection's Test, a directory
+  read and the worker's `check-access` say it, and typing the directory's GUID or domain name into
+  the connection again ends it. `apps/api/src/routes/migrations/a-microsoft-tenant-at-every-door.unit.test.ts`
+  and `scripts/a-microsoft-tenant-in-one-path-segment.unit.test.ts` hold it.
+
 ## [0.2.0-alpha.26] - 2026-12-01
 
 The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from

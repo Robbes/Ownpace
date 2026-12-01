@@ -44,6 +44,8 @@
  * endpoint once they have.
  */
 
+import { MICROSOFT_TENANT_FORMS, isMicrosoftTenant } from './microsoft-scopes.ts';
+
 /** Microsoft's multi-tenant authority — any work or school account. */
 export const MICROSOFT_DEFAULT_TENANT = 'common';
 
@@ -154,9 +156,22 @@ export type MicrosoftClientResolution =
     }
   | {
       readonly ok: false;
-      readonly error: 'half_client_pair' | 'no_microsoft_client';
+      readonly error: 'half_client_pair' | 'no_microsoft_client' | 'invalid_microsoft_tenant';
       readonly reason: string;
     };
+
+/**
+ * The refusal for a deployment whose own `MICROSOFT_OAUTH_TENANT` is in none of
+ * the three forms (alpha.27): the same sentence as every door's, then which
+ * setting it is, since the person who started the consent cannot change it.
+ */
+const DEPLOYMENT_TENANT_REFUSAL = {
+  ok: false,
+  error: 'invalid_microsoft_tenant',
+  reason:
+    `${MICROSOFT_TENANT_FORMS} It is this deployment's MICROSOFT_OAUTH_TENANT: set it in ` +
+    'deploy/compose/.env, or leave it empty for "common", and restart the API.',
+} as const;
 
 /**
  * The application a Microsoft request may use: the caller's WHOLE pair, else
@@ -177,15 +192,18 @@ export function resolveMicrosoftClient(
 ): MicrosoftClientResolution {
   const half = halfMicrosoftClientPairProblem(sent, env);
   if (half) return { ok: false, error: 'half_client_pair', reason: half };
+  // A tenant that was sent is refused for its form before anything else reads
+  // it (alpha.27), with the sentence every door that keeps a tenant uses.
+  const sentTenant = trimmed(sent.tenantId);
+  if (sentTenant !== '' && !isMicrosoftTenant(sentTenant)) {
+    return { ok: false, error: 'invalid_microsoft_tenant', reason: MICROSOFT_TENANT_FORMS };
+  }
   const clientId = trimmed(sent.clientId);
   const clientSecret = trimmed(sent.clientSecret);
   if (clientId && clientSecret) {
-    return {
-      ok: true,
-      clientId,
-      clientSecret,
-      tenant: trimmed(sent.tenantId) || microsoftTenant(env),
-    };
+    const tenant = sentTenant || microsoftTenant(env);
+    if (!isMicrosoftTenant(tenant)) return DEPLOYMENT_TENANT_REFUSAL;
+    return { ok: true, clientId, clientSecret, tenant };
   }
   const client = microsoftDeploymentClient(env);
   if (!client) {
@@ -200,5 +218,6 @@ export function resolveMicrosoftClient(
           "the owner's own registration (docs/microsoft-setup.md).",
     };
   }
+  if (!isMicrosoftTenant(client.tenant)) return DEPLOYMENT_TENANT_REFUSAL;
   return { ok: true, clientId: client.clientId, clientSecret: client.clientSecret, tenant: client.tenant };
 }
