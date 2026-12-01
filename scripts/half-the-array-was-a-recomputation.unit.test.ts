@@ -50,9 +50,11 @@ const ROUTES = 'apps/api/src/routes/billing/index.ts';
 function historyHandler(): string {
   const src = read(ROUTES);
   const start = src.indexOf("router.get('/usage/history'");
-  const end = src.indexOf("router.post('/estimate'", start);
   expect(start, `${ROUTES} no longer declares GET /usage/history`).toBeGreaterThan(-1);
-  expect(end, `${ROUTES} no longer declares POST /estimate`).toBeGreaterThan(start);
+  // To the next route, whichever it is. This named `POST /estimate`, which
+  // followed it until that route was retired (2026-12-01, RSK-01 F12).
+  const next = src.indexOf('\nrouter.', start + 1);
+  const end = next === -1 ? src.length : next;
   return src
     .slice(start, end)
     .replace(/\/\*[\s\S]*?\*\//g, ' ')

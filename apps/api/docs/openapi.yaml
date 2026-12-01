@@ -8494,39 +8494,6 @@ paths:
             application/json:
               schema: { type: object }
 
-  /api/billing/estimate:
-    post:
-      tags: [Billing]
-      summary: What projected usage would cost
-      description: Estimated at this tenant's agreed rates, so the number matches the invoice they will get.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              description: |
-                Each amount is from 0 up to a billion GB, hours or syncs, which is past any
-                account's. An amount below zero, or past a billion, is refused with 400.
-              properties:
-                storageUsedGB: { type: number, minimum: 0, maximum: 1000000000 }
-                egressGB: { type: number, minimum: 0, maximum: 1000000000 }
-                computeHours: { type: number, minimum: 0, maximum: 1000000000 }
-                syncCount: { type: number, minimum: 0, maximum: 1000000000 }
-      responses:
-        '200':
-          description: The estimate, in integer cents.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  estimate: { type: integer }
-                  breakdown: { $ref: '#/components/schemas/Cost' }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-
   /api/billing/party:
     get:
       tags: [Billing]
@@ -11894,20 +11861,6 @@ components:
           description: Time the passes actually took, summed from their own start and finish stamps.
         syncCount: { type: integer }
         lastUpdated: { type: string, format: date-time }
-
-    Cost:
-      type: object
-      description: |
-        The estimate's breakdown, as `POST /api/billing/estimate` builds it.
-        Integer cents throughout — no float reaches an invoice.
-      properties:
-        baseFee: { type: integer }
-        storage: { type: integer }
-        egress: { type: integer }
-        compute: { type: integer }
-        tax: { type: integer }
-        total: { type: integer }
-      required: [baseFee, storage, egress, compute, tax, total]
 
     PickTier:
       type: object

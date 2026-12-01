@@ -14,9 +14,17 @@
  *
  *  - **The template** (`pricingFromEnv`) is the operator's current price list.
  *    It applies to tenants that have not agreed to anything yet.
- *  - **The agreement** (`tenant.pricing`, see @openmig/ledger's
- *    `resolveTenantPricing`) is the snapshot a tenant was signed up at. It is
+ *  - **The agreement** (`tenant_pricing`, pinned by `resolveTenantPricing`
+ *    until 2026-12-01) is the snapshot a tenant was signed up at. It is
  *    written once and never follows the template again.
+ *
+ * SINCE 2026-12-01 NOTHING IN THE PRODUCT CALLS THIS FILE. Its last reader,
+ * `POST /api/billing/estimate`, priced projected usage by this retired list
+ * and was retired with `resolveTenantPricing` on the owner's decision (0006
+ * §X: an outside, read-only check of 2026-12-01, RSK-01 F12): every invoice
+ * is priced by ADR-0014's plans. It stays because ADR-0044's operative rule
+ * and its guard name `VAT_RATE` here, and the docs describe the `PRICING_*`
+ * settings its template reads; retiring it is a change of its own.
  *
  * That split is the whole point: an operator must be able to change what NEW
  * customers pay without silently re-pricing the ones already being billed.
@@ -65,10 +73,11 @@ export const DEFAULT_PRICING: PricingConfig = {
  * never a number) and the number itself belongs to the bookkeeping system
  * (`moneybird-tax-rates.ts` — a `tax_rate_id`, selected by the operator).
  *
- * This constant survives only for the usage screen's indicative estimate,
- * until that surface is rewired against a real Moneybird administration
- * (0111 T4/T8). `scripts/a-rate-that-must-not-spread.unit.test.ts` pins its
- * exact import sites: a new file naming it fails CI with this paragraph.
+ * It survived for the usage screen's indicative estimate, and that estimate
+ * was retired on 2026-12-01 (RSK-01 F12), so nothing but this file and its
+ * test names it any more.
+ * `scripts/a-rate-that-must-not-spread.unit.test.ts` pins its exact import
+ * sites: a new file naming it fails CI with this paragraph.
  */
 export const VAT_RATE = 0.21;
 

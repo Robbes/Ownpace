@@ -63,6 +63,19 @@ async function count(table: string, where = ''): Promise<number> {
   return Number(rows[0]?.n ?? '0');
 }
 
+/**
+ * A tenant's erasure records, each whole, through `to_jsonb`: a column the
+ * table lacks is then an absent field, which an assertion names, rather than
+ * a query that fails before anything is compared.
+ */
+async function erasureRecords(tenantId: string): Promise<Array<Record<string, unknown>>> {
+  const { rows } = await conn.query<{ record: Record<string, unknown> }>(
+    `SELECT to_jsonb(e) AS record FROM erasure_record e WHERE tenant_ref = $1 ORDER BY created_at, id`,
+    [tenantRef(tenantId)],
+  );
+  return rows.map((r) => r.record);
+}
+
 /** Seed one tenant with a row in every table the purge is responsible for. */
 async function seed(tenantId: string, suffix: string): Promise<void> {
   await conn.query(`INSERT INTO tenant (id, name, status) VALUES ($1, $2, 'active')`, [
@@ -304,6 +317,37 @@ describe('closing a tenant', () => {
     await expect(reopenTenant(db, LEAVING, NOW)).rejects.toThrow(/window has already passed/);
   });
 
+  // 0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F11. A reopen
+  // overwrote the promised window with -1, the only mark that the request was
+  // withdrawn, and the purge never read it. Read through `to_jsonb`, so a
+  // column the record lacks is an absent field rather than a failed query.
+  it('a reopen keeps the window that was promised and records when the request was withdrawn', async () => {
+    const reopenedAt = new Date(NOW.getTime() + 60 * 60 * 1000);
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await reopenTenant(db, LEAVING, reopenedAt);
+
+    const records = await erasureRecords(LEAVING);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.window_days).toBe(30);
+    expect(records[0]!.withdrawn_at, 'the reopen recorded no time').toBeTruthy();
+    expect(new Date(String(records[0]!.withdrawn_at)).getTime()).toBe(reopenedAt.getTime());
+    expect(records[0]!.purged_at).toBeNull();
+  });
+
+  it('a later reopen leaves an earlier withdrawal as it was recorded', async () => {
+    const first = new Date(NOW.getTime() + 60 * 60 * 1000);
+    const second = new Date(NOW.getTime() + 2 * 60 * 60 * 1000);
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await reopenTenant(db, LEAVING, first);
+    await closeTenant(db, LEAVING, 7, 'owner@acme.example', first);
+    await reopenTenant(db, LEAVING, second);
+
+    const byWindow = new Map((await erasureRecords(LEAVING)).map((r) => [r.window_days, r]));
+    expect([...byWindow.keys()].map(Number).sort((x, y) => x - y)).toEqual([7, 30]);
+    expect(new Date(String(byWindow.get(30)!.withdrawn_at)).getTime()).toBe(first.getTime());
+    expect(new Date(String(byWindow.get(7)!.withdrawn_at)).getTime()).toBe(second.getTime());
+  });
+
   it('records the backup promise, both the number and the date it produced', async () => {
     // T5. `purged_at` is when the rows left the LIVE database; every backup
     // taken before that still contains them. A record that offers no second
@@ -384,6 +428,51 @@ describe('purging a tenant', () => {
     await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW, 7);
     const result = await purgeTenant(db, LEAVING, NOW);
     expect(result.revocations).toEqual([]);
+  });
+
+  // 0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F11. The purge
+  // completed every record of the tenant that was not yet completed, the
+  // withdrawn one too, so the operator's lists of what an erasure kept named
+  // its invoices twice, and the one-record-per-erasure paging broke.
+  it('close, reopen, close and purge completes exactly one record: the request that was not withdrawn', async () => {
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await reopenTenant(db, LEAVING, NOW);
+    await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW);
+    await purgeTenant(db, LEAVING, NOW);
+
+    const records = await erasureRecords(LEAVING);
+    expect(records).toHaveLength(2);
+    const completed = records.filter((r) => r.purged_at !== null);
+    expect(completed, 'the purge completed the withdrawn request too').toHaveLength(1);
+    expect(completed[0]!.window_days).toBe(0);
+    expect(completed[0]!.withdrawn_at).toBeNull();
+    const withdrawn = records.find((r) => r.purged_at === null)!;
+    expect(withdrawn.window_days).toBe(30);
+    expect(withdrawn.withdrawn_at).toBeTruthy();
+    expect(withdrawn.retained_invoice_ids).toEqual([]);
+    expect(withdrawn.invoice_numbers).toEqual([]);
+    expect(withdrawn.purged_counts).toEqual({});
+  });
+
+  it('passes by a request withdrawn before managed 0070, which a reopen marked with a window of -1', async () => {
+    // Written as a reopen wrote it until then: the window overwritten with -1,
+    // and no time. Live may hold such a record; it stays as it was.
+    await conn.query(
+      `INSERT INTO erasure_record (tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at)
+       VALUES ($1, $2, -1, 7, $3)`,
+      [tenantRef(LEAVING), NOW, new Date(NOW.getTime() + 37 * 24 * 60 * 60 * 1000)],
+    );
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await reopenTenant(db, LEAVING, NOW);
+    await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW);
+    await purgeTenant(db, LEAVING, NOW);
+
+    const records = await erasureRecords(LEAVING);
+    expect(records.map((r) => Number(r.window_days)).sort((x, y) => x - y)).toEqual([-1, 0, 30]);
+    const legacy = records.find((r) => r.window_days === -1)!;
+    expect(legacy.purged_at, 'the purge completed a request withdrawn before 0070').toBeNull();
+    expect(legacy.withdrawn_at, 'a reopen gave an earlier withdrawal a time it never had').toBeNull();
+    expect(records.filter((r) => r.purged_at !== null).map((r) => r.window_days)).toEqual([0]);
   });
 
   it('empties every table it names, for that tenant only', async () => {

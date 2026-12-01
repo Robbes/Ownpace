@@ -9,8 +9,11 @@
 owner, 2026-12-01: *"Take cross-spawn@7.1.2 inside its three-day cooldown: it fixes
 GHSA-ghv9-86vm-4v8m"*. The lockfile moves it within eslint's range (`^7.0.6`), and
 `minimumReleaseAgeExclude` names `cross-spawn@7.1.2` with those words (0146). The moderate
-GHSA-qxr8-q827-836c in `glob` 14.0.3, also dev only, is named by the gate and does not block; it
-moves with alpha.27.
+GHSA-qxr8-q827-836c in `glob` 14.0.3, also dev only, is named by the gate and does not block. It
+moved into alpha.26 after all, the same day, with the last of the outside check's pull requests
+(#2277): the override that already held `glob` now asks for 14.0.6, published on 2026-11-12, well
+past the floor, so it needs no exception, and pnpm keeps 14.0.7 (2026-11-29), still inside it, out.
+The lockfile changes `glob` alone, and the gate reads no advisory.
 
 **2026-12-01: what alpha.26 moves: pg-boss and its job schema, and two test servers.** The fold
 for `v0.2.0-alpha.26` (0146's entry of the same day) carries what `main` merged after alpha.25's

@@ -85,9 +85,10 @@ describe('usage history reaches back past what the run ledger still holds', () =
   });
 
   it('reports the money the invoice charged, never re-priced at today ‘s list', () => {
-    // The fault this avoids is the one /billing/estimate already names: a
-    // figure the customer's invoice never showed. So the totals are the
-    // invoice's own, and the breakdown is its frozen costByDriver.
+    // The fault this avoids is the one /billing/estimate named until it was
+    // retired on 2026-12-01: a figure the customer's invoice never showed.
+    // So the totals are the invoice's own, and the breakdown is its frozen
+    // costByDriver.
     const row = rowFromIssuedInvoice(issued())!;
     expect(row.cost).toEqual({
       baseFee: 1000,

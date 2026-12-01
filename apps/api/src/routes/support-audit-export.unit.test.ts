@@ -181,6 +181,20 @@ describe('GET /api/support/audit-export, for an operator', () => {
     expect(last?.next).toBe(cursor);
   });
 
+  it('hands back the cursor it read, not a line break that came with it (0006 §X, RSK-01 F21)', async () => {
+    // The cursor's reading forgives the space around it, and a line break is
+    // space. Handed back as sent, at the end of the stream, it made the header
+    // write throw: a 500 for a cursor this route had just accepted.
+    const end = (await download()).next!;
+
+    const got = await download(`?after=${encodeURIComponent(`${end}\r\n`)}`);
+
+    expect(got.status, got.text).toBe(200);
+    expect(got.lines).toEqual([]);
+    expect(got.next).toBe(end);
+    expect(got.caughtUp).toBe('true');
+  });
+
   it('records every page it serves as one read of every customer: where it started, and how many lines', async () => {
     const first = await download('?limit=2');
     await download(`?limit=2&after=${first.next!}`);

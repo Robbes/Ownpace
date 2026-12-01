@@ -15,8 +15,9 @@
  *    and splitting one nullable jsonb column into a second declaration of the
  *    same physical table would give the drift guard two rows named `tenant`
  *    with different columns — a guard that quietly checks the wrong one. The
- *    money LOGIC moved (`tenant-pricing.ts`); the column stays declared
- *    beside its table.
+ *    money LOGIC moved (`tenant-pricing.ts`, retired on 2026-12-01 with the
+ *    one route that read it, RSK-01 F12); the column stays declared beside
+ *    its table.
  *
  *  - **The DDL.** These tables are created by `0001_baseline.sql`, which every
  *    install has already applied, and `offboarding.ts` — shared, and reached
@@ -401,7 +402,12 @@ export const erasureRecord = pgTable('erasure_record', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantRef: text('tenant_ref').notNull(),
   requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+  // The window as the close promised it, also once withdrawn. -1 only on a
+  // request withdrawn before managed 0070, when a reopen overwrote it.
   windowDays: integer('window_days').notNull(),
+  // When the organisation's reopen withdrew the request; NULL while it stands
+  // (managed 0070, RSK-01 F11). The purge completes only a record that stands.
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   // Nullable on purpose: records written before 0085 T5 carry no promise about
   // backups, and inventing one for them retroactively would be writing a
   // commitment nobody gave.
@@ -429,6 +435,11 @@ export const erasureRecord = pgTable('erasure_record', {
  * NO ROW means "nothing agreed yet". As a column this needed a comment saying
  * NULL was not zero — a distinction a reader could get wrong exactly once, on
  * an invoice.
+ *
+ * Since 2026-12-01 nothing in the product reads or writes it: its one reader,
+ * `POST /api/billing/estimate` through `resolveTenantPricing`, was retired
+ * (0006 §X, RSK-01 F12; the owner's decision). The table and its rows stay as
+ * they were, and the purge still empties an erased organisation's.
  */
 export const tenantPricing = pgTable('tenant_pricing', {
   tenantId: uuid('tenant_id')

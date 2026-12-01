@@ -182,6 +182,34 @@ describe('the confirmed list screen', () => {
     },
   );
 
+  it('says in Dutch that a missing item was not found when read back, not that it is gone (0006 §X, RSK-01 F2; the owner, 2026-12-01)', async () => {
+    // `missing` is an item the ledger placed whose key the destination's
+    // listing does not hold. A file moved or renamed there lands here too, so
+    // "het is weg" said more than reading back knows. The English stays.
+    expect(STRINGS.nl['confirmed.help.missing']).toBe(
+      'Wij hebben het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel.',
+    );
+    expect(STRINGS.en['confirmed.help.missing']).toBe('We placed it and the re-read cannot find it. Keep your original.');
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      listed.mockResolvedValue({
+        'mapping-1': queue({ verified: 0, total: 1, rows: [row({ state: 'missing' })] }),
+      } as never);
+      render(
+        <LocaleProvider>
+          <MemoryRouter>
+            <Confirmed />
+          </MemoryRouter>
+        </LocaleProvider>,
+      );
+      expect(await screen.findByText(/niet gevonden/)).toBeInTheDocument();
+      // Its hover on the row and in the breakdown too, not only the legend's line.
+      expect(document.body.innerHTML).not.toMatch(/het is weg/);
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
   it('reads the list on mount but starts NO pass', async () => {
     show(queue());
     await waitFor(() => expect(listed).toHaveBeenCalledTimes(1));

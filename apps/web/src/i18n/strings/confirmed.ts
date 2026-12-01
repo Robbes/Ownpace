@@ -159,8 +159,10 @@ export const nl: Record<keyof typeof en, string> = {
   'confirmed.help.present':
     'Aangetroffen, maar er viel niets vergelijkbaars te berekenen. Geen fout.',
   'confirmed.help.yours': 'Uw eigen kopie was aangetroffen, niet door Ownpace via deze migratie geplaatst.',
+  // Not "het is weg": a file moved or renamed at the destination is missing
+  // too (0006 §X, RSK-01 F2; the owner's Dutch, 2026-12-01).
   'confirmed.help.missing':
-    'Wat wij gemigreerd hadden, is bij het teruglezen niet aangetroffen: het is weg. Bewaar uw origineel!',
+    'Wij hebben het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel.',
   'confirmed.help.neverPlaced':
     'Het is nooit gemigreerd — overgeslagen, mislukt, of bewust achtergelaten.',
   'confirmed.help.removed':

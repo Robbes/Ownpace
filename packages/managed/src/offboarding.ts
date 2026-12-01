@@ -319,6 +319,20 @@ export function tenantRef(tenantId: string): string {
   return createHash('sha256').update(tenantId).digest('hex');
 }
 
+/**
+ * An erasure record whose request stands: it was not withdrawn (0006 §X: an
+ * outside, read-only check of 2026-12-01, RSK-01 F11; managed 0070).
+ *
+ * A reopen withdraws the request and says when, in `withdrawn_at`, leaving the
+ * promised `window_days` as it was. Before 0070 a reopen overwrote the window
+ * with -1 instead and kept no time; such a record is withdrawn too, and keeps
+ * both as they were written. The one test, in both statements that ask it: the
+ * reopen marks only a record that stands, so an earlier withdrawal keeps its
+ * time, and the purge completes only a record that stands, so a request that
+ * was withdrawn and then asked again leaves one completed record, not two.
+ */
+const REQUEST_STANDS = sql`withdrawn_at IS NULL AND window_days <> -1`;
+
 export interface CloseResult {
   readonly purgeAfter: Date;
   readonly windowDays: CloseWindowDays;
@@ -444,9 +458,11 @@ export async function reopenTenant(db: PgDatabase, tenantId: string, now: Date):
   await db.execute(sql`
     UPDATE tenant SET status = 'active' WHERE id = ${tenantId}::uuid AND status = 'closed'
   `);
+  // The request is withdrawn, and when: the window it promised stays on the
+  // record, which is the promise as made (0006 §X, RSK-01 F11; managed 0070).
   await db.execute(sql`
-    UPDATE erasure_record SET window_days = -1
-     WHERE tenant_ref = ${tenantRef(tenantId)} AND purged_at IS NULL
+    UPDATE erasure_record SET withdrawn_at = ${now}
+     WHERE tenant_ref = ${tenantRef(tenantId)} AND purged_at IS NULL AND ${REQUEST_STANDS}
   `);
 }
 
@@ -593,6 +609,8 @@ export async function purgeTenant(
   const tenantRows = await db.execute(sql`DELETE FROM tenant WHERE id = ${tenantId}::uuid RETURNING id`);
   counts['tenant'] = resultRows(tenantRows).length;
 
+  // Only the request that stands: one the organisation withdrew by reopening
+  // stays as it was, uncompleted (0006 §X, RSK-01 F11; managed 0070).
   await db.execute(sql`
     UPDATE erasure_record
        SET purged_at = ${now},
@@ -600,7 +618,7 @@ export async function purgeTenant(
            invoice_numbers = ${sql.raw(pgTextArray(invoiceNumbers))},
            purged_counts = ${JSON.stringify(counts)}::jsonb,
            revocations = ${JSON.stringify(revocations)}::jsonb
-     WHERE tenant_ref = ${ref} AND purged_at IS NULL
+     WHERE tenant_ref = ${ref} AND purged_at IS NULL AND ${REQUEST_STANDS}
   `);
 
   return { tenantRef: ref, counts, retainedInvoiceIds, invoiceNumbers, revocations };

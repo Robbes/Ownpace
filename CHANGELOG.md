@@ -10,7 +10,13 @@ The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's
 version 47 to 48, so live's deploy of this release is one-way: the way back is the copy taken
 before it. The test mail server moves to Stalwart v1.2.2, and the self-hosted E2E's test Nextcloud
 publishes its port on loopback alone. Live runs neither test server. The lint tooling's cross-spawn
-moves to 7.1.2 for a critical advisory that reached the audit after the fold.
+moves to 7.1.2 for a critical advisory that reached the audit after the fold. It was parked on
+2026-12-01 for the fixes an outside, read-only check of that day called for (0006 §X), among them
+the morning discovery that asked an owner again, every day, about a shared address they had
+answered; a retry without end on `Retry-After: 0`; the JMAP mail target's choice of account; and the
+appliance's `forget-me`, which now withdraws the Google tokens it holds. The API no longer starts
+without a way to verify tokens outside development and test, `POST /api/billing/estimate` is
+retired, and managed migration 0070 comes with them: a second reason the deploy is one-way.
 
 ### Changed
 
@@ -37,6 +43,19 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   schedule's job itself, with a completed row on pg-boss's own `__pgboss__send-it` queue beside
   it, and has no send-it worker any more, so the runner stops setting `cronWorkerIntervalSeconds`,
   which 12.40.0 ignores with a deprecation warning. No job, queue or schedule of ours changes.
+
+### Removed
+
+- **`POST /api/billing/estimate` is retired** (0006 §X: an outside, read-only check of
+  2026-12-01, RSK-01 F12; the owner decided on 2026-12-01). It priced projected usage by the price
+  list ADR-0014 retired, a base fee with per-GB storage and egress and per-hour compute, at each
+  organisation's agreed rates, and the API's description said its number matched the invoice the
+  customer would get, which no invoice has done since the plans. No screen and no invoice used it.
+  The route goes, with its entry and its breakdown's schema in the API's description,
+  `resolveTenantPricing`, the cost calculator only the route called, and their tests. The
+  `tenant_pricing` table and its rows stay as they are, and the purge still empties an erased
+  organisation's. `apps/api/src/routes/billing/an-estimate-no-invoice-matched.unit.test.ts` holds
+  it.
 
 ### Fixed
 
@@ -198,6 +217,36 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   it, as yes or no; the cutover's event trail still keeps every detail.
   `packages/ledger/src/a-cutover-ledger-per-data-type.unit.test.ts` holds it.
 
+- **Reopening a closed organisation keeps the window its close promised, and the erasure that
+  follows completes one record, not two** (0006 §X: an outside, read-only check of 2026-12-01,
+  RSK-01 F11; the owner decided on 2026-12-01 that it may take a managed migration). A reopen
+  marked the withdrawn erasure request by overwriting its `window_days` with -1, and the purge
+  never read that mark: after a close, a reopen, a second close and the purge, the withdrawn
+  request was completed too, so the operator's lists of what an erasure kept named its invoices
+  twice, and their paging, which takes one record per erasure, broke. Managed migration 0070 adds
+  `erasure_record.withdrawn_at`; a reopen sets it and leaves the window as promised, and the purge
+  completes only a request that stands. A request withdrawn before 0070 keeps its -1 and gets no
+  invented time, and the purge passes it by as well. The tasks' system role may now read the two
+  columns the purge picks by. `packages/managed/src/offboarding.unit.test.ts` holds it.
+
+- **The audit export's download hands back the cursor it read, so one sent with a line break around
+  it no longer answers 500** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F21).
+  Both downloads, the appliance's `GET /audit-export` and the operator's
+  `GET /api/support/audit-export`, read a cursor without the space around it and with its id in
+  either case, and when nothing followed it they handed it back in `Ownpace-Next-After` as it was
+  sent. A line break around a cursor they had accepted made that header's write throw. They now
+  hand back the cursor as read, without the space around it and its id in lower case.
+  `packages/shared/src/a-download-that-resumes.unit.test.ts` and
+  `apps/api/src/routes/support-audit-export.unit.test.ts` hold it.
+
+- **The confirmed list's Dutch says a missing item was not found when read back, not that it is
+  gone** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F2; the owner decided on
+  2026-12-01, and approved these words). An item the ledger placed whose key the destination's
+  listing does not hold is *missing*, and a file moved or renamed at the destination is missing
+  too, so *"het is weg"* said more than reading it back knows. The Dutch help is now *"Wij hebben
+  het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel."*; the English
+  stays. `apps/web/src/pages/Confirmed.unit.test.tsx` holds it.
+
 ### Security
 
 - **A JMAP mail target writes only into the login's own account** (0006 §X: an outside, read-only
@@ -235,6 +284,13 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   once the tree moves past it. The lockfile changes this one package, through eslint's own range
   (`^7.0.6`).
 
+- **The test tooling's glob moves to 14.0.6, from 14.0.3** (GHSA-qxr8-q827-836c, CVE-2026-137196,
+  moderate: an ignore pattern was brace-expanded without the limit a pattern gets, so a crafted one
+  could spend seconds of CPU). Every path to it is the integration tests' testcontainers, so it runs
+  in development and CI only. 14.0.6 was published on 2026-11-12, past pnpm's three-day cooldown, so
+  it needs no exception: the override that already held `glob` asks for it, and the lockfile changes
+  that one package. `pnpm audit` reads no advisory.
+
 - **On the appliance, `forget-me` withdraws the Google refresh tokens the appliance holds, and says
   NOT DONE when anything could not be withdrawn** (0006 §X: an outside, read-only check of
   2026-12-01, RSK-01 F1). The appliance keeps its credentials in its environment, never in its
@@ -250,6 +306,17 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   page says how to run it with the appliance's environment, and no longer says that `down -v`
   removes `.env` or that anything calls Dropbox. `apps/selfhost/src/forget-me.unit.test.ts` holds
   it.
+
+- **The API reads a token unverified only under `NODE_ENV` `development` or `test`, and does not
+  start without a verifier under any other** (0006 §X: an outside, read-only check of 2026-12-01,
+  RSK-01 AUTH). With neither `JWT_ISSUER` nor `JWT_SECRET` set, the API decodes a token and checks
+  no signature. That was refused only where `NODE_ENV` was exactly `production`, so `Production`,
+  `prod` or no `NODE_ENV` at all accepted a token anybody could write. Now `development` and
+  `test`, exactly, are the only values that read a token that way; under any other, unset
+  included, every token is refused with a 500 whose sentence names `JWT_ISSUER`, `JWT_SECRET` and
+  `NODE_ENV`, and the API stops at start-up with the same sentence. Live and the test stack are
+  not affected: `managed.yml` requires `JWT_SECRET` and sets `JWT_ISSUER`.
+  `apps/api/src/middleware/auth-verify.unit.test.ts` holds it.
 
 ## [0.2.0-alpha.25] - 2026-11-30
 

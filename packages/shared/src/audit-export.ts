@@ -275,9 +275,14 @@ export function auditCursorAfter(event: Pick<AuditExportEvent, 'at' | 'id'>): st
   return `${nanosSinceEpoch(event.at)}-${event.id}`;
 }
 
+/** A cursor's text as it is read: without the space around it, its id in lower case. */
+function cursorTextOf(text: string): string {
+  return text.trim().toLowerCase();
+}
+
 /** A cursor as a log store sends it back, or undefined when it is not one. */
 export function parseAuditCursor(text: string): AuditExportCursor | undefined {
-  const match = CURSOR.exec(text.trim().toLowerCase());
+  const match = CURSOR.exec(cursorTextOf(text));
   if (!match) return undefined;
   // To the microsecond, which is what the row holds: a nanosecond below it
   // cannot name a different row. Twenty digits reach the year 5138, well
@@ -300,7 +305,10 @@ export const AUDIT_EXPORT_PAGE_MAX = 10_000;
 export type AuditExportQuery =
   | {
       readonly after?: AuditExportCursor;
-      /** The cursor as it was sent, handed back as-is when nothing follows it. */
+      /**
+       * The cursor as it was read: without the space around it, and its id in
+       * lower case. Handed back when nothing follows it.
+       */
       readonly afterText?: string;
       readonly limit: number;
     }
@@ -311,15 +319,21 @@ export function parseAuditExportQuery(asked: {
   readonly after?: string | null;
   readonly limit?: string | null;
 }): AuditExportQuery {
-  const afterText = asked.after ?? undefined;
-  const after = afterText ? parseAuditCursor(afterText) : undefined;
-  if (afterText && !after) {
+  const sent = asked.after ?? undefined;
+  const after = sent ? parseAuditCursor(sent) : undefined;
+  if (sent && !after) {
     return {
       field: 'after',
       message:
         "A cursor is a line's Timestamp and its ownpace.audit.id, joined by a hyphen, as Ownpace-Next-After gives it.",
     };
   }
+  // The text `parseAuditCursor` read, never the text around it: both editions
+  // hand it back in `Ownpace-Next-After` when nothing follows it, and a line
+  // break that reading forgave is one a header may not carry, so it made the
+  // write throw (0006 §X: an outside, read-only check of 2026-12-01, RSK-01
+  // F21). What the cursor's pattern admits is digits, hex and hyphens alone.
+  const afterText = after && sent ? cursorTextOf(sent) : undefined;
   const limitText = asked.limit ?? null;
   const limit = limitText === null ? AUDIT_EXPORT_PAGE : Number(limitText);
   if (!Number.isInteger(limit) || limit < 1 || limit > AUDIT_EXPORT_PAGE_MAX) {

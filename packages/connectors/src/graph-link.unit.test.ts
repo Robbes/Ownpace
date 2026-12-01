@@ -314,7 +314,11 @@ describe('every listing that follows a link Graph handed back', () => {
     const { outcome, asked } = await c.run();
 
     if (!c.resumes) expect(asked.length, 'the listing never started').toBeGreaterThan(0);
-    expect(asked.filter((url) => url.startsWith(OTHER))).toEqual([]);
+    // Every request stayed on the connection's own origin, compared as an
+    // origin and not as a prefix of the address: stricter than "none went to
+    // OTHER", since it also refuses any third origin.
+    const own = new URL(BASE).origin;
+    expect(asked.filter((url) => new URL(url).origin !== own)).toEqual([]);
     expect(outcome).toContain(OTHER);
   });
 });

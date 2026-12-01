@@ -268,31 +268,6 @@ describe('Billing Route Isolation', () => {
     });
   });
 
-  describe('POST /api/billing/estimate', () => {
-    it('should calculate cost estimate without DB access', async () => {
-      const response = await request
-        .post('/api/billing/estimate')
-        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`)
-        .send({
-          storageUsedGB: 100,
-          egressGB: 50,
-          computeHours: 20,
-        });
-
-      expect(response.status).toBe(200);
-      expect(response.body.estimate).toBeGreaterThan(0);
-      expect(response.body.breakdown).toBeDefined();
-    });
-
-    it('should require authentication', async () => {
-      const response = await request
-        .post('/api/billing/estimate')
-        .send({ storageUsedGB: 10 });
-
-      expect(response.status).toBe(401);
-    });
-  });
-
   describe('GET /api/billing/invoices', () => {
     it('should return empty invoices for tenant with no invoices', async () => {
       const response = await request
@@ -462,13 +437,6 @@ describe('Billing Route Isolation', () => {
             .set('Authorization', `Bearer ${lesserToken}`);
           expect(response.status, path).toBe(403);
         }
-        // The estimate calculator writes nothing, but it prices financial
-        // data -- same fence.
-        const estimate = await request
-          .post('/api/billing/estimate')
-          .set('Authorization', `Bearer ${lesserToken}`)
-          .send({ storageUsedGB: 1 });
-        expect(estimate.status).toBe(403);
       }
 
       // An admin still reads everything the guard fences.
