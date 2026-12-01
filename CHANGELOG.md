@@ -45,6 +45,18 @@ publishes its port on loopback alone. Live runs neither test server.
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
 
+- **An event, card or file deleted on a target with weak ETags is not written there again when
+  its source changes** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F19; workplans
+  0149 and 0168). Both editions. A weak ETag cannot go as `If-Match`, so a CalDAV, CardDAV or
+  WebDAV rewrite of such a copy reads it first and compares (0149 D4). A read that found nothing,
+  or that failed, counted as "no version to compare", and the write, sent with no precondition,
+  made the copy the person had deleted again, where a strong version reports it gone from the
+  target (0168). Now 404 or 410 reports it gone and writes nothing; any other answer that is not
+  2xx fails the item, and its retry asks again; and a copy still ours is written with
+  `If-Match: *`, so one deleted after the read is refused and reported gone too. An edit after the
+  read is still overwritten, as D4 accepted. It reaches only a target whose ETags are weak.
+  `packages/engines/src/target-edit-protection.unit.test.ts` holds it.
+
 ## [0.2.0-alpha.25] - 2026-11-30
 
 Four plans, Free, Small, Medium and Large, where there were five: Extra large goes, past Large the
