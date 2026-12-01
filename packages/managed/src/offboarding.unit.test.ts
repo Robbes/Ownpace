@@ -31,6 +31,7 @@ import {
   RETAINED_TABLES,
   CLOSE_WINDOWS_DAYS,
   isCloseWindow,
+  OrganisationClosedAlready,
 } from './offboarding.ts';
 import { statementsInTurn, type LedgerDriver, type StatementsInTurn } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
@@ -350,47 +351,53 @@ describe('closing a tenant', () => {
 
   // 0006 §X, RSK-01 F11's first edge left open (alpha.27). Closing an
   // organisation that is closed already, `operator.sh close` with another
-  // window or the owner's close sent again, wrote a second record beside the
+  // window or the owner's close sent again, wrote a second request beside the
   // first: two requests stood for one erasure, and the purge completed both.
-  it('a second close moves the one request that stands: the new window and dates, and the time it was first asked for', async () => {
+  // Its window stands until a reopen undoes it, as the support page's Close
+  // has always answered; a reopen withdraws the request, and a close after it
+  // asks again.
+  it('a second close of a closed organisation is refused, and its one request, closure and dates stay as they were', async () => {
     const later = new Date(NOW.getTime() + 60 * 60 * 1000);
-    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW, 7);
-    const moved = await closeTenant(db, LEAVING, 7, 'operator-subject', later, 14);
+    const first = await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW, 7);
+    const closure = `SELECT closed_at, purge_after, closed_by FROM tenant_closure WHERE tenant_id = $1`;
+    const before = (await conn.query(closure, [LEAVING])).rows;
+
+    await expect(closeTenant(db, LEAVING, 7, 'operator-subject', later, 14)).rejects.toBeInstanceOf(
+      OrganisationClosedAlready,
+    );
+    await expect(closeTenant(db, LEAVING, 0, 'operator-subject', later)).rejects.toThrow(
+      /closed already: its window stands until a reopen undoes it/,
+    );
 
     const records = await erasureRecords(LEAVING);
     expect(records, 'a second close wrote a second request').toHaveLength(1);
-    const record = records[0]!;
-    expect(record.window_days).toBe(7);
-    expect(record.backup_retention_days).toBe(14);
-    expect(new Date(String(record.backups_expire_at)).getTime()).toBe(moved.backupsExpireAt.getTime());
-    expect(new Date(String(record.requested_at)).getTime(), 'the time the erasure was first asked for').toBe(
-      NOW.getTime(),
-    );
-    // The close that made the promise follows from the record: its dates less
-    // the window and the retention, both kept on it.
-    const days = (Number(record.window_days) + Number(record.backup_retention_days)) * 24 * 60 * 60 * 1000;
-    expect(new Date(String(record.backups_expire_at)).getTime() - days).toBe(later.getTime());
-    expect(record.withdrawn_at, 'a moved promise read as a withdrawal').toBeNull();
-    expect(record.purged_at).toBeNull();
+    expect(records[0]!.window_days).toBe(30);
+    expect(records[0]!.backup_retention_days).toBe(7);
+    expect(new Date(String(records[0]!.requested_at)).getTime()).toBe(NOW.getTime());
+    expect(new Date(String(records[0]!.backups_expire_at)).getTime()).toBe(first.backupsExpireAt.getTime());
+    expect(records[0]!.withdrawn_at).toBeNull();
+    expect((await conn.query(closure, [LEAVING])).rows, 'the refused close moved the closure').toEqual(before);
   });
 
-  it('a close after a reopen asks again, and a second close moves that request, never the withdrawn one', async () => {
+  it('a close after a reopen asks again: the withdrawn request stays as it was, and one stands', async () => {
     const reopenedAt = new Date(NOW.getTime() + 60 * 60 * 1000);
     const askedAgain = new Date(NOW.getTime() + 2 * 60 * 60 * 1000);
-    const moved = new Date(NOW.getTime() + 3 * 60 * 60 * 1000);
     await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
     await reopenTenant(db, LEAVING, reopenedAt);
     await closeTenant(db, LEAVING, 7, 'owner@acme.example', askedAgain);
-    await closeTenant(db, LEAVING, 0, 'operator-subject', moved);
+    await expect(closeTenant(db, LEAVING, 0, 'operator-subject', askedAgain)).rejects.toBeInstanceOf(
+      OrganisationClosedAlready,
+    );
 
     const records = await erasureRecords(LEAVING);
     expect(records).toHaveLength(2);
     const withdrawn = records.find((r) => r.withdrawn_at !== null)!;
-    expect(withdrawn.window_days, 'the withdrawn request took the later promise').toBe(30);
+    expect(withdrawn.window_days).toBe(30);
     expect(new Date(String(withdrawn.withdrawn_at)).getTime()).toBe(reopenedAt.getTime());
-    const standing = records.find((r) => r.withdrawn_at === null)!;
-    expect(standing.window_days).toBe(0);
-    expect(new Date(String(standing.requested_at)).getTime()).toBe(askedAgain.getTime());
+    const standing = records.filter((r) => r.withdrawn_at === null);
+    expect(standing, 'more than one request stands for one erasure').toHaveLength(1);
+    expect(standing[0]!.window_days).toBe(7);
+    expect(new Date(String(standing[0]!.requested_at)).getTime()).toBe(askedAgain.getTime());
   });
 
   it('records the backup promise, both the number and the date it produced', async () => {
@@ -499,15 +506,17 @@ describe('purging a tenant', () => {
     expect(withdrawn.purged_counts).toEqual({});
   });
 
-  it('close, close again and purge completes exactly one record: the request as the second close moved it', async () => {
+  it('close, a second close refused, and purge completes exactly one record', async () => {
     await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
-    await closeTenant(db, LEAVING, 0, 'operator-subject', NOW);
+    await expect(closeTenant(db, LEAVING, 0, 'operator-subject', NOW)).rejects.toBeInstanceOf(
+      OrganisationClosedAlready,
+    );
     await purgeTenant(db, LEAVING, NOW);
 
     const records = await erasureRecords(LEAVING);
     expect(records, 'the operator\'s lists would name this erasure\'s invoices twice').toHaveLength(1);
     expect(records[0]!.purged_at).not.toBeNull();
-    expect(records[0]!.window_days).toBe(0);
+    expect(records[0]!.window_days).toBe(30);
   });
 
   it('passes by a request withdrawn before managed 0070, which a reopen marked with a window of -1', async () => {

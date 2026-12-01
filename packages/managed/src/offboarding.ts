@@ -329,8 +329,7 @@ export function tenantRef(tenantId: string): string {
  * both as they were written. The one test, in both statements that ask it: the
  * reopen marks only a record that stands, so an earlier withdrawal keeps its
  * time, and the purge completes only a record that stands, so a request that
- * was withdrawn and then asked again leaves one completed record, not two. A
- * close asks it too: a request that stands is moved, never written twice.
+ * was withdrawn and then asked again leaves one completed record, not two.
  */
 const REQUEST_STANDS = sql`withdrawn_at IS NULL AND window_days <> -1`;
 
@@ -346,6 +345,27 @@ export interface CloseResult {
   readonly backupsExpireAt: Date;
   /** This deployment's backup retention window, as it stood at close time. */
   readonly backupRetentionDays: number;
+}
+
+/**
+ * A close of an organisation that is closed already (0006 §X, RSK-01 F11's
+ * first edge, alpha.27). Its window stands until a reopen undoes it, as the
+ * support page has said since it could close one: the reopen withdraws the
+ * request that stood, and the close after it asks again, each on the record
+ * with its own time. A second close in place of the two wrote a second request
+ * beside the first, and the purge completed both; moving the first would have
+ * changed a promise the customer was given, and calling it withdrawn would say
+ * the organisation reopened when it did not. Each door answers it in its own
+ * words: 409 at both routes, this sentence at `operator.sh close`.
+ */
+export class OrganisationClosedAlready extends Error {
+  constructor(readonly tenantId: string) {
+    super(
+      `${tenantId} is closed already: its window stands until a reopen undoes it. ` +
+        'For another window, reopen it while its window is open, then close it again. Nothing was changed.',
+    );
+    this.name = 'OrganisationClosedAlready';
+  }
 }
 
 /**
@@ -379,24 +399,29 @@ export async function closeTenant(
   // to a customer, and an appliance has no customers to promise anything to.
   //
   // The status update goes FIRST and is the one that decides whether this
-  // close is allowed to happen: it carries the `status <> 'deleting'` guard, so
-  // a close racing a purge that has already begun fails here, before any date
-  // is written.
+  // close is allowed to happen: it passes by a tenant whose purge has already
+  // begun, so a close racing that purge fails here, before any date is written,
+  // and one that is closed already, whose window stands until a reopen
+  // (`OrganisationClosedAlready`). Two closes at the same moment: the second
+  // waits on the first's row, then finds it closed.
   const rows = await db.execute(sql`
     UPDATE tenant
        SET status = 'closed'
-     WHERE id = ${tenantId}::uuid AND status <> 'deleting'
+     WHERE id = ${tenantId}::uuid AND status NOT IN ('closed', 'deleting')
     RETURNING id
   `);
   if (resultRows(rows).length === 0) {
+    const found = resultRows<{ status: string }>(
+      await db.execute(sql`SELECT status FROM tenant WHERE id = ${tenantId}::uuid`),
+    );
+    if (found[0]?.status === 'closed') throw new OrganisationClosedAlready(tenantId);
     throw new Error(
       `Cannot close tenant ${tenantId}: it does not exist, or its purge has already started.`,
     );
   }
 
-  // Upsert, not insert: closing an already-closed tenant with a different
-  // window is a real thing to do, and it must move the date rather than fail on
-  // a primary key.
+  // Upsert, not insert: a closure row left beside an open tenant, which a
+  // reopen deletes, is replaced rather than failing on a primary key.
   await db.execute(sql`
     INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
     VALUES (${tenantId}::uuid, ${now}, ${purgeAfter}, ${closedBy})
@@ -416,39 +441,18 @@ export async function closeTenant(
   // was arrived at, and storing only the number would leave the date to be
   // recomputed under whatever retention happens to be current.
   //
-  // One request per erasure (0006 §X, RSK-01 F11's first edge, alpha.27). A
-  // close of an organisation that is closed already, `operator.sh close` with
-  // another window or the owner's close sent again, moves the promise of the
-  // request that stands: its window, retention and backup date become this
-  // close's, which the closure above holds and the purge keeps. It keeps
-  // `requested_at`, when the erasure was first asked for, and the close that
-  // made the promise still follows from the record: its backup date less its
-  // window and retention. Not a second record, which stood beside the first
-  // until the purge completed both, so that the operator's lists named the
-  // erasure's invoices twice; and not a withdrawal of the first, which
-  // `withdrawn_at` keeps for a reopen alone. Only a close that finds no
-  // request standing writes one: the first, and the first after a reopen.
-  // A second close in the same moment waits on the `tenant` row's update
-  // above, so it finds the first's record and moves it.
-  const moved = await db.execute(sql`
-    UPDATE erasure_record
-       SET window_days = ${windowDays},
-           backup_retention_days = ${timeline.backupRetentionDays},
-           backups_expire_at = ${timeline.backupsExpireAt}
-     WHERE tenant_ref = ${tenantRef(tenantId)} AND purged_at IS NULL AND ${REQUEST_STANDS}
-    RETURNING id
+  // One record per close, and so one request standing per erasure: a close
+  // reaches here only for a tenant that was not closed, whose request a reopen
+  // withdrew if it ever had one (0006 §X, RSK-01 F11).
+  await db.execute(sql`
+    INSERT INTO erasure_record (
+      tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at
+    )
+    VALUES (
+      ${tenantRef(tenantId)}, ${now}, ${windowDays},
+      ${timeline.backupRetentionDays}, ${timeline.backupsExpireAt}
+    )
   `);
-  if (resultRows(moved).length === 0) {
-    await db.execute(sql`
-      INSERT INTO erasure_record (
-        tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at
-      )
-      VALUES (
-        ${tenantRef(tenantId)}, ${now}, ${windowDays},
-        ${timeline.backupRetentionDays}, ${timeline.backupsExpireAt}
-      )
-    `);
-  }
 
   return {
     purgeAfter,

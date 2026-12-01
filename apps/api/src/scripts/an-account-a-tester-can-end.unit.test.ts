@@ -299,6 +299,22 @@ describe('the passes in flight', () => {
     expect(stopped.sort()).toEqual(inFlight(BY_OPERATOR));
   });
 
+  // 0006 §X, RSK-01 F11: a second close wrote a second erasure request beside
+  // the first. The support page's Close refuses it; the command now does too.
+  it('a second close of the same organisation is refused in its own sentence, and nothing changes', async () => {
+    await runCloseCommand(asOwner, command(), { cancelRun: async () => {} }, NOW);
+    const closure = 'SELECT closed_at, purge_after, closed_by FROM tenant_closure WHERE tenant_id = $1';
+    const before = await sql(closure, [BY_OPERATOR]);
+
+    await expect(
+      runCloseCommand(asOwner, command({ windowDays: 0 }), { cancelRun: async () => {} }, NOW),
+    ).rejects.toThrow(/is closed already: its window stands until a reopen undoes it\. For another window, reopen it/);
+
+    expect(await sql(closure, [BY_OPERATOR])).toEqual(before);
+    expect(await sql('SELECT window_days FROM erasure_record')).toEqual([{ window_days: 30 }]);
+    expect(await auditOf(BY_OPERATOR), 'the refused close was recorded as a close').toHaveLength(1);
+  });
+
   it('an orchestrator that does not answer never fails the close', async () => {
     const closed = await runCloseCommand(
       asOwner,

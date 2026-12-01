@@ -3855,6 +3855,20 @@ echo "closure rows: ${closed:-0}   purge_after is after closed_at: ${due:-<none>
 # way this path can quietly become destructive.
 [ "${due:-f}" = "t" ] || { echo "purge_after is not after closed_at — that window is not a window"; fail_at; }
 
+# A SECOND CLOSE IS REFUSED (0006 §X, RSK-01 F11). Its window stands until a
+# reopen undoes it; before alpha.27 a second close wrote a second erasure
+# request beside the first, and the purge completed both. Counted before and
+# after, so a request an earlier run left standing is not blamed on this one.
+standing_sql="SELECT count(*) FROM erasure_record WHERE tenant_ref = encode(sha256(convert_to('${T1}', 'UTF8')), 'hex') AND purged_at IS NULL AND withdrawn_at IS NULL AND window_days <> -1"
+standing_before="$(q "$standing_sql")"
+again="$(http POST "$API/api/tenants/${T1}/close" "$INV_TOKEN" '{"windowDays":30}')"
+echo "close again: $again"
+[ "${again%% *}" = "409" ] || { echo "a second close of a closed tenant was not refused"; fail_at; }
+standing_after="$(q "$standing_sql")"
+echo "erasure requests standing before and after it: ${standing_before:-?} ${standing_after:-?}"
+[ -n "$standing_before" ] && [ "$standing_before" = "$standing_after" ] ||
+  { echo "the refused close wrote an erasure request"; fail_at; }
+
 reo="$(http POST "$API/api/tenants/${T1}/reopen" "$INV_TOKEN")"
 echo "reopen: $reo"
 [ "${reo%% *}" = "200" ] || { echo "reopening a closed tenant failed"; fail_at; }

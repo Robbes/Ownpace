@@ -1679,7 +1679,9 @@ Both are the same close as the owner's route above (`closeAccount` in
 below: both dates, the sentence in English and in Dutch, and what outlives the
 erasure. The page shows it and the command prints it; that is what you send
 them. Both refuse a window outside the list, and a subject that is not an
-appointed operator's (`operator.sh list`). The audit log records the close as
+appointed operator's (`operator.sh list`). All three refuse an organisation that
+is closed already: its window stands until a reopen undoes it. For another
+window, reopen it while its window is open (below), then close it again. The audit log records the close as
 `tenant.closed`, with you as the actor and the reference beside `via: operator`;
 a close through the owner's route names its owner and `via: screen`.
 

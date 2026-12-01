@@ -1590,7 +1590,7 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
   const BOX = { kept: ID(21), erased: ID(22) };
   const M = { gone: ID(31), withdrawn: ID(32), kept: ID(33), erased: ID(34) };
   const P = { gone: ID(41), kept: ID(42) };
-  const E = { reopened: ID(51), closed: ID(52), erased: ID(53) };
+  const E = { reopened: ID(51), closed: ID(52), erased: ID(53), erasedEarlier: ID(54) };
   const ref = (tenant: string) => `encode(sha256(convert_to('${tenant}', 'UTF8')), 'hex')`;
   let copyDb = '';
   let afterDb = '';
@@ -1652,6 +1652,10 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
     UPDATE tenant SET status = 'active' WHERE id = '${T.reopened}';
     -- The reopen withdraws the request and says when, its window kept (managed 0070).
     UPDATE erasure_record SET withdrawn_at = now() - interval '1 hour' WHERE id = '${E.reopened}';
+    -- An earlier request of the organisation erased since, which a reopen withdrew.
+    INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at, withdrawn_at)
+      VALUES ('${E.erasedEarlier}', ${ref(T.erased)}, now() - interval '3 hours', 30, 7, now() + interval '37 days',
+              now() - interval '150 minutes');
     INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
                                 purged_at, purged_counts, revocations, invoice_numbers)
       VALUES ('${E.erased}', ${ref(T.erased)}, now() - interval '90 minutes', 0, 7, now() + interval '7 days',
@@ -1747,6 +1751,12 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
         await now(`SELECT t.id FROM tenant t JOIN tenant_closure c ON c.tenant_id = t.id
                     WHERE t.status = 'closed' AND c.purge_after <= now() ORDER BY t.id`),
       ).toEqual([{ id: T.erased }]);
+      // Its closure keeps the time of the request that stood, not of the one a
+      // reopen withdrew before it.
+      expect(
+        (await now(`SELECT closed_at FROM tenant_closure WHERE tenant_id = '${T.erased}'`))[0]?.closed_at,
+        'the closure took the time of a withdrawn request',
+      ).toEqual((await after(`SELECT requested_at FROM erasure_record WHERE id = '${E.erased}'`))[0]?.requested_at);
       // The erasure records exactly as they are now: nothing deletes one. The
       // request withdrawn after the copy is withdrawn again, at its time.
       const records = 'SELECT * FROM erasure_record ORDER BY id';
@@ -1819,13 +1829,15 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       await withDbAt(dir, (db) => db.exec(sql));
       const now = async (q: string) => rows(dir, q);
 
-      expect(await now(`SELECT window_days FROM erasure_record WHERE id = '${E.reopened}'`), 'the withdrawn request came back standing').toEqual([
-        { window_days: -1 },
+      const withdrawn = `SELECT id, window_days FROM erasure_record WHERE id IN ('${E.reopened}', '${E.erasedEarlier}') ORDER BY id`;
+      expect(await now(withdrawn), 'a withdrawn request came back standing').toEqual([
+        { id: E.reopened, window_days: -1 },
+        { id: E.erasedEarlier, window_days: -1 },
       ]);
       // The others as they are now, but for the column this database lacks.
       const others = `SELECT id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at, purged_at,
                              retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at
-                        FROM erasure_record WHERE id <> '${E.reopened}' ORDER BY id`;
+                        FROM erasure_record WHERE id NOT IN ('${E.reopened}', '${E.erasedEarlier}') ORDER BY id`;
       expect(await now(others)).toEqual(await rows(afterDb, others));
     },
     PGLITE_CASE_MS,
@@ -1851,6 +1863,21 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       expect(await rows(dir, `SELECT window_days FROM erasure_record WHERE id = '${E.reopened}'`)).toEqual([
         { window_days: -1 },
       ]);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'applied to a database older than managed 0054, it says so, and changes nothing',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const dir = restored();
+      await withDbAt(dir, (db) => db.exec('ALTER TABLE erasure_record DROP COLUMN invoice_numbers CASCADE;'));
+      const before = await rows(dir, 'SELECT * FROM erasure_record ORDER BY id');
+      await expect(withDbAt(dir, (db) => db.exec(sql))).rejects.toThrow(/older than managed migration 0054/);
+      expect(await rows(dir, 'SELECT * FROM erasure_record ORDER BY id')).toEqual(before);
+      expect(await rows(dir, `SELECT status FROM tenant WHERE id = '${T.closed}'`)).toEqual([{ status: 'active' }]);
     },
     PGLITE_CASE_MS,
   );

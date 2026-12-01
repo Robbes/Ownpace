@@ -1044,7 +1044,8 @@ $check$;
 
 -- 1. Organisations erased since the copy, back with the restore: closed, and
 --    due at once, so that the hourly purge erases them again. The closure
---    keeps the time the erasure was asked for, where its record says it.
+--    keeps the time the erasure was asked for, where its record says it: the
+--    request that stood, never one a reopen withdrew before it.
 CREATE TEMP TABLE since_erased ON COMMIT DROP AS
   SELECT t.id FROM tenant t WHERE NOT EXISTS (SELECT 1 FROM since_tenant s WHERE s.id = t.id);
 -- The sign-in accounts to remove again, read before the memberships go.
@@ -1058,7 +1059,8 @@ UPDATE tenant SET status = 'closed' WHERE id IN (SELECT id FROM since_erased);
 INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
   SELECT e.id,
          coalesce((SELECT min(r.requested_at) FROM since_erasure r
-                    WHERE r.tenant_ref = encode(sha256(convert_to(e.id::text, 'UTF8')), 'hex')), now()),
+                    WHERE r.tenant_ref = encode(sha256(convert_to(e.id::text, 'UTF8')), 'hex')
+                      AND r.withdrawn_at IS NULL AND r.window_days <> -1), now()),
          now(), 'the rollback from the copy before an update'
     FROM since_erased e
   ON CONFLICT (tenant_id) DO UPDATE SET purge_after = least(tenant_closure.purge_after, EXCLUDED.purge_after);
@@ -1084,6 +1086,12 @@ INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
 --    (0006 §X, RSK-01 F11).
 DO $erasure$
 BEGIN
+  -- Every copy kept on live is from after managed 0054: say so, rather than
+  -- stop at a column the INSERT below names.
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'erasure_record' AND column_name = 'invoice_numbers') THEN
+    RAISE EXCEPTION 'the restored database is older than managed migration 0054, and no copy this script keeps is that old: it is not the copy. Nothing was changed.';
+  END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns
               WHERE table_schema = 'public' AND table_name = 'erasure_record' AND column_name = 'withdrawn_at') THEN
     INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, withdrawn_at, backup_retention_days,
