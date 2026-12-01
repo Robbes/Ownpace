@@ -149,6 +149,15 @@ export interface TenantQuery {
  * sorted order keeps that row and the others start their own, which is the
  * only attribution the old data allows — said in the log rather than guessed
  * silently.
+ *
+ * Every statement names the mapping's tenant (an outside, read-only check of
+ * 2026-12-01, RSK-01 F22). A legacy id is the tenant id's first sixteen
+ * characters, so two tenants whose ids share them share every legacy id.
+ * `inTenant` is row-secured on the appliance, which already hides the other
+ * tenant's row; saying the tenant in the SQL keeps the claim to the
+ * mapping's own tenant on any connection, the read that decides it included:
+ * a scoped UPDATE after an unscoped read would key a mapping to a row it never
+ * claimed.
  */
 export async function claimLegacyMappingRows(
   mappings: ReadonlyArray<LoadedMapping>,
@@ -160,18 +169,29 @@ export async function claimLegacyMappingRows(
   for (const m of mappings) {
     const seed = mappingSeed(m.config.tenantId, m.config.mappingId);
     const legacyId = legacyUuidFromString(seed);
-    const owned = await inTenant(m.config.tenantId, async (client) => {
-      const fresh = await client.query(`SELECT 1 FROM mailbox_mapping WHERE id = $1`, [m.mailboxMappingId]);
+    const tenantId = m.config.tenantId;
+    const owned = await inTenant(tenantId, async (client) => {
+      const fresh = await client.query(`SELECT 1 FROM mailbox_mapping WHERE id = $1 AND tenant_id = $2`, [
+        m.mailboxMappingId,
+        tenantId,
+      ]);
       if (fresh.rows.length > 0) return 'fresh' as const;
       if (claimedThisBoot.has(legacyId)) return 'none' as const;
-      const legacy = await client.query(`SELECT name FROM mailbox_mapping WHERE id = $1`, [legacyId]);
+      const legacy = await client.query(`SELECT name FROM mailbox_mapping WHERE id = $1 AND tenant_id = $2`, [
+        legacyId,
+        tenantId,
+      ]);
       const row = legacy.rows[0] as { name: string | null } | undefined;
       if (!row) return 'none' as const;
       if (row.name === m.config.mappingId) return 'legacy' as const;
       if (row.name !== null) return 'none' as const;
       // The claim itself — once, on the boot that upgrades. Read back as its
       // name from then on, so a routine boot writes nothing to the row.
-      await client.query(`UPDATE mailbox_mapping SET name = $2 WHERE id = $1`, [legacyId, m.config.mappingId]);
+      await client.query(`UPDATE mailbox_mapping SET name = $2 WHERE id = $1 AND tenant_id = $3`, [
+        legacyId,
+        m.config.mappingId,
+        tenantId,
+      ]);
       return 'legacy' as const;
     });
     if (owned === 'legacy') {
