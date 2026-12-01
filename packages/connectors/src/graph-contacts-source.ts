@@ -26,6 +26,7 @@ import type { TokenProvider } from '@openmig/shared';
 import type { GraphContactsSourceConfig, GraphContactFolder, GraphContact, GraphContactsDeltaCursor, VCardFieldMapping } from './graph-contacts-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 import { graphItemVersion } from './graph-item-version.ts';
 import { rateLimitWaitMs } from './rate-limit-once.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
@@ -98,7 +99,8 @@ export class GraphContactsSource implements ContactSource {
 
     // Paginate through all contact folders
     do {
-      const url = nextLink ?? `${this.scope}/contactFolders`;
+      // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+      const url = linkOnOrigin(nextLink ?? `${this.scope}/contactFolders`, this.baseUrl, 'Listing contact folders');
       const response = await this.makeRequest({
         url,
         method: 'GET',
@@ -209,7 +211,9 @@ export class GraphContactsSource implements ContactSource {
         );
       }
       const response = await this.makeRequest({
-        url: nextLink ?? firstUrl,
+        // Only on this connection's origin, the stored cursor's link included
+        // (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(nextLink ?? firstUrl, this.baseUrl, `Listing contacts in "${folder.path}"`),
         method: 'GET',
         headers: {
           'Accept': 'application/json',

@@ -1683,13 +1683,13 @@ describe('a listing under a window (workplan 0170)', () => {
     const fetchMock = vi.fn(async (url: string) => {
       urls.push(String(url));
       const body = String(url).includes('deltatoken=after-first')
-        ? { value: [], '@odata.deltaLink': 'https://graph.test/delta?deltatoken=after-second' }
+        ? { value: [], '@odata.deltaLink': 'https://graph.microsoft.com/v1.0/me/drive/root/delta?deltatoken=after-second' }
         : {
             value: [
               file('old', 'old.txt', '2025-01-01T10:00:00Z'),
               file('new', 'new.txt', '2026-11-01T10:00:00Z'),
             ],
-            '@odata.deltaLink': 'https://graph.test/delta?deltatoken=after-first',
+            '@odata.deltaLink': 'https://graph.microsoft.com/v1.0/me/drive/root/delta?deltatoken=after-first',
           };
       return { status: 200, text: async () => JSON.stringify(body), headers: new Map() };
     });

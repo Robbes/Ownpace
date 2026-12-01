@@ -21,6 +21,7 @@ import { graphFailure } from './graph-refusal.ts';
 import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, ThrottleLimiter, FileItem } from '@openmig/shared';
 import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
@@ -179,7 +180,8 @@ export class GraphDriveSource implements FileSource {
       let nextLink: string | undefined;
       do {
         const response = await this.makeRequest({
-          url: nextLink ?? url,
+          // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+          url: linkOnOrigin(nextLink ?? url, this.baseUrl, 'Listing drive folders'),
           method: 'GET',
           headers: {
             'Accept': 'application/json',
@@ -311,7 +313,9 @@ export class GraphDriveSource implements FileSource {
     let next: string | undefined = url;
     while (next !== undefined) {
       const response = await this.makeRequest({
-        url: next,
+        // Only on this connection's origin, a stored cursor's link included
+        // (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(next, this.baseUrl, failure),
         method: 'GET',
         headers: { Accept: 'application/json' },
       });

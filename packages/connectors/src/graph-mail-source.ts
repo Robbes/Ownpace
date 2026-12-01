@@ -45,6 +45,7 @@ import { specialUseFromName, log } from '@openmig/shared';
 import type { GraphMailFolder, GraphMessage, GraphPage } from './graph-mail-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
 const MAIL_FACE = { face: 'Mail', scope: 'Mail.Read' } as const;
@@ -143,7 +144,8 @@ export class GraphMailSource implements SourceConnector {
       let next: string | undefined = url;
       while (next) {
         const res = await this.request({
-          url: next,
+          // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+          url: linkOnOrigin(next, this.baseUrl, 'Graph mail: listing folders'),
           method: 'GET',
           headers: { Accept: 'application/json' },
         });
@@ -186,7 +188,12 @@ export class GraphMailSource implements SourceConnector {
     while (queue.length > 0) {
       let next: string | undefined = queue.shift();
       while (next) {
-        const res = await this.request({ url: next, method: 'GET', headers: { Accept: 'application/json' } });
+        const res = await this.request({
+          // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+          url: linkOnOrigin(next, this.baseUrl, 'Graph mail: counting messages'),
+          method: 'GET',
+          headers: { Accept: 'application/json' },
+        });
         if (res.status !== 200) {
           throw new Error(graphFailure('Graph mail: counting messages failed', res, MAIL_FACE));
         }
@@ -254,7 +261,9 @@ export class GraphMailSource implements SourceConnector {
     let deltaLink: string | undefined;
     while (next) {
       const res = await this.request({
-        url: next,
+        // Only on this connection's origin, the stored cursor's link included
+        // (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(next, this.baseUrl, `Graph mail: delta listing for "${folder.path}"`),
         method: 'GET',
         headers: { Accept: 'application/json' },
       });

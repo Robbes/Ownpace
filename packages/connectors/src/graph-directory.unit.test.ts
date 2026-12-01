@@ -71,7 +71,7 @@ describe('a successful read', () => {
 
   it('follows paging', async () => {
     const http = client(
-      { status: 200, body: page([{ mail: 'a@acme.nl' }], 'https://graph/next') },
+      { status: 200, body: page([{ mail: 'a@acme.nl' }], 'https://graph.microsoft.com/v1.0/users?$skiptoken=next') },
       { status: 200, body: page([{ mail: 'b@acme.nl' }]) },
     );
     const result = await listTenantMailboxes(token, http, { applicationPermissions: true });
@@ -127,13 +127,45 @@ describe('everything that can go wrong reports that it went wrong', () => {
   it('refuses to report a partial list as complete when paging will not end', async () => {
     // A nextLink that always points at another page would otherwise loop, or
     // — worse — be cut short and returned as if it were the whole directory.
-    const http = client({ status: 200, body: page([{ mail: 'a@acme.nl' }], 'https://graph/next') });
+    const http = client({ status: 200, body: page([{ mail: 'a@acme.nl' }], 'https://graph.microsoft.com/v1.0/users?$skiptoken=next') });
     const result = await listTenantMailboxes(token, http, { applicationPermissions: true });
 
     expect(result.kind).toBe('not_enumerable');
     if (result.kind === 'not_enumerable') {
       expect(result.reason).toContain('did not stop paging');
     }
+  });
+
+  it('does not follow a nextLink to another origin with the token, and says where it pointed', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F4). The next page's
+    // address is whatever the answer names, and it was requested with the
+    // connection's bearer token wherever it pointed. Graph's own answers over
+    // TLS are the only source of one today, so nothing could reach this; it
+    // is held to the origin the connection was configured with all the same.
+    const http = client({
+      status: 200,
+      body: page([{ mail: 'a@acme.nl' }], 'https://elsewhere.example/v1.0/users?$skiptoken=x'),
+    });
+    const result = await listTenantMailboxes(token, http, { applicationPermissions: true });
+
+    expect(result.kind).toBe('not_enumerable');
+    if (result.kind === 'not_enumerable') {
+      expect(result.reason).toContain('https://elsewhere.example');
+      expect(result.reason).toContain('nothing was looked at');
+    }
+    const asked = vi.mocked(http.request).mock.calls.map(([options]) => options.url);
+    expect(asked).toEqual(['https://graph.microsoft.com/v1.0/users?$select=userPrincipalName,mail&$top=100']);
+  });
+
+  it('follows a nextLink on the configured origin, a national cloud included', async () => {
+    const base = 'https://graph.microsoft.us/v1.0';
+    const http = client(
+      { status: 200, body: page([{ mail: 'a@acme.nl' }], `${base}/users?$skiptoken=x`) },
+      { status: 200, body: page([{ mail: 'b@acme.nl' }]) },
+    );
+    const result = await listTenantMailboxes(token, http, { applicationPermissions: true, baseUrl: base });
+
+    expect(result).toEqual({ kind: 'listed', addresses: ['a@acme.nl', 'b@acme.nl'] });
   });
 
   it('always says "nothing was looked at" so a caller cannot misread it', async () => {

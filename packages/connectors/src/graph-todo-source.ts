@@ -5,6 +5,7 @@ import type { CalendarSource, CalendarFolder, RawCalendarEvent, SyncCursor } fro
 import type { ThrottleLimiter, TokenProvider } from '@openmig/shared';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
+import { linkOnOrigin } from './graph-link.ts';
 import type {
   GraphChecklistItem,
   GraphDateTimeTimeZone,
@@ -129,7 +130,8 @@ export class GraphTodoSource implements CalendarSource {
         throw new Error(`Listing ${what} passed ${MAX_PAGES} pages — refusing to keep requesting.`);
       }
       const response = await this.makeRequest({
-        url: next,
+        // Only on this connection's origin (RSK-01 F18, `graph-link.ts`).
+        url: linkOnOrigin(next, this.baseUrl, `Listing ${what}`),
         method: 'GET',
         headers: { Accept: 'application/json' },
       });

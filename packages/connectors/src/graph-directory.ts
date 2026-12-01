@@ -19,6 +19,7 @@ import { graphRefusalBody } from './graph-refusal.ts';
 import { log, type DirectoryListing } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
 import { directoryNotEnumerable } from './graph-scope.ts';
+import { linkOffOrigin } from './graph-link.ts';
 
 /** Just the fields the detector needs from a Graph user. */
 interface GraphUser {
@@ -88,6 +89,11 @@ export async function listTenantMailboxes(
         ),
       };
     }
+
+    // Only on the origin this connection was configured with (RSK-01 F4,
+    // `graph-link.ts`): the next page's address is the answer's to name.
+    const offOrigin = linkOffOrigin(url, base);
+    if (offOrigin !== undefined) return { kind: 'not_enumerable', reason: directoryNotEnumerable(offOrigin) };
 
     let res;
     try {
