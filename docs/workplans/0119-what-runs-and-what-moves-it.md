@@ -59,6 +59,19 @@ branch `claude/ownpace-public-readiness-y7orc6-a27-openssl`, from `main` at `7d8
   the web image's build reaches Alpine's mirror too; and the first daily visit count after the
   deploy builds GoAccess afresh.
 
+**2026-12-01, evening: CI's migration lint takes Atlas v1.4.2, inside its three-day floor, for
+alpha.27.** The pin watch's summary issue (#2219) listed v1.4.2 behind v1.4.1 on 2026-11-30. Docker
+Hub listed `1.4.2-community` on 2026-11-30 at 10:18 UTC, and the owner set the floor aside on
+2026-12-01, for alpha.27 and alpha.28: *"I waive nights and waiting for both alphas"*. `/atlas`
+read out of its linux/amd64 and linux/arm64 images through the registry's own digests, layer by
+layer, gives the two sums `ci.yml` now pins; the same reading of `1.4.1-community` gives, byte for
+byte, the two sums pinned before. Unlike v1.4.1, which was v1.4.0 relabelled, v1.4.2 is a newer
+upstream commit, `d1a2358f4eaf` (2026-11-25), built with the same Go 1.26.10, flags and 89
+dependencies at the same versions, in a file 12,288 bytes larger for each architecture. Its
+release notes were not read; on its pull request (#2283) both of the lint's legs read all 143
+migrations, and the arm64 leg's findings are v1.4.1's on alpha.26's C, line for line. Nothing
+deployed changes.
+
 **2026-12-01: cross-spawn 7.1.2, inside its three-day floor, for alpha.26.** GHSA-ghv9-86vm-4v8m
 (critical) reached the audit after the fold, in `cross-spawn` 7.0.6, which only eslint pulls in. The
 owner, 2026-12-01: *"Take cross-spawn@7.1.2 inside its three-day cooldown: it fixes
