@@ -1604,6 +1604,7 @@ function parseDomainsConfig(obj: Record<string, unknown>): DomainsConfig {
         ? {
             throttleConfig: parseThrottleConfig(
               asRecord(block.throttleConfig, `domains.${key}.throttleConfig`),
+              `domains.${key}.throttleConfig`,
             ),
           }
         : {}),
@@ -1613,30 +1614,50 @@ function parseDomainsConfig(obj: Record<string, unknown>): DomainsConfig {
   return domains;
 }
 
-/** Parse and validate throttle configuration */
-export function parseThrottleConfig(obj: Record<string, unknown>): Partial<ThrottleConfig> {
+/**
+ * An integer of at least 1: a count of requests at once, or per second.
+ *
+ * Below 1 the in-process limiter never lets a request through: it waits while
+ * its active requests are at `maxConcurrent` or more, and fills its bucket at
+ * `requestsPerSecond`, so at 0 or below the first wait never ends; and 0 itself
+ * was dropped silently by the merge for the default (an outside, read-only
+ * check of 2026-12-01, RSK-01 F9). Refused when the file is read instead.
+ */
+function reqAtLeastOne(obj: Record<string, unknown>, key: string, path: string): number {
+  const v = reqInt(obj, key, path);
+  if (v < 1) {
+    throw new ConfigError(`${path}: expected an integer of at least 1, got ${v}: below 1, no request is ever let through`);
+  }
+  return v;
+}
+
+/** Parse and validate throttle configuration; `path` is where the block sits, for the messages. */
+export function parseThrottleConfig(
+  obj: Record<string, unknown>,
+  path = 'throttleConfig',
+): Partial<ThrottleConfig> {
   const config: Partial<ThrottleConfig> = {};
-  
+
   if (obj.maxConcurrent !== undefined) {
-    config.maxConcurrent = reqInt(obj, 'maxConcurrent', 'throttleConfig.maxConcurrent');
+    config.maxConcurrent = reqAtLeastOne(obj, 'maxConcurrent', `${path}.maxConcurrent`);
   }
   if (obj.requestsPerSecond !== undefined) {
-    config.requestsPerSecond = reqInt(obj, 'requestsPerSecond', 'throttleConfig.requestsPerSecond');
+    config.requestsPerSecond = reqAtLeastOne(obj, 'requestsPerSecond', `${path}.requestsPerSecond`);
   }
   if (obj.maxRetries !== undefined) {
-    config.maxRetries = reqInt(obj, 'maxRetries', 'throttleConfig.maxRetries');
+    config.maxRetries = reqInt(obj, 'maxRetries', `${path}.maxRetries`);
   }
   if (obj.baseBackoffMs !== undefined) {
-    config.baseBackoffMs = reqInt(obj, 'baseBackoffMs', 'throttleConfig.baseBackoffMs');
+    config.baseBackoffMs = reqInt(obj, 'baseBackoffMs', `${path}.baseBackoffMs`);
   }
   if (obj.maxBackoffMs !== undefined) {
-    config.maxBackoffMs = reqInt(obj, 'maxBackoffMs', 'throttleConfig.maxBackoffMs');
+    config.maxBackoffMs = reqInt(obj, 'maxBackoffMs', `${path}.maxBackoffMs`);
   }
   if (obj.jitterMs !== undefined) {
-    config.jitterMs = reqInt(obj, 'jitterMs', 'throttleConfig.jitterMs');
+    config.jitterMs = reqInt(obj, 'jitterMs', `${path}.jitterMs`);
   }
   if (obj.downloadBytesPerDay !== undefined) {
-    config.downloadBytesPerDay = reqInt(obj, 'downloadBytesPerDay', 'throttleConfig.downloadBytesPerDay');
+    config.downloadBytesPerDay = reqInt(obj, 'downloadBytesPerDay', `${path}.downloadBytesPerDay`);
   }
 
   return config;

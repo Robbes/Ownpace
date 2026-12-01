@@ -412,3 +412,39 @@ describe('applyTargetFolderPrefix — the one composition', () => {
     expect(applyTargetFolderPrefix(undefined, 'INBOX')).toBe('INBOX');
   });
 });
+
+/**
+ * A THROTTLE THAT NEVER LETS A REQUEST THROUGH (an outside, read-only check of
+ * 2026-12-01, RSK-01 F9). The appliance's limiter waits while its active
+ * requests are at `maxConcurrent` or more, and fills its bucket at
+ * `requestsPerSecond`: at 0 or below, the first wait never ends, and 0 itself
+ * was dropped silently by the merge for the default. Both are refused when the
+ * file is read, by the name of the field.
+ */
+describe('domains.<type>.throttleConfig', () => {
+  const throttled = (throttleConfig: Record<string, unknown>) => ({
+    ...example,
+    domains: { mail: { enabled: true, source: example.source, target: example.target, throttleConfig } },
+  });
+
+  it.each([
+    ['maxConcurrent', 0],
+    ['maxConcurrent', -1],
+    ['requestsPerSecond', 0],
+    ['requestsPerSecond', -1],
+  ])('refuses %s of %i, naming the field', (field, value) => {
+    expect(() => parseMappingConfig(throttled({ [field]: value }))).toThrow(ConfigError);
+    expect(() => parseMappingConfig(throttled({ [field]: value }))).toThrow(
+      new RegExp(`^domains\\.mail\\.throttleConfig\\.${field}: expected an integer of at least 1`),
+    );
+  });
+
+  it('takes 1 and more, as it did', () => {
+    expect(
+      parseMappingConfig(throttled({ maxConcurrent: 1, requestsPerSecond: 1 })).domains?.mail?.throttleConfig,
+    ).toEqual({ maxConcurrent: 1, requestsPerSecond: 1 });
+    expect(
+      parseMappingConfig(throttled({ maxConcurrent: 4, requestsPerSecond: 10 })).domains?.mail?.throttleConfig,
+    ).toEqual({ maxConcurrent: 4, requestsPerSecond: 10 });
+  });
+});
