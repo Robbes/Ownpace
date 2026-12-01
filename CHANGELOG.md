@@ -10,7 +10,13 @@ The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's
 version 47 to 48, so live's deploy of this release is one-way: the way back is the copy taken
 before it. The test mail server moves to Stalwart v1.2.2, and the self-hosted E2E's test Nextcloud
 publishes its port on loopback alone. Live runs neither test server. The lint tooling's cross-spawn
-moves to 7.1.2 for a critical advisory that reached the audit after the fold.
+moves to 7.1.2 for a critical advisory that reached the audit after the fold. It was parked on
+2026-12-01 for the fixes an outside, read-only check of that day called for (0006 §X), among them
+the morning discovery that asked an owner again, every day, about a shared address they had
+answered; a retry without end on `Retry-After: 0`; the JMAP mail target's choice of account; and the
+appliance's `forget-me`, which now withdraws the Google tokens it holds. The API no longer starts
+without a way to verify tokens outside development and test, `POST /api/billing/estimate` is
+retired, and managed migration 0070 comes with them: a second reason the deploy is one-way.
 
 ### Changed
 
