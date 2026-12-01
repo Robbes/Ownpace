@@ -45,6 +45,19 @@ publishes its port on loopback alone. Live runs neither test server.
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
 
+### Security
+
+- **The API reads a token unverified only under `NODE_ENV` `development` or `test`, and does not
+  start without a verifier under any other** (0006 §X: an outside, read-only check of 2026-12-01,
+  RSK-01 AUTH). With neither `JWT_ISSUER` nor `JWT_SECRET` set, the API decodes a token and checks
+  no signature. That was refused only where `NODE_ENV` was exactly `production`, so `Production`,
+  `prod` or no `NODE_ENV` at all accepted a token anybody could write. Now `development` and
+  `test`, exactly, are the only values that read a token that way; under any other, unset
+  included, every token is refused with a 500 whose sentence names `JWT_ISSUER`, `JWT_SECRET` and
+  `NODE_ENV`, and the API stops at start-up with the same sentence. Live and the test stack are
+  not affected: `managed.yml` requires `JWT_SECRET` and sets `JWT_ISSUER`.
+  `apps/api/src/middleware/auth-verify.unit.test.ts` holds it.
+
 ## [0.2.0-alpha.25] - 2026-11-30
 
 Four plans, Free, Small, Medium and Large, where there were five: Extra large goes, past Large the
