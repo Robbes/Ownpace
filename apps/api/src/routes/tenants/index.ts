@@ -15,7 +15,7 @@ import type { AuthenticatedRequest } from '../../types/api.ts';
 import membersRoutes from './members.ts';
 import { serverFault } from '../../server-fault.ts';
 import { closeAccount, reopenAccount } from '../../close-account.ts';
-import { isCloseWindow, CLOSE_WINDOWS_DAYS } from '@openmig/managed';
+import { isCloseWindow, CLOSE_WINDOWS_DAYS, OrganisationClosedAlready } from '@openmig/managed';
 import { backupRetentionDaysFromEnv, erasureScopeText } from '@openmig/shared';
 import { eq } from 'drizzle-orm';
 import { cancelRun } from '../../job-runner.ts';
@@ -526,6 +526,18 @@ router.post(
       );
       res.json(answer);
     } catch (error) {
+      // Its window stands until a reopen undoes it, as the support page's
+      // Close answers (0006 §X, RSK-01 F11): a second close wrote a second
+      // erasure request beside the first.
+      if (error instanceof OrganisationClosedAlready) {
+        res.status(409).json({
+          error: 'not_open',
+          reason:
+            'It is closed already: its window stands until a reopen undoes it. ' +
+            'For another window, reopen it while its window is open, then close it again.',
+        });
+        return;
+      }
       serverFault(res, 'close_failed', 'closing this account', error);
     }
   },

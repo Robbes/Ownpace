@@ -958,7 +958,7 @@ since_ts() {
 }
 
 cmd_since() {
-  local taken before answer has_person people='' tenants erasures kept withdrawn stamp when out
+  local taken before answer has_person people='' request_withdrawn='NULL' has_withdrawn_at tenants erasures kept withdrawn stamp when out
   [ -f "${COPY_DIR}/${COPY_NOTE}" ] ||
     refuse "no copy's note in ${COPY_DIR}: there is no copy to roll back to, and so nothing to write down since. Nothing was written."
   taken="$(note_value taken)"
@@ -974,9 +974,15 @@ cmd_since() {
     refuse "the database could not be read (above). Nothing was written."
   [ "$has_person" != yes ] ||
     people=", (SELECT string_agg(format('  (%L, %L)', 'person', id), E',\n' ORDER BY id) FROM person)"
+  # When a request was withdrawn (managed 0070, 0006 §X, RSK-01 F11). A
+  # database before it marked a withdrawal with a window of -1 alone, which the
+  # window carries.
+  has_withdrawn_at="$(since_read "SELECT CASE WHEN EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'erasure_record' AND column_name = 'withdrawn_at') THEN 'yes' ELSE 'no' END;")" ||
+    refuse "the database could not be read (above). Nothing was written."
+  [ "$has_withdrawn_at" != yes ] || request_withdrawn="$(since_ts withdrawn_at)"
 
   tenants="$(since_part 'the organisations' "SELECT string_agg(format('  (%L::uuid, %L, %L::timestamptz, %L::timestamptz, %L)', t.id, t.status, $(since_ts c.closed_at), $(since_ts c.purge_after), c.closed_by), E',\n' ORDER BY t.id) FROM tenant t LEFT JOIN tenant_closure c ON c.tenant_id = t.id;")"
-  erasures="$(since_part 'the erasure records' "SELECT string_agg(format('  (%L::uuid, %L, %L::timestamptz, %L::integer, %L::integer, %L::timestamptz, %L::timestamptz, %L::uuid[], %L::jsonb, %L::jsonb, %L::timestamptz)', id, tenant_ref, $(since_ts requested_at), window_days, backup_retention_days, $(since_ts backups_expire_at), $(since_ts purged_at), retained_invoice_ids, revocations, purged_counts, $(since_ts created_at)), E',\n' ORDER BY created_at, id) FROM erasure_record;")"
+  erasures="$(since_part 'the erasure records' "SELECT string_agg(format('  (%L::uuid, %L, %L::timestamptz, %L::integer, %L::timestamptz, %L::integer, %L::timestamptz, %L::timestamptz, %L::uuid[], %L::text[], %L::jsonb, %L::jsonb, %L::timestamptz)', id, tenant_ref, $(since_ts requested_at), window_days, ${request_withdrawn}, backup_retention_days, $(since_ts backups_expire_at), $(since_ts purged_at), retained_invoice_ids, invoice_numbers, revocations, purged_counts, $(since_ts created_at)), E',\n' ORDER BY created_at, id) FROM erasure_record;")"
   kept="$(since_part 'what is kept' "SELECT concat_ws(E',\n', (SELECT string_agg(format('  (%L, %L)', 'connection', id), E',\n' ORDER BY id) FROM connection), (SELECT string_agg(format('  (%L, %L)', 'mailbox_mapping', id), E',\n' ORDER BY id) FROM mailbox_mapping), (SELECT string_agg(format('  (%L, %L)', 'tenant_member', tenant_id::text || ' ' || user_id), E',\n' ORDER BY tenant_id, user_id) FROM tenant_member)${people});")"
   withdrawn="$(since_part 'the grants withdrawn' "SELECT string_agg(format('  (%L::uuid, %L::timestamptz)', id, $(since_ts grant_withdrawn_at)), E',\n' ORDER BY id) FROM mailbox_mapping WHERE source_secret_ref IS NULL AND grant_withdrawn_at IS NOT NULL;")"
 
@@ -1005,10 +1011,10 @@ cmd_since() {
 -- What it does again: organisations erased since are closed and due at once,
 -- for the hourly purge (managed-purge-closed); every other organisation's
 -- status and closure are as they were when this was written; the erasure
--- records are all of them; connections, migrations (with their sharing
--- lists), people and memberships deleted since are deleted again; a grant
--- withdrawn since loses its token again. Everything else testers did after
--- the copy is lost with the rollback.
+-- records are all of them, a request withdrawn since withdrawn again;
+-- connections, migrations (with their sharing lists), people and memberships
+-- deleted since are deleted again; a grant withdrawn since loses its token
+-- again. Everything else testers did after the copy is lost with the rollback.
 --
 -- It holds ids and dates: no name, address or credential. It is part of the
 -- copy, and goes with it.
@@ -1016,12 +1022,12 @@ cmd_since() {
 BEGIN;
 
 CREATE TEMP TABLE since_tenant (id uuid PRIMARY KEY, status text NOT NULL, closed_at timestamptz, purge_after timestamptz, closed_by text) ON COMMIT DROP;
-CREATE TEMP TABLE since_erasure (id uuid PRIMARY KEY, tenant_ref text NOT NULL, requested_at timestamptz NOT NULL, window_days integer NOT NULL, backup_retention_days integer, backups_expire_at timestamptz, purged_at timestamptz, retained_invoice_ids uuid[] NOT NULL, revocations jsonb NOT NULL, purged_counts jsonb NOT NULL, created_at timestamptz NOT NULL) ON COMMIT DROP;
+CREATE TEMP TABLE since_erasure (id uuid PRIMARY KEY, tenant_ref text NOT NULL, requested_at timestamptz NOT NULL, window_days integer NOT NULL, withdrawn_at timestamptz, backup_retention_days integer, backups_expire_at timestamptz, purged_at timestamptz, retained_invoice_ids uuid[] NOT NULL, invoice_numbers text[] NOT NULL, revocations jsonb NOT NULL, purged_counts jsonb NOT NULL, created_at timestamptz NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE since_kept (kind text NOT NULL, key text NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE since_withdrawn (id uuid PRIMARY KEY, at timestamptz NOT NULL) ON COMMIT DROP;
 HEAD
     [ -z "$tenants" ] || printf '\n-- Every organisation when this was written.\nINSERT INTO since_tenant (id, status, closed_at, purge_after, closed_by) VALUES\n%s;\n' "$tenants"
-    [ -z "$erasures" ] || printf '\n-- Every erasure record when this was written.\nINSERT INTO since_erasure (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at, purged_at, retained_invoice_ids, revocations, purged_counts, created_at) VALUES\n%s;\n' "$erasures"
+    [ -z "$erasures" ] || printf '\n-- Every erasure record when this was written.\nINSERT INTO since_erasure (id, tenant_ref, requested_at, window_days, withdrawn_at, backup_retention_days, backups_expire_at, purged_at, retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at) VALUES\n%s;\n' "$erasures"
     [ -z "$kept" ] || printf '\n-- Every connection, migration and membership%s when this was written.\nINSERT INTO since_kept (kind, key) VALUES\n%s;\n' "${people:+, and every person}" "$kept"
     [ -z "$withdrawn" ] || printf '\n-- Every migration whose granted token was withdrawn, and when.\nINSERT INTO since_withdrawn (id, at) VALUES\n%s;\n' "$withdrawn"
     cat <<'CHECK'
@@ -1038,7 +1044,8 @@ $check$;
 
 -- 1. Organisations erased since the copy, back with the restore: closed, and
 --    due at once, so that the hourly purge erases them again. The closure
---    keeps the time the erasure was asked for, where its record says it.
+--    keeps the time the erasure was asked for, where its record says it: the
+--    request that stood, never one a reopen withdrew before it.
 CREATE TEMP TABLE since_erased ON COMMIT DROP AS
   SELECT t.id FROM tenant t WHERE NOT EXISTS (SELECT 1 FROM since_tenant s WHERE s.id = t.id);
 -- The sign-in accounts to remove again, read before the memberships go.
@@ -1052,7 +1059,8 @@ UPDATE tenant SET status = 'closed' WHERE id IN (SELECT id FROM since_erased);
 INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
   SELECT e.id,
          coalesce((SELECT min(r.requested_at) FROM since_erasure r
-                    WHERE r.tenant_ref = encode(sha256(convert_to(e.id::text, 'UTF8')), 'hex')), now()),
+                    WHERE r.tenant_ref = encode(sha256(convert_to(e.id::text, 'UTF8')), 'hex')
+                      AND r.withdrawn_at IS NULL AND r.window_days <> -1), now()),
          now(), 'the rollback from the copy before an update'
     FROM since_erased e
   ON CONFLICT (tenant_id) DO UPDATE SET purge_after = least(tenant_closure.purge_after, EXCLUDED.purge_after);
@@ -1069,17 +1077,51 @@ INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
      SET closed_at = EXCLUDED.closed_at, purge_after = EXCLUDED.purge_after, closed_by = EXCLUDED.closed_by;
 
 -- 3. The erasure records, all of them: nothing deletes one, so the copy's are
---    a part of these, and each says what it said when this was written.
-INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
-                            purged_at, retained_invoice_ids, revocations, purged_counts, created_at)
-  SELECT id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
-         purged_at, retained_invoice_ids, revocations, purged_counts, created_at
-    FROM since_erasure
-  ON CONFLICT (id) DO UPDATE
-     SET tenant_ref = EXCLUDED.tenant_ref, requested_at = EXCLUDED.requested_at, window_days = EXCLUDED.window_days,
-         backup_retention_days = EXCLUDED.backup_retention_days, backups_expire_at = EXCLUDED.backups_expire_at,
-         purged_at = EXCLUDED.purged_at, retained_invoice_ids = EXCLUDED.retained_invoice_ids,
-         revocations = EXCLUDED.revocations, purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at;
+--    a part of these, and each says what it said when this was written, the
+--    numbers of the invoice copies its purge deleted with it. A request
+--    withdrawn by a reopen is withdrawn again: at its time, where the
+--    restored database has `withdrawn_at` (managed 0070); in one restored
+--    from before it, by the mark a reopen wrote then, a window of -1, which
+--    0070's purge reads as withdrawn once that release is deployed again
+--    (0006 §X, RSK-01 F11).
+DO $erasure$
+BEGIN
+  -- Every copy kept on live is from after managed 0054: say so, rather than
+  -- stop at a column the INSERT below names.
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'erasure_record' AND column_name = 'invoice_numbers') THEN
+    RAISE EXCEPTION 'the restored database is older than managed migration 0054, and no copy this script keeps is that old: it is not the copy. Nothing was changed.';
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'erasure_record' AND column_name = 'withdrawn_at') THEN
+    INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, withdrawn_at, backup_retention_days,
+                                backups_expire_at, purged_at, retained_invoice_ids, invoice_numbers, revocations,
+                                purged_counts, created_at)
+      SELECT id, tenant_ref, requested_at, window_days, withdrawn_at, backup_retention_days, backups_expire_at,
+             purged_at, retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at
+        FROM since_erasure
+      ON CONFLICT (id) DO UPDATE
+         SET tenant_ref = EXCLUDED.tenant_ref, requested_at = EXCLUDED.requested_at, window_days = EXCLUDED.window_days,
+             withdrawn_at = EXCLUDED.withdrawn_at, backup_retention_days = EXCLUDED.backup_retention_days,
+             backups_expire_at = EXCLUDED.backups_expire_at, purged_at = EXCLUDED.purged_at,
+             retained_invoice_ids = EXCLUDED.retained_invoice_ids, invoice_numbers = EXCLUDED.invoice_numbers,
+             revocations = EXCLUDED.revocations, purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at;
+  ELSE
+    INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
+                                purged_at, retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at)
+      SELECT id, tenant_ref, requested_at, CASE WHEN withdrawn_at IS NULL THEN window_days ELSE -1 END,
+             backup_retention_days, backups_expire_at, purged_at, retained_invoice_ids, invoice_numbers, revocations,
+             purged_counts, created_at
+        FROM since_erasure
+      ON CONFLICT (id) DO UPDATE
+         SET tenant_ref = EXCLUDED.tenant_ref, requested_at = EXCLUDED.requested_at, window_days = EXCLUDED.window_days,
+             backup_retention_days = EXCLUDED.backup_retention_days, backups_expire_at = EXCLUDED.backups_expire_at,
+             purged_at = EXCLUDED.purged_at, retained_invoice_ids = EXCLUDED.retained_invoice_ids,
+             invoice_numbers = EXCLUDED.invoice_numbers, revocations = EXCLUDED.revocations,
+             purged_counts = EXCLUDED.purged_counts, created_at = EXCLUDED.created_at;
+  END IF;
+END
+$erasure$;
 
 -- 4. Deleted since the copy, in the organisations still here, deleted again:
 --    migrations, each with its sharing list as its delete took it (share_grant

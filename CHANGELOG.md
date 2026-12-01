@@ -6,6 +6,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **A close of an organisation that is closed already is refused, instead of writing a second
+  erasure request beside the first** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01
+  F11, the first of the two edges alpha.26 left open). `operator.sh close` on a closed organisation,
+  or the owner's close sent again, wrote a second erasure record while the first still stood, and
+  the purge completed both: the operator's lists of what an erasure kept named its invoices twice,
+  and their paging, which takes one record per erasure, broke. Its window now stands until a reopen
+  undoes it, as the support page's Close has always answered: the owner's route and the support
+  page answer 409 `not_open`, and `operator.sh close` says so and changes nothing. For another
+  window, reopen it while its window is open, then close it again; the record keeps both requests,
+  the first withdrawn. Moving the first request instead would have changed a promise the customer
+  was given, and marking it withdrawn would have said the organisation reopened when it did not.
+  No migration. `packages/managed/src/offboarding.unit.test.ts` holds it, with the routes' and the
+  command's own tests.
+
+- **The rollback from the copy before an update withdraws again a request withdrawn after the
+  copy, and keeps the numbers of the invoice copies an erasure deleted** (0006 §X, RSK-01 F11, the
+  second edge). `copy-before-update.sh since` wrote down every erasure record without
+  `withdrawn_at`, so a request an organisation withdrew by reopening came back as one that stands;
+  and without `invoice_numbers` (managed 0054), so an erasure after the copy came back without the
+  Moneybird numbers it kept, which the purge that erases the organisation again does not write a
+  second time. Both are carried now. In a database restored from before managed 0070, which has no
+  `withdrawn_at`, the withdrawal is marked as a reopen marked it then, with a window of -1, which
+  0070's purge reads as withdrawn once that release is deployed again; the promised window and the
+  time are lost there, as they were for every withdrawal before 0070. An organisation erased after
+  the copy gets its closure back with the time of the request that stood, no longer of an earlier
+  one a reopen withdrew; and a database older than managed 0054, which no copy kept on live is, is
+  refused in a sentence rather than at a column. `scripts/one-copy-before-each-update.unit.test.ts`
+  holds both shapes, and that the file carries every column of the record.
+
 - **On the appliance, `forget-me` run after the data is wiped still withdraws the Google refresh
   tokens in its environment** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F1, the
   part alpha.26 left as it was). `docker compose down -v` deletes the database and leaves
