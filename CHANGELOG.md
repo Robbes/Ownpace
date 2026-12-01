@@ -9,7 +9,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from
 version 47 to 48, so live's deploy of this release is one-way: the way back is the copy taken
 before it. The test mail server moves to Stalwart v1.2.2, and the self-hosted E2E's test Nextcloud
-publishes its port on loopback alone. Live runs neither test server.
+publishes its port on loopback alone. Live runs neither test server. The lint tooling's cross-spawn
+moves to 7.1.2 for a critical advisory that reached the audit after the fold.
 
 ### Changed
 
@@ -103,6 +104,20 @@ publishes its port on loopback alone. Live runs neither test server.
   anywhere else stops that listing with a sentence naming where it pointed, and is never requested.
   `graph-link.unit.test.ts` and `graph-directory.unit.test.ts` in `packages/connectors/src` hold
   it.
+
+### Security
+
+- **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
+  command injection on Windows when a batch file is spawned; the owner, 2026-12-01: *"Take
+  cross-spawn@7.1.2 inside its three-day cooldown: it fixes GHSA-ghv9-86vm-4v8m"*). Every path to it
+  is eslint, so it runs in development and CI only; the API and worker images install production
+  dependencies alone. The advisory reached the audit after alpha.26's fold: the fold's own Security
+  Scan passed on 2026-11-30 at 23:31 UTC, and the next one failed on it at 05:42 UTC. The advisory
+  gate blocks at high and critical, dev tooling included, so every pull request waited on this one.
+  7.1.2 was published on 2026-11-29 at 03:57 UTC, inside pnpm's three-day cooldown, so
+  `minimumReleaseAgeExclude` takes `cross-spawn@7.1.2` on those words; the entry expires by itself
+  once the tree moves past it. The lockfile changes this one package, through eslint's own range
+  (`^7.0.6`).
 
 ## [0.2.0-alpha.25] - 2026-11-30
 

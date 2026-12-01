@@ -4,6 +4,36 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: alpha.26 parked, to take the outside check's findings; the cross-spawn fix first
+(T2).** The owner, 2026-12-01, after the findings of an outside, read-only check were read against
+the fold's squash, `963b84f0` (0006 §X): *"Also, park alpha 26 for now and take on the four review
+findings i this alpha. Work paralel and autonomous"*. Those words lift the freeze that began at the
+fold: alpha.26 takes the fixes of those findings before its tag. They write their CHANGELOG entries
+straight into alpha.26's section, so `[Unreleased]` stays empty, and the last of them to merge is
+alpha.26's C, the commit the tag names and the one the checks, the Windows smoke, the image scans
+and the three E2E lanes run on again, one at a time. The waiver (#2271) merges after it, with `main`
+merged in first.
+
+- **The cross-spawn fix comes first.** A critical advisory reached the audit after the fold:
+  GHSA-ghv9-86vm-4v8m in `cross-spawn` 7.0.6 (command injection on Windows when a batch file is
+  spawned), which only eslint pulls in. The fold's own Security Scan passed on 2026-11-30 at 23:31
+  UTC; the next scan, on the waiver's pull request at 05:42 UTC, failed on it. The advisory gate
+  (`scripts/audit-advisories.mjs`, `--fail-at=high`) blocks at high and critical, dev tooling
+  included, and reads the whole tree, so every pull request turned red, and the Release's own gate
+  scan would have refused `963b84f0` too. A fix exists (7.1.0 and later), so it is not a case for
+  `ACCEPTED`, whose entries lapse the day a release fixes the advisory. 7.1.2, published on
+  2026-11-29 at 03:57 UTC, is inside pnpm's three-day cooldown; the owner took it on 2026-12-01 in
+  their own words: *"Take cross-spawn@7.1.2 inside its three-day cooldown: it fixes
+  GHSA-ghv9-86vm-4v8m"* (`docs/security-fix-fast-path.md`, switch 1). The lockfile moves this one
+  package, through eslint's own range (`^7.0.6`), and `minimumReleaseAgeExclude` names it with those
+  words.
+- **The owner's three answers on the findings, the same day**, *"1, 2, 3: ok"*: the Dutch help of
+  the confirmed list's *Ontbreekt* says *"Wij hebben het geplaatst, maar bij het teruglezen is het
+  niet gevonden. Bewaar uw origineel."*; `POST /api/billing/estimate`, which no invoice and no
+  screen uses, is retired; and a reopened organisation's withdrawn erasure request is kept apart
+  from the purge by a managed migration, so live's deploy of alpha.26 stays one-way, as pg-boss's
+  schema already makes it.
+
 **2026-12-01: the fold for `v0.2.0-alpha.26` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.26`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
 its section, dated 2026-12-01, under a summary; [Unreleased] stays, empty. alpha.26 carries what
