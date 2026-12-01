@@ -56,7 +56,11 @@ overrides:
   # repository, the unit project, and testcontainers copying content and a directory into a
   # container all passed on them. Drop both once eslint, typescript-eslint and archiver ask for
   # the fixed majors themselves. Workplan 0119, Status of 2026-11-02.
-  "minimatch@<11.0.1": ^11.0.3
+  # On 2026-12-01 two advisories reached minimatch 11.0.3 and 11.0.9, again only through those
+  # developer tools (Dependabot's alerts #22, high, and #23, moderate), and the owner, that day:
+  # "Take it". So every minimatch below 11.0.10, the newest release, resolves to it: the same
+  # major, which every consumer above already takes.
+  "minimatch@<11.0.10": ^11.0.10
   # The deploy CLI's own exception, `"trigger.dev>minimatch": ^10.2.6`, stood here from
   # 2026-11-02 to 2026-11-21: trigger.dev 4.8.3 to 4.8.5 imported `makeRe` from minimatch
   # (dist/esm/build/externals.js), which minimatch 11 does not export, so the CLI kept 10.2.6
@@ -312,6 +316,11 @@ overrides:
 # a version the lockfile actually has, and that no entry is a bare name.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
+  # minimatch 11.0.10, published 2026-11-30 at 19:39 UTC, inside the cooldown, for the two
+  # advisories of 2026-12-01 in the override above, on the owner's words of that day for
+  # alpha.27 and alpha.28: "I waive nights and waiting for both alphas", and "Take it".
+  # Expires by itself once the tree moves past 11.0.10.
+  - minimatch@11.0.10
   # Security fix inside the cooldown (GHSA-ghv9-86vm-4v8m, critical, dev only: eslint's
   # cross-spawn), on the owner's words of 2026-12-01: "Take cross-spawn@7.1.2 inside its three-day
   # cooldown: it fixes GHSA-ghv9-86vm-4v8m". Expires by itself once the tree moves past 7.1.2.
