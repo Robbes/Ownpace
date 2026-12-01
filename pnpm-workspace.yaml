@@ -71,7 +71,11 @@ overrides:
   # accepted it by name in scripts/audit-advisories.mjs (ACCEPTED), to 2026-12-17 at most. The gate
   # blocks again the day a release fixes it, and then the entry this file needs is the move to that
   # release. Workplan 0119, Status of 2026-11-17.
-  "glob@>=9.0.0 <14.0.2": ^14.0.3
+  # glob GHSA-qxr8-q827-836c (CVE-2026-137196, moderate, 2026-12-01): an ignore pattern was
+  # brace-expanded without the limit a pattern gets (affects >=13.0.5, <=14.0.5; fixed in 14.0.6).
+  # Every path is dev (testcontainers > archiver-utils). 14.0.6 was published on 2026-11-12, past
+  # the cooldown; pnpm takes it over 14.0.7 (2026-11-29), which is still inside it. Workplan 0119.
+  "glob@>=9.0.0 <14.0.6": ^14.0.6
   "semver@<5.7.2": ^5.7.2
   "semver@>=6.0.0 <6.3.1": ^6.3.1
   "semver@>=7.0.0 <7.5.2": ^7.5.2

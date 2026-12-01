@@ -284,6 +284,13 @@ retired, and managed migration 0070 comes with them: a second reason the deploy 
   once the tree moves past it. The lockfile changes this one package, through eslint's own range
   (`^7.0.6`).
 
+- **The test tooling's glob moves to 14.0.6, from 14.0.3** (GHSA-qxr8-q827-836c, CVE-2026-137196,
+  moderate: an ignore pattern was brace-expanded without the limit a pattern gets, so a crafted one
+  could spend seconds of CPU). Every path to it is the integration tests' testcontainers, so it runs
+  in development and CI only. 14.0.6 was published on 2026-11-12, past pnpm's three-day cooldown, so
+  it needs no exception: the override that already held `glob` asks for it, and the lockfile changes
+  that one package. `pnpm audit` reads no advisory.
+
 - **On the appliance, `forget-me` withdraws the Google refresh tokens the appliance holds, and says
   NOT DONE when anything could not be withdrawn** (0006 §X: an outside, read-only check of
   2026-12-01, RSK-01 F1). The appliance keeps its credentials in its environment, never in its
