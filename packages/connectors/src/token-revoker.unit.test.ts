@@ -11,7 +11,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { HttpTokenRevoker, GOOGLE_REVOKE_ENDPOINT } from './token-revoker.ts';
+import { HttpTokenRevoker, GOOGLE_REVOKE_ENDPOINT, type RevokeFetch } from './token-revoker.ts';
 import { REVOCATION_CAPABILITIES } from '@openmig/shared';
 import type { TokenFetch } from './google-token-provider.ts';
 
@@ -105,6 +105,28 @@ describe('HttpTokenRevoker — Google', () => {
 
     expect(outcome.status).toBe('failed');
     expect(outcome.reason).toContain('ECONNREFUSED');
+  });
+
+  it('a provider that never answers is failed after the timeout, not waited on', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 T1). The request had
+    // no timeout of its own, so a revocation endpoint that accepted the
+    // connection and never answered held the erasure for as long as undici
+    // waits on headers and body: five minutes, and that again for each
+    // connection in a purge. This one answers only when it is told to stop.
+    const fetchImpl: RevokeFetch = (_url, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason as Error), { once: true });
+      });
+    const revoker = new HttpTokenRevoker({ fetchImpl, timeoutMs: 20 });
+
+    const outcome = await Promise.race([
+      revoker.revoke({ kind: 'gmail', credentials: GOOGLE_CREDS }),
+      new Promise<'still waiting'>((resolve) => setTimeout(() => resolve('still waiting'), 1_000)),
+    ]);
+
+    expect(outcome, 'the revocation was still waiting on a provider that never answered').not.toBe('still waiting');
+    expect(outcome).toMatchObject({ kind: 'gmail', status: 'failed' });
+    expect((outcome as { reason?: string }).reason).toMatch(/did not answer within 20ms/);
   });
 
   it('no refresh token stored is no_credential, not a failure', async () => {
