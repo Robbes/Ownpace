@@ -14,6 +14,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GraphDriveSource } from './graph-drive-source.ts';
+import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { TokenProvider, OAuth2Token, SyncCursor, ThrottleLimiter } from '@openmig/shared';
 import type { GraphDriveSourceConfig, GraphDriveItem } from './graph-drive-source.types.ts';
 
@@ -1407,6 +1408,49 @@ describe('GraphDriveSource', () => {
       expect(result.items).toHaveLength(1);
       expect(result.items[0]?.item.path).toBe('/test.txt');
       expect(result.items[0]?.item.sourceRef).toBe('file1');
+    });
+
+    it('a 429 that never lifts is handed back after the retry budget, not asked again without end', async () => {
+      // An outside, read-only check of 2026-12-01 (RSK-01 F5). Each 429 was
+      // waited out for as long as the limiter said and asked again, with no
+      // end: `Retry-After: 0`, which the limiter answered with a wait of 0ms,
+      // made that one request after another for as long as the pass ran.
+      // Now no wait is shorter than the base backoff and the waits share one
+      // budget; when it is spent the 429 goes back to the limiter, whose own
+      // retries end, and the listing fails with Graph's status.
+      const delays: number[] = [];
+      vi.spyOn(global, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => {
+        delays.push(ms ?? 0);
+        fn();
+        return {} as never;
+      }) as never);
+      let requests = 0;
+      global.fetch = vi.fn(async () => {
+        // Waits return at once here, so an endless loop never yields to a
+        // timer: it would hang the run rather than fail it.
+        if (++requests > 2_000) throw new Error('still asking after 2000 requests: the retry loop has no end');
+        return {
+          status: 429,
+          text: async () => '{"error": "Rate limit exceeded"}',
+          headers: new Map([['retry-after', '0']]),
+        };
+      }) as unknown as typeof fetch;
+      const limiter = {
+        // What the limiter answered for `Retry-After: 0`.
+        handleRateLimited: vi.fn().mockReturnValue(0),
+        executeWithThrottling: vi.fn().mockImplementation((_tenant, _provider, fn: () => unknown) => fn()),
+      } as unknown as ThrottleLimiter;
+
+      const source = new GraphDriveSource({ tokenProvider: mockTokenProvider, tenantId: 'test-tenant-id' }, limiter);
+
+      await expect(source.listSince({ path: '/' })).rejects.toThrow(/429/);
+      expect(requests).toBeLessThan(2_000);
+      let waited = 0;
+      for (const delay of delays) {
+        expect(delay).toBeGreaterThanOrEqual(Math.min(RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS - waited));
+        waited += delay;
+      }
+      expect(waited).toBeLessThanOrEqual(RATE_LIMIT_TOTAL_BUDGET_MS);
     });
 
     it('without a throttle limiter, a 429 FAILS loudly instead of being retried or parsed', async () => {
