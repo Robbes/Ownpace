@@ -11,11 +11,14 @@ nights the preflight counts before a tag, as for alpha.25. `v0.2.0-alpha.26` joi
 `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words; both list guards name it, and
 `v0.2.0-alpha.27` is now the version a waiver is refused for; `docs/release.md` lists it. It waives
 the nights and nothing else: the commit, the gates and the E2E runs in their place are read as for
-alpha.25, and on C they are already green, each in one attempt (E2E (managed) run 46537356516, then
-E2E (self-hosted) on Postgres, run 46538285239, and on PGlite, run 46539580287). As alpha.25's did,
-it merges after the fold's squash, C (`963b84f0`), and before the dispatch: the Release reads
-`WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which must be on `main`'s
-first-parent line. The guards: 119 of 119, and both fail with the new line taken out.
+alpha.25. C is no longer the fold's squash, `963b84f0`: alpha.26 was parked the same morning for the
+outside check's findings (the entry below), and its C is the squash of the last of the five pull
+requests that fixed them, #2277 (`6dbb16ad`). Each of the five ran the three E2E lanes on the commit
+it merged, and on C they ran again, one at a time, each green in one attempt: E2E (managed) run
+46645771109, then E2E (self-hosted) on Postgres, run 46646814172, and on PGlite, run 46648360666. As
+alpha.25's did, it merges after C and before the dispatch: the Release reads `WAIVER_VERSIONS` from
+`main` as it is then, and is given C as `commit`, which must be on `main`'s first-parent line. The
+guards: 119 of 119, and both fail with the new line taken out.
 
 **2026-12-01: alpha.26 parked, to take the outside check's findings; the cross-spawn fix first
 (T2).** The owner, 2026-12-01, after the findings of an outside, read-only check were read against
