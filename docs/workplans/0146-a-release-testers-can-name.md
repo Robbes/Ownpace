@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: alpha.27's counted nights waived, in the owner's words (T4).** The owner wrote, on
+2026-12-01, of alpha.27 and alpha.28: *"I waive nights and waiting for both alphas"*. It names the
+nights and the alphas, so it is read as alpha.27's nights, the nights the preflight counts before a
+tag, as for alpha.26; alpha.28's waiver is a pull request of its own after alpha.28's C, with the
+same words. `v0.2.0-alpha.27` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with them;
+both list guards name it, and `v0.2.0-alpha.28` is now the version a waiver is refused for;
+`docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the E2E
+runs in their place are read as for alpha.26. C is the fold's squash, `6d1dc39d` (#2286). On C the
+three E2E lanes run one at a time, dispatched on `main` from 20:26 UTC: E2E (managed) run
+46737659051, then E2E (self-hosted) on Postgres and on PGlite; the release's entry names each run
+and its result, and the Release waits for all three. As alpha.26's did, it merges after C and before
+the dispatch: the Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as
+`commit`, which must be on `main`'s first-parent line. The guards: 119 of 119, and both fail with
+the new line taken out.
+
 **2026-12-01: the fold for `v0.2.0-alpha.27` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.27`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
 its section, dated 2026-12-01, under a summary; [Unreleased] stays, empty. alpha.27 carries what
