@@ -38,6 +38,19 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   it, and has no send-it worker any more, so the runner stops setting `cronWorkerIntervalSeconds`,
   which 12.40.0 ignores with a deprecation warning. No job, queue or schedule of ours changes.
 
+### Removed
+
+- **`POST /api/billing/estimate` is retired** (0006 §X: an outside, read-only check of
+  2026-12-01, RSK-01 F12; the owner decided on 2026-12-01). It priced projected usage by the price
+  list ADR-0014 retired, a base fee with per-GB storage and egress and per-hour compute, at each
+  organisation's agreed rates, and the API's description said its number matched the invoice the
+  customer would get, which no invoice has done since the plans. No screen and no invoice used it.
+  The route goes, with its entry and its breakdown's schema in the API's description,
+  `resolveTenantPricing`, the cost calculator only the route called, and their tests. The
+  `tenant_pricing` table and its rows stay as they are, and the purge still empties an erased
+  organisation's. `apps/api/src/routes/billing/an-estimate-no-invoice-matched.unit.test.ts` holds
+  it.
+
 ### Fixed
 
 - **E2E (self-hosted)'s test Nextcloud publishes its port on loopback alone** (workplan 0132).

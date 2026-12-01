@@ -627,10 +627,6 @@ reading a file drops off its entry by itself.
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
 
-### `apps/api/src/services/billing-service.ts`
-
-- [a-rate-that-must-not-spread](../scripts/a-rate-that-must-not-spread.unit.test.ts) — VAT_RATE may not gain a single new caller (ADR-0044; workplan 0111 T3).
-
 ### `apps/api/src/services/report-channel.ts`
 
 - [a-helpdesk-the-api-was-never-handed](../scripts/a-helpdesk-the-api-was-never-handed.unit.test.ts) — A HELPDESK THE API WAS NEVER HANDED.
@@ -5687,7 +5683,6 @@ VAT_RATE may not gain a single new caller (ADR-0044; workplan 0111 T3).
 
 Reads:
 
-- `apps/api/src/services/billing-service.ts`
 - `packages/managed/src/pricing.ts`
 - `packages/managed/src/pricing.unit.test.ts`
 

@@ -28,7 +28,6 @@
  */
 
 export * from './pricing.ts';
-export * from './tenant-pricing.ts';
 export * from './usage-metering.ts';
 export * from './offboarding.ts';
 export * from './migrate-managed.ts';

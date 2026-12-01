@@ -26,9 +26,11 @@ const ROOT = join(import.meta.dirname, '..');
 const ALLOWED: Readonly<Record<string, string>> = {
   'packages/managed/src/pricing.ts': 'The definition, with the containment paragraph.',
   'packages/managed/src/pricing.unit.test.ts': 'Pins the definition.',
-  'apps/api/src/services/billing-service.ts':
-    'The POST /estimate projection and the usage-history rows — the surfaces the constant ' +
-    'survives for, rewired against Moneybird in 0111 T4/T8.',
+  // apps/api/src/services/billing-service.ts was here until 2026-12-01, for
+  // `calculateCost` and the POST /api/billing/estimate projection it priced.
+  // The owner retired the estimate that day (0006 §X, RSK-01 F12), and the
+  // file went with it, so nothing outside the definition names the constant,
+  // and the list is one entry shorter again.
   // apps/api/src/services/invoice-generation.ts was here until 0111 slice 4a,
   // the retired generator, unreachable since 0109 T0. It is deleted, and the
   // list is one entry shorter again.
