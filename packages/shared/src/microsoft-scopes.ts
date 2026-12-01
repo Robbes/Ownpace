@@ -26,9 +26,9 @@ const AUTHORITY = 'https://login.microsoftonline.com';
  * stand for a kind of account (`common`, `organizations`, `consumers`). Case
  * does not matter to Microsoft, so it does not matter here. A domain name is
  * letters, digits and hyphens in at least two dot-separated labels, each 1 to
- * 63 characters long and neither starting nor ending with a hyphen, and at most
- * 253 characters in all; a name in another script is written in its ASCII
- * (`xn--`) form. Nothing else reaches Microsoft: not a space around a pasted
+ * 63 characters long and neither starting nor ending with a hyphen, the last
+ * not all digits, and at most 253 characters in all; a name in another script
+ * is written in its ASCII (`xn--`) form. Nothing else reaches Microsoft: not a space around a pasted
  * value, not a trailing dot, not a GUID in braces.
  *
  * Each door that KEEPS a tenant refuses a malformed one with this sentence
@@ -51,7 +51,9 @@ export function isMicrosoftTenant(tenant: string): boolean {
   if (TENANT_WORDS.test(tenant) || TENANT_GUID.test(tenant)) return true;
   if (tenant.length > 253) return false;
   const labels = tenant.split('.');
-  return labels.length >= 2 && labels.every((label) => TENANT_LABEL.test(label));
+  // The last label is never all digits: that is an IPv4 address (`10.0.0.1`),
+  // which names no directory, and no top-level domain is numeric.
+  return labels.length >= 2 && labels.every((label) => TENANT_LABEL.test(label)) && !/^[0-9]+$/.test(labels.at(-1)!);
 }
 
 /**

@@ -79,6 +79,7 @@ const ACCEPTED: ReadonlyArray<readonly [string, string]> = [
   ['a domain name with a hyphen and a digit', 'my-org2.example.com'],
   ['a domain name in capitals', 'Contoso.OnMicrosoft.com'],
   ['a domain name in its ASCII form', 'xn--bcher-kva.example'],
+  ['a domain name with a numeric label before the last', '123.example'],
   ['a label of 63 characters', `${'a'.repeat(63)}.example`],
   ['a name of 253 characters', `${'a'.repeat(63)}.${'b'.repeat(63)}.${'c'.repeat(63)}.${'d'.repeat(61)}`],
   ['common', 'common'],
@@ -122,6 +123,8 @@ const REFUSED: ReadonlyArray<readonly [string, string]> = [
   ['a GUID with a letter past f', '72f988bf-86f1-41af-91ab-2d7cd011db4g'],
   ['common with more after it', 'common/oauth2'],
   ['a word Microsoft does not take', 'everyone'],
+  ['an IPv4 address', '10.0.0.1'],
+  ['a name whose last label is all digits', 'contoso.123'],
 ];
 
 describe('a Microsoft tenant, written into the address a token is asked at', () => {

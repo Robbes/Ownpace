@@ -66,7 +66,9 @@ import {
   isArchiveProvider,
   isFailureCategory,
   isFailureSide,
+  isMicrosoftTenant,
   log,
+  MICROSOFT_TENANT_FORMS,
   newReference,
   keepingTheMailLogin,
   recordAppEvent,
@@ -1411,6 +1413,16 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // rotated; a different pair brings its own tenant, or none. Read after the
     // close, as every use of the stored access is.
     const kept = row.role === 'source' && row.kind === 'microsoft' ? keptTenant(row.secretRef, values) : undefined;
+    // A kept tenant is stored again, so it meets the same form as one typed
+    // here (alpha.27): one stored before in none of the three forms is not
+    // carried into the new credential, and the person is asked for it.
+    if (kept !== undefined && !isMicrosoftTenant(kept)) {
+      return void res.status(400).json({
+        error: 'invalid_values',
+        fields: ['tenantId'],
+        reason: `tenantId: ${MICROSOFT_TENANT_FORMS}`,
+      });
+    }
     const half = (kept === undefined ? checked.data : { ...checked.data, tenantId: kept }) as never;
     // A ROTATION KEEPS THE MAILBOX'S LOGIN (workplan 0161 T1). For a kind that
     // signs in to mail apart, the panel offers the two mail boxes beside the

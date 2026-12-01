@@ -1036,7 +1036,10 @@ function reqString(obj: Record<string, unknown>, key: string, path: string): str
  * refused where it is read, naming the field, rather than at the first sync.
  */
 function reqMicrosoftTenant(obj: Record<string, unknown>, path: string): string {
-  const tenant = reqString(obj, 'tenantId', path);
+  // Trimmed first, as the `microsoft` source's tenant is and as a pass reads
+  // a stored one, so a value pasted with a space around it is the same value.
+  const tenant = reqString(obj, 'tenantId', path).trim();
+  if (tenant === '') throw new ConfigError(`${path}: expected a non-empty string`);
   if (!isMicrosoftTenant(tenant)) throw new ConfigError(`${path}: ${MICROSOFT_TENANT_FORMS}`);
   return tenant;
 }

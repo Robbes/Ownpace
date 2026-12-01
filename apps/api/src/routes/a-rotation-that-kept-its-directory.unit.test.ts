@@ -133,6 +133,36 @@ describe('replacing a Microsoft account’s token keeps the directory its regist
   });
 });
 
+describe('a kept tenant meets the form a typed one does (alpha.27)', () => {
+  it('is not stored again when it is in none of the three forms, and the person is asked for it', async () => {
+    const { MICROSOFT_TENANT_FORMS } = await import('@openmig/shared');
+    h.row.secretRef = JSON.stringify(
+      storedWith({ refreshToken: 'the-revoked-token', clientId: 'own-client-id', clientSecret: 'own-secret', tenantId: 'contoso-tenant' }),
+    );
+    vi.mocked(probe.probeSourceConnection).mockClear();
+    const res = await request(app)
+      .put('/api/connections/6f0c0178-0000-4000-8000-00000000c001/credentials')
+      .send({ values: { username: 'anna@contoso.example', clientId: 'own-client-id', clientSecret: 'own-secret', refreshToken: 'a-new-token' } });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_values', fields: ['tenantId'], reason: `tenantId: ${MICROSOFT_TENANT_FORMS}` });
+    expect(vi.mocked(probe.probeSourceConnection)).not.toHaveBeenCalled();
+  });
+
+  it('is stored when the rotation sends the directory again, in its form', async () => {
+    h.row.secretRef = JSON.stringify(
+      storedWith({ refreshToken: 'the-revoked-token', clientId: 'own-client-id', clientSecret: 'own-secret', tenantId: 'contoso-tenant' }),
+    );
+    const creds = await rotate({
+      username: 'anna@contoso.example',
+      clientId: 'own-client-id',
+      clientSecret: 'own-secret',
+      refreshToken: 'a-new-token',
+      tenantId: ' contoso.onmicrosoft.com ',
+    });
+    expect(creds.tenantId).toBe('contoso.onmicrosoft.com');
+  });
+});
+
 describe('keptTenant', () => {
   it('answers nothing where the stored credential cannot be read', () => {
     expect(keptTenant('not an encrypted credential', { refreshToken: 'x' })).toBeUndefined();

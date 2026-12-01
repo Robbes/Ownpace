@@ -192,15 +192,17 @@ export function resolveMicrosoftClient(
 ): MicrosoftClientResolution {
   const half = halfMicrosoftClientPairProblem(sent, env);
   if (half) return { ok: false, error: 'half_client_pair', reason: half };
-  // A tenant that was sent is refused for its form before anything else reads
-  // it (alpha.27), with the sentence every door that keeps a tenant uses.
-  const sentTenant = trimmed(sent.tenantId);
-  if (sentTenant !== '' && !isMicrosoftTenant(sentTenant)) {
-    return { ok: false, error: 'invalid_microsoft_tenant', reason: MICROSOFT_TENANT_FORMS };
-  }
   const clientId = trimmed(sent.clientId);
   const clientSecret = trimmed(sent.clientSecret);
   if (clientId && clientSecret) {
+    // The caller's own directory travels with their own pair, and only then
+    // is a sent tenant read: it is refused for its form (alpha.27) with the
+    // sentence every door that keeps a tenant uses. Without a pair the
+    // deployment's registration answers, with its own tenant, as before.
+    const sentTenant = trimmed(sent.tenantId);
+    if (sentTenant !== '' && !isMicrosoftTenant(sentTenant)) {
+      return { ok: false, error: 'invalid_microsoft_tenant', reason: MICROSOFT_TENANT_FORMS };
+    }
     const tenant = sentTenant || microsoftTenant(env);
     if (!isMicrosoftTenant(tenant)) return DEPLOYMENT_TENANT_REFUSAL;
     return { ok: true, clientId, clientSecret, tenant };

@@ -55,8 +55,8 @@ const { default: microsoftOauthRoutes } = await import('./microsoft-oauth-routes
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-/** Three that are none of the forms: a path, one label, and a padded name. */
-const MALFORMED = ['evil.example/oauth2/v2.0/token', 'contoso-tenant', ' contoso.onmicrosoft.com'] as const;
+/** Three that are none of the forms: a path, one label, and an IPv4 address. */
+const MALFORMED = ['evil.example/oauth2/v2.0/token', 'contoso-tenant', '10.0.0.1'] as const;
 
 const WATCHED = ['API_URL', 'WEB_URL', 'MICROSOFT_OAUTH_CLIENT_ID', 'MICROSOFT_OAUTH_CLIENT_SECRET', 'MICROSOFT_OAUTH_TENANT'] as const;
 const before = Object.fromEntries(WATCHED.map((k) => [k, process.env[k]]));
@@ -114,6 +114,17 @@ describe('the create door', () => {
   it('takes a Microsoft account with no tenant, or an empty one: the deployment answers for it', () => {
     expect(issuesOf(CreateMappingSchema, body('microsoft', undefined))).toEqual([]);
     expect(issuesOf(CreateMappingSchema, body('microsoft', ''))).toEqual([]);
+    expect(issuesOf(CreateMappingSchema, body('microsoft', '  '))).toEqual([]);
+  });
+
+  it('reads a tenant pasted with a space around it as the tenant, as the consent and a pass do, and stores it trimmed', () => {
+    const parsed = CreateMappingSchema.safeParse(body('graph', ' contoso.onmicrosoft.com '));
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.sourceConfig.tenantId).toBe('contoso.onmicrosoft.com');
+  });
+
+  it('still demands a tenant of a graph source, when only spaces were sent', () => {
+    expect(issuesOf(CreateMappingSchema, body('graph', '  ')).map((i) => i.path)).toContain('sourceConfig.tenantId');
   });
 
   it('refuses it on a change too, and on the Test of a side', () => {
@@ -149,6 +160,12 @@ describe('a consent’s choice', () => {
       error: 'invalid_microsoft_tenant',
       reason: MICROSOFT_TENANT_FORMS,
     });
+  });
+
+  it('does not read a tenant sent without a pair: the deployment’s registration answers with its own', () => {
+    expect(
+      resolveMicrosoftClient({ tenantId: 'contoso-tenant' }, { MICROSOFT_OAUTH_CLIENT_ID: 'app-id', MICROSOFT_OAUTH_CLIENT_SECRET: 'shh' }),
+    ).toMatchObject({ ok: true, tenant: 'common' });
   });
 
   it('refuses the deployment’s own tenant, naming the setting', () => {
@@ -214,6 +231,14 @@ describe('an appliance’s mapping file, and the worker’s --config', () => {
     );
     expect(() => parseMappingConfig(mapping({ type: 'microsoft', user: 'a@example.nl' }))).not.toThrow();
     expect(() => parseMappingConfig(mapping({ type: 'microsoft', user: 'a@example.nl', tenantId: '  ' }))).not.toThrow();
+  });
+
+  it('reads a padded tenant as the tenant on every source type, and still demands one of a Graph source', () => {
+    const graph = parseMappingConfig(mapping({ type: 'graph-mail', tenantId: ' contoso.onmicrosoft.com ' }));
+    expect((graph.source as { tenantId: string }).tenantId).toBe('contoso.onmicrosoft.com');
+    const account = parseMappingConfig(mapping({ type: 'microsoft', user: 'a@example.nl', tenantId: ' contoso.onmicrosoft.com ' }));
+    expect((account.source as { tenantId?: string }).tenantId).toBe('contoso.onmicrosoft.com');
+    expect(() => parseMappingConfig(mapping({ type: 'graph-mail', tenantId: '  ' }))).toThrow('source.tenantId: expected a non-empty string');
   });
 });
 
