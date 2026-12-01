@@ -19,9 +19,9 @@
  * see what the target currently holds.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { asTenantId, asMappingId, type Ledger } from '@openmig/shared';
-import { CalDAVTargetWriter, type HttpClient } from './caldav-target-writer.ts';
+import { CalDAVTargetWriter, type HttpClient, type HttpResponse } from './caldav-target-writer.ts';
 import { CardDAVTargetWriter } from './carddav-target-writer.ts';
 import { WebDAVTargetWriter } from './webdav-target-writer.ts';
 import { readEtag, ownershipOf } from './dav-target-version.ts';
@@ -99,9 +99,9 @@ interface Call {
  *
  * It honours `If-Match` as a real server does (RFC 9110 §13.1.1): a PUT that
  * names another version, or any version when the target reports none, is
- * refused with 412. Since workplan 0149 T3 that is where a rewrite over an
- * edited copy is stopped, so a stub that accepted every PUT would prove
- * nothing.
+ * refused with 412, and `*` matches whatever copy is there. Since workplan
+ * 0149 T3 that is where a rewrite over an edited copy is stopped, so a stub
+ * that accepted every PUT would prove nothing.
  */
 function server(currentEtag: string | undefined, putEtag = 'after-our-write', gone = false) {
   const calls: Call[] = [];
@@ -122,7 +122,7 @@ function server(currentEtag: string | undefined, putEtag = 'after-our-write', go
       }
       if (o.method === 'PUT') {
         const ifMatch = o.headers?.['If-Match'];
-        if (ifMatch !== undefined && ifMatch !== `"${currentEtag}"`) {
+        if (ifMatch !== undefined && ifMatch !== '*' && ifMatch !== `"${currentEtag}"`) {
           call.status = 412;
           return { status: 412, body: '', headers: {} };
         }
@@ -236,7 +236,9 @@ describe('a rewrite whose target copy has been edited', () => {
 
     expect(result.updated).toBe(true);
     expect(s.calls.filter((c) => c.method === 'HEAD'), 'the read it keeps').toHaveLength(1);
-    expect(s.sent()[0]?.headers?.['If-Match'], 'never sent: it could not match').toBeUndefined();
+    // The weak version itself is never sent: it could not match. `*` asks only
+    // that the copy is still there, so a deletion after the read is refused.
+    expect(s.sent()[0]?.headers?.['If-Match']).toBe('*');
   });
 });
 
@@ -283,22 +285,22 @@ describe('the same rule in the other two writers', () => {
  * never reported the copy missing. One HEAD tells the two apart.
  */
 describe('a rewrite whose target copy was deleted', () => {
-  const card = (client: HttpClient) =>
+  const card = (client: HttpClient, version = 'the-version-we-wrote') =>
     new CardDAVTargetWriter(
       { url: BASE, username: 'alice', password: 'pw' },
       { ledger: emptyLedger, tenantId: TENANT, mappingId: MAPPING, httpClient: client },
     ).upsertContact(
       '/addressbooks/alice/contacts/',
       { item: { uid: 'card-1', type: 'person' as const, version: '3.0', name: 'Corrected', etag: 'e2', sourcePath: '', vcard: VCF }, vcard: VCF },
-      { overwrite: true, expectedTargetVersion: 'the-version-we-wrote' },
+      { overwrite: true, expectedTargetVersion: version },
     );
-  const event = (client: HttpClient) =>
+  const event = (client: HttpClient, version = 'the-version-we-wrote') =>
     calWriter(client).upsertCalendarEvent(
       '/calendars/alice/personal/',
       { item: { uid: 'evt-1', type: 'event', summary: 'Corrected', start: '', etag: 'e2', sourcePath: '', icalendar: ICS }, icalendar: ICS },
-      { overwrite: true, expectedTargetVersion: 'the-version-we-wrote' },
+      { overwrite: true, expectedTargetVersion: version },
     );
-  const file = (client: HttpClient) =>
+  const file = (client: HttpClient, version = 'the-version-we-wrote') =>
     new WebDAVTargetWriter(
       { url: BASE, username: 'alice', password: 'pw' },
       { ledger: emptyLedger, tenantId: TENANT, mappingId: MAPPING, httpClient: client },
@@ -308,8 +310,10 @@ describe('a rewrite whose target copy was deleted', () => {
         item: { path: 'notes.txt', name: 'notes.txt', isDirectory: false, size: 3, modifiedAt: '', etag: 'e2', sourceRef: 'notes.txt' },
         content: new TextEncoder().encode('new'),
       },
-      { overwrite: true, expectedTargetVersion: 'the-version-we-wrote' },
+      { overwrite: true, expectedTargetVersion: version },
     );
+  /** The version a target with weak ETags gave us, recorded with its `W/` (0149 T3). */
+  const WEAK = 'W/the-version-we-wrote';
 
   it.each([
     ['CardDAV', card],
@@ -345,5 +349,90 @@ describe('a rewrite whose target copy was deleted', () => {
       },
     };
     await expect(card(client)).rejects.toThrow(/refused with 412, and the HEAD .* failed with status 500/);
+  });
+
+  /**
+   * THE SAME DELETION, WHERE THE VERSION IS WEAK (an outside, read-only check
+   * of 2026-12-01, RSK-01 F19). A weak version cannot go as `If-Match`, so the
+   * rewrite reads the copy first (D4). That read finding nothing was taken for
+   * "the target reports no version", which `ownershipOf` lets through, and the
+   * PUT, sent with no precondition, made the copy the person had deleted again.
+   */
+  it.each([
+    ['CardDAV', card],
+    ['CalDAV', event],
+    ['WebDAV', file],
+  ] as const)('%s with a weak version says it is gone from the target, and sends no PUT', async (_name, write) => {
+    const s = server(undefined, 'after-our-write', true);
+    const result = await write(s.client, WEAK);
+    expect(result.goneFromTarget).toBe(true);
+    expect(result.conflicted).toBeUndefined();
+    expect(result.updated).toBeUndefined();
+    expect(s.sent(), 'nothing was sent to write').toHaveLength(0);
+    expect(s.calls.filter((c) => c.method === 'HEAD'), 'one read').toHaveLength(1);
+  });
+
+  it.each([
+    ['CardDAV', card],
+    ['CalDAV', event],
+    ['WebDAV', file],
+  ] as const)('%s with a weak version fails the item when its read cannot say, and sends no PUT', async (_name, write) => {
+    // A 500 (or a 405) is not a copy that is still ours: whether it is there,
+    // edited or deleted is unknown, so the item fails and its retry asks again.
+    const calls: string[] = [];
+    const client: HttpClient = {
+      async request(o): Promise<HttpResponse> {
+        calls.push(o.method);
+        if (o.method === 'HEAD') return { status: 500, body: '', headers: {} };
+        if (o.method === 'PUT') return { status: 201, body: '', headers: { etag: '"made-again"' } };
+        return { status: 207, body: '<d:multistatus xmlns:d="DAV:"></d:multistatus>', headers: {} };
+      },
+    };
+    // The HEAD is retried as every transient answer is (dav-retry.ts); the
+    // clock is fake so the backoff is not slept through.
+    vi.useFakeTimers();
+    try {
+      const outcome = expect(write(client, WEAK)).rejects.toThrow(/HEAD failed with status 500/);
+      await vi.runAllTimersAsync();
+      await outcome;
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(calls.filter((m) => m === 'PUT'), 'nothing was sent to write').toHaveLength(0);
+  });
+
+  it.each([
+    ['CardDAV', card],
+    ['CalDAV', event],
+    ['WebDAV', file],
+  ] as const)('%s with a weak version asks that the copy is still there, so a deletion after its read is gone too', async (_name, write) => {
+    // The read finds our copy; the person deletes it before the PUT arrives.
+    // `If-Match: *` is false with no current representation (RFC 9110
+    // §13.1.1), so the PUT is refused and the 412 is told apart by one more
+    // HEAD (`goneOrEdited`); a PUT without it makes the copy again.
+    const calls: Call[] = [];
+    let deleted = false;
+    const client: HttpClient = {
+      async request(o) {
+        const call: Call = { method: o.method, url: o.url, ...(o.headers ? { headers: o.headers } : {}) };
+        calls.push(call);
+        if (o.method === 'HEAD') {
+          call.status = deleted ? 404 : 200;
+          const headers: Record<string, string> = deleted ? {} : { etag: 'W/"the-version-we-wrote"' };
+          deleted = true;
+          return { status: call.status, body: '', headers };
+        }
+        if (o.method === 'PUT') {
+          call.status = o.headers?.['If-Match'] !== undefined ? 412 : 201;
+          return { status: call.status, body: '', headers: call.status === 201 ? { etag: '"made-again"' } : {} };
+        }
+        return { status: 207, body: '<d:multistatus xmlns:d="DAV:"></d:multistatus>', headers: {} };
+      },
+    };
+    const result = await write(client, WEAK);
+    expect(result.goneFromTarget).toBe(true);
+    expect(result.updated).toBeUndefined();
+    expect(calls.find((c) => c.method === 'PUT')?.headers?.['If-Match']).toBe('*');
+    expect(calls.filter((c) => c.method === 'PUT' && c.status === 201), 'the deleted copy is not made again').toHaveLength(0);
   });
 });
