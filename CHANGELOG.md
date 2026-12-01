@@ -46,6 +46,48 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
 
+- **On the Windows appliance, `uninstall-task.ps1 -IncludeData` asks before it deletes the
+  migration ledger, and deletes only the appliance's own data folder** (0006 §X: an outside,
+  read-only check of 2026-12-01, RSK-01 F15). The script and the runbook said it asks; it did not,
+  because PowerShell asks only for a `ConfirmImpact` of High and the script declared none. So
+  `-IncludeData` ran `Remove-Item -Recurse -Force` on whatever `-DataRoot` named straight after its
+  warnings, from an elevated prompt, through `-Path`, which expands wildcards. Now it asks, names
+  every path it removes literally, and refuses an empty `-DataRoot`, or a folder without the
+  `pglite` and `config` folders `install-task.ps1` makes, before it touches the task, so a refusal
+  changes nothing. `scripts/package-appliance.unit.test.ts` holds the three on the script's text.
+
+- **The address table's *Apply the new addresses here too* works on an appliance opened over plain
+  http on a home-network address** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01
+  F17). A browser offers `crypto.subtle` only to a page served over https or from localhost, and
+  the page took the press digest with it, so there every press said *Not saved: Cannot read
+  properties of undefined (reading 'digest')*. Where `crypto.subtle` is missing, the page now takes
+  the same SHA-256 with `apps/web/src/services/sha256.ts`, a small implementation with no
+  dependency; elsewhere nothing changes.
+  `apps/web/src/services/a-press-either-edition-sends.unit.test.ts` holds it with `crypto.subtle`
+  taken away, against the published test vectors, and byte for byte against `crypto.subtle`.
+
+- **A confirmed-list export whose client goes away mid-download ends, and is logged, in both
+  editions** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F3). Each edition's export
+  waited for the socket to drain and for nothing else, and a client that has gone never drains, so
+  the request never finished and the log never said the download died. One helper for both now,
+  `@openmig/orchestration/write-with-backpressure`, also stops waiting when the response closes or
+  errors, and writes nothing to one already closed. `an-export-the-client-left.unit.test.ts` holds
+  it, on a real server whose client disconnects mid-export.
+
+- **The fixture UUID guard reads every integration test, and UUIDs in either case** (0006 §X: an
+  outside, read-only check of 2026-12-01, RSK-01 F16). `scripts/check-fixture-uuid-collisions.sh`
+  matched lower-case UUIDs only and read `packages/` and `apps/` only, so the same uuid written in
+  two cases, or in a `scripts/` integration test, passed as no collision in the shared test
+  database. It now reads the whole repository but `node_modules`, case-insensitively, and stops on
+  a file it cannot read. No collision exists today.
+  `scripts/a-fixture-uuid-the-collision-guard-could-not-see.unit.test.ts` holds it.
+
+- **On the appliance, an upgraded mapping claims its old ledger row only in its own organisation**
+  (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F22). The claim found and named the
+  row by id alone, and two organisations whose ids share their first sixteen characters share that
+  id. Row security already kept each to its own; the statements now say the organisation
+  themselves. `apps/selfhost/src/config-dir.unit.test.ts` holds it.
+
 ### Security
 
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
@@ -59,6 +101,22 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   `minimumReleaseAgeExclude` takes `cross-spawn@7.1.2` on those words; the entry expires by itself
   once the tree moves past it. The lockfile changes this one package, through eslint's own range
   (`^7.0.6`).
+
+- **On the appliance, `forget-me` withdraws the Google refresh tokens the appliance holds, and says
+  NOT DONE when anything could not be withdrawn** (0006 §X: an outside, read-only check of
+  2026-12-01, RSK-01 F1). The appliance keeps its credentials in its environment, never in its
+  database, and `forget-me` read only the database. So it withdrew nothing, while
+  `docs/selfhost-ending-the-service.md` said Google refresh tokens were withdrawn at Google; it
+  listed what only the operator can remove from the kinds the appliance writes whatever the source,
+  so a Gmail migration was sent to a mail password and never to Google; and it ended *Done. You may
+  now delete the data*, exit 0, even after a failure. Now each of `GOOGLE_MAIL_REFRESH_TOKEN`,
+  `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_REFRESH_TOKEN` and `GOOGLE_CONTACTS_REFRESH_TOKEN` set
+  where it runs is withdrawn at Google, one line each, and a mapping that reads one it cannot see
+  is a failure that says what to do. The list comes from the sources and targets in the mapping
+  files, and any failure ends in *NOT DONE*, with a non-zero exit and no *You may now delete*. The
+  page says how to run it with the appliance's environment, and no longer says that `down -v`
+  removes `.env` or that anything calls Dropbox. `apps/selfhost/src/forget-me.unit.test.ts` holds
+  it.
 
 ## [0.2.0-alpha.25] - 2026-11-30
 
