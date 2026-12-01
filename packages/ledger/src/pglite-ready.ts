@@ -229,7 +229,19 @@ async function carryOverNow(
       { cause: err },
     );
   }
-  renameSync(layout.newCluster, layout.dir);
+  try {
+    renameSync(layout.newCluster, layout.dir);
+  } catch (err) {
+    // The 18 directory is kept already and the checked one waits in the work area: the state
+    // a stop between the two renames leaves, which the next start finishes (the table above).
+    throw new PgliteNotReady(
+      `The database was carried over to PostgreSQL ${PGLITE_POSTGRES_MAJOR} and checked, and the ` +
+        `PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory is kept as ${kept}, but the new one could ` +
+        `not be moved into ${layout.dir} (${(err as Error).message}). Start the appliance again: it ` +
+        `finishes the move first.`,
+      { cause: err },
+    );
+  }
   rmSync(layout.work, { recursive: true, force: true });
   const s = result.summary;
   log.warn(
