@@ -4,6 +4,43 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: the fold for `v0.2.0-alpha.27` (T2).** `package.json` and the API contract say
+`0.2.0-alpha.27`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
+its section, dated 2026-12-01, under a summary; [Unreleased] stays, empty. alpha.27 carries what
+`main` merged after alpha.26's C, `6dbb16ad`, the commit its tag names: 9 pull requests, merged on
+2026-12-01 from 13:08 UTC to 20:01 UTC. None came from Dependabot; the developer tools' minimatch
+moved for two of its alerts, by hand. No entry's words change.
+
+- a second close of a closed organisation refused, and the rollback that withdraws a request
+  again (#2280), the refusal on the owner's word, *"2280: refuse"*;
+- `forget-me` after a wipe (#2282);
+- a Microsoft 365 tenant id taken only in a form Microsoft takes (#2284), on the owner's word,
+  *"1 yes"*;
+- OpenSSL 3.5.10-r0 in the images built here, and GoAccess without OpenSSL (#2279);
+- the developer tools' minimatch 11.0.10 (#2285) and CI's Atlas v1.4.2 (#2283), each inside its
+  three-day floor on the owner's word;
+- the plan for the appliance's move to PostgreSQL 19 (0181, #2281), decided as advised: the move
+  is alpha.28's;
+- the records of alpha.26's release (#2278);
+- alpha.26's counted nights waived in the owner's words (#2271), the one merge after alpha.26's C
+  before its tag.
+
+- **C and the freeze.** C is this fold's squash. From C until the tag only a waiver of the nights
+  may merge to `main`, and only in the owner's words: what is still open goes into alpha.28.
+- **The nights are waived** in the owner's words of 2026-12-01, for alpha.27 and alpha.28: *"I
+  waive nights and waiting for both alphas"*. The waiver goes in a pull request of its own after
+  C, and the Release waits for it. E2E (managed) and E2E (self-hosted) on Postgres and on PGlite
+  are dispatched on `main` at C, one at a time, beside C's push runs and its Windows smoke.
+- **Owed before the tag:** C's checks, its push runs and its Windows smoke, the image scans, the
+  scan of the running API (0178), and the three E2E lanes at C; the waiver; then the Release run,
+  which the owner starts from their own account, with `commit` set to C and `waive_nights` set to
+  the reason in their own words, and the approval in the `release` environment.
+- **Live's deploy** goes from alpha.26, which live runs since 2026-12-01. It is **reversible** by
+  the deploy's own rule: no file in either migration chain changes, the identity provider's pin
+  stays, and pg-boss stays 12.40.0. `managed.yml` names new database and pooler images, built here
+  on OpenSSL 3.5.10-r0, which the deploy builds by name before the hold and recreates in it; the
+  api, worker and web images move to alpha.27's.
+
 **2026-12-01: `v0.2.0-alpha.26` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-12-01. Times are UTC.
 
