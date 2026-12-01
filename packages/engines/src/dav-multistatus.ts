@@ -162,6 +162,9 @@ export function sizeOf(responseXml: string): { sizeBytes?: number } {
   return Number.isInteger(parsed) && parsed >= 0 ? { sizeBytes: parsed } : {};
 }
 
+/** XML's five predefined entities (XML 1.0 §4.6). */
+const NAMED_ENTITIES: Readonly<Record<string, string>> = { lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' };
+
 /**
  * Undo XML escaping (and unwrap CDATA) for a text node.
  *
@@ -169,18 +172,31 @@ export function sizeOf(responseXml: string): { sizeBytes?: number } {
  * so `&` in a UID arrives as `&amp;` — and some servers wrap the whole body in
  * CDATA instead. Reading the UID without undoing that would key the entry by a
  * string the ledger never stored.
+ *
+ * ONE PASS, each reference read once (an outside, read-only check of
+ * 2026-12-01, RSK-01 F25):
+ *
+ * - **Both forms of a character reference.** A server may write a CR as
+ *   `&#13;` or as `&#xD;`. Only the first was decoded, so on a target writing
+ *   the second, `&#xD;` stayed in every card's UID: verification found none
+ *   of its cards, and no lookup by UID matched.
+ * - **Once.** Entity by entity, `&#38;amp;` became `&amp;` and then `&`. It is
+ *   the text `&amp;`.
+ * - **A reference to no character stays as it was written**: one past
+ *   U+10FFFF, on which `String.fromCodePoint` threw, or a surrogate.
  */
 export function unescapeXml(text: string): string {
   const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(text);
   const raw = cdata ? cdata[1]! : text;
-  return raw
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCodePoint(Number(code)))
-    // Ampersand last, so "&amp;lt;" survives as the literal "&lt;".
-    .replace(/&amp;/g, '&');
+  return raw.replace(
+    /&(?:#x([0-9a-f]+)|#(\d+)|(lt|gt|quot|apos|amp));/gi,
+    (reference: string, hex: string | undefined, decimal: string | undefined, name: string | undefined) => {
+      if (name !== undefined) return NAMED_ENTITIES[name.toLowerCase()]!;
+      const code = hex !== undefined ? parseInt(hex, 16) : Number(decimal);
+      const isCharacter = code <= 0x10ffff && (code < 0xd800 || code > 0xdfff);
+      return isCharacter ? String.fromCodePoint(code) : reference;
+    },
+  );
 }
 
 /**
