@@ -65,6 +65,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
+- **OpenSSL's CVE-2026-124709 leaves the images built here: the databases, the pooler and the web
+  image take Alpine's libcrypto3 and libssl3 3.5.10-r0, and GoAccess no longer carries OpenSSL**
+  (workplan 0119; the image scan of 2026-12-01, Security Scan run 46677513045, read it at one high
+  in each library of each image; for GoAccess, the owner, 2026-12-01: *"Yes, goaccess without
+  OpenSSL"*). The flaw is a memory leak in OpenSSL's QUIC stream handling, and nothing here speaks
+  QUIC: PostgreSQL's and PgBouncer's TLS run over TCP, and both nginx configurations listen for
+  plain HTTP on port 80. Alpine's fix is 3.5.9-r2, and its mirror served 3.5.10-r0, OpenSSL's next
+  3.5 release, in its place the same evening, so that is what the databases, the pooler and the web
+  image take from Alpine's signed repository, under the three-day floor's exception for a security
+  fix (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed.
+  - Both Postgres builds take the two libraries at exactly 3.5.10-r0, in a RUN of their own that
+    refuses a base carrying any but 3.5.9-r0, under a new name,
+    `localhost/postgres:18.7-alpine-71bb631e36a1`, which each machine builds at its next `up`,
+    restarting its databases once.
+  - The pooler's build takes them with its five packages, seven now, at exactly 3.5.10-r0, as
+    `localhost/pgbouncer:v1.26.1-p0-05dc80ac838e`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The web image's build takes them at 3.5.9-r2 or later (3.5.10-r0 since that evening), over the
+    3.5.9-r1 of its base, and refuses a base that carries the fix. It names a floor, not an exact version: live builds the
+    image at every deploy, and Alpine's mirror keeps only a package's newest build. Its build needs
+    Alpine's mirror (`dl-cdn.alpinelinux.org`) as well as Docker Hub until nginx's image carries
+    the fix.
+  - GoAccess links OpenSSL only for a TLS server of its own, which the site's visit count never
+    starts. It is built without it now, and its image removes apk and, with it, Alpine's
+    libcrypto3 and libssl3; its build fails if the package database still lists either, if a file
+    of theirs is left, or if the binary loads one. The first visit count after a deploy builds it.
+  - The site's nginx (`deploy/compose/www.yml`) still runs 3.5.9-r1: it is upstream's image as
+    pulled, and upstream had not rebuilt the tag on 2026-12-01, so its pin waits for that rebuild.
+
 - **The developer tools' minimatch moves to 11.0.10** (workplan 0119), from 11.0.3 and 11.0.9,
   for two advisories of 2026-12-01 (Dependabot's alerts #22, high, and #23, moderate) that reach
   it only through eslint, typescript-eslint and the archiver the tests use; nothing that ships

@@ -65,8 +65,9 @@
 # nothing else. From 2026-10-31 to 2026-11-13 a RUN here also took four of
 # Alpine's security updates from Alpine's mirror (workplan 0119). PostgreSQL
 # 18.7's base carries all four, so that RUN went, and a build needed Docker Hub
-# alone until 2026-11-21, when the libxml2 RUN below came (workplan 0166 T3). The guard still refuses an `apk add` that does not name each
-# package at its exact version.
+# alone until 2026-11-21, when the libxml2 RUN below came (workplan 0166 T3),
+# and the OpenSSL RUN after it on 2026-12-01 (workplan 0119). The guard still
+# refuses an `apk add` that does not name each package at its exact version.
 #
 # THE APPLIANCE'S COPY. deploy/selfhost/postgres/Dockerfile is this file on
 # the appliance's own base (workplan 0146 T15b): compose builds
@@ -116,6 +117,40 @@ RUN set -eu; \
     now="$(installed libxml2)"; \
     if [ "$now" != 2.13.9-r5 ]; then echo "libxml2 is '$now' after the add, not 2.13.9-r5"; exit 1; fi; \
     echo "libxml2 $was -> $now"
+
+# OPENSSL 3.5.10-r0, WITH THE FIX FOR CVE-2026-124709 (workplan 0119,
+# 2026-12-01). The base's Alpine 3.24.4 carries libcrypto3 and libssl3
+# 3.5.9-r0, which the image scan reads at one high each (Security Scan run
+# 46677513045), and PostgreSQL links both for its TLS. The flaw is a memory
+# leak in OpenSSL's QUIC stream handling, and nothing here speaks QUIC: the
+# server's TLS runs over TCP. Alpine's fix is 3.5.9-r2; by the evening of
+# 2026-12-01 its mirror served 3.5.10-r0, OpenSSL's next 3.5 release, in its
+# place. Taken under the three-day floor's exception for a security fix
+# (docs/security-fix-fast-path.md, switch 2). This RUN takes both from
+# Alpine's signed repository at that exact version, as the libxml2 RUN above
+# does, and reads them from apk's own database, before and after:
+#   - before, the base must carry 3.5.9-r0. A base that carries a later build
+#     (a rebuild of the tag, or the next PostgreSQL release, which Dependabot
+#     offers) stops the build here, and THE WAY OUT is to delete this RUN and
+#     its comment in both Postgres Dockerfiles, move the names the guard
+#     prints, and take OpenSSL out of what the four documents the guard names
+#     say the build takes from Alpine's mirror;
+#   - after, both must be 3.5.10-r0.
+# Alpine's mirror keeps only a package's newest build. Once it serves a newer
+# OpenSSL than 3.5.10-r0, a machine without the image cannot build it: the
+# same way out, or a newer exact version.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    for pkg in libcrypto3 libssl3; do \
+      was="$(installed "$pkg")"; \
+      if [ "$was" != 3.5.9-r0 ]; then echo "$pkg is '$was' in the base, not 3.5.9-r0: the base carries its own, so this RUN goes (THE WAY OUT, above)"; exit 1; fi; \
+    done; \
+    apk add --no-cache libcrypto3=3.5.10-r0 libssl3=3.5.10-r0; \
+    for pkg in libcrypto3 libssl3; do \
+      now="$(installed "$pkg")"; \
+      if [ "$now" != 3.5.10-r0 ]; then echo "$pkg is '$now' after the add, not 3.5.10-r0"; exit 1; fi; \
+    done; \
+    echo "libcrypto3 and libssl3 3.5.9-r0 -> 3.5.10-r0"
 
 # uid 70's home is /var/lib/postgresql, the data volume. An interactive psql or
 # shell in the container would leave its history there, kept for as long as the

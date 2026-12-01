@@ -6,7 +6,7 @@
 # v0.76.1's table), and upstream's Dockerfile at `master` still says
 # `FROM alpine:3.20` in both stages (read on 2026-10-25). Alpine's own package
 # is GoAccess 1.10.2 on 3.24, and 1.12 only on edge. So this is upstream's own
-# Dockerfile at the tag v1.12, with five changes and no other:
+# Dockerfile at the tag v1.12, with six changes and no other:
 #
 #   1. Both stages start from a supported Alpine, by exact tag and the digest
 #      of its index. The pin taken on 2026-10-25 was 3.24.3 (amd64 and arm64
@@ -21,13 +21,14 @@
 #      privacy text were read at, instead of upstream's `COPY .` of a checkout.
 #      git checks every object against that hash.
 #   3. The run stage installs the libraries the binary loads and no more:
-#      libintl, libmaxminddb-libs, libncursesw, libssl3 and libcrypto3, with
-#      tzdata as upstream has it. Upstream's `gettext-libs` is the gettext
-#      tools' own libraries (GoAccess loads only libintl), its `openssl` is
-#      the command, and its `libmaxminddb` brings curl and a weekly GeoIP
-#      download job on 3.24 (aports 3.24-stable, main/libmaxminddb): nothing
-#      GoAccess runs. The stage ends by running the binary once, so a missing
-#      library fails the build, not the daily count.
+#      libintl, libmaxminddb-libs and libncursesw, with tzdata as upstream has
+#      it (and libssl3 and libcrypto3 until 2026-12-01: change 6). Upstream's
+#      `gettext-libs` is the gettext tools' own libraries (GoAccess loads only
+#      libintl), its `openssl` is the command, and its `libmaxminddb` brings
+#      curl and a weekly GeoIP download job on 3.24 (aports 3.24-stable,
+#      main/libmaxminddb): nothing GoAccess runs. The stage ends by running
+#      the binary once, so a missing library fails the build, not the daily
+#      count.
 #   4. The run stage ends as uid and gid 65534, nobody (since 2026-11-19,
 #      workplan 0119), the user site-visits.sh runs it as anyway: a read-only
 #      check of the repository read a last stage with no USER as one that runs
@@ -35,6 +36,23 @@
 #      after that line, so the build proves it starts as nobody.
 #   5. `make -j"$(nproc)"`: the job count quoted, as ShellCheck asks
 #      (SC2046); the same build.
+#   6. No OpenSSL (since 2026-12-01, workplan 0119; the owner, that day: "Yes,
+#      goaccess without OpenSSL"). GoAccess links OpenSSL only for a TLS
+#      server of its own, the WebSocket server of --real-time-html (with
+#      --ssl-cert and --ssl-key), which site-visits.sh never starts: it writes
+#      one report, with no network. So the build stage takes no openssl-dev,
+#      and configure runs without upstream's --with-openssl and its
+#      `LIBS="$(pkg-config --libs openssl)"`. Alpine's base carries libcrypto3
+#      and libssl3 all the same, for apk (apk-tools and libapk link them) and
+#      for busybox's ssl_client, and the image scan read both at
+#      CVE-2026-124709 on 2026-12-01 (Security Scan run 46677513045). So the
+#      run stage ends, after its one `apk add`, by removing apk-tools,
+#      libcrypto3 and libssl3, and with them what only they needed (libapk,
+#      ssl_client, zlib and the CA bundle); the build fails if the package
+#      database still lists any of them or is gone, if a file of OpenSSL's
+#      libraries is left, or if the binary loads one. Nothing can install a
+#      package in the image after that, and nothing needs to: a change is a
+#      new build from this file.
 #
 # The configure flags, the compiler, the volume, the port, the entrypoint and
 # the command are upstream's, so GoAccess behaves as the 1.12 the script was
@@ -57,7 +75,6 @@ RUN apk add --no-cache \
     gettext-dev \
     git \
     libmaxminddb-dev \
-    openssl-dev \
     linux-headers \
     ncurses-dev \
     pkgconf \
@@ -76,7 +93,8 @@ RUN git init -q . \
     && test "$(git rev-parse HEAD)" = "$UPSTREAM_COMMIT" \
     && rm -rf .git
 RUN autoreconf -fiv && rm -rf autom4te.cache
-RUN CC="clang" CFLAGS="-O3" LIBS="$(pkg-config --libs openssl)" ./configure --prefix=/usr --enable-utf8 --with-openssl --enable-geoip=mmdb
+# Without OpenSSL (the header's change 6): no --with-openssl, and no LIBS for it.
+RUN CC="clang" CFLAGS="-O3" ./configure --prefix=/usr --enable-utf8 --enable-geoip=mmdb
 RUN make -j"$(nproc)" && make DESTDIR=/dist install
 # Check dynamic dependencies
 RUN ldd /dist/usr/bin/goaccess && echo "Dependencies checked"
@@ -84,16 +102,32 @@ RUN ldd /dist/usr/bin/goaccess && echo "Dependencies checked"
 # Runtime stage
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 RUN apk add --no-cache \
-    libcrypto3 \
     libintl \
     libmaxminddb-libs \
     libncursesw \
-    libssl3 \
     tzdata
 # Copy GoAccess binary and assets
 COPY --from=builds /dist/usr/bin/goaccess /usr/bin/goaccess
 COPY --from=builds /dist/usr/share /usr/share
 COPY --from=builds /usr/share/zoneinfo /usr/share/zoneinfo
+# Not upstream's: no OpenSSL (the header's change 6). apk goes, and Alpine's
+# libcrypto3 and libssl3 with it, with what only they needed; then the package
+# database, the files and what the binary loads are read, so a leftover fails
+# the build here. It runs as root, before the USER line below.
+RUN set -eu; \
+    apk del apk-tools libcrypto3 libssl3; \
+    db=/lib/apk/db/installed; \
+    [ -s "$db" ] || { echo "$db is gone or empty after the removal, and the image scan reads it for what the image carries" >&2; exit 1; }; \
+    for pkg in apk-tools libapk libcrypto3 libssl3 ssl_client; do \
+      if grep -qx "P:$pkg" "$db"; then echo "$pkg is still installed after the removal (this file's header, change 6)" >&2; exit 1; fi; \
+    done; \
+    if grep -q -e '^D:.*libcrypto' -e '^D:.*libssl' "$db"; then echo "a package still installed needs OpenSSL (this file's header, change 6)" >&2; exit 1; fi; \
+    left="$(find / -xdev \( -name 'libcrypto.so*' -o -name 'libssl.so*' \) -print)"; \
+    if [ -n "$left" ]; then echo "OpenSSL's libraries are still in the image: $left" >&2; exit 1; fi; \
+    loads="$(ldd /usr/bin/goaccess)"; \
+    case "$loads" in *libssl*|*libcrypto*) echo "GoAccess still loads OpenSSL: $loads" >&2; exit 1 ;; esac; \
+    echo "No OpenSSL in the image. GoAccess loads:"; \
+    echo "$loads"
 # Not upstream's: nobody, from here on (the header's change 4).
 USER 65534:65534
 # Every library it needs is here: the loader refuses to start it otherwise.
