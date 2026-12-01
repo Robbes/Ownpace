@@ -348,6 +348,51 @@ describe('closing a tenant', () => {
     expect(new Date(String(byWindow.get(7)!.withdrawn_at)).getTime()).toBe(second.getTime());
   });
 
+  // 0006 §X, RSK-01 F11's first edge left open (alpha.27). Closing an
+  // organisation that is closed already, `operator.sh close` with another
+  // window or the owner's close sent again, wrote a second record beside the
+  // first: two requests stood for one erasure, and the purge completed both.
+  it('a second close moves the one request that stands: the new window and dates, and the time it was first asked for', async () => {
+    const later = new Date(NOW.getTime() + 60 * 60 * 1000);
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW, 7);
+    const moved = await closeTenant(db, LEAVING, 7, 'operator-subject', later, 14);
+
+    const records = await erasureRecords(LEAVING);
+    expect(records, 'a second close wrote a second request').toHaveLength(1);
+    const record = records[0]!;
+    expect(record.window_days).toBe(7);
+    expect(record.backup_retention_days).toBe(14);
+    expect(new Date(String(record.backups_expire_at)).getTime()).toBe(moved.backupsExpireAt.getTime());
+    expect(new Date(String(record.requested_at)).getTime(), 'the time the erasure was first asked for').toBe(
+      NOW.getTime(),
+    );
+    // The close that made the promise follows from the record: its dates less
+    // the window and the retention, both kept on it.
+    const days = (Number(record.window_days) + Number(record.backup_retention_days)) * 24 * 60 * 60 * 1000;
+    expect(new Date(String(record.backups_expire_at)).getTime() - days).toBe(later.getTime());
+    expect(record.withdrawn_at, 'a moved promise read as a withdrawal').toBeNull();
+    expect(record.purged_at).toBeNull();
+  });
+
+  it('a close after a reopen asks again, and a second close moves that request, never the withdrawn one', async () => {
+    const reopenedAt = new Date(NOW.getTime() + 60 * 60 * 1000);
+    const askedAgain = new Date(NOW.getTime() + 2 * 60 * 60 * 1000);
+    const moved = new Date(NOW.getTime() + 3 * 60 * 60 * 1000);
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await reopenTenant(db, LEAVING, reopenedAt);
+    await closeTenant(db, LEAVING, 7, 'owner@acme.example', askedAgain);
+    await closeTenant(db, LEAVING, 0, 'operator-subject', moved);
+
+    const records = await erasureRecords(LEAVING);
+    expect(records).toHaveLength(2);
+    const withdrawn = records.find((r) => r.withdrawn_at !== null)!;
+    expect(withdrawn.window_days, 'the withdrawn request took the later promise').toBe(30);
+    expect(new Date(String(withdrawn.withdrawn_at)).getTime()).toBe(reopenedAt.getTime());
+    const standing = records.find((r) => r.withdrawn_at === null)!;
+    expect(standing.window_days).toBe(0);
+    expect(new Date(String(standing.requested_at)).getTime()).toBe(askedAgain.getTime());
+  });
+
   it('records the backup promise, both the number and the date it produced', async () => {
     // T5. `purged_at` is when the rows left the LIVE database; every backup
     // taken before that still contains them. A record that offers no second
@@ -452,6 +497,17 @@ describe('purging a tenant', () => {
     expect(withdrawn.retained_invoice_ids).toEqual([]);
     expect(withdrawn.invoice_numbers).toEqual([]);
     expect(withdrawn.purged_counts).toEqual({});
+  });
+
+  it('close, close again and purge completes exactly one record: the request as the second close moved it', async () => {
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await closeTenant(db, LEAVING, 0, 'operator-subject', NOW);
+    await purgeTenant(db, LEAVING, NOW);
+
+    const records = await erasureRecords(LEAVING);
+    expect(records, 'the operator\'s lists would name this erasure\'s invoices twice').toHaveLength(1);
+    expect(records[0]!.purged_at).not.toBeNull();
+    expect(records[0]!.window_days).toBe(0);
   });
 
   it('passes by a request withdrawn before managed 0070, which a reopen marked with a window of -1', async () => {

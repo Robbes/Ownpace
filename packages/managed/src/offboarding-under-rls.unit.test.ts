@@ -137,6 +137,23 @@ describe('offboarding under the role the API really uses', () => {
     }
   });
 
+  it('a second close moves the one erasure record as this role, writing no second (0006 §X, RSK-01 F11)', async () => {
+    await withTenant(driver, TENANT, (db) =>
+      closeTenant(db as unknown as PgDatabase, TENANT, 30, 'owner@example.test', NOW),
+    );
+    await withTenant(driver, TENANT, (db) =>
+      closeTenant(db as unknown as PgDatabase, TENANT, 7, 'operator-subject', NOW),
+    );
+
+    const conn = await driver.acquire();
+    try {
+      const { rows } = await conn.query<{ window_days: number }>(`SELECT window_days FROM erasure_record`);
+      expect(rows.map((r) => r.window_days)).toEqual([7]);
+    } finally {
+      conn.release();
+    }
+  });
+
   it('cannot DELETE an erasure record as the request path', async () => {
     await withTenant(driver, TENANT, (db) =>
       closeTenant(db as unknown as PgDatabase, TENANT, 7, 'owner@example.test', NOW),

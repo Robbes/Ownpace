@@ -4,6 +4,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **Closing an organisation that is closed already moves its one erasure request, instead of
+  writing a second beside it** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F11, the
+  first of the two edges alpha.26 left open). `operator.sh close` with another window, or the
+  owner's close sent again, wrote a second erasure record while the first still stood, and the
+  purge completed both: the operator's lists of what an erasure kept named its invoices twice, and
+  their paging, which takes one record per erasure, broke. A close now moves the request that
+  stands to its own window, retention and backup date, which the closure holds and the purge keeps,
+  and keeps the time the erasure was first asked for. The close that made the promise still follows
+  from the record: its backup date less its window and its retention. A replaced promise is not a
+  withdrawal: `withdrawn_at` stays the reopen's alone. No migration.
+  `packages/managed/src/offboarding.unit.test.ts` holds it.
+
+- **The rollback from the copy before an update withdraws again a request withdrawn after the
+  copy, and keeps the numbers of the invoice copies an erasure deleted** (0006 §X, RSK-01 F11, the
+  second edge). `copy-before-update.sh since` wrote down every erasure record without
+  `withdrawn_at`, so a request an organisation withdrew by reopening came back as one that stands;
+  and without `invoice_numbers` (managed 0054), so an erasure after the copy came back without the
+  Moneybird numbers it kept, which the purge that erases the organisation again does not write a
+  second time. Both are carried now. In a database restored from before managed 0070, which has no
+  `withdrawn_at`, the withdrawal is marked as a reopen marked it then, with a window of -1, which
+  0070's purge reads as withdrawn once that release is deployed again. A database read before 0070
+  is read as it is. `scripts/one-copy-before-each-update.unit.test.ts` holds both shapes, and that
+  the file carries every column of the record.
+
 ## [0.2.0-alpha.26] - 2026-12-01
 
 The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from

@@ -329,7 +329,8 @@ export function tenantRef(tenantId: string): string {
  * both as they were written. The one test, in both statements that ask it: the
  * reopen marks only a record that stands, so an earlier withdrawal keeps its
  * time, and the purge completes only a record that stands, so a request that
- * was withdrawn and then asked again leaves one completed record, not two.
+ * was withdrawn and then asked again leaves one completed record, not two. A
+ * close asks it too: a request that stands is moved, never written twice.
  */
 const REQUEST_STANDS = sql`withdrawn_at IS NULL AND window_days <> -1`;
 
@@ -414,15 +415,40 @@ export async function closeTenant(
   // given cannot. Storing only the date would leave nobody able to say how it
   // was arrived at, and storing only the number would leave the date to be
   // recomputed under whatever retention happens to be current.
-  await db.execute(sql`
-    INSERT INTO erasure_record (
-      tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at
-    )
-    VALUES (
-      ${tenantRef(tenantId)}, ${now}, ${windowDays},
-      ${timeline.backupRetentionDays}, ${timeline.backupsExpireAt}
-    )
+  //
+  // One request per erasure (0006 §X, RSK-01 F11's first edge, alpha.27). A
+  // close of an organisation that is closed already, `operator.sh close` with
+  // another window or the owner's close sent again, moves the promise of the
+  // request that stands: its window, retention and backup date become this
+  // close's, which the closure above holds and the purge keeps. It keeps
+  // `requested_at`, when the erasure was first asked for, and the close that
+  // made the promise still follows from the record: its backup date less its
+  // window and retention. Not a second record, which stood beside the first
+  // until the purge completed both, so that the operator's lists named the
+  // erasure's invoices twice; and not a withdrawal of the first, which
+  // `withdrawn_at` keeps for a reopen alone. Only a close that finds no
+  // request standing writes one: the first, and the first after a reopen.
+  // A second close in the same moment waits on the `tenant` row's update
+  // above, so it finds the first's record and moves it.
+  const moved = await db.execute(sql`
+    UPDATE erasure_record
+       SET window_days = ${windowDays},
+           backup_retention_days = ${timeline.backupRetentionDays},
+           backups_expire_at = ${timeline.backupsExpireAt}
+     WHERE tenant_ref = ${tenantRef(tenantId)} AND purged_at IS NULL AND ${REQUEST_STANDS}
+    RETURNING id
   `);
+  if (resultRows(moved).length === 0) {
+    await db.execute(sql`
+      INSERT INTO erasure_record (
+        tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at
+      )
+      VALUES (
+        ${tenantRef(tenantId)}, ${now}, ${windowDays},
+        ${timeline.backupRetentionDays}, ${timeline.backupsExpireAt}
+      )
+    `);
+  }
 
   return {
     purgeAfter,

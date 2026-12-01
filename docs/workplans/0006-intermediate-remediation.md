@@ -1010,10 +1010,16 @@ Postgres and on PGlite, one at a time, on the commit it merged.
     request was completed too, and the operator's lists of what an erasure kept named its invoices
     twice. The term itself was never lost: the request's dates still give it. Managed migration
     0070 adds `erasure_record.withdrawn_at`, which a reopen sets while the promised window stays,
-    and the purge completes only a request that stands, an old -1 read as withdrawn too. Two edges
-    are left: closing an organisation that is already closed still writes a second open record,
-    and `copy-before-update.sh since` carries no `withdrawn_at`, so a rollback to a copy taken
-    before 0070 would bring a withdrawal made after it back as a request that stands.
+    and the purge completes only a request that stands, an old -1 read as withdrawn too. The two
+    edges this left are closed for alpha.27 (#PRNUM), without a migration. A close of an
+    organisation that is closed already wrote a second open record; it now moves the request that
+    stands to its own window, retention and backup date, keeps the time the erasure was first
+    asked for, and leaves `withdrawn_at` to the reopen alone. And `copy-before-update.sh since`
+    carried no `withdrawn_at`, so a rollback brought a withdrawal made after the copy back as a
+    request that stands; it carries it now, as a window of -1, the mark of a reopen before 0070,
+    into a database restored from before 0070. Beside it, `since` carried no `invoice_numbers`
+    either (managed 0054): a rollback after an erasure lost the Moneybird numbers the erasure kept.
+    It carries every column of the record now, which its test holds.
   - **F12.** The quoted line re-pins an organisation's agreed prices when the stored ones cannot be
     read, which sounded like an invoice changing unseen. No invoice and no payment read them: the
     one reader was `POST /api/billing/estimate`, which no screen called and whose description said

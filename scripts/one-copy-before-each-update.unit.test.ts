@@ -1650,10 +1650,13 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       VALUES ('${E.closed}', ${ref(T.closed)}, now() - interval '2 hours', 7, 7, now() + interval '14 days');
     DELETE FROM tenant_closure WHERE tenant_id = '${T.reopened}';
     UPDATE tenant SET status = 'active' WHERE id = '${T.reopened}';
+    -- The reopen withdraws the request and says when, its window kept (managed 0070).
+    UPDATE erasure_record SET withdrawn_at = now() - interval '1 hour' WHERE id = '${E.reopened}';
     INSERT INTO erasure_record (id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at,
-                                purged_at, purged_counts, revocations)
+                                purged_at, purged_counts, revocations, invoice_numbers)
       VALUES ('${E.erased}', ${ref(T.erased)}, now() - interval '90 minutes', 0, 7, now() + interval '7 days',
-              now() - interval '80 minutes', '{"tenant": 1}'::jsonb, '[{"kind": "imap", "outcome": "not_applicable"}]'::jsonb);
+              now() - interval '80 minutes', '{"tenant": 1}'::jsonb, '[{"kind": "imap", "outcome": "not_applicable"}]'::jsonb,
+              ARRAY['2026-0007']::text[]);
     DELETE FROM mailbox_mapping WHERE tenant_id = '${T.erased}';
     DELETE FROM mailbox WHERE tenant_id = '${T.erased}';
     DELETE FROM connection WHERE tenant_id = '${T.erased}';
@@ -1744,9 +1747,26 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
         await now(`SELECT t.id FROM tenant t JOIN tenant_closure c ON c.tenant_id = t.id
                     WHERE t.status = 'closed' AND c.purge_after <= now() ORDER BY t.id`),
       ).toEqual([{ id: T.erased }]);
-      // The erasure records exactly as they are now: nothing deletes one.
+      // The erasure records exactly as they are now: nothing deletes one. The
+      // request withdrawn after the copy is withdrawn again, at its time.
       const records = 'SELECT * FROM erasure_record ORDER BY id';
       expect(await now(records)).toEqual(await after(records));
+      // Every column of the record is one the file carries: the Moneybird
+      // numbers of the copies an erasure deleted (managed 0054) were not.
+      const columns = (await now(
+        `SELECT column_name FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'erasure_record' ORDER BY column_name`,
+      )).map((c) => String(c.column_name));
+      const carried = new Set(
+        [...sql.matchAll(/INSERT INTO erasure_record \(([^)]*)\)/g)].flatMap((m) => m[1]!.split(',').map((c) => c.trim())),
+      );
+      expect(columns.filter((c) => !carried.has(c)), 'a column of the erasure record the rollback does not carry').toEqual([]);
+      expect(await now(`SELECT invoice_numbers FROM erasure_record WHERE id = '${E.erased}'`)).toEqual([
+        { invoice_numbers: ['2026-0007'] },
+      ]);
+      const reopenedRequest = `SELECT window_days, withdrawn_at FROM erasure_record WHERE id = '${E.reopened}'`;
+      expect((await now(reopenedRequest))[0]?.withdrawn_at, 'a request withdrawn after the copy came back standing').toBeTruthy();
+      expect(await now(reopenedRequest)).toEqual(await after(reopenedRequest));
       // Deleted after it, deleted again: the connection and its credential, the
       // migration, the person, the membership; a withdrawn grant's token gone.
       expect(await now(`SELECT id FROM connection WHERE tenant_id = '${T.trimmed}' ORDER BY id`)).toEqual([{ id: C.kept }]);
@@ -1776,6 +1796,60 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       expect(commands.sort()).toEqual([
         './deploy/compose/idp-strays.sh --subject 100002 --remove',
         './deploy/compose/idp-strays.sh --subject 100003 --remove',
+      ]);
+    },
+    PGLITE_CASE_MS,
+  );
+
+  // A copy taken before managed 0070 has no `withdrawn_at`. The rollback from
+  // alpha.26's deploy restores one (0006 §X, RSK-01 F11's second edge left
+  // open): there, a withdrawal made after the copy is marked as a reopen
+  // marked it before 0070, with a window of -1, which 0070's purge reads as
+  // withdrawn once the release that holds it is deployed again.
+  const before0070 = (dir: string, withdrawals = '') =>
+    withDbAt(dir, (db) => db.exec(`${withdrawals} ALTER TABLE erasure_record DROP COLUMN withdrawn_at;`));
+
+  it(
+    'applied to a database restored from before managed 0070, it marks a request withdrawn after the copy with the window of -1 a reopen wrote then',
+    async () => {
+      const { r, sql } = since();
+      expect(r.status, r.out).toBe(0);
+      const dir = restored();
+      await before0070(dir);
+      await withDbAt(dir, (db) => db.exec(sql));
+      const now = async (q: string) => rows(dir, q);
+
+      expect(await now(`SELECT window_days FROM erasure_record WHERE id = '${E.reopened}'`), 'the withdrawn request came back standing').toEqual([
+        { window_days: -1 },
+      ]);
+      // The others as they are now, but for the column this database lacks.
+      const others = `SELECT id, tenant_ref, requested_at, window_days, backup_retention_days, backups_expire_at, purged_at,
+                             retained_invoice_ids, invoice_numbers, revocations, purged_counts, created_at
+                        FROM erasure_record WHERE id <> '${E.reopened}' ORDER BY id`;
+      expect(await now(others)).toEqual(await rows(afterDb, others));
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    'read from a database before managed 0070, it writes what that one holds, a withdrawal as its window of -1, and the restore keeps it',
+    async () => {
+      const afterOld = join(tempDir('since-after-before-0070-'), 'pg');
+      cpSync(afterDb, afterOld, { recursive: true });
+      await before0070(afterOld, 'UPDATE erasure_record SET window_days = -1 WHERE withdrawn_at IS NOT NULL;');
+      const s = stage();
+      plantCopy(s, 3 * HOUR);
+      const r = run(s, ['since'], { STUB_PGLITE: afterOld });
+      expect(r.status, r.out).toBe(0);
+      const written = filesIn(s.dir).filter((f) => /^since-the-copy-\d{8}T\d{6}Z\.sql$/.test(f));
+      expect(written).toHaveLength(1);
+      const dir = restored();
+      await before0070(dir);
+      await withDbAt(dir, (db) => db.exec(readFileSync(join(s.dir, written[0]!), 'utf8')));
+      const records = 'SELECT * FROM erasure_record ORDER BY id';
+      expect(await rows(dir, records)).toEqual(await rows(afterOld, records));
+      expect(await rows(dir, `SELECT window_days FROM erasure_record WHERE id = '${E.reopened}'`)).toEqual([
+        { window_days: -1 },
       ]);
     },
     PGLITE_CASE_MS,

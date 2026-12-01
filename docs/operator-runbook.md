@@ -767,11 +767,12 @@ gone. Steps 4, 6 and 10 do each of them again; do not skip them.
    One transaction: an error stops it and nothing it did stays, and it refuses a database none
    of whose organisations it lists. An organisation erased after the copy comes back closed and
    due at once, for the hourly purge; every other organisation's status and closure are as they
-   were before the rollback; the erasure records are all of them; connections, migrations,
-   people and memberships deleted after the copy are deleted again; a grant withdrawn after it
-   loses its token again. It prints how many organisations the purge will erase again, and
-   then one `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in
-   account to remove again: keep them for step 10.
+   were before the rollback; the erasure records are all of them, a request withdrawn after the
+   copy withdrawn again; connections, migrations, people and memberships deleted after the copy
+   are deleted again; a grant withdrawn after it loses its token again. It prints how many
+   organisations the purge will erase again, and then one
+   `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in account to
+   remove again: keep them for step 10.
 7. **The sign-in service's database**, the same way as step 5, with the
    `zitadel-ownpace-live-<stamp>.dump` beside it: step 3 of the note `dump-idp.sh` wrote there
    (`zitadel-ownpace-live-<stamp>.txt`). The roles only on a new server: on the same one they
