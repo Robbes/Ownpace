@@ -401,7 +401,12 @@ export const erasureRecord = pgTable('erasure_record', {
   id: uuid('id').primaryKey().defaultRandom(),
   tenantRef: text('tenant_ref').notNull(),
   requestedAt: timestamp('requested_at', { withTimezone: true }).notNull(),
+  // The window as the close promised it, also once withdrawn. -1 only on a
+  // request withdrawn before managed 0070, when a reopen overwrote it.
   windowDays: integer('window_days').notNull(),
+  // When the organisation's reopen withdrew the request; NULL while it stands
+  // (managed 0070, RSK-01 F11). The purge completes only a record that stands.
+  withdrawnAt: timestamp('withdrawn_at', { withTimezone: true }),
   // Nullable on purpose: records written before 0085 T5 carry no promise about
   // backups, and inventing one for them retroactively would be writing a
   // commitment nobody gave.

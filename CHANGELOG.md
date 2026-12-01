@@ -46,6 +46,18 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   host-side caller asks it on 127.0.0.1, and a container reaches it by name on
   `ownpace_dev-network`; `scripts/a-port-published-on-purpose.unit.test.ts` holds both.
 
+- **Reopening a closed organisation keeps the window its close promised, and the erasure that
+  follows completes one record, not two** (0006 §X: an outside, read-only check of 2026-12-01,
+  RSK-01 F11; the owner decided on 2026-12-01 that it may take a managed migration). A reopen
+  marked the withdrawn erasure request by overwriting its `window_days` with -1, and the purge
+  never read that mark: after a close, a reopen, a second close and the purge, the withdrawn
+  request was completed too, so the operator's lists of what an erasure kept named its invoices
+  twice, and their paging, which takes one record per erasure, broke. Managed migration 0070 adds
+  `erasure_record.withdrawn_at`; a reopen sets it and leaves the window as promised, and the purge
+  completes only a request that stands. A request withdrawn before 0070 keeps its -1 and gets no
+  invented time, and the purge passes it by as well. The tasks' system role may now read the two
+  columns the purge picks by. `packages/managed/src/offboarding.unit.test.ts` holds it.
+
 ### Security
 
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
