@@ -63,6 +63,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   appliance, whose `uninstall-task.cmd -IncludeData` deletes `secrets.cmd` with the rest of its
   data. `apps/selfhost/src/forget-me.unit.test.ts` holds it.
 
+### Security
+
+- **The developer tools' minimatch moves to 11.0.10** (workplan 0119), from 11.0.3 and 11.0.9,
+  for two advisories of 2026-12-01 (Dependabot's alerts #22, high, and #23, moderate) that reach
+  it only through eslint, typescript-eslint and the archiver the tests use; nothing that ships
+  holds minimatch. npm published 11.0.10 on 2026-11-30 at 19:39 UTC, and it is taken inside its
+  three-day floor on the owner's words of 2026-12-01: *"I waive nights and waiting for both
+  alphas"*, and, of these advisories, *"Take it"*. `pnpm-workspace.yaml`'s override, which already
+  held every minimatch on the 11 line, now names 11.0.10.
+
 ## [0.2.0-alpha.26] - 2026-12-01
 
 The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from
