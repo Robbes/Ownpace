@@ -4,6 +4,23 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: what alpha.27 moves: OpenSSL in the images built here, the developer tools'
+minimatch and CI's Atlas.** The fold for `v0.2.0-alpha.27` (0146's entry of the same day) carries
+what `main` merged after alpha.26's C, three of which this plan tracks, each in its own entry below:
+
+- OpenSSL 3.5.10-r0 in the images built here (#2279): `managed.yml` names
+  `localhost/postgres:18.7-alpine-71bb631e36a1` and `localhost/pgbouncer:v1.26.1-p0-05dc80ac838e`,
+  and `dev.yml` and `deploy/selfhost/compose.yml` the same Postgres name; the web image takes
+  3.5.9-r2 or later when it is built, so its build reaches Alpine's mirror too; GoAccess
+  (`localhost/goaccess:1.12`, `site-visits.sh`) keeps its name and is built without OpenSSL. The
+  site's nginx stays on upstream's tag, which upstream had not rebuilt;
+- the developer tools' minimatch 11.0.10 (#2285), dev only;
+- in CI only, the migration lint's Atlas v1.4.2 (#2283).
+
+No npm package that ships moves, and pg-boss stays 12.40.0. Live takes the two new images with
+its deploy, which builds them by name before the hold and recreates the databases and the pooler
+in it; an appliance builds its new Postgres image at its next `up -d`.
+
 **2026-12-01, evening: OpenSSL 3.5.10-r0 in the images built here, under the three-day floor's
 security-fix exception, for CVE-2026-124709; GoAccess without OpenSSL, on the owner's word.** On
 branch `claude/ownpace-public-readiness-y7orc6-a27-openssl`, from `main` at `7d83b00a`.

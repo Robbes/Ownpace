@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.27] - 2026-12-01
+
+The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an
+organisation that is closed already is refused instead of writing a second erasure request, the
+rollback from the copy before an update withdraws again a request withdrawn after the copy, and
+the appliance's `forget-me` still withdraws the Google tokens in its environment after a wipe. A
+Microsoft 365 tenant id is taken only in a form Microsoft takes. The database, pooler and web
+images take OpenSSL 3.5.10-r0 for CVE-2026-124709, and GoAccess is built without OpenSSL; the
+developer tools' minimatch moves to 11.0.10, and CI's migration lint to Atlas v1.4.2. No migration
+and no job schema moves, so live's deploy of this release is reversible.
+
 ### Changed
 
 - **A Microsoft 365 tenant id is taken only in a form Microsoft takes** (the owner, 2026-12-01:
