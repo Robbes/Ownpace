@@ -89,6 +89,12 @@ import {
   createPgDb,
   pgDriver,
   createPgliteDb,
+  CARRIED_FROM_POSTGRES_MAJOR,
+  PGLITE_POSTGRES_MAJOR,
+  holdPgliteLock,
+  pgVersionOf,
+  pgliteLayout,
+  type PgliteLock,
   type LedgerConnection,
   type LedgerDriver,
 } from '@openmig/ledger';
@@ -178,10 +184,40 @@ async function readTheData(): Promise<TheData> {
     if (!existsSync(join(dataDir, 'PG_VERSION'))) {
       return nothingRead(`There is no database in ${dataDir} (SELFHOST_PGLITE_DIR).`);
     }
+    // A PostgreSQL 18 directory is carried over by the appliance at its start, where its
+    // lines are read, not here (workplan 0181 §3.1); this build's PGlite opens 19 only.
+    const major = pgVersionOf(dataDir);
+    if (major !== PGLITE_POSTGRES_MAJOR) {
+      throw new Error(
+        `The database in ${dataDir} (SELFHOST_PGLITE_DIR) was made by PostgreSQL ${major}, and this ` +
+          `release reads PostgreSQL ${PGLITE_POSTGRES_MAJOR}. ` +
+          (major === CARRIED_FROM_POSTGRES_MAJOR
+            ? 'Start the appliance of this release once, so it carries the database over, stop it, and run forget-me again.'
+            : 'Run the forget-me of the release that made it.') +
+          ' Nothing has been withdrawn.',
+      );
+    }
+    // Two processes writing one PGlite database damage it: not while the appliance runs on it.
+    let lock: PgliteLock;
+    try {
+      lock = await holdPgliteLock(pgliteLayout(dataDir).lock, { holder: 'forget-me' });
+    } catch (err) {
+      throw new Error(`${messageOf(err)} Nothing has been withdrawn.`, { cause: err });
+    }
     try {
       const made = await createPgliteDb({ dataDir });
-      opened = { driver: made.driver, close: made.close };
+      opened = {
+        driver: made.driver,
+        close: async () => {
+          try {
+            await made.close();
+          } finally {
+            lock.release();
+          }
+        },
+      };
     } catch (err) {
+      lock.release();
       // A database is there, and it would not open: not what a wipe leaves.
       throw new Error(
         `The database in ${dataDir} (SELFHOST_PGLITE_DIR) could not be opened: ` +

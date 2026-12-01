@@ -17,6 +17,13 @@ export * from './driver.ts';
 // The PGlite implementation (workplan 0016). Imported explicitly by the
 // appliance; the managed edition never touches it.
 export * from './pglite-driver.ts';
+// Before PGlite opens the appliance's directory: its lock, and a PostgreSQL 18
+// directory carried over to 19 (workplan 0181). The carry-over itself,
+// `pglite-carry-over.ts`, is NOT exported: it imports the old engine, which
+// only its own process loads.
+export * from './pglite-directory.ts';
+export * from './pglite-lock.ts';
+export * from './pglite-ready.ts';
 export * from './db-types.ts';
 export * from './schema-pg.ts';
 export * from './cutover-store.ts';

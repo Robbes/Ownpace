@@ -4,9 +4,15 @@
  * The PGlite implementation of the connection seam (workplan 0016 P2).
  *
  * PGlite is real Postgres compiled to WASM, running **in-process**: no service,
- * no port, no `initdb`, no major-version upgrade to perform on somebody's
- * laptop. ADR-0023 is untouched — same SQL, same migrations, same schema, same
- * RLS policies. The *server* goes away, not Postgres.
+ * no port, no `initdb`. ADR-0023 is untouched — same SQL, same migrations, same
+ * schema, same RLS policies. The *server* goes away, not Postgres.
+ *
+ * A PostgreSQL major still moves with PGlite's: 0.5 is PostgreSQL 18, 0.6 is
+ * 19, and neither opens the other's directory. The appliance's start carries
+ * an 18 directory over before this driver opens it (`pglite-ready.ts`,
+ * workplan 0181; ADR-0028's rule), so this driver only ever opens what its own
+ * engine wrote. This header used to promise no major-version upgrade on
+ * somebody's laptop; the move to 0.6 is one.
  *
  * Four things here are not optional, and each is a finding rather than a
  * preference:
@@ -88,6 +94,16 @@ import { assertRoleName, type LedgerConnection, type LedgerDriver } from './driv
 import { rethrowWithoutValues } from './driver-errors.ts';
 import type { PgDatabase } from './db-types.ts';
 
+/**
+ * Another PGlite build to open with, and its pgcrypto: for the tests that stand
+ * in for a PostgreSQL 18 server, live's and the OTA stack's (workplan 0181 D5
+ * (c)), which pass the old engine. The appliance never passes one.
+ */
+export interface PgliteEngine {
+  readonly PGlite: typeof PGlite;
+  readonly pgcrypto: unknown;
+}
+
 export interface PgliteDriverOptions {
   /**
    * Where the database lives on disk.
@@ -105,6 +121,8 @@ export interface PgliteDriverOptions {
    * migration chain still runs as the owner that has to create those policies.
    */
   readonly role?: string;
+  /** Another engine than this build's PGlite: the tests' PostgreSQL 18 (`PgliteEngine`). */
+  readonly engine?: PgliteEngine;
 }
 
 /**
@@ -227,9 +245,13 @@ export function pgliteDriver(options: PgliteDriverOptions = {}): PgliteLedgerDri
   async function open(): Promise<PGlite> {
     if (!opening) {
       opening = (async () => {
+        const engine = options.engine;
+        const extensions = { pgcrypto: (engine?.pgcrypto ?? pgcrypto) as typeof pgcrypto };
         const db = options.dataDir
-          ? new PGlite(options.dataDir, { extensions: { pgcrypto } })
-          : await openInMemory();
+          ? new (engine?.PGlite ?? PGlite)(options.dataDir, { extensions })
+          : engine
+            ? new engine.PGlite({ extensions })
+            : await openInMemory();
         await db.waitReady;
 
         log.info(`[pglite] ready (${options.dataDir ?? 'in-memory'})`);

@@ -180,6 +180,11 @@ describe('the staged payload', () => {
       'ui/index.html',
       // Whole, not bundled — its WASM is loaded relative to its own location.
       'node_modules/@electric-sql/pglite/package.json',
+      // The carry-over of a PostgreSQL 18 database (0181): its program, the old engine under
+      // its own name, and the dump tool, both whole for the same reason as PGlite.
+      'carry-over.mjs',
+      'node_modules/pglite-postgres18/package.json',
+      'node_modules/@electric-sql/pglite-tools/package.json',
       // The operator scripts. Without these, Phase 3 of the Windows runbook
       // tells somebody to fetch four files out of a source checkout — on a
       // machine the product promises needs nothing installed.
@@ -206,7 +211,7 @@ describe('the staged payload', () => {
     // reader of the user's environment is `pg`'s pgpass, which reads $HOME,
     // and the image sets HOME. A dependency that starts calling it fails here
     // rather than at a self-hoster's start.
-    for (const file of ['appliance.mjs', 'start.mjs']) {
+    for (const file of ['appliance.mjs', 'start.mjs', 'carry-over.mjs']) {
       const text = readFileSync(join(payload, file), 'utf-8');
       expect(text.match(/\buserInfo\s*\(/g), `${file} calls os.userInfo()`).toBeNull();
     }
@@ -450,6 +455,69 @@ describe('the staged payload, running', () => {
     const res = await fetch('http://127.0.0.1:18432/status');
     expect(((await res.json()) as { mappings: unknown[] }).mappings).toHaveLength(1);
   }, 180_000);
+});
+
+describe('a PostgreSQL 18 database, carried over by the payload at its first start (0181 T2)', () => {
+  // Made as an older appliance made it: PGlite 0.5.17, from the payload's own copy of it, the
+  // staged chain applied one transaction per file, as the runner applies it, and some items.
+  const BUILD_18 = `
+    import { readFileSync, readdirSync } from 'node:fs';
+    import { join } from 'node:path';
+    import { PGlite } from 'pglite-postgres18';
+    import { pgcrypto } from 'pglite-postgres18/contrib/pgcrypto';
+    const [dir, migrations] = process.argv.slice(1);
+    const db = new PGlite(dir, { extensions: { pgcrypto } });
+    await db.waitReady;
+    await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
+    for (const f of readdirSync(migrations).filter((n) => n.endsWith('.sql')).sort()) {
+      await db.exec('BEGIN');
+      await db.exec(readFileSync(join(migrations, f), 'utf8'));
+      await db.query('INSERT INTO schema_migrations (version) VALUES ($1)', [f]);
+      await db.exec('COMMIT');
+    }
+    await db.exec("INSERT INTO tenant (id, name) VALUES ('11111111-1111-4111-8111-111111111111', 'selfhost')");
+    await db.exec("INSERT INTO app_event (tenant_id, level, event, reference) SELECT '11111111-1111-4111-8111-111111111111', 'warn', 'selfhost.pass_failed', substr(md5(g::text), 1, 8) FROM generate_series(1, 250) g");
+    await db.close();
+    console.log('built');
+  `;
+
+  it('reads the old database with its own engine, carries it over, and serves on PostgreSQL 19', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'openmig-carry-'));
+    const dir = join(root, 'pglite');
+    try {
+      execFileSync(process.execPath, ['--input-type=module', '-e', BUILD_18, dir, join(payload, 'migrations')], {
+        cwd: payload,
+        stdio: ['ignore', 'pipe', 'inherit'],
+      });
+      expect(readFileSync(join(dir, 'PG_VERSION'), 'utf-8').trim()).toBe('18');
+
+      log = '';
+      const proc = spawn(process.execPath, ['start.mjs'], {
+        cwd: payload,
+        env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', PORT: '18437', SELFHOST_PGLITE_DIR: dir },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      proc.stdout?.on('data', (b) => (log += b));
+      proc.stderr?.on('data', (b) => (log += b));
+      child = proc;
+      await waitForHealth('http://127.0.0.1:18437/healthz', 150_000);
+      await waitForLog('schema up to date');
+      expect(log).toMatch(/made by PostgreSQL 18; carrying it over to 19/);
+      expect(log).toMatch(/carried over from PostgreSQL 18\.\d+ to 19\.\d+/);
+      expect(log).toContain('schema up to date');
+      expect(log).not.toContain('applying 0001_baseline.sql');
+      expect(await stop(proc)).toBe(0);
+
+      expect(readFileSync(join(dir, 'PG_VERSION'), 'utf-8').trim()).toBe('19');
+      const kept = readdirSync(root).filter((n) => n.startsWith('pglite.postgresql-18-'));
+      expect(kept).toHaveLength(1);
+      expect(readFileSync(join(root, kept[0]!, 'PG_VERSION'), 'utf-8').trim()).toBe('18');
+      // Let go at the clean stop: the next start, or forget-me, may open it.
+      expect(existsSync(join(root, 'pglite.lock'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 240_000);
 });
 
 describe('an unwritable data directory fails as an unwritable data directory', () => {

@@ -24,12 +24,17 @@
  * ```
  *   <out>/
  *     appliance.mjs        the bundled server (~2.8 MB, one file)
+ *     carry-over.mjs       the carry-over of a PostgreSQL 18 database to 19, run
+ *                          as a process of its own at a first start (0181)
  *     start.mjs            the entry point a service manager runs
  *     package.json         {"type":"module"} — makes .mjs siblings resolvable
  *     migrations/*.sql     the REAL migration chain, byte-identical
  *     ui/                  the built operating UI (ADR-0026)
  *     node_modules/
  *       @electric-sql/pglite/   deliberately NOT bundled — see below
+ *       @electric-sql/pglite-tools/  pg_dump, for the carry-over: WASM too
+ *       pglite-postgres18/      PGlite 0.5.17, PostgreSQL 18: the carry-over
+ *                               reads an older appliance's database with it
  * ```
  *
  * ### PGlite must stay external
@@ -632,6 +637,8 @@ const handle = await start({
   pgliteDataDir,
   configDir,
   migrationsDir: process.env.SELFHOST_MIGRATIONS_DIR ?? join(here, 'migrations'),
+  // A database made by PostgreSQL 18 is carried over to 19 by this program, beside the bundle.
+  pgliteCarryOverScript: join(here, 'carry-over.mjs'),
   uiDir: process.env.SELFHOST_UI_DIR ?? join(here, 'ui'),
   host: process.env.HOST ?? '127.0.0.1',
   port: Number(process.env.PORT ?? 8080),
@@ -682,6 +689,27 @@ async function main() {
     { stdio: ['ignore', 'ignore', 'inherit'], cwd: REPO },
   );
 
+  // 1b. The carry-over, as a second file: the start runs it as a process of its own, so the two
+  //     engines it loads never sit in the server's memory (workplan 0181 §3.2). Its three
+  //     packages stay external for the same reason as PGlite's: WASM found via import.meta.url.
+  console.log('  bundling the carry-over …');
+  execFileSync(
+    esbuildBin(),
+    [
+      join(REPO, 'packages/ledger/src/pglite-carry-over-child.ts'),
+      '--bundle',
+      '--platform=node',
+      '--format=esm',
+      '--target=node22',
+      '--external:@electric-sql/pglite',
+      '--external:@electric-sql/pglite-tools',
+      '--external:pglite-postgres18',
+      "--banner:js=import{createRequire as __cr}from 'node:module';const require=__cr(import.meta.url);",
+      `--outfile=${join(out, 'carry-over.mjs')}`,
+    ],
+    { stdio: ['ignore', 'ignore', 'inherit'], cwd: REPO },
+  );
+
   const build = buildIdentity();
   writeFileSync(
     join(out, 'start.mjs'),
@@ -699,6 +727,16 @@ async function main() {
     recursive: true,
     dereference: true, // pnpm's store is symlinks; an installer copies files.
   });
+
+  // 2b. The carry-over's two packages, whole for the same reason: the old engine under its own
+  //     name, and the dump tool whose PostgreSQL 19 pg_dump reads it (0181 §3.2).
+  for (const [name, into] of [
+    ['pglite-postgres18', 'node_modules/pglite-postgres18'],
+    ['@electric-sql/pglite-tools', 'node_modules/@electric-sql/pglite-tools'],
+  ]) {
+    console.log(`  copying ${name} …`);
+    cpSync(packageDir(name, join(REPO, 'packages/ledger')), join(out, into), { recursive: true, dereference: true });
+  }
 
   // 3. The migration chain, byte-identical to what a container gets. Same SQL
   //    means the squash-equivalence proof still covers the appliance.
@@ -748,6 +786,13 @@ async function main() {
   console.log(`\nStaged ${mb(total)} in ${relative(REPO, out) || out}`);
   console.log(`  appliance.mjs  ${mb(statSync(join(out, 'appliance.mjs')).size)}`);
   console.log(`  pglite         ${mb(dirSize(join(out, 'node_modules/@electric-sql/pglite')))}`);
+  console.log(
+    `  carry-over     ${mb(
+      statSync(join(out, 'carry-over.mjs')).size +
+        dirSize(join(out, 'node_modules/pglite-postgres18')) +
+        dirSize(join(out, 'node_modules/@electric-sql/pglite-tools')),
+    )}`,
+  );
   console.log(`  ui             ${mb(dirSize(join(out, 'ui')))}`);
   if (runtime) console.log(`  ${runtime.padEnd(14)} ${mb(statSync(join(out, runtime)).size)}`);
 
