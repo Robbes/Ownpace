@@ -104,9 +104,6 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   anywhere else stops that listing with a sentence naming where it pointed, and is never requested.
   `graph-link.unit.test.ts` and `graph-directory.unit.test.ts` in `packages/connectors/src` hold
   it.
-
-### Security
-
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
   command injection on Windows when a batch file is spawned; the owner, 2026-12-01: *"Take
   cross-spawn@7.1.2 inside its three-day cooldown: it fixes GHSA-ghv9-86vm-4v8m"*). Every path to it
