@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **CI's migration lint moves to Atlas v1.4.2** (workplan 0119), from alpha.26's v1.4.1. Docker
+  Hub published it on 2026-11-30 at 10:18 UTC, and it is taken inside its three-day floor, on the
+  owner's words of 2026-12-01 for alpha.27 and alpha.28: *"I waive nights and waiting for both
+  alphas"*. Each architecture is checked by the SHA-256 of `/atlas` in the release's community
+  image on Docker Hub. Unlike v1.4.1, which was v1.4.0 relabelled, it is a newer upstream commit,
+  built with the same Go, flags and dependencies. Nothing deployed changes.
+
 ## [0.2.0-alpha.26] - 2026-12-01
 
 The managed edition's job runner moves to pg-boss 12.40.0, and with it pg-boss's job schema from
