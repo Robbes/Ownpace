@@ -4,11 +4,13 @@
  * THE UPGRADE GATE (workplan 0179 T5; the maintainer's D2 (a) of 2026-11-27):
  * the previous release's appliance, with data, upgraded in place to this build.
  *
- * Run by `.github/workflows/e2e.yml` on the Postgres night only, after every
- * other gate, as its own compose project (`ownpace-upgrade-gate`, with
- * `deploy/selfhost/compose.upgrade.yml`) beside the appliance those gates
- * drove. The workflow resolves the release (`scripts/previous-release.mjs`),
- * verifies its signature and hands it here by digest, as UPGRADE_FROM_IMAGE.
+ * Run by `.github/workflows/e2e.yml` on both nights, Postgres and PGlite
+ * (workplan 0181 T4; until then the Postgres night only), after every other
+ * gate, as its own compose project (`ownpace-upgrade-gate`, with
+ * `deploy/selfhost/compose.upgrade.yml`, and on the PGlite night
+ * `compose.pglite.yml` before it) beside the appliance those gates drove. The
+ * workflow resolves the release (`scripts/previous-release.mjs`), verifies its
+ * signature and hands it here by digest, as UPGRADE_FROM_IMAGE.
  *
  *  1. The released appliance starts on an empty database, with one mapping:
  *     the one the other gates use, under its own id, writing under a folder of
@@ -16,16 +18,23 @@
  *     `statusAfterAPass`, so a pass the schedule starts across the minute's turn
  *     is joined rather than read half-done.
  *  2. The ledger is read: counts per data type and state, and the migrations.
+ *     On Postgres through `psql` in the database's container. On PGlite the
+ *     database is a directory the appliance holds open, so the appliance is
+ *     stopped and the directory read by the image's own engine in a one-off
+ *     container (`PGLITE_READ`): the released image's before the upgrade,
+ *     this build's after it.
  *  3. This build's image starts on the same volumes (`--force-recreate`), the
  *     database untouched in between.
  *  4. It is healthy; its migrations apply on top of the released ones, ending at
  *     this build's newest; the ledger's counts are the ones read before; and a
  *     pass after the upgrade completes and changes none of them.
  *
- * What it does not prove: a newer Postgres (the database image is this
- * checkout's on both sides), PGlite's state directory (scripts/upgrade-drill.sh,
- * by hand before a release), or the managed edition. And when the two sides
- * carry the same migrations it says so: the upgrade is then of the code only.
+ * What it does not prove: a newer Postgres server (the database image is this
+ * checkout's on both sides), Windows (0181 T5), or the managed edition. And
+ * when the two sides carry the same migrations it says so: the upgrade is then
+ * of the code only. On PGlite it is the proof, with data, of an upgrade that
+ * moves PGlite's own PostgreSQL (0181 T2, T3): the released engine writes the
+ * directory, and this build's must open it.
  *
  * Needs, from the workflow: UPGRADE_FROM_IMAGE (`<repo>@sha256:…`, verified),
  * UPGRADE_TO_IMAGE (this build's, already built by the job), SELFHOST_PORT (a
@@ -50,20 +59,30 @@ import {
   type DomainStatus,
 } from './apply-deletion-lib.ts';
 import {
+  LEDGER_COUNTS_SQL,
+  MIGRATIONS_SQL,
+  PGLITE_READ,
   UPGRADE_MAPPING_ID,
+  backendOf,
   folderMade,
   folderTakenBack,
   ledgerCounts,
   migrationsCrossed,
+  pgliteRead,
   prefixFolderPath,
+  upgradeComposeFiles,
   upgradeMapping,
+  type DatabaseRead,
   type MappingFile,
 } from './upgrade-gate-lib.ts';
 
 const FROM_IMAGE = process.env.UPGRADE_FROM_IMAGE ?? '';
 const TO_IMAGE = process.env.UPGRADE_TO_IMAGE ?? 'ghcr.io/robbes/ownpace-selfhost:edge';
 const PROJECT = 'ownpace-upgrade-gate';
-const FILES = ['deploy/selfhost/compose.yml', 'deploy/selfhost/compose.dev.yml', 'deploy/selfhost/compose.upgrade.yml'];
+/** The night's override, as the workflow exports it: empty on Postgres, the PGlite file on PGlite. */
+const OVERRIDE = process.env.SELFHOST_COMPOSE_OVERRIDE ?? '';
+const BACKEND = backendOf(OVERRIDE);
+const FILES = upgradeComposeFiles(OVERRIDE);
 const PG_USER = process.env.POSTGRES_USER || 'openmigrate';
 const PG_DB = process.env.POSTGRES_DB || 'openmigrate';
 
@@ -90,10 +109,6 @@ function sql(image: string, query: string): string {
   return compose(image, 'exec', '-T', 'postgres', 'psql', '-U', PG_USER, '-d', PG_DB, '-Atc', query);
 }
 
-const readLedger = (image: string): Record<string, number> =>
-  ledgerCounts(sql(image, 'SELECT domain, status, count(*) FROM item GROUP BY 1, 2 ORDER BY 1, 2'));
-const readMigrations = (image: string): string[] =>
-  sql(image, 'SELECT version FROM schema_migrations ORDER BY 1').split('\n').filter(Boolean);
 const builtMigrations = (): string[] =>
   readdirSync('packages/ledger/migrations').filter((f) => f.endsWith('.sql')).sort();
 
@@ -105,6 +120,34 @@ async function waitHealthy(what: string): Promise<void> {
     await sleep(2000);
   }
   throw new Error(`${what} never answered /healthz at ${BASE_URL}`);
+}
+
+/**
+ * The ledger's counts and the migrations, read with `image`'s side.
+ *
+ * Postgres: through `psql` in the database's container, the appliance running.
+ * PGlite: the appliance is stopped, which closes its directory, and the
+ * directory is read in a one-off container of the gate's project, on the same
+ * volume, by the image's own Node and PGlite (`PGLITE_READ`). `then` says
+ * whether the appliance is started again after a PGlite read, for a step of the
+ * gate that needs it serving.
+ */
+async function readTheDatabase(image: string, then: 'start it again' | 'leave it stopped'): Promise<DatabaseRead> {
+  if (BACKEND === 'postgres') {
+    return {
+      ledger: ledgerCounts(sql(image, LEDGER_COUNTS_SQL)),
+      migrations: sql(image, MIGRATIONS_SQL).split('\n').filter(Boolean),
+    };
+  }
+  compose(image, 'stop', '--timeout', '60', 'app');
+  const read = pgliteRead(
+    compose(image, 'run', '--rm', '--no-deps', '-T', '--name', `${PROJECT}-read`, 'app', '--input-type=module', '-e', PGLITE_READ),
+  );
+  if (then === 'start it again') {
+    compose(image, 'up', '-d', '--no-build', '--no-deps', '--wait', 'app');
+    await waitHealthy(`the appliance (${image}) after its database was read`);
+  }
+  return read;
 }
 
 /** A pass of every data type, each read once no pass is running. */
@@ -140,8 +183,8 @@ const down = (): void => {
 };
 
 let releasedPass: Record<string, DomainStatus | null> = {};
-let ledgerBefore: Record<string, number> = {};
-let migrationsBefore: string[] = [];
+let before: DatabaseRead = { ledger: {}, migrations: [] };
+let afterTheUpgrade: DatabaseRead = { ledger: {}, migrations: [] };
 
 describe('the upgrade gate: the previous release, with data, upgraded in place to this build', () => {
   beforeAll(async () => {
@@ -164,12 +207,13 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     await makeTheFolder();
     await startMapping(UPGRADE_MAPPING_ID);
     releasedPass = await passEveryDomain();
-    ledgerBefore = readLedger(FROM_IMAGE);
-    migrationsBefore = readMigrations(FROM_IMAGE);
+    // On PGlite this stops the released appliance, as an operator does before an upgrade.
+    before = await readTheDatabase(FROM_IMAGE, 'leave it stopped');
 
-    // The upgrade: this build's image on the same volumes. The database stays up.
+    // The upgrade: this build's image on the same volumes. A Postgres database stays up.
     compose(TO_IMAGE, 'up', '-d', '--no-build', '--no-deps', '--force-recreate', '--wait', 'app');
     await waitHealthy(`the upgraded appliance (${TO_IMAGE})`);
+    afterTheUpgrade = await readTheDatabase(TO_IMAGE, 'start it again');
   }, 900_000);
 
   afterAll(async () => {
@@ -185,27 +229,28 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
   }, 120_000);
 
   it('the released appliance copied the seeded sources, every data type, before the upgrade', () => {
+    console.log(`[upgrade] on ${BACKEND}, from ${FROM_IMAGE}`);
     for (const domain of DOMAINS) {
       expect(releasedPass[domain]?.state, `${domain} on the released appliance`).toBe('completed');
     }
     for (const domain of DOMAINS) {
-      const rows = Object.entries(ledgerBefore).filter(([k]) => k.startsWith(`${domain} `));
+      const rows = Object.entries(before.ledger).filter(([k]) => k.startsWith(`${domain} `));
       expect(rows.length, `the released appliance's ledger has no ${domain} row`).toBeGreaterThan(0);
     }
   });
 
   it("this build starts on the released appliance's database, and its migrations apply on top", () => {
-    const { crossed } = migrationsCrossed(migrationsBefore, readMigrations(TO_IMAGE), builtMigrations());
+    const { crossed } = migrationsCrossed(before.migrations, afterTheUpgrade.migrations, builtMigrations());
     console.log(
       crossed.length === 0
-        ? `[upgrade] the released appliance and this build carry the same ${migrationsBefore.length} migrations: ` +
+        ? `[upgrade] the released appliance and this build carry the same ${before.migrations.length} migrations: ` +
             'this upgrade is of the code only, and crosses no migration'
         : `[upgrade] crossed ${crossed.length} migration(s): ${crossed.join(', ')}`,
     );
   });
 
   it('the ledger holds what it held before the upgrade', () => {
-    expect(readLedger(TO_IMAGE)).toEqual(ledgerBefore);
+    expect(afterTheUpgrade.ledger).toEqual(before.ledger);
   });
 
   it('a pass after the upgrade completes, every data type, and changes none of the counts', async () => {
@@ -216,6 +261,6 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
         releasedPass[domain]?.itemsFailed ?? 0,
       );
     }
-    expect(readLedger(TO_IMAGE)).toEqual(ledgerBefore);
+    expect((await readTheDatabase(TO_IMAGE, 'leave it stopped')).ledger).toEqual(before.ledger);
   }, 600_000);
 });
