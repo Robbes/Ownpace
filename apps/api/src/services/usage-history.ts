@@ -33,8 +33,9 @@
  *
  * A frozen quantity re-priced at today's list would produce a number the
  * customer's invoice never showed — the exact fault `/billing/estimate`
- * already guards against ("an estimate that quietly used the template would
- * tell an existing customer a number their own invoice will never show"). So
+ * guarded against until it was retired on 2026-12-01 ("an estimate that
+ * quietly used the template would tell an existing customer a number their
+ * own invoice will never show"). So
  * an invoice-derived row reports the invoice's own subtotal, tax and total,
  * and its `costByDriver` breakdown. If that breakdown is missing — an invoice
  * issued before T3 froze anything — the row is dropped rather than shown with
@@ -55,7 +56,7 @@ export const ISSUED_INVOICE_STATUSES = ['sent', 'paid', 'overdue'] as const;
 /** Decimal GB, as the tier table uses — a price list is not binary. */
 const BYTES_PER_GB = 1_000_000_000;
 
-/** The cost breakdown both sides report, shaped as `calculateCost` returns it. */
+/** The cost breakdown an invoice froze, shaped as the retired `calculateCost` returned it. */
 export interface UsageCost {
   baseFee: number;
   storage: number;

@@ -44,7 +44,7 @@ import {
 } from './dav-multistatus.ts';
 import { requestWithDavRetry } from './dav-retry.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
-import { readEtag, readVersion, ownershipOf, ifMatchFor, goneOrEdited } from './dav-target-version.ts';
+import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import { log } from '@openmig/shared';
 
@@ -1259,8 +1259,15 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     return uid;
   }
 
-  /** One HEAD of a path, with this writer's credentials (`goneOrEdited`). */
-  private headOf(path: string): Promise<{ readonly status: number }> {
+  /**
+   * One HEAD of a path, with this writer's credentials (`goneOrEdited`,
+   * `rewritePrecondition`).
+   *
+   * A HEAD rather than a GET: the question is "is this still the object we
+   * wrote", and the bytes are not needed to answer it. One extra request, only
+   * on the rewrite path, which fires only when the source has actually changed.
+   */
+  private headOf(path: string): Promise<HttpResponse> {
     return this.requestWithRetry({
       method: 'HEAD',
       url: this.buildUrl(path),
@@ -1268,25 +1275,6 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
     });
-  }
-
-  /**
-   * The ETag the target currently reports for an object, or undefined.
-   *
-   * A HEAD rather than a GET: the question is "is this still the object we
-   * wrote", and the bytes are not needed to answer it. One extra request, only
-   * on the rewrite path, which fires only when the source has actually changed.
-   */
-  private async currentEtag(path: string): Promise<string | undefined> {
-    const response = await this.requestWithRetry({
-      method: 'HEAD',
-      url: this.buildUrl(path),
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
-      },
-    });
-    if (response.status < 200 || response.status >= 300) return undefined;
-    return readEtag(response);
   }
 
   private async uploadEvent(
@@ -1351,15 +1339,17 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
     // A strong version goes as `If-Match` on the PUT below, so the server
     // refuses the write if the copy changed, with no gap between checking and
     // writing. A weak one cannot be matched that way (D4) and keeps the read
-    // and comparison every rewrite used to make. With no version at all the
-    // rewrite goes ahead unchecked, as it always has (D3).
-    const ifMatch = overwrite ? ifMatchFor(expectedTargetVersion) : undefined;
-    if (overwrite && expectedTargetVersion !== undefined && ifMatch === undefined) {
-      const verdict = ownershipOf(expectedTargetVersion, await this.currentEtag(eventPath));
-      if (verdict === 'changed') {
-        return { path: eventPath, conflicted: true };
-      }
-    }
+    // and comparison every rewrite used to make; that read finding the copy
+    // gone reports it gone, as a 412 below does, and a copy still ours goes
+    // with `If-Match: *`, so one deleted after the read is refused too
+    // (`rewritePrecondition`). With no version at all the rewrite goes ahead
+    // unchecked, as it always has (D3).
+    const precondition: RewritePrecondition = overwrite
+      ? await rewritePrecondition(expectedTargetVersion, () => this.headOf(eventPath), eventPath)
+      : {};
+    if (precondition === 'gone') return { path: eventPath, gone: true };
+    if (precondition === 'changed') return { path: eventPath, conflicted: true };
+    const ifMatch = precondition.ifMatch;
 
     const response = await this.requestWithRetry({
       method: 'PUT',
@@ -1395,7 +1385,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
         // server refuse with 412, which this method then reported as success —
         // so the rewrite silently did nothing while the pass counted
         // `updated: 1`. The update path's precondition is the other one:
-        // `If-Match` with the version we recorded, when it is strong (above).
+        // `If-Match`, with the version we recorded when it is strong, and `*`
+        // when it is weak (above).
         ...(overwrite ? (ifMatch !== undefined ? { 'If-Match': ifMatch } : {}) : { 'If-None-Match': '*' }),
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },

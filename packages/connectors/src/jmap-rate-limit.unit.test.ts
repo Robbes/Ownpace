@@ -16,7 +16,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { JmapTargetWriter } from './jmap-target.ts';
 import { loadJmapSession } from './jmap-session.ts';
-import { RATE_LIMIT_MAX_WAIT_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
+import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_MAX_WAIT_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 
 const CONFIG = {
   baseUrl: 'https://mail.example.com',
@@ -35,6 +35,14 @@ interface Reply {
   body?: unknown;
   headers?: Record<string, string>;
 }
+
+/**
+ * More requests than one request's budget can ever spend. The waits below are
+ * stubbed to return at once, so a retry loop with no end never yields to a
+ * timer and would hang the run instead of failing it: past this many the
+ * scripted server throws, and the test fails with a sentence.
+ */
+const ENDLESS = 2_000;
 
 /**
  * Serve a scripted sequence of replies to the JMAP endpoint.
@@ -61,6 +69,9 @@ function scriptFetch(replies: Reply[]) {
         } as unknown as Response;
       }
       calls.push(u);
+      if (calls.length > ENDLESS) {
+        throw new Error(`still asking after ${ENDLESS} requests: the retry loop has no end`);
+      }
       const reply = replies[Math.min(next++, replies.length - 1)]!;
       const status = reply.status ?? 200;
       const body = reply.body ?? {};
@@ -228,6 +239,61 @@ describe('JMAP rate limiting', () => {
     // so "asks" for 128s by attempt 9 — tripped it and abandoned the request
     // after 28s of the 120s budget. This assertion is what noticed.
     expect(total).toBeGreaterThan(RATE_LIMIT_TOTAL_BUDGET_MS * 0.9);
+  });
+
+  it.each([
+    ['0', '0'],
+    ['a negative number', '-1'],
+    ['a date already past', 'Tue, 01 Dec 2026 00:00:00 GMT'],
+  ])('ends on a Retry-After of %s: it backs off and gives up on the budget', async (_what, header) => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F5). An ask of no
+    // wait at all was obeyed: a wait of 0ms, which spent none of the budget,
+    // so the budget never ran out and the request was sent again at once,
+    // without end. A negative ask did worse, and gave budget BACK. A target
+    // or a proxy answering 429 with `Retry-After: 0` stalled the pass for
+    // good, one request and one log line per lap. Such an ask says nothing
+    // about how long to wait, so it is read as no header at all: the backoff,
+    // and the budget ends it.
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2026, 11, 1, 12, 0, 0));
+    const delays = captureDelays();
+    const { calls } = scriptFetch([{ status: 429, headers: { 'retry-after': header }, body: {} }]);
+
+    const writer = new JmapTargetWriter(CONFIG as never);
+    const drain = async () => {
+      for await (const _e of writer.listEntries()) { /* drain */ }
+    };
+    await expect(drain()).rejects.toThrow(/429/);
+
+    // A handful of requests, rising waits, and the budget spent.
+    expect(calls.length).toBeLessThan(50);
+    let waited = 0;
+    for (const delay of delays) {
+      // Never less than the base backoff, but for the last wait, which spends
+      // what is left of the budget.
+      expect(delay).toBeGreaterThanOrEqual(Math.min(RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS - waited));
+      waited += delay;
+    }
+    expect(waited).toBeLessThanOrEqual(RATE_LIMIT_TOTAL_BUDGET_MS);
+    expect(waited).toBeGreaterThan(RATE_LIMIT_TOTAL_BUDGET_MS * 0.9);
+  });
+
+  it('never waits less than its base backoff, however short the ask', async () => {
+    // A date a tenth of a second ahead asks for 100ms. Obeyed, a server that
+    // keeps asking that is asked again ten times a second; the floor is the
+    // same wait the backoff starts from.
+    const at = Date.UTC(2026, 11, 1, 12, 0, 0);
+    vi.spyOn(Date, 'now').mockReturnValue(at - 100);
+    const delays = captureDelays();
+    scriptFetch([
+      { status: 429, headers: { 'retry-after': new Date(at).toUTCString() }, body: {} },
+      { status: 200, body: OK_QUERY },
+    ]);
+
+    const writer = new JmapTargetWriter(CONFIG as never);
+    for await (const _e of writer.listEntries()) { /* drain */ }
+
+    expect(delays).toContain(RATE_LIMIT_BASE_BACKOFF_MS);
+    expect(delays).not.toContain(100);
   });
 
   it('retries a 503 too — a target restarting should not cost items', async () => {

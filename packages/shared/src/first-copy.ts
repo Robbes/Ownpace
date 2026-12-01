@@ -14,10 +14,12 @@
  * `stage.ts`) and the managed tick's *first copy finished* (0156 T5).
  *
  * WHICH DATA TYPES COUNT: those in the migration's scope that will be copied.
- * Not one its owner stopped (0128 T4), and not one waiting to start (`ready`,
- * photos waiting for a Takeout export): either would hold the news of the
- * mail back for a copy nobody is making. One paused after it arrived has
- * still arrived.
+ * Not one its owner stopped (0128 T4), not one waiting to start (`ready`,
+ * photos waiting for a Takeout export), and not one ended (`done`, 0128 T3)
+ * before it arrived, whose passes stopped with the ending: any of them would
+ * hold the news of the mail back for a copy nobody is making, and the ended
+ * one did, for good (an outside, read-only check of 2026-12-01, RSK-01 F14).
+ * One paused, or ended, after it arrived has still arrived.
  *
  * A MIGRATION IS IN when it has a data type that counts and every one that
  * counts has arrived. One with none, made and never started, is not: nothing
@@ -48,7 +50,9 @@ export interface FirstCopy {
   readonly domains: readonly DiscoveryDomain[];
 }
 
-const counts = (d: FirstCopyDataType): boolean => !d.stopped && d.phase !== 'ready';
+/** Whether a first copy of this data type is still to be waited for, or has arrived. */
+const counts = (d: FirstCopyDataType): boolean =>
+  !d.stopped && d.phase !== 'ready' && !(d.phase === 'done' && !d.completed);
 
 /** Whether a person's migrations have all finished their first copy (0154 T7). */
 export function firstCopyOf(migrations: readonly FirstCopyFacts[]): FirstCopy {

@@ -9,6 +9,10 @@
  *  - assertProductionAuthConfig (0020 T2): placeholder secrets refuse to boot.
  *  - assertManagedAudience (workplan 0132, 2026-10-04): an issuer without an
  *    audience refuses to boot, on every NODE_ENV.
+ *  - assertTokenVerifierConfigured (0006 §X: an outside, read-only check of
+ *    2026-12-01, RSK-01 AUTH): with no verifier at all, tokens are read
+ *    unverified only where NODE_ENV is exactly `development` or `test`; any
+ *    other value, unset included, is refused at the door and at start-up.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -24,6 +28,7 @@ import {
   selectAuthMode,
   assertProductionAuthConfig,
   assertManagedAudience,
+  assertTokenVerifierConfigured,
   __setMembershipLookupForTests,
 } from './auth.ts';
 
@@ -460,6 +465,142 @@ describe('assertManagedAudience: an issuer without an audience does not start (w
       expect(out).toContain('JWT_AUDIENCE');
       expect(out).toContain("sign-in project's id");
       expect(out, 'it got past the audience to the database').not.toContain('DATABASE_URL is required');
+    },
+    90_000,
+  );
+});
+
+describe('no verifier at all: a token is read unverified only under NODE_ENV development or test (0006 §X, RSK-01 AUTH)', () => {
+  // With neither JWT_ISSUER nor JWT_SECRET, `verifyToken` DECODES a token and
+  // checks no signature. That was refused only where NODE_ENV was exactly
+  // `production`, so `Production`, `prod` or no NODE_ENV at all accepted a
+  // token anybody could write. Live and the test stack cannot reach it
+  // (managed.yml requires JWT_SECRET and sets JWT_ISSUER); the default must
+  // still fail closed, at the door and at start-up.
+  const FORGED = jwt.sign(claims({ role: 'owner' }), 'a-secret-this-server-never-had', { algorithm: 'HS256' });
+  const REFUSED: ReadonlyArray<readonly [string, string | undefined]> = [
+    ['unset', undefined],
+    ['Production', 'Production'],
+    ['prod', 'prod'],
+    ['production', 'production'],
+  ];
+  const ALLOWED = ['development', 'test'] as const;
+  const SETTINGS = ['JWT_ISSUER', 'JWT_SECRET', 'NODE_ENV'] as const;
+  const saved = {
+    NODE_ENV: process.env.NODE_ENV,
+    JWT_SECRET: process.env.JWT_SECRET,
+    JWT_ISSUER: process.env.JWT_ISSUER,
+  };
+  const envWith = (nodeEnv: string | undefined, rest: Record<string, string> = {}): NodeJS.ProcessEnv =>
+    ({ ...rest, ...(nodeEnv === undefined ? {} : { NODE_ENV: nodeEnv }) }) as NodeJS.ProcessEnv;
+
+  beforeEach(() => {
+    delete process.env.JWT_SECRET;
+    delete process.env.JWT_ISSUER;
+    // The gate's lookup admits anybody here: what is under test is whether
+    // the token is read at all.
+    __setMembershipLookupForTests(async () => ({ role: 'owner' }));
+  });
+  afterEach(() => {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    __setMembershipLookupForTests(null);
+    vi.restoreAllMocks();
+  });
+  const useNodeEnv = (nodeEnv: string | undefined): void => {
+    if (nodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = nodeEnv;
+  };
+
+  it.each(REFUSED)('NODE_ENV %s: a token nobody here signed is a 500 that names the settings, never a pass', async (_label, nodeEnv) => {
+    useNodeEnv(nodeEnv);
+    const req = reqWith(FORGED);
+    const res = mockRes();
+    const next = vi.fn();
+
+    await authenticate(req, res, next);
+
+    expect(next).not.toHaveBeenCalled();
+    expect(res.status).toHaveBeenCalledWith(500);
+    const message = (res as { body?: { message?: string } }).body?.message ?? '';
+    for (const setting of SETTINGS) expect(message, setting).toContain(setting);
+    expect((req as unknown as { userId?: string }).userId).toBeUndefined();
+    expect((req as unknown as { tenantId?: string }).tenantId).toBeUndefined();
+  });
+
+  it.each(REFUSED)('NODE_ENV %s: optionalAuth attaches nothing from such a token', async (_label, nodeEnv) => {
+    useNodeEnv(nodeEnv);
+    const req = reqWith(FORGED);
+    const next = vi.fn();
+
+    await optionalAuth(req, mockRes(), next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect((req as unknown as { userId?: string }).userId).toBeUndefined();
+    expect((req as unknown as { tenantId?: string }).tenantId).toBeUndefined();
+  });
+
+  it.each(ALLOWED)("NODE_ENV %s: the token is read unverified, as a developer's machine and the tests read it", async (nodeEnv) => {
+    useNodeEnv(nodeEnv);
+    const req = reqWith(FORGED);
+    const next = vi.fn();
+
+    await authenticate(req, mockRes(), next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect((req as unknown as { tenantId?: string }).tenantId).toBe('tenant-1');
+  });
+
+  it.each(REFUSED)('NODE_ENV %s: the start-up check refuses a stack with no verifier, naming JWT_ISSUER, JWT_SECRET and NODE_ENV', (_label, nodeEnv) => {
+    for (const setting of SETTINGS) {
+      expect(() => assertTokenVerifierConfigured(envWith(nodeEnv)), setting).toThrow(setting);
+    }
+  });
+
+  it.each(ALLOWED)('NODE_ENV %s: the start-up check passes a stack with no verifier', (nodeEnv) => {
+    expect(() => assertTokenVerifierConfigured(envWith(nodeEnv))).not.toThrow();
+  });
+
+  it.each([...REFUSED, ...ALLOWED.map((e) => [e, e] as const)])(
+    'NODE_ENV %s: the start-up check passes a stack with a verifier, whichever it is',
+    (_label, nodeEnv) => {
+      expect(() => assertTokenVerifierConfigured(envWith(nodeEnv, { JWT_SECRET: 'a-real-secret' }))).not.toThrow();
+      expect(() =>
+        assertTokenVerifierConfigured(envWith(nodeEnv, { JWT_ISSUER: 'https://issuer.example/', JWT_AUDIENCE: '123' })),
+      ).not.toThrow();
+    },
+  );
+
+  // The behaviour, not the text: the API itself, started with no verifier and
+  // no database. Where NODE_ENV is anything but development or test it must
+  // stop on the verifier, before it asks for a database.
+  const API_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const startApi = (nodeEnv: string | undefined): { status: number | null; out: string } => {
+    const env = envWith(nodeEnv, { PATH: process.env.PATH ?? '/usr/bin:/bin', HOME: process.env.HOME ?? '/tmp' });
+    const r = spawnSync(process.execPath, [join('src', 'index.ts')], { cwd: API_DIR, env, encoding: 'utf8', timeout: 60_000 });
+    return { status: r.status, out: `${r.stdout}${r.stderr}` };
+  };
+
+  it.each(REFUSED.filter(([label]) => label !== 'production'))(
+    'the API started with NODE_ENV %s and no verifier stops on it, before the database',
+    (_label, nodeEnv) => {
+      const { status, out } = startApi(nodeEnv);
+      expect(status, `the API did not stop:\n${out}`).not.toBe(0);
+      expect(status, `the API did not exit by itself:\n${out}`).not.toBeNull();
+      for (const setting of SETTINGS) expect(out, setting).toContain(setting);
+      expect(out, 'it got past the verifier to the database').not.toContain('DATABASE_URL is required');
+    },
+    90_000,
+  );
+
+  it(
+    'the API started with NODE_ENV development and no verifier gets past that check, to the database it was not given',
+    () => {
+      const { status, out } = startApi('development');
+      expect(status, `the API did not exit by itself:\n${out}`).not.toBeNull();
+      expect(out).toContain('DATABASE_URL is required');
     },
     90_000,
   );

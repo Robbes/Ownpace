@@ -58,7 +58,13 @@ import platformPauseRoutes from './routes/platform-pause.ts';
 import { problemReportRoutes } from './routes/problem-reports.ts';
 import { linkReportRoutes } from './routes/link-reports.ts';
 import { unreadableAnswerRoutes } from './routes/unreadable-answers.ts';
-import { assertManagedAudience, assertProductionAuthConfig, getDbPool, selectAuthMode } from './middleware/auth.ts';
+import {
+  assertManagedAudience,
+  assertProductionAuthConfig,
+  assertTokenVerifierConfigured,
+  getDbPool,
+  selectAuthMode,
+} from './middleware/auth.ts';
 import {
   assertBackupRetentionConfig,
   assertMoneybirdConfig,
@@ -370,6 +376,10 @@ if (process.env.NODE_ENV !== 'test') {
   // accept a token the issuer minted for any project. Refused on every
   // NODE_ENV that starts a server, not only production.
   assertManagedAudience();
+  // No verifier at all (0006 §X, RSK-01 AUTH): neither JWT_ISSUER nor
+  // JWT_SECRET starts only under NODE_ENV development or test, where a token
+  // is read unverified; under any other value, unset included, it stops here.
+  assertTokenVerifierConfigured();
   // Fail-closed secrets (0020 T2): refuse to boot in production with a
   // known-placeholder JWT_SECRET rather than serve authenticated theater.
   assertProductionAuthConfig();

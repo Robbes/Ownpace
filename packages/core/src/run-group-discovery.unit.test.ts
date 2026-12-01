@@ -49,9 +49,10 @@ function deps(overrides: Partial<GroupDiscoveryDeps> = {}): GroupDiscoveryDeps &
     tenantId: TENANT,
     sourceConnectionId: CONN,
     listGroups: async () => ({ kind: 'listed', groups: [DL] }),
+    // A store: the row holds the pattern it was given, and nothing else.
     record: async (input) => {
       recorded.push(input);
-      return { created: true };
+      return { created: true, pattern: input.pattern };
     },
     warn: (m) => warnings.push(m),
     error: (m) => errors.push(m),
@@ -85,7 +86,7 @@ describe('the happy path', () => {
   it('counts a group it already knew as known, not discovered', async () => {
     // Rule 1: discovery runs before every migration and again during shadow.
     // The second pass is not news.
-    const d = deps({ record: async () => ({ created: false }) });
+    const d = deps({ record: async (input) => ({ created: false, pattern: input.pattern }) });
     expect(await runGroupDiscovery(d)).toMatchObject({ discovered: 0, known: 1 });
   });
 });
@@ -282,6 +283,23 @@ describe('asking which pattern it is (workplan 0028 T3)', () => {
     expect(proposed).toBeUndefined();
   });
 
+  it('does NOT ask again about an address whose stored row already has a pattern', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F20). The source
+    // still cannot classify the address, but the owner answered: the store
+    // kept the answer and says so. Asking anyway put a fresh question in the
+    // queue, and a mail in the owner's inbox, every morning, because the
+    // queue holds one PENDING question per address and an answered one is
+    // not pending.
+    const { d, raised, announced } = asking({
+      record: async () => ({ created: false, pattern: 'shared_s' }),
+    });
+    const summary = await runGroupDiscovery(d);
+
+    expect(raised).toEqual([]);
+    expect(announced).toEqual([]);
+    expect(summary).toMatchObject({ known: 1, unclassified: 0, asked: 0, alreadyAsked: 0 });
+  });
+
   it('does not re-announce a question that was already open', async () => {
     // The store's raise is idempotent. Without this, a daily pass would email
     // about the same address every morning until it was answered.
@@ -334,7 +352,7 @@ describe('when something fails', () => {
   it('keeps going after a write throws, and reports it', async () => {
     const record = vi.fn(async (input: RecordGroupInput) => {
       if (input.address === 'sales@acme.nl') throw new Error('duplicate key');
-      return { created: true };
+      return { created: true, pattern: input.pattern };
     });
     const d = deps({
       listGroups: async () => ({ kind: 'listed', groups: [DL, M365] }),

@@ -31,7 +31,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { headerValue } from './mail-headers.ts';
+import { normalizeMessageId } from './hash.ts';
+import { headerSection, headerValue } from './mail-headers.ts';
 import { withoutTrailing, withoutTrailingOnEachLine } from './runs-at-the-ends.ts';
 
 /**
@@ -50,6 +51,22 @@ export const GENERATED_MESSAGE_ID_DOMAIN = 'generated.openmigrate.invalid';
  */
 export function readMessageId(rfc822: Uint8Array): string | undefined {
   return headerValue(rfc822, 'Message-ID');
+}
+
+/**
+ * Can this Message-ID key a message: is anything left of it once its angle
+ * brackets and its spaces are off (`normalizeMessageId`)?
+ *
+ * `<>` and `< >` are present and are no id (an outside, read-only check of
+ * 2026-12-01, RSK-01 F23). Kept as ids, they normalised to nothing, and every
+ * message carrying one shared one natural key, the hash of `mid:`: the first
+ * was copied, every other was skipped as already there, and verification,
+ * reading the same key on both sides, passed. Treated as missing, such a
+ * message is counted `unkeyable` where it is listed and keyed by the id
+ * `ensureMessageId` derives from its own bytes, like a message with none.
+ */
+export function isUsableMessageId(messageId: string | null | undefined): messageId is string {
+  return typeof messageId === 'string' && normalizeMessageId(messageId) !== '';
 }
 
 /**
@@ -206,15 +223,49 @@ export interface EnsuredMessageId {
  * A message that already has one is returned byte-identical: we never rewrite
  * mail that does not need it, so the overwhelmingly common path stays a
  * verbatim copy and its content hash is unchanged.
+ *
+ * A message whose Message-ID is empty inside its brackets (`<>`, `< >`) has
+ * none (`isUsableMessageId`, RSK-01 F23): it is given one like a message
+ * without, and that field is TAKEN OUT, so the message carries ours alone.
+ * Left in beside ours, a reader that takes the last Message-ID rather than the
+ * first, as the JMAP writer's own header parser does, would key every such
+ * message by the same empty id again. The id is still derived from the bytes
+ * as they came, which hash the same without that field (`keyMaterial` keys no
+ * Message-ID). A message whose Message-ID field is merely empty keeps it, as
+ * it always has: copies made before 2026-10-03 were keyed by its bytes with
+ * that line in them (`asWrittenBefore`).
  */
 export function ensureMessageId(rfc822: Uint8Array): EnsuredMessageId {
   const existing = readMessageId(rfc822);
-  if (existing) {
+  if (isUsableMessageId(existing)) {
     return { rfc822, messageId: existing, generated: false };
   }
 
   const messageId = generateMessageId(rfc822);
-  return { rfc822: prependHeader(rfc822, `Message-ID: ${messageId}`), messageId, generated: true };
+  const eol = usesCrLf(rfc822) ? '\r\n' : '\n';
+  const written = existing === undefined ? rfc822 : withoutMessageIdFields(rfc822);
+  return { rfc822: prependHeader(written, `Message-ID: ${messageId}`, eol), messageId, generated: true };
+}
+
+/**
+ * The message with every `Message-ID` field taken out of its header section,
+ * each with its continuation lines and its own line break, and every other
+ * byte as it was.
+ */
+function withoutMessageIdFields(rfc822: Uint8Array): Uint8Array {
+  // The section stops before the line break that ends its last line: that
+  // break belongs to the last field, so it is read with it.
+  const end = headerSection(rfc822).length;
+  const lastBreak = rfc822[end] === 0x0d && rfc822[end + 1] === 0x0a ? 2 : rfc822[end] === 0x0a ? 1 : 0;
+  const head = Buffer.from(rfc822.subarray(0, end + lastBreak)).toString('latin1');
+  let dropping = false;
+  const kept = head.split(/(?<=\n)/).filter((line) => {
+    // A continuation line goes with the field it continues.
+    if (line.startsWith(' ') || line.startsWith('\t')) return !dropping;
+    dropping = /^message-id[ \t]*:/i.test(line);
+    return !dropping;
+  });
+  return Buffer.concat([Buffer.from(kept.join(''), 'latin1'), rfc822.subarray(end + lastBreak)]);
 }
 
 /**
@@ -226,8 +277,7 @@ export function ensureMessageId(rfc822: Uint8Array): EnsuredMessageId {
  * must not have CRLF spliced into it, or the header block is malformed for
  * anything parsing strictly.
  */
-function prependHeader(rfc822: Uint8Array, headerLine: string): Uint8Array {
-  const eol = usesCrLf(rfc822) ? '\r\n' : '\n';
+function prependHeader(rfc822: Uint8Array, headerLine: string, eol = usesCrLf(rfc822) ? '\r\n' : '\n'): Uint8Array {
   const prefix = new TextEncoder().encode(`${headerLine}${eol}`);
   const out = new Uint8Array(prefix.length + rfc822.length);
   out.set(prefix, 0);

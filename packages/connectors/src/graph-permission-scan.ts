@@ -30,6 +30,7 @@ import {
   type PermissionListing,
 } from '@openmig/shared';
 import type { HttpClient } from './dav-http.types.ts';
+import { linkOffOrigin } from './graph-link.ts';
 import {
   listCalendarPermissions,
   listDriveItemPermissions,
@@ -324,6 +325,11 @@ async function getAll<T>(
         reason: `a list did not stop paging after ${pages - 1} pages — refusing to report a partial set as complete`,
       };
     }
+
+    // Only on the origin the first page was asked of, which every caller
+    // builds from the configured base URL (RSK-01 F18, `graph-link.ts`).
+    const offOrigin = linkOffOrigin(url, first);
+    if (offOrigin !== undefined) return { ok: false, reason: offOrigin };
 
     let res;
     try {

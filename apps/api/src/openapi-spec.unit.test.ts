@@ -715,20 +715,6 @@ describe('the answers the whole API gives before any door, on every door they re
     expect(read('src/routes/migrations/operating-routes.ts')).toContain("{ state: 'none' }");
   });
 
-  it("names the cost estimate's breakdown as the route builds it", () => {
-    const src = read('src/routes/billing/index.ts');
-    const handler = src.slice(src.indexOf("router.post('/estimate'"));
-    const start = handler.indexOf('breakdown: {');
-    const built = handler.slice(start, handler.indexOf('}', start));
-    const keys = [...built.matchAll(/(\w+):\s*cost\.\w+/g)].map((m) => m[1] ?? '').sort();
-    expect(keys.length).toBeGreaterThan(0);
-    const answer = ((doc.paths['/api/billing/estimate']?.post ?? {}) as Op).responses?.['200'];
-    const ref = answer?.content?.['application/json']?.schema?.properties?.breakdown?.$ref ?? '';
-    const breakdown = doc.components.schemas[ref.split('/').pop() ?? ''] ?? {};
-    expect([...(breakdown.required ?? [])].sort()).toEqual(keys);
-    expect(Object.keys(breakdown.properties ?? {}).sort()).toEqual(keys);
-  });
-
   it('names dismissing a decision that is answered already as its 409', () => {
     expect(codes((doc.paths['/api/decisions/{decisionId}/dismiss']?.post ?? {}) as Op)).toContain('409');
   });

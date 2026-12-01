@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-11-30: A to W done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-01: A to X done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -28,6 +28,7 @@
 | U — The api, worker and appliance images' runtime: `libzstd1` 1.5.7+dfsg-1, CVE-2026-124851 (IMG-5), code scanning alert #2098 on `ownpace-worker` at alpha.20 and `:edge`, 2026-11-25 | ✅ Fixed 2026-11-25 on branch `claude/ownpace-public-readiness-y7orc6-zstd-cve`, merged as #2172 the same day (`76244379`), in alpha.21 (§U): the distroless `nodejs26-debian13:nonroot` digest `ffa8a754…` → `a84242e7…` in the api, worker and appliance Dockerfiles, which carries `libzstd1` 1.5.7+dfsg-1+deb13u1 and moves nothing else; not reachable in the images it was found in. The first image scan after the merge (run 45720739726, on `7b3b43a0`) reads the three `:edge` images without it; the alert's legs on alpha.20's images close with alpha.21's tag | asked for, 2026-11-25 |
 | V — Errors dropped in three tests' resets between cases (ERR-1, four spots) and two jobs written twice (CODE-3): an outside, read-only check on `7b3b43a0`, 2026-11-26 | ✅ Done 2026-11-26 (§V): one ERR-1 spot already fixed by #2174 (`e0c271ab`); the three in tests by #2177 (`98f3b720`), whose resets now fail the case instead of passing silently; CODE-3 by #2178 (`515417ef`), where the deletion and relocation jobs share one run, each handing in its core call and its words, with E2E (managed) green; the other copies the check listed read and left | asked for, 2026-11-26 |
 | W — The appliance's own body reader held whatever a request sent: the class of EX-06 (an outside, read-only check on `c839c7a7`, 2026-11-30), which named the API's parsers | ✅ Done 2026-11-30 on branch `claude/ownpace-public-readiness-y7orc6-a25-selfhost-body` (§W): `readJson` reads at most 100 kB, as the API's `API_BODY_LIMIT`, stops collecting past it, and the appliance answers 413 and closes the connection; every door that read an unusable body as empty or as none still refuses one over the limit | asked for, 2026-11-30 |
+| X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -868,6 +869,181 @@ its routes read JSON through `readJson`, which collected whatever a request sent
   reaches the door, one byte more is 413 with the connection closed, declared or in chunks, and
   each swallowing door refuses it too; with the old `.catch(() => ({}))` put back on apply-all,
   its case fails). `drain` discards and keeps no limit.
+
+## X — Twenty-nine places an outside, read-only check quoted, read one by one (2026-12-01)
+
+**Evidence.** An outside, read-only check of 2026-12-01 quoted twenty-five places in the code
+under RSK-01 (risks found by reading the code), with sixteen findings among them, and four more
+under a second heading with one finding, `apps/api/src/middleware/auth.ts:1033`. Every quote
+stands word for word at its line on `main` at `963b84f0`, alpha.26's fold, and each place was read
+there. They are numbered here in the check's own order, F1 to F25 for the first list and AUTH, T1,
+T2 and M1 for the second; alpha.26's changelog cites these numbers. The owner asked on 2026-12-01
+for the findings to go into alpha.26, which was parked for them.
+
+**Read.** Of the twenty-nine, seventeen are true, in full or in part (F24 as part of F7). Twelve
+are not risks as quoted: nine of those got a small change all the same, the hardening the check
+suggested or an edge the reading found beside the line (F4, F8, F9, F10, F12, F14, F18, F21, F22),
+and three are left as they are (F6, T2, M1). F6's suggested fix would have broken every Stalwart
+contacts target.
+
+| # | Where (at `963b84f0`) | Read | Done in |
+|---|---|---|---|
+| F1 | `apps/selfhost/src/forget-me.ts:154` | True on the appliance, and wider than quoted | #2276 |
+| F2 | `apps/web/src/i18n/strings/confirmed.ts:162` | True, the Dutch alone | #2277 |
+| F3 | `apps/selfhost/src/index.ts:2066` | In part, both editions | #2276 |
+| F4 | `packages/connectors/src/graph-directory.ts:94` | Not a risk; hardened | #2274 |
+| F5 | `packages/connectors/src/http-rate-limit.ts:195` | True | #2274 |
+| F6 | `packages/connectors/src/jmap-contact-target.ts:273` | Not a risk | nothing changed |
+| F7 | `packages/connectors/src/jmap-target.ts:274` | True, narrow | #2274 |
+| F8 | `packages/ledger/src/cutover-store.ts:507` | Not a risk; hardened | #2275 |
+| F9 | `packages/ledger/src/pg-rate-budget.ts:100` | Not at the line; beside it, in part | #2275 |
+| F10 | `packages/ledger/src/retention.ts:276` | Not a risk; hardened | #2275 |
+| F11 | `packages/managed/src/offboarding.ts:448` | In part, managed | #2277 |
+| F12 | `packages/managed/src/tenant-pricing.ts:69` | Not as quoted; the route retired | #2277 |
+| F13 | `packages/orchestration/src/run-confirmation-pass.ts:221` | In part, both editions | #2275 |
+| F14 | `packages/shared/src/first-copy.ts:56` | Not as quoted; its edge fixed | #2275 |
+| F15 | `scripts/windows/uninstall-task.ps1:77` | True, the Windows appliance | #2276 |
+| F16 | `scripts/check-fixture-uuid-collisions.sh:33` | In part, development only | #2276 |
+| F17 | `apps/web/src/services/address-change-service.ts:117` | True, narrow | #2276 |
+| F18 | `packages/connectors/src/graph-calendar-source.ts:825` | Not a risk; hardened with F4 | #2274 |
+| F19 | `packages/engines/src/carddav-target-writer.ts:885` | In part, weak ETags only | #2273 |
+| F20 | `packages/ledger/src/group-def-store.ts:105` | True, both editions | #2275 |
+| F21 | `apps/api/src/routes/support.ts:1398` | Not a risk; its edge fixed | #2277 |
+| F22 | `apps/selfhost/src/config-dir.ts:163` | Not a risk; hardened | #2276 |
+| F23 | `packages/connectors/src/imap-conventions.ts:190` | In part | #2274 |
+| F24 | `packages/connectors/src/jmap-target.ts:299` | Part of F7 | #2274 |
+| F25 | `packages/engines/src/dav-multistatus.ts:181` | In part | #2273 |
+| AUTH | `apps/api/src/middleware/auth.ts:1033` | True as a default; live and OTA cannot reach it | #2277 |
+| T1 | `packages/connectors/src/token-revoker.ts:72` | In part | #2274 |
+| T2 | `packages/core/src/secrets.ts:133` | Not a risk | nothing changed |
+| M1 | `packages/managed/migrations/0064_a_password_tried_on_a_link.sql:95` | Not a risk | nothing changed |
+
+**Done, by pull request.** Each fix began with a test that failed on the old code, and alpha.26's
+changelog has one entry for each. Each pull request ran E2E (managed) and E2E (self-hosted) on
+Postgres and on PGlite, one at a time, on the commit it merged.
+
+- **#2273, the DAV writers and reader** (merged as `888b4cb3`).
+  - **F19.** On a target that answers with weak ETags, a rewrite reads the copy first (0149 D4),
+    and a read that found nothing, or failed, counted as "no version to compare": an event, card
+    or file the person had deleted on the target was written there again. `rewritePrecondition`
+    now reports 404 and 410 as gone from the target, as the strong path does (0168), fails the
+    item on any other answer outside 2xx, and writes a copy still ours with `If-Match: *`. The
+    WebDAV upload in pieces sends no `*` on its MOVE, which Sabre checks against the pieces; there
+    the read before the upload is the protection.
+  - **F25.** The reader decoded character references in decimal only, decoded `&#38;amp;` twice
+    and threw past U+10FFFF, so a target that writes CR as `&#xD;` left it in every UID. One pass
+    now reads each reference once, in either form.
+- **#2276, the appliance and the page** (merged as `8a8a3c0c`).
+  - **F1.** The appliance keeps its credentials in its environment, and `forget-me` read only its
+    database: it withdrew nothing, while the guide said Google's tokens were withdrawn; it listed
+    what only the operator can remove from the kinds the appliance writes whatever the source is;
+    and it said *Done* after a failure. It now withdraws each of the four Google refresh tokens
+    set where it runs, takes its list from the mapping files, and ends in *NOT DONE*, with a
+    non-zero exit, when anything failed; the guide says how to run it with the appliance's
+    environment. It withdraws a token no mapping reads any more too, on purpose: that token still
+    works at Google. Left as it was: run after the data is wiped, it refuses and sends the
+    operator to each provider by hand, though the tokens in `.env` survive a `down -v`.
+  - **F15.** `uninstall-task.ps1 -IncludeData` said it asked first and did not: the script
+    declared no `ConfirmImpact`, and PowerShell asks only at High. It now asks, removes by literal
+    path, and refuses a data root without the appliance's own `pglite` and `config` folders before
+    it changes anything.
+  - **F17.** Over plain http on a home-network address the browser has no `crypto.subtle`, and
+    every press of the address table failed. The page now takes the same SHA-256 without it,
+    pinned to the published vectors and to `crypto.subtle` byte for byte.
+  - **F3.** Both editions' export waited for `drain` alone, so a download the client left never
+    settled and was never logged. Both now share one helper that also ends the wait on `close`
+    and `error`.
+  - **F16.** The fixture UUID guard read lower-case UUIDs under `packages/` and `apps/` only; it
+    now reads the whole repository, in either case. No collision exists.
+  - **F22.** Hardening: the legacy-row claim names its organisation in every statement.
+- **#2275, the ledger and the passes** (merged as `b9ee0ecb`).
+  - **F20.** The morning discovery of shared addresses wrote "no pattern" over the pattern the
+    owner had chosen for an address it could not classify, then asked again: a fresh question and
+    a fresh mail every morning, in both editions. It now keeps a stored pattern, group id and name
+    when it has none to give, and asks only about an address that still has no pattern.
+  - **F13.** A confirmation closed its run as succeeded before its last batch of findings was
+    written; a list read at that moment could miss up to 499 answers, and a failed last write was
+    only logged. The pass now writes them before the run closes, and a failed write closes it
+    failed.
+  - **F14.** The mail that everything has arrived waited on a data type ended before its first
+    copy, which never finishes one. Such a type now counts as a stopped one does.
+  - **F9.** At the quoted line nothing is wrong: the rate is checked, and no caller passes a
+    burst. Beside it, an appliance mapping file could set `maxConcurrent` or `requestsPerSecond`
+    below 1, and the limiter then never let a request through; such a value is now refused when
+    the file is read, and the shared budget refuses a burst below 1.
+  - **F10 and F8.** Hardening: a dated prune of runs must name its organisation, in the type and
+    when it runs; a cutover step's details set only the two grace fields of its ledger row, and
+    the event trail keeps every detail.
+- **#2274, the connectors** (merged as `345abede`).
+  - **F5.** `Retry-After: 0`, a negative number or a date already past was a wait of 0 ms that
+    spent none of the two-minute budget: the JMAP target's writes, a JMAP server's first read and its
+    quota read, and the Dropbox source asked again without end. Such an ask now takes the rising backoff, no wait
+    is under a quarter of a second, and the budget ends it. The Microsoft 365 files source's own
+    retry gets the same floor and budget; its contacts source, which looped the same way without a
+    limiter, now waits once and reports the 429, as its siblings do.
+  - **F7 and F24.** The JMAP mail target picked the first account whose name, followed by `@`,
+    the login's address contained, and checked its pick with the same test: `shared` passed for
+    `target-shared@…`. An account now matches only exactly, by its full address or by the
+    address's whole local part, which is how Stalwart names one; the login's primary mail account
+    wins, and a match that is not it is refused before anything is written.
+  - **F23.** A Message-ID of `<>` or `< >` normalised to nothing, so every such message in a
+    mapping shared one key: the first was copied and the rest recorded as already there. It now
+    counts as no id, and the message is keyed by the id derived from its own bytes, which replaces
+    the empty one in the copy. A mapping that already copied one such message copies it once more,
+    under its new key; the ones that were skipped arrive.
+  - **T1.** A Google revocation had no time limit of its own; it now stops after thirty seconds,
+    as `failed` with the reason, and never throws.
+  - **F4 and F18.** Nine Graph listings followed `@odata.nextLink` and `@odata.deltaLink`, a
+    stored cursor included, with the token and no check of where they pointed. Nothing could reach
+    that: the links come only from Graph's own answers over TLS, and the fetch drops
+    `Authorization` on a redirect to another origin. `graph-link.ts` now holds every one to the
+    origin of the connection's base URL, so a national cloud keeps working.
+- **#2277, the API and the managed edition**, the last to merge: alpha.26's C.
+  - **AUTH.** With neither `JWT_ISSUER` nor `JWT_SECRET` set, the API read a token without
+    verifying it whenever `NODE_ENV` was anything but exactly `production`: `Production`, `prod`
+    or none at all accepted a token anybody could write. Live and OTA cannot reach it, since
+    `managed.yml` requires `JWT_SECRET` and sets `JWT_ISSUER`. Now only `development` and `test`,
+    exactly, read a token that way; under any other value the API refuses to start, and refuses
+    every token at the door, with one sentence naming the three settings.
+  - **F11.** A reopen marked the withdrawn erasure request by writing -1 over its window, a mark
+    the purge never read: after a close, a reopen, a second close and the purge, the withdrawn
+    request was completed too, and the operator's lists of what an erasure kept named its invoices
+    twice. The term itself was never lost: the request's dates still give it. Managed migration
+    0070 adds `erasure_record.withdrawn_at`, which a reopen sets while the promised window stays,
+    and the purge completes only a request that stands, an old -1 read as withdrawn too. Two edges
+    are left: closing an organisation that is already closed still writes a second open record,
+    and `copy-before-update.sh since` carries no `withdrawn_at`, so a rollback to a copy taken
+    before 0070 would bring a withdrawal made after it back as a request that stands.
+  - **F12.** The quoted line re-pins an organisation's agreed prices when the stored ones cannot be
+    read, which sounded like an invoice changing unseen. No invoice and no payment read them: the
+    one reader was `POST /api/billing/estimate`, which no screen called and whose description said
+    it matched the invoice, which none has done since the plans. The owner retired the route; it
+    went with `resolveTenantPricing` and the cost calculator only it used. The table and its rows
+    stay, so this takes no migration.
+  - **F21.** Both audit-export downloads handed back the cursor as it was sent, and one sent with a
+    line break around it, which the parser accepted, made the header's write throw: a 500. Both
+    now hand back the cursor as read.
+  - **F2.** The Dutch help for *Ontbreekt* said the item *is weg*, where reading it back only knows
+    it was not found; a file moved or renamed at the destination lands there too. The owner
+    approved the new Dutch on 2026-12-01: *"Wij hebben het geplaatst, maar bij het teruglezen is
+    het niet gevonden. Bewaar uw origineel."* The English stays.
+
+**Not changed, and why.**
+
+- **F6.** The contacts target falls back to the login's primary contacts account when no account
+  carries the login's address. That is the target's own account, and on Stalwart, which names an
+  account by its bare local part and gives it no address, the fallback is the normal path: the
+  suggested refusal would stop every Stalwart contacts target.
+- **T2.** Every secret gets a fresh 96-bit random nonce; the key's length, the tag's length
+  (pinned on both sides) and the format's version are checked. One key and no associated data is
+  by design: row security keeps organisations apart.
+- **M1.** `person_granted_connection.link_id` records which link a grant came through and decides
+  nothing. A grant belongs to its person, organisation and connection, under row security, so a
+  link deleted later (`ON DELETE SET NULL`) leaves the grant where it was.
+
+**Decided.** The owner, 2026-12-01: the findings into alpha.26 (*"take on the four review
+findings i this alpha"*, the findings of the four reviews); and F2's Dutch as written, F12's route
+retired, and F11's managed migration, which keeps live's deploy one-way (*"1, 2, 3: ok"*).
 
 ---
 

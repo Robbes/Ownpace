@@ -274,12 +274,33 @@ async function verifyManagedToken(token: string): Promise<JwtPayload> {
 }
 
 /**
+ * The NODE_ENV values under which a server with no verifier may read a token
+ * without verifying it: a developer's own machine, and the tests. Compared
+ * exactly, case and all (0006 §X: an outside, read-only check of 2026-12-01,
+ * RSK-01 AUTH). The rule used to be the other way round, "anything but
+ * `production`", so `Production`, `prod` or no NODE_ENV at all decoded a token
+ * anybody could write and checked no signature. A value nobody listed here is
+ * refused, at start-up (`assertTokenVerifierConfigured`) and at the door.
+ */
+const READS_UNVERIFIED_UNDER: ReadonlySet<string> = new Set(['development', 'test']);
+
+function readsUnverifiedUnder(nodeEnv: string | undefined): boolean {
+  return nodeEnv !== undefined && READS_UNVERIFIED_UNDER.has(nodeEnv);
+}
+
+/** What a server with no verifier, under any other NODE_ENV, says at start-up and at the door. */
+const NO_VERIFIER =
+  'Neither JWT_ISSUER nor JWT_SECRET is set, so a token would be read without being verified, ' +
+  'which only NODE_ENV=development or NODE_ENV=test allows.';
+
+/**
  * Thrown when verification is not configured: neither JWT_SECRET nor
- * JWT_ISSUER in production, or JWT_ISSUER without JWT_AUDIENCE anywhere. Its
- * message names the setting, and is the 500's whole answer.
+ * JWT_ISSUER outside NODE_ENV `development` and `test`, or JWT_ISSUER without
+ * JWT_AUDIENCE anywhere. Its message names the setting, and is the 500's
+ * whole answer.
  */
 class AuthNotConfiguredError extends Error {
-  constructor(message = 'JWT verification not configured (JWT_SECRET or JWT_ISSUER required)') {
+  constructor(message = NO_VERIFIER) {
     super(message);
     this.name = 'AuthNotConfiguredError';
   }
@@ -1029,8 +1050,9 @@ async function verifyToken(token: string): Promise<JwtPayload> {
     return payload;
   }
 
-  // Dev mode: no verifier configured. Forbidden in production.
-  if (process.env.NODE_ENV === 'production') {
+  // Dev mode: no verifier configured. Only under NODE_ENV `development` or
+  // `test`, exactly; any other value, unset included, is refused.
+  if (!readsUnverifiedUnder(process.env.NODE_ENV)) {
     throw new AuthNotConfiguredError();
   }
   log.warn('JWT verification disabled - development mode');
@@ -1092,6 +1114,27 @@ export function assertManagedAudience(env: NodeJS.ProcessEnv = process.env): voi
 }
 
 /**
+ * Boot-time refusal of a server with no verifier at all, outside NODE_ENV
+ * `development` and `test` (0006 §X: an outside, read-only check of
+ * 2026-12-01, RSK-01 AUTH).
+ *
+ * With neither JWT_ISSUER nor JWT_SECRET, `verifyToken` has nothing to check
+ * a signature with, and refuses every token at the door unless NODE_ENV is
+ * one of the two values `READS_UNVERIFIED_UNDER` names. A server in that state
+ * answers every signed-in request with a 500, so it stops here instead, where
+ * whoever starts it is looking. Live and the test stack never reach it:
+ * managed.yml requires JWT_SECRET and sets JWT_ISSUER. Separate from
+ * `assertProductionAuthConfig`, which returns early outside `production`.
+ * Pure and exported for tests; index.ts calls it at start-up.
+ */
+export function assertTokenVerifierConfigured(env: NodeJS.ProcessEnv = process.env): void {
+  if (selectAuthMode(env.JWT_ISSUER, env.JWT_SECRET) !== 'dev') return;
+  if (!readsUnverifiedUnder(env.NODE_ENV)) {
+    throw new Error(NO_VERIFIER);
+  }
+}
+
+/**
  * Authentication middleware
  *
  * Validates JWT token from Authorization header and attaches
@@ -1100,7 +1143,7 @@ export function assertManagedAudience(env: NodeJS.ProcessEnv = process.env): voi
  * Security:
  * - Managed (JWT_ISSUER): Verifies signature with remote JWKS, validates iss/aud/exp
  * - Self-hosted (JWT_SECRET): Verifies HS256 signature with the local secret
- * - Dev: Only in non-production, logs warning
+ * - Dev: Only under NODE_ENV `development` or `test`, logs warning
  */
 export async function authenticate(
   req: Request,
@@ -1126,8 +1169,9 @@ export async function authenticate(
     // Authorization gate (0020 T1): the signature proved who signed the token;
     // membership proves the subject belongs to the tenant it claims, and the
     // ROLE comes from the tenant_member row, never from the token. Dev mode
-    // (no verifier configured; forbidden in production) is the one path that
-    // skips it — it already runs on unverified decode with no database wired.
+    // (no verifier configured; only under NODE_ENV development or test) is the
+    // one path that skips it — it already runs on unverified decode with no
+    // database wired.
     let role = payload.role;
     const mode = selectAuthMode(process.env.JWT_ISSUER, process.env.JWT_SECRET);
 

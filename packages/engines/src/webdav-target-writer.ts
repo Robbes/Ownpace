@@ -27,7 +27,7 @@ import { davRefusalBody, STREAMED_REQUEST_INIT, withFailureCategory } from '@ope
 import { capacityFromDavQuota, DAV_QUOTA_PROPFIND, type DestinationCapacity } from '@openmig/shared';
 import { parseMultiStatus, isCollection, hrefRelativeTo, sizeOf } from './dav-multistatus.ts';
 import { requestWithDavRetry } from './dav-retry.ts';
-import { readEtag, readVersion, ownershipOf, ifMatchFor, goneOrEdited } from './dav-target-version.ts';
+import { readVersion, ifMatchFor, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import {
   ChunkSlicer,
@@ -991,19 +991,6 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     return requestWithDavRetry(async () => this.httpClient.request(await build()));
   }
 
-  /** See the same method in caldav-target-writer.ts. */
-  private async currentEtag(path: string): Promise<string | undefined> {
-    const response = await this.requestWithRetry({
-      method: 'HEAD',
-      url: this.buildUrl(path),
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
-      },
-    });
-    if (response.status < 200 || response.status >= 300) return undefined;
-    return readEtag(response);
-  }
-
   /**
    * A CREATE REFUSED WITH 412: something is already at this path, and it is
    * not ours to claim as a copy (workplan 0149 T1).
@@ -1051,19 +1038,21 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
 
     // Ownership, checked by the server in the write itself when our version
     // is strong, and by a read and a comparison when it is weak (workplan 0149
-    // T3). See the same guard in caldav-target-writer.ts. It covers a file
-    // that goes up in pieces too: a large file the owner has edited in the
-    // new system is no more ours to replace than a small one. There the
-    // strong version rides on the MOVE that assembles the pieces, as RFC
-    // 4918's tagged `If` (`uploadChunked`), since `If-Match` on that MOVE is
-    // checked against the pieces rather than the file.
-    const ifMatch = overwrite ? ifMatchFor(expectedTargetVersion) : undefined;
-    if (overwrite && expectedTargetVersion !== undefined && ifMatch === undefined) {
-      const verdict = ownershipOf(expectedTargetVersion, await this.currentEtag(filePath));
-      if (verdict === 'changed') {
-        return { path: filePath, conflicted: true };
-      }
-    }
+    // T3), a read that also finds a file deleted on the target
+    // (`rewritePrecondition`). See the same guard in caldav-target-writer.ts.
+    // It covers a file that goes up in pieces too: a large file the owner has
+    // edited in the new system is no more ours to replace than a small one.
+    // There the strong version rides on the MOVE that assembles the pieces,
+    // as RFC 4918's tagged `If` (`uploadChunked`), since `If-Match` on that
+    // MOVE is checked against the pieces rather than the file. For the same
+    // reason the MOVE carries no `*`: the read before the upload is what a
+    // weak version keeps there.
+    const precondition: RewritePrecondition = overwrite
+      ? await rewritePrecondition(expectedTargetVersion, () => this.headOf(filePath), filePath)
+      : {};
+    if (precondition === 'gone') return { path: filePath, gone: true };
+    if (precondition === 'changed') return { path: filePath, conflicted: true };
+    const ifMatch = precondition.ifMatch;
 
     // THE PARENT COLLECTION EXISTS BEFORE THE FIRST BYTE IS SENT.
     //
@@ -1101,7 +1090,9 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     const sizeBytes = raw.body?.sizeBytes ?? raw.content?.byteLength ?? 0;
     if (sizeBytes > this.chunkBytes() && (raw.body || raw.content)) {
       const body = raw.body ?? bodyOfBytes(raw.content!);
-      const chunked = await this.uploadChunked(filePath, raw, body, overwrite, ifMatch);
+      // Only a strong version: the MOVE's tagged `If` cannot say `*` (above).
+      const strong = overwrite ? ifMatchFor(expectedTargetVersion) : undefined;
+      const chunked = await this.uploadChunked(filePath, raw, body, overwrite, strong);
       if (chunked !== undefined) return chunked;
     }
 
@@ -1144,7 +1135,8 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
           // precondition anyway made the server answer 412, which the branch
           // below then reported as success — the rewrite silently did nothing
           // while the pass counted `updated: 1`. The update path's
-          // precondition is `If-Match` with our version, when it is strong.
+          // precondition is `If-Match`: our version when it is strong, `*`
+          // when it is weak (`rewritePrecondition`).
           ...(overwrite ? (ifMatch !== undefined ? { 'If-Match': ifMatch } : {}) : { 'If-None-Match': '*' }),
           Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
         },
@@ -1188,7 +1180,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
     filePath: string,
     raw: RawFileItem,
     overwrite: boolean,
-    /** Our version as `If-Match`, when this is a rewrite and it is strong (0149 T3). */
+    /** A rewrite's `If-Match`: our version when it is strong (0149 T3), `*` when it is weak. */
     ifMatch?: string,
   ): Promise<UploadOutcome> {
     const body = raw.body!;
@@ -1266,9 +1258,11 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
    *    §10.4's tagged `If: <destination> (["etag"])`. `If-Match` cannot carry
    *    it, because Sabre checks `If-Match` against the request URL, which here
    *    is `.file`: measured, the destination's own current ETag was refused
-   *    with 412. A weak or absent version keeps the read and the comparison
-   *    the caller already made, and the MOVE then carries no precondition, as
-   *    the PUT carries none.
+   *    with 412. A weak version keeps the read and the comparison the caller
+   *    already made, which also finds a file deleted on the target
+   *    (`rewritePrecondition`), and the MOVE then carries no precondition:
+   *    the PUT's `If-Match: *` would be checked against `.file` here too. An
+   *    absent version carries none, as the PUT carries none.
    *  - THE ETAG the MOVE answers with is recorded, as the PUT's is: Nextcloud
    *    sends `ETag` and `OC-ETag` on the assembly (measured).
    *  - THE HASH is the whole file's: one read of the source, through one
@@ -1478,7 +1472,7 @@ export class WebDAVTargetWriter implements FileTargetWriter, TargetReindexer, Ta
   }
 
   /** One HEAD of a root-relative path, with this writer's credentials. */
-  private headOf(filePath: string): Promise<{ readonly status: number }> {
+  private headOf(filePath: string): Promise<HttpResponse> {
     return this.requestWithRetry({
       method: 'HEAD',
       url: this.buildUrl(filePath),

@@ -627,10 +627,6 @@ reading a file drops off its entry by itself.
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
 
-### `apps/api/src/services/billing-service.ts`
-
-- [a-rate-that-must-not-spread](../scripts/a-rate-that-must-not-spread.unit.test.ts) — VAT_RATE may not gain a single new caller (ADR-0044; workplan 0111 T3).
-
 ### `apps/api/src/services/report-channel.ts`
 
 - [a-helpdesk-the-api-was-never-handed](../scripts/a-helpdesk-the-api-was-never-handed.unit.test.ts) — A HELPDESK THE API WAS NEVER HANDED.
@@ -3269,6 +3265,10 @@ reading a file drops off its entry by itself.
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [idp-wiring](../scripts/idp-wiring.unit.test.ts) — The identity provider's wiring (ADR-0042), checked where it is checkable.
 
+### `scripts/check-fixture-uuid-collisions.sh`
+
+- [a-fixture-uuid-the-collision-guard-could-not-see](../scripts/a-fixture-uuid-the-collision-guard-could-not-see.unit.test.ts) — A FIXTURE UUID THE COLLISION GUARD COULD NOT SEE (an outside, read-only check of 2026-12-01, RSK-01 F16).
+
 ### `scripts/clock-watch.mjs`
 
 - [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
@@ -4788,6 +4788,14 @@ Reads:
 - `packages/testing/src/testcontainers-setup.ts`
 - `scripts/a-service-that-phones-home.unit.test.ts`
 
+### [a-fixture-uuid-the-collision-guard-could-not-see](../scripts/a-fixture-uuid-the-collision-guard-could-not-see.unit.test.ts)
+
+A FIXTURE UUID THE COLLISION GUARD COULD NOT SEE (an outside, read-only check of 2026-12-01, RSK-01 F16).
+
+Reads:
+
+- `scripts/check-fixture-uuid-collisions.sh`
+
 ### [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts)
 
 A hook that builds a database gets more than ten seconds to do it.
@@ -5687,7 +5695,6 @@ VAT_RATE may not gain a single new caller (ADR-0044; workplan 0111 T3).
 
 Reads:
 
-- `apps/api/src/services/billing-service.ts`
 - `packages/managed/src/pricing.ts`
 - `packages/managed/src/pricing.unit.test.ts`
 

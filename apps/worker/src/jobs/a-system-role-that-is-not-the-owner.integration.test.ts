@@ -216,8 +216,10 @@ const EXPECTED: Record<string, readonly string[]> = {
     'UPDATE(billed_to_name,tenant_id)',
     'DELETE',
   ],
+  // The purge picks the record whose request stands by withdrawn_at and window_days
+  // (0006 §X, RSK-01 F11; managed 0070), and writes neither.
   erasure_record: [
-    'SELECT(purged_at,tenant_ref)',
+    'SELECT(purged_at,tenant_ref,window_days,withdrawn_at)',
     'UPDATE(invoice_numbers,purged_at,purged_counts,retained_invoice_ids,revocations)',
   ],
   access_request: PURGED_ONLY('decided_at,id,state,tenant_id'),

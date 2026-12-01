@@ -15,13 +15,11 @@ import type { Response } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
-import { calculateCost } from '../../services/billing-service.ts';
 import { getMollieService } from '../../services/mollie/index.ts';
 import { eq, and, desc, sql, inArray } from 'drizzle-orm';
 import {
   getUsageMetricsForPeriod,
   monthPeriod,
-  resolveTenantPricing,
   parseVatForVies,
   checkVat,
   decideVatTreatment,
@@ -113,7 +111,8 @@ const router = idsThatAreNoUuid(Router());
 //
 // READS are owner/admin too (owner decision 2026-08-10, overturning the
 // 2026-08-09 recorded member-visible line): usage, invoices, payment
-// methods and the estimate calculator are financial data the owner chose
+// methods and the estimate calculator (retired on 2026-12-01, RSK-01 F12)
+// are financial data the owner chose
 // to keep with the roles that can act on it. Two names for one role set on
 // purpose — the day reads and writes diverge again, the seam already
 // exists and every route says which kind it is.
@@ -130,23 +129,6 @@ function getSharedPool() {
 }
 
 // Schema validation
-
-/**
- * An amount an estimate takes: from zero up to a billion GB, hours or syncs,
- * which is past any account's and still priced to the cent. Below zero, an
- * amount made an estimate below zero; so far past any account's that the sum
- * overflowed, it made one with no total at all (the running API's scan,
- * workplan 0178, 2026-11-29). Neither is usage anyone has. `z.number()` already
- * refuses an endless one, as JSON's parser makes of `1e400`.
- */
-const AN_AMOUNT = z.number().nonnegative().max(1_000_000_000);
-
-const EstimateCostSchema = z.object({
-  storageUsedGB: AN_AMOUNT.optional(),
-  egressGB: AN_AMOUNT.optional(),
-  computeHours: AN_AMOUNT.optional(),
-  syncCount: AN_AMOUNT.optional(),
-});
 
 /**
  * The buyer, as the customer states them (workplan 0111 T1).
@@ -1280,58 +1262,6 @@ router.get('/usage/history', authenticate, requireBillingRead, async (req: Authe
     });
   } catch (error) {
     serverFault(res, 'usage_history_failed', 'reading your usage history', error);
-  }
-});
-
-/**
- * POST /api/billing/estimate
- * 
- * Estimate cost based on projected usage
- * Pure calculation - no DB access needed
- */
-router.post('/estimate', authenticate, requireBillingRead, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const tenantId = req.tenantId;
-    if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
-    }
-    const body = EstimateCostSchema.parse(req.body);
-
-    // Estimated at what THIS tenant pays, not the current price list: an
-    // estimate that quietly used the template would tell an existing customer
-    // a number their own invoice will never show.
-    const pricing = await withTenantDb(tenantId, getSharedPool(), (db) =>
-      resolveTenantPricing(db, tenantId),
-    );
-    const cost = calculateCost({
-      storageUsedGB: body.storageUsedGB || 0,
-      egressGB: body.egressGB || 0,
-      computeHours: body.computeHours || 0,
-      syncCount: body.syncCount || 0,
-    }, pricing);
-
-    res.json({
-      estimate: cost.total,
-      // The breakdown tracks PricingConfig via calculateCost — the hardcoded
-      // 999 here survived a pricing change once already (0039 T3).
-      breakdown: {
-        baseFee: cost.baseFee,
-        storage: cost.storage,
-        egress: cost.egress,
-        compute: cost.compute,
-        tax: cost.tax,
-        total: cost.total,
-      },
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: 'Validation error',
-        details: error.issues,
-      });
-    } else {
-      serverFault(res, 'estimate_failed', 'estimating the cost', error);
-    }
   }
 });
 

@@ -48,7 +48,7 @@ import {
 } from './dav-multistatus.ts';
 import { requestWithDavRetry } from './dav-retry.ts';
 import { NOT_THIS_PLACE, isNamed, discoverHomeSet, type CollectionAt } from './dav-home-set.ts';
-import { readEtag, readVersion, ownershipOf, ifMatchFor, goneOrEdited } from './dav-target-version.ts';
+import { readVersion, goneOrEdited, rewritePrecondition, type RewritePrecondition } from './dav-target-version.ts';
 import { removeDavResource, assertRemovableTargetId } from './dav-remove.ts';
 import { log } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
@@ -842,8 +842,8 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
     return uid;
   }
 
-  /** One HEAD of a path, with this writer's credentials (`goneOrEdited`). */
-  private headOf(path: string): Promise<{ readonly status: number }> {
+  /** One HEAD of a path, with this writer's credentials (`goneOrEdited`, `rewritePrecondition`). */
+  private headOf(path: string): Promise<HttpResponse> {
     return this.requestWithRetry({
       method: 'HEAD',
       url: this.buildUrl(path),
@@ -851,19 +851,6 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
     });
-  }
-
-  /** See the same method in caldav-target-writer.ts. */
-  private async currentEtag(path: string): Promise<string | undefined> {
-    const response = await this.requestWithRetry({
-      method: 'HEAD',
-      url: this.buildUrl(path),
-      headers: {
-        Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
-      },
-    });
-    if (response.status < 200 || response.status >= 300) return undefined;
-    return readEtag(response);
   }
 
   private async uploadContact(
@@ -879,16 +866,16 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
 
     // Ownership, checked by the server in the PUT itself when our version is
     // strong, and by a read and a comparison when it is weak (workplan 0149
-    // T3). See the same guard in caldav-target-writer.ts: the ledger's status
-    // records that we WROTE these bytes, not that they are still the bytes we
-    // wrote.
-    const ifMatch = overwrite ? ifMatchFor(expectedTargetVersion) : undefined;
-    if (overwrite && expectedTargetVersion !== undefined && ifMatch === undefined) {
-      const verdict = ownershipOf(expectedTargetVersion, await this.currentEtag(contactPath));
-      if (verdict === 'changed') {
-        return { path: contactPath, conflicted: true };
-      }
-    }
+    // T3), a read that also finds a card deleted on the target
+    // (`rewritePrecondition`). See the same guard in caldav-target-writer.ts:
+    // the ledger's status records that we WROTE these bytes, not that they are
+    // still the bytes we wrote.
+    const precondition: RewritePrecondition = overwrite
+      ? await rewritePrecondition(expectedTargetVersion, () => this.headOf(contactPath), contactPath)
+      : {};
+    if (precondition === 'gone') return { path: contactPath, gone: true };
+    if (precondition === 'changed') return { path: contactPath, conflicted: true };
+    const ifMatch = precondition.ifMatch;
 
     const response = await this.requestWithRetry({
       method: 'PUT',
@@ -901,7 +888,8 @@ export class CardDAVTargetWriter implements ContactTargetWriter, TargetReindexer
         // on the update path made the server refuse with 412, which this
         // method then reported as success — a rewrite that silently did
         // nothing while the pass counted it as updated. The update path's
-        // precondition is `If-Match` with our version, when it is strong.
+        // precondition is `If-Match`: our version when it is strong, `*` when
+        // it is weak (`rewritePrecondition`).
         ...(overwrite ? (ifMatch !== undefined ? { 'If-Match': ifMatch } : {}) : { 'If-None-Match': '*' }),
         Authorization: `Basic ${Buffer.from(`${this.config.username}:${this.config.password}`).toString('base64')}`,
       },
