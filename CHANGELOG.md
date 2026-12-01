@@ -81,6 +81,14 @@ moves to 7.1.2 for a critical advisory that reached the audit after the fold.
   `packages/shared/src/a-download-that-resumes.unit.test.ts` and
   `apps/api/src/routes/support-audit-export.unit.test.ts` hold it.
 
+- **The confirmed list's Dutch says a missing item was not found when read back, not that it is
+  gone** (0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F2; the owner decided on
+  2026-12-01, and approved these words). An item the ledger placed whose key the destination's
+  listing does not hold is *missing*, and a file moved or renamed at the destination is missing
+  too, so *"het is weg"* said more than reading it back knows. The Dutch help is now *"Wij hebben
+  het geplaatst, maar bij het teruglezen is het niet gevonden. Bewaar uw origineel."*; the English
+  stays. `apps/web/src/pages/Confirmed.unit.test.tsx` holds it.
+
 ### Security
 
 - **The lint tooling's cross-spawn moves to 7.1.2, from 7.0.6** (GHSA-ghv9-86vm-4v8m, critical:
