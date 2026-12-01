@@ -1,6 +1,6 @@
-# PgBouncer as edoburu/pgbouncer builds it, with five of Alpine's packages at
+# PgBouncer as edoburu/pgbouncer builds it, with seven of Alpine's packages at
 # the versions that carry their fixes, until upstream's image carries them
-# (workplan 0119, 2026-11-13, for alpha.8).
+# (workplan 0119, 2026-11-13, for alpha.8; OpenSSL's two since 2026-12-01).
 #
 # WHY. managed.yml's pgbouncer ran `edoburu/pgbouncer:v1.26.1-p0` as pulled.
 # The image scan of main on 2026-11-13 (Security Scan run 43492635512, Trivy,
@@ -19,6 +19,13 @@
 # dates its `apk add --no-cache libevent postgresql-client` 2026-09-30, a
 # layer the build of 2026-10-19 reused. Upstream pushes its images by hand
 # (managed.yml's comment), so nothing says when the next one comes.
+# On 2026-12-01 the image scan (Security Scan run 46677513045) read two more
+# in the same base: libcrypto3 and libssl3 3.5.8-r0, one high each,
+# CVE-2026-124709 (a memory leak in OpenSSL's QUIC stream handling), fixed in
+# Alpine's 3.5.9-r2, which its mirror replaced with 3.5.10-r0, OpenSSL's next
+# 3.5 release, that evening. This file takes 3.5.10-r0, under the three-day
+# floor's exception for a security fix (docs/security-fix-fast-path.md,
+# switch 2).
 #
 # WHAT LOADS THEM, read on 2026-11-13 from the layers of both platform images
 # (linux/arm64 3e89f389…, linux/amd64 a26a00a5…, each blob checked against its
@@ -34,26 +41,29 @@
 #     and the entrypoint's grep and sed theirs. No client hands either one.
 #   - zlib: apk, and pg_dump and six more of the client's programs, which
 #     nothing here runs. Not psql.
+#   - libssl and libcrypto (added 2026-12-01): pgbouncer's own TLS, psql's
+#     through libpq, and apk's. Every one of them runs over TCP, and nothing
+#     here speaks QUIC, where CVE-2026-124709 is.
 # So these are almost certainly out of anybody's reach here, as the Postgres
 # image's were (#1880). They go all the same: a finding nobody can reach
 # still hides the next one that somebody can, and the scan counts 79.
 #
 # WHAT IT IS. Upstream's image as it is, and two RUNs. The first, as root,
-# takes the five from Alpine's own repository, the base's
+# takes the seven from Alpine's own repository, the base's
 # /etc/apk/repositories, which apk checks against the index Alpine signs with
 # the keys in the base, at the exact versions it names: never a floor, so a
 # later day cannot build anything else under the same name. zlib is 1.4-r0,
 # not the 1.3.2-r1 the scan names as the first fix: Alpine's 3.24 moved to
 # 1.4 on 2026-11-06 (aports 3.24-stable, bdf501c8), and keeps only the newest
 # build of a package in a stable branch. The RUN fails loudly
-#   - before it installs, when the base's copy of any of the five is no older
+#   - before it installs, when the base's copy of any of the seven is no older
 #     than the version named here. Upstream's image carries that fix then:
 #     THE WAY OUT, below;
 #   - when apk cannot install those exact versions, with a message of its own
 #     after apk's. Either the machine cannot reach Alpine's mirror
 #     (dl-cdn.alpinelinux.org), and the same command goes through once it
 #     can, or the mirror no longer serves those versions: THE RISK, below;
-#   - after it installs, unless exactly those five packages changed, to
+#   - after it installs, unless exactly those seven packages changed, to
 #     exactly those versions, and nothing else was installed, upgraded or
 #     removed.
 # Then the user is upstream's again, `postgres` (uid 70), as the image's
@@ -83,12 +93,17 @@
 # package list of `postgres:18.7-alpine@75dcac3d…`, built 2026-11-12, which
 # carries zlib 1.4-r0 on both. No image read carries Alpine's libpq 18.7-r0
 # yet: that the mirror serves it for arm64 and amd64 is first proven by this
-# file's build on both, in images.yml.
+# file's build on both, in images.yml. On 2026-12-01, libcrypto3 and libssl3:
+# the image scan names 3.5.9-r2 as the fix (Trivy's, from Alpine's security
+# database); x86_64's index served it at 16:39 UTC and 3.5.10-r0 in its place
+# by 18:41 UTC, and aarch64's served neither of the two at 16:40, 17:40 or
+# 18:41 UTC. This file takes 3.5.10-r0, as the Postgres builds do, and the
+# builds in images.yml prove the mirror serves it for both platforms.
 #
 # THE RISK, taken as #1880 took it for the databases. A build reaches Alpine's
 # mirror as well as Docker Hub, once per machine and name (THE NAME, below).
 # And Alpine keeps only its newest build of a package: the day it moves one
-# of the five again, a machine without this name cannot build it, and `up`
+# of the seven again, a machine without this name cannot build it, and `up`
 # stops at the build with the RUN's message. A machine that has the name is
 # not touched, so neither stack shows it. It shows first where the image is
 # built afresh: the weekly image scan's pgbouncer leg (security-scan.yml,
@@ -116,11 +131,11 @@
 # Either pull request fails here until this file is read again: when the new
 # base carries a package at the version named, the first RUN says so by
 # name. Take that package out of the RUN, its three lists and the two
-# messages that name the five, and out of the guard in the same change:
+# messages that name the seven, and out of the guard in the same change:
 # scripts/a-rebuild-upstream-has-not-made.unit.test.ts holds the RUN to its
 # own list, PINS, and until that loses the package too its failures ask for
 # the package back; then they name its cases that still mention it. Once the
-# lists are empty, upstream's image carries all five, and the whole build
+# lists are empty, upstream's image carries all seven, and the whole build
 # goes: managed.yml's pgbouncer runs `edoburu/pgbouncer:<tag>@<digest>`
 # again, without `build:` and `pull_policy:`, and this file, its job in
 # images.yml, its Dependabot entry and its guard are deleted.
@@ -147,12 +162,12 @@ SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 # Root for the one RUN that needs it: apk replaces files root owns.
 USER root
 
-# libpq 18.7-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client
-# 18.7-r0 and zlib 1.4-r0, exactly, from Alpine's signed repository, and
-# nothing else (WHAT IT IS, above).
+# libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3,
+# musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0, exactly,
+# from Alpine's signed repository, and nothing else (WHAT IT IS, above).
 RUN set -eu; \
     installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed | sort; }; \
-    for pin in libpq=18.7-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 zlib=1.4-r0; do \
+    for pin in libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 zlib=1.4-r0; do \
       name="${pin%%=*}"; fixed="${pin#*=}"; \
       have="$(installed | awk -F= -v name="$name" '$1 == name { print $2 }')"; \
       if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
@@ -161,16 +176,16 @@ RUN set -eu; \
       fi; \
     done; \
     installed > /tmp/apk-before; \
-    apk add --no-cache libpq=18.7-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 zlib=1.4-r0 || { \
-      echo "Alpine's libpq 18.7-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's pooler image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/pgbouncer/Dockerfile names (its header, THE RISK)." >&2; \
+    apk add --no-cache libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 zlib=1.4-r0 || { \
+      echo "Alpine's libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's pooler image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/pgbouncer/Dockerfile names (its header, THE RISK)." >&2; \
       exit 1; \
     }; \
     installed > /tmp/apk-after; \
     added="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was)' /tmp/apk-before /tmp/apk-after)"; \
     gone="$(awk 'NR == FNR { now[$0] = 1; next } !($0 in now) { sub(/=.*/, ""); print }' /tmp/apk-after /tmp/apk-before)"; \
     rm /tmp/apk-before /tmp/apk-after; \
-    if [ "$added" != "$(printf 'libpq=18.7-r0\nmusl-utils=1.2.6-r3\nmusl=1.2.6-r3\npostgresql18-client=18.7-r0\nzlib=1.4-r0')" ] || [ "$gone" != "$(printf 'libpq\nmusl-utils\nmusl\npostgresql18-client\nzlib')" ]; then \
-      echo "The install changed more than libpq, musl, musl-utils, postgresql18-client and zlib, or took other versions of them. Installed: $(printf '%s' "$added" | tr '\n' ' '). Replaced or removed: $(printf '%s' "$gone" | tr '\n' ' ')." >&2; \
+    if [ "$added" != "$(printf 'libcrypto3=3.5.10-r0\nlibpq=18.7-r0\nlibssl3=3.5.10-r0\nmusl-utils=1.2.6-r3\nmusl=1.2.6-r3\npostgresql18-client=18.7-r0\nzlib=1.4-r0')" ] || [ "$gone" != "$(printf 'libcrypto3\nlibpq\nlibssl3\nmusl-utils\nmusl\npostgresql18-client\nzlib')" ]; then \
+      echo "The install changed more than libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client and zlib, or took other versions of them. Installed: $(printf '%s' "$added" | tr '\n' ' '). Replaced or removed: $(printf '%s' "$gone" | tr '\n' ' ')." >&2; \
       exit 1; \
     fi
 

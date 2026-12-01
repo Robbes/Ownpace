@@ -17,8 +17,10 @@
  *
  * So `deploy/compose/pgbouncer/Dockerfile` builds upstream's image with those
  * five at the versions Alpine's 3.24 serves, until upstream's image carries
- * them. Its header says what was read, the risk taken and the way out. This
- * holds:
+ * them; and since 2026-12-01 with OpenSSL's libcrypto3 and libssl3 at
+ * 3.5.10-r0 too (the fix for CVE-2026-124709, which the image scan of that day
+ * read in the same base, is 3.5.9-r2; workplan 0119). Its header says what was read, the risk
+ * taken and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND TWO RUNS. One FROM,
  *    `edoburu/pgbouncer:v<x.y.z>-p<n>` by tag and index digest; since
@@ -33,7 +35,7 @@
  *  - THE FIRST RUN TAKES EXACTLY THE VERSIONS IT NAMES. apk is asked for
  *    `add --no-cache name=version …` and `version -t` and nothing else: never
  *    a floor, an upgrade or another repository. The RUN is run here, on a
- *    stand-in package database and a stand-in apk: it takes the five and
+ *    stand-in package database and a stand-in apk: it takes the seven and
  *    nothing else, refuses a base that already carries any one of them
  *    before it installs (upstream's image has that fix, and the build is on
  *    its way out), says what to do when apk cannot install them, and refuses
@@ -91,7 +93,9 @@ const NAME = 'localhost/pgbouncer';
 
 /** What the first RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
 const PINS: Readonly<Record<string, string>> = {
+  libcrypto3: '3.5.10-r0',
   libpq: '18.7-r0',
+  libssl3: '3.5.10-r0',
   musl: '1.2.6-r3',
   'musl-utils': '1.2.6-r3',
   'postgresql18-client': '18.7-r0',
@@ -104,14 +108,16 @@ const PINS_MOVE_TOO =
 
 /**
  * The base's packages as the RUN reads them, from /lib/apk/db/installed: the
- * five it moves at the versions `488422e3…` carries, and four it must leave
+ * seven it moves at the versions `488422e3…` carries, and three it must leave
  * alone, which the client or the pooler need (read from both platform images'
- * layers on 2026-11-13; 25 packages, the same on both).
+ * layers on 2026-11-13; 25 packages, the same on both; libssl3 at the version
+ * the image scan read on 2026-12-01, libcrypto3's own).
  */
 const BASE_PACKAGES: Readonly<Record<string, string>> = {
   libcrypto3: '3.5.8-r0',
   libevent: '2.1.13-r0',
   libpq: '18.6-r0',
+  libssl3: '3.5.8-r0',
   musl: '1.2.6-r2',
   'musl-utils': '1.2.6-r2',
   'postgresql-common': '1.3-r0',
@@ -207,7 +213,7 @@ function dockerfileProblems(text: string): string[] {
   if (asUpstream !== 'USER postgres') problems.push(`the image's user is \`${asUpstream}\`, not USER postgres, which upstream's config names: the pooler would start as somebody else`);
   for (const i of instructions) if (/--mount\b/i.test(i)) problems.push(`\`${i.split('\n')[0]}\` mounts something the name does not cover`);
   problems.push(...apkProblems(instructions));
-  // The packages' RUN names the five once, the same in each of its three lists.
+  // The packages' RUN names the seven once, the same in each of its three lists.
   if (!/^RUN set -eu;/.test(packages)) problems.push('the packages\' RUN does not start with `set -eu;`: a check that fails could be passed by');
   const listed = /\bfor pin in ([^;]*); do\b/.exec(packages)?.[1]?.trim().split(/\s+/) ?? [];
   if (JSON.stringify(listed) !== JSON.stringify(NAMED)) problems.push(`the RUN checks ${JSON.stringify(listed)} against the base, not ${NAMED.join(' ')}. ${PINS_MOVE_TOO}`);
@@ -273,7 +279,7 @@ function runsOf(dockerfile: string): [string, string] {
  * (which, in `more`, also moves `more`): what it exited with, what it said,
  * what it asked apk and what it left installed.
  */
-function runPackages(dockerfile: string, mode: 'ok' | 'more' | 'unserved', base: Readonly<Record<string, string>> = BASE_PACKAGES, more = 'libcrypto3=3.5.9-r0') {
+function runPackages(dockerfile: string, mode: 'ok' | 'more' | 'unserved', base: Readonly<Record<string, string>> = BASE_PACKAGES, more = 'libevent=2.1.13-r1') {
   const dir = mkdtempSync(join(tmpdir(), 'pooler-apk-'));
   try {
     mkdirSync(join(dir, 'bin'));
@@ -551,7 +557,7 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   return [];
 }
 
-describe("the pooler is upstream's image with five Alpine packages at exact versions, and nothing else changed", () => {
+describe("the pooler is upstream's image with seven Alpine packages at exact versions, and nothing else changed", () => {
   const dockerfile = read(DOCKERFILE);
   const swap = (from: RegExp | string, to: string) => {
     const text = dockerfile.replace(from, to);
@@ -587,19 +593,19 @@ describe("the pooler is upstream's image with five Alpine packages at exact vers
     expect(problems(/^USER root$/m, 'USER postgres')).toEqual([expect.stringContaining('not USER root')]);
     expect(problems(/^RUN set -eu; \\$/m, 'RUN --mount=type=bind,target=/src set -eu; \\')).toEqual(expect.arrayContaining([expect.stringContaining('mounts something')]));
     // apk asked for more than the versions the line names.
-    expect(problems('apk add --no-cache libpq=', 'apk add --no-cache --upgrade libpq=')).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
+    expect(problems('apk add --no-cache libcrypto3=', 'apk add --no-cache --upgrade libcrypto3=')).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
     expect(problems(/(apk add --no-cache [^|]*)zlib=1\.4-r0 \|\|/, '$1zlib ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
     expect(problems(/(apk add --no-cache [^|]*)zlib=1\.4-r0 \|\|/, '$1"zlib>=1.4-r0" ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
     expect(problems('    installed > /tmp/apk-before; \\\n', '    apk upgrade --no-cache; \\\n    installed > /tmp/apk-before; \\\n')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
     // A package dropped from one list and not the others, and a proof that asks for less.
-    expect(problems(/\bfor pin in libpq=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
-    expect(problems(/(apk add --no-cache libpq=\S+ )musl=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
+    expect(problems(/\bfor pin in libcrypto3=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
+    expect(problems(/(apk add --no-cache libcrypto3=\S+ libpq=\S+ libssl3=\S+ )musl=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
     expect(problems("[ \"$pooler\" = 'PgBouncer 1.26.1' ] ||", "[ -n \"$pooler\" ] ||")).toEqual([expect.stringContaining('does not ask pgbouncer for one release')]);
     expect(problems("'psql (PostgreSQL) 18.7' ] ||", "'psql (PostgreSQL) 18.6' ] ||")).toEqual([expect.stringContaining('asks psql for 18.6')]);
     expect(problems('[ "$who" = postgres:70 ] ||', '[ -n "$who" ] ||')).toEqual([expect.stringContaining('postgres:70')]);
   });
 
-  it("the packages' RUN takes exactly the five versions, refuses a base that carries one, and says what to do when it cannot", () => {
+  it("the packages' RUN takes exactly the seven versions, refuses a base that carries one, and says what to do when it cannot", () => {
     const ok = runPackages(dockerfile, 'ok');
     expect(ok.stderr).toBe('');
     expect(ok.status).toBe(0);
@@ -611,7 +617,7 @@ describe("the pooler is upstream's image with five Alpine packages at exact vers
     expect(unserved.status).toBe(1);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's libpq 18.7-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed",
+      "Alpine's libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',
@@ -621,13 +627,13 @@ describe("the pooler is upstream's image with five Alpine packages at exact vers
     }
     expect(unserved.stderr).not.toContain('changed more than');
     // Anything else moved: a library the pooler links, or the client's own dependency.
-    for (const extra of ['libcrypto3=3.5.9-r0', 'postgresql-common=1.3-r1']) {
+    for (const extra of ['libevent=2.1.13-r1', 'postgresql-common=1.3-r1']) {
       const more = runPackages(dockerfile, 'more', BASE_PACKAGES, extra);
       expect(more.status, extra).toBe(1);
-      expect(more.stderr, extra).toContain('The install changed more than libpq, musl, musl-utils, postgresql18-client and zlib');
+      expect(more.stderr, extra).toContain('The install changed more than libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client and zlib');
       expect(more.stderr, extra).toContain(` ${extra}`);
     }
-    // The base carries a fix already, any of the five: refused before anything is installed, with the way out.
+    // The base carries a fix already, any of the seven: refused before anything is installed, with the way out.
     for (const [name, version] of Object.entries(PINS)) {
       const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: version });
       expect(fixed.status, name).toBe(1);
@@ -741,7 +747,7 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
     expect(problems(swapped(workflow, `--tag "$ref" ${CONTEXT}\n`, '--tag "$ref" deploy/compose/redis\n'))).toHaveLength(1);
     expect(problems(swapped(workflow, 'name: build (pgbouncer, ${{ matrix.arch }})', 'name: build (pooler, ${{ matrix.arch }})'))).toEqual([expect.stringContaining('every-pr-check-is-classified')]);
     expect(problems(swapped(workflow, /( {2}pgbouncer:\n(?:.*\n)*? {10}- arch: amd64\n {12}runner: ubuntu-24\.04\n) {10}- arch: arm64\n {12}runner: ubuntu-24\.04-arm\n/, '$1'))).toEqual([expect.stringContaining('each natively')]);
-    expect(problems(swapped(workflow, '          # The five packages, as the running image', '          exit 0\n          # The five packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
+    expect(problems(swapped(workflow, '          # The seven packages, as the running image', '          exit 0\n          # The seven packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
   });
 
   it('refuses a step that passes a build it should not', () => {
