@@ -8,8 +8,8 @@
 merged in alpha.27, on the owner's words of that day: *"Can you add these to 27?"* and *"I waive
 the waiting and nights"*. The work it plans is alpha.28's, as the owner decided earlier the same
 day, when offered one field for the API's error messages: *"2 not yet, in next alpha"*. The
-worker's own failed scan, which 0006 §Y left for alpha.28 and the API's one error field, is T6
-here. The decisions (§7.2) are the owner's, and none is taken yet.
+worker's own failed scan, which 0006 §Y left for alpha.28 to go with the API's one error field,
+is T6 here. The decisions (§7.2) are the owner's, and none is taken yet.
 
 | Task | Owner | State | Note |
 |---|---|---|---|
