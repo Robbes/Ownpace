@@ -2,7 +2,70 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-11-30 (update this block at the end of every session)
+## Status — 2026-12-01 (update this block at the end of every session)
+
+**2026-11-30, evening: live runs `v0.2.0-alpha.25`, one-way over alpha.23 by managed migration
+0069, on a copy of alpha.23's databases (T6).** The owner deployed it the evening of its tag, in
+one run of alpha.23's `deploy-live.sh`, the checkout's, pasting the sheet's checked blocks one at
+a time. alpha.24 was tagged without a deploy (0146's Status, 2026-11-30), so this deploy carries
+alpha.24's changes too. Times are UTC, on 2026-11-30 unless a day is named. No values.
+
+- **The deploy log (T6 step 9).** 2026-11-30, `v0.2.0-alpha.25`: took at 20:40:56; one-way.
+  - The tag is tag object `6281402f…` on `e3b52379` (the fold, #2263), made on 2026-11-30 at
+    18:17 by Release run 46481984037. Its message names *Proved by: CI run #6835, Security Scan
+    run #7017 on main, windows-payload run #78* and the gate scan, run 46482428279.
+  - The owner waived its counted nights, for this version alone (`WAIVER_VERSIONS`, #2251).
+    Block 6d cited the tag message's waiver line in `deploys.log` at 20:47:14.
+  - One-way, as the dry run said, by managed migration 0069 (the four plans, #2260) alone: no
+    ledger migration, no pin, no key, no unit. The api's and the worker's runtime base moved
+    (#2259), and of the scripts the deploy and its checks run, `deploy-live.sh`,
+    `setup-zitadel.sh`, `stack-kind.sh`, `operator.sh` and `scripts/nginx-config.mjs` changed.
+- **The self-hosted runner, stopped for the deploy (R1).** It was stopped after a check that it
+  ran no job, so no E2E run could start on the Docker daemon live shares, and it started again at
+  R2, after block 6 and before the lift.
+- **Read-only checks first (0a to 0d)**, each as the sheet expects. 0a read the daily duties'
+  last run, the one started by hand at 14:53, which passed all 8 and kept the copy; 0d read
+  live's support address as set, so 0e, which would have put one in, did not run.
+- **The hold (T6 step 2)** went on at 20:29:10, with no pass in flight.
+- **The dry run (block 3)** exited 0 and said one-way, by 0069 alone.
+  - 3a deleted the copy taken before alpha.23 (5 entries, of alpha.22's databases), on the
+    owner's yes. The take would otherwise have kept that copy and taken none of alpha.23's.
+  - 3b, pasted once before 3a had run, still read that copy as kept, and the sheet stopped there,
+    as it should, before block 4. With 3a run, 3b read as the sheet expects: the take would now
+    take the copy.
+- **The take (block 4)** at 20:40:56: one-way. The app answered with alpha.25's commit, the
+  exposure check passed, and the site was built again from the tag and served.
+- **The copy before alpha.25 (block 5)** was taken at 20:38:33, 5 entries, of alpha.23's
+  databases, the identity provider's included. The daily duties keep it for at most 7 days: its
+  last day starts on 2026-12-05 at 19:38, it can go from 2026-12-06 at 19:38, and the daily
+  duties delete it at their run on 2026-12-07.
+- **After the take (blocks 6a to 6g):**
+  - the api and the worker at `e3b52379`, on pg-boss and the new runtime base: Node 26.13.1, ten
+    Debian packages and no system OpenSSL; the database, the pooler and the identity provider
+    kept running, not made again, since alpha.25 changes no image of theirs;
+  - 17 job queues, none failed, and the tick holding while the hold was on; no schema refusal in
+    the worker's or the api's logs;
+  - managed migration 0069 applied at 20:39:43, inside the hold and before the take, with
+    `ceiling_override` there, its row security forced, and nothing in it; pg-boss's schema at
+    version 47; no ledger migration after 0075;
+  - the site served from the tag: the four plans, by their Dutch names in Dutch, no page naming
+    Extra large, §9's new row in both languages, and the calculator's hash the same in its page,
+    its script and the site's header;
+  - the identity provider with its organisations as `setup-zitadel.sh` expects them, and the
+    owner's own sign-in to live working, the support address named before sign-in and the four
+    plans offered on the request-access page.
+- **The hold went off (block 7)** at 20:53:16, after 24 minutes and 6 seconds. 7b's checks were
+  as the sheet expects: no hold open, no pass in flight, the box checks on time, and the copy as
+  block 5 showed it.
+- **The first daily duties after the deploy (7c and 7d)**, on 2026-12-01:
+  - They ran at 13:17 from alpha.25's checkout, and all 8 duties passed. The line in which they
+    keep the copy before alpha.25, on day 1 of 7, was again missing from what 7c reads of their
+    log, while `all 8 duties passed` was there; the copy was as block 5 showed it, its entries and
+    its note unchanged.
+  - 7d: the 17 job queues on pg-boss, none failed, and `operator.sh jobs` exiting 0.
+- **Next.** alpha.26 followed on 2026-12-01, taking at 15:57, one-way again, by pg-boss's job schema
+  48 (#2268) and managed migration 0070 (#2277); its block 3a deleted the copy before alpha.25
+  first, on the owner's yes. Its entry follows its first daily duties.
 
 **2026-11-30, evening: E2E (self-hosted)'s test Nextcloud on loopback alone, for alpha.26.** The
 later step the entry below names, on the owner's word of 2026-11-30: `deploy/compose/dev.yml`'s
