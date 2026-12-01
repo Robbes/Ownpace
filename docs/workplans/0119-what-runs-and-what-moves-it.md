@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01, evening, later: the developer tools' minimatch moves to 11.0.10, inside its
+three-day floor, for alpha.27.** Two advisories of 2026-12-01 reached minimatch 11.0.3 and 11.0.9,
+which only eslint, typescript-eslint, glob and readdir-glob pull in (Dependabot's alerts #22, high,
+and #23, moderate); no code of ours imports minimatch, and nothing that ships holds it. npm's
+advisory list did not carry either yet, so the audit gate still passed. npm published 11.0.10 on
+2026-11-30 at 19:39 UTC; the owner, 2026-12-01: *"I waive nights and waiting for both alphas"*
+(alpha.27 and alpha.28) and, of these two, *"Take it"*. The override that has held every
+minimatch on the 11 line since 2026-11-02 now resolves all of them to 11.0.10, which
+`minimumReleaseAgeExclude` names with those words; the lockfile changes minimatch alone and drops
+`@isaacs/nonrecursive-glob-match` 1.0.3, which only 11.0.3 asked for. 11.0.10 differs from 11.0.9
+in how it copies a pattern's options, so whether it closes both alerts is read on the alerts page
+once this is on `main`; if it does not, the audit gate's way past is the owner's, by name.
+
 **2026-12-01, evening: CI's migration lint takes Atlas v1.4.2, inside its three-day floor, for
 alpha.27.** The pin watch's summary issue (#2219) listed v1.4.2 behind v1.4.1 on 2026-11-30. Docker
 Hub listed `1.4.2-community` on 2026-11-30 at 10:18 UTC, and the owner set the floor aside on
