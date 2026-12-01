@@ -845,3 +845,30 @@ are short and readable on purpose, so you can see what they do before running
 them. CI's Windows runner for Phases 1 and 2 (*In CI*, under each) starts
 `.\node.exe start.mjs` and none of the `.ps1` files. What the table does not
 list is still a prediction.
+
+## Upgrading to 0.2.0-alpha.28: the database moves to PostgreSQL 19
+
+0.2.0-alpha.28's PGlite is PostgreSQL 19; every earlier release wrote a
+PostgreSQL 18 directory, at `C:\ProgramData\OpenMigrate\pglite` when installed
+with `install-task.ps1`. At the first start of the new release, before it opens
+the database, the appliance carries the directory over by itself, checks the two
+agree row for row, and only then swaps them: the old one is kept beside the new
+one as `pglite.postgresql-18-<date and time>` (workplan 0181; the quickstart's
+*Upgrades* says the steps and the way back).
+
+- **Back up first:** stop the task and copy the `pglite` directory, as for any
+  upgrade.
+- **Room:** it needs free space beside the directory of twice its size plus
+  256 MB, and refuses before writing anything without it.
+- **Time:** about a minute per million items, and the check half as long again.
+  The task's lines in the data root's `logs` folder say what it is doing.
+- **If it cannot,** the task stops; its lines say what failed and that nothing
+  was changed. Start it again, or go back to the release before.
+- **The way back after the swap:** stop the task, move the new `pglite` aside,
+  rename the kept directory to `pglite`, and run the release before.
+- **Once the new release runs as it should,** remove the kept directory:
+
+  ```powershell
+  Remove-Item -Recurse -Force 'C:\ProgramData\OpenMigrate\pglite.postgresql-18-YYYYMMDDTHHMMSSZ'
+  ```
+

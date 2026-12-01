@@ -708,6 +708,11 @@ and it carries the same `ownpace.audit.id`, so your store can drop the copy.
 
 ## Backup (do this before every upgrade)
 
+**On PGlite, before the upgrade to 0.2.0-alpha.28 above all:** that release moves
+the appliance's database from PostgreSQL 18 to 19 at its first start (*Upgrades*,
+below). It keeps the old directory beside the new one, but a backup is the way
+back that does not depend on the appliance.
+
 The Postgres volume is the appliance's state (the ledger + cursors). Back it up
 with a portable dump:
 
@@ -831,6 +836,57 @@ Upgrading from a release whose database ran the official image as root needs
 nothing but step 2 either: that image made the data uid 70's on every start,
 so the database finds it as it left it. Going back to an older checkout runs
 the official image as root again, which starts on the same data.
+
+### On PGlite: the move to PostgreSQL 19 (0.2.0-alpha.28)
+
+PGlite 0.6 is PostgreSQL 19, and it cannot open the PostgreSQL 18 directory
+every release up to 0.2.0-alpha.27 wrote. So at its first start, before it opens
+the database, 0.2.0-alpha.28 carries the directory over by itself (workplan
+0181). The appliance on the bundled PostgreSQL server is not affected.
+
+1. It copies the `pglite` directory and reads the copy with the old engine; the
+   original is not touched until step 3.
+2. It writes a new PostgreSQL 19 database beside it and checks the two agree:
+   every row of every table, and the roles, rights, policies, constraints,
+   indexes and migrations beside them.
+3. Only then does it swap: the 18 directory is renamed
+   `pglite.postgresql-18-<date and time>`, in the same place, and the new one
+   becomes `pglite`. Then the start goes on as after any upgrade.
+
+It takes about a minute per million items, and the check about half as long
+again (measured: 73 s and 1 GB of memory at most for a million items, the check
+24 s). Meanwhile the app answers no requests, so its health check fails for that
+long; `… logs app` says what it is doing. It needs free room beside the
+directory of twice its size plus 256 MB, and refuses before it writes anything
+without it.
+
+**If it cannot,** the appliance does not start, and its log says what failed
+and that nothing in the directory was changed. Start it again (each start begins
+the carry-over anew), or go back to the release you came from, which opens the
+directory as before.
+
+**The way back after the swap:** stop the appliance, move the new `pglite`
+directory aside, rename the kept one back to `pglite`, and start the release you
+came from. What the ledger recorded after the carry-over is lost, and that
+release's next pass may copy those items again, so going forward (a fix in a
+newer release) is better unless the new database is unusable. The backup
+(above) is the second way back: a backup of an 18 directory restores into
+0.2.0-alpha.28, which carries it over at its next start; a backup of a 19
+directory does not restore into an older release.
+
+**Once the new release runs as it should,** remove the kept directory. Every
+start names it in the log, with its size, until you do:
+
+```sh
+docker run --rm -v ownpace-selfhost_appdata:/data alpine \
+  rm -r /data/pglite.postgresql-18-YYYYMMDDTHHMMSSZ
+```
+
+**One process at a time.** The appliance holds a lock on its PGlite database
+(`pglite.lock`, beside it) from its start to its clean stop: PGlite itself lets
+a second process open a directory another holds open, and both then damage it.
+So `forget-me` refuses while the appliance runs on the database; stop it first.
+A lock a crashed appliance left is taken over by itself.
 
 Rules of the road (§22.1):
 

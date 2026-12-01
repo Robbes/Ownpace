@@ -4,6 +4,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The appliance on PGlite moves to PostgreSQL 19, and carries its database over by itself at
+  its first start** (workplan 0181 T2, T3, T6, T7; the owner, 2026-12-01: *"0181: all advised"*).
+  **Appliance operators on PGlite: back up the `pglite` directory before this upgrade** (the
+  quickstart's *Backup*). PGlite 0.6.1 is PostgreSQL 19 and cannot open the PostgreSQL 18 directory
+  every earlier release wrote, so before it opens the database the appliance copies the directory,
+  reads the copy with the old engine (PGlite 0.5.17, kept for this alone), writes a PostgreSQL 19
+  database beside it, and checks the two agree: every row of every table, by count and a checksum
+  in key order, and the roles, rights, policies, constraints, indexes, functions and migrations
+  beside them, rights and constraints by what they allow. Only then does it swap them, keeping the
+  old directory beside the new one as `pglite.postgresql-18-<date and time>`, the way back to the
+  release before, named in the log at every start until the operator removes it. About a minute
+  per million items, and the check half as long again (0181 §4.1); it needs free room of twice the
+  directory plus 256 MB and refuses before it writes anything without it. When it cannot, the
+  appliance does not start, says what failed and that nothing was changed, and the next start
+  begins anew. It runs in a process of its own, so the two engines never sit in the server's
+  memory. The appliance and `forget-me` now hold a lock on the PGlite database while they have it
+  open, because PGlite lets a second process open a directory another holds and both then damage
+  it; `forget-me` refuses while the appliance runs on the database, and on a PostgreSQL 18
+  directory asks for one start of the appliance first. The appliance on the bundled PostgreSQL
+  server, live and the OTA stack are not affected. The tests that rehearse live's SQL stay on
+  PostgreSQL 18, as live runs it (D5 (c)); the rest of the unit tier runs on 19. ADR-0028 gains the
+  rule: a PGlite release that moves PostgreSQL's major carries a directory over at start.
+  `packages/ledger/src/a-database-carried-from-postgresql-18-to-19.unit.test.ts` carries an
+  appliance's real 18 directory over in its own process, `two-databases-that-do-not-agree-are-not-swapped.unit.test.ts`
+  holds the check, `a-database-two-processes-never-open.unit.test.ts` the lock, and the payload's
+  test starts the staged appliance on an 18 directory.
+
 ## [0.2.0-alpha.27] - 2026-12-01
 
 The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an
