@@ -308,6 +308,10 @@ overrides:
 # a version the lockfile actually has, and that no entry is a bare name.
 minimumReleaseAge: 4320
 minimumReleaseAgeExclude:
+  # Security fix inside the cooldown (GHSA-ghv9-86vm-4v8m, critical, dev only: eslint's
+  # cross-spawn), on the owner's words of 2026-12-01: "Take cross-spawn@7.1.2 inside its three-day
+  # cooldown: it fixes GHSA-ghv9-86vm-4v8m". Expires by itself once the tree moves past 7.1.2.
+  - cross-spawn@7.1.2
   # Security fix inside the cooldown (GHSA-27r3-jxmh-p828, the override above); expires by itself
   # once the tree moves past 2.4.0.
   - body-parser@2.4.0
