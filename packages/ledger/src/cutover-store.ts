@@ -503,9 +503,18 @@ export class CutoverStore implements CutoverStateStore {
     const { updateCutoverStatus } = await import('@openmig/core/cutover-state');
     const updated = updateCutoverStatus(current, toState, reason);
 
-    // Merge metadata into the status if provided
-    if (metadata) {
-      Object.assign(updated, metadata);
+    // What the row takes from the metadata: the grace period's start (execute
+    // and the MX wait write it) and whether copying goes on through it
+    // (execute, 0128 T2), each only as its own type. It used to take ALL of
+    // it, so a key named like one of the row's own fields was saved as that
+    // field: its state, its phase, the migration it belongs to (an outside,
+    // read-only check of 2026-12-01, RSK-01 F8). The event above keeps the
+    // whole metadata.
+    if (typeof metadata?.gracePeriodStartedAt === 'string') {
+      updated.gracePeriodStartedAt = metadata.gracePeriodStartedAt;
+    }
+    if (typeof metadata?.copiesThroughGrace === 'boolean') {
+      updated.copiesThroughGrace = metadata.copiesThroughGrace;
     }
     // Whose ledger it is, is the store's to say: the data type asked about,
     // even where it read the whole migration's (never the metadata's).
