@@ -31,11 +31,18 @@
  * verification run, an apply receipt, a cutover's ledger. The erasure reaches
  * those. `app_event` holds the reference and the category for the operator's
  * log page (0129 T1), and no text: it has no column for any.
+ *
+ * Except a fault of our own on a row a person reads back: a verification run
+ * and an apply receipt keep our sentence and its reference instead
+ * ({@link whatTheRowKeeps}, workplan 0182 T6), and the text is on the
+ * container's output under that reference alone.
  */
 
 import { PassAbortError, failureSideOf } from '@openmig/core';
 import {
   classifyFailure,
+  faultOnOurSide,
+  isCredentialRefusal,
   log,
   newReference,
   recordAppEvent,
@@ -143,29 +150,132 @@ export async function planeErrorFor(
 ): Promise<Error> {
   if (typeof error === 'object' && error !== null && made.has(error)) return error as Error;
 
-  let said: AlreadyRecorded;
-  if (recorded) {
-    said = recorded;
-  } else {
-    const verdict = isVerdict(error);
-    const category = classifyFailure(messageOf(error), failureSideOf(error), statedFailureCategoryOf(error));
-    said = { doing: where.task, reference: newReference(), category };
-    // A task's own verdict is an answer; everything else went wrong.
-    const level = verdict ? 'warn' : 'error';
-    // The words, where the operator can read them and the plane cannot keep
-    // them: the container's output. With the error itself, for its stack.
-    log[level](`[${where.task}] failed [ref ${said.reference}]:`, error);
-    await recordAppEvent({
-      level,
-      event: `task.${where.task}.failed`,
-      reference: said.reference,
-      ...(where.tenantId !== undefined ? { tenantId: where.tenantId } : {}),
-      ...(where.mappingId !== undefined ? { mappingId: where.mappingId } : {}),
-      category: said.category,
-    });
-  }
-
+  const said = recorded ?? (await recordTaskFailure(error, where));
   return planeErrorOf([...failedBefore, { error, recorded: said }]);
+}
+
+/**
+ * A task's failure said where the operator reads it, under one new reference:
+ * its full text on the container's output, and a `task.<id>.failed` event on
+ * the operator's log page (0129 T1), with the category and no text. What
+ * {@link planeErrorFor} records for a failure no caller recorded; its own, for
+ * a run that tells a person the reference itself ({@link whatTheRowKeeps}),
+ * and then fails with it, so the plane's error carries the same one.
+ *
+ * Never rejects, and the event is written before it resolves.
+ */
+export async function recordTaskFailure(error: unknown, where: RunWhere): Promise<AlreadyRecorded> {
+  const verdict = isVerdict(error);
+  const category = classifyFailure(messageOf(error), failureSideOf(error), statedFailureCategoryOf(error));
+  const said: AlreadyRecorded = { doing: where.task, reference: newReference(), category };
+  // A task's own verdict is an answer; everything else went wrong.
+  const level = verdict ? 'warn' : 'error';
+  // The words, where the operator can read them and the plane cannot keep
+  // them: the container's output. With the error itself, for its stack.
+  log[level](`[${where.task}] failed [ref ${said.reference}]:`, error);
+  await recordAppEvent({
+    level,
+    event: `task.${where.task}.failed`,
+    reference: said.reference,
+    ...(where.tenantId !== undefined ? { tenantId: where.tenantId } : {}),
+    ...(where.mappingId !== undefined ? { mappingId: where.mappingId } : {}),
+    category: said.category,
+  });
+  return said;
+}
+
+/** How far along a `cause` chain a database's error is looked for: as far as a side is (`failureSideOf`). */
+const CAUSE_DEPTH = 8;
+
+/** A database's own error: a SQLSTATE and a severity, as node-postgres's `DatabaseError` and PGlite's carry them. */
+function isADatabaseError(value: object): boolean {
+  const { code, severity } = value as { code?: unknown; severity?: unknown };
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) && typeof severity === 'string';
+}
+
+/** Drizzle's error for a query of ours that failed (`DrizzleQueryError`): its message is the query and its parameters. */
+function isAFailedQuery(value: object): boolean {
+  return (
+    value instanceof Error &&
+    value.message.startsWith('Failed query: ') &&
+    typeof (value as { query?: unknown }).query === 'string'
+  );
+}
+
+/**
+ * An error in our own code, by the language's own classes. Not one with a
+ * cause: fetch says a network that did not reach as a `TypeError`, `fetch
+ * failed`, with the socket's error as its cause. Not one with a code: that is
+ * Node refusing a value it was handed, an address that is not a URL say,
+ * which may be what somebody typed.
+ */
+function isAnErrorInOurCode(error: unknown): boolean {
+  if (!(error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) return false;
+  return error.cause === undefined && !('code' in error);
+}
+
+/**
+ * Whether a run's failure is a fault of our own, told by what threw it and
+ * never by its words (workplan 0182 T6):
+ *
+ * - **our database**: an error that carries a SQLSTATE and a severity, here or
+ *   along its `cause` chain;
+ * - **a query of ours**: Drizzle's error for one that failed, the query and its
+ *   parameters in its message;
+ * - **our code**: a `TypeError`, `ReferenceError` or `RangeError` of our own
+ *   ({@link isAnErrorInOurCode}).
+ *
+ * Never a refusal, whatever its cause: an error that states its category or
+ * its side, which only a refusal does, nor a refusal written for the person
+ * (`CredentialRefusalError`: a closed organisation, a sign-in withdrawn).
+ * Anything else is not known to be ours, and is said as before.
+ */
+export function isAFaultOfOurs(error: unknown): boolean {
+  if (statedFailureCategoryOf(error) !== undefined || failureSideOf(error) !== undefined) return false;
+  if (isCredentialRefusal(error)) return false;
+  if (isAnErrorInOurCode(error)) return true;
+  let current: unknown = error;
+  for (let depth = 0; depth < CAUSE_DEPTH && typeof current === 'object' && current !== null; depth += 1) {
+    if (isADatabaseError(current) || isAFailedQuery(current)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
+ * WHAT A FAILED RUN KEEPS ON THE ROW A PERSON READS BACK (workplan 0182 T6,
+ * the owner's D5 (a); 0006 §Y left it for alpha.28).
+ *
+ * Two runs land their failure on a row the API serves: the owner's Finish
+ * check on its `verification_run` (`run-verification.ts`, read by the Check
+ * page) and a removal on its `apply_receipt` (`apply-one-item.ts`, read by the
+ * receipt the page polls). The API says both through its failure rule (0136
+ * T3, `failure-answer.ts`), which reads a stored text by the words a refusal
+ * is written in, and says the rest as stored. So the row keeps:
+ *
+ * - **a refusal as before**, for that rule to say: a target's words, one of
+ *   ours written for the person (a closed organisation), a network that did
+ *   not reach (said without its address);
+ * - **a fault of ours** ({@link isAFaultOfOurs}) as the sentence every fault
+ *   on our side is said in (`faultOnOurSide`), with a new reference. The error
+ *   goes to the container's output and the operator's log page under that
+ *   reference ({@link recordTaskFailure}), and the caller fails its run with
+ *   `planeErrorFor(error, where, recorded)`, so one reference finds all three.
+ *   What a database says names a role, a table, a host or a port, and a failed
+ *   query's error is the query and its parameters: none of it is the person's
+ *   to read, and the rule would have said it as stored.
+ *
+ * `doing` is what the run was doing, as the sentence says it: `'running the
+ * scan'`.
+ */
+export async function whatTheRowKeeps(
+  error: unknown,
+  where: RunWhere,
+  doing: string,
+): Promise<{ readonly text: string; readonly recorded?: AlreadyRecorded }> {
+  if (!isAFaultOfOurs(error)) return { text: error instanceof Error ? error.message : String(error) };
+  const recorded = await recordTaskFailure(error, where);
+  return { text: faultOnOurSide(doing, recorded.reference), recorded };
 }
 
 /**
