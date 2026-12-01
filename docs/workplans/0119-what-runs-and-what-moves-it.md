@@ -13,8 +13,9 @@ layer, gives the two sums `ci.yml` now pins; the same reading of `1.4.1-communit
 byte, the two sums pinned before. Unlike v1.4.1, which was v1.4.0 relabelled, v1.4.2 is a newer
 upstream commit, `d1a2358f4eaf` (2026-11-25), built with the same Go 1.26.10, flags and 89
 dependencies at the same versions, in a file 12,288 bytes larger for each architecture. Its
-release notes were not read, so what it changes for us is what the lint's two legs say on its pull
-request. Nothing deployed changes.
+release notes were not read; on its pull request (#2283) both of the lint's legs read all 143
+migrations, and the arm64 leg's findings are v1.4.1's on alpha.26's C, line for line. Nothing
+deployed changes.
 
 **2026-12-01: cross-spawn 7.1.2, inside its three-day floor, for alpha.26.** GHSA-ghv9-86vm-4v8m
 (critical) reached the audit after the fold, in `cross-spawn` 7.0.6, which only eslint pulls in. The

@@ -715,14 +715,14 @@ jobs:
         # v1.4.1, which was v1.4.0 relabelled, its Go build information names
         # a newer upstream commit, `d1a2358f4eaf` (2026-11-25), with the same
         # compiler, flags and 89 dependencies at the same versions: the change
-        # is in Atlas's own code. Its release notes were not read, so what it
-        # changes for us is what the lint's two legs say on the pull request
-        # that moved it. It is clean for amd64, while the arm64 build reports
-        # a modified tree (`vcs.modified=true`), as every arm64 build since
-        # v1.3.6 has. Docker Hub listed the tag on 2026-11-30 at 10:18 UTC,
-        # and it is taken inside its three-day floor (CONTRIBUTING.md) on the
-        # owner's words of 2026-12-01 for alpha.27 and alpha.28: "I waive
-        # nights and waiting for both alphas".
+        # is in Atlas's own code. Its release notes were not read; on the
+        # pull request that moved it (#2283) the lint found what v1.4.1 found
+        # in all 143 migrations, line for line. It is clean for amd64, while
+        # the arm64 build reports a modified tree (`vcs.modified=true`), as
+        # every arm64 build since v1.3.6 has. Docker Hub listed the tag on
+        # 2026-11-30 at 10:18 UTC, and it is taken inside its three-day floor
+        # (CONTRIBUTING.md) on the owner's words of 2026-12-01 for alpha.27
+        # and alpha.28: "I waive nights and waiting for both alphas".
         # Upstream's git has a tag for v1.3.0 and one for v1.4.0, and none
         # for the releases between them, so the release list is the image's
         # tags, and that is what the pin watch reads

@@ -86,6 +86,7 @@ import {
   isCloseWindow,
   CLOSE_WINDOWS_DAYS,
   holdsMigrationsSaid,
+  OrganisationClosedAlready,
 } from '@openmig/managed';
 import { cancelRun } from '../job-runner.ts';
 import { auditPseudonymKey } from '../audit-key.ts';
@@ -530,6 +531,14 @@ router.post(
     } catch (error) {
       if (error instanceof NotAnAppointedOperator) {
         return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+      }
+      // Closed between the read above and the close, by its owner or another
+      // operator: the same refusal as when the read found it closed.
+      if (error instanceof OrganisationClosedAlready) {
+        return void res.status(409).json({
+          error: 'not_open',
+          message: 'It is closed already: its window stands until a reopen undoes it',
+        });
       }
       // The purge took it between the read above and the close: a refusal,
       // said as one, not a fault.
