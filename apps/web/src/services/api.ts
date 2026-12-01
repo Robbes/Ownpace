@@ -171,14 +171,21 @@ export function serverMessage(err: unknown): string {
         message?: unknown;
         messageNl?: unknown;
         reason?: unknown;
+        reasonNl?: unknown;
         error?: unknown;
         details?: unknown;
       };
+      const dutch = activeLocale() === 'nl';
       if (typeof d.message === 'string' && d.message) {
         // A refusal that brings its own Dutch (`messageNl`, beside `message`,
         // as the link refusals and the migration cap do) is shown in it to a
         // Dutch reader; everything else is shown as the server said it.
-        if (activeLocale() === 'nl' && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
+        if (dutch && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
+        // Or its Dutch is `reasonNl`, beside a `reason` that is the same
+        // sentence: the API's rate limit answers its 429 so, and a Dutch
+        // reader read it in English (workplan 0182 T2). A `reasonNl` of
+        // another sentence is not said for this one.
+        if (dutch && d.reason === d.message && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
         return d.message;
       }
       // `reason` is the OTHER shape this API answers with — 24 routes use it
@@ -187,7 +194,11 @@ export function serverMessage(err: unknown): string {
       // 'in_use' (it falls through to `error` below), which is how a sentence
       // naming the migrations that block the delete became a word nobody can
       // act on. Found on a phone, in Dutch, by the owner (workplan 0068).
-      if (typeof d.reason === 'string' && d.reason) return d.reason;
+      if (typeof d.reason === 'string' && d.reason) {
+        // And its Dutch, `reasonNl`, to a Dutch reader (0182 T2).
+        if (dutch && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
+        return d.reason;
+      }
       // Zod refusals from routes that answer `{error, details}` without a
       // message: the sentences the schema wrote live on the issues. Showing
       // only the label 'Validation error' would discard exactly the words the

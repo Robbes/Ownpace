@@ -77,6 +77,19 @@ export function reasonPair(text: Bilingual, register?: Register): { readonly rea
   return { reason: text.en, reasonNl: dutchFor(text, register) };
 }
 
+/**
+ * A pair as a refusal says it from alpha.28 on: `message`, and `messageNl`
+ * beside it, in the register of the person whose link it answers, when the
+ * route knows it. What `reasonPair` is for the old field (workplan 0182 D1,
+ * D3), and what the API's one writer for a refusal takes (`writeRefusal`).
+ */
+export function messagePair(
+  text: Bilingual,
+  register?: Register,
+): { readonly message: string; readonly messageNl: string } {
+  return { message: text.en, messageNl: dutchFor(text, register) };
+}
+
 /** Said at the end of every sentence whose remedy is somebody else's. */
 const TELL = {
   en: 'please tell the person who sent you the link.',
