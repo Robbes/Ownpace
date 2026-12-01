@@ -55,9 +55,9 @@ const HASH = 'e'.repeat(64);
 const QUEUE_SAID = 'relation "pgboss.job" does not exist (role jobs_writer at jobs-db.internal.invalid:6432)';
 const QUEUE_WORDS = /pgboss|jobs_writer|jobs-db\.internal\.invalid|6432/;
 
-/** A connection the queue's database refused, as node-postgres throws it. */
+/** A connection the queue's database refused, as node-postgres throws it, at a documentation address. */
 function refused(): Error {
-  return Object.assign(new Error('connect ECONNREFUSED 10.11.12.13:6432'), { code: 'ECONNREFUSED' });
+  return Object.assign(new Error('connect ECONNREFUSED 203.0.113.7:6432'), { code: 'ECONNREFUSED' });
 }
 
 let driver: LedgerDriver;
@@ -294,6 +294,6 @@ describe('a queue that could not be reached: the five say its own sentence, and 
 
     expect(res.status, JSON.stringify(res.body)).toBe(FAILED_STATUS[`${M}${spec}`]);
     expect(where(res.body as Record<string, unknown>)).toBe(QUEUE_UNREACHABLE);
-    expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|10\.11\.12\.13|6432/);
+    expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|203\.0\.113\.7|6432/);
   });
 });
