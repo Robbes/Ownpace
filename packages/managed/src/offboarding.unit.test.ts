@@ -400,6 +400,21 @@ describe('closing a tenant', () => {
     expect(new Date(String(standing[0]!.requested_at)).getTime()).toBe(askedAgain.getTime());
   });
 
+  // Marked closed with no closure row: no window stands, and none would ever
+  // come due ("no row = not closed", managed 0001). The refusal is for a
+  // window that stands; this one is closed as any open one is, and gets one.
+  it('a tenant marked closed with no closure row is closed with a window, and not refused', async () => {
+    await conn.query(`UPDATE tenant SET status = 'closed' WHERE id = $1`, [LEAVING]);
+    const closed = await closeTenant(db, LEAVING, 30, 'operator-subject', NOW, 7);
+
+    const closure = await conn.query(`SELECT closed_at, purge_after FROM tenant_closure WHERE tenant_id = $1`, [LEAVING]);
+    expect(closure.rows).toHaveLength(1);
+    expect(new Date(String(closure.rows[0]!.purge_after)).getTime()).toBe(closed.purgeAfter.getTime());
+    const records = await erasureRecords(LEAVING);
+    expect(records).toHaveLength(1);
+    expect(records[0]!.window_days).toBe(30);
+  });
+
   it('records the backup promise, both the number and the date it produced', async () => {
     // T5. `purged_at` is when the rows left the LIVE database; every backup
     // taken before that still contains them. A record that offers no second

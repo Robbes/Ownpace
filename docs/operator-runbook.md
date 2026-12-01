@@ -1681,9 +1681,11 @@ erasure. The page shows it and the command prints it; that is what you send
 them. Both refuse a window outside the list, and a subject that is not an
 appointed operator's (`operator.sh list`). All three refuse an organisation that
 is closed already: its window stands until a reopen undoes it. For another
-window, reopen it while its window is open (below), then close it again. The audit log records the close as
-`tenant.closed`, with you as the actor and the reference beside `via: operator`;
-a close through the owner's route names its owner and `via: screen`.
+window, reopen it while its window is open (below), then close it again; it is
+open between the two, so run them one after the other. The audit log records
+the close as `tenant.closed`, with you as the actor and the reference beside
+`via: operator`; a close through the owner's route names its owner and
+`via: screen`.
 
 **A tester has no Close of their own yet** (workplan 0144 T8, proposed). Until
 they have one, a tester cannot close their organisation from the app, and every
