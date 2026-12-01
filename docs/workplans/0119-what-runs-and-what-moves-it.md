@@ -4,6 +4,14 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: cross-spawn 7.1.2, inside its three-day floor, for alpha.26.** GHSA-ghv9-86vm-4v8m
+(critical) reached the audit after the fold, in `cross-spawn` 7.0.6, which only eslint pulls in. The
+owner, 2026-12-01: *"Take cross-spawn@7.1.2 inside its three-day cooldown: it fixes
+GHSA-ghv9-86vm-4v8m"*. The lockfile moves it within eslint's range (`^7.0.6`), and
+`minimumReleaseAgeExclude` names `cross-spawn@7.1.2` with those words (0146). The moderate
+GHSA-qxr8-q827-836c in `glob` 14.0.3, also dev only, is named by the gate and does not block; it
+moves with alpha.27.
+
 **2026-12-01: what alpha.26 moves: pg-boss and its job schema, and two test servers.** The fold
 for `v0.2.0-alpha.26` (0146's entry of the same day) carries what `main` merged after alpha.25's
 C, `e3b52379`: 5 pull requests (0146's entry lists them).
