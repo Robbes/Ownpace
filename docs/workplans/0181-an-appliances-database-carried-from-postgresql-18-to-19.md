@@ -7,23 +7,25 @@
 **2026-12-01, planned; nothing is built.** Written from `main` at `7d83b00a`, for alpha.27,
 on the owner's words of that day: *"Also take into alpha 27 other work we had to do."* The
 Dependabot pull request #2262 (`@electric-sql/pglite` 0.5.17 to 0.6.1) stays open and untouched
-until T3; #2252 keeps PGlite out of Dependabot's npm group for this reason. The owner's decisions
-D1 to D6 (§7.2) are open. **The advice, in one line:** this plan in alpha.27; the two gates first
+until T3; #2252 keeps PGlite out of Dependabot's npm group for this reason. The owner decided D1
+to D6 (§7.2) the same day, all as advised: *"0181: all advised"*. **What that sets, in one
+line:** this plan in alpha.27; the two gates first
 (T4, T5), then the move and its carry-over together in the first alpha after alpha.27 (D1 (b));
 carried over by itself at the first start (D2 (a)); the old directory kept beside the new one
 (D3 (a)), for as long as a supported release runs PostgreSQL 18 (D4 (a)); live's deploy
 rehearsals kept on PostgreSQL 18 (D5 (c)); Windows proved on GitHub's Windows runner, and once by
-hand if the owner still runs a Windows appliance with data (D6 (a) and (b)).
+hand if the owner still runs a Windows appliance with data (D6 (a) and (b)), which is asked again
+before T5.
 
 | Task | Owner | State | Note |
 |---|---|---|---|
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
 | T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ⬜ Not started | S. Settles the way rows move (§3.2) before T2 builds it. |
-| T2 The carry-over in the appliance | builder | 🕓 After D1 to D4 | M to L. §3. |
+| T2 The carry-over in the appliance | builder | 🕓 alpha.28, after T1 | M to L. §3. |
 | T3 PGlite 0.6.1 itself | builder | 🕓 With T2, in one pull request | S. Takes #2262's change. |
-| T4 The upgrade gate on PGlite | builder | 🕓 After D1 | M. 0179 T5's gate, on the PGlite night too. |
-| T5 Windows: an in-place upgrade from the previous release | builder | 🕓 After D1 and D6 | M. A phase of `windows-payload.yml`. |
-| T6 The tests' engine | builder | 🕓 After D5 | S. |
+| T4 The upgrade gate on PGlite | builder | 🕓 alpha.28, first | M. 0179 T5's gate, on the PGlite night too. |
+| T5 Windows: an in-place upgrade from the previous release | builder | 🕓 alpha.28, first | M. A phase of `windows-payload.yml`. |
+| T6 The tests' engine | builder | 🕓 alpha.28 | S. |
 | T7 Docs and the release notes | builder | 🕓 With T2 | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
 
@@ -280,6 +282,10 @@ for as long as D4 keeps the carry-over.
   with real data, before the release, as on 2026-08-13. **Advice: (a), and (b) if the owner still
   runs a Windows appliance with data:** the runner has no sources, so only (b) carries a real
   ledger across on Windows.
+
+**Decided.** The owner, 2026-12-01: all six as advised, *"0181: all advised"*. So the move is
+alpha.28's, the first alpha after alpha.27. D6 (b) is done if the owner still runs a Windows
+appliance with data, which is asked before T5.
 
 ## 8. How it is proved, and done means
 
