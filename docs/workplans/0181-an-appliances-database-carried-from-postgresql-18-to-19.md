@@ -142,8 +142,8 @@ resumed, only finished or begun again.
 
 - **On the way:** log lines that say the directory was made by PostgreSQL 18 and is being
   carried over to 19, a line per large table, and at the end the rows and tables carried, the
-  time taken, and the kept directory's path and size. Once the database is open, one event on the
-  appliance's log page (0129) says the same in one sentence.
+  time taken, and the kept directory's path and size. Once the database is open, one warning on
+  the appliance's log page (0129), which lists errors and warnings, says the same in one sentence.
 - **When it cannot:** the appliance does not start. One message says what failed, that nothing in
   the directory was changed, and the two ways on: start it again (a carry-over begins anew each
   time), or go back to the release it came from (§5). The exit is non-zero: Docker restarts the
@@ -170,8 +170,8 @@ the appliance's own schema: that is T1.
 | 300,000 rows, schema dump and rows in 50,000-row chunks | 11.9 s, 0.83 GB at most; every row equal. |
 
 The chunked way is faster and its memory does not grow with the ledger, so it is the plan's way
-unless T1 finds otherwise on the real schema. Row security, the policy, and the sequence's next
-value came through both ways.
+unless T1 finds otherwise on the real schema. Row security, the policy and the sequence's next
+value came through the whole dump; the chunked run's table had no policy, so T1 checks them there.
 
 ## 5. The way back
 
@@ -194,7 +194,7 @@ value came through both ways.
   truncated file, quoting a mixed-case key in `live.*`, faster `loadDataDir` and `clone()`,
   `clone()` sharing a directory, and `syncToFs()` waiting for a sync already queued. We use none
   of `idb://`, `live.*` or `clone()`; the appliance's Node file system (`dist/fs/nodefs.js`) is the
-  same file in both versions, and the README is unchanged. The unit tier's pristine cluster uses
+  same code in both versions (only its bundle's chunk names differ), and the README is unchanged. The unit tier's pristine cluster uses
   `loadDataDir`, which gets faster.
 - **Extensions.** `pgcrypto`, the one the driver loads, keeps its import path. 0.6 adds two
   contrib modules of PostgreSQL 19 (`pg_plan_advice`, `pg_stash_advice`) we do not load.
