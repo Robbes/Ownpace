@@ -4,6 +4,10 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: T6 built, for alpha.28** (#2292, merged after alpha.27's tag): the worker's two
+catch-alls keep a fault of ours as the sentence every fault on our side is said in, with a
+reference, and a refusal as before (§2.5, D5 (a)).
+
 **2026-12-01, planned and decided; nothing is built.** Written from `main` at `ed23a698`
 (alpha.27's C) and merged in alpha.27, on the owner's words of that day: *"Can you add these to
 27?"* and *"I waive the waiting and nights"*. The work it plans is alpha.28's, as the owner
@@ -25,7 +29,7 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1). |
 | T4 The appliance's refusals | builder | 🕓 alpha.28 | M. |
 | T5 The description: one `Error`, its siblings, and Schemathesis | builder | 🕓 alpha.28, with T3's last | S. |
-| T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🕓 alpha.28 | S to M. 0006 §Y's leftover. |
+| T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🟡 Built, #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
 
