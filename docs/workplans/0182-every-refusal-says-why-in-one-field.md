@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
-**2026-12-01, planned and decided; nothing is built.** Written from `main` at `ed23a698`
+**2026-12-01, planned and decided; T1 and T2 built (#2291, below).** Written from `main` at `ed23a698`
 (alpha.27's C) and merged in alpha.27, on the owner's words of that day: *"Can you add these to
 27?"* and *"I waive the waiting and nights"*. The work it plans is alpha.28's, as the owner
 decided earlier the same day, when offered one field for the API's error messages: *"2 not yet,
