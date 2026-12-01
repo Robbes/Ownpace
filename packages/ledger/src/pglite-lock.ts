@@ -27,7 +27,18 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  linkSync,
+  openSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeSync,
+} from 'node:fs';
 import { hostname } from 'node:os';
 
 /** How often a holder touches its lock. */
@@ -117,6 +128,48 @@ function ageMs(path: string, now: number): number | null {
   }
 }
 
+/**
+ * Moves a lock judged stale out of the way, if what it moved is still the lock judged. Two
+ * processes can judge one crashed holder's lock at the same time: the first moves it aside and
+ * makes its own, and the second's move would then take the first's lock instead. So the file
+ * moved is read again. The note judged (by its token), or a note nobody can read that is still
+ * older than `staleMs`, is removed. Anything else is put back, and the caller looks again: by a
+ * hard link, which puts it back only while nothing is there; on a file system without links, by
+ * a rename, unless a lock is there again. True when the stale lock is gone. Exported for its test.
+ */
+export function moveAsideIfStillStale(
+  lockPath: string,
+  judged: { readonly token: string | null },
+  staleMs: number,
+  now: number,
+): boolean {
+  const aside = `${lockPath}.stale-${randomUUID()}`;
+  try {
+    renameSync(lockPath, aside);
+  } catch (err) {
+    if (codeOf(err) === 'ENOENT') return false; // gone between the look and the move: look again
+    throw err;
+  }
+  const moved = readNote(aside);
+  if (moved === 'gone') return false;
+  const age = ageMs(aside, now);
+  const same =
+    judged.token === null
+      ? moved === 'unreadable' && age !== null && age > staleMs
+      : typeof moved === 'object' && moved.token === judged.token;
+  if (same) {
+    rmSync(aside, { force: true });
+    return true;
+  }
+  try {
+    linkSync(aside, lockPath);
+  } catch (err) {
+    if (codeOf(err) !== 'EEXIST' && !existsSync(lockPath)) renameSync(aside, lockPath);
+  }
+  rmSync(aside, { force: true });
+  return false;
+}
+
 function releaseAll(): void {
   for (const [path, token] of heldHere) {
     try {
@@ -186,15 +239,7 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
     }
 
     if (verdict === 'stale') {
-      // Moved aside before it goes, so two processes taking over the same stale lock cannot
-      // both remove it and then both make their own: only one rename finds it.
-      const aside = `${lockPath}.stale-${token}`;
-      try {
-        renameSync(lockPath, aside);
-        rmSync(aside, { force: true });
-      } catch (err) {
-        if (codeOf(err) !== 'ENOENT') throw err;
-      }
+      moveAsideIfStillStale(lockPath, { token: note === 'unreadable' ? null : note.token }, staleMs, now());
       continue;
     }
 

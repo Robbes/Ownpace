@@ -18,7 +18,7 @@ import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { holdPgliteLock, PgliteLockHeld } from './pglite-lock.ts';
+import { holdPgliteLock, moveAsideIfStillStale, PgliteLockHeld } from './pglite-lock.ts';
 
 const LOCK_MODULE = fileURLToPath(new URL('./pglite-lock.ts', import.meta.url));
 
@@ -115,6 +115,34 @@ describe('the appliance\'s lock on its PGlite database', () => {
     const taken = await holdPgliteLock(path, { waitMs: 0 });
     expect(JSON.parse(readFileSync(path, 'utf8')).host).toBe(hostname());
     taken.release();
+  });
+
+  it('puts back a lock that another process took over between the look and the move', () => {
+    // Two starts find one crashed holder's lock: the first moves it aside and writes its own, and
+    // the second, which judged the crashed one too, would move the first's away. It must not.
+    const path = lockPath();
+    const old = new Date(Date.now() - 5 * 60_000);
+    const theirs = { pid: process.ppid, host: hostname(), since: '2026-12-01T00:00:00.000Z', token: 'theirs' };
+    writeFileSync(path, JSON.stringify(theirs));
+    expect(moveAsideIfStillStale(path, { token: 'crashed' }, 60_000, Date.now())).toBe(false);
+    expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('theirs');
+
+    // The one judged, still there: moved aside and gone.
+    writeFileSync(path, JSON.stringify({ ...theirs, token: 'crashed' }));
+    expect(moveAsideIfStillStale(path, { token: 'crashed' }, 60_000, Date.now())).toBe(true);
+    expect(existsSync(path)).toBe(false);
+
+    // A note nobody could read, judged by its age: a fresh one in its place, still empty because
+    // its writer has not written yet, is put back; an old one goes.
+    writeFileSync(path, '');
+    expect(moveAsideIfStillStale(path, { token: null }, 60_000, Date.now())).toBe(false);
+    expect(existsSync(path)).toBe(true);
+    utimesSync(path, old, old);
+    expect(moveAsideIfStillStale(path, { token: null }, 60_000, Date.now())).toBe(true);
+    expect(existsSync(path)).toBe(false);
+
+    // Gone between the look and the move: nothing to move, look again.
+    expect(moveAsideIfStillStale(path, { token: 'crashed' }, 60_000, Date.now())).toBe(false);
   });
 
   it('leaves a lock alone that is not its own any more when it lets go', async () => {
