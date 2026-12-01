@@ -104,7 +104,13 @@ import type {
   PeopleResponse,
   PersonMigration,
 } from '@openmig/shared';
-import { claimLegacyMappingRows, loadConfigDir, uuidFromString, type LoadedMapping } from './config-dir.ts';
+import {
+  DEFAULT_CONFIG_DIR,
+  claimLegacyMappingRows,
+  loadConfigDir,
+  uuidFromString,
+  type LoadedMapping,
+} from './config-dir.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
 import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
 import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddressChanges } from './address-changes.ts';
@@ -213,8 +219,6 @@ import {
   collectTenantAttention,
   attentionForScreen,
 } from './digest-collect.ts';
-
-const DEFAULT_CONFIG_DIR = '/data/config';
 
 /**
  * The role served requests run as, so that RLS is actually in force.

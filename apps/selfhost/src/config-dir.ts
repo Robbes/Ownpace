@@ -13,6 +13,13 @@ import { join } from 'node:path';
 import { ADDRESS_CHANGES_FILE, parseMappingConfigJson, type MappingConfig } from '@openmig/shared';
 
 /**
+ * Where the appliance reads its mapping files when `CONFIG_DIR` is not set.
+ * One value for the appliance and for `forget-me`, which reads the same files
+ * to know which providers the appliance used.
+ */
+export const DEFAULT_CONFIG_DIR = '/data/config';
+
+/**
  * Deterministic UUID from a seed string.
  *
  * The appliance has no id-issuing service: a mapping's ledger row must land on

@@ -10,21 +10,40 @@ It exists because of the part that **deleting the disk does not do**.
 
 **Revoke before you wipe.** In that order, and the order is not recoverable.
 
-Revocation needs the credentials stored in the appliance's database. Wipe
-first and there is nothing left to revoke *with* — the tokens and app passwords
-are gone from your copy, and still working at the provider, and you no longer
-have the list of which ones there were.
+The appliance keeps no credential in its database. Its credentials are in its
+environment — `deploy/selfhost/.env`, beside the compose file — and what it
+migrates is in the mapping files in `deploy/selfhost/config/`. `forget-me`
+reads all three: the database, to know it has the appliance you mean; the
+Google refresh tokens in its own environment, which it withdraws at Google; and
+the mapping files, whose sources and targets decide what it lists as yours to
+remove. So run it with the appliance's environment, with `CONFIG_DIR` set to
+the mapping files, and with the appliance's storage (`DATABASE_URL`, or the
+PGlite settings in [If the appliance will not start](#if-the-appliance-will-not-start)).
 
 ```sh
+# 0. This shell gets the appliance's environment, and the mapping files.
+set -a; . deploy/selfhost/.env; set +a
+export CONFIG_DIR="$PWD/deploy/selfhost/config"
+
 # 1. See what would happen. Nothing is withdrawn.
 pnpm --filter @openmig/selfhost forget-me --dry-run
 
 # 2. Withdraw what can be withdrawn, and print what only you can remove.
 pnpm --filter @openmig/selfhost forget-me
 
-# 3. NOW delete the data.
+# 3. Only once step 2 ended in "Done": delete the data.
 docker compose -f deploy/selfhost/compose.yml down -v
 ```
+
+`forget-me` ends in one of two ways. **Done** means no line says `failed`:
+each credential it found was withdrawn, held nothing, or is one only you can
+remove, and that line or its list says where. You may delete the data.
+**NOT DONE**, with a non-zero exit, means at least one line says `failed`: that
+credential may still work, and the line says what to do — most often a mapping
+reads a Google token from a variable that is not set where `forget-me` ran,
+which step 0 is for. Do what it says and run `forget-me` again, or remove that
+access yourself where its list says, before you delete anything. A dry run ends
+in NOT DONE too when a real run would.
 
 If you have already wiped, `forget-me` refuses and tells you where to go by
 hand. That refusal is the whole reason it checks.
@@ -34,10 +53,11 @@ hand. That refusal is the whole reason it checks.
 | | Removed by `down -v` | Removed by `forget-me` | Only you can remove |
 |---|---|---|---|
 | The ledger — what was copied where | ✅ | | |
-| Your stored credentials (our copy) | ✅ | | |
-| Google refresh tokens | | ✅ withdrawn at Google | |
+| Your credentials, in `deploy/selfhost/.env` | ❌ a file, not a volume | | ✅ delete the file, after `forget-me` |
+| Google refresh tokens | | ✅ withdrawn at Google: each of `GOOGLE_MAIL_REFRESH_TOKEN`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_REFRESH_TOKEN` and `GOOGLE_CONTACTS_REFRESH_TOKEN` that is set where it runs | ✅ the app under *Third-party apps with account access* |
+| Google domain-wide delegation | | ❌ no refresh token to withdraw | ✅ Workspace Admin console |
 | Microsoft admin consent | | ❌ no revocation endpoint exists | ✅ Entra console |
-| Dropbox app link | | partial — the token, not the link | ✅ connected apps |
+| Dropbox app link | | ❌ nothing here calls Dropbox: its call ends one access token, not the link | ✅ connected apps |
 | Nextcloud / Proton app passwords | | ❌ nothing to call | ✅ their settings |
 | Mail in the **source** | | | never touched, by anything |
 | Mail in the **target** | | | it is yours, in your system |
@@ -66,7 +86,8 @@ What genuinely transfers is the credential problem, and that is what
 ## If the appliance will not start
 
 `forget-me` reads the database directly and does not need the server running.
-Point it at the same storage the appliance uses:
+Point it at the same storage the appliance uses, in the shell that step 0 above
+gave the appliance's environment and `CONFIG_DIR`:
 
 ```sh
 # Postgres
