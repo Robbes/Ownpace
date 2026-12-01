@@ -309,18 +309,19 @@ describe('Sync now, a queue never made, and the close', () => {
     expect(row!.data.tags).toEqual([`tenant:${TENANT}`, `mapping:${ACTIVE}`]);
   });
 
-  it('a queue the worker never made: Start’s first pass is not queued, and says why', async () => {
+  it('a queue the worker never made: Start’s first pass is not queued, and says so as a fault of ours', async () => {
     await closeJobRunner();
     process.env.JOBS_DATABASE_URL = EMPTY_JOBS_URL;
     try {
       const res = await request(app).post(`/api/migrations/${DRAFT}/start`).send({});
       expect(res.status, JSON.stringify(res.body)).toBe(200);
-      expect(res.body.firstRun).toEqual({
-        queued: false,
-        reason:
-          'The queue "run-delta-sync" does not exist in the jobs schema "pgboss". The worker creates every queue ' +
-          'when it starts, so it has not started on this schema yet; nothing was enqueued.',
-      });
+      // The producer's sentence names the jobs schema and the queue: it is
+      // the log's, under the reference the person is given (workplan 0006 §Y).
+      expect(res.body.firstRun.queued).toBe(false);
+      expect(res.body.firstRun.reason).toMatch(
+        /^Something went wrong queuing the first pass — this is a fault on our side, not something your input caused\. Reference [0-9a-f]{8}: mention it when you contact us\.$/,
+      );
+      expect(JSON.stringify(res.body)).not.toMatch(/pgboss|does not exist/);
     } finally {
       await closeJobRunner();
       process.env.JOBS_DATABASE_URL = JOBS_URL;

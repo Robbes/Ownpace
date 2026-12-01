@@ -115,7 +115,7 @@ import type {
   NotificationLocale,
 } from '@openmig/shared';
 import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middleware/auth.ts';
-import { enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
+import { enqueueFailedSentence, enqueueUnlessHeld } from '../../enqueue-unless-held.ts';
 import { resolveConfirmationJob } from './job-resolution.ts';
 import {
   announceByHandShares,
@@ -1494,19 +1494,18 @@ router.post('/:mappingId/verify/start', authenticate, async (req: AuthenticatedR
       );
     } catch (err) {
       // The row must not sit 'running' forever pointing at a job that was
-      // never enqueued — a poller would wait on nothing. Land it failed with
-      // the reason, and tell the caller the start did not happen.
-      const message = err instanceof Error ? err.message : String(err);
+      // never enqueued — a poller would wait on nothing. Land it failed, and
+      // tell the caller the start did not happen: in one sentence, the same
+      // on the row and in the answer, that holds nothing of the error (0006
+      // §Y). The error is in the log, under the sentence's reference.
+      const said = enqueueFailedSentence(res, 'verify_enqueue_failed', 'queuing the scan', err, s.mappingId);
       await withTenantDb(s.tenantId, pool(), (db) =>
         db
           .update(schema.verificationRun)
-          .set({ state: 'failed', finishedAt: new Date(), error: `Could not enqueue the scan: ${message}` })
+          .set({ state: 'failed', finishedAt: new Date(), error: said })
           .where(eq(schema.verificationRun.id, run.id)),
       );
-      log.error(`[api] ${s.mappingId}: could not enqueue run-verification:`, err);
-      return void res
-        .status(502)
-        .json({ error: 'Could not start the scan', message });
+      return void res.status(502).json({ error: 'Could not start the scan', message: said });
     }
 
     const body: VerifyStartResponse = {
@@ -1727,16 +1726,17 @@ router.post(
         );
       } catch (err) {
         // Never leave a queued receipt pointing at a job that was never
-        // enqueued — a poller would wait on nothing, about a REMOVAL.
-        const message = err instanceof Error ? err.message : String(err);
+        // enqueued — a poller would wait on nothing, about a REMOVAL. One
+        // sentence on the receipt and in the answer, nothing of the error
+        // (0006 §Y), which is in the log under the sentence's reference.
+        const said = enqueueFailedSentence(res, 'deletion_enqueue_failed', 'queuing the removal', err, s.mappingId);
         await withTenantDb(s.tenantId, pool(), (db) =>
           db
             .update(schema.applyReceipt)
-            .set({ state: 'failed', finishedAt: new Date(), reason: `Could not enqueue the removal: ${message}` })
+            .set({ state: 'failed', finishedAt: new Date(), reason: said })
             .where(eq(schema.applyReceipt.id, receipt.id)),
         );
-        log.error(`[api] ${s.mappingId}: could not enqueue run-apply-deletion:`, err);
-        return void res.status(502).json({ error: 'Could not queue the removal', message });
+        return void res.status(502).json({ error: 'Could not queue the removal', message: said });
       }
 
       log.warn(
@@ -1857,17 +1857,22 @@ router.post(
           { tags: [`tenant:${s.tenantId}`, `mapping:${s.mappingId}`] },
         );
       } catch (err) {
-        // Never leave a queued receipt pointing at a job that was never
-        // enqueued — a poller would wait on nothing, about a REMOVAL.
-        const message = err instanceof Error ? err.message : String(err);
+        // As the deletion's: no receipt left queued behind a job nobody
+        // queued, and one sentence that holds nothing of the error (0006 §Y).
+        const said = enqueueFailedSentence(
+          res,
+          'relocation_enqueue_failed',
+          'queuing the removal of the old copy',
+          err,
+          s.mappingId,
+        );
         await withTenantDb(s.tenantId, pool(), (db) =>
           db
             .update(schema.applyReceipt)
-            .set({ state: 'failed', finishedAt: new Date(), reason: `Could not enqueue the removal: ${message}` })
+            .set({ state: 'failed', finishedAt: new Date(), reason: said })
             .where(eq(schema.applyReceipt.id, receipt.id)),
         );
-        log.error(`[api] ${s.mappingId}: could not enqueue run-apply-relocation:`, err);
-        return void res.status(502).json({ error: 'Could not queue the removal', message });
+        return void res.status(502).json({ error: 'Could not queue the removal', message: said });
       }
 
       log.warn(
@@ -2061,10 +2066,10 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
       res.status(202).json(started);
     } catch (err) {
       // Nothing to unwind: this route wrote no row. Say the start did not
-      // happen rather than leaving the page to poll for a pass nobody queued.
-      const message = err instanceof Error ? err.message : String(err);
-      log.error(`[api] ${s.mappingId}: could not enqueue run-confirmation:`, err);
-      res.status(502).json({ error: 'Could not start the confirmation', message });
+      // happen rather than leaving the page to poll for a pass nobody queued,
+      // in a sentence that holds nothing of the error (0006 §Y).
+      const said = enqueueFailedSentence(res, 'confirm_enqueue_failed', 'queuing the confirmation pass', err, s.mappingId);
+      res.status(502).json({ error: 'Could not start the confirmation', message: said });
     }
   } catch (error) {
     serverError(res, 'confirm_start_failed', 'starting the confirmation', error);

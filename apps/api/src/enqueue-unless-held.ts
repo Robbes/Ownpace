@@ -86,6 +86,7 @@
  * stays as it was, for the owner to start.
  */
 
+import type { Response } from 'express';
 import type { Pool } from 'pg';
 import type { LedgerDriver } from '@openmig/ledger';
 import { readOpenPause, readOrganisationClosure } from '@openmig/managed';
@@ -94,6 +95,7 @@ import { log } from '@openmig/shared';
 import { withTenantDb } from './middleware/auth.ts';
 import { accountClosedAnswer } from './closed-organisation.ts';
 import { jobRunner, pgBossProducer } from './job-runner.ts';
+import { faultSentence } from './server-fault.ts';
 import type { Answerable } from './types/api.ts';
 
 /** What a door asks of the enqueue besides the task and its payload, by the names the doors were written with (Trigger.dev's, until alpha.18). */
@@ -180,7 +182,9 @@ export async function enqueueIfFree(
 /**
  * The one enqueue in this API, handed out only by the two doors above: the
  * producer's. The switch is read first, so an old `.env` that still names
- * Trigger.dev fails the press with its sentence rather than enqueueing.
+ * Trigger.dev fails the press rather than enqueueing; its sentence is the
+ * log's, and the person who pressed is told a fault, as for any failed
+ * enqueue (`enqueueFailedSentence`).
  */
 const enqueue: Enqueue = async (taskId, payload, options = {}) => {
   jobRunner();
@@ -191,11 +195,14 @@ const enqueue: Enqueue = async (taskId, payload, options = {}) => {
  * The enqueue itself, reached only through the enqueue the two doors above hand
  * out; not exported, so no door can enqueue round the hold through it
  * (`a-hold-that-holds-every-door`). A queue the worker has not made (it never
- * started on this schema) fails here, naming the queue, and the door lands
- * that on its row as any failed enqueue. A connection that failed is said in
- * `QUEUE_UNREACHABLE`, with no address, and logged as it was: the doors echo
- * the message to the person who pressed, and node-postgres names the host
- * and port it could not reach.
+ * started on this schema) fails here, naming the queue and the schema, which is
+ * for the log: a door lands a fault with a reference on its row, as for any
+ * failed enqueue. A connection that failed is thrown as `QUEUE_UNREACHABLE`,
+ * which names no address, and logged as it was: node-postgres names the host
+ * and port it could not reach. The five doors that catch a failed enqueue say
+ * that sentence as it is, and a fault for anything else
+ * (`enqueueFailedSentence`); the three that let it go to `serverFault` say a
+ * fault for both. None says an error's text to the person who pressed.
  */
 async function enqueueOnPgBoss(
   taskId: string,
@@ -209,7 +216,7 @@ async function enqueueOnPgBoss(
   } catch (err) {
     if (!isUnreachable(err)) throw err;
     log.error(`[jobs] the job queue could not be reached to enqueue "${taskId}":`, err);
-    // The cause is for the server's log; the doors echo the message alone.
+    // The cause is for the server's log; the person is told this sentence at most.
     throw new Error(QUEUE_UNREACHABLE, { cause: err });
   }
   // Only a `stately` queue turns a run away without an id, and none of the
@@ -220,6 +227,38 @@ async function enqueueOnPgBoss(
 
 /** What a door says, and stores, when the jobs database could not be reached. */
 export const QUEUE_UNREACHABLE = 'The job queue could not be reached, so nothing was enqueued. Try again shortly.';
+
+/**
+ * What a door says, and stores, when its enqueue failed (workplan 0006 §Y).
+ *
+ * Five doors catch a failed enqueue themselves, so that nothing waits on a
+ * job nobody queued: a verification and the two applies land the row they
+ * opened as failed, a confirmation answers that it did not start, and Start
+ * answers that its first pass was not queued. Each used to say the error's
+ * own message, in its answer and on its row, and what a queue's driver says
+ * names what it could not reach or read: a host, a port, a role, a table (an
+ * outside, read-only check, 2026-12-01). Each says this instead.
+ *
+ * `QUEUE_UNREACHABLE` is ours, written for the person who pressed, and names
+ * no address, so it is said as it is. Anything else is a fault on our side,
+ * said as every fault is (`faultSentence`), with the reference its log line
+ * keeps the error under. A door that keeps a row says the same sentence in
+ * its answer and on the row, so the reference read later finds the same line.
+ */
+export function enqueueFailedSentence(
+  res: Response,
+  code: string,
+  doing: string,
+  error: unknown,
+  mappingId: string,
+): string {
+  if (error instanceof Error && error.message === QUEUE_UNREACHABLE) {
+    // The cause, with its address, was logged where `enqueueOnPgBoss` caught it.
+    log.error(`[api] ${doing} failed (mapping ${mappingId}): ${QUEUE_UNREACHABLE}`);
+    return QUEUE_UNREACHABLE;
+  }
+  return faultSentence(res, code, doing, error, mappingId);
+}
 
 /** Socket errors Node gives for a host it could not reach or that dropped the connection. */
 const UNREACHABLE_CODES = new Set([

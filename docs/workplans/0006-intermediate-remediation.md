@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-01: A to X done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-01: A to Y done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -29,6 +29,7 @@
 | V — Errors dropped in three tests' resets between cases (ERR-1, four spots) and two jobs written twice (CODE-3): an outside, read-only check on `7b3b43a0`, 2026-11-26 | ✅ Done 2026-11-26 (§V): one ERR-1 spot already fixed by #2174 (`e0c271ab`); the three in tests by #2177 (`98f3b720`), whose resets now fail the case instead of passing silently; CODE-3 by #2178 (`515417ef`), where the deletion and relocation jobs share one run, each handing in its core call and its words, with E2E (managed) green; the other copies the check listed read and left | asked for, 2026-11-26 |
 | W — The appliance's own body reader held whatever a request sent: the class of EX-06 (an outside, read-only check on `c839c7a7`, 2026-11-30), which named the API's parsers | ✅ Done 2026-11-30 on branch `claude/ownpace-public-readiness-y7orc6-a25-selfhost-body` (§W): `readJson` reads at most 100 kB, as the API's `API_BODY_LIMIT`, stops collecting past it, and the appliance answers 413 and closes the connection; every door that read an unusable body as empty or as none still refuses one over the limit | asked for, 2026-11-30 |
 | X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
+| Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1057,6 +1058,110 @@ Postgres and on PGlite, one at a time, on the commit it merged.
 **Decided.** The owner, 2026-12-01: the findings into alpha.26 (*"take on the four review
 findings i this alpha"*, the findings of the four reviews); and F2's Dutch as written, F12's route
 retired, and F11's managed migration, which keeps live's deploy one-way (*"1, 2, 3: ok"*).
+
+## Y — Five places an outside, read-only check quoted under "data", read one by one (2026-12-01)
+
+**Evidence.** An outside, read-only check of 2026-12-01 at 01:00 quoted five places under its
+"data" heading (RSK-09). Each was read on `main` after alpha.27's fold, `6d1dc39d`; one had changed
+since the check read it (D3). They are numbered here in the check's own order, D1 to D5; alpha.27's
+changelog cites D2. The owner parked alpha.27 for D2 on 2026-12-01.
+
+**Read.** One is true, D2, and it is fixed, with four more doors the sweep below found saying the
+same. D3 was fixed before this read. D1, D4 and D5 are not risks as quoted, and nothing changes
+for them.
+
+| # | Where | Read | Done in |
+|---|---|---|---|
+| D1 | `packages/ledger/migrations/0001_baseline.sql:19` | Not a risk on live | nothing changed |
+| D2 | `apps/api/src/routes/migrations/operating-routes.ts:1508` | True, and at four more doors | #2288 |
+| D3 | `apps/api/src/routes/migrations/operating-routes.ts:2194`, before #2276 | Fixed before this read | #2276 |
+| D4 | `packages/ledger/migrations/0045_the_answer_the_target_gave.sql:88` | Not a risk | nothing changed |
+| D5 | `packages/managed/migrations/0045_the_invoice_mirrors_the_books.sql:60` | Not a risk as quoted | nothing changed |
+
+**D2, done in #2288.** When the job queue refused a verification's job,
+`POST /api/migrations/{mappingId}/verify/start` landed the run it had opened as failed, with
+`Could not enqueue the scan: ` and the error's message, and answered 502 with the message itself.
+The report route and the Check page read the run back through the failure rule (0136 T3), which
+reads a sentence that carries no server's answer as ours, so the message reached them as it was
+stored. What a job queue's driver says names what it could not reach or read: a host, a port, a
+role, a table, or a setting. The door now says one sentence, in its answer and on the run: the one
+a fault on our side is said in everywhere (`faultSentence`, beside `serverFault` in
+`server-fault.ts`), with a reference that finds the error in the server's log and the fault on the
+operator's log page. A queue that could not be reached keeps the sentence written for that,
+`QUEUE_UNREACHABLE`, which names no address. The 502, its `error` label and the run's `failed`
+stay, so the Check page reads them as before. `enqueueFailedSentence` (`enqueue-unless-held.ts`)
+holds the rule for every door, and `apps/api/src/a-door-whose-enqueue-failed.unit.test.ts` presses
+all eight doors that start work with an enqueue that throws such words: ten of its eighteen cases
+failed on the old code.
+
+**The sweep.** The API's request paths under `apps/api/src` on `main`, the tests and the
+command-line scripts under `apps/api/src/scripts` aside: every place that reads an error's text with
+`.message` or `String(…)` (45, in 21 files), every answer written out with a status from 500 up (30,
+in 10 files), and `serverFault`, which the other 5xx answers go through. Each was read.
+
+- **The same, at four more doors, fixed with D2.** A door that starts work and has something to
+  unwind catches a failed enqueue itself. A deletion and a relocation followed through answered 502
+  with the message and stored it on the receipt (`Could not enqueue the removal: `), which the
+  receipt routes read back; a confirmation pass answered 502 with it; and Start, whose activation
+  stands when its first pass is not queued, answered it as `firstRun.reason`, a setting's name and
+  the jobs schema's included. Each now says what D2 says.
+- **Fine, and why.** The other three doors that start work, *Sync now*, a cutover's preparation and
+  a discovery count, let a failed enqueue reach `serverFault`, as every other 5xx on these paths
+  does, the API's last error handler included: a 500 with a reference, never the error. Two 500s
+  answer a configuration sentence of ours on purpose, `AuthNotConfiguredError`'s and the VIES
+  requester's: each names a setting to fix, not an error's text, the kind
+  `every-500-carries-a-reference.unit.test.ts` allows. The VIES check's 503 quotes Node's own words for a request to VIES's public address,
+  which never name an address. The two report doors' 502s, the grant links' endings and the consent
+  callbacks of Google, Cirrux Drive and Dropbox answer fixed sentences of ours, and log the token
+  endpoint's or the ticket system's words. The support page's close and reopen, and an owner's
+  reopen, read the message only to tell a refusal of ours from a fault. The 401s that carry jose's
+  words (`Token verification failed: …`) speak of the caller's own token. The Drive sharing list's
+  `not_discoverable` reason quotes Google's own words, from Google's fixed host, the rule the
+  failures queue keeps for a provider's fixed host (0080, 0115 T5).
+- **Read, and left for alpha.28.** A scan that fails in the worker
+  (`apps/worker/src/jobs/run-verification.ts`) lands its run with the error's message, which the
+  report says through the failure rule: the target's words as an error document of a kind we know,
+  and anything else as written. A fault of the worker's own, at its database say, would read there
+  as it was thrown. It is no request path of the API, and telling the worker's own faults from the
+  target's is a change of its own; it goes with the API's one error field, which is alpha.28's.
+- **Not swept.** The appliance (`apps/selfhost`), whose only user is its owner, who reads an
+  error's full text by design (0136 T3).
+
+**Not changed, and why.**
+
+- **D1.** The baseline creates `app_user` with a password this repository publishes only when no
+  role of that name exists. On live it always exists first: the bring-up's data phase sets both
+  roles from `.env` over the socket before anything migrates, and creates `app_user` from
+  `APP_DB_PASSWORD` when it is absent (`database_roles_match_env` in
+  `deploy/compose/bootstrap-managed.sh`, `db_roles_set` in `deploy/compose/db-roles.sh`), so 0001
+  finds it and leaves it alone. A value this repository publishes is refused on a real address
+  before any phase from `data` on runs (`refuse_shipped_passwords`, which reads
+  `deploy/compose/shipped-passwords.sh`, where the migration's literal is listed), and
+  `ensure-env-secrets.sh` generates `APP_DB_PASSWORD` for a new stack. And the file cannot change:
+  the migrator never reads an applied file again, and a migration a release shipped stays byte for
+  byte (`scripts/a-chain-that-only-grows.unit.test.ts`, ADR-0045).
+- **D3.** The export of the confirmed list waited for `drain` alone, in `send()`; #2276
+  (`8a8a3c0c`, alpha.26, §X F3) replaced it with `writeWithBackpressure`, which also ends the wait
+  when the client goes away. The check read the code from before that merge.
+- **D4.** `ix_item_mapping_confirmed` is built without `CONCURRENTLY`, which holds writes to `item`
+  while it builds. The file shipped in `v0.2.0-alpha.1`, every database has applied it, and it
+  cannot change (D1). A new migration that builds an index this way is named in the lock report
+  (`scripts/migration-locks-report.mjs`, held by `scripts/a-lock-a-migration-takes.unit.test.ts`):
+  squawk's `require-concurrent-index-creation`, which the report says cannot be met here, since
+  every migration file runs in one transaction and `CREATE INDEX CONCURRENTLY` cannot run inside
+  one.
+- **D5.** A credit note's `credited_invoice_id … ON DELETE CASCADE` takes the credit note with the
+  invoice it corrects. The one `DELETE FROM invoice` is the erasure's purge (`purgeTenant` in
+  `packages/managed/src/offboarding.ts`), which deletes, on purpose, every credit note and invoice
+  of the organisation that the books hold, and every draft, the credit notes first; managed 0054's
+  trigger lets the service's roles delete an invoice only then, while the organisation is being
+  erased. Moneybird keeps the documents, and `erasure_record.invoice_numbers` keeps their numbers.
+  An issued invoice the books do not hold is detached and kept, and the operator's clean of an
+  empty organisation refuses one that holds an invoice (`operator-housekeeping.ts`).
+
+**Decided.** The owner, 2026-12-01, asked *"A: release alpha.27 now, B: park alpha.27 and add the
+fix now"*: *"B"*. alpha.27 was parked at its first C, the fold's squash `6d1dc39d`; its C is now
+#2288's squash (0146).
 
 ---
 
