@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: alpha.26's counted nights waived, in the owner's words (T4).** The owner wrote, on
+2026-12-01, in answer to the question the fold's entry below says was put to them: *"Alpha 26: I
+waive the nights"*. It names the version and the nights, so it is read as alpha.26's nights, the
+nights the preflight counts before a tag, as for alpha.25. `v0.2.0-alpha.26` joins
+`WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words; both list guards name it, and
+`v0.2.0-alpha.27` is now the version a waiver is refused for; `docs/release.md` lists it. It waives
+the nights and nothing else: the commit, the gates and the E2E runs in their place are read as for
+alpha.25, and on C they are already green, each in one attempt (E2E (managed) run 46537356516, then
+E2E (self-hosted) on Postgres, run 46538285239, and on PGlite, run 46539580287). As alpha.25's did,
+it merges after the fold's squash, C (`963b84f0`), and before the dispatch: the Release reads
+`WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`, which must be on `main`'s
+first-parent line. The guards: 119 of 119, and both fail with the new line taken out.
+
 **2026-12-01: the fold for `v0.2.0-alpha.26` (T2).** `package.json` and the API contract say
 `0.2.0-alpha.26`, `scripts/release-line.json` lists it, and everything under [Unreleased] moves to
 its section, dated 2026-12-01, under a summary; [Unreleased] stays, empty. alpha.26 carries what
