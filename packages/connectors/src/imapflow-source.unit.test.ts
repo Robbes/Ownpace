@@ -334,6 +334,20 @@ describe('the natural key', () => {
     expect(listed.unkeyable).toBe(1);
   });
 
+  it('counts an id that is empty inside its brackets as none', async () => {
+    // An outside, read-only check of 2026-12-01 (RSK-01 F23). `<>` and `< >`
+    // came back verbatim, and normalised to nothing they gave every such
+    // message one shared natural key: only the first was ever copied.
+    messages = [
+      { uid: 1, envelope: { messageId: '<>' }, size: 10, internalDate: new Date(0) },
+      { uid: 2, envelope: { messageId: '< >' }, size: 20, internalDate: new Date(0) },
+      { uid: 3, envelope: { messageId: '<plain@dev.local>' }, size: 30, internalDate: new Date(0) },
+    ];
+    const listed = await source().listSince(INBOX);
+    expect(listed.items.map((i) => i.messageId)).toEqual(['', '', '<plain@dev.local>']);
+    expect(listed.unkeyable).toBe(2);
+  });
+
   it('omits the unkeyable count entirely when there is nothing to report', async () => {
     messages = messages.slice(0, 1);
     boxState = { ...boxState, exists: 1 };

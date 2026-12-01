@@ -4,6 +4,7 @@ import { applyTargetFolderPrefix,
   contentHash,
   displayNameForMessage,
   ensureMessageId,
+  isUsableMessageId,
   naturalKeyHash,
   normalizeMessageId,
   readMessageId,
@@ -152,7 +153,9 @@ export const runShadowPass: RunShadowPass = async (deps) => {
           // A message with no Message-ID cannot be matched to anything we copied,
           // so there is nothing to report. Nothing is lost by skipping it: those
           // items are counted as `unkeyable` wherever they are listed in scope.
-          if (item.messageId) keys.push(naturalKeyForItem(item));
+          // `<>` is none either (RSK-01 F23): its key was the one key every such
+          // message shared, and reporting it would name another message's copy.
+          if (isUsableMessageId(item.messageId)) keys.push(naturalKeyForItem(item));
         }
         // Advanced only after the whole bin was listed, for the same reason the
         // content cursors are: recording progress through a partial listing would
@@ -208,7 +211,14 @@ export const runShadowPass: RunShadowPass = async (deps) => {
       target.upsertEmail(mailboxId, raw as RawMessage, (item as MailItem).keywords),
     // Undefined for a message the source could not key: its natural key is a
     // hash of its own bytes, which are not available until the fetch.
-    naturalKey: (item) => ((item as MailItem).messageId ? naturalKeyForItem(item) : undefined),
+    //
+    // A Message-ID that is empty inside its brackets, `<>` or `< >`, is no key
+    // either (an outside, read-only check of 2026-12-01, RSK-01 F23). It
+    // normalised to nothing, so every message listed with one shared one key:
+    // the first was copied and every other skipped as already there. A
+    // listing that passes such an id on as it is, as Graph's
+    // `internetMessageId` does, now reaches the same id from the bytes.
+    naturalKey: (item) => (isUsableMessageId((item as MailItem).messageId) ? naturalKeyForItem(item) : undefined),
     naturalKeyFromRaw: (_item, raw) =>
       naturalKeyHash(ensureMessageId((raw as RawMessage).rfc822).messageId),
     // What such a message was keyed and written as before 2026-10-03, a hash
@@ -241,7 +251,7 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     naturalKeyText: (item, raw) =>
       raw !== undefined
         ? normalizeMessageId(ensureMessageId((raw as RawMessage).rfc822).messageId)
-        : (item as MailItem).messageId
+        : isUsableMessageId((item as MailItem).messageId)
           ? normalizeMessageId((item as MailItem).messageId)
           : undefined,
     // The SUBJECT, which is what a person recognises the message by — and the

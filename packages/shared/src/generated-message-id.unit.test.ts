@@ -23,6 +23,7 @@ import {
   legacyGeneratedMessageId,
   readMessageId,
   isGeneratedMessageId,
+  isUsableMessageId,
   withoutGeneratedMessageId,
   GENERATED_MESSAGE_ID_DOMAIN,
 } from './generated-message-id.ts';
@@ -290,5 +291,82 @@ describe('ensureMessageId', () => {
     const result = ensureMessageId(utf8);
 
     expect(dec(result.rfc822)).toContain('hello éè世界 🚀');
+  });
+});
+
+/**
+ * A MESSAGE-ID THAT IS NO ID AT ALL (an outside, read-only check of
+ * 2026-12-01, RSK-01 F23).
+ *
+ * `<>` and `< >` are present, so they were kept as the message's id. With the
+ * brackets and the spaces off nothing is left, and every message carrying one
+ * shared one natural key, the hash of `mid:`: the first was copied, every other
+ * was skipped as already there, and verification, comparing the same key on
+ * both sides, passed.
+ */
+describe('a Message-ID that is empty inside its brackets', () => {
+  const carrying = (id: string, body: string) =>
+    enc(`Subject: ${body}\r\nMessage-ID: ${id}\r\nFrom: a@example.com\r\n\r\n${body}`);
+
+  it('is no usable id', () => {
+    for (const id of ['<>', '< >', '<\t>', '', '   ', undefined, null]) {
+      expect(isUsableMessageId(id), `${JSON.stringify(id)} read as an id`).toBe(false);
+    }
+    for (const id of ['<real@example.com>', 'real@example.com', '<a>']) {
+      expect(isUsableMessageId(id), `${id} not read as an id`).toBe(true);
+    }
+  });
+
+  it('is replaced by one derived from the message, which then carries that one alone', () => {
+    const original = carrying('<>', 'one');
+    const result = ensureMessageId(original);
+
+    expect(result.generated).toBe(true);
+    expect(isGeneratedMessageId(result.messageId)).toBe(true);
+    expect(result.messageId).toBe(generateMessageId(original));
+    // One Message-ID, ours, first: a target that reads the last one, as the
+    // JMAP writer's own header parser does, sees the same id the ledger keys.
+    expect(dec(result.rfc822)).toBe(
+      `Message-ID: ${result.messageId}\r\nSubject: one\r\nFrom: a@example.com\r\n\r\none`,
+    );
+    expect(readMessageId(result.rfc822)).toBe(result.messageId);
+  });
+
+  it('gives two different messages two different keys', () => {
+    const a = ensureMessageId(carrying('<>', 'one'));
+    const b = ensureMessageId(carrying('< >', 'two'));
+
+    expect(naturalKeyHash(a.messageId)).not.toBe(naturalKeyHash(b.messageId));
+  });
+
+  it('gives the same message the same id on every pass, and leaves its own output alone', () => {
+    const once = ensureMessageId(carrying('< >', 'one'));
+    const again = ensureMessageId(carrying('< >', 'one'));
+    const twice = ensureMessageId(once.rfc822);
+
+    expect(again.messageId).toBe(once.messageId);
+    expect(twice.generated).toBe(false);
+    expect(twice.rfc822).toBe(once.rfc822);
+  });
+
+  it('takes a folded empty id out whole, continuation line and all', () => {
+    const folded = enc('Message-ID:\r\n <\r\n >\r\nSubject: x\r\n\r\nbody');
+    const result = ensureMessageId(folded);
+
+    expect(result.generated).toBe(true);
+    expect(dec(result.rfc822)).toBe(`Message-ID: ${result.messageId}\r\nSubject: x\r\n\r\nbody`);
+  });
+
+  it('keeps a bare-LF message bare LF, and the last header line where it was', () => {
+    const lf = enc('Subject: x\nMessage-ID: <>\n\nbody');
+    const result = ensureMessageId(lf);
+
+    expect(dec(result.rfc822)).toBe(`Message-ID: ${result.messageId}\nSubject: x\n\nbody`);
+  });
+
+  it('handles a message that is all headers', () => {
+    const result = ensureMessageId(enc('Message-ID: <>\r\n'));
+
+    expect(dec(result.rfc822)).toBe(`Message-ID: ${result.messageId}\r\n`);
   });
 });
