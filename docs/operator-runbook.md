@@ -767,11 +767,12 @@ gone. Steps 4, 6 and 10 do each of them again; do not skip them.
    One transaction: an error stops it and nothing it did stays, and it refuses a database none
    of whose organisations it lists. An organisation erased after the copy comes back closed and
    due at once, for the hourly purge; every other organisation's status and closure are as they
-   were before the rollback; the erasure records are all of them; connections, migrations,
-   people and memberships deleted after the copy are deleted again; a grant withdrawn after it
-   loses its token again. It prints how many organisations the purge will erase again, and
-   then one `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in
-   account to remove again: keep them for step 10.
+   were before the rollback; the erasure records are all of them, a request withdrawn after the
+   copy withdrawn again; connections, migrations, people and memberships deleted after the copy
+   are deleted again; a grant withdrawn after it loses its token again. It prints how many
+   organisations the purge will erase again, and then one
+   `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in account to
+   remove again: keep them for step 10.
 7. **The sign-in service's database**, the same way as step 5, with the
    `zitadel-ownpace-live-<stamp>.dump` beside it: step 3 of the note `dump-idp.sh` wrote there
    (`zitadel-ownpace-live-<stamp>.txt`). The roles only on a new server: on the same one they
@@ -1678,9 +1679,13 @@ Both are the same close as the owner's route above (`closeAccount` in
 below: both dates, the sentence in English and in Dutch, and what outlives the
 erasure. The page shows it and the command prints it; that is what you send
 them. Both refuse a window outside the list, and a subject that is not an
-appointed operator's (`operator.sh list`). The audit log records the close as
-`tenant.closed`, with you as the actor and the reference beside `via: operator`;
-a close through the owner's route names its owner and `via: screen`.
+appointed operator's (`operator.sh list`). All three refuse an organisation that
+is closed already: its window stands until a reopen undoes it. For another
+window, reopen it while its window is open (below), then close it again; it is
+open between the two, so run them one after the other. The audit log records
+the close as `tenant.closed`, with you as the actor and the reference beside
+`via: operator`; a close through the owner's route names its owner and
+`via: screen`.
 
 **A tester has no Close of their own yet** (workplan 0144 T8, proposed). Until
 they have one, a tester cannot close their organisation from the app, and every

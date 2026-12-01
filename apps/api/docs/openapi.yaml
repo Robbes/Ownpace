@@ -1160,7 +1160,9 @@ paths:
         then schedules the erasure for the window the customer chose.
 
         **Closed is not deleted.** Until `purgeAfter` passes the close can be
-        undone with `/reopen`; a window of 0 cannot, and says so.
+        undone with `/reopen`; a window of 0 cannot, and says so. A tenant that
+        is closed already is refused with 409: its window stands until a reopen
+        undoes it, and a close after the reopen asks again (0006 §X).
 
         The response carries `outlivingAccess` — everything that keeps working
         after the erasure and only the customer can end. Two kinds, and both
@@ -1244,6 +1246,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Closed already; its window stands until a reopen undoes it.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/tenants/{tenantId}/reopen:
     parameters:

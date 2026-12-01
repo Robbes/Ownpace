@@ -48,7 +48,7 @@ import { pgliteDriver } from '@openmig/ledger';
 import { runMigrations } from '@openmig/ledger';
 import { runManagedMigrations } from './migrate-managed.ts';
 import { withTenant } from '@openmig/ledger';
-import { closeTenant, reopenTenant } from './offboarding.ts';
+import { closeTenant, reopenTenant, OrganisationClosedAlready } from './offboarding.ts';
 import type { LedgerDriver } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 
@@ -132,6 +132,25 @@ describe('offboarding under the role the API really uses', () => {
       // is the assertion that matters: a tenant back to `active` with a due
       // date still sitting against it is one the purge job would delete.
       expect(rows[0]?.purge_after).toBeNull();
+    } finally {
+      conn.release();
+    }
+  });
+
+  it('a second close is refused as this role too, and writes no second erasure record (0006 §X, RSK-01 F11)', async () => {
+    await withTenant(driver, TENANT, (db) =>
+      closeTenant(db as unknown as PgDatabase, TENANT, 30, 'owner@example.test', NOW),
+    );
+    await expect(
+      withTenant(driver, TENANT, (db) =>
+        closeTenant(db as unknown as PgDatabase, TENANT, 7, 'operator-subject', NOW),
+      ),
+    ).rejects.toBeInstanceOf(OrganisationClosedAlready);
+
+    const conn = await driver.acquire();
+    try {
+      const { rows } = await conn.query<{ window_days: number }>(`SELECT window_days FROM erasure_record`);
+      expect(rows.map((r) => r.window_days)).toEqual([30]);
     } finally {
       conn.release();
     }

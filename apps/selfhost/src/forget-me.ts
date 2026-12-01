@@ -53,26 +53,51 @@
  * ## The ordering is the point, and it is not recoverable
  *
  * Revocation needs the credentials the wipe destroys. Run it FIRST and the
- * tokens are withdrawn at the provider; wipe first and there is nothing left to
- * revoke with — permanently. So this refuses, loudly, when there is nothing to
- * read, rather than printing a cheerful summary of zero connections and letting
- * somebody believe they were done. A refusal that explains the loss is the only
- * useful thing left to say at that point.
+ * tokens are withdrawn at the provider; wipe first and anything the database
+ * held is gone, with nothing left to revoke it with — permanently.
+ *
+ * But `down -v` takes only the database. The appliance's own credentials are in
+ * its environment, `.env` beside the compose file, and the mapping files are in
+ * the operator's `config/`: both survive it, and the Google tokens in `.env`
+ * still work at Google. Until alpha.27 a run after the wipe refused and
+ * withdrew nothing all the same (0006 §X, RSK-01 F1, left as it was in
+ * alpha.26). Now, when it cannot read the database (nothing answers at the
+ * address, there is none to name, it holds none of the appliance's tables or no
+ * organisation, or there is no database in the PGlite directory), it withdraws
+ * what its environment holds, as it does before
+ * a wipe; says plainly what it could not read and why; lists what only the
+ * operator can remove from the mapping files, or every provider's page when
+ * those are gone too; and ends WITHOUT THE DATA, exit 2, never "Done": the
+ * same empty database is also what the wrong address looks like, and the
+ * ending says to run it again before deleting anything if nothing was deleted
+ * yet. It never opens PGlite where there is no database, which would make one.
  *
  * And it never says "Done" over a failure. One outcome that could not be
- * withdrawn ends the run in NOT DONE, with a non-zero exit, because the next
- * thing an operator does after "Done" is delete the data.
+ * withdrawn ends the run in NOT DONE, with exit 1, because the next thing an
+ * operator does after "Done" is delete the data. Done is exit 0, and WITHOUT
+ * THE DATA exit 2.
  *
  * Usage:
  *   pnpm --filter @openmig/selfhost forget-me            # revoke, then report
  *   pnpm --filter @openmig/selfhost forget-me --dry-run  # report only
  */
 
-import { createPgDb, pgDriver, createPgliteDb, type LedgerDriver } from '@openmig/ledger';
+import { existsSync, realpathSync } from 'node:fs';
+import { join, posix, win32 } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createPgDb,
+  pgDriver,
+  createPgliteDb,
+  type LedgerConnection,
+  type LedgerDriver,
+} from '@openmig/ledger';
 import { HttpTokenRevoker } from '@openmig/connectors';
 import {
   NO_REVOCATION,
   accessThatOutlivesErasure,
+  identifiersWithRetirableCredentials,
+  identifiersWithStandingGrants,
   summariseRevocations,
   type MappingConfig,
   type RevocationOutcome,
@@ -90,24 +115,130 @@ import {
 import { ENV_GOOGLE_DWD_KEY_NAME } from '@openmig/orchestration/google-dwd';
 import { DEFAULT_CONFIG_DIR, loadConfigDir, type LoadedMapping } from './config-dir.ts';
 
-/** Everything this command needs to know about the appliance's storage. */
-async function openStorage(): Promise<{ driver: LedgerDriver; close: () => Promise<void> }> {
+/** PostgreSQL's `undefined_table`: a database without the appliance's tables. */
+const UNDEFINED_TABLE = '42P01';
+
+/**
+ * The connection errors that mean nothing answered at the address: the shape a
+ * wipe leaves, its database container gone with it. A database that answers,
+ * if only to refuse (a wrong password, no such database, too many
+ * connections), is there, and stops the run before anything is withdrawn.
+ */
+const NO_ANSWER = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT']);
+
+/**
+ * What this command could read of the appliance's database: its organisations
+ * and the connection they came on, or, when it read none, why — in a sentence
+ * for the operator. `done` gives back whatever was opened.
+ */
+interface TheData {
+  readonly tenants: ReadonlyArray<{ id: string; name: string }>;
+  readonly conn: LedgerConnection | null;
+  readonly notRead: string | null;
+  readonly done: () => Promise<void>;
+}
+
+function messageOf(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
+function codeOf(err: unknown): unknown {
+  if (typeof err !== 'object' || err === null) return undefined;
+  const { code, errors } = err as { code?: unknown; errors?: unknown };
+  // Node tries each address a name resolves to and, when all fail, throws an
+  // AggregateError, whose own code can be missing: the first attempt's says it.
+  if (code === undefined && Array.isArray(errors) && errors.length > 0) return codeOf(errors[0]);
+  return code;
+}
+
+/** A message as a sentence: one full stop at its end, never two. */
+function asSentence(text: string): string {
+  return /[.!?]$/.test(text) ? text : `${text}.`;
+}
+
+function nothingRead(why: string, close: () => Promise<void> = () => Promise.resolve()): TheData {
+  return { tenants: [], conn: null, notRead: why, done: close };
+}
+
+/**
+ * Open the storage the appliance uses and read its organisations.
+ *
+ * The shapes a wipe leaves are not failures here, they are answers: no
+ * database where PGlite keeps one, no `DATABASE_URL` to name one, a database
+ * that cannot be reached, one without the appliance's tables, one with no
+ * organisation. Anything else a reachable database says goes up as it was,
+ * before anything is withdrawn.
+ */
+async function readTheData(): Promise<TheData> {
+  let opened: { driver: LedgerDriver; close: () => Promise<void> };
   if (process.env.SELFHOST_PERSISTENCE === 'pglite') {
-    const made = await createPgliteDb({
-      dataDir: process.env.SELFHOST_PGLITE_DIR ?? '/data/pglite',
-    });
-    return { driver: made.driver, close: made.close };
+    const dataDir = process.env.SELFHOST_PGLITE_DIR ?? '/data/pglite';
+    // Opening PGlite on a directory with no database in it makes one there, so
+    // look first: every PostgreSQL data directory has PG_VERSION at its root.
+    if (!existsSync(join(dataDir, 'PG_VERSION'))) {
+      return nothingRead(`There is no database in ${dataDir} (SELFHOST_PGLITE_DIR).`);
+    }
+    try {
+      const made = await createPgliteDb({ dataDir });
+      opened = { driver: made.driver, close: made.close };
+    } catch (err) {
+      // A database is there, and it would not open: not what a wipe leaves.
+      throw new Error(
+        `The database in ${dataDir} (SELFHOST_PGLITE_DIR) could not be opened: ` +
+          `${asSentence(messageOf(err))} Nothing has been withdrawn.`,
+        { cause: err },
+      );
+    }
+  } else {
+    const url = process.env.DATABASE_URL;
+    if (!url) {
+      return nothingRead(
+        'DATABASE_URL is not set, and SELFHOST_PERSISTENCE is not `pglite`, so there is no database to read.',
+      );
+    }
+    const db = createPgDb(url);
+    opened = { driver: pgDriver(db.$pool), close: () => db.close() };
   }
-  const url = process.env.DATABASE_URL;
-  if (!url) {
+
+  let conn: LedgerConnection;
+  try {
+    conn = await opened.driver.acquire();
+  } catch (err) {
+    if (NO_ANSWER.has(codeOf(err) as string)) {
+      return nothingRead(`The database could not be reached (${messageOf(err)}).`, opened.close);
+    }
+    await opened.close();
     throw new Error(
-      'DATABASE_URL is not set, and SELFHOST_PERSISTENCE is not `pglite`. This command has to ' +
-        'read the credentials before they are destroyed, so it needs to reach the same storage ' +
-        'the appliance uses.',
+      `The database answered, and refused the connection: ${asSentence(messageOf(err))} Nothing ` +
+        'has been withdrawn. Set DATABASE_URL to the one the appliance uses, and run forget-me again.',
+      { cause: err },
     );
   }
-  const db = createPgDb(url);
-  return { driver: pgDriver(db.$pool), close: () => db.close() };
+  const done = async (): Promise<void> => {
+    conn.release();
+    await opened.close();
+  };
+  try {
+    const { rows } = await conn.query<{ id: string; name: string }>(
+      `SELECT id, name FROM tenant ORDER BY name`,
+      [],
+    );
+    return {
+      tenants: rows,
+      conn,
+      notRead:
+        rows.length === 0
+          ? "The database holds no organisation: the data has been deleted, or this is not the appliance's database."
+          : null,
+      done,
+    };
+  } catch (err) {
+    if (codeOf(err) === UNDEFINED_TABLE) {
+      return { tenants: [], conn, notRead: "The database holds none of the appliance's tables.", done };
+    }
+    await done();
+    throw err;
+  }
 }
 
 /**
@@ -256,28 +387,144 @@ export async function revokeEnvironmentTokens(
   return outcomes;
 }
 
-/** The mapping files, or a refusal that says nothing has been withdrawn. */
-function readMappings(dir: string): LoadedMapping[] {
+/** The mapping files, or why there are none to read. */
+function mappingsOrWhy(
+  dir: string,
+): { readonly mappings: LoadedMapping[] } | { readonly why: string; readonly cause?: unknown } {
   let mappings: LoadedMapping[];
   try {
     mappings = loadConfigDir(dir);
   } catch (err) {
+    return {
+      why: `The mapping files in ${dir} (CONFIG_DIR) could not be read: ${asSentence(messageOf(err))}`,
+      cause: err,
+    };
+  }
+  if (mappings.length === 0) return { why: `There is no mapping file in ${dir} (CONFIG_DIR).` };
+  return { mappings };
+}
+
+/** The mapping files, or a refusal that says nothing has been withdrawn. */
+function readMappings(dir: string): LoadedMapping[] {
+  const read = mappingsOrWhy(dir);
+  if ('why' in read) {
     throw new Error(
-      `Could not read the mapping files in ${dir} (CONFIG_DIR): ` +
-        `${err instanceof Error ? err.message : String(err)}. Nothing has been withdrawn. This ` +
-        'command takes the providers to list, and the Google tokens to expect, from the sources ' +
-        'and targets those files name, so set CONFIG_DIR to the directory the appliance reads.',
-      { cause: err },
+      `${read.why} Nothing has been withdrawn. This command takes the providers to list, and the ` +
+        'Google tokens to expect, from the sources and targets the mapping files name, so set ' +
+        'CONFIG_DIR to the directory the appliance reads.',
+      { cause: read.cause },
     );
   }
-  if (mappings.length === 0) {
-    throw new Error(
-      `There is no mapping file in ${dir} (CONFIG_DIR). Nothing has been withdrawn. This command ` +
-        'takes the providers to list, and the Google tokens to expect, from the sources and ' +
-        'targets the mapping files name, so set CONFIG_DIR to the directory the appliance reads.',
+  return read.mappings;
+}
+
+/** Every identifier the mapping files' sources and targets name. */
+function identifiersIn(mappings: ReadonlyArray<LoadedMapping>): string[] {
+  const ends = mappings.map((m) => everyEnd(m.config));
+  return [
+    ...ends.flatMap((e) => e.sources.map(sourceIdentifier)),
+    ...ends.flatMap((e) => e.targets.map(targetIdentifier)),
+  ];
+}
+
+/**
+ * The half no software can do for them (T4b): what only the operator can
+ * remove, for these identifiers. Credentials before consents: a consent is a
+ * permission sitting unused, a live app password is a working way in.
+ */
+function writeWhatOnlyYouCanRemove(identifiers: Iterable<string>): void {
+  const outliving = accessThatOutlivesErasure(identifiers, 'en');
+  if (outliving.length === 0) return;
+  process.stdout.write('\nOnly you can remove these — they are in your own accounts:\n');
+  for (const item of outliving) {
+    process.stdout.write(`\n  ${item.heading}\n    ${item.body}\n    Where: ${item.where}\n`);
+  }
+}
+
+/** The environment's Google tokens, one line each, under their own heading. */
+function writeEnvironmentOutcomes(fromEnvironment: ReadonlyArray<EnvironmentOutcome>, dryRun: boolean): void {
+  process.stdout.write("\n=== Google refresh tokens in this command's environment ===\n");
+  if (dryRun) process.stdout.write('(dry run — nothing has been revoked)\n');
+  writeOutcomes(
+    fromEnvironment.map((e) => ({ label: `${e.variable} (${e.outcome.kind})`, outcome: e.outcome })),
+  );
+}
+
+/** How a run that withdrew what it could ends when the database could not be read. */
+function withoutTheDataNext(pglite: boolean): string {
+  return (
+    'If you have already deleted the data, that is all forget-me can withdraw: remove what the ' +
+    'list above names, in your own accounts, and then delete the file that holds the ' +
+    "appliance's environment.\n" +
+    (pglite
+      ? 'If you have not deleted it, this is the wrong directory: set SELFHOST_PGLITE_DIR to the one ' +
+        'the appliance keeps its database in, and run forget-me again BEFORE deleting anything.\n'
+      : 'If you have not deleted it, this is the wrong database, or it is not running: set ' +
+        'DATABASE_URL to the one the appliance uses, and run forget-me again BEFORE deleting anything.\n')
+  );
+}
+
+/**
+ * The run when the database could not be read: after a wipe, or at the wrong
+ * address. What the environment holds is withdrawn all the same; nothing is
+ * read from the database, and the ending never says Done.
+ */
+async function forgetWithoutTheData(notRead: string, dryRun: boolean): Promise<number> {
+  process.stdout.write(`\n=== The appliance's database: not read ===\n${notRead}\n`);
+
+  // The mapping files survive `down -v`. Where they are gone too, every token
+  // that is set is still withdrawn: only the check for one a mapping reads,
+  // and the list's precision, are lost, and the output says so.
+  const files = mappingsOrWhy(process.env.CONFIG_DIR ?? DEFAULT_CONFIG_DIR);
+  const mappings = 'mappings' in files ? files.mappings : [];
+
+  const revoker = dryRun ? NO_REVOCATION : new HttpTokenRevoker();
+  const fromEnvironment = await revokeEnvironmentTokens(mappings, process.env, revoker);
+  if (fromEnvironment.length > 0) {
+    writeEnvironmentOutcomes(fromEnvironment, dryRun);
+  } else {
+    process.stdout.write(
+      "\nNo Google refresh token is set in this command's environment, so there was none to withdraw here.\n",
     );
   }
-  return mappings;
+
+  if ('why' in files) {
+    process.stdout.write(
+      `\n${files.why}\nSo this run could not tell which Google tokens a mapping reads, and one ` +
+        'that is not set where it runs may still work at Google. The list below is every provider ' +
+        'this software works with, not only the ones you used.\n',
+    );
+    writeWhatOnlyYouCanRemove([...identifiersWithStandingGrants(), ...identifiersWithRetirableCredentials()]);
+  } else {
+    writeWhatOnlyYouCanRemove([...identifiersIn(mappings), ...fromEnvironment.map((e) => e.outcome.kind)]);
+  }
+
+  const failed = summariseRevocations(fromEnvironment.map((e) => e.outcome)).failed;
+  if (failed > 0) {
+    process.stdout.write(
+      (dryRun
+        ? '\nDry run complete. Nothing was revoked.\n' +
+          `NOT DONE. A real run could not withdraw ${failed} of the credentials above either (the ` +
+          'lines marked failed).\n'
+        : `\nNOT DONE. ${failed} of the credentials above could not be withdrawn (the lines marked ` +
+          'failed), and may still work at the provider.\n') +
+        'Do what each failed line says and run forget-me again, or remove that access yourself ' +
+        'where the list above says. If you have not deleted the data, do not delete it until then.\n',
+    );
+    return 1;
+  }
+
+  process.stdout.write(
+    (dryRun
+      ? '\nDry run complete. Nothing was revoked.\n' +
+        "WITHOUT THE DATA. forget-me could not read the appliance's database, so a real run would " +
+        'withdraw only what it finds in its own environment, which is where the appliance keeps ' +
+        'its credentials.\n'
+      : "\nWITHOUT THE DATA. forget-me could not read the appliance's database, so it withdrew only " +
+        'what it found in its own environment, which is where the appliance keeps its credentials.\n') +
+      withoutTheDataNext(process.env.SELFHOST_PERSISTENCE === 'pglite'),
+  );
+  return 2;
 }
 
 function writeOutcomes(lines: ReadonlyArray<{ label: string; outcome: RevocationOutcome }>): void {
@@ -294,44 +541,14 @@ function writeOutcomes(lines: ReadonlyArray<{ label: string; outcome: Revocation
 
 export async function forgetMe(argv: readonly string[] = []): Promise<number> {
   const dryRun = argv.includes('--dry-run');
-  const { driver, close } = await openStorage();
-  const conn = await driver.acquire();
+  const data = await readTheData();
   try {
-    const tenants = await conn.query<{ id: string; name: string }>(
-      `SELECT id, name FROM tenant ORDER BY name`,
-      [],
-    );
-
-    if (tenants.rows.length === 0) {
-      // The wiped-first case. Say what has been lost rather than reporting a
-      // tidy nothing — this is the one moment where a reassuring summary would
-      // do real harm.
-      process.stderr.write(
-        [
-          'REFUSING: there are no tenants in this appliance.',
-          '',
-          'If you have already wiped the data (docker compose down -v, or deleting the PGlite',
-          'directory), the credentials this command would have revoked are gone with it. They',
-          'were the only copy we held — and the GRANTS they authenticate with are not affected',
-          'by deleting them. They are still live, in your providers, right now.',
-          '',
-          'Nothing here can withdraw them any more. You have to do it by hand, in each',
-          "provider's own console:",
-          '',
-          `  Google      ${GOOGLE_PERMISSIONS}`,
-          '  Microsoft   https://entra.microsoft.com -> Enterprise applications -> Permissions',
-          '  Dropbox     https://www.dropbox.com/account/connected_apps',
-          '  Nextcloud   Settings -> Security -> Devices & sessions (app passwords)',
-          '  Proton      Account -> Security -> App passwords',
-          '',
-          'If instead this is simply the wrong database, set DATABASE_URL (or',
-          'SELFHOST_PERSISTENCE=pglite and SELFHOST_PGLITE_DIR) to the one the appliance uses',
-          'and run this again BEFORE deleting anything.',
-          '',
-        ].join('\n'),
-      );
-      return 2;
+    if (data.notRead !== null || data.conn === null) {
+      // The wiped-first case, or the wrong address: say what could not be
+      // read, and still withdraw what the environment holds.
+      return await forgetWithoutTheData(data.notRead ?? 'The database could not be read.', dryRun);
     }
+    const conn = data.conn;
 
     // Read before anything is withdrawn: a directory that cannot be read
     // stops the run while nothing irreversible has happened yet.
@@ -342,7 +559,7 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
     const revoker = dryRun ? NO_REVOCATION : new HttpTokenRevoker();
     const everything: RevocationOutcome[] = [];
 
-    for (const tenant of tenants.rows) {
+    for (const tenant of data.tenants) {
       // Said in the heading: on an appliance these rows hold nothing, and
       // their kinds are the `imap` and `jmap` it writes whatever the source is.
       process.stdout.write(`\n=== ${tenant.name} (${tenant.id}), credentials kept in the database ===\n`);
@@ -357,33 +574,13 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
     // mappings name, so one block for it.
     const fromEnvironment = await revokeEnvironmentTokens(mappings, process.env, revoker);
     if (fromEnvironment.length > 0) {
-      process.stdout.write("\n=== Google refresh tokens in this command's environment ===\n");
-      if (dryRun) process.stdout.write('(dry run — nothing has been revoked)\n');
       everything.push(...fromEnvironment.map((e) => e.outcome));
-      writeOutcomes(
-        fromEnvironment.map((e) => ({ label: `${e.variable} (${e.outcome.kind})`, outcome: e.outcome })),
-      );
+      writeEnvironmentOutcomes(fromEnvironment, dryRun);
     }
 
-    // The half no software can do for them (T4b), for the providers the
-    // mapping files name, and Google's for a token found in the environment.
-    // Credentials before consents: a consent is a permission sitting unused, a
-    // live app password is a working way in.
-    const ends = mappings.map((m) => everyEnd(m.config));
-    const outliving = accessThatOutlivesErasure(
-      [
-        ...ends.flatMap((e) => e.sources.map(sourceIdentifier)),
-        ...ends.flatMap((e) => e.targets.map(targetIdentifier)),
-        ...fromEnvironment.map((e) => e.outcome.kind),
-      ],
-      'en',
-    );
-    if (outliving.length > 0) {
-      process.stdout.write('\nOnly you can remove these — they are in your own accounts:\n');
-      for (const item of outliving) {
-        process.stdout.write(`\n  ${item.heading}\n    ${item.body}\n    Where: ${item.where}\n`);
-      }
-    }
+    // For the providers the mapping files name, and Google's for a token
+    // found in the environment.
+    writeWhatOnlyYouCanRemove([...identifiersIn(mappings), ...fromEnvironment.map((e) => e.outcome.kind)]);
 
     const failed = summariseRevocations(everything).failed;
     if (failed > 0) {
@@ -410,13 +607,36 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
     );
     return 0;
   } finally {
-    conn.release();
-    await close();
+    await data.done();
   }
 }
 
-// Only when run directly, so the tests can import `forgetMe` without it firing.
-if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/^.*?(?=\/)/, ''))) {
+/**
+ * Whether Node was asked to run this file, so the tests can import `forgetMe`
+ * without it firing. The script's path against this module's own, each in the
+ * platform's form. Until alpha.27 the module's URL was matched against the
+ * script's path from its first '/', which a Windows path, having none, never
+ * matched: there `forget-me` printed nothing and exited 0.
+ */
+export function isTheScript(
+  scriptPath: string | undefined,
+  moduleUrl: string,
+  windows = process.platform === 'win32',
+): boolean {
+  if (!scriptPath) return false;
+  const own = fileURLToPath(moduleUrl, { windows });
+  if (windows) return own.toLowerCase() === win32.resolve(scriptPath).toLowerCase();
+  const given = posix.resolve(scriptPath);
+  if (own === given) return true;
+  try {
+    // Node runs the script by its real path, which a symlink on the way differs from.
+    return own === realpathSync(given);
+  } catch {
+    return false;
+  }
+}
+
+if (isTheScript(process.argv[1], import.meta.url)) {
   forgetMe(process.argv.slice(2))
     .then((code) => process.exit(code))
     .catch((error: unknown) => {
