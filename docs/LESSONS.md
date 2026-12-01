@@ -2681,6 +2681,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/ledger/src/pglite-carry-over.ts`
 
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 - [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
 ### `packages/ledger/src/retention.ts`
@@ -7636,6 +7637,7 @@ Reads:
 - `packages/ledger/src/db.ts`
 - `packages/ledger/src/driver.ts`
 - `packages/ledger/src/migrate.ts`
+- `packages/ledger/src/pglite-carry-over.ts`
 - `packages/managed/src/gift-store.ts`
 - `packages/managed/src/offboarding.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
