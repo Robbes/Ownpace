@@ -10,7 +10,8 @@ Scan 1, the website's nginx built here with Alpine's fixed BusyBox and OpenSSL, 
 - **What the owner saw and asked.** On 2026-12-02 code scanning listed 19 open alerts, all
   Trivy's, from the image scan (Security Scan's jobs after `image-list`; `scripts/image-scan.mjs`
   holds the list, the tiers and the report): 11 of CVE-2026-140044, BusyBox, in the images built
-  here (the databases', the pooler's, GoAccess's and the web image), which #2301 fixes; 7 in
+  here (the databases', the pooler's, GoAccess's and the web image), which #2301 fixes (its own
+  entry, below; merged as `0bcd83f4` and into this branch); 7 in
   `nginx`, the image `www.yml` ran as it ships for the website: BusyBox's three packages (the
   same CVE) and OpenSSL's two QUIC denial-of-service CVEs, CVE-2026-107494 and CVE-2026-124709,
   in libcrypto3 and libssl3 each, none within reach there (the site serves plain HTTP on port 80
@@ -95,6 +96,58 @@ Scan 1, the website's nginx built here with Alpine's fixed BusyBox and OpenSSL, 
   day (run 46872284145) read 19; as a branch's run it touched no issue. The first CI run there
   found one guard more, outside `scripts/`: `every-pr-check-is-classified` wanted the new job
   named among the checks a merge does not wait for, as the pooler's is; it is named since.
+  The scan ran before `main`'s #2301 was merged into the branch. The merge changes nothing the
+  `nginx` leg builds (the same Dockerfile, so the same name, `…-15f319ce6ae4`); it changes the
+  database, pooler and GoAccess legs, whose BusyBox #2301's own scan read at 0 high.
+
+**2026-12-02: BusyBox 1.37.0-r32 in the images built here, under the three-day floor's
+security-fix exception, for CVE-2026-140044, for alpha.28.** On branch
+`claude/ownpace-public-readiness-y7orc6-a28-busybox`, from `main` at `a700ee7e`.
+
+- **The finding.** The image scan after alpha.27's tag (Security Scan run 46872284145, dispatched
+  on `main` at `3f027f48` with `image_scans`, 2026-12-02 11:32–11:34 UTC; report job
+  143430116901) read CVE-2026-140044, high, once in each of busybox, busybox-binsh and ssl_client
+  1.37.0-r31 of every production image on Alpine: the web image at `:edge` and at alpha.27, both
+  Postgres builds, the pooler (on Alpine 3.24.2) and the site's nginx, three findings each, and
+  GoAccess, two (it carries no ssl_client since 2026-12-01). The fix is 1.37.0-r32. The test-only
+  Mailpit and Stalwart carry it too, and stay as they are: live runs neither.
+- **Why the exception.** The move clears a finding the image scan reads on the current pins, so it
+  is taken under the floor's exception for a security fix (`docs/security-fix-fast-path.md`,
+  switch 2), as OpenSSL's was on 2026-12-01, and no waiver was asked for. Alpine's index could not
+  be read from here; the builds of this branch, on both platforms, are what prove the mirror
+  serves the version they name.
+- **What moves, per image.**
+  - Both Postgres builds: a third RUN takes busybox, busybox-binsh and ssl_client at exactly
+    1.37.0-r32 and refuses a base that carries any but 1.37.0-r31 (THE WAY OUT in its comment),
+    held by `a-database-started-as-root`. The name moves from `…-71bb631e36a1` to
+    `localhost/postgres:18.7-alpine-b1608f492988` in `managed.yml`, `dev.yml` and
+    `deploy/selfhost/compose.yml`.
+  - The pooler: its packages' RUN takes the three with its seven, ten at exact versions, and its
+    checks, images.yml's job and `a-rebuild-upstream-has-not-made` name ten. The name moves from
+    `…-05dc80ac838e` to `localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74`.
+  - The web image: a RUN after the OpenSSL one, before anything that changes from one build to the
+    next, takes the three at 1.37.0-r32 or later and refuses a base that already carries the fix;
+    a floor, for the reason the OpenSSL RUN gives.
+  - GoAccess (`localhost/goaccess:1.12`, a name that stays): a RUN first in its run stage, while
+    apk is still there, takes busybox and busybox-binsh at 1.37.0-r32 or later, with the same
+    checks; its header counts seven changes against upstream now.
+  - The site's nginx (`www.yml`): Docker Hub still served the pinned digest of
+    `nginx:1.31.10-alpine-slim` (`c293b287…`, pushed 2026-11-24) when read on 2026-12-02 at 11:47
+    UTC, so its pin waits for upstream's rebuild, as for OpenSSL. `postgres:18.7-alpine`,
+    `alpine:3.24.4` and `edoburu/pgbouncer:v1.26.1-p0` still served their pinned digests too.
+- **What live and an appliance do with it.** Live takes the new images with its next deploy,
+  alpha.28's; the owner skipped alpha.27 on live (the entry below), so that deploy goes from
+  alpha.26's names. It builds the two images by name before the hold and recreates both databases
+  and the pooler in it; the web image's build takes the fix from Alpine's mirror; and the first
+  daily visit count after the deploy builds GoAccess afresh. An appliance builds its new Postgres
+  image at its next `up -d`, from Docker Hub and Alpine's mirror, and restarts its database once.
+- **Proved on this branch.** Security Scan run 46876913148, dispatched on it with `image_scans`
+  (2026-12-02 12:01–12:03 UTC), built `postgres-managed`, `postgres-selfhost`, `pgbouncer` and
+  `goaccess` from it on arm64 and read each at 0 critical and 0 high; CVE-2026-140044 went from 26
+  findings to 15. Images' builds of the two Postgres images, the pooler (on amd64 and arm64) and the
+  web image, and the GoAccess build, took 1.37.0-r32. The 15 left are the web image at `:edge` and
+  at alpha.27, which the scan reads from the registry until `main` builds it again, and the site's
+  nginx, Mailpit and Stalwart.
 
 **2026-12-02: alpha.27 is released and live skips it; both minimatch alerts are closed; a BusyBox
 finding is new.** `v0.2.0-alpha.27` was tagged on 2026-12-02 (0146's entry of the same day).

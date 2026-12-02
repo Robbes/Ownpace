@@ -399,7 +399,7 @@ export const NO_SWITCH: Readonly<Record<string, Row>> = {
   'deploy/compose/managed.yml:postgres': BUILT_POSTGRES,
   'deploy/compose/managed.yml:pgbouncer': {
     readAt: 'build',
-    why: `${NONE('PgBouncer')}; built here since 2026-11-13 from edoburu's image, with five Alpine packages moved to the versions that carry their fixes and nothing added that runs`,
+    why: `${NONE('PgBouncer')}; built here since 2026-11-13 from edoburu's image, with Alpine packages moved to the versions that carry their fixes and nothing added that runs`,
     holds: (svc, entry) => {
       const { from, problems } = builtFrom(svc, entry);
       if (from !== undefined && repositoryOf(from) !== 'edoburu/pgbouncer') problems.push(`built FROM ${from}, not edoburu/pgbouncer: read what it sends by default`);
