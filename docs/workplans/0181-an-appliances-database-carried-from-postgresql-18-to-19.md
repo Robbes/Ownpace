@@ -24,6 +24,197 @@ T5's phase of `windows-payload.yml`'s `smoke` is the Windows proof (D6 (a)).
   D4 keeps the carry-over. The risk is small for now: the owner said no one runs a Windows
   appliance yet.
 
+**2026-12-02, PostgreSQL 19's release notes read against our SQL, and D6 (b) answered.** The
+source is PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public
+repository: every item of *Migration to Version 19*, and every item of *Changes* that touches
+what the appliance runs on PGlite: the ledger chain's 73 migrations, drizzle's queries, the raw
+SQL of `packages/ledger` and `apps/selfhost`, pgcrypto, the carry-over's dump and COPY, sequences,
+JSON, collation and text search, regular expressions, number and time formatting, `search_path`,
+security-definer functions, default privileges, and what is removed or renamed. By
+`select version()`, PGlite 0.6.1 is PostgreSQL 19.0 and the old engine, PGlite 0.5.17, is 18.7;
+the carry-over's dump tool writes *Dumped by pg_dump version 19.0*. **No item changes our SQL, so
+#2293 changes nothing for them.** The items that touch what we run, and why:
+- **`standard_conforming_strings` is always on.** A dump an older `pg_dump` wrote with it off does
+  not load into 19. The carry-over dumps with 19's own `pg_dump`, from an 18 engine where it is
+  on, and its dump sets it on; the baseline sets it on (`0001_baseline.sql:39`), and the
+  `ESCAPE '\'` of our LIKEs (`ledger.ts:1028`, `operator-log.ts:57`) already took it as on.
+  Nothing sets `escape_string_warning`, which is gone.
+- **TOAST compresses with lz4 by default, no longer pglz.** What the carry-over writes into 19 is
+  compressed with lz4, and only 19 reads it: the way back is the kept 18 directory, which the
+  carry-over never writes. Nothing in our SQL names a compression.
+- **`max_locks_per_transaction` doubles to 128, and JIT is off by default.** Our SQL sets
+  neither: 128 holds what 64 held before, and the WebAssembly build has no JIT
+  (`pg_jit_available()` is false on both engines).
+- **`json_array()` over no rows answers `[]`, not NULL.** No SQL of ours calls it; drizzle 0.45.4
+  writes `json_agg` and `json_build_array`.
+- **Full text search, `pg_trgm` and `fuzzystrmatch` follow the database's locale provider;
+  Unicode 17; new stemmers.** We use none of them, both engines' provider is libc (collation `C`,
+  ctype `C.UTF-8`), and `normalize` is only JavaScript's.
+- **`COPY FROM … WHERE` refuses system columns.** The carry-over's `COPY … FROM` has no WHERE
+  (`pglite-carry-over.ts:241, 266`).
+- **Not used at all:** MD5 and RADIUS authentication; the password expiry warning (`app_user` has
+  no `VALID UNTIL`); a line break in a role's name; inet and cidr; `postgres_fdw`; MULE_INTERNAL;
+  `io_workers`; parallel vacuum; the renamed wait events and statistics columns; logical
+  replication, its sequences included; extended statistics; VACUUM FULL and CLUSTER, now REPACK;
+  the C interfaces for extensions; psql.
+
+The notes have no item on pgcrypto, regular expressions, `to_char`, `search_path`,
+security-definer functions or default privileges; every other item of *Changes* adds, speeds up,
+or changes something we do not use.
+
+**D6 (b) is not needed.** Asked on 2026-12-02 whether a Windows appliance with data still runs,
+the owner answered: *"no one runs it yet"*. So there is no Windows ledger to carry over by hand,
+and T5's phase on GitHub's Windows runner is the Windows proof (§7.2). T5 no longer waits for
+D6 (b): it is being built now, as its own pull request, merged before #2293 (§7.1).
+
+Owed before it merges: T5 merged first, and its phase passing on #2293's branch (§7.1); both
+E2E lanes on #2293's new head.
+
+**2026-12-02, the second review's fixes reviewed at `e974273a`, and what that found fixed in
+#2293.** The review confirmed the forget-me, age-rule, flush and finishing-rename fixes, and the
+lock's and the swap's rules by removing each. Two important points and four smaller, all fixed:
+- **A relative link inside a linked directory** (`home/ownpace` a link to `mnt/data/ownpace`,
+  and in it `pglite` a link to `../pglite-big`) was read from the link's name: `home/pglite-big`,
+  where there is no database, so the start made a new, empty one and served from it. The kernel
+  reads that `..` from where the link really is, `mnt/data`. The target is now resolved against
+  the real directory the link is in, in the ledger and in the packaged start's write check alike,
+  and the `[pglite] ready` line names the directory opened and the name it was given.
+- **The way back's listing** handed its `*` to the host's shell: bash passed it on unexpanded and
+  the container's `ls` said no such file, and zsh refused to run it. It runs in the container's
+  shell now, and a test reads every `docker` command in the quickstart, the Windows runbook and
+  the ending-the-service guide for an unquoted glob.
+- **Smaller:** a lock from another start of the machine is watched for two refreshes before it is
+  taken, as every lock taken by its age is (another kernel that shares the directory, its clock
+  well off, keeps it); a note that names a process id namespace this process cannot read is
+  judged by its age, never by a process under its id here; the order test makes the directory
+  change during the copy and sees the carry-over stop before it opens either engine; and the
+  records say a paused holder keeps its lock only within one process id namespace on Linux.
+
+Owed before it merges: PostgreSQL 19's release notes, read against our SQL (not read yet), and
+both E2E lanes on the new head.
+
+**2026-12-02, the fixes reviewed again at `62438c59`, and what that found fixed in #2293.**
+Both E2E lanes passed on `62438c59` (PGlite 46795717036, Postgres 46796892120). Nothing
+blocking; four important points and five smaller, all fixed:
+- **`forget-me` after the data root is gone** (`down -v`, a host run with
+  `SELFHOST_PGLITE_DIR=/data/state/pglite`): it took the lock first, the lock's file could not be
+  made, and it withdrew nothing. Where the data root is not there, or the lock cannot be made in
+  it for that reason, nothing can write there: it withdraws what its environment holds and ends
+  WITHOUT THE DATA, as before.
+- **A database named by a link.** Between the swap's two renames the link names nothing, and
+  the start, following it, put the work area, the kept prefix and the lock beside the link, and
+  took the next start for a new install. The link itself is read now (its target, against its own
+  directory, a link to a link in turn), so the layout is the same while it dangles, and the next
+  start finishes the move; the start's write check makes nothing through such a link. The case
+  showed one thing more: PGlite cannot open a directory through a link at all (it mounts the name
+  by what `lstat` says of it, and its first read fails with ENOENT), so a database named by a link
+  never opened. The appliance opens the directory the link names.
+- **The lock's age rule had no test that failed without it:** the test's note carried no boot
+  id, and the uptime rule took it on any machine up for less than a day. The note now carries
+  this boot and namespace.
+- **A paused holder kept its lock for a minute only** (SIGSTOP, Ctrl+Z, a debugger, a frozen
+  virtual machine), and after a resume from suspend or a clock set forward any lock looked old for
+  up to a refresh. On Linux the note now names when its holder started (`/proc/self/stat`, field
+  22): a process that runs under its id and started then is the holder, whatever the lock's age;
+  one started at another time took the id since. Everywhere, a lock old by the wall clock is taken
+  over only once it stays untouched for two refreshes on the taker's own clock; one touched while
+  it is watched is looked at again, until the start has waited as long as it waits.
+- **Smaller:** a lock from another boot touched more than two refreshes after now (a clock set
+  back at the start) is taken over (once it stays untouched, from the third review on), one
+  touched a moment after now still waited for; the swap flushes the data root before its first
+  rename too; a refused rename at the finish gives the Windows hint and the warning not to start
+  the release before; the way back names the kept directory first and moves one directory per
+  command, so a mistyped name can be run again; and
+  `a-carry-over-on-the-disk-in-order.unit.test.ts` watches the calls a crash would expose (the
+  copy's check, the flush before the mark, the data root around each rename, the renames tried
+  again on Windows), each of which, removed, fails it.
+
+Owed before it merges: PostgreSQL 19's release notes, read against our SQL (not read yet), and
+both E2E lanes again on the new head.
+
+**2026-12-02, #2293 reviewed independently at `3b7ab756`, and every finding fixed in it.** The
+data path held: the swap's order, the chunks, the row check, and every released schema from rc.1
+to alpha.27 carried over and passed; both E2E lanes passed on that head (the PGlite lane's gate
+carried over and kept the 18 directory). One blocking finding, one important and ten smaller,
+none of them larger than it looked, so none is left for later:
+- **The lock (blocking).** On the same machine it was judged only by whether the process it
+  names runs, never by its age: a lock left by `Stop-Process -Force` or a reboot, whose process
+  id another process had since, refused every start. It is now judged by its touch too:
+  untouched for 60 s it is taken over, for two refreshes (20 s) it is waited for rather than
+  refused, and one left before the machine last started is taken over at once (Linux: another
+  boot id; elsewhere: untouched for longer than the machine has run). That is read from the
+  touch, not from `since`: a clock set forward after the holder started (a machine without a
+  clock of its own, a virtual machine resumed) would make a live holder's `since` look older
+  than the start. The note records the boot id and the process id namespace, so a container
+  that shares the hostname is judged by its age alone, as one from another host. The holder
+  touches it from a worker thread, so a long statement no longer stops the touches. The refusal
+  says the file may be deleted when nothing else runs on the database.
+- **The flush (important).** PGlite never asks for one. The carry-over's process now flushes every
+  file and directory of the new cluster, then writes `verified.json` through a flushed file and a
+  rename and flushes its directory and the work area; the start flushes the data root after each
+  rename (directories on POSIX; on Windows the files, and NTFS journals the rename). A mark cut
+  short reads as not checked, and nothing is moved on it.
+- **The work area** now holds one `attempt-<when>-<random>` directory per carry-over, so the
+  process of a start stopped mid-way never writes where the next one does; a leftover the system
+  will not let go of is said and tried again at the next start.
+- **Never removed unasked:** a checked database with no kept 18 directory beside it is refused and
+  named, not removed with the work area; an 18 database the release before made between the
+  swap's two renames, beside a kept one and a checked one, is refused, not carried over in the
+  checked one's place. A kept directory is found in any case of its name on Windows and macOS.
+- **Smaller:** a data directory that is a link is followed first; the copy is checked against the
+  directory before and after (path, size, last write); the process's failure is said without
+  values (`errorWithoutValues`, 0168) and with its SQLSTATE; each sequence's `last_value` and
+  `is_called` are carried and compared (`pg_sequences` says NULL for one not called); the check
+  compares every column's type, length, NOT NULL, identity, generated, default and collation, and
+  every role's connection limit, replication, expiry and settings, which are carried too, as are
+  memberships with their INHERIT and SET options, the current user's included; on Windows a
+  rename is tried again for some six seconds while another program holds a file, with a Windows
+  hint, and the second rename's refusal warns not to start the release before until the move is
+  finished; the refusals give their commands where the operator runs them, for the image in the
+  quickstart's helper container; `forget-me` takes the lock before it looks, reads a kept
+  directory or a work area beside a missing database as a move to finish, and beside an 18
+  directory withdraws what its environment holds and ends NOT DONE with the way on.
+- **The docs** give the way back's commands, the helper container's on Docker and PowerShell's
+  on Windows, and `forget-me`'s new endings.
+
+Owed before it merges, from the list below: PostgreSQL 19's release notes, read against our SQL
+(not read yet), and both E2E lanes again on the new head.
+
+**2026-12-02, T2, T3, T6 and T7 built for alpha.28, in #2293; not merged.** One pull request,
+as §7.1 says, from `main` at alpha.27's C (`3f027f48`), merged after alpha.27's tag. **T2** is
+`packages/ledger/src/pglite-ready.ts` (§3.1, §3.3), `pglite-carry-over.ts` and its process
+`pglite-carry-over-child.ts` (§3.2, T1's chunked way), `pglite-lock.ts` (step 1's lock) and
+`pglite-directory.ts`. The appliance's start and `forget-me` use them. Built as planned, with
+four things settled in the building:
+- **The work area** is `<dir>.carry-over/`. It holds the read copy, the new cluster and the
+  `verified.json` mark, so the database directory itself never holds a mark.
+- **The lock** is a file beside the database, `<dir>.lock`, made by exclusive create. Its holder
+  touches it every 10 s. It is stale when its process is gone (this host) or after 60 s untouched
+  (another host, a container say). A stale lock is taken over only while it is still the one
+  judged: two starts can judge one crashed holder's lock at once, so the file moved aside is read
+  again, and a lock the other start made meanwhile is put back.
+- **The check** compares rights by what they allow (`aclexplode`, with the owner's default where
+  none is written). A CHECK printed differently is parsed again by the new engine and printed
+  again: T1's `mailbox_mapping_test_marker_check` passes, a different grouping does not.
+- **The tests' PostgreSQL 18** is the same old engine, through a `PgliteEngine` option of the
+  driver (T6, D5 (c)).
+
+**T3**: PGlite 0.6.1 (#2262's change), the driver's header, ADR-0028's rule, Dependabot's
+comment. **T7**: the quickstart's *Backup* and *Upgrades*, the Windows runbook, `docs/release.md`,
+`upgrade-drill.sh`'s header, the changelog. Three guards CI runs asked for more, all done in the
+same pull request: the carry-over's process answers on stdout, not through `console`; its SQL with
+names and key values in it (COPY takes no parameter) is listed in `sql-a-value-is-put-into` with
+what makes each place safe, its chunk size checked a whole number first; and the SBOM check names
+the old engine, installed under its alias, by the package it is.
+
+Owed before it merges:
+- **PostgreSQL 19's release notes, read against our SQL. Not read yet**; the reading is owed
+  before #2293 merges, and anything it changes is done in #2293.
+- E2E (self-hosted) on PGlite, whose T4 gate upgrades alpha.27's appliance in place;
+- E2E on Postgres; CI green on the head; an independent review.
+
+T5 waits for the owner's answer to D6 (b); T8 for D4.
+
 **2026-12-01, T1 measured and T4 built, in alpha.27.** The owner asked the same day for this
 plan's first two tasks in alpha.27: *"Can you add these to 27?"*, and *"I waive the waiting and
 nights"*. Both are in #2290. **T1** (§4.1) measured the carry-over on the appliance's own schema,
@@ -53,13 +244,13 @@ before T5.
 | Task | Owner | State | Note |
 |---|---|---|---|
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
-| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes go to T2. |
-| T2 The carry-over in the appliance | builder | 🕓 alpha.28, after T1 | M to L. §3. PostgreSQL 19's release notes read against our SQL first. |
-| T3 PGlite 0.6.1 itself | builder | 🕓 With T2, in one pull request | S. Takes #2262's change. |
+| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes went to T2, which read them 2026-12-02. |
+| T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02 in #2293, not merged (alpha.28) | M to L. §3. Read against our SQL 2026-12-02: PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public repository. No item changes our SQL, so nothing to fix; the items that touch it, and why, are in the Status block. |
+| T3 PGlite 0.6.1 itself | builder | 🔄 Built with T2 in #2293 | S. Takes #2262's change. |
 | T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01 in #2290 (alpha.27) | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
 | T5 Windows: an in-place upgrade from the previous release | builder | ✅ Built 2026-12-02 in #2296 (alpha.28) | M. A phase of `windows-payload.yml`'s `smoke`, two steps after Phase 2. The plain path passed on its branch. The carry-over and the way back passed on a trial merge with #2293. Its runs are named in #2296. After alpha.28 is published it upgrades from a PostgreSQL 19 release. A second leg from the last 18 release is a follow-up, with T4's (§7.1), while D4 keeps the carry-over. |
-| T6 The tests' engine | builder | 🕓 alpha.28 | S. |
-| T7 Docs and the release notes | builder | 🕓 With T2 | S. |
+| T6 The tests' engine | builder | 🔄 Built with T2 in #2293: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
+| T7 Docs and the release notes | builder | 🔄 Built with T2 in #2293 | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
 
 ## 1. In short
@@ -154,13 +345,18 @@ PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses th
    whole dump restored by `exec` is simpler, but its peak grows with the ledger, and at a million
    items the dump tool cannot even make it: it is more SQL than Node holds in one string.
 5. **Check before the swap.** For every table, the row count and a checksum of its rows in key
-   order are equal on both engines; so are the sequences' positions, the roles, the extensions,
-   the policies, and the migration ledger. Rights and constraints are compared by what they allow,
-   not as printed: T1 found two differences of form (§4.1). Then a marker file in the work
-   directory says it was verified. Any difference stops here, with the original untouched.
-6. **Swap.** Rename the 18 directory to its kept name, then the work directory to the
-   directory's name. Both renames stay inside the data root, on one volume; on Windows nothing
-   holds a handle by then, since the child process has ended.
+   order are equal on both engines; so are where each sequence stands (its last value and
+   whether it was called), every column (type, length, NOT NULL, identity, generated, default,
+   collation), the roles with all their attributes and settings, the memberships with their
+   options, the extensions, the policies, and the migration ledger. Rights and constraints are
+   compared by what they allow, not as printed: T1 found two differences of form (§4.1). Then
+   the new cluster is flushed to the disk, PGlite never asking for that, and a marker file in
+   the attempt's directory says it was verified, written through a flushed file and a rename.
+   Any difference stops here, with the original untouched.
+6. **Swap.** Rename the 18 directory to its kept name, then the new cluster to the
+   directory's name, flushing the data root after each. Both renames stay inside the data root,
+   on one volume; on Windows nothing of ours holds a handle by then, since the child process has
+   ended, and a rename another program holds up is tried again for some seconds.
 7. **Start as usual.** This build's migrations run on the carried-over database, as after any
    upgrade, and the downgrade guard and every other rule of the quickstart's *Upgrades* hold.
 
@@ -169,12 +365,18 @@ PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses th
 At each start the appliance reads what is there and goes on from it; a carry-over is never half
 resumed, only finished or begun again.
 
-| The directory | The work directory | The kept directory | At the next start |
+| The directory | A verified attempt | The kept directory | At the next start |
 |---|---|---|---|
-| `18` | any | any | The work directory is removed and the carry-over begins again, with a kept name of its own date. |
-| absent | verified | present | The second rename is done (a stop between the two renames), then the start goes on. |
-| absent | not verified, or absent | present | Refused: the kept directory is named and the operator is told how to put it back. A state the steps above never leave. |
-| `19` | present | any | The leftover work directory is removed, with a log line, and the start goes on. |
+| `18` | present | present | Refused: a stop between the two renames, and since then the release before made a new database in the directory. The operator says which to keep. |
+| `18` | otherwise | | The work area is removed and the carry-over begins again in an attempt of its own, with a kept name of its own date. |
+| absent | present | present | The second rename is done (a stop between the two renames), then the start goes on. |
+| absent | none | present | Refused: the kept directory is named and the operator is told how to put it back. A state the steps above never leave. |
+| absent | present | absent | Refused: the checked database is named and kept, never removed unasked. |
+| `19` | | | The leftover work area is removed, with a log line, and the start goes on. |
+
+A verified attempt is one whose mark reads whole and whose new cluster is there: a mark cut
+short reads as not verified. Each attempt has a directory of its own in the work area, so a
+start that follows a stopped one never writes where that one's process may still write.
 
 ### 3.4 What the operator sees
 
@@ -235,8 +437,8 @@ tables, a 2.08 GB directory, 1.1 GB of it the journal of the bulk insert.
 
 So the chunked way is T2's. Its memory stays the same at any ledger size, and its time grows
 with the rows: about 70 s for a million, once per appliance. The whole dump fails at a million
-items. PostgreSQL 19's release notes were not read for T1; T2 reads their incompatibilities
-against our SQL before it merges.
+items. PostgreSQL 19's release notes were not read for T1; T2 read them against our SQL on
+2026-12-02, and no item changes it (the Status block).
 
 ## 5. The way back
 
@@ -270,8 +472,9 @@ against our SQL before it merges.
   four unit shards, the integration tests on both architectures, the UI tests and the lint, so
   our migrations and queries run on PostgreSQL 19 in memory. Not run on 0.6 yet: E2E
   (self-hosted) on PGlite, the Windows payload, and any upgrade.
-- **PostgreSQL 19's own release notes** were not read for this plan; T1 reads their list of
-  incompatibilities against our SQL.
+- **PostgreSQL 19's own release notes** were not read for this plan. T2 read them against our
+  SQL on 2026-12-02 (19.0, 2026-11-19): no item changes it; the items that touch it, and why, are
+  in the Status block.
 - **The tests that stand in for live's PostgreSQL 18.** 101 test files of the API and 21 of the
   worker run on PGlite, and so do the rehearsals of live's deploy scripts
   (`one-copy-before-each-update`, `a-deploy-from-a-named-tag`,
@@ -294,7 +497,7 @@ Sizes: S is under a day, M one to three days, L more. Run time is per run, on th
 
 | # | What | Size | Adds to a run | Why here |
 |---|---|---|---|---|
-| T1 | The carry-over on the appliance's own schema and on a ledger of a million rows: time, peak memory, both ways of §3.2; how an open directory is told from a crashed one; PostgreSQL 19's incompatibilities read against our SQL | S | nothing | T2 builds what T1 measured, not what this plan guessed. |
+| T1 | The carry-over on the appliance's own schema and on a ledger of a million rows: time, peak memory, both ways of §3.2; how an open directory is told from a crashed one; PostgreSQL 19's incompatibilities read against our SQL (read with T2 instead, 2026-12-02) | S | nothing | T2 builds what T1 measured, not what this plan guessed. |
 | T4 | 0179 T5's upgrade gate on the PGlite night and on PGlite dispatches, from the previous release | M | about 3 min | It holds today's PGlite upgrades too, before anything moves; on the move's branch it is the carry-over's proof with real data. |
 | T5 | `windows-payload.yml`: the previous release's zip (its published asset, its sums checked) started on a data root, rows written through its own engine, stopped; this payload started on the same data root; then the way back | M | a few minutes, on GitHub's Windows runner | Windows has no other upgrade proof since the by-hand run of 2026-08-13. |
 | T2 | The carry-over (§3), tests first: an 18 directory made by the old engine in the test, carried over with every row equal; each step failing in turn leaves the original untouched and the appliance refusing with its message; a stop between the two renames finished at the next start; too little space refused before anything is written; a `17` or `20` directory refused | M to L | about the carry-over's time, once per appliance | The move itself. |
@@ -350,6 +553,11 @@ for as long as D4 keeps the carry-over.
 alpha.28's, the first alpha after alpha.27. D6 (b) is done if the owner still runs a Windows
 appliance with data, which is asked before T5.
 
+**D6 (b) answered.** Asked on 2026-12-02 whether a Windows appliance with data still runs, the
+owner answered: *"no one runs it yet"*. So D6 (b) is not needed: there is no Windows ledger to
+carry over by hand, and T5's phase on GitHub's Windows runner is the Windows proof. T5 no longer
+waits for it, and is being built as its own pull request, merged before the move.
+
 ## 8. How it is proved, and done means
 
 - **Off the stack (T2):** the unit cases of §7.1, each failing before the carry-over exists.
@@ -359,8 +567,8 @@ appliance with data, which is asked before T5.
   migration applied, and a pass after it that creates nothing.
 - **Windows (T5), on the move's branch:** carried over, healthy, the rows equal, the kept
   directory there; then the previous payload starts on the kept directory moved back.
-- **By hand before the release:** `scripts/upgrade-drill.sh` from the previous release, and D6
-  (b) if answered so.
+- **By hand before the release:** `scripts/upgrade-drill.sh` from the previous release. D6 (b)
+  is not needed: no one runs a Windows appliance with data yet (the owner, 2026-12-02).
 - **Done means:** all of the above green on the move's last head, with E2E (self-hosted, Postgres)
   and CI; merged after the owner's answers; released in the alpha D1 names, its notes telling
   appliance operators to back up first; this plan's Status block saying so.
