@@ -230,7 +230,36 @@ export function github({
     return { status: answer.status, json: answer.json };
   }
 
-  return { get, send, url };
+  /**
+   * A body as bytes, retried as `get` is: an artifact's zip (the preflight's
+   * image gate, 2026-12-02). GitHub answers such a GET with a redirect to a
+   * short-lived address of its storage, which takes no token: the redirect
+   * is followed by hand, and the token is sent to GitHub's API alone.
+   */
+  async function bytes(path) {
+    let last;
+    for (let attempt = 1; attempt <= tries; attempt += 1) {
+      const res = await fetchImpl(url(path), { method: 'GET', headers, redirect: 'manual', signal: globalThis.AbortSignal.timeout(60_000) });
+      let answer = res;
+      const location = res.status >= 300 && res.status < 400 ? res.headers?.get?.('location') : null;
+      if (location) answer = await fetchImpl(location, { method: 'GET', headers: { 'User-Agent': headers['User-Agent'] }, signal: globalThis.AbortSignal.timeout(120_000) });
+      if (answer.status >= 200 && answer.status < 300) return new Uint8Array(await answer.arrayBuffer());
+      const text = await answer.text().catch(() => '');
+      let json;
+      try {
+        json = text ? JSON.parse(text) : null;
+      } catch {
+        json = { message: text.slice(0, 200) };
+      }
+      last = { status: answer.status, json, retryAfter: answer.headers?.get?.('retry-after') ?? null };
+      const limited = (last.status === 403 || last.status === 429) && last.retryAfter !== null;
+      if (!(last.status >= 500 || limited) || attempt === tries) break;
+      await sleep(limited ? Math.min(Number(last.retryAfter) || 30, 120) * 1000 : 5_000 * attempt);
+    }
+    throw new ApiError('GET', path, last.status, last.json);
+  }
+
+  return { get, send, bytes, url };
 }
 
 /**

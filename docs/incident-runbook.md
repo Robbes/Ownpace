@@ -38,7 +38,8 @@ wake anyone.
   support mailbox (no Zammad runs during the alpha, 0130 T5), or by mail to the address in the
   alpha conditions (0131 T5).
 - **GitHub's own notifications:** a red scheduled run (the nightly gate on the OTA stack, and the
-  lanes 0141 T13 makes evidence), and an issue the weekly image watch opens (0135 T7, 0146 T8).
+  lanes 0141 T13 makes evidence), and an issue the weekly pin watch or the daily image scan opens
+  (0135 T7, 0146 T8).
   GitHub sends these where the account's notification settings say, which cannot be seen from
   here. 0142 T0's first step checks them.
 

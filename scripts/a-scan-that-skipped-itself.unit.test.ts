@@ -39,7 +39,7 @@
  *     gate. `[ -s ]` is the test that means what the gate was trying to say.
  *  4. **Fatal where the scan is the record, warning where it is not.** The
  *     rule the SBOM half already states in its own words. A pull request is
- *     not the record; main, the weekly schedule and a tag are.
+ *     not the record; main, the daily schedule and a tag are.
  *  5. **It runs last, and unconditionally.** If it sat directly after Trivy,
  *     failing it would skip the SBOM and the release attach — neither of which
  *     has anything to do with Trivy. Position is part of the fix.
@@ -53,10 +53,10 @@
  *  7. **Both kinds of runner are covered.** This job runs on the self-hosted
  *     runner for a push to main when `CI_PUSH_ON_SELF_HOSTED` is `true` (not
  *     during the alpha, 2026-11-08: a-merge-that-ran-beside-the-socket) and on
- *     a GitHub-hosted runner for everything else — pull requests, the weekly
+ *     a GitHub-hosted runner for everything else — pull requests, the daily
  *     schedule, tags. A cache that only worked on one of them would leave the
  *     schedule, which the assertion treats as the security record, pulling
- *     cold every week.
+ *     cold every day.
  *
  * Read as text: this is a workflow file, and what is asserted is that certain
  * steps exist, in a certain order, with certain conditions.
@@ -73,9 +73,9 @@ const wf = readFileSync(join(REPO_ROOT, WORKFLOW), 'utf8');
 
 /**
  * The assertion step's body — everything from its name to the end of its job.
- * The end of the file until 2026-10-22, when the weekly image scan's jobs
- * (0146 T8) came after this one: their own `::error::`, `::warning::` and
- * `exit 1` would have satisfied every case below with this step's gone.
+ * The end of the file until 2026-10-22, when the image scan's jobs (0146 T8)
+ * came after this one: their own `::error::`, `::warning::` and `exit 1` would
+ * have satisfied every case below with this step's gone.
  */
 const check = (() => {
   const at = wf.indexOf('- name: The scan produced a report, and it was uploaded');
