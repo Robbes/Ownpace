@@ -451,8 +451,9 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   the gate stops the appliance and reads the directory in a one-off container of its project with
   the image's own Node and PGlite (`PGLITE_READ` in `test/e2e/upgrade-gate-lib.ts`): the released
   image's engine before the upgrade, this build's after it, the same two queries as on Postgres.
-  Not covered: a newer Postgres server, Windows (0181 T5) and the managed edition;
-  `scripts/upgrade-drill.sh` stays the by-hand check of the released image swapped in place. Its
+  Not covered: a newer Postgres server and the managed edition. Windows has a gate of its own,
+  `windows-payload.yml`'s `smoke` (0181 T5, below). `scripts/upgrade-drill.sh` stays the by-hand
+  check of the released image swapped in place. Its
   pure parts are held by `scripts/the-release-an-upgrade-starts-from.unit.test.ts` and
   `test/e2e/upgrade-gate-lib.unit.test.ts`.
   **The owner-flows gate** (workplan 0179 T6), after the archive gates and before the upgrade
@@ -766,7 +767,17 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   summary and as a warning on its line. The persona's other findings are counted, not listed, and
   the step fails only when zizmor did not finish. Held by
   `scripts/a-secret-no-environment-holds.unit.test.ts`.
-- `windows-payload.yml` (dispatch, and on v* tags; builds the Windows appliance payload).
+- `windows-payload.yml` (dispatch, and on v* tags; builds the Windows appliance payload). Its
+  `smoke` job runs Phases 1 and 2 of `docs/windows-appliance-runbook.md` on a hosted
+  `windows-2025` runner, against the very upload `build` made. Then it upgrades the previous
+  release's payload to it in place (workplan 0181 T5). It finds the newest published release not
+  above this build's version and not this build, through the releases API with the job's
+  read-only token, and holds that release's zip to the digest the release publishes. It writes
+  1,000 items beside that release's own mapping rows with that release's own `node.exe` and
+  PGlite, and has this build start on the same data root and read the same items with its own
+  engine. The step summary says which path ran, read from `PG_VERSION`: the plain upgrade, or a
+  carry-over to a newer PostgreSQL, where the kept directory and the way back are checked too.
+  Held by `scripts/a-zip-no-windows-had-started.unit.test.ts`.
 - `release.yml` — dispatch only, from `main`, on GitHub-hosted runners only; never a required
   check, since it has no pull-request trigger. It cuts a release tag and publishes it in order
   (`docs/release.md`): a preflight that reads the record, the owner's approval, Security Scan on

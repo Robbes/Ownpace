@@ -4,6 +4,24 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The Windows payload is upgraded in place from the previous release on GitHub's Windows
+  runner** (workplan 0181 T5; the owner's D6 (a) of 2026-12-01, *"0181: all advised"*). Until now
+  the one upgrade ever run on Windows was the runbook's by hand, on 2026-08-13. After Phases 1 and
+  2, `windows-payload.yml`'s `smoke` job finds the newest published release not above this build's
+  version and not this build itself, through the releases API with the job's read-only token. It
+  holds that release's Windows zip to the SHA-256 the release publishes for it, and the payload in
+  it to its own `SHA256SUMS.txt`. It starts that payload on a data root of its own, and writes
+  1,000 items in five data types beside its mapping's rows with that payload's own `node.exe` and
+  PGlite. Then this build starts on the same data root: healthy, its migrations on top, and the
+  same items read by its own engine. The step summary says which path ran, read from
+  `PG_VERSION`: the plain upgrade, or the carry-over to PostgreSQL 19 that alpha.28's move makes
+  at the first start. On the carry-over it also checks the kept directory and the way back, the
+  previous release started again on that directory. The job's limit goes from 30 to 45 minutes; a
+  run takes a minute or two. Nothing deployed changes. `scripts/a-zip-no-windows-had-started.unit.test.ts`
+  holds the phase's shape.
+
 ## [0.2.0-alpha.27] - 2026-12-01
 
 The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an
