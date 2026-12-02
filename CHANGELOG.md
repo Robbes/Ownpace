@@ -35,16 +35,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   test starts the staged appliance on an 18 directory. A lock whose holder died is taken over, and
   only while it is still that lock: two starts that find it at once do not both take it. Its holder
   touches it every 10 s from a thread of its own, so a long statement does not stop the touches,
-  and it is judged by the process it names as well as by that touch. On Linux the lock names when
-  that process started: the process that took it keeps it for as long as it runs, paused or not,
-  and a process that has its id since holds nothing. Elsewhere, one left by a process stopped hard
-  (Windows' `Stop-Process -Force`, a reboot), whose id another process may have since, is taken
-  over once it is a minute untouched; one from another container that shares the hostname is
-  judged by its touch alone, as one from another host; one from before the machine last started is
-  not held. A lock is taken over by its age only once it stays untouched for two more refreshes on
-  the taker's own clock, so a resume from suspend or a clock set forward hands no lock over. The
-  refusal says the lock may be deleted when nothing else runs on the database. The release's bill
-  of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
+  and it is judged by the process it names as well as by that touch. On Linux, within one process
+  id namespace, the lock names when that process started: the process that took it keeps it for
+  as long as it runs, paused or not, and a process that has its id since holds nothing. Elsewhere,
+  one left by a process stopped hard (Windows' `Stop-Process -Force`, a reboot), whose id another
+  process may have since, is taken over once it is a minute untouched; one from another container
+  that shares the hostname is judged by its touch alone, as one from another host; one from before
+  the machine last started is not held. A lock is taken over by its age only once it stays
+  untouched for two more refreshes on the taker's own clock, so a resume from suspend or a clock
+  set forward hands no lock over. A holder paused for longer than about 80 s still loses its lock
+  to a process that cannot see it: on Windows and macOS, and across containers (`forget-me` on the
+  host or through `docker compose run`, a container under `docker pause`); that is not handled.
+  The refusal says the lock may be deleted when nothing else runs on the database. The release's
+  bill of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
   carries over; `scripts/sbom-complete.mjs` names a package installed under an alias by the package
   it is, as `bom.json` does. An independent review of the pull request found more, all fixed in it:
   the new cluster, and the mark that it was checked, are flushed to the disk before the swap, and a
@@ -61,7 +64,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   database named by a link opens (PGlite cannot open one through a link: the appliance opens the
   directory it names), and a stop between the swap's two renames leaves the link's place, so the
   next start finishes the move; the swap flushes the data root before its first rename too; and a
-  refused rename at the finish says what to do, and not to start the release before meanwhile.
+  refused rename at the finish says what to do, and not to start the release before meanwhile. A
+  third review found more, fixed too: a relative link inside a linked directory is read from where
+  the link really is, as the kernel reads it (read from its name, it named a directory beside it,
+  where the appliance made a new, empty database and started on it); the way back's listing runs
+  its glob in the container's shell; a lock from another start of the machine, or naming a process
+  id namespace this process cannot read, is taken over only once it stays untouched; and the start
+  logs the directory it opened.
 
 ## [0.2.0-alpha.27] - 2026-12-01
 

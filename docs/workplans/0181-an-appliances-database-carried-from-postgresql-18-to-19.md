@@ -4,6 +4,29 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02, the second review's fixes reviewed at `e974273a`, and what that found fixed in
+#2293.** The review confirmed the forget-me, age-rule, flush and finishing-rename fixes, and the
+lock's and the swap's rules by removing each. Two important points and four smaller, all fixed:
+- **A relative link inside a linked directory** (`home/ownpace` a link to `mnt/data/ownpace`,
+  and in it `pglite` a link to `../pglite-big`) was read from the link's name: `home/pglite-big`,
+  where there is no database, so the start made a new, empty one and served from it. The kernel
+  reads that `..` from where the link really is, `mnt/data`. The target is now resolved against
+  the real directory the link is in, in the ledger and in the packaged start's write check alike,
+  and the `[pglite] ready` line names the directory opened and the name it was given.
+- **The way back's listing** handed its `*` to the host's shell: bash passed it on unexpanded and
+  the container's `ls` said no such file, and zsh refused to run it. It runs in the container's
+  shell now, and a test reads every `docker` command in the quickstart, the Windows runbook and
+  the ending-the-service guide for an unquoted glob.
+- **Smaller:** a lock from another start of the machine is watched for two refreshes before it is
+  taken, as every lock taken by its age is (another kernel that shares the directory, its clock
+  well off, keeps it); a note that names a process id namespace this process cannot read is
+  judged by its age, never by a process under its id here; the order test makes the directory
+  change during the copy and sees the carry-over stop before it opens either engine; and the
+  records say a paused holder keeps its lock only within one process id namespace on Linux.
+
+Owed before it merges: PostgreSQL 19's release notes, read against our SQL (not read yet), and
+both E2E lanes on the new head.
+
 **2026-12-02, the fixes reviewed again at `62438c59`, and what that found fixed in #2293.**
 Both E2E lanes passed on `62438c59` (PGlite 46795717036, Postgres 46796892120). Nothing
 blocking; four important points and five smaller, all fixed:
@@ -31,12 +54,14 @@ blocking; four important points and five smaller, all fixed:
   over only once it stays untouched for two refreshes on the taker's own clock; one touched while
   it is watched is looked at again, until the start has waited as long as it waits.
 - **Smaller:** a lock from another boot touched more than two refreshes after now (a clock set
-  back at the start) is taken over, one touched a moment after now still waited for; the swap flushes the data root before its first rename too; a refused rename at the
-  finish gives the Windows hint and the warning not to start the release before; the way back
-  names the kept directory first and moves one directory per command, so a mistyped name can be
-  run again; and `a-carry-over-on-the-disk-in-order.unit.test.ts` watches the calls a crash would
-  expose (the copy's check, the flush before the mark, the data root around each rename, the
-  renames tried again on Windows), each of which, removed, fails it.
+  back at the start) is taken over (once it stays untouched, from the third review on), one
+  touched a moment after now still waited for; the swap flushes the data root before its first
+  rename too; a refused rename at the finish gives the Windows hint and the warning not to start
+  the release before; the way back names the kept directory first and moves one directory per
+  command, so a mistyped name can be run again; and
+  `a-carry-over-on-the-disk-in-order.unit.test.ts` watches the calls a crash would expose (the
+  copy's check, the flush before the mark, the data root around each rename, the renames tried
+  again on Windows), each of which, removed, fails it.
 
 Owed before it merges: PostgreSQL 19's release notes, read against our SQL (not read yet), and
 both E2E lanes again on the new head.

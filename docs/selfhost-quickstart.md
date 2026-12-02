@@ -912,10 +912,12 @@ a second process open a directory another holds open, and both then damage it.
 So `forget-me` refuses while the appliance runs on the database; stop it first.
 Within one container, the process that took the lock keeps it for as long as it
 runs, paused or not. A lock a stopped or crashed appliance left is taken over by
-itself: at once when the process that took it has ended or the machine has
-started again since; one left in another container, as a container started
-again after a hard stop finds it, once it has been untouched for a minute and
-stays so for 20 s more. When nothing else runs on the database, you may also
+itself: at once when the process that took it has ended; when the machine has
+started again since, once it stays untouched for 20 s; and one left in another
+container, as a container started again after a hard stop finds it, once it has
+been untouched for a minute and stays so for 20 s more. From another container
+(`forget-me` through `docker compose run`, say) an appliance paused for longer
+than that loses its lock. When nothing else runs on the database, you may also
 delete `pglite.lock` yourself.
 
 Rules of the road (§22.1):
