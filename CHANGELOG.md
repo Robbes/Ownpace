@@ -40,10 +40,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and a payment method), its issues summed up as `message` and kept as `details`; and the
   webhook's `Missing payment ID` is `payment_id_required`. Every other code stays as it was
   (`invoice_details_first`, `offer_changed`, `nothing_charged_during_the_alpha`,
-  `vat_not_checkable` and the rest), and so does every sentence and every status: Mollie reads the
-  webhook's. The billing pages say these refusals through `serverMessage`, as before. The guard's
-  list of refusals written in place is 68 shorter, 498: billing keeps one, a configuration 500
-  the writer does not take.
+  `vat_not_checkable` and the rest), and so does every status: Mollie reads the webhook's. The
+  address check's 404, which said only `Not found`, says "There is nothing at this address."
+  An unreachable VIES is answered "VIES could not be reached — ask again later." where the 503 said
+  what the fetch threw, which named the address it tried: that error goes to the server's log now,
+  never to the answer (0182 §3). The billing pages say these refusals through `serverMessage`, as
+  before. Billing leaves the guard's list of refusals written in place, now 497: 68 moved, and the
+  configuration 500 for half a VIES requester pair is named beside the other two configuration
+  500s, in both guards, as an answer that is no refusal (a reclassification, so the guard's
+  starting count is 565).
 
 ### Fixed
 
