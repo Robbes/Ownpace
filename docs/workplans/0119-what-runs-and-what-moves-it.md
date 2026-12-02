@@ -83,6 +83,18 @@ Scan 1, the website's nginx built here with Alpine's fixed BusyBox and OpenSSL, 
   it before it recreates the site, after the app's bring-up, inside the hold. The OTA site's `up`
   from a `main` with this Dockerfile builds the same name first, so live's deploy then builds
   nothing.
+- **Proved on its pull request, #2308, at `364f2a7d`.** Images run 46909325697: `build (nginx,
+  arm64)` and `build (nginx, amd64)` each took the five from Alpine's mirror at the versions named
+  (busybox 1.37.0-r31 to 1.37.0-r32, and so on, *"OK: … in 21 packages"*), with the RUN's
+  after-check passed: those five moved and nothing else. Each held the image's configuration to
+  upstream's, started it with `www.yml`'s four capabilities, passed `www.yml`'s healthcheck, and
+  read process 1 as nginx, uid 0, and its workers as uid 101. hadolint read 0 findings in the
+  file. Security Scan run 46909762464, dispatched on the branch with `image_scans` (15:02 to 15:08
+  UTC): 19 images listed and scanned; `nginx`, built from `deploy/compose/nginx`, read 0 critical
+  and 0 high on Alpine 3.24.4, so production-public totals 12 high where `main`'s scan of the
+  day (run 46872284145) read 19; as a branch's run it touched no issue. The first CI run there
+  found one guard more, outside `scripts/`: `every-pr-check-is-classified` wanted the new job
+  named among the checks a merge does not wait for, as the pooler's is; it is named since.
 
 **2026-12-02: alpha.27 is released and live skips it; both minimatch alerts are closed; a BusyBox
 finding is new.** `v0.2.0-alpha.27` was tagged on 2026-12-02 (0146's entry of the same day).
