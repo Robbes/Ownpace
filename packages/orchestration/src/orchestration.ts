@@ -38,6 +38,8 @@ import {
   type ApplyDeletionOutcome,
   failureSideOf,
   categoryOfWhatThrew,
+  copyingThe,
+  textToKeep,
 } from '@openmig/core';
 import { createLedgerVerificationReader, readPathPhases } from '@openmig/ledger';
 import {
@@ -1121,6 +1123,12 @@ export async function runAllDomains(
         stated: categoryOfWhatThrew(err),
       });
       log.error(`[Worker] ${domain} sync failed [ref ${failed.reference}]: ${error.message}`);
+      // What the row keeps (0182 T10; the owner's "3 and 4: yes", 2026-12-02):
+      // for a fault of ours, our sentence with the event's reference, whose
+      // error the line above logged under it; a refusal's own words, as
+      // before. The pass returns the same, which the appliance keeps in its
+      // run's log, as the managed worker keeps it in its own.
+      const kept = textToKeep(failed.category, error.message, { doing: copyingThe(domain), reference: failed.reference });
       // With the side the pass tagged at the closure that threw (0094 T5,
       // second slice), so the connections page can put the line on one
       // card; undefined when it could not tell, and the page says so. And
@@ -1130,13 +1138,13 @@ export async function runAllDomains(
         tenantId,
         mappingId,
         domain,
-        error.message,
+        kept,
         failureSideOf(err),
         failed.reference,
         categoryOfWhatThrew(err),
       );
       await recordAppEvent(failed);
-      results.push({ domain, scanned: 0, created: 0, updated: 0, skipped: 0, adopted: 0, failed: 1, error: error.message });
+      results.push({ domain, scanned: 0, created: 0, updated: 0, skipped: 0, adopted: 0, failed: 1, error: kept });
       // Continue to the next domain — one domain's failure must not block others.
     }
   }

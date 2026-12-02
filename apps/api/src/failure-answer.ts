@@ -252,11 +252,12 @@ export function sourceNamesItsHost(kind: string | undefined, config: Record<stri
  * this service: the category's remedy says what to do, and it is never
  * offered as a provider's message.
  *
- * Nor is `fault_on_our_side` (workplan 0182 T10), a fault and not a refusal:
- * its stored text is our own database's error or our code's, as the pass
- * caught it, and among those words are a socket's, which the rule says
- * without the address it tried. It is answered by the rule like any failure
- * whose side is not known.
+ * Nor is `fault_on_our_side` (workplan 0182 T10), a fault and not a refusal.
+ * What it keeps is our sentence with its reference (`textToKeep` in
+ * `@openmig/core`), which the rule says as written; were it ever an error's
+ * own words, a socket's among them, the rule would say those without the
+ * address it tried. It is answered by the rule like any failure whose side is
+ * not known.
  */
 const OURS: ReadonlySet<FailureCategory> = new Set<FailureCategory>(['policy_refused', 'too_large']);
 

@@ -17,18 +17,28 @@
  * `orchestration.ts` and the worker's `run-delta-sync.ts`) and to an item's
  * row (below); the check's own fault is filed so too (T9's
  * `verification.<type>.failed`).
+ *
+ * AND WHAT IT KEEPS (the owner's "3 and 4: yes", 2026-12-02). Filed
+ * `fault_on_our_side`, a failure keeps the sentence every fault on our side is
+ * said in (`faultOnOurSide`), with the reference its error is logged under,
+ * where it kept the error's own words under the right advice (`textToKeep`);
+ * a refusal keeps its words.
  */
 
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { inspect } from 'node:util';
 import { runDomainSync } from './domain-sync.ts';
 import { MemoryLedger } from './__testing__/memory.ts';
-import { categoryOfWhatThrew } from './our-database-fault.ts';
+import { categoryOfWhatThrew, copyingThe, textToKeep } from './our-database-fault.ts';
 import { failureSideOf, withFailureSide } from './failure-side.ts';
 import {
   CredentialRefusalError,
+  DISCOVERY_DOMAINS,
+  FAILURE_CATEGORIES,
   asMappingId,
   asTenantId,
   classifyFailure,
+  faultOnOurSide,
   fromOurDatabase,
   organisationClosedRefusal,
   resetLogLevel,
@@ -43,7 +53,20 @@ const TENANT = asTenantId('0182ba00-e29b-41d4-a716-446655440001');
 const MAPPING = asMappingId('0182ba00-e29b-41d4-a716-446655440002');
 
 beforeEach(() => setLogLevel('error'));
-afterEach(() => resetLogLevel());
+afterEach(() => {
+  resetLogLevel();
+  vi.restoreAllMocks();
+});
+
+/** The lines written while a pass runs, as the console prints them: an error with its causes. */
+function watchTheLog(): string[] {
+  const lines: string[] = [];
+  const keep = (...args: unknown[]) =>
+    void lines.push(args.map((a) => (typeof a === 'string' ? a : inspect(a, { depth: 8 }))).join(' '));
+  vi.spyOn(console, 'error').mockImplementation(keep);
+  vi.spyOn(console, 'warn').mockImplementation(keep);
+  return lines;
+}
 
 /** Our database refusing our own role, as node-postgres and PGlite carry it: a SQLSTATE and a severity. */
 const ourRoleRefused = () =>
@@ -111,6 +134,35 @@ describe('our database refusing our role is not auth_expired; a target’s expir
   });
 });
 
+describe('what a failure keeps (textToKeep)', () => {
+  const OURS = { doing: copyingThe('contact'), reference: '0a1b2c3d' };
+
+  it('for a fault of ours, our sentence with the reference its error is logged under', () => {
+    expect(textToKeep('fault_on_our_side', ourRoleRefused().message, OURS)).toBe(
+      faultOnOurSide('copying the contacts', '0a1b2c3d'),
+    );
+  });
+
+  it.each(FAILURE_CATEGORIES.filter((category) => category !== 'fault_on_our_side'))(
+    'for %s, its own words',
+    (category) => {
+      expect(textToKeep(category, 'PUT failed with status 403: Forbidden', OURS)).toBe(
+        'PUT failed with status 403: Forbidden',
+      );
+    },
+  );
+
+  it('names each data type as the check’s report does', () => {
+    expect(DISCOVERY_DOMAINS.map(copyingThe)).toEqual([
+      'copying the mail',
+      'copying the calendar',
+      'copying the contacts',
+      'copying the files',
+      'copying the tasks',
+    ]);
+  });
+});
+
 interface Item {
   id: string;
   body: string;
@@ -164,16 +216,36 @@ const theFailure = async (ledger: MemoryLedger) => {
 
 describe('an item a pass could not record because our database failed', () => {
   it('is filed fault_on_our_side, where its words read auth_expired', async () => {
+    watchTheLog();
     const ledger = new LedgerThatFailsToRecordTheCopy(ourRoleRefused());
     await onePass(ledger);
 
     expect((await theFailure(ledger)).category).toBe('fault_on_our_side');
   });
 
-  it('and a target that refused an expired grant is still auth_expired', async () => {
+  it('keeps our sentence with a reference, and the reference finds the error in the log', async () => {
+    const lines = watchTheLog();
+    const ledger = new LedgerThatFailsToRecordTheCopy(ourRoleRefused());
+    await onePass(ledger);
+
+    const kept = (await theFailure(ledger)).lastError;
+    const reference = /Reference ([0-9a-f]{8}):/.exec(kept)?.[1];
+    expect(reference).toBeDefined();
+    expect(kept).toBe(faultOnOurSide('copying this item', reference!));
+    expect(kept).not.toMatch(/password authentication|ledger_writer/);
+    const logged = lines.filter((line) => line.includes(`[ref ${reference}]`));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain('password authentication failed for user "ledger_writer"');
+  });
+
+  it('and a target that refused an expired grant is still auth_expired, its words kept', async () => {
+    const lines = watchTheLog();
     const ledger = new MemoryLedger();
     await onePass(ledger, new Error('POST https://login.example.test/token answered 400: invalid_grant'));
 
-    expect((await theFailure(ledger)).category).toBe('auth_expired');
+    const failure = await theFailure(ledger);
+    expect(failure.category).toBe('auth_expired');
+    expect(failure.lastError).toBe('POST https://login.example.test/token answered 400: invalid_grant');
+    expect(lines.filter((line) => line.includes('[ref '))).toEqual([]);
   });
 });

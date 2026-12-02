@@ -375,9 +375,9 @@ describe('which failures the rule reaches', () => {
 
   /**
    * A FAULT OF OURS (workplan 0182 T10) is not one of the refusals read as
-   * stored: its text is our own database's error or our code's, a socket's
-   * words among them, and the rule says a socket's error without the address
-   * it tried, whichever hosts were typed.
+   * stored. It keeps our sentence (below); were its text ever an error's own
+   * words, a socket's among them, the rule says a socket's error without the
+   * address it tried, whichever hosts were typed.
    */
   it('a fault of ours: by the rule, so the address our database was asked at reaches nobody', () => {
     const socket = 'connect ECONNREFUSED 192.0.2.10:6432';
@@ -390,6 +390,25 @@ describe('which failures the rule reaches', () => {
         expect(answer).toMatch(/^Nothing answered at that address/);
         expect(answer).not.toContain('192.0.2.10');
       }
+    }
+  });
+
+  /**
+   * WHAT A FAULT OF OURS KEEPS (workplan 0182 T10; the owner's "3 and 4: yes",
+   * 2026-12-02): the sentence every fault on our side is said in, with its
+   * reference, on a data type's row, an item's and a run's log. The rule says
+   * it as written, so the reference the remedy asks for reaches the screen
+   * whole.
+   */
+  it('what a fault of ours keeps, our sentence, reads as written with its reference', () => {
+    const ours = faultOnOurSide('copying the contacts', '1a2b3c4d');
+    for (const sourceTyped of [true, false]) {
+      const said = failureAnswers({ sourceTyped });
+      expect(said.item({ ...item('fault_on_our_side'), lastError: ours }).lastError).toBe(ours);
+      expect(said.status({ ...status(undefined, 'fault_on_our_side'), lastError: ours }).lastError).toBe(ours);
+      expect(said.event({ level: 'error', message: `contact sync failed: ${ours}`, at: '' }).message).toBe(
+        `contact sync failed: ${ours}`,
+      );
     }
   });
 

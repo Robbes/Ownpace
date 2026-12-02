@@ -29,7 +29,7 @@
 
 import React from 'react';
 import { Link, useParams } from 'react-router';
-import type { FailuresQueue, ItemFailure } from '@openmig/shared';
+import { referenceInFaultOnOurSide, type FailuresQueue, type ItemFailure } from '@openmig/shared';
 import { QueueScreen, type ItemOutcome } from '../components/queues/QueueScreen.tsx';
 import {
   ActionButton,
@@ -96,8 +96,11 @@ const Row: React.FC<{
         // the whole reason this queue exists — said nothing.
         // Ordinary text, not red: it says what to do, and red made it read
         // as one more error.
+        // A fault of ours keeps our sentence with its reference (0182 T10),
+        // which its remedy asks to be sent with: the link carries it.
         <div className="text-xs text-gray-800">
-          {t(remedyKey(f.category, sourceKind, { targetKind }))} <SendItToUs category={f.category} dataType={f.domain} />
+          {t(remedyKey(f.category, sourceKind, { targetKind }))}{' '}
+          <SendItToUs category={f.category} dataType={f.domain} reference={referenceInFaultOnOurSide(f.lastError)} />
         </div>
       )}
       {/*

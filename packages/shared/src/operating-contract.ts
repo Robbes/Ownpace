@@ -40,6 +40,7 @@
 import type { MigrationWindowView } from './recent-window.ts';
 import type { DiscoveryDomain, FoundCount } from './discovery.ts';
 import type { FailureCategory, FailureSide } from './failure-category.ts';
+import { referenceInFaultOnOurSide } from './fault-on-our-side.ts';
 import type { PauseReason } from './pause-reason.ts';
 import type { ConfirmedRowView, RowState } from './confirmed-list.ts';
 import {
@@ -471,7 +472,8 @@ export function buildDomainStatusReports(
   /**
    * Keep the provider's text from the report (ADR-0035 decision 5): set by the
    * managed migration page for an account a person connected through their own
-   * grant. The appliance never sets it: it has no grant links.
+   * grant. The appliance never sets it: it has no grant links. A sentence of
+   * ours ({@link namesNobodysFiles}) is not withheld.
    */
   options?: { readonly withholdProse?: boolean },
 ): DomainStatusReport[] {
@@ -492,7 +494,11 @@ export function buildDomainStatusReports(
       ...(foundHere !== undefined ? { itemsFound: foundHere.items } : {}),
       ...(foundHere?.bytes !== undefined ? { bytesFound: foundHere.bytes } : {}),
       ...(s.completedAt ? { lastSyncedAt: s.completedAt } : {}),
-      ...(s.lastError ? (withhold ? { lastErrorWithheld: true as const } : { lastError: s.lastError }) : {}),
+      ...(s.lastError
+        ? withhold && !namesNobodysFiles(s.lastError)
+          ? { lastErrorWithheld: true as const }
+          : { lastError: s.lastError }
+        : {}),
       ...(s.lastErrorCategory ? { lastErrorCategory: s.lastErrorCategory } : {}),
       ...(s.failedSide ? { failedSide: s.failedSide } : {}),
       ...(s.lastErrorReference ? { lastErrorReference: s.lastErrorReference } : {}),
@@ -510,11 +516,24 @@ export function buildDomainStatusReports(
  * the domain, the attempts and the handle stay; the provider's text and the
  * item's names go, because they can name that person's folders and files.
  * `lastError` is emptied rather than dropped, since the queue's rows type it as
- * always present; `FailuresQueue.textWithheld` says why it is empty.
+ * always present; `FailuresQueue.textWithheld` says why it is empty. A sentence
+ * of ours stays ({@link namesNobodysFiles}).
  */
 export function withheldFailure(f: ItemFailure): ItemFailure {
   const { displayName: _name, collection: _collection, ...kept } = f;
-  return { ...kept, lastError: '' };
+  return { ...kept, lastError: namesNobodysFiles(f.lastError) ? f.lastError : '' };
+}
+
+/**
+ * WHAT A PERSON'S ACCOUNT DOES NOT WITHHOLD (workplan 0182 T10; the owner's
+ * "3 and 4: yes", 2026-12-02): the sentence a failure filed `fault_on_our_side`
+ * keeps (`faultOnOurSide`). It is ours, names no folder and no file, and
+ * carries the reference its category's remedy asks the reader to send; kept
+ * back, the Failures page's row would show no reference at all. Read from the
+ * sentence whole, so any other text is withheld as before.
+ */
+function namesNobodysFiles(text: string): boolean {
+  return referenceInFaultOnOurSide(text) !== undefined;
 }
 
 /**

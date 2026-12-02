@@ -13,6 +13,12 @@
  * category of what threw (`categoryOfWhatThrew`): `fault_on_our_side` for our
  * own database, nothing for a refusal, whose words decide as before.
  *
+ * AND WHAT THE ROW KEEPS (the owner's "3 and 4: yes", 2026-12-02). A fault of
+ * ours kept its error's own words on the status row, under the right advice:
+ * the status row now keeps the sentence every fault on our side is said in,
+ * with the event's reference, and the reference finds the error on the log
+ * line. A refusal keeps its words.
+ *
  * Each pass fails at its first step, marking its data type in progress, with
  * what the case throws: the catch files what threw, wherever it threw it. The
  * managed worker's catch hands on the same, pinned by reading its source
@@ -20,9 +26,11 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { inspect } from 'node:util';
 import { withFailureSide } from '@openmig/core';
 import {
   classifyFailure,
+  faultOnOurSide,
   parseMappingConfig,
   phasesOfTheMigration,
   setAppEventSink,
@@ -79,11 +87,15 @@ interface Marked {
   readonly stated: FailureCategory | undefined;
 }
 
-/** One pass that fails with `thrown`: what `markFailed` was handed, and the events recorded. */
-async function aPassThatThrows(thrown: unknown): Promise<{ marked: Marked[]; events: AppEvent[] }> {
+/** One pass that fails with `thrown`: what `markFailed` was handed, the events recorded, what the pass returned and the lines it wrote. */
+async function aPassThatThrows(thrown: unknown) {
   const events: AppEvent[] = [];
   setAppEventSink({ record: async (e) => void events.push(e) });
-  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const lines: string[] = [];
+  vi.spyOn(console, 'error').mockImplementation(
+    (...args: unknown[]) =>
+      void lines.push(args.map((a) => (typeof a === 'string' ? a : inspect(a, { depth: 8 }))).join(' ')),
+  );
   const marked: Marked[] = [];
   const store: MigrationStatusStore = {
     initDomainStatus: async () => {},
@@ -97,8 +109,8 @@ async function aPassThatThrows(thrown: unknown): Promise<{ marked: Marked[]; eve
     markSwitchedOn: async () => {},
     getStatus: async () => [],
   };
-  await runAllDomains(mapping(), store, phasesOfTheMigration('active'), ACTIVE_NOW, NO_QUERIES);
-  return { marked, events };
+  const results = await runAllDomains(mapping(), store, phasesOfTheMigration('active'), ACTIVE_NOW, NO_QUERIES);
+  return { marked, events, results, lines };
 }
 
 /** The category the status row is written with, as `PgMigrationStatusStore.markFailed` writes it. */
@@ -129,5 +141,27 @@ describe('28P01 from our own database is not auth_expired; a target’s expired 
     expect(marked[0]!.side).toBe('target');
     expect(storedAs(marked[0]!)).toBe('auth_expired');
     expect(events).toEqual([expect.objectContaining({ category: 'auth_expired' })]);
+  });
+});
+
+describe('what the status row keeps (the owner’s "3 and 4: yes", 2026-12-02)', () => {
+  it('our database refusing our own role: our sentence, under the event’s reference, which finds the error in the log', async () => {
+    const { marked, events, results, lines } = await aPassThatThrows(ourRoleRefused());
+
+    const reference = events[0]!.reference;
+    expect(marked[0]!.reference).toBe(reference);
+    expect(marked[0]!.error).toBe(faultOnOurSide('copying the calendar', reference));
+    // And what the pass returns, which the appliance keeps in its run's log.
+    expect(results.find((r) => r.domain === 'calendar')?.error).toBe(marked[0]!.error);
+    const logged = lines.filter((line) => line.includes(`[ref ${reference}]`));
+    expect(logged).toHaveLength(1);
+    expect(logged[0]).toContain('password authentication failed for user "ledger_writer"');
+  });
+
+  it('a target’s expired grant: its own words, as before', async () => {
+    const { marked, results } = await aPassThatThrows(targetsGrantExpired());
+
+    expect(marked[0]!.error).toBe('POST https://login.example.test/token answered 400: invalid_grant');
+    expect(results.find((r) => r.domain === 'calendar')?.error).toBe(marked[0]!.error);
   });
 });

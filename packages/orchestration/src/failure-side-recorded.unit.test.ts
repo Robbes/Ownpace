@@ -69,3 +69,29 @@ describe('the category a throw site stated, or our own database’s fault, reach
     expect(source).toMatch(EVENT_WITH_STATED);
   });
 });
+
+/**
+ * AND WHAT THE ROW KEEPS (workplan 0182 T10; the owner's "3 and 4: yes",
+ * 2026-12-02). A data type filed `fault_on_our_side` keeps the sentence every
+ * fault on our side is said in, with the event's reference, and not its
+ * error's text (`textToKeep`): on its status row, in the managed worker's run
+ * log, and in what the appliance's pass returns for its own run log. Both
+ * catches ask the one function, so the two editions keep the same text.
+ */
+const KEPT =
+  /const kept = textToKeep\(\s*failed\.category,\s*(?:error\.message|errorMessage),\s*\{\s*doing: copyingThe\(domain\),\s*reference: failed\.reference,?\s*\}\s*\);/;
+
+describe('what both catches keep for a fault of ours', () => {
+  it.each([
+    ['the appliance and CLI path (orchestration.runOneDomain)', orchestration],
+    ['the managed worker (run-delta-sync)', worker],
+  ])('in %s', (_where, source) => {
+    expect(source).toMatch(KEPT);
+    expect(source).toMatch(/markFailed\(\s*tenantId,\s*mappingId,\s*domain,\s*kept,/);
+  });
+
+  it('and in the managed worker’s run log', () => {
+    expect(worker).toMatch(/logEvent\([\s\S]{0,120}?`\$\{domain\} sync failed: \$\{kept\}`/);
+    expect(worker).not.toMatch(/sync failed: \$\{errorMessage\}`/);
+  });
+});

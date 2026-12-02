@@ -381,11 +381,28 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   a rate limit does, the owner's choice, and a reconnect does not press *Sync now* for it. The
   operator's log page lists it among its categories, `last_error_category` and a failure's
   `category` may hold it (`openapi.yaml`), and the operator runbook's export says it; a build
-  before this one says no sentence for it, as for any value it does not know. Both editions.
-  `packages/core/src/a-fault-of-ours-filed-as-ours.unit.test.ts`,
-  `packages/orchestration/src/a-pass-our-own-database-failed.unit.test.ts` and
-  `apps/worker/src/jobs/a-fault-of-ours-on-the-operators-log.unit.test.ts` hold each filer, and
-  `apps/web/src/i18n/a-fault-of-ours-in-the-owners-words.unit.test.ts` the words; all failed on
+  before this one says no sentence for it, as for any value it does not know.
+
+  Under that remedy our database's own words stood: *password authentication failed for user …*,
+  or a failed query with its parameters. A failure filed `fault_on_our_side` now keeps the
+  sentence every fault on our side is said in, with the reference its error is logged under (the
+  owner's *"3 and 4: yes"*, the same day), as T6 and T9 keep theirs: *"Something went wrong
+  copying the contacts — this is a fault on our side, not something your input caused. Reference
+  1a2b3c4d: mention it when you contact us."* It is kept on a data type's status row, under the
+  `sync.<type>.failed` event's reference, in the run's log in both editions, and on an item's row
+  under a reference of its own (*"…copying this item…"*). A target's or a source's refusal keeps
+  its words.
+  - The progress strip shows the reference on its own line, as before.
+  - The Failures page's *Send it to us* carries the reference, read from the sentence.
+  - For an account a person granted, the sentence is not withheld, since it names nobody's files.
+  - The API's failure rule says it as written.
+
+  Both editions. `packages/core/src/a-fault-of-ours-filed-as-ours.unit.test.ts` (an item, and
+  what a failure keeps), `packages/orchestration/src/a-pass-our-own-database-failed.unit.test.ts`
+  (a pass, and what its row keeps) and
+  `apps/worker/src/jobs/a-fault-of-ours-on-the-operators-log.unit.test.ts` hold each filer;
+  `failure-side-recorded.unit.test.ts` holds what both catches keep, and
+  `apps/web/src/i18n/a-fault-of-ours-in-the-owners-words.unit.test.ts` the words. All failed on
   the old code.
 
 ### Security

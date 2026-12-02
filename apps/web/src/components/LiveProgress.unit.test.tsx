@@ -22,7 +22,7 @@ import LiveProgress from './LiveProgress.tsx';
 import type { LiveProgressRow } from './LiveProgress.tsx';
 import { STRINGS, LOCALES } from '../i18n/strings.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
-import { FAILURE_CATEGORIES } from '@openmig/shared';
+import { FAILURE_CATEGORIES, faultOnOurSide } from '@openmig/shared';
 import { FAILURE_KEY } from '../i18n/failure-key.ts';
 
 /** The strip links to the Accounts page, so it is drawn inside a router, as every page is. */
@@ -185,18 +185,26 @@ describe('a failed domain says what to do about it', () => {
  * database refused our own role, and the strip said `auth_expired`'s remedy
  * with the way to the Accounts page: the reader was sent to reconnect an
  * account that was fine. Its own remedy says the fault is ours and nothing is
- * theirs to change, and the reference is what they send if it stays.
+ * theirs to change, and the reference is what they send if it stays. Under it,
+ * where our database's own words stood, the row keeps our sentence with the
+ * same reference (the owner's "3 and 4: yes").
  */
 describe('a fault of ours is said as ours', () => {
   afterEach(() => window.localStorage.removeItem('ownpace.locale'));
 
   it('in its own remedy, with its reference, sending nobody to the Accounts page', () => {
-    render(<LiveProgress domains={[row({ lastErrorCategory: 'fault_on_our_side', lastErrorReference: '0a1b2c3d' })]} />);
+    const kept = faultOnOurSide('copying the mail', '0a1b2c3d');
+    render(
+      <LiveProgress
+        domains={[row({ lastErrorCategory: 'fault_on_our_side', lastError: kept, lastErrorReference: '0a1b2c3d' })]}
+      />,
+    );
     expect(
       screen.getByText(
         /^Something went wrong on our side, not at any of your accounts, so there is nothing for you to change\./,
       ),
     ).toBeTruthy();
+    expect(screen.getByText(kept)).toBeTruthy();
     expect(screen.getByText(STRINGS.en['failure.reference'].replace('{reference}', '0a1b2c3d'))).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'Open Accounts' })).toBeNull();
     expect(screen.queryByText(/Reconnect/)).toBeNull();
