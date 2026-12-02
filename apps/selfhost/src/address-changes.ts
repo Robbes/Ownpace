@@ -208,6 +208,16 @@ const PATH_NOT_ENCODED: Bilingual = {
   nl: 'Het adres in het pad is niet goed gecodeerd. Codeer het zoals encodeURIComponent dat doet.',
 };
 
+/**
+ * A body that does not parse: the caller's 400, in a sentence of ours, never
+ * the parser's own text (workplan 0182 §3). The English says what the Dutch
+ * says.
+ */
+const NOT_JSON: Bilingual = {
+  en: 'This request is not JSON.',
+  nl: 'Dit verzoek is geen JSON.',
+};
+
 /** Before a mapping file names a tenant there is no table to write. */
 const NO_TABLE_YET: Bilingual = {
   en: 'This appliance has no migration yet, so there is no table to change. Add a migration file first.',
@@ -308,7 +318,7 @@ export async function handleAddressChanges(
       // Only a body that does not parse is the caller's; a request cut short
       // goes on to the server's own catch, which logs it (hard rule 9).
       if (!(err instanceof SyntaxError)) throw err;
-      refuse(invalidAddressChange({ en: `This request is not JSON: ${err.message}`, nl: 'Dit verzoek is geen JSON.' }));
+      refuse(invalidAddressChange(NOT_JSON));
       return true;
     }
     const shape = bodyShape(body, method === 'POST');

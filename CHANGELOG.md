@@ -306,10 +306,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (the new system's limit) is its `messageNl`. Where `error` held the only sentence, that sentence
   is `message`, with a capital and a full stop; where a `hint` said what to do instead, it ends
   `message`. The MX check's pace, which said no sentence, says the API's: *Checked a moment ago;
-  try again in a few seconds.* A decision whose body is not JSON (`invalid_json`) said the
-  parser's own text, which `message` never is (0182 §3), and says the API's sentence for the same
-  refusal: *The request body could not be read as JSON.* Codes renamed where a program might have
-  matched them:
+  try again in a few seconds.* Two refusals of a body that is not JSON said the parser's own
+  text, which `message` never is (0182 §3): a decision's (`invalid_json`) says the API's sentence
+  for the same refusal, *The request body could not be read as JSON.*, and an address change's
+  (`invalid_request`) says *This request is not JSON.*, which its Dutch already said. Codes
+  renamed where a program might have matched them:
   `unknown mapping` → `migration_not_found` (the address press keeps its sentence in both
   languages); `not found`, an address nothing answers → `route_not_found`; the 421 for a name the
   appliance does not answer to → `host_not_allowed`; the 403 for a write a page on another site
