@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02: T7 and T8 built, for alpha.28, the last of 0182** (#2310). Every reader of a
+refusal reads the one shape and nothing else: `serverMessage`, `refusalWords`, the link pages'
+`refusalSentence`, the Delete-all panel and the permissions download read `message` and
+`messageNl`, no longer `reason`, the rate limit's old `reasonNl`, a validation's `details` or
+`error` as a sentence; a body with no `message` is said as one with no body, and
+`DecisionRefused` has no `reason` or `reasonNl`. The managed smoke reads a refused decision's
+`message`, and the E2E library already read it. The appliance's three 500s, which T4 left in
+their old shape, answer the API's: its catch says its sentence as `message` under `unhandled`,
+the API's catch's code, where it said it as `error`, and an apply press's
+`removed_not_recorded` as `message`, where it said `reason`, through a 500 case of the
+appliance's writer (`writeFault`) on rules now shared with the API's (`faultBody`). Both guards
+are at their target: the API's lists no refusal written in place, and the appliance's names each
+fault call and no exemption that says an old field. No new words, in either language. T8: the
+CHANGELOG says which fields went and what to read instead; ADR-0049's operative rule, the i18n
+boundary, the runbook's apply section and the description's one prose line say `message`. What
+is no refusal keeps its fields (D7). Left: nothing of 0182; E2E on all three lanes runs on the
+last pull request, as §8 asks.
+
 **2026-12-02: T10 built, for alpha.28** (#2309, after #2303): a fault of ours is filed under a
 twelfth category, `fault_on_our_side`, stated by what threw it and never read off its words: our
 own database failing, as `isOurDatabaseFailing` tells it (a pass's status row and event in both
@@ -102,8 +120,8 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T4 The appliance's refusals | builder | ✅ Done 2026-12-02 in #2306, for alpha.28 | M. Every refusal the appliance writes goes through a writer of its own (`apps/selfhost/src/write-refusal.ts`), on the API's rules, now one function both writers call (`refusalBody`, `@openmig/shared`); its guard finds none written another way, and names the answers from 400 up that are no refusals. Its 500s follow group 5b in a follow-up. |
 | T5 The description: one `Error`, its siblings, and Schemathesis | builder | ✅ Done 2026-12-02 in #2305, for alpha.28 | S. `Error` requires `error`, a code, and `message`, with `messageNl`, `details` and a door's own fields beside them; its siblings carry the same pair, and no refusal is described with `reason`, `reasonNl` or `hint`. `openapi-spec.unit.test.ts` walks every answer from 400 up; Schemathesis's nightly run reads every refusal against it. |
 | T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | ✅ Done 2026-12-02 in #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
-| T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
-| T8 Docs and the changelog | builder | 🕓 With T7 | S. |
+| T7 The web's other readers, and the old fields dropped | builder | ✅ Done 2026-12-02 in #2310, for alpha.28 | M. `serverMessage`, `refusalWords`, `linkRefusal`, the Delete-all panel and the permissions download read `message` and `messageNl` only (`api.unit.test.ts`, `refusal-words.unit.test.ts`, `link-refusal.unit.test.ts`); the appliance's three 500s through its `writeFault`, `unhandled` for its catch (`faultBody`, `@openmig/shared`); the smoke reads `message`. |
+| T8 Docs and the changelog | builder | ✅ Done 2026-12-02 in #2310, for alpha.28 | S. The CHANGELOG's entry for whoever reads an answer; ADR-0049's rule, `docs/i18n-prose-boundary.md`, the runbook's apply section and the description's prose line. |
 | T9 A scan's data type that could not be read quotes our own database's error | builder | ✅ Done 2026-12-02 in #2303, for alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. A data type our own database failed on is `FAULT_ON_OUR_SIDE_<type>`, said in our sentence with a reference the log and the operator's log page carry, told by `isOurDatabaseFailing`, the rule T6's catch-alls ask too; held by `a-data-type-that-failed-on-our-side.unit.test.ts` and, on a real ledger, `a-scan-whose-own-database-timed-out.integration.test.ts`. |
 | T10 The operator's category for a fault of ours | builder | ✅ Done 2026-12-02 in #2309, for alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. A twelfth `FailureCategory`, `fault_on_our_side`, stated by what threw it (`categoryOfWhatThrew` in `@openmig/core`, `isAFaultOfOurs` in the worker): our own database refusing our role (28P01) is no longer filed `auth_expired`, whose remedy is *Reconnect*; a target's expired grant still is. Its two sentences are the owner's (Status, 2026-12-02), and it keeps the migration's cadence. On their *"3 and 4: yes"* the same day, a failure filed so keeps our sentence with its reference, not the error's text (`textToKeep`). Held by `a-fault-of-ours-filed-as-ours.unit.test.ts`, `a-pass-our-own-database-failed.unit.test.ts` and `a-fault-of-ours-on-the-operators-log.unit.test.ts`. |
 

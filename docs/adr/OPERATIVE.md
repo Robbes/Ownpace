@@ -648,7 +648,7 @@ live in [README.md](./README.md), the register.
 
 - **`PUT /api/migrations/:id` asks `updateTransition` (shared) before it writes a status**, on
   the status read in its own transaction. A move the lifecycle does not make through this door is
-  **409 `lifecycle_refused`**: a stable `code`, a `hint` naming the right door, nothing written.
+  **409 `lifecycle_refused`**: a stable `code`, a `message` ending with the right door, nothing written.
   Guards: the `a-door-that-asked-nobody` unit and integration tests in `apps/api`.
 - **After cutover stays after cutover** (`after_cutover`): `cutover` and `continuous` do not go
   back to `active` or `paused` by an update. Only a rollback does, recorded as one.
