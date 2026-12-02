@@ -6718,7 +6718,7 @@ else
       gate_settled=$((gate_settled + 1))
       echo "  skipped  ${grant_on}  (${grant_id})"
     else
-      echo "  REFUSED  ${grant_on}  (${grant_id}): HTTP ${skip_out##*$'\n'} $(jq -r '.reason // .error // empty' <<<"${skip_out%$'\n'*}" 2>/dev/null)"
+      echo "  REFUSED  ${grant_on}  (${grant_id}): HTTP ${skip_out##*$'\n'} $(jq -r '.message // .reason // .error // empty' <<<"${skip_out%$'\n'*}" 2>/dev/null)"
       fail_at "the decision route refused to skip share row ${grant_id}"
     fi
   done <<<"$gate_rows"

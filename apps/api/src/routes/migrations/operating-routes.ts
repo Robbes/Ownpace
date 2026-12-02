@@ -141,10 +141,23 @@ import { movePathsWithMapping } from './path-lifecycle-wiring.ts';
 import { readsAPersonsGrant } from './whose-data.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
+import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 
-const router = idsThatAreNoUuid(Router({ mergeParams: true }));
+// An id that is no UUID is refused under the code its door refuses a row it
+// does not find with (`not-found-by-id.ts`, 0182 T3).
+const router = idsThatAreNoUuid(Router({ mergeParams: true }), { answers: NOT_FOUND_BY_ID });
+
+/**
+ * A refusal's sentence, then what to do instead, as one message (0182 T3).
+ * The sentence is given the full stop it lacks: two of Finish's
+ * (`finishTransition`) end in none, because the appliance still answers them
+ * as `error`, and without it the two run into one.
+ */
+function sentenceThenHint(refuse: string, hint: string): string {
+  return `${/[.!?]$/.test(refuse) ? refuse : `${refuse}.`} ${hint}`;
+}
 
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
 function pool() {
@@ -1344,7 +1357,7 @@ router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest
       return void writeRefusal(
         res,
         409,
-        { error: 'finish_refused', message: `${transition.refuse} ${transition.hint}` },
+        { error: 'finish_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
         { code: transition.code },
       );
     }

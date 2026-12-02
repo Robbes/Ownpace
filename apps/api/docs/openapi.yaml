@@ -2641,11 +2641,12 @@ paths:
                       The migrations pressed for whose press did not start a pass,
                       with what *Sync now* answered: `error` is the refusal's code
                       as the button's door writes it (`platform_held`,
-                      `free_pace`, `grant_withdrawn`, `account_closed`, `Conflict`
-                      for a paused migration, `Not found` for one deleted
-                      meanwhile) and `reason` its English sentence; `press_failed`
-                      with a reference when the press itself failed. The rotation
-                      stands either way. Absent and empty as for `resumed`.
+                      `free_pace`, `grant_withdrawn`, `account_closed`, `paused`
+                      for a paused migration, `migration_not_found` for one
+                      deleted meanwhile) and `reason` its English sentence;
+                      `press_failed` with a reference when the press itself
+                      failed. The rotation stands either way. Absent and empty as
+                      for `resumed`.
                     items:
                       type: object
                       required: [mappingId, error, reason]
@@ -10636,7 +10637,7 @@ components:
         read, a text with a NUL character, an id that is no UUID) have this
         shape too.
       properties:
-        error: { type: string, examples: ['Conflict'] }
+        error: { type: string, examples: ['paused'] }
         message:
           type: string
           examples: ['Mapping is paused — review the discovery counts and start it first (POST /start).']

@@ -1,8 +1,8 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * THE FINISH PAGE'S TWO CHECKS AND THE DESTINATION'S SPACE, REFUSED IN THE
- * ONE SHAPE (workplan 0182 T3, group 1).
+ * FINISH, THE FINISH PAGE'S TWO CHECKS AND THE DESTINATION'S SPACE, REFUSED
+ * IN THE ONE SHAPE (workplan 0182 T3, group 1).
  *
  * `finish-checks-routes.ts` and `destination-space-route.ts` refused with
  * `{ error: 'Not found', message: 'Mapping not found' }`, and the MX check's
@@ -11,6 +11,11 @@
  * code and a sentence: a migration this organisation does not have is
  * `migration_not_found`, and the pace says, in the words the page itself
  * says it in, to try again in a few seconds, with `retryAfterMs` beside it.
+ *
+ * Finish itself says why in one message: the refusal's sentence, then what to
+ * do instead. Two of the shared sentences (`finishTransition`) end in no full
+ * stop, because the appliance still answers them as `error`; the door ends
+ * them, so the two do not run into one.
  *
  * The real routes over a real (in-process) ledger, both chains applied. The
  * migration's source mailbox has no address on record, so the MX check
@@ -23,6 +28,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import type { LedgerDriver } from '@openmig/ledger';
+import { MAX_ITEM_ATTEMPTS } from '@openmig/shared';
 
 // UUID family 0182c100-…, unused elsewhere in the repo.
 const P = '0182c100-e29b-41d4-a716-4466554400';
@@ -34,6 +40,12 @@ const BOX = `${P}31`;
 const OTHERS_BOX = `${P}32`;
 const MAPPING = `${P}11`;
 const OTHERS_MAPPING = `${P}12`;
+/** Never started. */
+const PAUSED = `${P}13`;
+const PAUSED_BOX = `${P}33`;
+/** Running, with two items that could not be migrated and await a decision. */
+const FAILING = `${P}14`;
+const FAILING_BOX = `${P}34`;
 
 let driver: LedgerDriver;
 
@@ -87,6 +99,26 @@ beforeAll(async () => {
       [mappingId, tenantId, box],
     );
   }
+  for (const [mappingId, box, status] of [
+    [PAUSED, PAUSED_BOX, 'paused'],
+    [FAILING, FAILING_BOX, 'active'],
+  ] as const) {
+    await sql('INSERT INTO mailbox (id, tenant_id, connection_id) VALUES ($1, $2, $3)', [box, ORG, CONN]);
+    await sql(`INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, $4)`, [
+      mappingId,
+      ORG,
+      box,
+      status,
+    ]);
+  }
+  for (const key of ['failed-1', 'failed-2']) {
+    await sql(
+      `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status,
+                         attempt_count, last_error)
+       VALUES ($1, $2, 'email', 'c', $3, $3, 'failed', $4, 'refused')`,
+      [ORG, FAILING, key, MAX_ITEM_ATTEMPTS],
+    );
+  }
 }, 120_000);
 
 afterAll(async () => {
@@ -108,6 +140,33 @@ describe('a check the pace holds back', () => {
     });
     expect(again.body.retryAfterMs).toBeGreaterThan(0);
     expect(Number(again.headers['retry-after'])).toBeGreaterThan(0);
+  });
+});
+
+describe('Finish, refused', () => {
+  it("ends the refusal's sentence before it says what to do instead: a migration never started", async () => {
+    const res = await request(app).post(`/api/migrations/${PAUSED}/finish`).send({});
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: 'finish_refused',
+      message:
+        "Cannot finish a migration that was never started (it is 'paused'). " +
+        'Start it first — or remove the migration if it should not run at all.',
+      code: 'paused',
+    });
+  });
+
+  it('… and items that await a decision', async () => {
+    const res = await request(app).post(`/api/migrations/${FAILING}/finish`).send({});
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: 'finish_refused',
+      message:
+        '2 item(s) could not be migrated and are awaiting a decision. ' +
+        'Resolve them first — retry each item, or accept it to leave it behind; the failure queue lists every ' +
+        'one. Finishing anyway leaves them unmigrated, knowingly.',
+      code: 'unresolved_failures',
+    });
   });
 });
 

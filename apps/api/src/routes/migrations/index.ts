@@ -82,7 +82,6 @@ import {
   halfMailLoginRefusal,
   targetCredentialRecord,
   ADDRESS_PRESS_NAMES_NO_TABLE,
-  NO_SUCH_MIGRATION_HERE,
   ADDRESS_TABLE_MOVED,
 } from '@openmig/shared';
 import { SecretStore } from '@openmig/core/secret-store';
@@ -198,6 +197,7 @@ import {
 } from '@openmig/shared';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
+import { NO_SUCH_MIGRATION, NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { refuseInvalid } from '../../refuse-invalid.ts';
 import { probeAnswers } from '../../probe-answer.ts';
 import { readFailureAnswers } from '../../failure-answer.ts';
@@ -1125,12 +1125,11 @@ export function sourceCredentialRecord(
 // RunStore.listRunsWithEvents.
 
 // A `mappingId` that is no UUID names no migration: answered as one this
-// organisation does not have, in English and Dutch (`NO_SUCH_MIGRATION`,
-// below), before any route of this router asks the database (workplan 0178,
-// A1). The press below had this answer alone; now every route has it.
-const router = idsThatAreNoUuid(Router(), {
-  answers: { mappingId: (res) => writeRefusal(res, 404, NO_SUCH_MIGRATION) },
-});
+// organisation does not have, in English and Dutch (`NO_SUCH_MIGRATION`),
+// before any route of this router asks the database (workplan 0178, A1). The
+// address press below had this answer alone; now every route of every router
+// of `/api/migrations` has it (`not-found-by-id.ts`, 0182 T3).
+const router = idsThatAreNoUuid(Router(), { answers: NOT_FOUND_BY_ID });
 
 /**
  * A destination a person connected themselves through their grant link,
@@ -4132,11 +4131,6 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
  * that is no uuid names no migration either, and is not asked of the database,
  * whose uuid column would refuse it as a 500.
  */
-const NO_SUCH_MIGRATION = {
-  error: 'migration_not_found',
-  message: NO_SUCH_MIGRATION_HERE.en,
-  messageNl: NO_SUCH_MIGRATION_HERE.nl,
-} as const;
 const A_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 router.post('/:mappingId/address-changes/apply', authenticate, async (req: AuthenticatedRequest, res: Response) => {

@@ -307,6 +307,10 @@ describe('the press that ran out of shares (E2E (managed) #277, 2026-10-25)', ()
       /else[\s\S]*fail_at/,
     );
     expect(
+      smoke.slice(settle, settle + 600),
+      "a refused skip must say the route's sentence (`message`, 0182 T3), not only its code",
+    ).toMatch(/jq -r '\.message \/\/ /);
+    expect(
       smoke.slice(settle - 300, settle),
       'the skip reason is written to the audit trail for good, so it must hold for every\n' +
         'row it settles: name the run that skipped it, and claim nothing about its file',

@@ -37,8 +37,11 @@ import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middle
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
+import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 
-const router = idsThatAreNoUuid(Router({ mergeParams: true }));
+// An id that is no UUID is refused under the code its door refuses a row it
+// does not find with (`not-found-by-id.ts`, 0182 T3).
+const router = idsThatAreNoUuid(Router({ mergeParams: true }), { answers: NOT_FOUND_BY_ID });
 
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
 function pool() {

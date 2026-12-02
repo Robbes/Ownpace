@@ -44,9 +44,12 @@ import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
+import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 
-const router = idsThatAreNoUuid(Router());
+// An id that is no UUID is refused under the code its door refuses a row it
+// does not find with (`not-found-by-id.ts`, 0182 T3).
+const router = idsThatAreNoUuid(Router(), { answers: NOT_FOUND_BY_ID });
 
 let _pool: ReturnType<typeof getDbPool> | null = null;
 function pool(): ReturnType<typeof getDbPool> {
