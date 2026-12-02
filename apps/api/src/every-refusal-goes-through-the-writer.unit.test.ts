@@ -6,8 +6,10 @@
  * A refusal said why in `message` in 330 answers and in `reason` in 180, and
  * `error` held a code in some and a sentence or a status's name in others
  * (0182 §2). The owner decided one shape on 2026-12-01 (*"0182: all
- * advised"*), and one function writes it: `writeRefusal` (`write-refusal.ts`),
- * as `serverFault` writes every fault.
+ * advised"*), and one function writes it: `writeRefusal` (`write-refusal.ts`).
+ * A fault answers the same shape through the writer's 500 case, `writeFault`,
+ * which only `server-fault.ts` takes (`serverFault`, and `configurationFault`
+ * for a 500 whose sentence is the fix).
  *
  * This counts what is still written some other way. TypeScript's own parser
  * reads every shipped source under `apps/api/src` (tests and their helpers
@@ -16,17 +18,18 @@
  * is counted in one of two forms:
  *
  * - **Written in place:** `.status(N).json(…)` or `.status(N).send(…)`, what
- *   0182 §2 counted (571 in 47 files on `main` at `723eca74`), less the six
- *   answers below that are no refusals. Each moves to the writer with its
- *   route group (0182 T3).
+ *   0182 §2 counted (571 in 47 files on `main` at `723eca74`), less the
+ *   answers that are no refusals. Each moved to the writer with its route
+ *   group (0182 T3), the doors every request passes last: none is written in
+ *   place any more, and one that is fails here.
  * - **Answered another way:** a `res.status(N)` not followed at once by
  *   `.json` or `.send` (through `.set(…)` or `.end()`, returned, or a
  *   statement of its own), `.sendStatus(N)`, `res.writeHead(N, …)`,
  *   `res.statusCode = N`, and each call of a helper in the same file that
  *   answers with the status or the refusal its caller hands it (a caller that
- *   hands it a number below 400 is no refusal). On 2026-12-01 most of these
- *   are the four consent callbacks' pages, which answer the browser that
- *   followed a provider's consent with HTML.
+ *   hands it a number below 400 is no refusal). What is left are the four
+ *   consent callbacks' pages, which answer the browser that followed a
+ *   provider's consent with HTML, not a program with a refusal.
  *
  * **What it does not see:** a helper of a helper (a function that hands a
  * status on to a local helper is counted where it hands it, not where it is
@@ -37,8 +40,8 @@
  *
  * **Answers that are no refusals** are named below (`NOT_REFUSALS`), each
  * with a marker its source holds verbatim and the reason, as
- * `every-500-carries-a-reference.unit.test.ts` names its two 500s. Each must
- * still match exactly one answer.
+ * `every-500-carries-a-reference.unit.test.ts` names its 500s without a
+ * reference. Each must still match exactly one answer.
  *
  * **The lists and their ceilings.** Both lists are held, file by file, to
  * what the sources write, and their totals to a ceiling (`CEILING`). A pull
@@ -93,18 +96,18 @@ const FAULTS_ONCE_NAMED = 4;
 const THE_FAULT_PATH = { name: 'writeFault', takenIn: 'server-fault.ts' } as const;
 
 /**
- * Today's refusals written in place, by file, relative to `apps/api/src`.
- * Lower a count as a route group moves to `writeRefusal` (0182 T3), and
- * `CEILING.inPlace` with it.
+ * Refusals written in place, by file, relative to `apps/api/src`: none since
+ * 0182 T3's last group moved the doors every request passes (2026-12-02), and
+ * its ceiling is held at 0 below. A refusal is said through `writeRefusal`.
  */
 const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {};
 
 /**
- * Today's answers from 400 up written another way, by file: the four consent
+ * Answers from 400 up written another way, by file: the four consent
  * callbacks' pages and their calls, which answer the browser that followed a
- * provider's consent with HTML (0175, 0080), and the calls of the helpers
- * that refuse with what their caller hands them. Lower a count as they move,
- * and `CEILING.anotherWay` with it.
+ * provider's consent with HTML (0175, 0080). They stay pages: the person a
+ * provider sends back reads a page, and no program reads it as a refusal.
+ * Lower a count if one moves, and `CEILING.anotherWay` with it.
  */
 const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
   'routes/migrations/cirrux-oauth-routes.ts': 4,
@@ -361,6 +364,8 @@ describe('every refusal goes through the one writer (0182 T1)', () => {
 
   it('holds each list to its ceiling, and each ceiling under where it started', () => {
     expect([sum(WRITTEN_IN_PLACE), sum(ANSWERED_ANOTHER_WAY)]).toEqual([CEILING.inPlace, CEILING.anotherWay]);
+    // 0182 T3 is done: no refusal is written in place, and none may be again.
+    expect(CEILING.inPlace).toBe(0);
     expect(CEILING.inPlace).toBeLessThanOrEqual(AT_THE_START.inPlace);
     expect(CEILING.anotherWay).toBeLessThanOrEqual(AT_THE_START.anotherWay);
     expect([...Object.values(WRITTEN_IN_PLACE), ...Object.values(ANSWERED_ANOTHER_WAY)].every((n) => n > 0)).toBe(true);
