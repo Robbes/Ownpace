@@ -148,7 +148,9 @@ function settingClause(entry: string): string {
   const at = entry.indexOf('=');
   const name = entry.slice(0, at);
   const value = entry.slice(at + 1);
-  const to = LIST_SETTINGS.has(name) ? listElements(value).map(quoteLiteral).join(', ') : quoteLiteral(value);
+  const elements = LIST_SETTINGS.has(name) ? listElements(value) : [value];
+  // An empty list is set as one empty element, as PostgreSQL itself reads `SET x TO ''`.
+  const to = elements.length > 0 ? elements.map(quoteLiteral).join(', ') : quoteLiteral('');
   return `SET ${quoteIdent(name)} TO ${to}`;
 }
 

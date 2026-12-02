@@ -384,11 +384,14 @@ function taken(lockPath: string, token: string, refreshMs: number): PgliteLock {
   toucher.unref();
   let released = false;
   let onMainThread: ReturnType<typeof setInterval> | undefined;
-  toucher.once('error', () => {
-    if (released) return;
+  // A thread that fails, or ends while the lock is held, hands the touches to the main thread.
+  const fallBack = (): void => {
+    if (released || onMainThread !== undefined) return;
     onMainThread = setInterval(() => touchIfOurs(lockPath, token), refreshMs);
     onMainThread.unref();
-  });
+  };
+  toucher.once('error', fallBack);
+  toucher.once('exit', fallBack);
   return {
     path: lockPath,
     release() {
