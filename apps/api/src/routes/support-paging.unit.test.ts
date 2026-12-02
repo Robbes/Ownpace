@@ -306,7 +306,8 @@ describe('a cursor this route did not give is a 400, and reads nothing', () => {
       caller = OPERATOR;
       const res = await get(`/api/support/tenants?after=${encodeURIComponent(after)}`);
       expect(res.status).toBe(400);
-      expect(res.body.field).toBe('after');
+      // In the one shape (workplan 0182 T3): a code, the sentence, and the field it names.
+      expect(res.body).toEqual({ error: 'invalid_query', message: 'after is not a cursor this list gave', field: 'after' });
       expect(await logRows()).toEqual([]);
     });
   }
@@ -332,7 +333,7 @@ describe('a cursor this route did not give is a 400, and reads nothing', () => {
       caller = OPERATOR;
       const res = await get(`/api/support/retained-invoices?after=${encodeURIComponent(after)}`);
       expect(res.status).toBe(400);
-      expect(res.body.field).toBe('after');
+      expect(res.body).toEqual({ error: 'invalid_query', message: 'after is not a cursor this list gave', field: 'after' });
       expect(await logRows()).toEqual([]);
     });
   }

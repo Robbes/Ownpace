@@ -270,7 +270,7 @@ describe('anybody else gets a 404, as for reopen, and nothing is written', () =>
     caller = NOT_OPERATOR;
     const set = await mark(TEST_ORG, { marker: '[Ownpace-test]' });
     expect(set.status).toBe(404);
-    expect(set.body).toEqual({ error: 'Not found', message: 'No such organisation' });
+    expect(set.body).toEqual({ error: 'organisation_not_found', message: 'No such organisation' });
     expect((await unmark(TEST_ORG)).status).toBe(404);
     expect(await markerOf(TEST_ORG)).toBeUndefined();
     expect(await audit(TEST_ORG)).toEqual([]);
@@ -286,7 +286,9 @@ describe('anybody else gets a 404, as for reopen, and nothing is written', () =>
   it('an organisation that does not exist, and an id that is not one', async () => {
     expect((await mark(ABSENT, { marker: '[Ownpace-test]' })).status).toBe(404);
     expect((await unmark(ABSENT)).status).toBe(404);
-    expect((await mark('not-a-uuid', { marker: '[Ownpace-test]' })).status).toBe(400);
+    const malformed = await mark('not-a-uuid', { marker: '[Ownpace-test]' });
+    expect(malformed.status).toBe(400);
+    expect(malformed.body).toEqual({ error: 'invalid_path', message: 'tenantId must be one uuid' });
     expect(await q(`SELECT 1 FROM test_organisation`)).toEqual([]);
   });
 
@@ -294,7 +296,7 @@ describe('anybody else gets a 404, as for reopen, and nothing is written', () =>
     caller = undefined;
     for (const res of [await mark(TEST_ORG, { marker: '[Ownpace-test]' }), await unmark(TEST_ORG)]) {
       expect(res.status).toBe(401);
-      expect(res.body).toEqual({ error: 'Unauthorized', message: 'No subject on this request' });
+      expect(res.body).toEqual({ error: 'not_signed_in', message: 'No subject on this request' });
     }
     expect(await markerOf(TEST_ORG)).toBeUndefined();
   });

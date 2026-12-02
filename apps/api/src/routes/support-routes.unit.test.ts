@@ -330,6 +330,8 @@ describe('a signed-in non-operator gets nothing and leaves nothing', () => {
     expect(real.status).toBe(404);
     expect(absent.status).toBe(404);
     expect(real.body).toEqual(absent.body);
+    // In the one shape (workplan 0182 T3): a code, and the sentence it said.
+    expect(absent.body).toEqual({ error: 'organisation_not_found', message: 'No such organisation' });
   });
 
   it('cannot tell a real migration from an absent one', async () => {
@@ -339,6 +341,7 @@ describe('a signed-in non-operator gets nothing and leaves nothing', () => {
     expect(real.status).toBe(404);
     expect(absent.status).toBe(404);
     expect(real.body).toEqual(absent.body);
+    expect(absent.body).toEqual({ error: 'migration_not_found', message: 'No such migration' });
   });
 });
 
@@ -466,10 +469,34 @@ describe('the ways in that are refused before any database is touched', () => {
     expect((await get('/api/support/tenants')).status).toBe(401);
   });
 
+  it("answers its own 401 as not_signed_in, where sign-in let a request through with no subject", async () => {
+    // An empty subject passes the stand-in above, so the 401 met here is each
+    // route's own, in the one shape (workplan 0182 T3).
+    caller = '';
+    for (const res of [
+      await get('/api/support/tenants'),
+      await get(`/api/support/tenants/${TENANT_A}`),
+      await get(`/api/support/migrations/${MAPPING_A}`),
+      await get('/api/support/people?q=jan'),
+      await get('/api/support/retained-invoices'),
+      await get('/api/support/money-to-give-back'),
+      await get('/api/support/log'),
+      await get('/api/support/audit-export'),
+    ]) {
+      expect(res.status).toBe(401);
+      expect(res.body).toEqual({ error: 'not_signed_in', message: 'No subject on this request' });
+    }
+    expect(await logRows()).toEqual([]);
+  });
+
   it('answers 400, not 500, for an id that is not a uuid', async () => {
     caller = OPERATOR;
-    expect((await get('/api/support/tenants/not-a-uuid')).status).toBe(400);
-    expect((await get('/api/support/migrations/00000000-oops')).status).toBe(400);
+    const tenant = await get('/api/support/tenants/not-a-uuid');
+    const migration = await get('/api/support/migrations/00000000-oops');
+    expect(tenant.status).toBe(400);
+    expect(migration.status).toBe(400);
+    expect(tenant.body).toEqual({ error: 'invalid_path', message: 'tenantId must be one uuid' });
+    expect(migration.body).toEqual({ error: 'invalid_path', message: 'mappingId must be one uuid' });
     expect(await logRows()).toEqual([]);
   });
 });
@@ -853,6 +880,11 @@ describe('finding a person, and recording that it happened', () => {
     caller = OPERATOR;
     const res = await get('/api/support/people?q=j');
     expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'query_too_short',
+      message:
+        "Search for at least 2 characters — a shorter one matches everybody, and every customer's people is not an answer to a blank box.",
+    });
     expect(await logRows()).toEqual([]);
   });
 
@@ -894,6 +926,20 @@ describe('finding a person, and recording that it happened', () => {
       .post(`/api/support/people/${TENANT_B}/sub-jan/opened`)
       .set('Authorization', 'Bearer stub');
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'member_not_found', message: 'No such person' });
+    expect(await logRows()).toEqual([]);
+  });
+
+  it('refuses an organisation id that is not one, before anything is read', async () => {
+    caller = OPERATOR;
+    const res = await request(app)
+      .post('/api/support/people/not-a-uuid/sub-jan/opened')
+      .set('Authorization', 'Bearer stub');
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'invalid_path',
+      message: 'tenantId must be one uuid, and userId must be a subject',
+    });
     expect(await logRows()).toEqual([]);
   });
 });
@@ -957,10 +1003,22 @@ describe('money to give back (0111; the owner, 2026-10-11)', () => {
   it('marks one paid back once; a late refund takes no mark; an unknown one is not found', async () => {
     caller = OPERATOR;
     expect((await post(`/api/support/money-to-give-back/${byHand}/given-back`)).status).toBe(204);
-    expect((await post(`/api/support/money-to-give-back/${byHand}/given-back`)).status).toBe(409);
-    expect((await post(`/api/support/money-to-give-back/${late}/given-back`)).status).toBe(409);
-    expect((await post(`/api/support/money-to-give-back/${ABSENT}/given-back`)).status).toBe(404);
-    expect((await post('/api/support/money-to-give-back/not-a-uuid/given-back')).status).toBe(400);
+    // Each refusal in the one shape (workplan 0182 T3): a code, and the sentence it said.
+    const again = await post(`/api/support/money-to-give-back/${byHand}/given-back`);
+    expect(again.status).toBe(409);
+    expect(again.body).toEqual({ error: 'already_given_back', message: 'It was marked given back before' });
+    const lateOne = await post(`/api/support/money-to-give-back/${late}/given-back`);
+    expect(lateOne.status).toBe(409);
+    expect(lateOne.body).toEqual({
+      error: 'late_refund',
+      message: 'A late refund takes no mark: it leaves the list when Mollie ends it',
+    });
+    const absent = await post(`/api/support/money-to-give-back/${ABSENT}/given-back`);
+    expect(absent.status).toBe(404);
+    expect(absent.body).toEqual({ error: 'credit_note_not_found', message: 'No such credit note to give back' });
+    const malformed = await post('/api/support/money-to-give-back/not-a-uuid/given-back');
+    expect(malformed.status).toBe(400);
+    expect(malformed.body).toEqual({ error: 'invalid_path', message: 'creditNoteId must be one uuid' });
     expect(await rows('SELECT invoice_id, given_back_by FROM money_given_back')).toEqual([
       { invoice_id: byHand, given_back_by: OPERATOR },
     ]);

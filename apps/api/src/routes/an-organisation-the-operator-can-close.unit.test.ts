@@ -256,6 +256,8 @@ describe('a close is refused before anything is written', () => {
     const absent = await close(ABSENT, { windowDays: 30, reference: REFERENCE });
     expect(absent.status).toBe(404);
     expect(res.body).toEqual(absent.body);
+    // In the one shape (workplan 0182 T3): a code, and the sentence it said.
+    expect(absent.body).toEqual({ error: 'organisation_not_found', message: 'No such organisation' });
     expect(await statusOf(UNUSED)).toBe('active');
     expect(await closureOf(UNUSED)).toBeUndefined();
     expect(await auditOf(UNUSED)).toEqual([]);
@@ -273,6 +275,9 @@ describe('a close is refused before anything is written', () => {
     const res = await close(UNUSED, body);
     expect(res.status).toBe(400);
     expect(res.body.error).toBe(error);
+    expect(typeof res.body.message).toBe('string');
+    expect(res.body).not.toHaveProperty('reason');
+    if (error === 'bad_window') expect(res.body.allowed).toEqual([0, 7, 30, 90]);
     expect(await statusOf(UNUSED)).toBe('active');
     expect(await closureOf(UNUSED)).toBeUndefined();
   });
@@ -281,13 +286,14 @@ describe('a close is refused before anything is written', () => {
     caller = OPERATOR;
     const res = await close('not-a-uuid', { windowDays: 30, reference: REFERENCE });
     expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_path', message: 'tenantId must be one uuid' });
   });
 
   it('an organisation being erased: 409, and nothing written', async () => {
     caller = OPERATOR;
     const res = await close(ERASING, { windowDays: 30, reference: REFERENCE });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('not_open');
+    expect(res.body).toEqual({ error: 'not_open', message: 'Its erasure has begun, so there is nothing to close' });
     expect(await statusOf(ERASING)).toBe('deleting');
     expect(await closureOf(ERASING)).toBeUndefined();
   });
@@ -386,7 +392,7 @@ describe('the operator reopens it while the window is open', () => {
     caller = OPERATOR;
     const res = await reopen(USED, { reference: REFERENCE });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('cannot_reopen');
+    expect(res.body).toEqual({ error: 'cannot_reopen', message: 'It is open' });
   });
 });
 
