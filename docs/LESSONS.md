@@ -3407,6 +3407,10 @@ reading a file drops off its entry by itself.
 
 - [a-release-page-with-no-sbom](../scripts/a-release-page-with-no-sbom.unit.test.ts) — A RELEASE PAGE WITH NO SBOM: neither release this repository has published is complete, and nothing said so (workplan 0146, Status of 2026-10-23).
 
+### `scripts/fixtures/release/image-gate-46909660698.json`
+
+- [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
+
 ### `scripts/fixtures/release/release-v0.1.0-rc.1.json`
 
 - [a-release-page-with-no-sbom](../scripts/a-release-page-with-no-sbom.unit.test.ts) — A RELEASE PAGE WITH NO SBOM: neither release this repository has published is complete, and nothing said so (workplan 0146, Status of 2026-10-23).
@@ -5930,6 +5934,7 @@ Reads:
 - `scripts/fixtures/release/changelog-2026-10-23.md`
 - `scripts/fixtures/release/ci-jobs-39866562875.json`
 - `scripts/fixtures/release/code-scanning-alerts-hand-made.json`
+- `scripts/fixtures/release/image-gate-46909660698.json`
 - `scripts/release-github.mjs`
 - `scripts/release-names-agree.mjs`
 - `scripts/release-preflight.mjs`

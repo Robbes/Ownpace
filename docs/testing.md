@@ -800,17 +800,18 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
 - `no-committed-artifacts.yml` — PR guard against committed `node_modules/`, build outputs, local
   DBs, and `.env`.
 
-**Required status checks** on `main`, as this repository intends them, are five: `ci-complete`,
-`security-scan`, `Trivy`, `Check for committed artifacts`, and `Semgrep`. A repository ruleset on
+**Required status checks** on `main`, as this repository intends them, are six: `ci-complete`,
+`security-scan`, `Trivy`, `Check for committed artifacts`, `Semgrep`, and `image-gate`. A repository ruleset on
 `main` holds the first four today, not classic branch protection, whose required checks are off:
 `ci-complete`, `security-scan` and `Check for committed artifacts` from GitHub Actions, `Trivy`
 from GitHub Advanced Security, with branches up to date before merging. `Semgrep` joins them when
 the owner adds it to that ruleset, with GitHub Actions as its source (workplan 0163 T5); until then
 a red `Semgrep` shows on a pull request and does not stop its merge. `image-gate`
-(`security-scan.yml`, 2026-12-02) is not required either until the owner adds it the same way: it
-reports on every pull request, green when the pull request changes no image. `ci-complete` aggregates
+(`security-scan.yml`, the owner's *"Scan 2: a"* of 2026-12-02) joins them the same way, once the
+owner adds it to that ruleset: it reports on every pull request, green when the pull request
+changes no image, and until then a red one does not stop a merge. `ci-complete` aggregates
 every job in `ci.yml`, so require it rather than the individual jobs — but it can only `needs:`
-jobs in its own file, which is why the other four (from `security-scan.yml`,
+jobs in its own file, which is why the other five (from `security-scan.yml`,
 `no-committed-artifacts.yml` and `semgrep.yml`) have to be required separately. Requiring
 `ci-complete` alone silently un-gates them.
 

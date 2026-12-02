@@ -137,7 +137,7 @@ import {
   imageScanClear,
   readImageScan,
 } from './release-preflight.mjs';
-import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, readAccepted, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
+import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
 import { countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_VERSIONS } from './release-nights.mjs';
 import { parseSemVer } from './release-names-agree.mjs';
 import type { Line, Alert } from './release-preflight.mjs';
@@ -876,6 +876,81 @@ describe('an image scan on main at C leaves nothing a release would refuse (the 
     expect(lines.filter((l) => l.check === 'image-scan-clear').map((l) => l.kind)).toEqual(['refuse']);
     // It reads C's own accept list: this checkout's reads with no problem.
     expect(readAccepted(read_(ACCEPT_FILE)).problems).toEqual([]);
+  });
+});
+
+describe('the image gate’s verdict on a recorded scan: Security Scan run 46909660698 (2026-12-02)', () => {
+  // Dispatched with image_scans on the branch of the change that made the gate, at d617103c, once
+  // its images had built; the report job's image-gate.json, as its log carries it, is
+  // scripts/fixtures/release/image-gate-46909660698.json. On a branch the preflight itself is not
+  // run, so its function is given that run as the API answered it, and the branch's own Images run
+  // (a pull request's, done at 15:01:40) in the place of C's push run on main. The accept list is
+  // the one the scan read, which held Zitadel's entry alone: a later list changes no line here.
+  const doc = readGateDocument(read_('scripts/fixtures/release/image-gate-46909660698.json'));
+  const run = {
+    id: 46909660698,
+    run_number: 7201,
+    event: 'workflow_dispatch',
+    status: 'completed',
+    conclusion: 'success',
+    head_sha: doc.commit,
+    created_at: '2026-12-02T15:02:09Z',
+    run_started_at: '2026-12-02T15:02:09Z',
+  };
+  const images = { id: 46909311315, run_number: 3388, event: 'pull_request', status: 'completed', conclusion: 'success', head_sha: doc.commit, updated_at: '2026-12-02T15:01:40Z' };
+  const zitadel: AcceptEntry = {
+    image: 'zitadel',
+    id: 'CVE-2026-78661',
+    package: 'golang.org/x/net',
+    reason: "In Zitadel's own binary (golang.org/x/net v0.61.0, fixed in 0.62.0), which only a Zitadel release can clear.",
+    decided: '2026-12-02',
+    by: 'the owner',
+    expires: '2027-01-01',
+  };
+  const judge = (gate: GateDocument) =>
+    imageScanClear({ commit: doc.commit, run, report: { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' }, images, doc: gate, docError: null, accepted: { entries: [zitadel], problems: [] }, today: '2026-12-02' });
+  const byImage = (lines: Line[]) => {
+    const counts: Record<string, number> = {};
+    for (const l of lines.filter((x) => x.kind === 'refuse')) counts[l.sentence.split(':')[0]!] = (counts[l.sentence.split(':')[0]!] ?? 0) + 1;
+    return counts;
+  };
+
+  it('reads the run’s 19 images, 4 of them the newest release’s own and 3 test-only, which it does not read', () => {
+    expect(doc).toMatchObject({ schema: 1, run: '46909660698', ref: 'refs/heads/claude/ownpace-public-readiness-y7orc6-a28-image-gate' });
+    expect(doc.images).toHaveLength(19);
+    expect(doc.images.filter((i) => !i.gates).map((i) => i.name).sort()).toEqual(
+      ['mailpit', 'nextcloud', 'ownpace-api-release', 'ownpace-selfhost-release', 'ownpace-web-release', 'ownpace-worker-release', 'stalwart'].sort(),
+    );
+  });
+
+  it('refuses the 26 findings it read in 7 images, each by name, and notes Zitadel’s, which the list accepts', () => {
+    const lines = judge(doc);
+    expect(byImage(lines)).toEqual({ gatus: 5, nginx: 7, 'ownpace-web-edge': 3, 'postgres-managed': 3, pgbouncer: 3, goaccess: 2, 'postgres-selfhost': 3 });
+    expect(lines.filter((l) => l.kind === 'pass')).toEqual([]);
+    expect(lines.filter((l) => l.kind === 'refuse').map((l) => l.sentence)).toContain(
+      'nginx: CVE-2026-140044 in busybox 1.37.0-r31, high, fixed in 1.37.0-r32 (alpine 3.24.4), and no entry of scripts/image-scan-accepted.json accepts it: fix the image, or the owner accepts it in a pull request',
+    );
+    expect(lines.filter((l) => l.kind === 'note').map((l) => l.sentence)).toEqual([
+      'zitadel: CVE-2026-78661 in golang.org/x/net v0.61.0, high, fixed in 0.62.0 (app/zitadel) is accepted by the owner to 2027-01-01',
+    ]);
+  });
+
+  it('with BusyBox fixed in the images built here (#2301) and the site’s nginx rebuilt (Scan 1), only Gatus’s five refuse: the owner’s to decide', () => {
+    const fixed = { ...doc, images: doc.images.map((i) => (i.name === 'gatus' || i.name === 'zitadel' ? i : { ...i, findings: [] })) };
+    const lines = judge(fixed);
+    expect(byImage(lines)).toEqual({ gatus: 5 });
+    expect(lines.filter((l) => l.kind === 'refuse').map((l) => l.sentence.split(' in ')[0])).toEqual([
+      'gatus: CVE-2026-46603',
+      'gatus: CVE-2026-63209',
+      'gatus: CVE-2026-78661',
+      'gatus: CVE-2026-78669',
+      'gatus: CVE-2026-116587',
+    ]);
+    // And with Gatus's five accepted too, if the owner says so, the gate passes.
+    const accepted = fixed.images.find((i) => i.name === 'gatus')!.findings.map((f): AcceptEntry => ({ ...zitadel, image: 'gatus', id: f.id, package: f.pkg }));
+    const passed = imageScanClear({ commit: doc.commit, run, report: { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' }, images, doc: fixed, docError: null, accepted: { entries: [zitadel, ...accepted], problems: [] }, today: '2026-12-02' });
+    expect(passed.filter((l) => l.kind === 'refuse')).toEqual([]);
+    expect(passed.find((l) => l.kind === 'pass')!.sentence).toMatch(/^Security Scan run #7201 on main \(workflow_dispatch, 2026-12-02T15:02:09Z\) read the 12 images C ships that a release reads, after Images run #3388 published C’s: nothing blocks \(6 accepted, 0 with no fix yet\)$/);
   });
 });
 
