@@ -105,9 +105,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `test_migration` (each also still as `code`); `Too many requests` → `too_many_access_requests`;
   and `method_not_allowed`, the 405's own name, → `tenant_creation_unavailable`. An id that is no
   uuid is answered under the code its door answers a row it does not find with:
-  `organisation_not_found` for an organisation, `member_not_found`, `decision_not_found`,
-  `access_request_not_found`, `invitation_not_found`, and `migration_not_found` for the permission
-  report's `mappingId`. The web reads these refusals through `serverMessage` and the readers it had,
+  `organisation_not_found` for an organisation, `member_not_found`, `access_request_not_found`,
+  `invitation_not_found`, and `migration_not_found` for the permission report's `mappingId`. The
+  decision queue is the exception: it answers a well-formed id it does not hold open with the 409
+  `not_pending`, because it cannot tell an unknown decision from one answered already, and an id
+  that is no uuid keeps the id reader's 404, so it says `decision_not_found`, a code no other answer
+  of the queue says. The web reads these refusals through `serverMessage` and the readers it had,
   which read `message` first, and matches the codes it already matched; the Team and Attention
   pages, which read a refusal themselves, say a validation's refusal in their own words, in the
   reader's language, as before it carried a sentence (`sentenceForThePerson`), since its sentence is

@@ -7238,7 +7238,22 @@ paths:
               schema: { $ref: '#/components/schemas/DecisionClosed' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: |
+            `decision_not_found`: the decision id is no uuid, so it names no
+            decision (answered before the queue is asked). A well-formed id the
+            queue does not hold open is the `409`, which cannot tell an unknown
+            decision from one answered already.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: |
+            This decision does not exist, or it is answered already
+            (`not_pending`). Nothing was written.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/decisions/{decisionId}/dismiss:
     parameters:
@@ -7259,7 +7274,15 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DecisionClosed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: |
+            `decision_not_found`: the decision id is no uuid, so it names no
+            decision (answered before the queue is asked). A well-formed id the
+            queue does not hold open is the `409`, which cannot tell an unknown
+            decision from one answered already.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
             This decision does not exist, or it is answered already
