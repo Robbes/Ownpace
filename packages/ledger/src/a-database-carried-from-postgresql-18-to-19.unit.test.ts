@@ -414,6 +414,16 @@ describe('what else a start can find where the database should be', () => {
     // The command, as the operator runs it here.
     expect(refused.message).toContain(moveCommand(root, 'pglite.postgresql-18-20261202T080000Z', 'pglite'));
     expect(existsSync(kept)).toBe(true);
+
+    // An empty directory at the database's name (an installer makes one) would take the kept one
+    // inside it, not under its name: the command clears the name first.
+    mkdirSync(dir);
+    const again = (await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e)) as Error;
+    expect(again.message).toMatch(/remove the empty .*pglite first .*, then rename it back/);
+    writeFileSync(join(dir, 'stray'), 'x');
+    const third = (await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e)) as Error;
+    expect(third.message).toMatch(/move .*pglite, which holds files but no database, aside first/);
+    expect(third.message).toContain(moveCommand(root, 'pglite', 'pglite.aside'));
   });
 
   it('refuses, and keeps, a checked database whose kept 18 directory is gone from beside it', async () => {

@@ -204,6 +204,15 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
   const version = pgVersionOf(layout.dir);
   const keptNow = () => keptDirectories(layout).map((path) => ({ path, bytes: bytesIn(path) }));
   const named = (path: string) => relative(layout.root, path);
+  // A move to the database's name, where a directory already stands there, puts what is moved
+  // inside it (`mv`, `Move-Item`): so the name is cleared first, and the operator is told how.
+  const clearTheName = (): string => {
+    if (!existsSync(layout.dir)) return '';
+    return isEmptyDirectory(layout.dir)
+      ? `remove the empty ${layout.dir} first (${removeCommand(layout.root, layout.name)}), then `
+      : `move ${layout.dir}, which holds files but no database, aside first ` +
+          `(${moveCommand(layout.root, layout.name, `${layout.name}.aside`)}), then `;
+  };
 
   if (version === CARRIED_FROM_POSTGRES_MAJOR) {
     const checked = checkedAttempt(layout);
@@ -268,7 +277,7 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
     throw new PgliteNotReady(
       `There is no database in ${layout.dir}, and beside it is ${last}, the PostgreSQL ` +
         `${CARRIED_FROM_POSTGRES_MAJOR} directory a carry-over kept. Nothing was changed. To go back ` +
-        `to the release before the carry-over, stop here, rename it back ` +
+        `to the release before the carry-over, stop here, ${clearTheName()}rename it back ` +
         `(${moveCommand(layout.root, named(last), layout.name)}), and start that release; this one would ` +
         `carry it over again. To start empty instead, remove it first (${removeCommand(layout.root, named(last))}).`,
     );
@@ -280,7 +289,7 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
         `database waits at ${checked.attempt.newCluster}, but the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} ` +
         `directory it was carried from is not beside it (${layout.keptPrefix}…): renamed or moved since, ` +
         `perhaps. Nothing was changed. Put the kept directory back under its name and start again, which ` +
-        `finishes the move; or move the checked database into place yourself ` +
+        `finishes the move; or ${clearTheName()}move the checked database into place yourself ` +
         `(${moveCommand(layout.root, named(checked.attempt.newCluster), layout.name)}) and start again; or, to ` +
         `start empty, remove it (${removeCommand(layout.root, named(layout.work))}).`,
     );
