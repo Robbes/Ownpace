@@ -173,17 +173,25 @@ describe('answering', () => {
     });
   });
 
-  it('malformed JSON is a 400 with the parse error verbatim, not a hang', async () => {
+  it('malformed JSON is a 400 in a sentence of ours, never the parser\'s text, and not a hang', async () => {
+    const sent = '{not json';
     const res = await fetch(`${base}/decisions/00000000-0000-4000-8000-000000000999/resolve`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: '{not json',
+      body: sent,
     });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as Record<string, unknown>;
-    expect(body.error).toBe('invalid_json');
-    // The parse error as it was said, now as `message` (workplan 0182 T4).
-    expect(Object.keys(body)).toEqual(['error', 'message']);
-    expect(body.message).toMatch(/JSON/);
+    // The API's sentence for the same refusal (`unreadable-body.ts`), under
+    // the door's own code: `message` is never an error's own text (0182 §3).
+    const said = await res.text();
+    expect(JSON.parse(said)).toEqual({ error: 'invalid_json', message: 'The request body could not be read as JSON.' });
+    let parserSaid = '';
+    try {
+      JSON.parse(sent);
+    } catch (err) {
+      parserSaid = (err as Error).message;
+    }
+    expect(parserSaid).not.toBe('');
+    expect(said).not.toContain(parserSaid);
   });
 });

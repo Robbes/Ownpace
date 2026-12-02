@@ -3207,10 +3207,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           body = await readJson(req);
         } catch (err) {
           if (err instanceof BodyTooLarge) throw err;
-          return writeRefusal(res, 400, {
-            error: 'invalid_json',
-            message: err instanceof Error ? err.message : String(err),
-          });
+          return writeRefusal(res, 400, NOT_JSON);
         }
         const resolution =
           body && typeof body === 'object' && 'resolution' in body
@@ -4293,6 +4290,13 @@ const UNKNOWN_MAPPING = { error: 'migration_not_found', message: 'Unknown mappin
 
 /** What the MX check's pace says, as the API and the Finish page say it (0182 T3, group 1). */
 const MX_CHECK_PACED = { error: 'mx_check_paced', message: 'Checked a moment ago; try again in a few seconds.' } as const;
+
+/**
+ * A decision whose body is not JSON, under the door's own code, in the API's
+ * sentence for the same refusal (`unreadable-body.ts`): `message` is never an
+ * error's own text (0182 §3), and the parser's said where it stopped reading.
+ */
+const NOT_JSON = { error: 'invalid_json', message: 'The request body could not be read as JSON.' } as const;
 
 function sendJson(res: ServerResponse, code: number, body: unknown): void {
   res.writeHead(code, { 'content-type': 'application/json' });

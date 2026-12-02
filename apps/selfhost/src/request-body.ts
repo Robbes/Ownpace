@@ -43,8 +43,9 @@ export class BodyTooLarge extends Error {
  * Read a JSON request body. The first appliance route to carry one is the
  * decision queue's resolve (0028 T1) — the owner's answer is the payload.
  * An empty body resolves to undefined; malformed JSON rejects, and the
- * caller answers 400 with the parse error verbatim (rule 9). A body over
- * `limit` rejects with `BodyTooLarge`, and no more of it is held.
+ * caller answers its own 400, in a sentence of ours rather than the parser's
+ * (workplan 0182 §3). A body over `limit` rejects with `BodyTooLarge`, and no
+ * more of it is held.
  */
 export function readJson(req: IncomingMessage, limit: number = APPLIANCE_BODY_LIMIT_BYTES): Promise<unknown> {
   return new Promise((resolve, reject) => {
