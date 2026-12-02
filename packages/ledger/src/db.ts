@@ -7,7 +7,7 @@ import { drizzle as drizzlePg } from 'drizzle-orm/node-postgres';
 import { Pool, type PoolClient, type QueryConfig } from 'pg';
 
 import * as schemaPg from './schema-pg.ts';
-import { log } from '@openmig/shared';
+import { fromOurDatabase, log } from '@openmig/shared';
 import {
   assertRoleName,
   isLedgerDriver,
@@ -124,6 +124,19 @@ export async function withTenant<T>(
  * sends one statement on the connection's own client and needs no handle.
  * Module-private: the one place the tenant is set stays in this file.
  */
+/**
+ * A step the scope takes itself on our database: taking the connection, or a
+ * statement the scope sends. What it throws is tagged as our own database
+ * failing (`fromOurDatabase`, workplan 0182 T6), and thrown on.
+ */
+async function ourDatabase<T>(step: () => Promise<T>): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    throw fromOurDatabase(error);
+  }
+}
+
 async function inTenantScope<T>(
   source: LedgerDriver | Pool,
   tenantId: string,
@@ -132,7 +145,15 @@ async function inTenantScope<T>(
   const driver = isLedgerDriver(source) ? source : pgDriver(source);
   // May WAIT on a single-connection driver — that is the point of the seam, and
   // the reason this is the only place a connection is taken. See `driver.ts`.
-  const conn = await driver.acquire();
+  //
+  // What taking the connection throws, and what the scope's own statements
+  // below throw, is our own database failing, whatever its words say:
+  // `connect ECONNREFUSED …` or `Connection terminated unexpectedly` carry no
+  // SQLSTATE and read like a target's socket. Each is tagged as ours where it
+  // is thrown (`fromOurDatabase`, workplan 0182 T6), so a run that stores a
+  // failure for a person does not tell them to check their own server. The
+  // caller's own work is not tagged: it may be a target's refusal.
+  const conn = await ourDatabase(() => driver.acquire());
   // Set once ROLLBACK fails: the connection may be left in an aborted transaction
   // (possibly still carrying app.current_tenant), so it must be DESTROYED rather
   // than returned for the next tenant to reuse.
@@ -144,7 +165,7 @@ async function inTenantScope<T>(
 
   try {
     // Begin transaction
-    await conn.query('BEGIN');
+    await ourDatabase(() => conn.query('BEGIN'));
 
     // Drop to the unprivileged role, if the driver was given one, BEFORE the
     // tenant context is set and before any of the caller's queries run.
@@ -158,18 +179,19 @@ async function inTenantScope<T>(
     // already issues. Nothing to remember to undo, and a connection handed back
     // to the pool carries no trace of it.
     if (driver.role) {
-      await conn.query(`SET LOCAL ROLE "${assertRoleName(driver.role)}"`);
+      const role = assertRoleName(driver.role);
+      await ourDatabase(() => conn.query(`SET LOCAL ROLE "${role}"`));
     }
 
     // Set tenant context - use set_config with bind param for safety
     // The third parameter `true` makes it transaction-local (equivalent to SET LOCAL)
-    await conn.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]);
+    await ourDatabase(() => conn.query("SELECT set_config('app.current_tenant', $1, true)", [tenantId]));
 
     // Run the function on the transaction's connection
     const result = await runAsHolder(conn, () => held.during(() => fn(conn)));
 
     // Commit transaction
-    await conn.query('COMMIT');
+    await ourDatabase(() => conn.query('COMMIT'));
     committed = true;
 
     return result;

@@ -24,7 +24,7 @@
  */
 
 import type { Response } from 'express';
-import { log, loggableError, newReference, recordAppEvent } from '@openmig/shared';
+import { faultOnOurSide, log, loggableError, newReference, recordAppEvent } from '@openmig/shared';
 
 /**
  * Log a fault under a new reference, record it for the operator's log page,
@@ -67,13 +67,9 @@ export function faultSentence(
     ...(typeof tenantId === 'string' && tenantId ? { tenantId } : {}),
     ...(mappingId ? { mappingId } : {}),
   });
-  // Written for a tester (the owner, 2026-10-14): what to do with the
-  // reference, which is to mention it to us. Where it leads, the log, is
-  // ours; the sentence used to send the reader there.
-  return (
-    `Something went wrong ${doing} — this is a fault on our side, not something ` +
-    `your input caused. Reference ${ref}: mention it when you contact us.`
-  );
+  // The sentence every fault on our side is said in, the worker's stored
+  // faults included (workplan 0182 T6), written for a tester.
+  return faultOnOurSide(doing, ref);
 }
 
 /** Log the fault with a reference and answer a 500 with a safe sentence carrying it. */

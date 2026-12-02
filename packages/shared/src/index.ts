@@ -133,6 +133,8 @@ export * from './logger.ts';
 export * from './loggable-error.ts';
 export * from './loggable-url.ts';
 export * from './app-event.ts';
+export * from './fault-on-our-side.ts';
+export * from './our-database.ts';
 export * from './unreadable-answer.ts';
 export * from './operator-log.ts';
 export * from './audit-export.ts';
