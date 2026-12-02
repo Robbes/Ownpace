@@ -24,11 +24,14 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { pgDump } from '@electric-sql/pglite-tools/pg_dump';
 import { PGlite as PGlite18 } from 'pglite-postgres18';
 import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
+import { errorWithoutValues } from '@openmig/shared';
 
 import {
   CARRIED_FROM_POSTGRES_MAJOR,
   PGLITE_POSTGRES_MAJOR,
   bytesIn,
+  fileSnapshot,
+  firstChange,
   flushDirectory,
   flushTree,
   mb,
@@ -403,7 +406,17 @@ export async function carryOver(input: CarryOverInput, say: Say = () => {}): Pro
   rmSync(input.readCopy, { recursive: true, force: true });
   rmSync(input.to, { recursive: true, force: true });
   say(`copying the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory (${mb(bytesBefore)}) to read it; the original stays as it is`);
+  // Nothing may write it meanwhile: the appliance holds its lock, but a release before this one
+  // took no lock, and a copy taken while it wrote is not a database.
+  const before = fileSnapshot(input.from);
   cpSync(input.from, input.readCopy, { recursive: true });
+  const changed = firstChange(before, fileSnapshot(input.from));
+  if (changed !== null) {
+    throw new Error(
+      `the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory changed while it was copied (${changed}): another ` +
+        'process writes to it. Stop it, and start the appliance again',
+    );
+  }
 
   const old = await openEngine('old', input.readCopy);
   let neu: { db: Engine; version: string } | undefined;
@@ -453,6 +466,20 @@ export async function carryOver(input: CarryOverInput, say: Say = () => {}): Pro
     await old.db.close().catch(() => {});
     throw err;
   }
+}
+
+/**
+ * Why the carry-over failed, as its process answers it to the start, which logs it and puts it in
+ * its refusal: the error's message without the values a database error quotes (workplan 0168),
+ * and its SQLSTATE, which says what kind of failure it was without them.
+ */
+export function whyItFailed(err: unknown): string {
+  const told = errorWithoutValues(err);
+  const message = told instanceof Error ? told.message : String(told);
+  const code = (err as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) && !message.includes(code)
+    ? `${message} (SQLSTATE ${code})`
+    : message;
 }
 
 /**

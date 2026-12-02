@@ -17,7 +17,23 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  appendFileSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,10 +43,19 @@ import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
 import type { LedgerConnection, LedgerDriver } from './driver.ts';
 import { runMigrations, listMigrationVersions } from './migrate.ts';
 import { createPgliteDb } from './pglite-driver.ts';
-import { attemptAt, flushTree, keptDirectories, pgVersionOf, pgliteLayout, readVerified } from './pglite-directory.ts';
+import {
+  attemptAt,
+  fileSnapshot,
+  firstChange,
+  flushTree,
+  keptDirectories,
+  pgVersionOf,
+  pgliteLayout,
+  readVerified,
+} from './pglite-directory.ts';
 import { holdPgliteLock } from './pglite-lock.ts';
 import { PgliteNotReady, moveCommand, readyPgliteDirectory, removeCommand, renameSoon } from './pglite-ready.ts';
-import { carryOver } from './pglite-carry-over.ts';
+import { carryOver, whyItFailed } from './pglite-carry-over.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations', import.meta.url));
 const T = '11111111-1111-4111-8111-111111111111';
@@ -586,5 +611,72 @@ describe('what the carry-over puts on the disk before the swap', () => {
       }
       expect(flushed).toHaveLength(files.length + dirs.length);
     }
+  });
+});
+
+describe('what the carry-over reads, and what it says', () => {
+  it('carries over beside the real directory when the configured one is a link to it, and the link goes on naming it', async () => {
+    if (process.platform === 'win32') return; // a symlink needs rights there; a junction is followed the same way
+    const root = freshRoot();
+    const real = join(root, 'big', 'pglite');
+    fakeCluster18(real);
+    mkdirSync(join(root, 'conf'));
+    const link = join(root, 'conf', 'pglite');
+    symlinkSync(real, link);
+    const { script, inputs } = agreeingCarryOver(root);
+    const ready = await readyPgliteDirectory({ dir: link, log: quiet, carryOverScript: script });
+    const [input] = inputs();
+    expect(input!.from).toBe(realpathSync(real));
+    expect(input!.to.startsWith(join(realpathSync(join(root, 'big')), 'pglite.carry-over'))).toBe(true);
+    expect(pgVersionOf(real)).toBe('19');
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    expect(pgVersionOf(link)).toBe('19');
+    expect(ready.carriedOver?.kept.startsWith(realpathSync(join(root, 'big')))).toBe(true);
+    expect(readdirSync(join(root, 'conf'))).toEqual(['pglite']);
+  });
+
+  it('tells a directory that changed while it was copied from one that did not', () => {
+    const root = freshRoot();
+    const dir = join(root, 'pglite');
+    mkdirSync(join(dir, 'base', '5'), { recursive: true });
+    writeFileSync(join(dir, 'PG_VERSION'), '18\n');
+    writeFileSync(join(dir, 'base', '5', '2619'), 'x'.repeat(8192));
+    writeFileSync(join(dir, 'base', '5', '2620'), 'y'.repeat(8192));
+    const before = fileSnapshot(dir);
+    expect(firstChange(before, fileSnapshot(dir))).toBeNull();
+
+    appendFileSync(join(dir, 'base', '5', '2619'), 'z');
+    expect(firstChange(before, fileSnapshot(dir))).toBe(join('base', '5', '2619'));
+
+    const again = fileSnapshot(dir);
+    writeFileSync(join(dir, 'base', '5', '2621'), 'new');
+    expect(firstChange(again, fileSnapshot(dir))).toBe(join('base', '5', '2621'));
+
+    const third = fileSnapshot(dir);
+    unlinkSync(join(dir, 'base', '5', '2620'));
+    expect(firstChange(third, fileSnapshot(dir))).toBe(join('base', '5', '2620'));
+
+    // Written over with as many bytes: its last write tells it.
+    const fourth = fileSnapshot(dir);
+    const later = new Date(Date.now() + 60_000);
+    utimesSync(join(dir, 'PG_VERSION'), later, later);
+    expect(firstChange(fourth, fileSnapshot(dir))).toBe('PG_VERSION');
+  });
+
+  it('says why it failed without the values a database error quotes, and with its SQLSTATE', () => {
+    // PGlite's error, as a COPY into the new cluster refusing a row would throw it.
+    const refused = Object.assign(new Error('invalid input syntax for type uuid: "a-value-of-the-ledger"'), {
+      code: '22P02',
+      severity: 'ERROR',
+      query: "COPY public.item FROM '/dev/blob'",
+      params: ['a-value-of-the-ledger'],
+    });
+    const why = whyItFailed(refused);
+    expect(why).not.toContain('a-value-of-the-ledger');
+    expect(why).toMatch(/^invalid input syntax for type uuid/);
+    expect(why).toMatch(/\(SQLSTATE 22P02\)$/);
+    // The check's own sentences carry names and counts only, and pass as they are.
+    const differ = 'the two databases do not agree, so nothing was swapped: public.item: 3000 rows became 2999';
+    expect(whyItFailed(new Error(differ))).toBe(differ);
   });
 });

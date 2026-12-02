@@ -17,7 +17,7 @@
  * waits for must not go on writing in a work area the next start removes.
  */
 
-import { carryOver, type CarryOverInput } from './pglite-carry-over.ts';
+import { carryOver, whyItFailed, type CarryOverInput } from './pglite-carry-over.ts';
 import { CARRY_OVER_RESULT } from './pglite-directory.ts';
 
 /** One line of this program's answer, to the start that reads it. */
@@ -41,8 +41,8 @@ try {
   answer(`${CARRY_OVER_RESULT}${JSON.stringify({ ok: true, summary })}`);
   process.exitCode = 0;
 } catch (err) {
-  const reason = err instanceof Error ? err.message : String(err);
-  answer(`${CARRY_OVER_RESULT}${JSON.stringify({ ok: false, reason })}`);
+  // The start logs it: a database error's message can quote a row's values (0168), so not those.
+  answer(`${CARRY_OVER_RESULT}${JSON.stringify({ ok: false, reason: whyItFailed(err) })}`);
   process.exitCode = 1;
 }
 // The channel to the start would keep this process alive. Ours to close now, not the start's

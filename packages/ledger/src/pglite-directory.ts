@@ -20,12 +20,13 @@ import {
   openSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   renameSync,
   statfsSync,
   writeSync,
 } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 
 /** The PostgreSQL major this build's PGlite writes and opens (PGlite 0.6). */
 export const PGLITE_POSTGRES_MAJOR = '19';
@@ -76,8 +77,26 @@ export interface PgliteLayout {
   readonly keptPrefix: string;
 }
 
+/**
+ * The directory as the file system has it. A link to it (a symlink, a Windows junction) is
+ * followed first, so that everything beside it, the room measured, the copy, the work area, the
+ * kept directory and both renames, is beside the real directory and on its volume, and the link
+ * goes on naming the database after the swap. A directory not made yet keeps its name, its parent
+ * followed.
+ */
+function realDirectory(path: string): string {
+  for (const real of [() => realpathSync.native(path), () => join(realpathSync.native(dirname(path)), basename(path))]) {
+    try {
+      return real();
+    } catch (err) {
+      if (codeOf(err) !== 'ENOENT' && codeOf(err) !== 'ENOTDIR') throw err;
+    }
+  }
+  return path;
+}
+
 export function pgliteLayout(dataDir: string): PgliteLayout {
-  const dir = resolve(dataDir);
+  const dir = realDirectory(resolve(dataDir));
   const root = dirname(dir);
   const name = basename(dir);
   return {
@@ -208,6 +227,31 @@ export function bytesIn(path: string): number {
   let total = 0;
   for (const entry of readdirSync(path)) total += bytesIn(join(path, entry));
   return total;
+}
+
+/**
+ * Every file under a directory, by its path there, with its size and its last write: what a copy
+ * is checked against, taken before and after it.
+ */
+export function fileSnapshot(dir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  const walk = (d: string): void => {
+    for (const entry of readdirSync(d)) {
+      const path = join(d, entry);
+      const st = lstatSync(path);
+      if (st.isDirectory()) walk(path);
+      else files.set(relative(dir, path), `${st.size} ${st.mtimeMs}`);
+    }
+  };
+  walk(dir);
+  return files;
+}
+
+/** The first file two snapshots disagree on (added, gone, grown or written), or null. */
+export function firstChange(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): string | null {
+  for (const [path, was] of before) if (after.get(path) !== was) return path;
+  for (const path of after.keys()) if (!before.has(path)) return path;
+  return null;
 }
 
 /** The bytes free to this process on the volume that holds `path`. */
