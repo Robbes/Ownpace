@@ -92,7 +92,7 @@ const refused = (left: number): Answer => [
   422,
   {
     error: 'refused_login',
-    message: 'The server did not accept this password. Check it and try again.',
+    message: 'The server did not accept this password.',
     tries: { left, locked: left === 0 },
   },
 ];

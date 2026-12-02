@@ -126,8 +126,8 @@ const SAID = {
   ref_missing: 'Send the "ref" of the card, as the grant page read it.',
   values_missing: 'Send "values", an object of the fields the card asks for.',
   values_not_the_fields: `Send exactly the fields the card asks for, each filled in with at most ${VALUE_LIMIT} characters.`,
-  refused_login: 'The server did not accept this password. Check it and try again.',
-  unreachable: 'The server could not be reached. This is not your password. Try again in a few minutes.',
+  refused_login: 'The server did not accept this password.',
+  unreachable: 'The server could not be reached. This is not a problem with your password. Try again in a few minutes.',
   face_missing: 'Your password works, but the server gives no access to some of what this link copies.',
   card_locked: 'Too many tries on this link. Ask the person who sent you the link for a new one.',
 } as const;

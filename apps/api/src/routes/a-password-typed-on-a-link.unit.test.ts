@@ -95,8 +95,8 @@ const { ALREADY_CONNECTED, NOTHING_LEFT_TO_GRANT } = await import('./migrations/
 const SAID = {
   json_only: 'Send the password as JSON (application/json).',
   body_too_large: 'The body is larger than the 4 KiB this route reads.',
-  refused_login: 'The server did not accept this password. Check it and try again.',
-  unreachable: 'The server could not be reached. This is not your password. Try again in a few minutes.',
+  refused_login: 'The server did not accept this password.',
+  unreachable: 'The server could not be reached. This is not a problem with your password. Try again in a few minutes.',
   face_missing: 'Your password works, but the server gives no access to some of what this link copies.',
   card_locked: 'Too many tries on this link. Ask the person who sent you the link for a new one.',
 } as const;

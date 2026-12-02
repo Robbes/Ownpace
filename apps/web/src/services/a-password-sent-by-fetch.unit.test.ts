@@ -55,7 +55,7 @@ describe('the call (0174 §5.3)', () => {
 });
 
 /** The refused login's sentence, which the page never shows: it words the category itself. */
-const REFUSED_LOGIN = 'The server did not accept this password. Check it and try again.';
+const REFUSED_LOGIN = 'The server did not accept this password.';
 
 describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
   it.each([
@@ -80,7 +80,7 @@ describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
     ],
     ['refused, three left', 422, { error: 'refused_login', message: REFUSED_LOGIN, tries: { left: 3, locked: false } }, { kind: 'refused_login', left: 3 }],
     ['refused, the fifth', 422, { error: 'refused_login', message: REFUSED_LOGIN, tries: { left: 0, locked: true } }, { kind: 'locked' }],
-    ['unreachable', 422, { error: 'unreachable', message: 'The server could not be reached.', tries: { left: 5, locked: false } }, { kind: 'unreachable' }],
+    ['unreachable', 422, { error: 'unreachable', message: 'The server could not be reached. This is not a problem with your password. Try again in a few minutes.', tries: { left: 5, locked: false } }, { kind: 'unreachable' }],
     ['a face refused', 422, { error: 'face_missing', message: 'Your password works.', faces: ['email', 'nonsense'] }, { kind: 'face_missing', faces: ['email'] }],
     // `card_locked` since workplan 0182 T3 (`locked` was its status's own name): read by the status.
     ['locked', 423, { error: 'card_locked', message: 'Too many tries on this link.' }, { kind: 'locked' }],

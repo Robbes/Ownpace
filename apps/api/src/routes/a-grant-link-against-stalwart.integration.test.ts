@@ -270,7 +270,7 @@ describe.skipIf(!stalwart)('a person’s password, typed on their link, against 
 
       const wrong = await anna.put(token, c.ref, want.wrong);
       expect(wrong.status, `${label}: ${wrong.text}`).toBe(422);
-      expect(wrong.body, label).toEqual({ error: 'refused_login', message: 'The server did not accept this password. Check it and try again.', tries: { left: 4, locked: false } });
+      expect(wrong.body, label).toEqual({ error: 'refused_login', message: 'The server did not accept this password.', tries: { left: 4, locked: false } });
       expect((await triesOf(owner, id, c.ref))?.refused, label).toBe(1);
       if (want.role === 'target') {
         const stored = await secretOf(owner, want.kind === 'jmap' ? C.jmapTarget : C.imapTarget);
@@ -315,7 +315,7 @@ describe.skipIf(!stalwart)('a person’s password, typed on their link, against 
     for (const left of [4, 3, 2, 1, 0]) {
       const res = await anna.put(token, source.ref, WRONG.lock);
       expect(res.status, res.text).toBe(422);
-      expect(res.body).toEqual({ error: 'refused_login', message: 'The server did not accept this password. Check it and try again.', tries: { left, locked: left === 0 } });
+      expect(res.body).toEqual({ error: 'refused_login', message: 'The server did not accept this password.', tries: { left, locked: left === 0 } });
     }
     expect(logins.source - before, 'five logins at Stalwart').toBe(5);
 
