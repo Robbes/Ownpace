@@ -91,7 +91,7 @@ beforeEach(() => {
   process.env.JWT_SECRET = SECRET;
   delete process.env.JWT_ISSUER;
   // `getAuthPool` makes its pool when first asked; no case here connects it.
-  vi.stubEnv('APP_DATABASE_URL', 'postgres://nobody@127.0.0.1:9/none');
+  vi.stubEnv('APP_DATABASE_URL', 'postgres://nobody@db.stand-in.invalid/none');
   waiting.invitations = [];
   __setMembershipLookupForTests(async () => ({ role: 'admin' }));
   __setMembershipsLookupForTests(async () => []);
