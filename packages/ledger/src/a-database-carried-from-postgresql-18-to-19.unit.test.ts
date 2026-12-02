@@ -17,7 +17,7 @@
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -27,7 +27,7 @@ import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
 import type { LedgerConnection, LedgerDriver } from './driver.ts';
 import { runMigrations, listMigrationVersions } from './migrate.ts';
 import { createPgliteDb } from './pglite-driver.ts';
-import { keptDirectories, pgVersionOf, pgliteLayout } from './pglite-directory.ts';
+import { flushTree, keptDirectories, pgVersionOf, pgliteLayout, readVerified } from './pglite-directory.ts';
 import { holdPgliteLock } from './pglite-lock.ts';
 import { PgliteNotReady, readyPgliteDirectory } from './pglite-ready.ts';
 import { carryOver } from './pglite-carry-over.ts';
@@ -286,6 +286,24 @@ describe('what else a start can find where the database should be', () => {
     expect(existsSync(layout.work)).toBe(false);
   });
 
+  it('reads a mark cut short as not checked, and moves nothing on it', async () => {
+    // A stop while verified.json was written, or before the disk had it: an empty file, or half
+    // of one. The checked-looking cluster beside it is not moved into the database's place.
+    for (const mark of ['', '{"fromVersion": "18.7", "toVer']) {
+      const root = freshRoot();
+      const dir = join(root, 'pglite');
+      const layout = pgliteLayout(dir);
+      fakeCluster(join(root, 'pglite.postgresql-18-20261202T080000Z'), '18');
+      fakeCluster(layout.newCluster, '19');
+      writeFileSync(layout.verified, mark);
+      const refused = await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e);
+      expect(refused, JSON.stringify(mark)).toBeInstanceOf(PgliteNotReady);
+      expect((refused as Error).message).toMatch(/There is no database in .*Nothing was changed/);
+      expect(pgVersionOf(dir)).toBeNull();
+      expect(pgVersionOf(layout.newCluster)).toBe('19');
+    }
+  });
+
   it('refuses a missing database beside a kept 18 directory with nothing checked, saying how to put it back', async () => {
     const root = freshRoot();
     const dir = join(root, 'pglite');
@@ -319,11 +337,59 @@ describe('what else a start can find where the database should be', () => {
     expect(readdirSync(root)).toEqual([]);
   });
 
+  it('reads the mark a carry-over wrote, and nothing less', () => {
+    const root = freshRoot();
+    const mark = join(root, 'verified.json');
+    expect(readVerified(mark)).toBeNull();
+    const summary = { fromVersion: '18.7', toVersion: '19.0', tables: 34, rows: 4270, sequences: 0, migrations: 73, carrySeconds: 1, checkSeconds: 1, bytesBefore: 1, bytesAfter: 1, sameButPrinted: [] };
+    for (const cut of ['', ' ', '{', JSON.stringify(summary).slice(0, 40), 'null', '[]', '{"fromVersion": 18}']) {
+      writeFileSync(mark, cut);
+      expect(readVerified(mark), JSON.stringify(cut)).toBeNull();
+    }
+    writeFileSync(mark, JSON.stringify(summary));
+    expect(readVerified(mark)).toEqual(summary);
+  });
+
   it('keeps the 18 directory\'s name in its own date, beside the database, on one volume', () => {
     const layout = pgliteLayout('/data/state/pglite');
     expect(layout.root).toBe('/data/state');
     expect(layout.work).toBe('/data/state/pglite.carry-over');
     expect(layout.lock).toBe('/data/state/pglite.lock');
     expect(layout.keptPrefix).toBe('pglite.postgresql-18-');
+  });
+});
+
+describe('what the carry-over puts on the disk before the swap', () => {
+  it('flushes every file of a tree, and on POSIX each directory after what it holds, following no link', () => {
+    const root = freshRoot();
+    const tree = join(root, 'tree');
+    mkdirSync(join(tree, 'base', '5'), { recursive: true });
+    mkdirSync(join(tree, 'empty'));
+    writeFileSync(join(tree, 'PG_VERSION'), '19\n');
+    writeFileSync(join(tree, 'base', '5', '2619'), 'x'.repeat(8192));
+    const outside = join(root, 'outside');
+    writeFileSync(outside, 'not ours');
+    if (process.platform !== 'win32') symlinkSync(outside, join(tree, 'link'));
+
+    const flushed: string[] = [];
+    flushTree(tree, (_fd, path) => flushed.push(relative(root, path) || '.'));
+
+    const files = ['tree/PG_VERSION', join('tree', 'base', '5', '2619')];
+    for (const f of files) expect(flushed).toContain(f);
+    expect(flushed).not.toContain('outside');
+    expect(flushed.filter((p) => p.endsWith('link'))).toEqual([]);
+    if (process.platform === 'win32') {
+      expect(flushed.sort()).toEqual(files.sort());
+    } else {
+      const dirs = ['tree', join('tree', 'base'), join('tree', 'base', '5'), join('tree', 'empty')];
+      for (const d of dirs) expect(flushed).toContain(d);
+      // A directory after everything in it: a crash between leaves no name ahead of its file.
+      for (const p of flushed) {
+        for (const d of dirs) {
+          if (p !== d && p.startsWith(`${d}/`)) expect(flushed.indexOf(p), `${p} before ${d}`).toBeLessThan(flushed.indexOf(d));
+        }
+      }
+      expect(flushed).toHaveLength(files.length + dirs.length);
+    }
   });
 });

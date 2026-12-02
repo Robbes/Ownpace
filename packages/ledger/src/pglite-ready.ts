@@ -20,7 +20,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, rmdirSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +31,7 @@ import {
   CARRY_OVER_RESULT,
   PGLITE_POSTGRES_MAJOR,
   bytesIn,
+  flushDirectory,
   freeBytesAt,
   isEmptyDirectory,
   keptDirectories,
@@ -38,6 +39,7 @@ import {
   mb,
   pgVersionOf,
   pgliteLayout,
+  readVerified,
   type CarryOverSummary,
   type PgliteLayout,
 } from './pglite-directory.ts';
@@ -140,13 +142,14 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
 
   // No cluster at the directory: a new install, a stop inside the swap, or a directory gone.
   const kept = keptDirectories(layout);
-  const verified = existsSync(layout.verified) && pgVersionOf(layout.newCluster) === PGLITE_POSTGRES_MAJOR;
+  // A mark cut short (a stop while it was written) reads as not checked: nothing is moved on it.
+  const summary = pgVersionOf(layout.newCluster) === PGLITE_POSTGRES_MAJOR ? readVerified(layout.verified) : null;
   const usable = !existsSync(layout.dir) || isEmptyDirectory(layout.dir);
-  if (kept.length > 0 && verified && usable) {
+  if (kept.length > 0 && summary !== null && usable) {
     // Stopped between the two renames: the 18 directory is kept already, the checked one waits.
     if (existsSync(layout.dir)) rmdirSync(layout.dir);
     renameSync(layout.newCluster, layout.dir);
-    const summary = JSON.parse(readFileSync(layout.verified, 'utf8')) as CarryOverSummary;
+    flushDirectory(layout.root);
     rmSync(layout.work, { recursive: true, force: true });
     const keptPath = kept[kept.length - 1]!;
     log.warn(`[pglite] a carry-over stopped inside its swap; the checked PostgreSQL ${PGLITE_POSTGRES_MAJOR} directory is now ${layout.dir}`);
@@ -230,6 +233,7 @@ async function carryOverNow(
     );
   }
   try {
+    flushDirectory(layout.root);
     renameSync(layout.newCluster, layout.dir);
   } catch (err) {
     // The 18 directory is kept already and the checked one waits in the work area: the state
@@ -242,6 +246,7 @@ async function carryOverNow(
       { cause: err },
     );
   }
+  flushDirectory(layout.root);
   rmSync(layout.work, { recursive: true, force: true });
   const s = result.summary;
   log.warn(

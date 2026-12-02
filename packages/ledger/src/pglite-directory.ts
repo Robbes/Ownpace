@@ -12,7 +12,18 @@
  * anything opens it, and the carry-over's own process imports the engines.
  */
 
-import { existsSync, lstatSync, readFileSync, readdirSync, statfsSync } from 'node:fs';
+import {
+  closeSync,
+  existsSync,
+  fsyncSync,
+  lstatSync,
+  openSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  statfsSync,
+  writeSync,
+} from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
 /** The PostgreSQL major this build's PGlite writes and opens (PGlite 0.6). */
@@ -146,6 +157,95 @@ export function freeBytesAt(path: string): number {
 /** True when `path` is a directory with nothing in it. */
 export function isEmptyDirectory(path: string): boolean {
   return existsSync(path) && lstatSync(path).isDirectory() && readdirSync(path).length === 0;
+}
+
+/** Hands a file or directory, open, to the disk; a parameter, so a test sees what was flushed. */
+export type Flush = (fd: number, path: string) => void;
+
+const toDisk: Flush = (fd) => fsyncSync(fd);
+
+/**
+ * A tree's files, and on POSIX its directories, on the disk, each directory after what it holds
+ * (0181 §3.2 step 6). PGlite never asks for that: what it writes reaches the disk when the system
+ * writes it back, and a power cut after the swap but before then would leave the database's name
+ * on a cluster that is not whole. Links are not followed.
+ */
+export function flushTree(path: string, flush: Flush = toDisk): void {
+  const st = lstatSync(path);
+  if (st.isDirectory()) {
+    for (const entry of readdirSync(path)) flushTree(join(path, entry), flush);
+    flushDirectory(path, flush);
+  } else if (st.isFile()) {
+    // Windows flushes a file only through a handle that may write to it.
+    const fd = openSync(path, 'r+');
+    try {
+      flush(fd, path);
+    } finally {
+      closeSync(fd);
+    }
+  }
+}
+
+/**
+ * A directory's entries on the disk: what a rename or a new file in it changed. Windows opens no
+ * directory to flush it, and NTFS keeps a rename in its own journal, so there this does nothing;
+ * a file system that cannot flush a directory says so (EINVAL), and is let be.
+ */
+export function flushDirectory(path: string, flush: Flush = toDisk): void {
+  if (process.platform === 'win32') return;
+  const fd = openSync(path, 'r');
+  try {
+    flush(fd, path);
+  } catch (err) {
+    if (codeOf(err) !== 'EINVAL' && codeOf(err) !== 'ENOTSUP') throw err;
+  } finally {
+    closeSync(fd);
+  }
+}
+
+/** A file on the disk before its name is: written beside, flushed, renamed, its directory flushed. */
+export function writeFileDurably(path: string, text: string, flush: Flush = toDisk): void {
+  const partial = `${path}.partial`;
+  const fd = openSync(partial, 'w');
+  try {
+    writeSync(fd, text);
+    flush(fd, partial);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(partial, path);
+  flushDirectory(dirname(path), flush);
+}
+
+/**
+ * What a carry-over wrote once its check passed, or null: a mark that is missing, or cut short (a
+ * stop while it was written, or before the disk had it), reads as not checked.
+ */
+export function readVerified(path: string): CarryOverSummary | null {
+  let text: string;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    if (codeOf(err) === 'ENOENT' || codeOf(err) === 'ENOTDIR') return null;
+    throw err;
+  }
+  try {
+    const v = JSON.parse(text) as Partial<CarryOverSummary> | null;
+    if (
+      v !== null &&
+      typeof v === 'object' &&
+      typeof v.fromVersion === 'string' &&
+      typeof v.toVersion === 'string' &&
+      typeof v.tables === 'number' &&
+      typeof v.rows === 'number' &&
+      Array.isArray(v.sameButPrinted)
+    ) {
+      return v as CarryOverSummary;
+    }
+  } catch {
+    // Cut short: not checked.
+  }
+  return null;
 }
 
 /** Megabytes, for a log line. */

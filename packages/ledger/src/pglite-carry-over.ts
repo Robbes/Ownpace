@@ -16,7 +16,8 @@
  * the start's, after this process said the two agree.
  */
 
-import { cpSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
@@ -28,7 +29,10 @@ import {
   CARRIED_FROM_POSTGRES_MAJOR,
   PGLITE_POSTGRES_MAJOR,
   bytesIn,
+  flushDirectory,
+  flushTree,
   mb,
+  writeFileDurably,
   type CarryOverSummary,
 } from './pglite-directory.ts';
 
@@ -451,11 +455,15 @@ export async function carryOver(input: CarryOverInput, say: Say = () => {}): Pro
   }
 }
 
-/** The mark that the work area holds a checked cluster, written in one rename. */
+/**
+ * The mark that the work area holds a checked cluster. PGlite never flushes, so the cluster goes
+ * to the disk first, then the mark, written in one rename, then the directories that name them:
+ * a mark the start reads is never ahead of the cluster it vouches for.
+ */
 function finish(input: CarryOverInput, summary: CarryOverSummary): CarryOverSummary {
-  const partial = `${input.verified}.partial`;
-  writeFileSync(partial, `${JSON.stringify(summary, null, 2)}\n`);
-  renameSync(partial, input.verified);
+  flushTree(input.to);
+  writeFileDurably(input.verified, `${JSON.stringify(summary, null, 2)}\n`);
+  flushDirectory(dirname(dirname(input.verified)));
   rmSync(input.readCopy, { recursive: true, force: true });
   return summary;
 }
