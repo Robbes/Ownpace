@@ -19,12 +19,13 @@
  *   `retryAfterMs`, a validation's `details` and the rest), and never under
  *   the refusal's own names or the old ones (`reason`, `reasonNl`, `hint`).
  *
- * Every refusal goes through this function, as every fault goes through
- * `serverFault` (`server-fault.ts`), which stays the one way to answer a 500:
- * a fault on our side, with a reference. That no refusal is written anywhere
- * else is held by `every-refusal-goes-through-the-writer.unit.test.ts`, whose
- * list of today's refusals written in place only shrinks, as the route groups
- * move here (0182 T3).
+ * Every refusal goes through this function. A fault goes through its 500
+ * case, `writeFault`, in the same shape (0182 §3: every fault already went
+ * through `serverFault`, "which becomes its 500 case"), and only
+ * `server-fault.ts` calls that: `serverFault`, with a reference, and
+ * `configurationFault`, whose sentence is the fix. That no refusal is written
+ * anywhere else, and that nothing else takes the fault path, is held by
+ * `every-refusal-goes-through-the-writer.unit.test.ts`.
  *
  * A call that breaks the shape throws, before anything is answered: it is a
  * mistake in our code, which the tests of the route that makes it find, and
@@ -93,12 +94,33 @@ function asCode(name: string): string {
 }
 
 /**
+ * The code and the sentence, checked as every answer of this file checks
+ * them: a code that is a code and not the status's own name, and a sentence.
+ */
+function checkedCodeAndSentence(writer: string, status: number, said: { readonly error: unknown; readonly message: unknown }): void {
+  if (typeof said.error !== 'string' || !CODE.test(said.error)) {
+    throw new TypeError(
+      `${writer}: error ${JSON.stringify(said.error)} is no code; a code is lowercase letters, digits and underscores`,
+    );
+  }
+  const name = STATUS_CODES[status];
+  if (name !== undefined && said.error === asCode(name)) {
+    throw new TypeError(
+      `${writer}: error ${said.error} is ${status}'s own name, which the status already says; the code says what was refused`,
+    );
+  }
+  if (typeof said.message !== 'string' || said.message.trim() === '') {
+    throw new TypeError(`${writer}: ${said.error} has no message, the sentence for the person who pressed`);
+  }
+}
+
+/**
  * Answer a refusal: `status`, from 400 up and not 500, with `{ error,
  * message, messageNl? }` and the door's own fields beside them.
  *
  * `status` is a refusal's or a 5xx of ours with a sentence of ours (a 502
- * that says a job could not be queued, a 503); a 500 is a fault, said with a
- * reference by `serverFault`.
+ * that says a job could not be queued, a 503); a 500 is a fault, said by
+ * `server-fault.ts` through `writeFault`.
  */
 export function writeRefusal<const S extends Refusal>(
   res: Response,
@@ -112,20 +134,7 @@ export function writeRefusal<const S extends Refusal>(
   if (status === 500) {
     throw new RangeError('writeRefusal: a 500 is a fault on our side, said with a reference by serverFault');
   }
-  if (typeof said.error !== 'string' || !CODE.test(said.error)) {
-    throw new TypeError(
-      `writeRefusal: error ${JSON.stringify(said.error)} is no code; a code is lowercase letters, digits and underscores`,
-    );
-  }
-  const name = STATUS_CODES[status];
-  if (name !== undefined && said.error === asCode(name)) {
-    throw new TypeError(
-      `writeRefusal: error ${said.error} is ${status}'s own name, which the status already says; the code says what was refused`,
-    );
-  }
-  if (typeof said.message !== 'string' || said.message.trim() === '') {
-    throw new TypeError(`writeRefusal: ${said.error} has no message, the sentence for the person who pressed`);
-  }
+  checkedCodeAndSentence('writeRefusal', status, said);
   if (said.messageNl !== undefined) {
     if (typeof said.messageNl !== 'string') {
       throw new TypeError(`writeRefusal: ${said.error} has a messageNl that is no string; leave it out where there is no Dutch`);
@@ -152,4 +161,44 @@ export function writeRefusal<const S extends Refusal>(
     ...(said.messageNl === undefined ? {} : { messageNl: said.messageNl }),
     ...fields,
   });
+}
+
+/**
+ * What a fault says: a code and its sentence, and nothing else. No Dutch: the
+ * web says a fault in the reader's language from its reference (`serverMessage`,
+ * `answer.fault`), and a configuration fault speaks to the operator.
+ */
+export interface Fault {
+  /** A code a program matches, as a refusal's: `list_failed`, `auth_not_configured`. */
+  readonly error: string;
+  /** The sentence: a fault on our side with its reference, or the setting that fixes it. */
+  readonly message: string;
+  readonly messageNl?: never;
+  readonly reason?: never;
+  readonly reasonNl?: never;
+  readonly hint?: never;
+}
+
+/** A fault's own fields: what `said` may hold, and nothing else. */
+const A_FAULTS_OWN = new Set(['error', 'message']);
+
+/**
+ * The writer's 500 case: answer a fault in the shape every refusal answers,
+ * `{ error, message }` (0182 §3). Only `server-fault.ts` calls this
+ * (`every-refusal-goes-through-the-writer.unit.test.ts` holds that), so a
+ * route answers a fault with `serverFault`, never with a 500 of its own.
+ * Like `writeRefusal`, a call that breaks the shape throws before anything is
+ * answered.
+ */
+export function writeFault<const F extends Fault>(
+  res: Response,
+  said: F & { readonly [K in Exclude<keyof F, keyof Fault>]: never } & { readonly error: CodeOf<F['error']> },
+): void {
+  checkedCodeAndSentence('writeFault', 500, said);
+  for (const key of Object.keys(said)) {
+    if (!A_FAULTS_OWN.has(key)) {
+      throw new TypeError(`writeFault: ${said.error} says ${key}, which no fault says; a fault says its code and its sentence`);
+    }
+  }
+  res.status(500).json({ error: said.error, message: said.message });
 }

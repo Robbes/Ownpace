@@ -354,7 +354,7 @@ describe("a person's page (0153 T5)", () => {
       statusText: 'Error',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'list_failed', reason: 'Something went wrong. Reference 1a2b3c4d.' },
+      data: { error: 'list_failed', message: 'Something went wrong. Reference 1a2b3c4d.' },
     };
     peopleMock.mockRejectedValue(err);
     renderAt();

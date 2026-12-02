@@ -68,33 +68,6 @@ const THE_WRITER = 'write-refusal.ts';
  */
 const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; why: string }> = [
   {
-    file: 'server-fault.ts',
-    marker: 'res.status(500).json({ error: code, reason: faultSentence(res, code, doing, error) })',
-    why:
-      "serverFault's own 500: the one writer of a fault, with a reference (0079). It becomes the " +
-      "writer's 500 case when faults answer the one shape too (0182 §3).",
-  },
-  {
-    file: 'middleware/auth.ts',
-    marker: "error: 'Server Configuration Error',",
-    why:
-      'A configuration 500 whose sentence is the fix, the variable the operator has to set ' +
-      '(every-500-carries-a-reference.unit.test.ts).',
-  },
-  {
-    file: 'routes/billing/index.ts',
-    marker: "error: 'Configuration error',",
-    why: "The same: the payment provider's key is not configured (every-500-carries-a-reference.unit.test.ts).",
-  },
-  {
-    file: 'routes/billing/index.ts',
-    marker: "error: 'vies_requester_misconfigured'",
-    why:
-      'The same: half a VIES requester pair, and the sentence names the two variables to set together ' +
-      '(every-500-carries-a-reference.unit.test.ts). Named by 0182 T3, group 2: a reclassification of an ' +
-      'answer counted from the start, not a refusal moved.',
-  },
-  {
     file: 'routes/address-changes.ts',
     marker: 'res.status(outcome.status).json(outcome.row)',
     why: 'A row written: a 200 or a 201, the status the transaction computed.',
@@ -105,6 +78,19 @@ const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; why: string }>
     why: 'Readiness for a load balancer, 200 or 503 when nothing can be served: read by a machine, not a person.',
   },
 ];
+
+/**
+ * The answers 0182 §2.1 counted that are faults, which `NOT_REFUSALS` named
+ * until 0182 T3's last group (5b) moved them to the writer's 500 case
+ * (`writeFault`), which only `server-fault.ts` takes: `serverFault`'s own 500,
+ * and the three configuration 500s whose sentence is the fix
+ * (`configurationFault`, each named in `every-500-carries-a-reference`). They
+ * are no refusal written anywhere now; they are kept here for the count.
+ */
+const FAULTS_ONCE_NAMED = 4;
+
+/** The writer's 500 case, and the one file that may take it. */
+const THE_FAULT_PATH = { name: 'writeFault', takenIn: 'server-fault.ts' } as const;
 
 /**
  * Today's refusals written in place, by file, relative to `apps/api/src`.
@@ -389,8 +375,9 @@ describe('every refusal goes through the one writer (0182 T1)', () => {
     expect(CEILING.anotherWay).toBeLessThanOrEqual(AT_THE_START.anotherWay);
     expect([...Object.values(WRITTEN_IN_PLACE), ...Object.values(ANSWERED_ANOTHER_WAY)].every((n) => n > 0)).toBe(true);
     // Where they started, against 0182 §2.1: 571 written in place, less the
-    // six answers that are no refusals.
-    expect(AT_THE_START.inPlace + NOT_REFUSALS.length).toBe(571);
+    // six answers that were no refusals, four of them faults since moved to
+    // the writer's 500 case.
+    expect(AT_THE_START.inPlace + NOT_REFUSALS.length + FAULTS_ONCE_NAMED).toBe(571);
   });
 
   it('names each answer that is no refusal by a marker that still matches exactly one', () => {
@@ -401,10 +388,35 @@ describe('every refusal goes through the one writer (0182 T1)', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('has the writer write the one refusal it is for', () => {
+  it('has the writer write the refusal and the fault it is for, and nothing else', () => {
     const text = readFileSync(join(SRC, THE_WRITER), 'utf8');
-    expect(answeredIn(THE_WRITER, text)).toEqual({ inPlace: [expect.any(Number)], anotherWay: [] });
+    expect(answeredIn(THE_WRITER, text)).toEqual({ inPlace: [expect.any(Number), expect.any(Number)], anotherWay: [] });
     expect(text).toMatch(/export function writeRefusal</);
+    expect(text).toMatch(/export function writeFault</);
+  });
+
+  it('has only server-fault.ts take the fault path, which writes a 500 (0182 §3)', () => {
+    // `serverFault` with a reference, and `configurationFault` with the
+    // sentence that is the fix: a 500 is never a refusal a route writes.
+    const takers = shippedFiles().flatMap((file) => {
+      const rel = relative(SRC, file);
+      if (rel === THE_WRITER) return [];
+      const source = ts.createSourceFile(rel, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      const found: string[] = [];
+      const visit = (node: ts.Node): void => {
+        if (ts.isImportSpecifier(node) && (node.propertyName ?? node.name).text === THE_FAULT_PATH.name) {
+          found.push(`${rel}: imports it`);
+        }
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === THE_FAULT_PATH.name) {
+          found.push(`${rel}: calls it`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+      return found;
+    });
+    const at = THE_FAULT_PATH.takenIn;
+    expect(takers).toEqual([`${at}: imports it`, `${at}: calls it`, `${at}: calls it`]);
   });
 
   it('counts what it says it counts', () => {

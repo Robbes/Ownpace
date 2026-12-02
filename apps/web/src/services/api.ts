@@ -229,14 +229,15 @@ export function serverMessage(err: unknown): string {
 
 /**
  * The reference a fault on our side carries in its sentence (`serverFault`:
- * "Reference 0a1b2c3d: mention it when you contact us."), or undefined.
+ * "Reference 0a1b2c3d: mention it when you contact us."), or undefined. The
+ * sentence is `message`, as every refusal's is (workplan 0182 T3); a fault
+ * said it as `reason` before.
  */
 export function referenceIn(err: unknown): string | undefined {
   const data: unknown = axios.isAxiosError(err) ? err.response?.data : undefined;
   if (!data || typeof data !== 'object') return undefined;
-  const d = data as { reason?: unknown; message?: unknown };
-  const sentence = [d.reason, d.message].find((v): v is string => typeof v === 'string');
-  return sentence ? /\bReference ([0-9a-f]{8})\b/.exec(sentence)?.[1] : undefined;
+  const { message } = data as { message?: unknown };
+  return typeof message === 'string' ? /\bReference ([0-9a-f]{8})\b/.exec(message)?.[1] : undefined;
 }
 
 /**

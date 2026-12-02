@@ -203,7 +203,7 @@ describe('Delete all of these here too, answered over HTTP', () => {
       status: 500,
       data: {
         error: 'deletion_apply_failed',
-        reason: "Something went wrong queuing this deletion's removal — this is a fault on our side. Reference QX7.",
+        message: "Something went wrong queuing this deletion's removal — this is a fault on our side. Reference QX7.",
       },
     });
     managed();

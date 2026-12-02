@@ -26,7 +26,7 @@ import {
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
 import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
 import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, log, withoutTrailing } from '@openmig/shared';
-import { serverFault } from '../server-fault.ts';
+import { configurationFault, serverFault } from '../server-fault.ts';
 
 export interface JwtPayload {
   sub: string;
@@ -297,7 +297,7 @@ const NO_VERIFIER =
  * Thrown when verification is not configured: neither JWT_SECRET nor
  * JWT_ISSUER outside NODE_ENV `development` and `test`, or JWT_ISSUER without
  * JWT_AUDIENCE anywhere. Its message names the setting, and is the 500's
- * whole answer.
+ * sentence, under `auth_not_configured` (`configurationFault`).
  */
 class AuthNotConfiguredError extends Error {
   constructor(message = NO_VERIFIER) {
@@ -1253,10 +1253,8 @@ export async function authenticate(
  */
 function respondToAuthError(res: Response, error: unknown): void {
   if (error instanceof AuthNotConfiguredError) {
-    res.status(500).json({
-      error: 'Server Configuration Error',
-      message: error.message,
-    });
+    // Our configuration, said as the setting that fixes it (workplan 0182 T3).
+    configurationFault(res, 'auth_not_configured', error.message);
   } else if (error instanceof jwt.TokenExpiredError) {
     // Must be checked BEFORE JsonWebTokenError — TokenExpiredError extends it.
     res.status(401).json({

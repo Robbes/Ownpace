@@ -307,7 +307,7 @@ describe('a refused rescan, in the reader’s language', () => {
       statusText: 'Internal Server Error',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'sharing_rescan_failed', reason: FAULT },
+      data: { error: 'sharing_rescan_failed', message: FAULT },
     });
   /** The page for a Dutch reader, who presses its refresh. */
   const renderInDutch = () => {

@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest';
 import express, { type Response } from 'express';
 import request from 'supertest';
 import { messagePair, type Bilingual } from '@openmig/shared';
-import { writeRefusal, type Refusal } from './write-refusal.ts';
+import { writeFault, writeRefusal, type Fault, type Refusal } from './write-refusal.ts';
 
 /** An app with one route that refuses as it is told. */
 function answering(refuse: (res: Response) => void) {
@@ -159,6 +159,64 @@ describe('writeRefusal: what it will not write', () => {
     // A code computed at run time is checked when it runs.
     const computed = (code: string) => () => writeRefusal(res, 409, { error: code, message: 'x' });
     expect([old, fields, stray, sentence, dashed, computed].length).toBe(6);
+  });
+});
+
+/**
+ * THE WRITER'S 500 CASE (workplan 0182 §3: every fault goes through
+ * `serverFault`, "which becomes its 500 case"). A fault answers the same
+ * shape as a refusal, `error` a code and `message` the sentence, through
+ * `writeFault`, which only `server-fault.ts` calls
+ * (`every-refusal-goes-through-the-writer.unit.test.ts` holds that).
+ * `writeRefusal` still refuses a 500.
+ */
+describe('writeFault: the one path a fault takes', () => {
+  it('answers 500 with the code and the sentence, and nothing beside them', async () => {
+    const res = await request(
+      answering((r) => writeFault(r, { error: 'list_failed', message: 'Something went wrong. Reference 0a1b2c3d.' })),
+    ).get('/');
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: 'list_failed', message: 'Something went wrong. Reference 0a1b2c3d.' });
+  });
+
+  /** What a call throws, before it answers anything. */
+  const thrown = (fault: () => void): string => {
+    try {
+      fault();
+    } catch (err) {
+      return err instanceof Error ? err.message : String(err);
+    }
+    return '(nothing thrown)';
+  };
+  const ANSWERED = 'ANSWERED: the writer reached the response';
+  const res = {
+    status: () => {
+      throw new Error(ANSWERED);
+    },
+  } as unknown as Response;
+
+  it('will not write a code that is no code, or 500 by its own name (D2)', () => {
+    for (const code of ['Server Configuration Error', 'Configuration error', 'list-failed', '']) {
+      expect(thrown(() => writeFault(res, { error: code, message: 'x' }))).toMatch(/no code/);
+    }
+    expect(thrown(() => writeFault(res, { error: 'internal_server_error', message: 'x' }))).toMatch(
+      /error internal_server_error is 500's own name/,
+    );
+    expect(thrown(() => writeFault(res, { error: 'list_failed', message: 'x' }))).toBe(ANSWERED);
+  });
+
+  it('will not write a fault with no sentence, or with a field beside its own', () => {
+    expect(thrown(() => writeFault(res, { error: 'list_failed', message: ' ' }))).toMatch(/no message/);
+    const withReason = { error: 'list_failed', message: 'x', reason: 'x' } as unknown as Fault;
+    expect(thrown(() => writeFault(res, withReason))).toMatch(/says reason/);
+  });
+
+  it('the types say the same before anything runs', () => {
+    // @ts-expect-error — the old sentence field is no field of a fault.
+    const old: Fault = { error: 'x', message: 'x', reason: 'x' };
+    // @ts-expect-error — nor Dutch: a fault is said in the reader's language by the web, from its reference.
+    const dutch: Fault = { error: 'x', message: 'x', messageNl: 'x' };
+    expect([old, dutch].length).toBe(2);
   });
 });
 

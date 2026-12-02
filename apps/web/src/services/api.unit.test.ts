@@ -190,9 +190,10 @@ describe('serverMessage — a fault on our side', () => {
       config,
       data,
     });
+  /** `serverFault`'s 500, as the writer's 500 case answers it (workplan 0182 T3). */
   const FAULT = {
     error: 'list_failed',
-    reason:
+    message:
       'Something went wrong listing your migrations — this is a fault on our side, not something your ' +
       'input caused. Reference 1a2b3c4d: mention it when you contact us.',
   };
@@ -213,7 +214,7 @@ describe('serverMessage — a fault on our side', () => {
   });
 
   it('leaves a 500 without a reference, and another answer that quotes one, as the server said them', () => {
-    expect(serverMessage(answered(500, { error: 'x', reason: 'Something else went wrong.' }))).toBe(
+    expect(serverMessage(answered(500, { error: 'x', message: 'Something else went wrong.' }))).toBe(
       'Something else went wrong.',
     );
     expect(serverMessage(answered(409, { error: 'x', message: 'Busy. Reference 1a2b3c4d.' }))).toBe(
@@ -226,11 +227,15 @@ describe('serverMessage — a fault on our side', () => {
     expect(serverMessage(answered(502, { error: 'report_not_delivered', message: notDelivered }))).toBe(notDelivered);
   });
 
-  it('finds the reference in `reason` or `message`', () => {
+  it('finds the reference in `message`, where every fault says it', () => {
     expect(referenceIn(answered(500, FAULT))).toBe('1a2b3c4d');
     expect(referenceIn(answered(500, { message: 'Oops. Reference 0a0b0c0d; see the log.' }))).toBe('0a0b0c0d');
-    expect(referenceIn(answered(500, { reason: 'No reference here.' }))).toBeUndefined();
+    expect(referenceIn(answered(500, { message: 'No reference here.' }))).toBeUndefined();
     expect(referenceIn(new Error('Reference 1a2b3c4d'))).toBeUndefined();
+  });
+
+  it('reads no reference out of `reason`, which no fault answers since it became the writer\'s 500 case (0182 T3)', () => {
+    expect(referenceIn(answered(500, { error: 'list_failed', reason: 'Something went wrong. Reference 1a2b3c4d.' }))).toBeUndefined();
   });
 });
 
