@@ -71,9 +71,9 @@ import {
   hasCirruxDriveGrant,
   isPasswordKind,
   languageOf,
+  messagePair,
   readTenantContactPhone,
   registerOf,
-  reasonPair,
   viewGrantFor,
   viewRowFor,
   viewStageOf,
@@ -715,11 +715,12 @@ export async function withdrawPersonGrant(
 
 /**
  * The refusal as the page reads it: the code, and both halves of the
- * sentence, its Dutch in the person's register (workplan 0176 T7).
+ * sentence, its Dutch in the person's register (workplan 0176 T7), as
+ * `message` and `messageNl` for the one writer (`writeRefusal`, 0182 T3).
  */
 export function withdrawalRefusalBody(
   result: Extract<PersonWithdrawalResult, { ok: false }> | Extract<DestinationWithdrawalResult, { ok: false }>,
   register?: Register,
 ) {
-  return { error: result.code, ...reasonPair(result.refusal, register) };
+  return { error: result.code, ...messagePair(result.refusal, register) };
 }

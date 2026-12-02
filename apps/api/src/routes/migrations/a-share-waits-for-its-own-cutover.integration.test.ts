@@ -155,7 +155,8 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
 
     const file = await post(`${FILE_SHARE}/decision`, { action: 'apply' });
     expect(file.status).toBe(409);
-    expect(file.body).toEqual({ error: 'not_cut_over', reason: notCutOverReason(['drive_item']) });
+    // In the one shape (0182 T3): the sentence as `message`.
+    expect(file.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
 
     const press = await post('apply-all', {});
     expect(press.status).toBe(200);
@@ -166,7 +167,7 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
 
     const folder = await post('apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
     expect(folder.status).toBe(409);
-    expect(folder.body).toEqual({ error: 'not_cut_over', reason: notCutOverReason(['drive_item']) });
+    expect(folder.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
 
     // Every row stays open: nothing was applied, and the files' shares wait.
     const rows = await pool.query(`SELECT id, state FROM share_grant WHERE mapping_id = $1 ORDER BY id`, [MAPPING]);

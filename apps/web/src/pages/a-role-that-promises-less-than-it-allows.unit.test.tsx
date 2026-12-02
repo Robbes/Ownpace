@@ -233,7 +233,7 @@ describe('the server’s refusal of a role below admin', () => {
   it('is recognised by its code and status, and by nothing else', () => {
     expect(ownerOrAdminOnly(refusal())).toBe(true);
     const other = refusal();
-    other.response!.data = { error: 'Validation error', message: 'x' };
+    other.response!.data = { error: 'invalid_body', message: 'x' };
     expect(ownerOrAdminOnly(other)).toBe(false);
     const status = refusal();
     status.response!.status = 403;

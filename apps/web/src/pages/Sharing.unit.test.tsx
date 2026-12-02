@@ -48,6 +48,17 @@ vi.mock('../services/address-change-service', () => ({ fetchAddressChanges }));
 import Sharing from './Sharing.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
 
+/**
+ * The API's rate limit, in its own words (`api-rate-limit.ts`, held there by
+ * `api.unit.test.ts`). It answers its 429 with the English as `message` and as
+ * `reason`, and its Dutch only as `reasonNl` (workplan 0182 §2.4).
+ */
+const TOO_MANY_EN =
+  'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
+const TOO_MANY_NL =
+  'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
+const TOO_MANY = { error: 'Too many requests', message: TOO_MANY_EN, reason: TOO_MANY_EN, reasonNl: TOO_MANY_NL };
+
 const row = (over: Partial<ShareGrantRow> & { id: string }): ShareGrantRow => ({
   grantHash: `hash-${over.id}`,
   subject: 'drive_item',
@@ -314,13 +325,14 @@ describe('a refused rescan, in the reader’s language', () => {
     );
   };
 
-  it('says the server’s reason to an English reader', async () => {
+  it('says the server’s sentence to an English reader', async () => {
     fetchSharing.mockResolvedValue(empty);
+    // As the managed API answers it since 0182 T3: a code, `message` and `messageNl`.
     rescanSharing.mockRejectedValue(
       refused({
-        error: 'Conflict',
-        reason: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
-        reasonNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
+        error: 'test_migration',
+        message: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
+        messageNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
         code: 'test_migration',
       }),
     );
@@ -330,15 +342,24 @@ describe('a refused rescan, in the reader’s language', () => {
     expect(screen.queryByText(EN_REQUEST_FAILED)).not.toBeInTheDocument();
   });
 
+  it('still says the appliance’s `reason`, as it answers until it moves too (0182 T4)', async () => {
+    fetchSharing.mockResolvedValue(empty);
+    const said = 'This mapping does not state which mailbox it reads, so its sharing cannot be inventoried.';
+    rescanSharing.mockRejectedValue(refused({ error: 'address_unstated', reason: said }));
+    renderScreen();
+    fireEvent.click(await screen.findByRole('button', { name: /Refresh from the source/ }));
+    expect(await screen.findByText(said)).toBeInTheDocument();
+  });
+
   it('says its Dutch half to a Dutch reader', async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     try {
       fetchSharing.mockResolvedValue(empty);
       rescanSharing.mockRejectedValue(
         refused({
-          error: 'Conflict',
-          reason: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
-          reasonNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
+          error: 'test_migration',
+          message: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
+          messageNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
           code: 'test_migration',
         }),
       );
@@ -346,6 +367,22 @@ describe('a refused rescan, in the reader’s language', () => {
       fireEvent.click(await screen.findByRole('button', { name: /opnieuw/i }));
       expect(await screen.findByText(A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl)).toBeInTheDocument();
       expect(screen.queryByText(A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en)).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
+  it("says the rate limit's 429 in Dutch to a Dutch reader: its `reasonNl`, beside the same `message` (0182 §2.4)", async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      fetchSharing.mockResolvedValue(empty);
+      rescanSharing.mockRejectedValue(
+        Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: TOO_MANY } }),
+      );
+      renderInDutch();
+      fireEvent.click(await screen.findByRole('button', { name: /opnieuw/i }));
+      expect(await screen.findByText(TOO_MANY_NL)).toBeInTheDocument();
+      expect(screen.queryByText(TOO_MANY_EN)).not.toBeInTheDocument();
     } finally {
       window.localStorage.removeItem('ownpace.locale');
     }
@@ -381,22 +418,27 @@ describe('a refused rescan, in the reader’s language', () => {
 /**
  * A share the new system refused, in the reader's language (workplan 0136 T3,
  * a share's refusal on apply). On managed the API writes that refusal itself,
- * in both languages (`reason` and `reasonNl`), and never in the server's
- * words; the page shows the half in its language, and the English as served
- * when no Dutch half came.
+ * in both languages (`message` and `messageNl`, since 0182 T3), and never in
+ * the server's words; the page shows the half in its language, and the
+ * English as served when no Dutch half came. The appliance says `reason` until
+ * it moves too (0182 T4), and the page still reads it.
  */
 describe('a refused share in the reader’s language', () => {
   const EN = 'The new system refused this share (status 403). Reference 0136f5aa.';
   const NL = 'Het nieuwe systeem weigerde dit delen (status 403). Referentie 0136f5aa.';
 
-  async function refusedIn(locale: 'en' | 'nl', refusal: { error: string; reason?: string; reasonNl?: string }) {
+  async function refusedIn(
+    locale: 'en' | 'nl',
+    refusal: { error: string; message?: string; messageNl?: string; reason?: string; reasonNl?: string },
+    status = 409,
+  ) {
     window.localStorage.setItem('ownpace.locale', locale);
     fetchSharing.mockResolvedValue({
       migrationStatus: 'done',
       summary: { total: 1, open: 1, applied: 0, doneManual: 0, skipped: 0, openManual: 0 },
       grants: [row({ id: 'g1' })],
     });
-    decideSharing.mockRejectedValue(new DecisionRefusedError(refusal, 409));
+    decideSharing.mockRejectedValue(new DecisionRefusedError(refusal, status));
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <LocaleProvider>
@@ -421,20 +463,31 @@ describe('a refused share in the reader’s language', () => {
   afterEach(() => window.localStorage.removeItem('ownpace.locale'));
 
   it('a Dutch reader reads the Dutch half', async () => {
-    await refusedIn('nl', { error: 'target_refused', reason: EN, reasonNl: NL });
+    await refusedIn('nl', { error: 'target_refused', message: EN, messageNl: NL });
     expect(await screen.findByText(NL)).toBeInTheDocument();
     expect(screen.queryByText(EN)).toBeNull();
   });
 
   it('an English reader reads the English half', async () => {
-    await refusedIn('en', { error: 'target_refused', reason: EN, reasonNl: NL });
+    await refusedIn('en', { error: 'target_refused', message: EN, messageNl: NL });
     expect(await screen.findByText(EN)).toBeInTheDocument();
     expect(screen.queryByText(NL)).toBeNull();
   });
 
   it('a refusal with no Dutch half is shown as served, to a Dutch reader too', async () => {
-    await refusedIn('nl', { error: 'not_cut_over', reason: 'Shares are applied at or after cutover.' });
+    await refusedIn('nl', { error: 'not_cut_over', message: 'Shares are applied at or after cutover.' });
     expect(await screen.findByText('Shares are applied at or after cutover.')).toBeInTheDocument();
+  });
+
+  it('the appliance’s `reason` and `reasonNl` are still read, as it answers until it moves too', async () => {
+    await refusedIn('nl', { error: 'target_refused', reason: EN, reasonNl: NL });
+    expect(await screen.findByText(NL)).toBeInTheDocument();
+  });
+
+  it("a Dutch reader reads the rate limit's 429 in Dutch: its `reasonNl`, beside the same `message` (0182 §2.4)", async () => {
+    await refusedIn('nl', TOO_MANY, 429);
+    expect(await screen.findByText(TOO_MANY_NL)).toBeInTheDocument();
+    expect(screen.queryByText(TOO_MANY_EN)).toBeNull();
   });
 });
 

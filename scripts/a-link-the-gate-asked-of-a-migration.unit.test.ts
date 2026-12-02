@@ -80,9 +80,10 @@ function passing(over: Api = {}): Api {
       201,
       { id: LINK, purpose: 'view', url: `https://app.example.test/view/${VIEW_TOKEN}`, expiryDays: 30 },
     ],
+    // In the one shape (workplan 0182 T3): the sentence is `message`.
     [`POST /api/people/${PERSON}/links grant`]: [
       409,
-      { error: 'nothing_to_grant', reason: 'None of their migrations can be granted through a link.' },
+      { error: 'nothing_to_grant', message: 'None of their migrations can be granted through a link.' },
     ],
     [`GET /api/view/${VIEW_TOKEN}`]: [[200, PAGE], [401, { error: 'link_unusable' }]],
     [`GET /api/grant/${VIEW_TOKEN}`]: [401, { error: 'link_unusable' }],

@@ -197,7 +197,8 @@ describe('a consent’s choice', () => {
       .post('/api/migrations/microsoft/authorize')
       .send({ clientId: 'app-id', clientSecret: 'shh', tenantId: 'evil.example/oauth2/v2.0/token', domains: ['email'] });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: 'invalid_microsoft_tenant', reason: MICROSOFT_TENANT_FORMS });
+    // In the one shape (0182 T3): the sentence is `message`.
+    expect(res.body).toEqual({ error: 'invalid_microsoft_tenant', message: MICROSOFT_TENANT_FORMS });
   });
 });
 

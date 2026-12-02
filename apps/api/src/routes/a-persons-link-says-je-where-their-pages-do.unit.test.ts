@@ -13,7 +13,7 @@
  *    answered from, parsed, so a new one cannot arrive unread: each `{ en, nl }`
  *    written there. Where its Dutch says *u* or *uw*, it has an `nlJe` that
  *    says neither and is not the same sentence; no formal half says *je*. A
- *    Dutch half written straight onto an answer (`reasonNl: '…'`) has no twin,
+ *    Dutch half written straight onto an answer (`messageNl: '…'`) has no twin,
  *    so it says neither. What only the owner's own screens say is named below.
  *  - THE ENDINGS are rendered: every outcome of the page after a sign-in, and
  *    Cirrux Drive's, says no *u* in Dutch with *je*, and no *je* with *u*.

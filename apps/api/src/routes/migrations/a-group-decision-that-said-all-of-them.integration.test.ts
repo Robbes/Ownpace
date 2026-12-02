@@ -187,7 +187,10 @@ describe('one press over a group of failures', () => {
     const res = await press({ action: 'retry' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toContain('WHICH failures');
+    // In the one shape (0182 T3): a code, and the sentence with what to send instead.
+    expect(res.body.error).toBe('match_required');
+    expect(res.body.message).toContain('WHICH failures');
+    expect(res.body.message).toContain('Send a domain, a category');
     // Nothing moved, and — the part that costs money — the cursors are intact.
     expect(await attemptsOf(TENANT, 'f1')).toBe(5);
     expect(await cursorCount(TENANT)).toBe(1);
@@ -205,13 +208,16 @@ describe('one press over a group of failures', () => {
   it('refuses an action it does not have, and a domain that is not one', async () => {
     const bad = await press({ action: 'delete-them', domain: 'file' });
     expect(bad.status).toBe(400);
-    expect(bad.body.error).toContain('delete-them');
+    expect(bad.body.error).toBe('unknown_action');
+    expect(bad.body.message).toContain('delete-them');
 
     const notADomain = await press({ action: 'retry', domain: 'photos' });
     expect(notADomain.status).toBe(400);
-    expect(notADomain.body.error).toContain('photos');
+    expect(notADomain.body.error).toBe('unknown_domain');
+    expect(notADomain.body.message).toContain('photos');
     // The refusal names the way out rather than leaving the caller guessing.
-    expect(notADomain.body.hint).toContain('calendar');
+    expect(notADomain.body.message).toContain('calendar');
+    expect(notADomain.body).not.toHaveProperty('hint');
   });
 
   it('retries a domain, zeroes every attempt count, and clears the cursors ONCE', async () => {

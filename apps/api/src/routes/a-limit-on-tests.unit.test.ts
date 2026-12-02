@@ -194,6 +194,8 @@ describe('a person pressing Test by hand never meets it; a script does', () => {
     for (let i = 0; i < PROBE_TEST_LIMIT.max * 2; i++) {
       const res = await request(app).post('/api/migrations/test-connection').send({ side: 'target' });
       expect(res.status).toBe(400);
+      // In the one shape (0182 T3): the code, and the sentence as `message`.
+      expect(res.body).toEqual({ error: 'invalid_body', message: 'Testing the target needs targetType and targetConfig.' });
     }
     expect((await test()).status).toBe(200);
   });

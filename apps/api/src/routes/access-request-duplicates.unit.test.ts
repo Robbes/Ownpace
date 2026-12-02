@@ -197,6 +197,8 @@ describe('granting somebody who already owns an organisation', () => {
     caller = OPERATOR;
     const res = await grant(await requestFromAnOwner());
     expect(res.status).toBe(409);
+    // In the one shape (workplan 0182 T3): the state it names, beside the door's own fields.
+    expect(res.body.error).toBe('already_an_owner');
     expect(res.body.organisations).toEqual(['Acme Families']);
     expect(res.body.message).toContain('Acme Families');
     expect(res.body.confirmWith).toBe('alsoCreateSecondOrganisation');

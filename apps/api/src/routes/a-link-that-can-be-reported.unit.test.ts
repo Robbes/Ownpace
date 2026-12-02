@@ -414,7 +414,9 @@ describe('what it costs', () => {
       .send({ ...REPORT, replyTo: 'reporter at example' });
     expect(notAnAddress.status).toBe(400);
     expect(notAnAddress.body.field).toBe('replyTo');
-    expect(notAnAddress.body.reason).toContain('or leave it empty');
+    expect(notAnAddress.body.message).toContain('or leave it empty');
+    // In the one shape (workplan 0182 T3): the field it names stays beside it.
+    expect(notAnAddress.body).not.toHaveProperty('reason');
     expect(calls).toEqual([]);
     expect(asked).toEqual([]);
   });
@@ -434,7 +436,7 @@ describe('what it costs', () => {
     const fourth = await request(a).post(`/api/grant/${link.token}/report`).send(REPORT);
     expect(fourth.status).toBe(429);
     expect(Number(fourth.headers['retry-after'])).toBeGreaterThan(23 * 60 * 60);
-    expect(fourth.body.reason).toContain('reported several times today');
+    expect(fourth.body.message).toContain('reported several times today');
     // Another link is its own count.
     expect((await request(a).post(`/api/grant/${other.token}/report`).send(REPORT)).status).toBe(201);
     expect(calls).toHaveLength(4);
@@ -460,7 +462,7 @@ describe('what it costs', () => {
       const { token } = await mintLink(door);
       const refused = await request(a).post(`/api/${door}/${token}/report`).send(REPORT);
       expect(refused.status).toBe(429);
-      expect(refused.body.reason).toContain('Many reports reached us in the last hour');
+      expect(refused.body.message).toContain('Many reports reached us in the last hour');
       expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
     }
     expect(calls).toHaveLength(30);
@@ -474,7 +476,7 @@ describe('what the person is told', () => {
     const res = await request(app({ env: {}, fetchImpl })).post(`/api/grant/${link.token}/report`).send(REPORT);
     expect(res.status).toBe(404);
     expect(res.body.error).toBe('reporting_unavailable');
-    expect(res.body.reason).toBe('Reporting a link is not set up on this service.');
+    expect(res.body.message).toBe('Reporting a link is not set up on this service.');
     expect(calls).toEqual([]);
   });
 
@@ -490,8 +492,8 @@ describe('what the person is told', () => {
     expect(res.status).toBe(502);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ level: 'error', event: 'report.not-delivered', tenantId: TENANT });
-    expect(res.body.reason).toContain(`Reference ${events[0]!.reference}`);
-    expect(res.body.reason).toContain('What you wrote is still in the form');
+    expect(res.body.message).toContain(`Reference ${events[0]!.reference}`);
+    expect(res.body.message).toContain('What you wrote is still in the form');
     expect(lines.join('\n')).toContain(`[ref ${events[0]!.reference}]`);
     expect(lines.join('\n')).not.toContain(link.token);
   });

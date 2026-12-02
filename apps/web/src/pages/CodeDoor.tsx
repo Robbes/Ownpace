@@ -29,11 +29,11 @@
  * (`registrationLink` in `@openmig/shared`).
  *
  * Every refusal is the server's sentence, in the page's language
- * (`refusalSaid`). Three answers keep the code: a code that
- * stopped working since step 1 (refused as there, back at step 1, in its
- * field); an address that already has access (said, with the way to sign
- * in); and a full Alpha (§20.3), a calm screen with the code's last day and
- * one button that goes back.
+ * (`linkRefusal`, by the link pages' one rule). Three answers keep the
+ * code: a code that stopped working since step 1 (refused as there, back at
+ * step 1, in its field); an address that already has access (said, with the
+ * way to sign in); and a full Alpha (§20.3), a calm screen with the code's
+ * last day and one button that goes back.
  *
  * ## What it does not show (D13, R5)
  *
@@ -82,13 +82,13 @@ import {
   checkCode,
   keptCode,
   redeemCode,
-  refusalSaid,
   refusedCode,
   type CheckedCode,
   type CodeToUse,
   type KeptCode,
   type LetIn,
 } from '../services/gifts.ts';
+import { linkRefusal } from '../services/link-refusal.ts';
 import { recommendationPageUrl } from '../services/recommendation-page-link.ts';
 import { legalUrl } from '../services/legal-links.ts';
 
@@ -309,9 +309,9 @@ const CodeDoor: React.FC = () => {
         setFull({ ...kept, from: 'code' });
         go('full');
       } else if (refusedCode(err)) {
-        setRefusal(refusalSaid(err, locale, t));
+        setRefusal(linkRefusal(err, locale, t));
       } else {
-        setTrouble(refusalSaid(err, locale, t));
+        setTrouble(linkRefusal(err, locale, t));
       }
     } finally {
       setChecking(false);
@@ -351,11 +351,11 @@ const CodeDoor: React.FC = () => {
         setAlreadyIn(kept);
       } else if (refusedCode(err)) {
         // Stopped working since step 1: refused as there, in its field.
-        setRefusal(refusalSaid(err, locale, t));
+        setRefusal(linkRefusal(err, locale, t));
         setChecked(null);
         go('code');
       } else {
-        setFailure(refusalSaid(err, locale, t));
+        setFailure(linkRefusal(err, locale, t));
       }
     } finally {
       setUsing(false);
@@ -363,7 +363,7 @@ const CodeDoor: React.FC = () => {
   };
 
   const until = full?.until ?? checked?.until;
-  const said = (kept: KeptCode): string => (locale === 'nl' && kept.reasonNl ? kept.reasonNl : kept.reason);
+  const said = (kept: KeptCode): string => (locale === 'nl' ? kept.said.nl : kept.said.en);
   const support = supportAddress();
 
   const backButton = previous !== null && (

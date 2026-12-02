@@ -146,8 +146,8 @@ describe('Replace credentials on an Infomaniak account', () => {
       vi.mocked(probe.probeTargetConnection).mockClear();
       const res = await rotate({ ...SERVERS, username: 'AB12345', password: 'dummy-new-app-password', ...half });
       expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({ error: 'missing_fields', fields: [missing] });
-      expect(res.body.reason).toContain(`was sent without ${missing}`);
+      // In the one shape (0182 T3): the code, its sentence as `message`, the field beside them.
+      expect(res.body).toEqual({ error: 'missing_fields', message: expect.stringContaining(`was sent without ${missing}`), fields: [missing] });
       expect(JSON.stringify(res.body)).not.toContain('dummy-');
       expect(vi.mocked(probe.probeTargetConnection)).not.toHaveBeenCalled();
     }
@@ -179,7 +179,7 @@ describe('Add an account: an Infomaniak destination', () => {
   it('refuses half a mail login before anything is probed or stored', async () => {
     const res = await add({ ...SERVERS, username: 'AB12345', password: 'dummy-app-password', mailUsername: 'someone@example.com' });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: 'missing_fields', fields: ['mailPassword'] });
+    expect(res.body).toEqual({ error: 'missing_fields', message: expect.stringContaining('was sent without mailPassword'), fields: ['mailPassword'] });
     expect(vi.mocked(probe.probeTargetConnection)).not.toHaveBeenCalled();
   });
 

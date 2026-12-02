@@ -34,8 +34,12 @@ import type { TenantId } from '@openmig/shared';
 import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 
 const router = idsThatAreNoUuid(Router());
+
+/** No organisation on the request, in the one shape (workplan 0182 T3). */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found' } as const;
 
 let _pool: ReturnType<typeof getDbPool> | null = null;
 function pool() {
@@ -84,14 +88,12 @@ router.get('/:side/:provider', authenticate, async (req: AuthenticatedRequest, r
     const side = sideOf(req.params.side);
     const provider = one(req.params.provider);
     if (!side || !provider) {
-      return void res.status(400).json({
+      return void writeRefusal(res, 400, {
         error: 'invalid_path',
-        reason: "The path is /api/setup/{source|target}/{provider}.",
+        message: 'The path is /api/setup/{source|target}/{provider}.',
       });
     }
-    if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
-    }
+    if (!req.tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     res.json(await readChecklist(req.tenantId, side, provider));
   } catch (error) {
     serverFault(res, 'read_failed', 'reading the setup checklist', error);
@@ -107,19 +109,17 @@ router.put(
       const provider = one(req.params.provider);
       const stepKey = one(req.params.stepKey);
       if (!side || !provider || !stepKey) {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'invalid_path',
-          reason: 'The path is /api/setup/{source|target}/{provider}/{stepKey}.',
+          message: 'The path is /api/setup/{source|target}/{provider}/{stepKey}.',
         });
       }
-      if (!req.tenantId) {
-        return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
-      }
+      if (!req.tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
       const parsed = DecisionSchema.safeParse(req.body);
       if (!parsed.success) {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'invalid_body',
-          reason: "Send { state } — one of 'open', 'done' or 'skipped'.",
+          message: "Send { state } — one of 'open', 'done' or 'skipped'.",
         });
       }
       // Refuse a step this provider does not have, rather than storing a row
@@ -130,9 +130,9 @@ router.put(
         (s) => s.key === stepKey,
       );
       if (!known) {
-        return void res.status(404).json({
+        return void writeRefusal(res, 404, {
           error: 'unknown_step',
-          reason: `'${stepKey}' is not a setup step for the ${side} '${provider}'.`,
+          message: `'${stepKey}' is not a setup step for the ${side} '${provider}'.`,
         });
       }
       await withTenantDb(req.tenantId, pool(), (db) =>

@@ -59,6 +59,7 @@ vi.mock('../services/edition', () => ({
 
 import Decisions from './Decisions.tsx';
 import { LocaleProvider, useLocale } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 /** What the page says about PENDING, in each language (the owner's words, 2026-10-18). */
 const NEW_MAILBOX_EN =
@@ -258,7 +259,7 @@ describe('a pending decision', () => {
     fetchDecisions.mockResolvedValue({ decisions: [PENDING] });
     dismissDecision.mockRejectedValue({
       response: {
-        data: { message: 'This decision does not exist or has already been answered.' },
+        data: { error: 'not_pending', message: 'This decision does not exist or has already been answered.' },
       },
     });
     renderScreen();
@@ -1008,5 +1009,68 @@ describe('the line under a decided decision, in the reader’s language', () => 
 
     expect(await screen.findByText(DISMISSED.effect)).not.toHaveAttribute('lang');
     expect(screen.queryByText(DISMISSED.effectNl)).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * A REFUSED ANSWER, IN THE READER'S LANGUAGE (workplan 0182 T3). The queue's
+ * doors refuse a body their schema does not take through `refuseInvalid`: its
+ * sentence is the schema's English summed up for a program, beside the issues
+ * as `details`. The page said its own line for that refusal before it carried
+ * a sentence, in the reader's language, and still does; a refusal written for
+ * the person keeps its sentence.
+ */
+describe('a refused answer, in the reader’s language', () => {
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  const ACCEPT = { en: 'Noted, I will handle it', nl: 'Genoteerd, ik regel het zelf' } as const;
+
+  function renderIn(locale: 'en' | 'nl') {
+    window.localStorage.setItem('ownpace.locale', locale);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    return render(
+      <LocaleProvider>
+        <QueryClientProvider client={qc}>
+          <MemoryRouter>
+            <Decisions />
+          </MemoryRouter>
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+  }
+
+  it.each(['en', 'nl'] as const)('a validation’s refusal of an answer says the page’s own line, in %s', async (locale) => {
+    fetchDecisions.mockResolvedValue({ decisions: [PENDING] });
+    resolveDecision.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          error: 'invalid_body',
+          message: 'Invalid input: expected record, received undefined',
+          details: [{ code: 'invalid_type', path: ['resolution'], message: 'Invalid input: expected record, received undefined' }],
+        },
+      },
+    });
+    renderIn(locale);
+
+    await userEvent.click(await screen.findByRole('button', { name: ACCEPT[locale] }));
+
+    expect(await screen.findByText(STRINGS[locale]['common.requestFailed'])).toBeInTheDocument();
+    expect(screen.queryByText(/Invalid input/)).not.toBeInTheDocument();
+  });
+
+  it.each(['en', 'nl'] as const)('a refusal written for the person keeps its sentence, in %s', async (locale) => {
+    fetchDecisions.mockResolvedValue({ decisions: [PENDING] });
+    dismissDecision.mockRejectedValue({
+      response: {
+        status: 409,
+        data: { error: 'not_pending', message: 'This decision does not exist or has already been answered.' },
+      },
+    });
+    renderIn(locale);
+
+    await userEvent.click(await screen.findByRole('button', { name: STRINGS[locale]['decisions.dismiss'] }));
+
+    expect(await screen.findByText('This decision does not exist or has already been answered.')).toBeInTheDocument();
   });
 });

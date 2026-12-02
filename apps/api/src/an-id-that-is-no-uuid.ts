@@ -22,8 +22,9 @@
  *
  * TWO WAYS A ROUTER SAYS MORE.
  *   - `answers`: the router's own answer for a row that is not there, where
- *     it has one (the connections' `{ error: 'not_found', reason }`), so a
- *     malformed id is answered as a missing one is, in that router's words.
+ *     it has one (the connections'
+ *     `{ error: 'connection_not_found', message }`), so a malformed id is
+ *     answered as a missing one is, in that router's words.
  *   - `checkedByItsRoutes`: a name whose routes check it themselves, after
  *     sign-in, with an answer of their own the description and their tests
  *     already hold (the operator's routes answer 400 *"must be one uuid"*

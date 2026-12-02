@@ -196,7 +196,8 @@ describe('the press', () => {
 
   it('shows a refusal in the server’s words, never as an add that worked', async () => {
     const reason = "'task' is already part of this migration.";
-    addDomain.mockRejectedValue(axiosError(409, { error: 'kind_refused', message: reason, reason }));
+    // As the API answers it since 0182 T3: the code, and the sentence once, as `message`.
+    addDomain.mockRejectedValue(axiosError(409, { error: 'kind_refused', message: reason }));
     renderPanel(BEFORE);
 
     await userEvent.click(screen.getByRole('button', { name: 'Add tasks' }));

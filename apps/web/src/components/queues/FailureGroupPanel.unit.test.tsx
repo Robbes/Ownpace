@@ -29,6 +29,7 @@ import { STRINGS } from '../../i18n/strings.ts';
 
 interface Refusal {
   readonly error: string;
+  readonly message?: string;
   readonly hint?: string;
   readonly reason?: string;
 }
@@ -38,9 +39,9 @@ interface Refusal {
 // reads it, which fails as "Cannot access 'FakeRefused' before initialization".
 const { decideFailureGroupMock, FakeRefused } = vi.hoisted(() => {
   class FakeRefused extends Error {
-    readonly refusal: { error: string; hint?: string; reason?: string };
+    readonly refusal: { error: string; message?: string; hint?: string; reason?: string };
     readonly httpStatus = 400;
-    constructor(refusal: { error: string; hint?: string; reason?: string }) {
+    constructor(refusal: { error: string; message?: string; hint?: string; reason?: string }) {
       super(refusal.error);
       this.refusal = refusal;
     }
@@ -238,6 +239,23 @@ describe('the press', () => {
     await waitFor(() => {
       expect(screen.getByText(/Send a domain, an errorContains substring/)).toBeInTheDocument();
     });
+  });
+
+  it('shows a managed refusal in its sentence, `message`, and never as its bare code (0182 T3)', async () => {
+    // As the managed API words it (`operating-routes.ts`, 0182 T3).
+    const said =
+      "This migration's failure text is not shown, so it cannot be matched. The account was " +
+      'connected by the person being migrated, and the text can name their files (ADR-0035). ' +
+      'Choose the group by data type and category.';
+    decideFailureGroupMock.mockRejectedValue(
+      new FakeRefused({ error: 'failure_text_not_shown', message: said } satisfies Refusal),
+    );
+    renderPanel();
+    await userEvent.type(screen.getByLabelText('Error contains'), 'MKCOL');
+    await userEvent.click(screen.getByRole('button', { name: 'Try all of these again' }));
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.queryByText('failure_text_not_shown')).not.toBeInTheDocument();
   });
 
   // What the press did, in the reader's language (workplan 0159 §6 item 18):

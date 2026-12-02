@@ -80,6 +80,7 @@ import {
 import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { loggableError } from '@openmig/shared';
 
 /**
@@ -262,10 +263,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
     const includeQuiet = req.query['all'] === 'true';

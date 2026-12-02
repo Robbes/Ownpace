@@ -445,7 +445,7 @@ describe('taking a grant back, per account', () => {
       .send({ account: page.migrations[0]!.account });
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('changed');
-    expect(res.body.reasonNl).toBeTruthy();
+    expect(res.body.messageNl).toBeTruthy();
     expect(revoked).toEqual([]);
     expect(await tokenOf(CAL)).toBe('1//given-again');
   });
@@ -457,7 +457,14 @@ describe('taking a grant back, per account', () => {
       .send({ account: page.migrations[2]!.account });
     expect(none.status).toBe(409);
     expect(none.body.error).toBe('nothing_granted');
-    expect((await request(app).post(`/api/view/${token}/withdraw`).send({})).status).toBe(400);
+    const empty = await request(app).post(`/api/view/${token}/withdraw`).send({});
+    expect(empty.status).toBe(400);
+    // In the one shape, its Dutch beside it (workplan 0182 T3).
+    expect(empty.body).toEqual({
+      error: 'invalid_body',
+      message: 'Send { account } or { destination } as this page read it.',
+      messageNl: 'Stuur { account } of { destination } zoals deze pagina het las.',
+    });
     expect(
       (await request(app).post(`/api/view/${token}/withdraw`).send({ account: 'anna@gmail.com' })).status,
     ).toBe(400);

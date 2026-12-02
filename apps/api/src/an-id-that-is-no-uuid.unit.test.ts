@@ -21,7 +21,11 @@
  *  1. A FEW NAMED OPERATIONS, through the real app, with an id that is no
  *     UUID: each answers 404 with `{ error, message }`, and no handler runs
  *     (no database is configured here, so a handler that ran would answer
- *     500, which is what each of them answered before).
+ *     500, which is what each of them answered before). The migrations'
+ *     routers, the organisation's own and its members', and the connections'
+ *     router answer it in the one shape (workplan 0182 T3), under the code
+ *     the same door answers a row it does not find with: one answer each,
+ *     held exactly here.
  *     The one query id that reached the database the same way,
  *     `GET /api/permissions/report?mappingId=`, answers the same, as the
  *     description's 404 for a migration that is not there.
@@ -67,14 +71,72 @@ const A_UUID = '0e260000-e29b-41d4-a716-4466554400aa';
 
 /** Operations that answered 500 for an id that is no UUID before this (Schemathesis, 2026-11-26). */
 const NAMED: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string]> = [
-  ['get', (id) => `/api/migrations/${id}`],
-  ['get', (id) => `/api/migrations/${id}/runs`],
-  ['delete', (id) => `/api/migrations/${id}`],
-  ['get', (id) => `/api/connections/${id}/folders`],
   ['get', (id) => `/api/billing/invoices/${id}`],
-  ['get', (id) => `/api/tenants/${A_UUID}/members/${id}`],
-  ['post', (id) => `/api/decisions/${id}/dismiss`],
-  ['delete', (id) => `/api/migrations/${A_UUID}/links/${id}`],
+];
+
+/** A migration that is not there, as every router of `/api/migrations` answers it (0182 T3). */
+const NO_SUCH_MIGRATION = {
+  error: 'migration_not_found',
+  message: NO_SUCH_MIGRATION_HERE.en,
+  messageNl: NO_SUCH_MIGRATION_HERE.nl,
+};
+
+/**
+ * The migrations' doors, one or more of each of its routers (`index.ts`,
+ * `operating-routes.ts`, `link-routes.ts`, `finish-checks-routes.ts`,
+ * `destination-space-route.ts`), and the one answer each gives an id that is
+ * no UUID: the code the same door answers a row it does not find with.
+ */
+const MIGRATIONS: ReadonlyArray<readonly ['get' | 'post' | 'delete', (id: string) => string, object]> = [
+  ['get', (id) => `/api/migrations/${id}`, NO_SUCH_MIGRATION],
+  ['get', (id) => `/api/migrations/${id}/runs`, NO_SUCH_MIGRATION],
+  ['delete', (id) => `/api/migrations/${id}`, NO_SUCH_MIGRATION],
+  ['get', (id) => `/api/migrations/${id}/deletions`, NO_SUCH_MIGRATION],
+  ['post', (id) => `/api/migrations/${id}/finish`, NO_SUCH_MIGRATION],
+  ['post', (id) => `/api/migrations/${A_UUID}/sharing/${id}/decision`, { error: 'share_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/migrations/${id}/links`, NO_SUCH_MIGRATION],
+  ['delete', (id) => `/api/migrations/${A_UUID}/links/${id}`, { error: 'link_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/migrations/${id}/finish/addresses`, NO_SUCH_MIGRATION],
+  ['get', (id) => `/api/migrations/${id}/destination-space`, NO_SUCH_MIGRATION],
+];
+
+/**
+ * The organisation's own doors and its members', the decision queue, the
+ * access queue and the invitations (workplan 0182 T3, group 4), and the one
+ * answer each gives an id that is no UUID: the code the same door answers a
+ * row it does not find with, in the id reader's own sentence. A decision the
+ * queue does not hold is the 409 `not_pending`, which says it may have been
+ * answered already; one whose id names nothing is `decision_not_found`.
+ */
+const OWN_CODES: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string, object]> = [
+  ['get', (id) => `/api/tenants/${id}`, { error: 'organisation_not_found', message: NOT_FOUND }],
+  ['put', (id) => `/api/tenants/${id}/contact`, { error: 'organisation_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/tenants/${id}/members`, { error: 'organisation_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+  ['patch', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+  ['delete', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/decisions/${id}/dismiss`, { error: 'decision_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/decisions/${id}/resolve`, { error: 'decision_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/access-requests/${id}/grant`, { error: 'access_request_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/access-requests/${id}/decline`, { error: 'access_request_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/invitations/${id}/accept`, { error: 'invitation_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/invitations/${id}/decline`, { error: 'invitation_not_found', message: NOT_FOUND }],
+];
+
+/** A connection that is not there, as `/api/connections` answers it (0182 T3). */
+const NO_SUCH_CONNECTION = { error: 'connection_not_found', message: 'No such connection.' };
+
+/**
+ * The connections' four doors that take an id, and the one answer each gives
+ * an id that is no UUID: the one each gives a connection it does not find.
+ * `GET /api/connections/{id}/folders` is one of the operations that answered
+ * 500 before (Schemathesis, 2026-11-26).
+ */
+const CONNECTIONS: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'delete', (id: string) => string, object]> = [
+  ['get', (id) => `/api/connections/${id}/folders`, NO_SUCH_CONNECTION],
+  ['post', (id) => `/api/connections/${id}/test`, NO_SUCH_CONNECTION],
+  ['put', (id) => `/api/connections/${id}/credentials`, NO_SUCH_CONNECTION],
+  ['delete', (id) => `/api/connections/${id}`, NO_SUCH_CONNECTION],
 ];
 
 describe('an id that is no UUID is a row that is not there (1, 2)', () => {
@@ -82,9 +144,47 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
     it(`${method.toUpperCase()} ${path(':id')} answers 404 in the Error shape`, async () => {
       const res = await request(app)[method](path(NO_UUID)).send({});
       expect(res.status).toBe(404);
-      // In the API's Error shape, or in the router's own words for a row that is not there.
-      expect([NOT_FOUND, NO_SUCH_MIGRATION_HERE.en, undefined]).toContain(res.body.message);
-      expect(['Not found', 'not_found']).toContain(res.body.error);
+      // The id reader's own answer, exactly, until the last group moves it to the one shape (0182 T3).
+      expect(res.body).toEqual({ error: 'Not found', message: NOT_FOUND });
+    });
+
+    it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
+      const res = await request(app)[method](path(A_UUID)).send({});
+      expect(res.status).not.toBe(404);
+    });
+  }
+
+  for (const [method, path, answer] of MIGRATIONS) {
+    it(`${method.toUpperCase()} ${path(':id')} answers 404 in the one shape, under the code its door answers (0182 T3)`, async () => {
+      const res = await request(app)[method](path(NO_UUID)).send({});
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(answer);
+    });
+
+    it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
+      const res = await request(app)[method](path(A_UUID)).send({});
+      expect(res.status).not.toBe(404);
+    });
+  }
+
+  for (const [method, path, answer] of OWN_CODES) {
+    it(`${method.toUpperCase()} ${path(':id')} answers 404 in the one shape, under the code its door answers (0182 T3)`, async () => {
+      const res = await request(app)[method](path(NO_UUID)).send({});
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(answer);
+    });
+
+    it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
+      const res = await request(app)[method](path(A_UUID)).send({});
+      expect(res.status).not.toBe(404);
+    });
+  }
+
+  for (const [method, path, answer] of CONNECTIONS) {
+    it(`${method.toUpperCase()} ${path(':id')} answers 404 in the one shape, as its door answers a connection it does not find (0182 T3)`, async () => {
+      const res = await request(app)[method](path(NO_UUID)).send({});
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(answer);
     });
 
     it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
@@ -96,7 +196,7 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
   it('answers a query id that is no UUID as the description answers a migration that is not there: GET /api/permissions/report?mappingId=', async () => {
     const res = await request(app).get(`/api/permissions/report?mappingId=${NO_UUID}`);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'Not found', message: NOT_FOUND });
+    expect(res.body).toEqual({ error: 'migration_not_found', message: NOT_FOUND });
   });
 
   it('reads a UUID as Postgres writes one, in either case, and nothing else', () => {

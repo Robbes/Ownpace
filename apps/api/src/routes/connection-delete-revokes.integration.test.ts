@@ -209,6 +209,10 @@ describe('DELETE /api/connections/:id revokes the grant it lets go of', () => {
 
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(res.body.error).toBe('in_use');
+    // In the one shape (0182 T3): the sentence as `message`, the migrations beside it.
+    expect(res.body.migrations).toEqual(['Acme mail']);
+    expect(res.body.message).toContain('“Acme mail”');
+    expect(res.body).not.toHaveProperty('reason');
     expect(revokeCalls).toHaveLength(0);
     // And the credential is exactly as it was: decryptable, and the same token.
     const kept = await pool.query<{ secret_ref: string }>(`SELECT secret_ref FROM connection WHERE id = $1`, [USED_CONN]);
@@ -222,6 +226,7 @@ describe('DELETE /api/connections/:id revokes the grant it lets go of', () => {
       .set('Authorization', `Bearer ${token(OTHER)}`);
 
     expect(res.status, JSON.stringify(res.body)).toBe(404);
+    expect(res.body).toEqual({ error: 'connection_not_found', message: 'No such connection.' });
     expect(revokeCalls).toHaveLength(0);
     expect(await rowsLeft(USED_CONN)).toBe(1);
   });

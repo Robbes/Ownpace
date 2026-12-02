@@ -967,21 +967,21 @@ describe('the number the books gave it (0111 slice 5)', () => {
     invoicesMock.mockResolvedValue({
       invoices: [invoiceFixture({ id: 'inv-issued', status: 'sent', invoiceNumber: '2026-0001', invoiceDate: '2026-10-01' })],
     });
-    const reason = "The invoice's document cannot be fetched right now. Try again in a minute.";
+    const message = "The invoice's document cannot be fetched right now. Try again in a minute.";
     downloadMock.mockRejectedValue(
       new AxiosError('Request failed with status code 503', 'ERR_BAD_RESPONSE', undefined, undefined, {
         status: 503,
         statusText: 'Service Unavailable',
         headers: {},
         config: {},
-        data: { error: 'document_unavailable', reason },
+        data: { error: 'document_unavailable', message },
       } as AxiosResponse),
     );
 
     renderBilling();
     fireEvent.click(await screen.findByRole('button', { name: 'Download the invoice' }));
 
-    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(await screen.findByText(message)).toBeInTheDocument();
     expect(screen.getByText('The invoice could not be downloaded.')).toBeInTheDocument();
   });
 });

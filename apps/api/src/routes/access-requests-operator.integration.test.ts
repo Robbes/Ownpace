@@ -262,6 +262,7 @@ describe('the operator half of /api/access-requests', () => {
     // 404, not 403: invisible and absent are the same answer, so an outsider
     // cannot use this route to discover that an id exists.
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'access_request_not_found', message: 'No such access request.' });
 
     // "Provisions nothing" asked of THIS request rather than of the tenant
     // table's size — a count either side of the call is only a delta if no
@@ -291,6 +292,7 @@ describe('the operator half of /api/access-requests', () => {
     // Deciding twice would either create a second organisation or lose the
     // first — the CHECK constraint would allow it, so the route must not.
     expect(again.status).toBe(409);
+    expect(again.body.error).toBe('already_decided');
 
     // Asked of THIS request, not of the tenant table: `SELECT count(*) FROM
     // tenant` counts every tenant every other integration file created, which
@@ -364,6 +366,7 @@ describe('the operator half of /api/access-requests', () => {
       .send({ notify: 'no' });
 
     expect(res.status).toBe(400);
+    expect(res.body.error).toBe('invalid_body');
     const { rows } = await pool.query<{ state: string }>(
       `SELECT state FROM access_request WHERE id = $1`,
       [asked.id],
@@ -561,5 +564,6 @@ describe('the operator half of /api/access-requests', () => {
       .set('Authorization', bearer)
       .send({});
     expect(again.status).toBe(404);
+    expect(again.body.error).toBe('invitation_not_found');
   });
 });

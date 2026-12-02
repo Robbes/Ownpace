@@ -484,7 +484,7 @@ describe('Migrations — a migration with nobody, and a new person (ADR-0050 rul
     listMock.mockResolvedValue([]);
     peopleMock.mockResolvedValue({ people: [person('p-anna', 'Anna', [])], unassigned: [] });
     createPersonMock.mockRejectedValue(
-      axiosError(400, { error: 'Validation error', message: 'That is not an email address.' }),
+      axiosError(400, { error: 'invalid_body', message: 'That is not an email address.' }),
     );
 
     renderMappings();

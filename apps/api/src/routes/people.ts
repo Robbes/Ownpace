@@ -66,6 +66,8 @@ import {
 import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { refuseInvalid } from '../refuse-invalid.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import personLinkRoutes from './person-link-routes.ts';
 
 const router = idsThatAreNoUuid(Router(), {
@@ -117,10 +119,7 @@ const AddMigrationSchema = z.object({
 /** The tenant, or the 401 the migration routes answer without one. */
 function tenantOf(req: AuthenticatedRequest, res: Response): string | undefined {
   if (req.tenantId) return req.tenantId;
-  res.status(401).json({
-    error: 'Unauthorized',
-    message: 'Tenant ID not found in authentication context',
-  });
+  writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
   return undefined;
 }
 
@@ -133,7 +132,7 @@ function personIdOf(req: AuthenticatedRequest, res: Response): string | undefine
 }
 
 function personNotFound(res: Response): void {
-  res.status(404).json({ error: PERSON_NOT_FOUND, message: 'There is no such person in this organisation.' });
+  writeRefusal(res, 404, { error: PERSON_NOT_FOUND, message: 'There is no such person in this organisation.' });
 }
 
 /**
@@ -142,19 +141,15 @@ function personNotFound(res: Response): void {
  * or the development mode, which checks none.
  */
 function notAMember(res: Response): void {
-  res.status(403).json({
+  writeRefusal(res, 403, {
     error: NOT_A_MEMBER,
     message: 'Only a member of this organisation can say that a person here is them.',
   });
 }
 
-/** A validation refusal, in the shape the migration routes answer with. */
+/** A validation refusal, in the shape the migration routes answer with: the issues' sentences, and the issues. */
 function invalid(res: Response, error: z.ZodError): void {
-  res.status(400).json({
-    error: 'Validation error',
-    message: error.issues.map((i) => i.message).join(' '),
-    details: error.issues,
-  });
+  refuseInvalid(res, 'invalid_body', error.issues);
 }
 
 router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) => {
@@ -209,7 +204,7 @@ router.post('/:personId/migrations', authenticate, async (req: AuthenticatedRequ
       return addMigrationToPerson(db, tenantId, personId, parsed.data.mappingId, req.userId);
     });
     if (outcome.kind === 'granted_by_another_person') {
-      res.status(409).json({ error: 'granted_by_another_person', message: outcome.said.en, messageNl: outcome.said.nl });
+      writeRefusal(res, 409, { error: 'granted_by_another_person', message: outcome.said.en, messageNl: outcome.said.nl });
       return;
     }
     switch (outcome.kind) {
@@ -223,17 +218,21 @@ router.post('/:personId/migrations', authenticate, async (req: AuthenticatedRequ
         personNotFound(res);
         return;
       case 'no_such_migration':
-        res.status(404).json({
+        writeRefusal(res, 404, {
           error: MIGRATION_NOT_FOUND,
           message: 'There is no such migration in this organisation.',
         });
         return;
       case 'with_another_person':
-        res.status(409).json({
-          error: WITH_ANOTHER_PERSON,
-          message: 'This migration is already somebody else’s. A migration belongs to one person at most.',
-          personId: outcome.personId,
-        });
+        writeRefusal(
+          res,
+          409,
+          {
+            error: WITH_ANOTHER_PERSON,
+            message: 'This migration is already somebody else’s. A migration belongs to one person at most.',
+          },
+          { personId: outcome.personId },
+        );
         return;
     }
   } catch (error) {
@@ -279,7 +278,7 @@ router.put('/:personId/myself', authenticate, async (req: AuthenticatedRequest, 
         notAMember(res);
         return;
       case 'another_members':
-        res.status(409).json({
+        writeRefusal(res, 409, {
           error: ANOTHER_MEMBERS,
           message: 'This person is already another member’s own. Only they can say it is not them.',
         });

@@ -22,22 +22,34 @@ import {
   type MovesResponse,
 } from '@openmig/shared';
 
-const { fetchMovesMock, keepMoveMock, applyMoveMock, fetchMoveApplyReceiptMock, isSelfHostMock } = vi.hoisted(
-  () => ({
-    fetchMovesMock: vi.fn(),
-    keepMoveMock: vi.fn(),
-    applyMoveMock: vi.fn(),
-    fetchMoveApplyReceiptMock: vi.fn(),
-    isSelfHostMock: vi.fn(() => true),
-  }),
-);
+const { fetchMovesMock, keepMoveMock, applyMoveMock, fetchMoveApplyReceiptMock, isSelfHostMock, DecisionRefusedError } =
+  vi.hoisted(() => {
+    /** A refused press, as the service throws it: the server's refusal, and its status. */
+    class DecisionRefusedError extends Error {
+      constructor(
+        readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
+        readonly httpStatus: number,
+      ) {
+        super(refusal.message ?? refusal.reason ?? refusal.error);
+        this.name = 'DecisionRefusedError';
+      }
+    }
+    return {
+      fetchMovesMock: vi.fn(),
+      keepMoveMock: vi.fn(),
+      applyMoveMock: vi.fn(),
+      fetchMoveApplyReceiptMock: vi.fn(),
+      isSelfHostMock: vi.fn(() => true),
+      DecisionRefusedError,
+    };
+  });
 
 vi.mock('../services/operating-service', () => ({
   fetchMoves: fetchMovesMock,
   keepMove: keepMoveMock,
   applyMove: applyMoveMock,
   fetchMoveApplyReceipt: fetchMoveApplyReceiptMock,
-  DecisionRefusedError: class extends Error {},
+  DecisionRefusedError,
 }));
 vi.mock('../services/edition', () => ({ isSelfHost: isSelfHostMock }));
 
@@ -326,6 +338,23 @@ describe('the relocation apply button', () => {
     expect(
       await screen.findByText(/does not have the relocated copy/),
     ).toBeInTheDocument();
+  });
+
+  it("a refused press says the gate's sentence, `message`, never its bare code (0182 T3)", async () => {
+    fetchMovesMock.mockResolvedValue(queue({ open: [RELOCATION] }));
+    applyMoveMock.mockRejectedValue(
+      new DecisionRefusedError(
+        { error: 'item_not_found', message: "No migrated item under that natural key in any of this mapping's enabled domains." },
+        404,
+      ),
+    );
+    renderScreen();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Remove the old copy/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /Confirm removal/ }));
+
+    expect(await screen.findByText("No migrated item under that natural key in any of this mapping's enabled domains.")).toBeInTheDocument();
+    expect(screen.queryByText('item_not_found')).not.toBeInTheDocument();
   });
 
   it('ARMS before it acts — one click never removes anything', async () => {

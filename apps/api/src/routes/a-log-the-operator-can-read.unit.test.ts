@@ -302,6 +302,9 @@ describe('a filter of the wrong shape', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.field).toBe(field);
+    // In the one shape (workplan 0182 T3): a code beside the sentence and the field.
+    expect(res.body.error).toBe('invalid_query');
+    expect(typeof res.body.message).toBe('string');
     expect(await reads()).toEqual([]);
   });
 });

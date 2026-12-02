@@ -110,7 +110,9 @@ describe('PUT /api/migrations/:id asks the lifecycle', () => {
     const res = await put('active');
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: 'lifecycle_refused', code: 'own_door', from: 'paused', to: 'active' });
-    expect(res.body.hint).toContain('/start');
+    // In the one shape (0182 T3): the door to use is in the sentence, not beside it.
+    expect(res.body.message).toContain('/start');
+    expect(res.body).not.toHaveProperty('hint');
     expect(await status()).toBe('paused');
     expect(await audit()).toEqual([]);
   });
@@ -119,7 +121,7 @@ describe('PUT /api/migrations/:id asks the lifecycle', () => {
     const res = await put('done');
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ code: 'own_door', to: 'done' });
-    expect(res.body.hint).toContain('/finish');
+    expect(res.body.message).toContain('/finish');
     expect(await status()).toBe('paused');
   });
 
@@ -148,7 +150,7 @@ describe('PUT /api/migrations/:id asks the lifecycle', () => {
       const res = await put(to);
       expect(res.status, to).toBe(409);
       expect(res.body).toMatchObject({ code: 'after_cutover', from: 'cutover', to });
-      expect(res.body.hint).toContain('rollback');
+      expect(res.body.message).toContain('rollback');
     }
     expect(await status()).toBe('cutover');
     expect(await audit()).toHaveLength(1);

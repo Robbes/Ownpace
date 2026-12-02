@@ -490,7 +490,7 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
       'This link names its server by a number instead of a name, so your password is not sent to it. Tell the person who sent you the link.';
     const nl =
       'Deze link noemt de server met een nummer in plaats van een naam, dus uw wachtwoord wordt er niet naartoe gestuurd. Laat het de persoon weten die u de link stuurde.';
-    const el = await answer(passwordAnswerOf(409, { error: 'server_not_a_name', reason: en, reasonNl: nl }), 'imap', locale);
+    const el = await answer(passwordAnswerOf(409, { error: 'server_not_a_name', message: en, messageNl: nl }), 'imap', locale);
     expect(await within(el).findByRole('alert')).toHaveTextContent(locale === 'nl' ? nl : en);
   });
 
@@ -498,14 +498,28 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
     const en = 'This link names a server inside a private network, so your password is not sent to it. Tell the person who sent you the link.';
     const nl =
       'Deze link noemt een server in een afgeschermd netwerk, dus uw wachtwoord wordt er niet naartoe gestuurd. Laat het de persoon weten die u de link stuurde.';
-    const el = await answer(passwordAnswerOf(409, { error: 'server_not_public', reason: en, reasonNl: nl }), 'imap', locale);
+    const el = await answer(passwordAnswerOf(409, { error: 'server_not_public', message: en, messageNl: nl }), 'imap', locale);
     expect(await within(el).findByRole('alert')).toHaveTextContent(locale === 'nl' ? nl : en);
   });
 
   it('revoked while the test ran (401 `link_spent`): the server’s sentence that nothing was stored', async () => {
     const en = 'This link can no longer be used — it may have been used already, it may have expired, or the person who sent it may have withdrawn it. Nothing was stored.';
-    const el = await answer(passwordAnswerOf(401, { error: 'link_spent', reason: en, reasonNl: 'Er is niets opgeslagen.' }));
+    const el = await answer(passwordAnswerOf(401, { error: 'link_spent', message: en, messageNl: 'Er is niets opgeslagen.' }));
     expect(await within(el).findByRole('alert')).toHaveTextContent(en);
+  });
+
+  // Before a test, `not_this_account` says the sentence the same door says
+  // after one (workplan 0182 T3), with its Dutch in the person's register.
+  it.each([
+    ['u', 'Wat deze pagina voor dit account liet zien, is gewijzigd sinds hij werd geopend, dus er is niets opgeslagen. Open uw link opnieuw om te zien waar hij nu om vraagt.'],
+    ['je', 'Wat deze pagina voor dit account liet zien, is gewijzigd sinds hij werd geopend, dus er is niets opgeslagen. Open je link opnieuw om te zien waar hij nu om vraagt.'],
+  ] as const)('nl, with %s: a card the page no longer has (409 `not_this_account`): the route’s sentence, in Dutch', async (_, nl) => {
+    const en =
+      'What this page showed for this account has changed since it was opened, so nothing was stored. Open your link again to see what it asks for now.';
+    const el = await answer(passwordAnswerOf(409, { error: 'not_this_account', message: en, messageNl: nl }), 'imap', 'nl');
+    const alert = await within(el).findByRole('alert');
+    expect(alert).toHaveTextContent(nl);
+    expect(alert.textContent).not.toContain(en);
   });
 
   it('refused at the door (401 `link_unusable`): the link’s own sentence', async () => {
@@ -518,9 +532,21 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
     [413, 'body_too_large'],
     [415, 'json_only'],
   ] as const)('a body the route could not take (%s): the page’s own sentence, never a blank', async (status, error) => {
-    const el = await answer(passwordAnswerOf(status, { error }));
+    const el = await answer(passwordAnswerOf(status, { error, message: 'An English sentence for a program.' }));
     expect(await within(el).findByRole('alert')).toHaveTextContent(words('en', 'link.unreadable'));
     expect(el.querySelector('form')).not.toBeNull();
+  });
+
+  // Since workplan 0182 T3 each of these codes carries an English sentence of
+  // the server's; a Dutch link holder still reads the page's own Dutch.
+  it.each([
+    [429, 'too_many_tests', 'Too many passwords were tested from one place in the last hour. Try again later.'],
+    [400, 'values_not_the_fields', 'Send exactly the fields the card asks for, each filled in with at most 1024 characters.'],
+  ] as const)('nl: %s `%s` in the page’s own Dutch, never the English beside it', async (status, error, english) => {
+    const el = await answer(passwordAnswerOf(status, { error, message: english }), 'imap', 'nl');
+    const alert = await within(el).findByRole('alert');
+    expect(alert).toHaveTextContent(words('nl', 'link.unreadable'));
+    expect(alert.textContent).not.toContain(english);
   });
 
   it('connected, with a progress page: hands it over to keep, as a sign-in’s ending does (§5.3 step 8)', async () => {

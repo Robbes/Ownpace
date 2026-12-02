@@ -382,10 +382,14 @@ const PAGE = {
   ],
 };
 const VIEW = { kind: 'person', language: 'nl', register: 'informal', destinations: [{ ref: DEST_REF, provider: 'nextcloud' }] };
+/**
+ * The second stop's refusal, as the API answers it since workplan 0182 T3: the
+ * one shape, its Dutch as `messageNl`, in the person's register.
+ */
 const CHANGED_JE = {
   error: 'changed',
-  reason: 'Your permission changed since this page was opened.',
-  reasonNl: 'Je toestemming is gewijzigd sinds deze pagina werd geopend.',
+  message: 'Your permission changed since this page was opened.',
+  messageNl: 'Je toestemming is gewijzigd sinds deze pagina werd geopend.',
 };
 
 /** The grant, as alpha.21 built it. */
@@ -500,11 +504,22 @@ describe("the gate walks a person's grant to a copy, and their stop (0179 T3, T4
     const said = run(GRANT, grant({
       [`POST /api/view/${VIEW_TOKEN}/withdraw`]: [
         [200, { provider: 'nextcloud' }],
-        [409, { ...CHANGED_JE, reasonNl: 'Uw toestemming is gewijzigd sinds deze pagina werd geopend.' }],
+        [409, { ...CHANGED_JE, messageNl: 'Uw toestemming is gewijzigd sinds deze pagina werd geopend.' }],
       ],
     }));
     expect(said.fail).toBe(true);
     expect(said.out).toContain('a refusal on the person\'s page was not said in their voice');
+  });
+
+  it('reads the second stop’s Dutch where the API says it, as `messageNl`: a `reasonNl` beside it is no Dutch of the refusal (0182 T3)', () => {
+    const old = run(GRANT, grant({
+      [`POST /api/view/${VIEW_TOKEN}/withdraw`]: [
+        [200, { provider: 'nextcloud' }],
+        [409, { error: 'changed', message: CHANGED_JE.message, reasonNl: CHANGED_JE.messageNl }],
+      ],
+    }));
+    expect(old.fail).toBe(true);
+    expect(old.out).toContain("a second stop answered 409, its Dutch: ''");
   });
 
   it('fails when the stop does not hold the migration, or the owner is not told', () => {

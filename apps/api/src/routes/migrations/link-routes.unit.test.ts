@@ -190,9 +190,10 @@ describe('issuing is the person’s now', () => {
     const res = await request(app).post(`/api/migrations/${READY_MAPPING}/links`).send({ expiryDays: 7 });
 
     expect(res.status, JSON.stringify(res.body)).toBe(409);
+    // In the one shape (0182 T3): the sentence is `message`, the person's id beside it.
     expect(res.body).toEqual({
       error: 'links_are_per_person',
-      reason: "Links are made per person now: one for all of Anna's migrations. Make it on their page.",
+      message: "Links are made per person now: one for all of Anna's migrations. Make it on their page.",
       personId: ANNA,
     });
     expect(await rowsFor(READY_MAPPING)).toEqual([]);
@@ -205,7 +206,7 @@ describe('issuing is the person’s now', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('links_are_per_person');
-    expect(res.body.reason).toBe(
+    expect(res.body.message).toBe(
       'Links are made per person now, and this migration is not with a person yet. ' +
         'Say who it is for on its page, then make the link on theirs.',
     );

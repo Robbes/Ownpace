@@ -139,7 +139,7 @@ describe.skipIf(!nextcloud)('a person’s password, typed on their link, against
       const c = card(cards, role, kind);
       const wrong = await anna.put(token, c.ref, wrongPassword);
       expect(wrong.status, `${kind}: ${wrong.text}`).toBe(422);
-      expect(wrong.body, kind).toEqual({ error: 'refused_login', tries: { left: 4, locked: false } });
+      expect(wrong.body, kind).toEqual({ error: 'refused_login', message: 'The server did not accept this password.', tries: { left: 4, locked: false } });
       expect((await triesOf(owner, id, c.ref))?.refused, kind).toBe(1);
       if (role === 'source') expect(await sourceSecretOf(owner, MAPPING), 'nothing stored').toEqual({});
       else expect((await secretOf(owner, TARGET)).password, 'nothing stored').toBeUndefined();

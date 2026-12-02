@@ -210,6 +210,7 @@ describe('Members Route Isolation', () => {
         .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
         .send({ email: 'duplicate@example.com', role: 'admin' });
       expect(second.status).toBe(409);
+      expect(second.body.error).toBe('already_invited');
       expect(second.body.message).toContain('duplicate@example.com');
       expect(second.body.message).toContain('open invitation');
 
@@ -352,6 +353,7 @@ describe('Members Route Isolation', () => {
       // To admin, and the sentence asserted: a demotion to `member` would now
       // answer 400 for its role (0137 T7) before this guard is reached.
       expect(response.status).toBe(400);
+      expect(response.body.error).toBe('last_owner');
       expect(response.body.message).toBe('Cannot demote the last owner');
     });
 
@@ -587,6 +589,7 @@ describe('Members Route Isolation', () => {
       const response = await patch(org, 'owner', 'owner', 'admin');
 
       expect(response.status).toBe(400);
+      expect(response.body.error).toBe('last_owner');
       expect(response.body.message).toBe('Cannot demote the last owner');
       expect(await activeOwners(org.tenantId)).toBe(1);
     });
@@ -597,6 +600,7 @@ describe('Members Route Isolation', () => {
       const response = await patch(org, 'owner', 'owner', 'admin');
 
       expect(response.status).toBe(400);
+      expect(response.body.error).toBe('last_owner');
       expect(response.body.message).toBe('Cannot demote the last owner');
       expect(await activeOwners(org.tenantId)).toBe(1);
     });
@@ -675,6 +679,7 @@ describe('Members Route Isolation', () => {
       const response = await remove(org, 'admin', 'second');
 
       expect(response.status).toBe(403);
+      expect(response.body.error).toBe('not_permitted');
       expect(response.body.message).toBe('Only an owner can remove an owner');
       expect(await rowOf(org.ids.second!)).toEqual({ role: 'owner', status: 'active' });
       expect(await removals(org.tenantId)).toBe(0);

@@ -64,10 +64,11 @@ describe('the update route asks the lifecycle before it writes', () => {
     expect(PUT.indexOf(ASKS)).toBeGreaterThan(readAt);
   });
 
-  it('answers 409 lifecycle_refused with the stable code and the hint that names the door', () => {
-    expect(PUT).toMatch(/status\(409\)[\s\S]{0,120}lifecycle_refused/);
+  it('answers 409 lifecycle_refused through the one writer, with the stable code, and the hint that names the door ending the sentence', () => {
+    // In the one shape (0182 T3): `writeRefusal`, and what the hint said is the end of `message`.
+    expect(PUT).toMatch(/writeRefusal\(\s*res,\s*409,[\s\S]{0,120}lifecycle_refused/);
     const refusal = PUT.slice(PUT.indexOf("error: 'lifecycle_refused'"), PUT.indexOf("error: 'lifecycle_refused'") + 400);
-    for (const field of ['message: outcome.refused.refuse', 'hint: outcome.refused.hint', 'code: outcome.refused.code']) {
+    for (const field of ['message: `${outcome.refused.refuse} ${outcome.refused.hint}`', 'code: outcome.refused.code']) {
       expect(refusal).toContain(field);
     }
   });

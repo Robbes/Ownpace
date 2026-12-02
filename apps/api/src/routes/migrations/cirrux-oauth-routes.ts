@@ -78,6 +78,7 @@ import {
 import { closedOrganisation, refusedAsClosed } from '../../closed-organisation.ts';
 import { refusedUntilAccepted } from '../../conditions-not-accepted.ts';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import { requalifyStoredConnection } from '../qualify-and-remember.ts';
 
 const router = idsThatAreNoUuid(Router());
@@ -118,6 +119,13 @@ function webOrigin(): string | undefined {
   }
 }
 
+/**
+ * No organisation on the request, said the same at both doors. Out here, not in
+ * the authorize door: `openapi-spec.unit.test.ts` reads each code written in
+ * that door as one of the 400s its description names, and this is a 401.
+ */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found' } as const;
+
 let _pool: ReturnType<typeof getDbPool> | null = null;
 function pool(): ReturnType<typeof getDbPool> {
   if (!_pool) _pool = getDbPool();
@@ -125,14 +133,14 @@ function pool(): ReturnType<typeof getDbPool> {
 }
 
 router.post('/cirrux/authorize', authenticate, async (req: AuthenticatedRequest, res: Response) => {
-  if (!req.tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+  if (!req.tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
   const tenantId = req.tenantId;
   const parsed = AuthorizeSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    return void res.status(400).json({ error: 'invalid_body', reason: 'Send { connectionId }: the Cirrux account to connect Drive on.' });
+    return void writeRefusal(res, 400, { error: 'invalid_body', message: 'Send { connectionId }: the Cirrux account to connect Drive on.' });
   }
   const client = cirruxDeploymentClient();
-  if (!client) return void res.status(400).json({ error: 'no_cirrux_client', reason: NO_CIRRUX_CLIENT });
+  if (!client) return void writeRefusal(res, 400, { error: 'no_cirrux_client', message: NO_CIRRUX_CLIENT });
   const { connectionId } = parsed.data;
   const found = await withTenantDb(tenantId, pool(), (db) =>
     db
@@ -141,16 +149,16 @@ router.post('/cirrux/authorize', authenticate, async (req: AuthenticatedRequest,
       .where(and(eq(schema.connection.id, connectionId), eq(schema.connection.tenantId, tenantId))),
   );
   if (found[0]?.kind !== 'cirrux' || found[0].role !== 'target') {
-    return void res.status(404).json({
+    return void writeRefusal(res, 404, {
       error: 'not_a_cirrux_account',
-      reason: 'No Cirrux destination with that id is on your Accounts page, so no Drive can be connected on it.',
+      message: 'No Cirrux destination with that id is on your Accounts page, so no Drive can be connected on it.',
     });
   }
   // A Drive a person connected themselves, on an account they connected
   // through their grant link, is theirs to change (workplan 0174 §4.3, D6).
   const theirs = await withTenantDb(tenantId, pool(), (db) => rotationRefusal(db, tenantId, connectionId));
   if (theirs) {
-    return void res.status(409).json({ error: 'connected_by_the_person', reason: theirs.en, reasonNl: theirs.nl });
+    return void writeRefusal(res, 409, { error: 'connected_by_the_person', message: theirs.en, messageNl: theirs.nl });
   }
   // New access, so the doors every consent passes: a closed organisation takes
   // none (0085 T2), nor anybody who has not accepted the current texts (0139 T3).
@@ -158,9 +166,9 @@ router.post('/cirrux/authorize', authenticate, async (req: AuthenticatedRequest,
   if (await refusedUntilAccepted(res, tenantId, req.userId, pool())) return;
   const redirectUri = callbackUri(req);
   const ipRefusal = rawIpCallbackRefusal(redirectUri);
-  if (ipRefusal) return void res.status(400).json({ error: 'raw_ip_callback', reason: ipRefusal });
+  if (ipRefusal) return void writeRefusal(res, 400, { error: 'raw_ip_callback', message: ipRefusal });
   const unreachable = unreachableCallbackRefusal(redirectUri, process.env.WEB_URL);
-  if (unreachable) return void res.status(400).json({ error: 'unreachable_callback', reason: unreachable });
+  if (unreachable) return void writeRefusal(res, 400, { error: 'unreachable_callback', message: unreachable });
 
   const { verifier, challenge } = pkcePair();
   const state = flows.begin({
@@ -345,12 +353,14 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
 
 router.post('/cirrux/disconnect', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
-    if (!req.tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    if (!req.tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const tenantId = req.tenantId;
     const parsed = DisconnectSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      const reason = 'Send { connectionId }: the Cirrux account to disconnect Drive from.';
-      return void res.status(400).json({ error: 'invalid_body', message: reason, reason });
+      return void writeRefusal(res, 400, {
+        error: 'invalid_body',
+        message: 'Send { connectionId }: the Cirrux account to disconnect Drive from.',
+      });
     }
     const { connectionId } = parsed.data;
     // No closed-organisation check, deliberately: disconnecting ends access,
@@ -377,8 +387,10 @@ router.post('/cirrux/disconnect', authenticate, async (req: AuthenticatedRequest
       },
     );
     if (removal === 'no_account') {
-      const reason = 'No Cirrux destination with that id is on your Accounts page, so no Drive can be disconnected from it.';
-      return void res.status(404).json({ error: 'not_a_cirrux_account', message: reason, reason });
+      return void writeRefusal(res, 404, {
+        error: 'not_a_cirrux_account',
+        message: 'No Cirrux destination with that id is on your Accounts page, so no Drive can be disconnected from it.',
+      });
     }
     // This process's access tokens for the account go now; a pass in another
     // process stops within a minute, when its store says no grant is stored.
