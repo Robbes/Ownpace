@@ -15,10 +15,17 @@ import type { AddressChangeWaitsFor, TenantId, MappingId } from '@openmig/shared
 import {
   ACCOUNT_CLOSED,
   A_TEST_IS_NOT_SWITCHED_OVER,
+  faultOnOurSide,
   isCredentialRefusal,
+  isOurDatabaseFailing,
   isTargetFolderMissing,
+  log,
+  newAppEvent,
+  recordAppEvent,
   sameFingerprintVersion,
+  statedFailureCategoryOf,
 } from '@openmig/shared';
+import { failureSideOf } from './failure-side.ts';
 import { refuseOnceClosed, type OrganisationIsOpen } from './while-the-organisation-is-open.ts';
 
 // The report SHAPES moved to @openmig/shared under ADR-0026 so the UI and both
@@ -98,7 +105,9 @@ export interface VerificationDeps {
    * Mail was read). With this figure, what Gmail holds and no pass copied is
    * missing, and the data type FAILs. A figure it cannot read throws, and the
    * data type is NOT_VERIFIABLE with the reason, never measured without it,
-   * except past the data type's switch (`pastTheSwitch`).
+   * except past the data type's switch (`pastTheSwitch`). Our own database
+   * failing while it is read is no reason of the old account's: that is said
+   * as a fault of ours (`FAULT_ON_OUR_SIDE`, workplan 0182 T9).
    *
    * Undefined, too, when no pass has completed: the figure counts only what
    * arrived before the last completed pass started (the owner, 2026-11-24),
@@ -315,6 +324,14 @@ export const TARGET_UNREAD = 'TARGET_UNREAD';
 /** The issue-id prefix of a data type whose target folder does not exist (0156 T2). */
 export const TARGET_FOLDER_MISSING = 'TARGET_FOLDER_MISSING';
 
+/**
+ * The issue-id prefix of a data type our own database failed on while it was
+ * measured (workplan 0182 T9). Distinct from `TARGET_UNREAD`, which says the
+ * target did not answer, because the advice differs: neither account has
+ * anything to put right, and the reference finds the error in our log.
+ */
+export const FAULT_ON_OUR_SIDE = 'FAULT_ON_OUR_SIDE';
+
 /** A result for a domain that was not measured, with the reason attached. */
 /**
  * What the source's own figure says about one data type (the owner,
@@ -327,11 +344,16 @@ export const TARGET_FOLDER_MISSING = 'TARGET_FOLDER_MISSING';
  *   type is NOT_VERIFIABLE with this reason.
  * - `ownRecord`: it could not be read past the switch, where the old account
  *   may be gone. Measured against the ledger, and said (`ownRecordIssue`).
+ * - `ourDatabase`: our own database failed while the figure was read (the
+ *   window it covers is the ledger's), which is neither the old account's
+ *   answer nor a reason to measure without it. Said as a fault of ours
+ *   (`ourDatabaseFailed`, workplan 0182 T9).
  */
 interface SourceSide {
   readonly held?: number;
   readonly unreadable?: string;
   readonly ownRecord?: string;
+  readonly ourDatabase?: { readonly error: unknown };
 }
 
 async function readSourceSide(deps: VerificationDeps, dataType: VerificationDomain): Promise<SourceSide> {
@@ -342,6 +364,10 @@ async function readSourceSide(deps: VerificationDeps, dataType: VerificationDoma
   } catch (err) {
     // A closed organisation ends the run, as everywhere in this gate (0139 T7).
     if (isCredentialRefusal(err) && err.refusal.code === ACCOUNT_CLOSED) throw err;
+    // Our own database, not the old account (workplan 0182 T9): asked first,
+    // so it is never quoted as the account's answer, and the switch is not
+    // asked of a database that just failed.
+    if (isOurDatabasesFault(err)) return { ourDatabase: { error: err } };
     const reason = err instanceof Error ? err.message : String(err);
     // PAST THE SWITCH THE OLD ACCOUNT MAY BE GONE (the owner, 2026-11-24:
     // "ok"). Deleting it, or withdrawing our access, is what a person does
@@ -435,6 +461,74 @@ function targetFolderMissing(
 }
 
 /**
+ * OUR OWN DATABASE, NOT THE TARGET OR THE OLD ACCOUNT (workplan 0182 T9, the
+ * owner's D5 (a); found in the review of T6).
+ *
+ * A data type's measurement reads our ledger as much as the target: what was
+ * recorded, what was left behind, the samples, the hashes each listing is
+ * matched against, the sizes, the address table, the window the old account's
+ * own count covers, and the organisation's own row, asked before each read of
+ * a target. Its failure was quoted as the target's answer, or the old
+ * account's: a statement of ours past its timeout put `Failed query: select
+ * …`, the query and its parameters, on a report a person reads, and told them
+ * the new system did not answer. A scan spends most of its time in those
+ * reads.
+ *
+ * Told as the worker's catch-alls tell it (`isAFaultOfOurs`, T6), by what
+ * threw it and never by its words: our database failing
+ * (`isOurDatabaseFailing`), and never a refusal, whatever is under it: one
+ * that states its side or its category, or one written for the person.
+ */
+function isOurDatabasesFault(err: unknown): boolean {
+  if (statedFailureCategoryOf(err) !== undefined || failureSideOf(err) !== undefined) return false;
+  if (isCredentialRefusal(err)) return false;
+  return isOurDatabaseFailing(err);
+}
+
+/**
+ * A data type our own database failed on (`isOurDatabasesFault`): its own
+ * data type only, as a target that could not be read is (0156 T2), and
+ * NOT_VERIFIABLE, which holds the cutover. Said in the sentence every fault on
+ * our side is said in (`faultOnOurSide`), with a new reference: the error goes
+ * to the log under it, and the operator's log page records the fault under it
+ * (0129 T1), so one reference finds both, as the worker's catch-alls do (T6).
+ * The report keeps none of the error's words. The reference is also kept in
+ * `references`, for the advice, which is read where the issue is not.
+ *
+ * The event has no category yet: the categories are read off an error's
+ * words, which file our database refusing our role as an expired sign-in
+ * (`auth_expired`). Workplan 0182 T10 gives a fault of ours one of its own.
+ */
+async function ourDatabaseFailed(
+  deps: Pick<VerificationDeps, 'tenantId' | 'mappingId'>,
+  dataType: VerificationDomain,
+  err: unknown,
+  recorded: number,
+  references: Map<VerificationDomain, string>,
+): Promise<DataTypeVerification> {
+  const event = newAppEvent({
+    level: 'error',
+    event: `verification.${dataType}.failed`,
+    tenantId: deps.tenantId,
+    mappingId: deps.mappingId,
+  });
+  log.error(
+    `[verify] ${deps.mappingId}: ${dataType} could not be checked, our own database failed ` +
+      `[ref ${event.reference}]:`,
+    err,
+  );
+  await recordAppEvent(event);
+  references.set(dataType, event.reference);
+  return notMeasured(
+    dataType,
+    'NOT_VERIFIABLE',
+    faultOnOurSide(`checking the ${dataType}`, event.reference),
+    recorded,
+    FAULT_ON_OUR_SIDE,
+  );
+}
+
+/**
  * Run verification for all data types
  */
 export async function runVerification(
@@ -517,6 +611,7 @@ export async function runVerification(
     let side: SourceSide | undefined;
     if (recorded === 0) {
       side = await readSourceSide(deps, dataType);
+      if (side.ourDatabase) return ourDatabaseFailed(deps, dataType, side.ourDatabase.error, recorded, ourFaults);
       if (side.unreadable !== undefined) {
         return notMeasured(
           dataType,
@@ -551,6 +646,7 @@ export async function runVerification(
     // The source's own figure, read here when it was not above: a target that
     // cannot be read decides first, and reading All Mail costs a listing.
     side ??= await readSourceSide(deps, dataType);
+    if (side.ourDatabase) return ourDatabaseFailed(deps, dataType, side.ourDatabase.error, recorded, ourFaults);
     if (side.unreadable !== undefined) {
       return notMeasured(
         dataType,
@@ -574,6 +670,9 @@ export async function runVerification(
       // nobody, and a report finished after the close would be one.
       if (isCredentialRefusal(err) && err.refusal.code === ACCOUNT_CLOSED) throw err;
       if (isTargetFolderMissing(err)) return targetFolderMissing(dataType, recorded, err.folder);
+      // Our own database, which most of these reads are, is not the target
+      // (workplan 0182 T9): our sentence, with a reference to its error.
+      if (isOurDatabasesFault(err)) return ourDatabaseFailed(deps, dataType, err, recorded, ourFaults);
       // Anything else: NOT_VERIFIABLE with the error quoted, which holds the
       // cutover. Not an empty listing and not a pass (hard rule 9).
       return notMeasured(
@@ -596,6 +695,12 @@ export async function runVerification(
   // it stays out of the report's shape, which both editions and the screens
   // compile against.
   const contentHeld = new Set<VerificationDomain>();
+
+  // The data types our own database failed on, each with the reference its
+  // issue and its log line carry (workplan 0182 T9). The advice names it: it
+  // is printed by the operator's `verify` and kept as a failed cutover's
+  // reason, where the issue is not beside it.
+  const ourFaults = new Map<VerificationDomain, string>();
 
   // WALKED, never written out again. Four hand-written calls stood here and
   // `verifyTasks` was already arriving as `true` from `run-cutover.ts`, so the
@@ -622,7 +727,13 @@ export async function runVerification(
   const testMarker = config.testMarker;
 
   // Generate recommendations
-  const recommendations = generateRecommendations(allVerifications, overallStatus, contentHeld, testMarker);
+  const recommendations = generateRecommendations(
+    allVerifications,
+    overallStatus,
+    contentHeld,
+    ourFaults,
+    testMarker,
+  );
   
   // Calculate totals
   const totalItemsSource = allVerifications.reduce((sum, v) => sum + v.sourceCount, 0);
@@ -1352,6 +1463,8 @@ function generateRecommendations(
   overallStatus: 'PASS' | 'WARN' | 'FAIL',
   /** Domains held because nothing was compared on a target that can hash. */
   contentHeld: ReadonlySet<VerificationDomain>,
+  /** Domains our own database failed on, each with its fault's reference (workplan 0182 T9). */
+  ourFaults: ReadonlyMap<VerificationDomain, string>,
   /** The marker of a test migration, which is never switched over (workplan 0162 T3). */
   testMarker?: string,
 ): string[] {
@@ -1373,13 +1486,19 @@ function generateRecommendations(
   
   verifications.forEach(v => {
     const said = (prefix: string) => v.issues.some((i) => i.id === `${prefix}_${v.dataType}`);
+    const ours = ourFaults.get(v.dataType);
     if (v.status === 'NOT_VERIFIABLE') {
       recommendations.push(
-        said(TARGET_UNREAD)
-          ? `Cannot verify ${v.dataType}: the new system did not answer for it (the issue ` +
-              'quotes its answer). Put that right and verify again.'
-          : `Cannot verify ${v.dataType}: no way to read the target for this domain. ` +
-              `Either supply a reindexer for it or turn ${v.dataType} verification off explicitly.`,
+        // Our own database (workplan 0182 T9): nothing to put right at either
+        // account, and the reference finds the error in our log.
+        ours !== undefined
+          ? `Cannot verify ${v.dataType}: something went wrong on our side, not at either account ` +
+              `(reference ${ours}). Verify again.`
+          : said(TARGET_UNREAD)
+            ? `Cannot verify ${v.dataType}: the new system did not answer for it (the issue ` +
+                'quotes its answer). Put that right and verify again.'
+            : `Cannot verify ${v.dataType}: no way to read the target for this domain. ` +
+                `Either supply a reindexer for it or turn ${v.dataType} verification off explicitly.`,
       );
     }
 

@@ -39,7 +39,9 @@ Two kinds of words render; only the first belongs to this glossary:
   since workplan 0168, the two about a new address, `ADDRESS_OLDER_TABLE_<type>`
   and `ADDRESS_NOT_COMPARED_<type>`, whose sentence says what the copies wait
   for: the next pass (*ronde*), or past the switch the press *De nieuwe
-  adressen hier ook toepassen*. Any other finding says the server's text. The server's text, each finding's
+  adressen hier ook toepassen*; and, since workplan 0182 T9, a data type our
+  own database failed on, `FAULT_ON_OUR_SIDE_<type>`, said as every fault of
+  ours is (`answer.fault`), its reference kept. Any other finding says the server's text. The server's text, each finding's
   id and severity token, and the recommendations are VERBATIM in a closed
   *Technical details* / *Technische details* fold.
 

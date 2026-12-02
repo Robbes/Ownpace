@@ -11890,7 +11890,10 @@ components:
         One domain's comparison. `SKIPPED` means the domain was not checked and
         says so — it is never counted as a pass. `NOT_VERIFIABLE` is stronger:
         items WERE copied and the target cannot be read for this domain, so
-        their completeness is unknown and cutover is blocked.
+        their completeness is unknown and cutover is blocked. When our own
+        database failed while the domain was measured, its one issue is
+        `FAULT_ON_OUR_SIDE_<domain>`, in the sentence a fault on our side is
+        said in, with a reference (workplan 0182 T9).
       properties:
         dataType: { $ref: '#/components/schemas/VerificationDomain' }
         status: { type: string, enum: [PASS, FAIL, WARN, SKIPPED, NOT_VERIFIABLE] }

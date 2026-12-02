@@ -32,6 +32,13 @@ export const SEVERITY_KEY: Readonly<Record<Issue['severity'], StringKey>> = {
 };
 
 /**
+ * The reference a fault on our side carries in its sentence (`faultOnOurSide`
+ * in `@openmig/shared`: "Reference 0a1b2c3d: mention it when you contact
+ * us."), read as `referenceIn` reads a fault's answer (`services/api.ts`).
+ */
+const REFERENCE = /\bReference ([0-9a-f]{8})\b/;
+
+/**
  * The client's sentence for a finding it knows by its id, or `null`, which
  * keeps the server's text: nothing found is dropped for want of a sentence.
  *
@@ -42,15 +49,23 @@ export const SEVERITY_KEY: Readonly<Record<Issue['severity'], StringKey>> = {
  *
  * `{type}` is filled by the caller, with the data type's own word; `{n}` is
  * the count as the report holds it, for the caller to say in the reader's
- * digits.
+ * digits; `{reference}` is a fault's, as the report holds it.
  */
 export function issueSentence(
   issue: Issue,
   d: DataTypeVerification,
-): { key: StringKey; n?: number } | null {
+): { key: StringKey; n?: number; reference?: string } | null {
   const is = (prefix: string) => issue.id === `${prefix}_${d.dataType}`;
   if (is('TARGET_FOLDER_MISSING')) return { key: 'verify.issue.folderMissing' };
   if (is('TARGET_UNREAD')) return { key: 'verify.issue.targetUnread' };
+  // A data type our own database failed on (workplan 0182 T9). Its sentence
+  // is the server's fault sentence, English only, so it is said as every fault
+  // of ours is (`serverMessage`): in the reader's language, the reference kept
+  // to be quoted to us. Without a reference to keep, the server's words.
+  if (is('FAULT_ON_OUR_SIDE')) {
+    const reference = REFERENCE.exec(issue.message)?.[1];
+    return reference === undefined ? null : { key: 'answer.fault', reference };
+  }
   // `missingOnTarget` counts the never copied too; each sentence says its own.
   const neverCopied = d.neverCopied ?? 0;
   if (is('MISSING') && d.missingOnTarget - neverCopied > 0) {
