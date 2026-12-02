@@ -13,14 +13,24 @@
  *
  * The lock is a file beside the database, made with an exclusive create, which
  * is atomic on every file system the appliance runs on, Windows included. It
- * names its holder (process id, host, since when), and its holder touches it
- * every `LOCK_REFRESH_MS`, so a holder that died is told from one that runs:
+ * names its holder (process id, host, since when, and on Linux the machine's
+ * boot and the process id namespace), and its holder touches it every
+ * `LOCK_REFRESH_MS` from a thread of its own, so that a long statement on the
+ * main thread does not stop the touches. A holder that died is told from one
+ * that runs:
  *
- * - on this host, by asking whether the process it names still runs;
- * - from another host, a container on the same volume say, whose processes
- *   this one cannot see, by its age: untouched for `LOCK_STALE_MS`, it is a
- *   lock nobody holds, and is taken over. A fresh one is waited for that long
- *   before the start refuses, so a container restarted after a crash starts.
+ * - a lock left before this machine last started has no holder: on Linux, its
+ *   boot id is another; elsewhere, it was last touched before the start;
+ * - on this host, in the same process id namespace, by asking whether the
+ *   process it names still runs, and by its age: Windows hands a process id to
+ *   the next process soon, and a lock left by `Stop-Process -Force` or a
+ *   reboot can name a process that runs and is not its holder, so one
+ *   untouched for `LOCK_STALE_MS` is not held either, and one untouched for
+ *   two refreshes is waited for rather than refused;
+ * - from another host, or another container that shares this hostname, whose
+ *   processes this one cannot see, by its age alone. A fresh one is waited
+ *   for that long before the start refuses, so a container restarted after a
+ *   crash starts: it is another process id namespace each time.
  *
  * Plain Node, no import of the workspace: a test's second process imports it
  * on its own.
@@ -33,25 +43,55 @@ import {
   linkSync,
   openSync,
   readFileSync,
+  readlinkSync,
   renameSync,
   rmSync,
   statSync,
   utimesSync,
   writeSync,
 } from 'node:fs';
-import { hostname } from 'node:os';
+import { hostname, uptime } from 'node:os';
+import { Worker } from 'node:worker_threads';
 
 /** How often a holder touches its lock. */
 export const LOCK_REFRESH_MS = 10_000;
 
-/** How long a lock from another host stays held without a touch. */
+/** How long a lock stays held without a touch. */
 export const LOCK_STALE_MS = 60_000;
+
+/**
+ * How much longer than this machine has run a lock must be untouched to be from before its start:
+ * the uptime comes in whole seconds on some systems.
+ */
+const BOOT_SLACK_MS = 5_000;
 
 interface LockNote {
   readonly pid: number;
   readonly host: string;
   readonly since: string;
   readonly token: string;
+  /** Linux's boot id: another one means the machine has started again since. */
+  readonly boot?: string;
+  /** The process id namespace (Linux): two containers can share a hostname and a pid. */
+  readonly pidns?: string;
+}
+
+/** This machine's boot id, where the system has one (Linux, and its containers). */
+function bootId(): string | undefined {
+  try {
+    return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** This process's id namespace, where the system has them (Linux). */
+function pidNamespace(): string | undefined {
+  try {
+    return readlinkSync('/proc/self/ns/pid');
+  } catch {
+    return undefined;
+  }
 }
 
 export interface PgliteLock {
@@ -101,7 +141,14 @@ function readNote(path: string): LockNote | 'gone' | 'unreadable' {
   try {
     const note = JSON.parse(text) as Partial<LockNote>;
     if (typeof note.pid === 'number' && typeof note.host === 'string' && typeof note.token === 'string') {
-      return { pid: note.pid, host: note.host, since: String(note.since ?? ''), token: note.token };
+      return {
+        pid: note.pid,
+        host: note.host,
+        since: String(note.since ?? ''),
+        token: note.token,
+        ...(typeof note.boot === 'string' ? { boot: note.boot } : {}),
+        ...(typeof note.pidns === 'string' ? { pidns: note.pidns } : {}),
+      };
     }
   } catch {
     // Being written this instant, or left half-written by a crash: judged by its age below.
@@ -117,6 +164,36 @@ function runs(pid: number): boolean {
   } catch (err) {
     return codeOf(err) === 'EPERM';
   }
+}
+
+/**
+ * Whether a note of this host has a holder. A holder touches its lock every `refreshMs` from a
+ * thread of its own, so a lock untouched for two of them has none, or one in trouble.
+ *
+ * - Left before this machine last started: none, whatever runs under its id now. Its age decides
+ *   that, not its `since`: a clock set forward after a holder took its lock (a machine without a
+ *   clock of its own, a virtual machine resumed) makes a live holder's `since` look older than
+ *   the start, while its touches stay current.
+ * - Another boot id with a fresh touch: another kernel with this hostname, a virtual machine say,
+ *   whose process ids mean nothing here. From another process id namespace: the same. Its age
+ *   decides.
+ * - Otherwise the process it names, and its age: a process that runs under the id of a lock
+ *   untouched for `staleMs` took the id since, and one untouched for two refreshes is waited for.
+ */
+function judgeOnThisHost(note: LockNote, age: number, staleMs: number, refreshMs: number): 'stale' | 'held' | 'wait' {
+  const fresh = age <= 2 * refreshMs;
+  const boot = bootId();
+  if (note.boot !== undefined && boot !== undefined) {
+    if (note.boot !== boot) return fresh ? 'wait' : 'stale';
+  } else if (!fresh && age > uptime() * 1000 + BOOT_SLACK_MS) {
+    return 'stale';
+  }
+  const ns = pidNamespace();
+  if (note.pidns !== undefined && ns !== undefined && note.pidns !== ns) return age > staleMs ? 'stale' : 'wait';
+  // A note with this process's own id was written by an earlier process that had it.
+  if (note.pid === process.pid || !runs(note.pid)) return 'stale';
+  if (age > staleMs) return 'stale';
+  return fresh ? 'held' : 'wait';
 }
 
 function ageMs(path: string, now: number): number | null {
@@ -214,7 +291,16 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
     }
     if (fd !== undefined) {
       try {
-        const note: LockNote = { pid: process.pid, host: hostname(), since: new Date(now()).toISOString(), token };
+        const boot = bootId();
+        const pidns = pidNamespace();
+        const note: LockNote = {
+          pid: process.pid,
+          host: hostname(),
+          since: new Date(now()).toISOString(),
+          token,
+          ...(boot !== undefined ? { boot } : {}),
+          ...(pidns !== undefined ? { pidns } : {}),
+        };
         writeSync(fd, `${JSON.stringify({ ...note, holder })}\n`);
       } finally {
         closeSync(fd);
@@ -231,9 +317,7 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
     if (note === 'unreadable') {
       verdict = age > staleMs ? 'stale' : 'wait';
     } else if (note.host === hostname()) {
-      // A note with this process's own id was written by an earlier process that had it: a
-      // container's appliance runs as the same pid after every restart.
-      verdict = note.pid !== process.pid && runs(note.pid) ? 'held' : 'stale';
+      verdict = judgeOnThisHost(note, age, staleMs, refreshMs);
     } else {
       verdict = age > staleMs ? 'stale' : 'wait';
     }
@@ -251,8 +335,8 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
       throw new PgliteLockHeld(
         `The database is open in ${who}: its lock is ${lockPath}. Two processes writing one PGlite ` +
           `database damage it, so ${holder} does not open it. Stop the other one first. If nothing ` +
-          `else runs on this database, the lock is a crashed process's, and is taken over by itself ` +
-          `once it is ${Math.round(staleMs / 1000)} s untouched.`,
+          `else runs on this database, the lock was left by a process that was stopped hard: it is ` +
+          `taken over by itself once it is ${Math.round(staleMs / 1000)} s untouched, or delete ${lockPath}.`,
         lockPath,
       );
     }
@@ -260,28 +344,58 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
   }
 }
 
+/** Touches the lock while it is still this holder's (its token). */
+function touchIfOurs(path: string, token: string): void {
+  try {
+    if (JSON.parse(readFileSync(path, 'utf8')).token !== token) return;
+    const at = new Date();
+    utimesSync(path, at, at);
+  } catch {
+    // Gone or unreachable: the next look by another process decides.
+  }
+}
+
+/**
+ * The holder's touches, on a thread of its own: PGlite's WebAssembly keeps the main thread for as
+ * long as one statement runs, and a minute of that would let another process take a lock that is
+ * held. The same as `touchIfOurs`, which takes over on the main thread if the thread cannot start.
+ */
+const TOUCHER = `
+const { workerData } = require('node:worker_threads');
+const { readFileSync, utimesSync } = require('node:fs');
+setInterval(() => {
+  try {
+    if (JSON.parse(readFileSync(workerData.path, 'utf8')).token !== workerData.token) return;
+    const at = new Date();
+    utimesSync(workerData.path, at, at);
+  } catch {
+    // Gone or unreachable: the next look by another process decides.
+  }
+}, workerData.refreshMs);
+`;
+
 function taken(lockPath: string, token: string, refreshMs: number): PgliteLock {
   heldHere.set(lockPath, token);
   if (!exitHookInstalled) {
     exitHookInstalled = true;
     process.once('exit', releaseAll);
   }
-  const touch = setInterval(() => {
-    try {
-      const at = new Date();
-      utimesSync(lockPath, at, at);
-    } catch {
-      // Gone or unreachable: the next look by another process decides; nothing to do here.
-    }
-  }, refreshMs);
-  touch.unref();
+  const toucher = new Worker(TOUCHER, { eval: true, workerData: { path: lockPath, token, refreshMs } });
+  toucher.unref();
   let released = false;
+  let onMainThread: ReturnType<typeof setInterval> | undefined;
+  toucher.once('error', () => {
+    if (released) return;
+    onMainThread = setInterval(() => touchIfOurs(lockPath, token), refreshMs);
+    onMainThread.unref();
+  });
   return {
     path: lockPath,
     release() {
       if (released) return;
       released = true;
-      clearInterval(touch);
+      void toucher.terminate();
+      if (onMainThread !== undefined) clearInterval(onMainThread);
       if (heldHere.get(lockPath) !== token) return;
       heldHere.delete(lockPath);
       const note = readNote(lockPath);

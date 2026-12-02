@@ -13,8 +13,8 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtempSync, rmSync, utimesSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
-import { hostname, tmpdir } from 'node:os';
+import { mkdtempSync, readlinkSync, rmSync, statSync, utimesSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { hostname, tmpdir, uptime } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -143,6 +143,106 @@ describe('the appliance\'s lock on its PGlite database', () => {
 
     // Gone between the look and the move: nothing to move, look again.
     expect(moveAsideIfStillStale(path, { token: 'crashed' }, 60_000, Date.now())).toBe(false);
+  });
+
+  it('takes over a lock on this machine whose process id another, live process has since, once it is older than it may stay', async () => {
+    // Windows stops the task with Stop-Process -Force and a reboot skips every exit hook, so the
+    // lock stays; and Windows hands its process id to the next process soon. A process that runs
+    // under that id is not the holder when the lock has not been touched for a minute.
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date(Date.now() - 86_400_000).toISOString(), token: 'day-old' }));
+    const old = new Date(Date.now() - 86_400_000);
+    utimesSync(path, old, old);
+    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    expect(JSON.parse(readFileSync(path, 'utf8')).pid).toBe(process.pid);
+    taken.release();
+  });
+
+  it('takes over at once a lock left before this machine last started, whatever runs under its id now', async () => {
+    const path = lockPath();
+    const beforeBoot = new Date(Date.now() - uptime() * 1000 - 3_600_000);
+    // A note of the release before, which wrote no boot id: the lock's age against the uptime decides.
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: beforeBoot.toISOString(), token: 'last-boot' }));
+    utimesSync(path, beforeBoot, beforeBoot);
+    const started = Date.now();
+    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 86_400_000 * 365 });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    taken.release();
+  });
+
+  it('takes over at once a lock from an earlier start of this machine by its boot id, and waits for a fresh one', async () => {
+    const ours = (() => {
+      try {
+        return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
+      } catch {
+        return null;
+      }
+    })();
+    if (ours === null) return; // no boot id here (Windows, macOS): the age against the uptime decides, above
+    const path = lockPath();
+    const note = { pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'other-boot', boot: '00000000-0000-4000-8000-000000000000' };
+    // Fresh: another kernel with this hostname may hold it (a virtual machine), so it is waited for.
+    writeFileSync(path, JSON.stringify(note));
+    const started = Date.now();
+    await expect(holdPgliteLock(path, { waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(250);
+    // Untouched for longer than two refreshes: from before this start, taken at once.
+    const old = new Date(Date.now() - 30_000);
+    utimesSync(path, old, old);
+    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 86_400_000 * 365 });
+    taken.release();
+  });
+
+  it('waits for a lock on this machine whose process runs but has not touched it for two refreshes, then refuses', async () => {
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'quiet' }));
+    const quiet = new Date(Date.now() - 30_000);
+    utimesSync(path, quiet, quiet);
+    const started = Date.now();
+    await expect(holdPgliteLock(path, { waitMs: 300 })).rejects.toThrow(/or delete /);
+    expect(Date.now() - started, 'waited for, not refused at once').toBeGreaterThanOrEqual(250);
+  });
+
+  it('judges a lock from another container with this hostname by its age, not by a process id it cannot see', async () => {
+    const ours = (() => {
+      try {
+        return readlinkSync('/proc/self/ns/pid');
+      } catch {
+        return null;
+      }
+    })();
+    if (ours === null) return; // no process id namespaces here (Windows, macOS): nothing to tell apart
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.pid, host: hostname(), since: new Date().toISOString(), token: 'twin', pidns: 'pid:[1]' }));
+    const started = Date.now();
+    await expect(holdPgliteLock(path, { waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+    expect(Date.now() - started, 'a fresh lock from another namespace is waited for, not taken').toBeGreaterThanOrEqual(250);
+    const old = new Date(Date.now() - 5 * 60_000);
+    utimesSync(path, old, old);
+    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    taken.release();
+  });
+
+  it('says the lock may be deleted when nothing else runs on the database', async () => {
+    const path = lockPath();
+    const other = await anotherProcessHolds(path);
+    const refused = (await holdPgliteLock(path).catch((e: unknown) => e)) as Error;
+    expect(refused.message).toMatch(new RegExp(`delete ${path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    other.kill('SIGKILL');
+  });
+
+  it('keeps touching its lock while its own thread is busy with a long statement', async () => {
+    const path = lockPath();
+    const taken = await holdPgliteLock(path, { refreshMs: 50 });
+    const old = new Date(Date.now() - 3_600_000);
+    utimesSync(path, old, old);
+    // The main thread busy for 600 ms, as PGlite's WebAssembly keeps it during one statement.
+    const until = Date.now() + 600;
+    while (Date.now() < until) {
+      // busy
+    }
+    expect(Date.now() - statSync(path).mtimeMs, 'touched from a thread of its own').toBeLessThan(2_000);
+    taken.release();
   });
 
   it('leaves a lock alone that is not its own any more when it lets go', async () => {

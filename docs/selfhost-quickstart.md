@@ -886,7 +886,11 @@ docker run --rm -v ownpace-selfhost_appdata:/data alpine \
 (`pglite.lock`, beside it) from its start to its clean stop: PGlite itself lets
 a second process open a directory another holds open, and both then damage it.
 So `forget-me` refuses while the appliance runs on the database; stop it first.
-A lock a crashed appliance left is taken over by itself.
+A lock a stopped or crashed appliance left is taken over by itself: at once when
+the process it names has gone or the machine has started again since, otherwise
+once it is a minute untouched (a container started again after a hard stop
+waits that long). When nothing else runs on the database, you may also delete
+`pglite.lock` yourself.
 
 Rules of the road (§22.1):
 

@@ -866,6 +866,11 @@ one as `pglite.postgresql-18-<date and time>` (workplan 0181; the quickstart's
   was changed. Start it again, or go back to the release before.
 - **The way back after the swap:** stop the task, move the new `pglite` aside,
   rename the kept directory to `pglite`, and run the release before.
+- **The lock:** from this release the task holds `pglite.lock` beside the
+  directory while it runs. One left by `Stop-Process -Force` or a reboot is
+  taken over by itself, at once after Windows started again, otherwise once it
+  is a minute untouched. When nothing else runs on the database you may delete
+  it yourself.
 - **Once the new release runs as it should,** remove the kept directory:
 
   ```powershell

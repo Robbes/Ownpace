@@ -32,7 +32,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   appliance's real 18 directory over in its own process, `two-databases-that-do-not-agree-are-not-swapped.unit.test.ts`
   holds the check, `a-database-two-processes-never-open.unit.test.ts` the lock, and the payload's
   test starts the staged appliance on an 18 directory. A lock whose holder died is taken over, and
-  only while it is still that lock: two starts that find it at once do not both take it. The
+  only while it is still that lock: two starts that find it at once do not both take it. Its holder
+  touches it every 10 s from a thread of its own, so a long statement does not stop the touches,
+  and it is judged by that touch as well as by the process it names: one left by a process stopped
+  hard (Windows' `Stop-Process -Force`, a reboot), whose id another process may have since, is
+  taken over once it is a minute untouched, and at once when the machine has started again since;
+  one from another container that shares the hostname is judged by its touch alone, as one from
+  another host. The refusal says the lock may be deleted when nothing else runs on the database. The
   release's bill of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
   carries over; `scripts/sbom-complete.mjs` names a package installed under an alias by the package
   it is, as `bom.json` does.
