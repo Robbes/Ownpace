@@ -406,7 +406,10 @@ describe('a window of 0 erases at the next purge, and cannot be undone', () => {
 
     const again = await reopen(AT_ONCE, { reference: REFERENCE });
     expect(again.status).toBe(409);
-    expect(again.body.error).toBe('cannot_reopen');
+    expect(again.body).toEqual({
+      error: 'cannot_reopen',
+      message: 'Its window has run out: the erasure is due, and a reopen can no longer happen',
+    });
     expect(await statusOf(AT_ONCE)).toBe('closed');
     expect((await auditOf(AT_ONCE)).map((r) => r.action)).toEqual(['tenant.closed']);
   });

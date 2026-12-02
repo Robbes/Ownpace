@@ -17,7 +17,12 @@ import { serverFault } from '../../server-fault.ts';
 import { refuseInvalid } from '../../refuse-invalid.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { closeAccount, reopenAccount } from '../../close-account.ts';
-import { isCloseWindow, CLOSE_WINDOWS_DAYS, OrganisationClosedAlready } from '@openmig/managed';
+import {
+  isCloseWindow,
+  CLOSE_WINDOWS_DAYS,
+  OrganisationClosedAlready,
+  OrganisationNotReopenable,
+} from '@openmig/managed';
 import { backupRetentionDaysFromEnv, erasureScopeText } from '@openmig/shared';
 import { eq } from 'drizzle-orm';
 import { cancelRun } from '../../job-runner.ts';
@@ -561,10 +566,14 @@ router.post(
       res.json({ status: 'active' });
     } catch (error) {
       // A closed window is a REFUSAL, not a fault: the caller asked for
-      // something no longer possible and needs to be told which.
-      const message = error instanceof Error ? error.message : String(error);
-      if (/window has already passed|not closed/.test(message)) {
-        writeRefusal(res, 409, { error: 'cannot_reopen', message });
+      // something no longer possible and needs to be told which. In a sentence
+      // of ours, never the error's own text, which names the organisation by
+      // its id (workplan 0182 §3).
+      if (error instanceof OrganisationNotReopenable) {
+        writeRefusal(res, 409, {
+          error: 'cannot_reopen',
+          message: 'This organisation cannot be reopened: it is not closed, or the time to reopen it has passed.',
+        });
         return;
       }
       serverFault(res, 'reopen_failed', 'reopening this account', error);

@@ -1025,4 +1025,17 @@ describe('once the owner reopens it, each door answers as it did before the clos
     expect({ status: res.status, error: res.body?.error }, JSON.stringify(res.body)).toEqual(before);
     if (live.task) expect(enqueued).toEqual([live.task]);
   });
+
+  // A refusal says a sentence of ours, never an error's own text (workplan
+  // 0182 §3): the reopen answered the text `reopenTenant` threw, which names
+  // the organisation by its id.
+  it('a reopen of an open organisation answers 409 cannot_reopen, in a sentence of ours that names no id', async () => {
+    const res = await asOwner(`/api/tenants/${TENANT}/reopen`).send({});
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body).toEqual({
+      error: 'cannot_reopen',
+      message: 'This organisation cannot be reopened: it is not closed, or the time to reopen it has passed.',
+    });
+    expect(res.body.message).not.toContain(TENANT);
+  });
 });

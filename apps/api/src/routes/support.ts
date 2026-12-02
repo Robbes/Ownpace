@@ -87,6 +87,7 @@ import {
   CLOSE_WINDOWS_DAYS,
   holdsMigrationsSaid,
   OrganisationClosedAlready,
+  OrganisationNotReopenable,
 } from '@openmig/managed';
 import { cancelRun } from '../job-runner.ts';
 import { auditPseudonymKey } from '../audit-key.ts';
@@ -613,8 +614,8 @@ router.post(
       if (error instanceof NotAnAppointedOperator) {
         return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
-      const message = error instanceof Error ? error.message : String(error);
-      if (/window has already passed|not closed/.test(message)) {
+      // Known by its type, not by the words it was thrown with (0182 §3).
+      if (error instanceof OrganisationNotReopenable) {
         return void writeRefusal(res, 409, {
           error: 'cannot_reopen',
           message: 'Its window has run out: the erasure is due, and a reopen can no longer happen',
