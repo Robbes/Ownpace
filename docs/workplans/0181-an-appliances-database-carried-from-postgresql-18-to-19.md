@@ -4,6 +4,52 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02, PostgreSQL 19's release notes read against our SQL, and D6 (b) answered.** The
+source is PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public
+repository: every item of *Migration to Version 19*, and every item of *Changes* that touches
+what the appliance runs on PGlite: the ledger chain's 73 migrations, drizzle's queries, the raw
+SQL of `packages/ledger` and `apps/selfhost`, pgcrypto, the carry-over's dump and COPY, sequences,
+JSON, collation and text search, regular expressions, number and time formatting, `search_path`,
+security-definer functions, default privileges, and what is removed or renamed. By
+`select version()`, PGlite 0.6.1 is PostgreSQL 19.0 and the old engine, PGlite 0.5.17, is 18.7;
+the carry-over's dump tool writes *Dumped by pg_dump version 19.0*. **No item changes our SQL, so
+#2293 changes nothing for them.** The items that touch what we run, and why:
+- **`standard_conforming_strings` is always on.** A dump an older `pg_dump` wrote with it off does
+  not load into 19. The carry-over dumps with 19's own `pg_dump`, from an 18 engine where it is
+  on, and its dump sets it on; the baseline sets it on (`0001_baseline.sql:39`), and the
+  `ESCAPE '\'` of our LIKEs (`ledger.ts:1028`, `operator-log.ts:57`) already took it as on.
+  Nothing sets `escape_string_warning`, which is gone.
+- **TOAST compresses with lz4 by default, no longer pglz.** What the carry-over writes into 19 is
+  compressed with lz4, and only 19 reads it: the way back is the kept 18 directory, which the
+  carry-over never writes. Nothing in our SQL names a compression.
+- **`max_locks_per_transaction` doubles to 128, and JIT is off by default.** Our SQL sets
+  neither: 128 holds what 64 held before, and the WebAssembly build has no JIT
+  (`pg_jit_available()` is false on both engines).
+- **`json_array()` over no rows answers `[]`, not NULL.** No SQL of ours calls it; drizzle 0.45.4
+  writes `json_agg` and `json_build_array`.
+- **Full text search, `pg_trgm` and `fuzzystrmatch` follow the database's locale provider;
+  Unicode 17; new stemmers.** We use none of them, both engines' provider is libc (collation `C`,
+  ctype `C.UTF-8`), and `normalize` is only JavaScript's.
+- **`COPY FROM … WHERE` refuses system columns.** The carry-over's `COPY … FROM` has no WHERE
+  (`pglite-carry-over.ts:241, 266`).
+- **Not used at all:** MD5 and RADIUS authentication; the password expiry warning (`app_user` has
+  no `VALID UNTIL`); a line break in a role's name; inet and cidr; `postgres_fdw`; MULE_INTERNAL;
+  `io_workers`; parallel vacuum; the renamed wait events and statistics columns; logical
+  replication, its sequences included; extended statistics; VACUUM FULL and CLUSTER, now REPACK;
+  the C interfaces for extensions; psql.
+
+The notes have no item on pgcrypto, regular expressions, `to_char`, `search_path`,
+security-definer functions or default privileges; every other item of *Changes* adds, speeds up,
+or changes something we do not use.
+
+**D6 (b) is not needed.** Asked on 2026-12-02 whether a Windows appliance with data still runs,
+the owner answered: *"no one runs it yet"*. So there is no Windows ledger to carry over by hand,
+and T5's phase on GitHub's Windows runner is the Windows proof (§7.2). T5 no longer waits for
+D6 (b): it is being built now, as its own pull request, merged before #2293 (§7.1).
+
+Owed before it merges: T5 merged first, and its phase passing on #2293's branch (§7.1); both
+E2E lanes on #2293's new head.
+
 **2026-12-02, the second review's fixes reviewed at `e974273a`, and what that found fixed in
 #2293.** The review confirmed the forget-me, age-rule, flush and finishing-rename fixes, and the
 lock's and the swap's rules by removing each. Two important points and four smaller, all fixed:
@@ -178,11 +224,11 @@ before T5.
 | Task | Owner | State | Note |
 |---|---|---|---|
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
-| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes go to T2. |
-| T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02 in #2293, not merged (alpha.28) | M to L. §3. PostgreSQL 19's release notes read against our SQL before it merges: not read yet. |
+| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes went to T2, which read them 2026-12-02. |
+| T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02 in #2293, not merged (alpha.28) | M to L. §3. Read against our SQL 2026-12-02: PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public repository. No item changes our SQL, so nothing to fix; the items that touch it, and why, are in the Status block. |
 | T3 PGlite 0.6.1 itself | builder | 🔄 Built with T2 in #2293 | S. Takes #2262's change. |
 | T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01 in #2290 (alpha.27) | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
-| T5 Windows: an in-place upgrade from the previous release | builder | 🕓 alpha.28, first | M. A phase of `windows-payload.yml`. |
+| T5 Windows: an in-place upgrade from the previous release | builder | 🔄 Being built 2026-12-02, its own pull request, merged before #2293 (alpha.28) | M. A phase of `windows-payload.yml`. It no longer waits for D6 (b): the owner, 2026-12-02, *"no one runs it yet"*, so D6 (b) is not needed. |
 | T6 The tests' engine | builder | 🔄 Built with T2 in #2293: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
 | T7 Docs and the release notes | builder | 🔄 Built with T2 in #2293 | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
@@ -371,8 +417,8 @@ tables, a 2.08 GB directory, 1.1 GB of it the journal of the bulk insert.
 
 So the chunked way is T2's. Its memory stays the same at any ledger size, and its time grows
 with the rows: about 70 s for a million, once per appliance. The whole dump fails at a million
-items. PostgreSQL 19's release notes were not read for T1; T2 reads their incompatibilities
-against our SQL before it merges.
+items. PostgreSQL 19's release notes were not read for T1; T2 read them against our SQL on
+2026-12-02, and no item changes it (the Status block).
 
 ## 5. The way back
 
@@ -406,8 +452,9 @@ against our SQL before it merges.
   four unit shards, the integration tests on both architectures, the UI tests and the lint, so
   our migrations and queries run on PostgreSQL 19 in memory. Not run on 0.6 yet: E2E
   (self-hosted) on PGlite, the Windows payload, and any upgrade.
-- **PostgreSQL 19's own release notes** were not read for this plan; T1 reads their list of
-  incompatibilities against our SQL.
+- **PostgreSQL 19's own release notes** were not read for this plan. T2 read them against our
+  SQL on 2026-12-02 (19.0, 2026-11-19): no item changes it; the items that touch it, and why, are
+  in the Status block.
 - **The tests that stand in for live's PostgreSQL 18.** 101 test files of the API and 21 of the
   worker run on PGlite, and so do the rehearsals of live's deploy scripts
   (`one-copy-before-each-update`, `a-deploy-from-a-named-tag`,
@@ -430,7 +477,7 @@ Sizes: S is under a day, M one to three days, L more. Run time is per run, on th
 
 | # | What | Size | Adds to a run | Why here |
 |---|---|---|---|---|
-| T1 | The carry-over on the appliance's own schema and on a ledger of a million rows: time, peak memory, both ways of §3.2; how an open directory is told from a crashed one; PostgreSQL 19's incompatibilities read against our SQL | S | nothing | T2 builds what T1 measured, not what this plan guessed. |
+| T1 | The carry-over on the appliance's own schema and on a ledger of a million rows: time, peak memory, both ways of §3.2; how an open directory is told from a crashed one; PostgreSQL 19's incompatibilities read against our SQL (read with T2 instead, 2026-12-02) | S | nothing | T2 builds what T1 measured, not what this plan guessed. |
 | T4 | 0179 T5's upgrade gate on the PGlite night and on PGlite dispatches, from the previous release | M | about 3 min | It holds today's PGlite upgrades too, before anything moves; on the move's branch it is the carry-over's proof with real data. |
 | T5 | `windows-payload.yml`: the previous release's zip (its published asset, its sums checked) started on a data root, rows written through its own engine, stopped; this payload started on the same data root; then the way back | M | a few minutes, on GitHub's Windows runner | Windows has no other upgrade proof since the by-hand run of 2026-08-13. |
 | T2 | The carry-over (§3), tests first: an 18 directory made by the old engine in the test, carried over with every row equal; each step failing in turn leaves the original untouched and the appliance refusing with its message; a stop between the two renames finished at the next start; too little space refused before anything is written; a `17` or `20` directory refused | M to L | about the carry-over's time, once per appliance | The move itself. |
@@ -486,6 +533,11 @@ for as long as D4 keeps the carry-over.
 alpha.28's, the first alpha after alpha.27. D6 (b) is done if the owner still runs a Windows
 appliance with data, which is asked before T5.
 
+**D6 (b) answered.** Asked on 2026-12-02 whether a Windows appliance with data still runs, the
+owner answered: *"no one runs it yet"*. So D6 (b) is not needed: there is no Windows ledger to
+carry over by hand, and T5's phase on GitHub's Windows runner is the Windows proof. T5 no longer
+waits for it, and is being built as its own pull request, merged before the move.
+
 ## 8. How it is proved, and done means
 
 - **Off the stack (T2):** the unit cases of §7.1, each failing before the carry-over exists.
@@ -495,8 +547,8 @@ appliance with data, which is asked before T5.
   migration applied, and a pass after it that creates nothing.
 - **Windows (T5), on the move's branch:** carried over, healthy, the rows equal, the kept
   directory there; then the previous payload starts on the kept directory moved back.
-- **By hand before the release:** `scripts/upgrade-drill.sh` from the previous release, and D6
-  (b) if answered so.
+- **By hand before the release:** `scripts/upgrade-drill.sh` from the previous release. D6 (b)
+  is not needed: no one runs a Windows appliance with data yet (the owner, 2026-12-02).
 - **Done means:** all of the above green on the move's last head, with E2E (self-hosted, Postgres)
   and CI; merged after the owner's answers; released in the alpha D1 names, its notes telling
   appliance operators to back up first; this plan's Status block saying so.
