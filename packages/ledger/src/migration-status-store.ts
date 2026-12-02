@@ -313,6 +313,8 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
         // over the matcher as it does for an item (0125 T4): a refusal this
         // code wrote, such as a Cirrux account whose Drive was disconnected,
         // names `auth_expired` itself, in a sentence no rule reads as one.
+        // Our own database's fault comes stated too, `fault_on_our_side`
+        // (workplan 0182 T10): its words read `auth_expired`.
         lastErrorCategory: classifyFailure(error, side, stated),
         // The reference the failure was recorded under (0061, 0129 T1), what
         // a person quotes. NULL written explicitly, like the side: a previous

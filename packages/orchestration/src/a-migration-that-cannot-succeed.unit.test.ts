@@ -138,6 +138,19 @@ describe('only failures that cannot heal themselves', () => {
     expect(heldBackByFailures(state, NOW)).toBe(false);
   });
 
+  /**
+   * A FAULT OF OURS KEEPS ITS CADENCE (workplan 0182 T10; the owner's 3 (a),
+   * 2026-12-02: *"at the normal pace, self-healing, as a rate limit"*). Our
+   * own database failing is put right on our side, and the migration carries
+   * on at once when it is: asking less often meanwhile would only delay that.
+   * The managed tick reads the set (`any_self_healing`), and a reconnect does
+   * not press *Sync now* for it (`migrationsToCarryOn`): a new credential
+   * puts nothing of ours right.
+   */
+  it('keeps a migration that failed on our side on its cadence', () => {
+    expect(SELF_HEALING_CATEGORIES.has('fault_on_our_side')).toBe(true);
+  });
+
   it('names only categories that exist', () => {
     // A typo here is silent: a name no category has simply never matches, and
     // the mapping is slowed for a cause that was going to clear by itself.
@@ -177,6 +190,13 @@ describe('only failures that cannot heal themselves', () => {
     // is inside this service's own network is refused on every pass, the same
     // way, until somebody gives it the address the server has on the internet
     // (workplan 0136).
+    //
+    // NOT ON 2026-12-02. `fault_on_our_side` (workplan 0182 T10) is ours to put
+    // right, and nothing the person does clears it: the owner chose the normal
+    // pace for it, as for a rate limit (their 3 (a)). So it is named in
+    // `SELF_HEALING_CATEGORIES` and this list did not change, which is the
+    // complement holding the other way: a new category lands here unless it
+    // is named there.
     const needsAPerson = FAILURE_CATEGORIES.filter(
       (c: FailureCategory) => !SELF_HEALING_CATEGORIES.has(c),
     );

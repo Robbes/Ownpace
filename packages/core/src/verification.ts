@@ -17,15 +17,13 @@ import {
   A_TEST_IS_NOT_SWITCHED_OVER,
   faultOnOurSide,
   isCredentialRefusal,
-  isOurDatabaseFailing,
   isTargetFolderMissing,
   log,
   newAppEvent,
   recordAppEvent,
   sameFingerprintVersion,
-  statedFailureCategoryOf,
 } from '@openmig/shared';
-import { failureSideOf } from './failure-side.ts';
+import { isOurDatabasesFault } from './our-database-fault.ts';
 import { refuseOnceClosed, type OrganisationIsOpen } from './while-the-organisation-is-open.ts';
 
 // The report SHAPES moved to @openmig/shared under ADR-0026 so the UI and both
@@ -472,32 +470,21 @@ function targetFolderMissing(
  * account's: a statement of ours past its timeout put `Failed query: select
  * …`, the query and its parameters, on a report a person reads, and told them
  * the new system did not answer. A scan spends most of its time in those
- * reads.
+ * reads. Told as the worker's catch-alls tell it, by what threw it and never
+ * by its words (`isOurDatabasesFault`, `our-database-fault.ts`).
  *
- * Told as the worker's catch-alls tell it (`isAFaultOfOurs`, T6), by what
- * threw it and never by its words: our database failing
- * (`isOurDatabaseFailing`), and never a refusal, whatever is under it: one
- * that states its side or its category, or one written for the person.
- */
-function isOurDatabasesFault(err: unknown): boolean {
-  if (statedFailureCategoryOf(err) !== undefined || failureSideOf(err) !== undefined) return false;
-  if (isCredentialRefusal(err)) return false;
-  return isOurDatabaseFailing(err);
-}
-
-/**
- * A data type our own database failed on (`isOurDatabasesFault`): its own
- * data type only, as a target that could not be read is (0156 T2), and
- * NOT_VERIFIABLE, which holds the cutover. Said in the sentence every fault on
- * our side is said in (`faultOnOurSide`), with a new reference: the error goes
+ * A data type our own database failed on: its own data type only, as a
+ * target that could not be read is (0156 T2), and NOT_VERIFIABLE, which holds
+ * the cutover. Said in the sentence every fault on our side is said in
+ * (`faultOnOurSide`), with a new reference: the error goes
  * to the log under it, and the operator's log page records the fault under it
  * (0129 T1), so one reference finds both, as the worker's catch-alls do (T6).
  * The report keeps none of the error's words. The reference is also kept in
  * `references`, for the advice, which is read where the issue is not.
  *
- * The event has no category yet: the categories are read off an error's
- * words, which file our database refusing our role as an expired sign-in
- * (`auth_expired`). Workplan 0182 T10 gives a fault of ours one of its own.
+ * The event is filed `fault_on_our_side` (workplan 0182 T10), as every filer
+ * files our own database's fault: by its words, our database refusing our
+ * role read as an expired sign-in (`auth_expired`).
  */
 async function ourDatabaseFailed(
   deps: Pick<VerificationDeps, 'tenantId' | 'mappingId'>,
@@ -511,6 +498,7 @@ async function ourDatabaseFailed(
     event: `verification.${dataType}.failed`,
     tenantId: deps.tenantId,
     mappingId: deps.mappingId,
+    category: 'fault_on_our_side',
   });
   log.error(
     `[verify] ${deps.mappingId}: ${dataType} could not be checked, our own database failed ` +

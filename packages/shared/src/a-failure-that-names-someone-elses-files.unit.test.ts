@@ -16,6 +16,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { buildDomainStatusReports, withheldFailure } from './operating-contract.ts';
+import { faultOnOurSide } from './fault-on-our-side.ts';
 import { domainsCountedBeforeTheirError, withheldDiscovery, type DiscoveryRecord } from './discovery.ts';
 import type { ItemFailure, MigrationStatus } from './ports.ts';
 
@@ -86,6 +87,52 @@ describe("the failure queue's row, for an account a person granted", () => {
     const serialised = JSON.stringify(withheldFailure(failure));
     expect(serialised).not.toContain('Divorce');
     expect(serialised).not.toContain('lawyer');
+  });
+});
+
+/**
+ * A FAULT OF OURS KEEPS OUR SENTENCE (workplan 0182 T10; the owner's "3 and 4:
+ * yes", 2026-12-02). A failure filed `fault_on_our_side` keeps the sentence
+ * every fault on our side is said in, which names nobody's files, with the
+ * reference its remedy asks to be sent. So neither row withholds it: the
+ * Failures page's row would otherwise show no reference at all. Any other
+ * text is withheld as before, whatever its category.
+ */
+describe('a fault of ours, for an account a person granted', () => {
+  const ours = faultOnOurSide('copying the files', '0a1b2c3d');
+  const { failedSide: _side, ...unsided } = failed;
+
+  it("the migration page's row keeps our sentence and its reference", () => {
+    const [report] = buildDomainStatusReports(
+      [{ ...unsided, lastError: ours, lastErrorCategory: 'fault_on_our_side' } as MigrationStatus],
+      [],
+      undefined,
+      undefined,
+      { withholdProse: true },
+    );
+    expect(report?.lastError).toBe(ours);
+    expect(report).not.toHaveProperty('lastErrorWithheld');
+    expect(report?.lastErrorReference).toBe('0a1b2c3d');
+  });
+
+  it("the failure queue's row keeps our sentence, and still loses the item's names", () => {
+    const row = withheldFailure({ ...failure, lastError: ours, category: 'fault_on_our_side' });
+    expect(row.lastError).toBe(ours);
+    expect(row).not.toHaveProperty('displayName');
+    expect(row).not.toHaveProperty('collection');
+  });
+
+  it('withholds any other text, filed as ours or not', () => {
+    const [report] = buildDomainStatusReports(
+      [{ ...unsided, lastErrorCategory: 'fault_on_our_side' } as MigrationStatus],
+      [],
+      undefined,
+      undefined,
+      { withholdProse: true },
+    );
+    expect(report).not.toHaveProperty('lastError');
+    expect(report?.lastErrorWithheld).toBe(true);
+    expect(withheldFailure({ ...failure, category: 'fault_on_our_side' }).lastError).toBe('');
   });
 });
 

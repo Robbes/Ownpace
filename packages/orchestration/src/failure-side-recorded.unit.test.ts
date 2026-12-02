@@ -49,16 +49,49 @@ describe('the side a pass tagged reaches markFailed', () => {
  * account whose Drive was disconnected read `unknown` on the Accounts row
  * instead of naming *Connect Cirrux Drive*. Both catches hand it on, to the
  * status row and to the operator's event alike.
+ *
+ * AND OUR OWN DATABASE'S FAULT, TOLD BY WHAT THREW IT (workplan 0182 T10; the
+ * owner's words of 2026-12-02). Our database refusing our own role reads
+ * `auth_expired` by its words, so each catch asks `categoryOfWhatThrew`, which
+ * hands on what the throw site stated, or `fault_on_our_side` for our own
+ * database failing (`a-pass-our-own-database-failed.unit.test.ts` drives the
+ * first catch).
  */
-const MARK_FAILED_WITH_STATED = /markFailed\([\s\S]{0,300}?statedFailureCategoryOf\((err|error)\)/;
-const EVENT_WITH_STATED = /domainFailedEvent\(\{[\s\S]{0,500}?stated: statedFailureCategoryOf\((err|error)\)/;
+const MARK_FAILED_WITH_STATED = /markFailed\([\s\S]{0,300}?categoryOfWhatThrew\((err|error)\)/;
+const EVENT_WITH_STATED = /domainFailedEvent\(\{[\s\S]{0,500}?stated: categoryOfWhatThrew\((err|error)\)/;
 
-describe('the category a throw site stated reaches markFailed and the event', () => {
+describe('the category a throw site stated, or our own database’s fault, reaches markFailed and the event', () => {
   it.each([
     ['the appliance and CLI path (orchestration.runOneDomain)', orchestration],
     ['the managed worker (run-delta-sync)', worker],
   ])('in %s', (_where, source) => {
     expect(source).toMatch(MARK_FAILED_WITH_STATED);
     expect(source).toMatch(EVENT_WITH_STATED);
+  });
+});
+
+/**
+ * AND WHAT THE ROW KEEPS (workplan 0182 T10; the owner's "3 and 4: yes",
+ * 2026-12-02). A data type filed `fault_on_our_side` keeps the sentence every
+ * fault on our side is said in, with the event's reference, and not its
+ * error's text (`textToKeep`): on its status row, in the managed worker's run
+ * log, and in what the appliance's pass returns for its own run log. Both
+ * catches ask the one function, so the two editions keep the same text.
+ */
+const KEPT =
+  /const kept = textToKeep\(\s*failed\.category,\s*(?:error\.message|errorMessage),\s*\{\s*doing: copyingThe\(domain\),\s*reference: failed\.reference,?\s*\}\s*\);/;
+
+describe('what both catches keep for a fault of ours', () => {
+  it.each([
+    ['the appliance and CLI path (orchestration.runOneDomain)', orchestration],
+    ['the managed worker (run-delta-sync)', worker],
+  ])('in %s', (_where, source) => {
+    expect(source).toMatch(KEPT);
+    expect(source).toMatch(/markFailed\(\s*tenantId,\s*mappingId,\s*domain,\s*kept,/);
+  });
+
+  it('and in the managed worker’s run log', () => {
+    expect(worker).toMatch(/logEvent\([\s\S]{0,120}?`\$\{domain\} sync failed: \$\{kept\}`/);
+    expect(worker).not.toMatch(/sync failed: \$\{errorMessage\}`/);
   });
 });

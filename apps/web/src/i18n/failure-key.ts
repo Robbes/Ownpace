@@ -11,15 +11,16 @@
  * able to see what they see in case I'm contacted."*
  *
  * A second copy of this map would make that false the first time one of the
- * nine sentences was edited — the customer reading one remedy while the person
- * they phoned reads another is worse than the operator seeing nothing, because
- * both of them would believe they were looking at the same screen.
+ * twelve sentences was edited — the customer reading one remedy while the
+ * person they phoned reads another is worse than the operator seeing nothing,
+ * because both of them would believe they were looking at the same screen.
  *
- * Exhaustive by type, so a tenth category cannot reach either screen with
+ * Exhaustive by type, so a thirteenth category cannot reach either screen with
  * nothing to say. That is not decoration: adding `source_refused` and
  * `format_refused` on 2026-09-17, and `policy_refused` on 2026-09-18, turned
  * this file and its sibling red before a line of UI was touched, which is the
- * whole of how a new category gets a sentence.
+ * whole of how a new category gets a sentence. `fault_on_our_side` did the
+ * same on 2026-12-02, and its sentences waited for the owner's words.
  */
 
 import type { DiscoveryDomain, FailureCategory, FailureSide } from '@openmig/shared';
@@ -32,6 +33,7 @@ export const FAILURE_KEY: Record<FailureCategory, StringKey> = {
   policy_refused: 'failure.policyRefused',
   too_large: 'failure.tooLarge',
   internal_address: 'failure.internalAddress',
+  fault_on_our_side: 'failure.faultOnOurSide',
   source_refused: 'failure.sourceRefused',
   target_refused: 'failure.targetRefused',
   format_refused: 'failure.formatRefused',

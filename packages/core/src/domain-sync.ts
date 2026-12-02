@@ -9,6 +9,7 @@
  */
 
 import { sided, failureSideOf } from './failure-side.ts';
+import { categoryOfWhatThrew } from './our-database-fault.ts';
 import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
@@ -33,7 +34,7 @@ import {
   type AddressChangesCounted,
 } from '@openmig/shared';
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
-import { newAppEvent, recordAppEvent } from '@openmig/shared';
+import { faultOnOurSide, newAppEvent, newReference, recordAppEvent } from '@openmig/shared';
 import { classifyFailure, type FailureCategory, type UnreadCollection } from '@openmig/shared';
 import type {
   BudgetPause,
@@ -2856,9 +2857,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // only signal was a stack trace in a container log.
         //
         // This is NOT masking the error (hard rule 9). The error is recorded
-        // verbatim on the item's own ledger row, counted, logged, returned in
-        // `failures`, and surfaced for a decision. Masking would be catching
-        // and continuing SILENTLY; what changes here is only the blast radius.
+        // verbatim on the item's own ledger row (a fault of ours as our
+        // sentence, its error logged under the sentence's reference: 0182
+        // T10), counted, logged, returned in `failures`, and surfaced for a
+        // decision. Masking would be catching and continuing SILENTLY; what
+        // changes here is only the blast radius.
         // A deliberate stop is not an item failure. `onCollision: 'fail'` asks
         // for the pass to end, and swallowing it here would turn an explicit
         // policy into a counter nobody set.
@@ -2910,7 +2913,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // one today, and it is why `policy_refused` can be told from
         // `source_refused` at all — the prose is ours, so no regex over it is
         // better than the branch that wrote it.
-        const itemCategory = statedFailureCategoryOf(err);
+        //
+        // OR OUR OWN DATABASE'S FAULT, told by what threw it (workplan 0182
+        // T10): a ledger write of ours that our database refused reads
+        // `auth_expired` by its words, when it refused our own role, and is
+        // filed `fault_on_our_side` instead (`categoryOfWhatThrew`).
+        const itemCategory = categoryOfWhatThrew(err);
+        // AND WHAT THE ROW KEEPS (0182 T10; the owner's "3 and 4: yes",
+        // 2026-12-02): for a fault of ours, the sentence every fault on our
+        // side is said in, with a reference of its own, under which the line
+        // below logs the error; a refusal's own words, as before.
+        const ourReference = itemCategory === 'fault_on_our_side' ? newReference() : undefined;
+        const kept = ourReference === undefined ? reason : faultOnOurSide('copying this item', ourReference);
 
         // `recordFailure`, not `recordIfAbsent`: the attempt COUNT is what
         // eventually stops the retrying and hands the item to a person, and
@@ -2959,7 +2973,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               sizeBytes: 0,
               status: 'failed',
             },
-            reason,
+            kept,
             {
               // Straight to the ceiling: the loop's next pass then parks it by
               // its own rule and never fetches it again.
@@ -2995,19 +3009,31 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           domain,
           naturalKeyHash: failedKey,
           attempts,
-          lastError: reason,
+          lastError: kept,
           needsDecision: parked,
         });
 
         // Logged as well as recorded: the ledger is where it persists, the log
         // is where an operator watching a run finds out at the time.
-        log.warn(
-          decision
-            ? `[sync] ${domain}: item ${failedKey.slice(0, 12)} needs a decision, not a retry: ${reason}`
-            : `[sync] ${domain}: item ${failedKey.slice(0, 12)} failed ` +
-                `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ${reason}` +
-                (parked ? ' — no further automatic retries; awaiting a decision' : ''),
-        );
+        if (ourReference === undefined) {
+          log.warn(
+            decision
+              ? `[sync] ${domain}: item ${failedKey.slice(0, 12)} needs a decision, not a retry: ${reason}`
+              : `[sync] ${domain}: item ${failedKey.slice(0, 12)} failed ` +
+                  `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS}): ${reason}` +
+                  (parked ? ' — no further automatic retries; awaiting a decision' : ''),
+          );
+        } else {
+          // A fault of ours: its error, with its causes, under the reference
+          // the row's sentence carries, so the one finds the other.
+          log.error(
+            `[sync] ${domain}: item ${failedKey.slice(0, 12)} failed on our side ` +
+              `(attempt ${attempts}/${MAX_ITEM_ATTEMPTS})` +
+              (parked ? ', no further automatic retries; awaiting a decision' : '') +
+              ` [ref ${ourReference}]:`,
+            err,
+          );
+        }
 
         // The bad-WORLD tripwire. Beyond this, "keep going" stops being
         // resilience and becomes a way to turn one broken credential into tens

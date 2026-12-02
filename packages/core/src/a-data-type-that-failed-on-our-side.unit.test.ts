@@ -19,7 +19,8 @@
  *
  * Our own database failing is now said in the sentence every fault on our side
  * is said in (`faultOnOurSide`), with a reference: the error goes to the log
- * under it, and the operator's log page records the fault under it. Told as the
+ * under it, and the operator's log page records the fault under it, filed as a
+ * fault of ours (`fault_on_our_side`, T10). Told as the
  * worker's catch-alls tell it (T6), by what threw it and never by its words. A
  * target that refuses, and an old account whose own count could not be read,
  * are said as before, word for word.
@@ -245,8 +246,16 @@ function foundUnder(reference: string, seen: ReturnType<typeof watch>, words: Re
   const logged = seen.lines.filter((line) => line.includes(`[ref ${reference}]`));
   expect(logged).toHaveLength(1);
   expect(logged[0]).toMatch(words);
+  // Filed as a fault of ours (workplan 0182 T10), never by the error's words.
   expect(seen.events).toEqual([
-    { level: 'error', event: 'verification.mail.failed', reference, tenantId: TENANT, mappingId: MAPPING },
+    {
+      level: 'error',
+      event: 'verification.mail.failed',
+      reference,
+      tenantId: TENANT,
+      mappingId: MAPPING,
+      category: 'fault_on_our_side',
+    },
   ]);
 }
 
