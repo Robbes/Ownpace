@@ -53,7 +53,7 @@
  * code-scanning alert(s) open on main"*, and the 100 was the page size: it
  * read one page of each severity. A count is no triage either: nobody can
  * tell from it whether the repository's own lockfile or one of the 26 images
- * of the weekly scan holds them. So the alerts are read page by page
+ * of the image scan holds them. So the alerts are read page by page
  * (`getAll` in `scripts/release-github.mjs`, a cap that refuses to stop
  * silently), kept only as far as the whitelist `slimAlert` keeps them (the
  * API's alert names the accounts that dismissed it or were assigned it), and
@@ -64,7 +64,7 @@
  * are written by hand in the API's shape and passed through `slimAlert`: the
  * session that wrote them had a token code scanning answers 403 ("Resource
  * not accessible by integration"). The categories are the real ones (the
- * repository scan's, and `trivy-image-<name>` for images the weekly scan
+ * repository scan's, and `trivy-image-<name>` for images the image scan
  * lists); the rule ids and their counts are illustrative.
  *
  * ## The owner's waiver of the nights (2026-10-30)

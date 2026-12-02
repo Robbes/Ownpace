@@ -335,7 +335,7 @@ export function approvalNote(environment, readable = true) {
  *
  * Read whole, a page of 100 at a time (the first run's "100 high" was one
  * page), and printed as a total and then one note per tool and analysis
- * category: the repository's filesystem scan, and each image of the weekly
+ * category: the repository's filesystem scan, and each image of the daily
  * image scan, which uploads one category per image, `trivy-image-<name>`
  * (`scripts/image-scan.mjs` says how the names are made). Each note names the
  * group's most alerted rule ids, critical first. Only the fields

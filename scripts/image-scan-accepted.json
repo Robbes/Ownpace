@@ -1,0 +1,14 @@
+{
+  "about": "The image findings the owner accepted while nothing of ours can fix them (the owner's 'Scan 2: a' of 2026-12-02, workplan 0119). Release's preflight refuses a tag while an image it ships has a critical or high finding with a fixed version that no entry here accepts. One entry per finding: the image as the image scan names it, the CVE or advisory id, and the package. Each says why, the day it was decided, who decided (the owner), and the last day it holds (UTC), at most 30 days after the day it was decided; the day after, it is a refusal of its own. Only a reviewed pull request adds or extends one, quoting the owner. scripts/image-scan.mjs reads it, scripts/a-fixable-high-nobody-handled.unit.test.ts holds its shape, and docs/release.md section 1 says how a release reads it.",
+  "accepted": [
+    {
+      "image": "zitadel",
+      "id": "CVE-2026-78661",
+      "package": "golang.org/x/net",
+      "reason": "In Zitadel's own binary (golang.org/x/net v0.61.0, fixed in 0.62.0), which only a Zitadel release can clear, and none has: v4.20.7 still carries v0.61.0. The owner's standing decision is to wait for that release (2026-11-27, of v4.20.6 keeping it: \"Keep it\"), and the owner's \"Scan 2: a\" of 2026-12-02 put it on this list.",
+      "decided": "2026-12-02",
+      "by": "the owner",
+      "expires": "2027-01-01"
+    }
+  ]
+}

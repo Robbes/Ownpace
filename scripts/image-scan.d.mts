@@ -1,9 +1,10 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * Types for the weekly image scan's list and report (workplan 0146 T8, the
- * scan half), so its guard can run them with a stubbed network and a fake
- * `gh`.
+ * Types for the daily image scan's list and report (workplan 0146 T8, the
+ * scan half), and for the release gate it feeds (the owner's "Scan 2: a" of
+ * 2026-12-02, workplan 0119), so its guards can run them with a stubbed
+ * network and a fake `gh`.
  *
  * `.mjs` beside this for the reason `idp-pin-watch.d.mts` gives: it runs in a
  * CI step on a bare checkout and needs no type stripping.
@@ -60,6 +61,20 @@ export interface ImageReport {
   withFix: PackageFindings[];
   /** The critical and high findings with none, by package where it sits, worst first. */
   withoutFix: PackageFindings[];
+  /** Each critical and high finding with a fixed version, one per id, package, version and place: what a release reads (2026-12-02). */
+  findings: GateFinding[];
+}
+
+/** One finding a release would refuse, before the accept list. */
+export interface GateFinding {
+  id: string;
+  pkg: string;
+  installed: string;
+  /** The version that clears it, on the installed version's line. */
+  fix: string;
+  severity: 'CRITICAL' | 'HIGH';
+  /** The operating system, the package's directory or file, or the result's target. */
+  target: string;
 }
 
 /** One package where it sits, and its findings of one kind: with a fix, or without. */
@@ -100,3 +115,77 @@ export declare function eoslIssue(image: ScanImage, report: ImageReport): Row;
 export declare function summarize(images: ScanImage[], readFile: (name: string) => string | null): Summary;
 export declare function keepIssues(images: ScanImage[], summary: Summary, gh: (args: string[]) => string): string[];
 export declare function imagesFromEnv(text: string | undefined): ScanImage[];
+
+/** The release gate (the owner's "Scan 2: a", 2026-12-02): the accept list, the rule, and what the report job hands the preflight. */
+export declare const ACCEPT_FILE: string;
+export declare const ACCEPT_DAYS: number;
+export declare const ACCEPT_BY: string;
+export declare const ACCEPT_FIELDS: string[];
+export declare const GATED_TIERS: Tier[];
+export declare const GATE_FILE: string;
+export declare const GATE_ARTIFACT: string;
+export declare const GATE_SCHEMA: number;
+
+/** One finding the owner accepted: the image as the list names it, the id and the package; why, when, by whom, and its last day. */
+export interface AcceptEntry {
+  image: string;
+  id: string;
+  package: string;
+  reason: string;
+  /** The day it was decided, `YYYY-MM-DD`. */
+  decided: string;
+  by: string;
+  /** The last day it holds, `YYYY-MM-DD` (UTC), at most ACCEPT_DAYS after `decided`. */
+  expires: string;
+}
+
+/** What the report job writes as GATE_FILE: every image, and the findings of those that gate. */
+export interface GateDocument {
+  schema: number;
+  commit: string;
+  ref: string;
+  run: string;
+  at: string;
+  images: Array<{ name: string; tier: Tier; ref: string; gates: boolean; report: boolean; findings: GateFinding[]; noFix: number }>;
+}
+
+/** The gate document judged against the accept list on one day. */
+export interface GateJudgement {
+  /** Nothing blocks, no gated image lacks its report, and no entry is past its last day. */
+  clear: boolean;
+  images: Array<{
+    name: string;
+    tier: Tier;
+    ref: string;
+    gates: boolean;
+    report: boolean;
+    blocking: GateFinding[];
+    accepted: Array<{ finding: GateFinding; entry: AcceptEntry }>;
+    noFix: number;
+  }>;
+  blocking: Array<{ image: string; finding: GateFinding }>;
+  accepted: Array<{ image: string; finding: GateFinding; entry: AcceptEntry }>;
+  /** The gated images whose report was not read. */
+  missing: string[];
+  /** Entries past their last day: each a refusal of its own. */
+  expired: AcceptEntry[];
+  /** Entries that match no finding of the scan: they can go. */
+  unused: AcceptEntry[];
+}
+
+/** Whether an image's findings can refuse a release: a gated tier, and not the newest release's own image. */
+export declare function gatesRelease(image: { name: string; tier: Tier | string }): boolean;
+export declare function utcDay(now?: Date): string;
+/** The accept list's text: the entries that hold up, and what is wrong with any that do not. */
+export declare function readAccepted(text: string | null | undefined, options?: { today?: string }): { entries: AcceptEntry[]; problems: string[] };
+export declare function gateDocument(
+  images: ScanImage[],
+  summary: Pick<Summary, 'read'>,
+  meta?: { commit?: string; ref?: string; run?: string | number; at?: string },
+): GateDocument;
+export declare function readGateDocument(text: string | null | undefined): GateDocument;
+export declare function judgeGate(doc: GateDocument, entries: AcceptEntry[], today: string): GateJudgement;
+export declare function gateVerdict(judgement: Pick<GateJudgement, 'clear' | 'blocking' | 'missing' | 'expired' | 'accepted'>): { head: string; said: string };
+export declare function gateLines(judgement: GateJudgement, problems?: string[], options?: { title?: string }): string[];
+export declare function withGate(lines: string[], gate: string[]): string[];
+export declare function imageFromEnv(text: string | undefined): ScanImage;

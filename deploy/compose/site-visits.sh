@@ -195,7 +195,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # GoAccess 1.12, built from goaccess/Dockerfile under a name no registry
 # serves (the header, THE IMAGE). image-scan.mjs builds the same directory for
-# the weekly scan: a localhost/<name> image of a script is built from <name>/
+# the daily scan: a localhost/<name> image of a script is built from <name>/
 # beside it.
 GOACCESS_IMAGE="localhost/goaccess:1.12"
 GOACCESS_CONTEXT="${SCRIPT_DIR}/goaccess"
