@@ -94,6 +94,43 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   half a VIES requester pair is named beside the other two configuration 500s, in both guards, as an
   answer that is no refusal (a reclassification, so the guard's starting count is 565).
 
+- **The link holders' pages refuse in the one shape** (workplan 0182 T3, group 3, #2297). Every
+  refusal the routes a link holder meets write themselves now goes through `writeRefusal`, and a
+  validation's through `refuseInvalid`: a grant link's page, its button, its password card and its
+  new address (`/api/grant/:link…`), the progress page, its withdrawal and its new address
+  (`/api/view/:link…`), reporting a link (`…/:link/report`), the gift doors (`/api/gifts…`: the
+  giver's, the code door's and the operator's), and a person's own links
+  (`/api/people/:personId/links`). `error` is a code, `message` the sentence and `messageNl` its
+  Dutch, in the register of the person whose link it answers, and a door's own fields stay beside
+  them (`limit`, `until`, `live`, `field`, `faces`, `tries`, a validation's `details`). Every
+  `reasonNl` these routes refused with is a `messageNl` now, with the same Dutch; a refusal that
+  said its sentence as `reason`, or as both `message` and `reason`, says it once, as `message`. A
+  card that cannot be asked keeps saying why in its own `notReady`, which is no refusal (0182 D7).
+  Codes renamed where a program might have matched them: a button for a provider the API has no door
+  for, and the password door for a migration's own link, `not_found` → `route_not_found` ("There is
+  nothing at this address."); a card with no tries left, `locked` → `card_locked`, as a code is
+  never its status's own name (423 Locked); on the gift doors `Unauthorized` → `not_signed_in`,
+  `Bad request` → `no_organisation`, `Validation error` → `invalid_body`, `Not Found` →
+  `gift_not_found` (and for an id that is no UUID, in the giver's or the operator's words),
+  `rule_not_found` or `member_not_found`, `Conflict` → `gift_not_unused`, and `Too many requests` →
+  `too_many_tries`; on a person's links `Unauthorized` → `not_signed_in` and `Not found` →
+  `link_not_found`. Every other code stays (`not_ready`, `not_this_account`, `gift_refused`, `full`,
+  `too_many_reports`, the view's 409 `not_found` and the rest), and so does every status. The
+  password door's answers that were a code alone now carry an English sentence of ours as well
+  (`too_many_tests`, `json_only`, `body_too_large`, the body's five, `refused_login`, `unreachable`,
+  `face_missing`, `card_locked`), and its `already_connected` and `not_this_account` before a test
+  say the sentences, in both languages, that the same door already said for them after one. The web
+  reads these refusals by one rule, `refusalSentence` in `link-refusal.ts`, which `linkRefusal`, the
+  password card and the code door share, so a Dutch link holder reads each moved refusal in Dutch,
+  and the rate limit's `reasonNl` still; `refusalSaid` is gone. The password card says the codes it
+  always worded itself in the reader's language, and never the English beside them; and every link
+  page, the code door's among them, says a validation's refusal (its issues as `details`, its
+  sentence the schema's English) and `route_not_found` in its own words, as it did when they carried
+  no sentence. The managed smoke reads `card_locked` and a person's second stop's `messageNl`, as
+  its gate's guards now hold, and the grant link's integration tests read `card_locked`. Group 3
+  moves 77 refusals written in place and 4 answered another way, so the guard's ceilings on this
+  branch are 489 and 19.
+
 ### Fixed
 
 - **A Dutch reader reads the API's rate limit in Dutch, on the app's pages and a link's**

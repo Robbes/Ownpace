@@ -242,7 +242,11 @@ describe('a password the link never says', () => {
     server.answer = () => UNREACHABLE;
     const { token } = await mintFor(driver, R);
     const res = await put(token, SOVERIN_REF, pw);
-    expect(res.body).toEqual({ error: 'unreachable', tries: { left: 5, locked: false } });
+    expect(res.body).toEqual({
+      error: 'unreachable',
+      message: 'The server could not be reached. This is not a problem with your password. Try again in a few minutes.',
+      tries: { left: 5, locked: false },
+    });
     expect(await sayNothingOf(pw, [res])).toBe(0);
   });
 

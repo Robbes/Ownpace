@@ -270,7 +270,7 @@ describe.skipIf(!stalwart)('a person’s password, typed on their link, against 
 
       const wrong = await anna.put(token, c.ref, want.wrong);
       expect(wrong.status, `${label}: ${wrong.text}`).toBe(422);
-      expect(wrong.body, label).toEqual({ error: 'refused_login', tries: { left: 4, locked: false } });
+      expect(wrong.body, label).toEqual({ error: 'refused_login', message: 'The server did not accept this password.', tries: { left: 4, locked: false } });
       expect((await triesOf(owner, id, c.ref))?.refused, label).toBe(1);
       if (want.role === 'target') {
         const stored = await secretOf(owner, want.kind === 'jmap' ? C.jmapTarget : C.imapTarget);
@@ -315,13 +315,14 @@ describe.skipIf(!stalwart)('a person’s password, typed on their link, against 
     for (const left of [4, 3, 2, 1, 0]) {
       const res = await anna.put(token, source.ref, WRONG.lock);
       expect(res.status, res.text).toBe(422);
-      expect(res.body).toEqual({ error: 'refused_login', tries: { left, locked: left === 0 } });
+      expect(res.body).toEqual({ error: 'refused_login', message: 'The server did not accept this password.', tries: { left, locked: left === 0 } });
     }
     expect(logins.source - before, 'five logins at Stalwart').toBe(5);
 
     const sixth = await anna.put(token, source.ref, SOURCE_PASSWORD);
     expect(sixth.status).toBe(423);
-    expect(sixth.body).toEqual({ error: 'locked' });
+    // `card_locked`: a code is never its status's own name (423 Locked, workplan 0182 T3).
+    expect(sixth.body).toEqual({ error: 'card_locked', message: 'Too many tries on this link. Ask the person who sent you the link for a new one.' });
     expect(logins.source - before, 'the sixth made no login').toBe(5);
 
     const tries = await triesOf(owner, id, source.ref);

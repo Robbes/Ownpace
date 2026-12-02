@@ -6941,7 +6941,7 @@ fi
 #  2. their grant link's page shows two password cards, the source's before
 #     the destination's, each naming its own server;
 #  3. five wrong passwords for the source are refused by Stalwart, one try
-#     each; the sixth, the right password, is answered `locked` and never
+#     each; the sixth, the right password, is answered `card_locked` and never
 #     tried: the try row says five, and Stalwart's own log five failed logins;
 #  4. a new link starts at zero, the right passwords connect both, the link is
 #     spent and nothing of theirs waits any more;
@@ -7164,10 +7164,10 @@ if [ -n "$PW_SOURCE_REF" ]; then
     fi
   done
   read -r code body <<<"$(pw_put "$PW_TOKEN" "$PW_SOURCE_REF" "$PW_SOURCE_PASSWORD")"
-  if [ "$code" = "423" ] && [ "$(jq -r '.error // empty' <<<"$body")" = "locked" ]; then
-    echo "the sixth, the right password, answered locked"
+  if [ "$code" = "423" ] && [ "$(jq -r '.error // empty' <<<"$body")" = "card_locked" ]; then
+    echo "the sixth, the right password, answered card_locked"
   else
-    echo "the sixth try answered $code: ${body:0:250} (expected 423 locked)"
+    echo "the sixth try answered $code: ${body:0:250} (expected 423 card_locked)"
     fail_at "the sixth try on a locked card was not refused as locked"
   fi
   tries="$(q "SELECT refused || ' ' || (locked_at IS NOT NULL) FROM person_link_try WHERE link_id = '${PW_LINK_ID}' AND account_ref = '${PW_SOURCE_REF}'")"
@@ -7720,7 +7720,8 @@ if [ -n "$GC_GRANTED" ]; then
         fail_at "the owner's Start did not say the person had stopped it"
       fi
       read -r code body <<<"$(gc_stop "$view" "$ref")"
-      nl="$(jq -r '.reasonNl // empty' <<<"$body" 2>/dev/null)"
+      # Its Dutch is `messageNl`, the one shape of a refusal (workplan 0182 T3).
+      nl="$(jq -r '.messageNl // empty' <<<"$body" 2>/dev/null)"
       if [ "$code" = "409" ] && [[ "$nl" == "Je toestemming"* ]]; then
         echo "a second stop is refused, in the je twin of its sentence"
       else

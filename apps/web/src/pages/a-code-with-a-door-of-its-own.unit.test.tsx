@@ -54,6 +54,7 @@ vi.mock('../services/build-identity.ts', () => ({
 
 import AppRoutes from '../AppRoutes.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 /** A code as the card prints it: 80 bits in four groups (0172). */
 const CODE = 'K7QM-3XR2-PA9D-W4HN';
@@ -63,31 +64,32 @@ const dayIn = (locale: 'en' | 'nl') => new Intl.DateTimeFormat(locale, { dateSty
 
 /** §19's contracts: what the server answers. Its sentences are §7's. */
 const CHECKED = { ok: true, until: UNTIL, answersFrom: 'answers@example.test' };
+// In the one shape every refusal answers since workplan 0182 T3: a code, the
+// sentence as `message`, and its Dutch as `messageNl`.
 const REFUSED = {
   error: 'gift_refused',
-  reason:
+  message:
     'This code cannot be used. It may have been typed wrong, used already, withdrawn, or it may have expired. ' +
     'Check it against the card, or ask the person who gave it to you.',
-  reasonNl:
+  messageNl:
     'Deze code kan niet worden gebruikt. Misschien is hij verkeerd getypt, al gebruikt, ingetrokken of verlopen. ' +
     'Vergelijk hem met de kaart, of vraag het aan degene die u de kaart gaf.',
 };
 const FULL = {
   error: 'full',
-  reason: 'Nobody can be let in with a code right now. Your code is not used.',
-  reasonNl: 'Met een code kan nu niemand worden toegelaten. Uw code is niet gebruikt.',
+  message: 'Nobody can be let in with a code right now. Your code is not used.',
+  messageNl: 'Met een code kan nu niemand worden toegelaten. Uw code is niet gebruikt.',
   until: UNTIL,
 };
 const ALREADY_IN = {
   error: 'already_in',
-  reason: 'This email address already has access to Ownpace. Your code is not used. Sign in with that email address.',
-  reasonNl: 'Dit e-mailadres heeft al toegang tot Ownpace. Uw code is niet gebruikt. Meld u aan met dat e-mailadres.',
+  message: 'This email address already has access to Ownpace. Your code is not used. Sign in with that email address.',
+  messageNl: 'Dit e-mailadres heeft al toegang tot Ownpace. Uw code is niet gebruikt. Meld u aan met dat e-mailadres.',
 };
 const TOO_MANY = {
-  error: 'Too many requests',
+  error: 'too_many_tries',
   message: 'That is more tries than we expected from one place. Try again later. Nothing is lost.',
-  reason: 'That is more tries than we expected from one place. Try again later. Nothing is lost.',
-  reasonNl: 'Dat waren meer pogingen dan wij van één plek verwachten. Probeer het later opnieuw. Er gaat niets verloren.',
+  messageNl: 'Dat waren meer pogingen dan wij van één plek verwachten. Probeer het later opnieuw. Er gaat niets verloren.',
 };
 
 /** A refusal as axios hands it to the page. */
@@ -243,7 +245,7 @@ describe('3. a refused code is mended where it was typed', () => {
     await press('Verder');
     const alert = await screen.findByRole('alert');
     expect(within(alert).getByRole('heading', { name: 'Deze code werkt niet' })).toBeInTheDocument();
-    expect(within(alert).getByText(REFUSED.reasonNl)).toBeInTheDocument();
+    expect(within(alert).getByText(REFUSED.messageNl)).toBeInTheDocument();
     expect(within(alert).getByText('U kunt de code hieronder verbeteren. Er is niets over u verstuurd.')).toBeInTheDocument();
     expect(screen.getByLabelText('De code')).toHaveValue('ZZZZ-ZZZZ-ZZZZ-ZZZZ');
     expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
@@ -258,8 +260,46 @@ describe('3. a refused code is mended where it was typed', () => {
     renderAt('/code', 'nl');
     await userEvent.type(await screen.findByLabelText('De code'), CODE);
     await press('Verder');
-    expect(await screen.findByRole('alert')).toHaveTextContent(TOO_MANY.reasonNl);
+    expect(await screen.findByRole('alert')).toHaveTextContent(TOO_MANY.messageNl);
     expect(screen.getByLabelText('De code')).toHaveValue(CODE);
+  });
+});
+
+/**
+ * A body the door could not take (workplan 0182 T3): the door answers it in
+ * the one shape, `invalid_body` with its issues as `details`, and sums the
+ * issues up as `message` in the schema's own English. The page says its own
+ * words for it, in its language, as it did when the refusal carried no
+ * sentence: a Dutch reader never meets the schema's English.
+ */
+describe('3b. a body the door could not take is said in the page’s own words', () => {
+  const unreadable = (locale: Locale) => (STRINGS[locale] as Record<string, string>)['link.unreadable']!;
+  const TOO_LONG = {
+    error: 'invalid_body',
+    message: 'Too big: expected string to have <=64 characters',
+    details: [{ origin: 'string', code: 'too_big', maximum: 64, path: ['code'], message: 'Too big: expected string to have <=64 characters' }],
+  };
+  const NOT_AN_ADDRESS = {
+    error: 'invalid_body',
+    message: 'Invalid email address',
+    details: [{ origin: 'string', code: 'invalid_format', format: 'email', path: ['email'], message: 'Invalid email address' }],
+  };
+
+  it.each(['en', 'nl'] as const)('%s: a code the check could not take', async (locale) => {
+    postMock.mockRejectedValueOnce(answer(400, TOO_LONG));
+    renderAt('/code', locale);
+    await userEvent.type(await screen.findByLabelText(SAID[locale].field), CODE);
+    await press(SAID[locale].next);
+    expect(await screen.findByRole('alert')).toHaveTextContent(unreadable(locale));
+    expect(document.body.textContent).not.toContain(TOO_LONG.message);
+  });
+
+  it.each(['en', 'nl'] as const)('%s: an address the browser took and the door did not', async (locale) => {
+    postMock.mockResolvedValueOnce({ data: CHECKED }).mockRejectedValueOnce(answer(400, NOT_AN_ADDRESS));
+    renderAt('/code', locale);
+    await useTheCode({ locale, google: false });
+    expect(await screen.findByRole('alert')).toHaveTextContent(unreadable(locale));
+    expect(document.body.textContent).not.toContain(NOT_AN_ADDRESS.message);
   });
 });
 
@@ -352,7 +392,7 @@ describe('5. the third step: the address, a name, and one question about Google'
 describe('6. a full Alpha is a calm screen', () => {
   const calm = async (locale: Locale) => {
     expect(await h1(locale === 'en' ? 'The Alpha is full for now' : 'De Alpha is nu vol')).toBeInTheDocument();
-    expect(screen.getByText(locale === 'en' ? FULL.reason : FULL.reasonNl)).toBeInTheDocument();
+    expect(screen.getByText(locale === 'en' ? FULL.message : FULL.messageNl)).toBeInTheDocument();
     expect(
       screen.getByText(
         locale === 'en'
@@ -387,7 +427,7 @@ describe('7. an address that already has access keeps its code', () => {
     postMock.mockResolvedValueOnce({ data: CHECKED }).mockRejectedValueOnce(answer(409, ALREADY_IN));
     renderAt('/code', 'nl');
     await useTheCode({ locale: 'nl', google: true });
-    expect(await screen.findByText(ALREADY_IN.reasonNl)).toBeInTheDocument();
+    expect(await screen.findByText(ALREADY_IN.messageNl)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Heeft u al een account? Aanmelden' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('heading', { level: 1, name: 'Vul uw e-mailadres in' })).toBeInTheDocument();
     expect(screen.getByLabelText('Uw e-mailadres')).toHaveValue('cato@example.test');

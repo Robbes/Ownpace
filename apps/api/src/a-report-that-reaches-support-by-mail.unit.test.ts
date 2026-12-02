@@ -809,7 +809,7 @@ describe("a link's report, on a service with mail and no Zammad", () => {
     const res = await request(a).post(`/api/grant/${link.token}/report`).send(REPORT);
     expect(res.status).toBe(502);
     expect(events[0]).toMatchObject({ event: 'report.not-delivered', tenantId: LINK_TENANT });
-    expect(res.body.reason).toContain(`Reference ${events[0]!.reference}`);
+    expect(res.body.message).toContain(`Reference ${events[0]!.reference}`);
     // The per-link limit is the same whichever way the report travels.
     await request(a).post(`/api/grant/${link.token}/report`).send(REPORT);
     await request(a).post(`/api/grant/${link.token}/report`).send(REPORT);
@@ -854,10 +854,12 @@ describe("a link's report, on a service with mail and no Zammad", () => {
       expect((await doors[i % doors.length]!()).status).toBe(201);
     }
     expect(sent).toHaveLength(50);
-    for (const door of doors) {
+    for (const [i, door] of doors.entries()) {
       const res = await door();
       expect(res.status).toBe(429);
-      expect(res.body.reason).toBe('Many reports reached us today. Please try again tomorrow.');
+      // A link's door says it as `message` since workplan 0182 T3; the
+      // signed-in form, which moves with its own routes, as `reason`.
+      expect(i === 0 ? res.body.reason : res.body.message).toBe('Many reports reached us today. Please try again tomorrow.');
     }
     expect(sent).toHaveLength(50);
   });

@@ -729,7 +729,7 @@ paths:
                   redeemAt: { type: string, nullable: true }
                 required: [gifts, limit, held, room, onlyAfterAlpha, redeemAt]
         '400':
-          description: No organisation to give from, said in English and Dutch (`reason`, `reasonNl`).
+          description: '`no_organisation`: no organisation to give from, said in English and Dutch (`message`, `messageNl`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -767,7 +767,7 @@ paths:
             number. `no_room`: the Alpha has no place for a new card.
             `only_after_alpha`: during the Alpha only the people the owner let
             in may recommend (workplan 0177 D18). Each said in English and
-            Dutch (`reason`, `reasonNl`). Nothing is made.
+            Dutch (`message`, `messageNl`). Nothing is made.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -785,12 +785,12 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such gift, or not the caller's, said in English and Dutch (`reason`, `reasonNl`).
+          description: '`gift_not_found`: no such gift, or not the caller''s, said in English and Dutch (`message`, `messageNl`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Only an unused gift can be revoked, said in English and Dutch (`reason`, `reasonNl`).
+          description: '`gift_not_unused`: only an unused gift can be revoked, said in English and Dutch (`message`, `messageNl`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -978,12 +978,12 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such gift, or one this caller cannot see.
+          description: '`gift_not_found`: no such gift, or one this caller cannot see.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Only an unused gift can be revoked.
+          description: '`gift_not_unused`: only an unused gift can be revoked.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1023,7 +1023,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: Not an operator.
+          description: '`rule_not_found`: not an operator.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1051,7 +1051,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No signed-in member has that address, or not an operator.
+          description: '`member_not_found`: no signed-in member has that address, or not an operator.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -4362,7 +4362,7 @@ paths:
             account, it has no destination, it copies nothing, or its Google
             application is not configured or may not ask for mail or files. The
             sentence is written to be forwarded to whoever sent the link. The
-            body is `{error, reason, reasonNl}`: the sentence in English and
+            body is `{error, message, messageNl}`: the sentence in English and
             in Dutch (workplan 0145 T6). Or `account_closed` (`AccountClosed`):
             the organisation that sent the link was closed (workplan 0085 T2),
             with the same sentence in both languages.
@@ -4498,7 +4498,7 @@ paths:
             The migration cannot be connected, or this deployment's callback
             address is one Google will not redirect to: a raw IP
             (`raw_ip_callback`), or a loopback address behind a public app
-            (`unreachable_callback`). The body is `{error, reason, reasonNl}`,
+            (`unreachable_callback`). The body is `{error, message, messageNl}`,
             the sentence in English and in Dutch (workplan 0145 T6); for the
             two callback refusals, the operator's own sentence stays verbatim
             inside both. Or `account_closed` (`AccountClosed`): the
@@ -4510,6 +4510,13 @@ paths:
                 anyOf:
                   - { $ref: '#/components/schemas/Refusal' }
                   - { $ref: '#/components/schemas/AccountClosed' }
+        '404':
+          description: |
+            `route_not_found`: no sign-in at this provider is offered here:
+            "There is nothing at this address."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
           description: |
             The link could not be checked just now. The body is
@@ -4659,8 +4666,9 @@ paths:
 
         The password is never echoed, logged, audited or put in a URL. JSON
         only, at most 4 KiB; thirty tests an hour per caller
-        (`GRANT_PASSWORD_TESTS_PER_HOUR`). The answers are codes: the page
-        says them in the reader's language.
+        (`GRANT_PASSWORD_TESTS_PER_HOUR`). Each refusal is a code with a
+        sentence of ours (`message`), and its Dutch (`messageNl`) where the
+        server has it; the page says each code in the reader's language.
       security: []
       requestBody:
         required: true
@@ -4700,31 +4708,31 @@ paths:
           description: |
             The body: `body_not_an_object`, `unknown_key`, `ref_missing`,
             `values_missing`, or `values_not_the_fields` (a key missing or
-            added, or a value that is not a non-empty string). A body that
-            is not JSON is refused by the parser without an excerpt. Nothing
-            was tried.
+            added, or a value that is not a non-empty string), each with a
+            sentence in English. A body that is not JSON is refused by the
+            parser without an excerpt. Nothing was tried.
         '401':
           description: |
             The link was refused, as by `GET /api/grant/{link}`; or
             `link_spent`: it was revoked, expired or spent while the test ran,
-            and nothing was written (`reason`, `reasonNl`).
+            and nothing was written (`message`, `messageNl`).
         '404':
-          description: A migration's own link, which has no password page.
+          description: '`route_not_found`: a migration''s own link, which has no password page. "There is nothing at this address."'
         '409':
           description: |
             `not_this_account` (no password card has this ref), or
             `already_connected` (no test was made), or `server_not_a_name`
             (the owner named the server by an IP address; the password is
-            never sent to one, `reason`, `reasonNl`), or `server_not_public`
-            (a server the owner named resolves inside a private network, by
-            the probe's own rule; nothing was tried and no try counted,
-            `reason`, `reasonNl`), or `another_person`
-            (another person connected this destination themselves), or
+            never sent to one), or `server_not_public` (a server the owner
+            named resolves inside a private network, by the probe's own rule;
+            nothing was tried and no try counted), or `another_person`
+            (another person connected this destination themselves), each with
+            its sentence in English and Dutch (`message`, `messageNl`); or
             `account_closed` (the organisation was closed).
         '413':
-          description: '`body_too_large`: more than 4 KiB.'
+          description: '`body_too_large`: more than 4 KiB, with a sentence in English.'
         '415':
-          description: '`json_only`: anything but `application/json`.'
+          description: '`json_only`: anything but `application/json`, with a sentence in English.'
         '422':
           description: |
             The test failed, and nothing was stored. `error` is
@@ -4732,16 +4740,18 @@ paths:
             counted), `unreachable` (no answer, a certificate, a timeout, an
             address that is not a server of this kind: no try counted) or
             `face_missing` (the login worked and a needed data type was
-            refused, named in `faces`: no try counted). `tries` says what is
+            refused, named in `faces`: no try counted). `message` says the
+            category in a sentence of ours, in English; `tries` says what is
             left on this link. Never the server's own words.
           content:
             application/json:
               schema:
                 type: object
-                required: [error, tries]
+                required: [error, message, tries]
                 additionalProperties: false
                 properties:
                   error: { type: string, enum: [refused_login, unreachable, face_missing] }
+                  message: { type: string }
                   faces: { type: array, items: { type: string, enum: [email, calendar, contact, file, task] } }
                   tries:
                     type: object
@@ -4749,17 +4759,18 @@ paths:
                       left: { type: integer, minimum: 0, maximum: 5 }
                       locked: { type: boolean }
         '423':
-          description: '`locked`: five refused logins on this link for this card. No test was made; a new link from the owner starts again.'
+          description: '`card_locked` (`locked` before alpha.28, a code that was the status''s own name): five refused logins on this link for this card, with a sentence in English. No test was made; a new link from the owner starts again.'
           content:
             application/json:
               schema:
                 type: object
-                required: [error]
+                required: [error, message]
                 additionalProperties: false
                 properties:
-                  error: { type: string, enum: [locked] }
+                  error: { type: string, enum: [card_locked] }
+                  message: { type: string }
         '429':
-          description: '`too_many_tests`: the caller''s hourly limit, with `Retry-After`.'
+          description: '`too_many_tests`: the caller''s hourly limit, with `Retry-After` and a sentence in English.'
         '500':
           description: Ours; nothing the person did. Nothing was stored.
 
@@ -5010,7 +5021,7 @@ paths:
           description: |
             The link is good but the migration no longer exists. The sentence is
             written to be forwarded to whoever sent the link. The body is
-            `{error, reason, reasonNl}`, in English and in Dutch.
+            `{error, message, messageNl}`, in English and in Dutch.
         '503':
           description: |
             The link could not be checked just now. Ours, not the caller's.
@@ -5119,7 +5130,7 @@ paths:
                       provider: { type: string, description: "The destination's kind, for the sentence that names the provider." }
                       drive: { type: boolean, description: 'A Cirrux Drive sign-in was removed with the password.' }
         '400':
-          description: A person's link with neither `account` nor `destination`, both, or a ref no page could have read. Nothing was changed.
+          description: '`invalid_body`: a person''s link with neither `account` nor `destination`, both, or a ref no page could have read, said in English and Dutch (`messageNl`). Nothing was changed.'
         '401':
           description: The link is not a live progress link. Nothing was changed.
         '409':
@@ -5127,8 +5138,8 @@ paths:
             Nothing to take back (`nothing_granted`: never granted through a
             link, or already withdrawn, with the day), the migration no longer
             exists (`not_found`), or a new grant landed while this one was being
-            withdrawn (`changed`; nothing was deleted, press again). `reason` is
-            written for the person holding the link, and `reasonNl` says it in
+            withdrawn (`changed`; nothing was deleted, press again). `message` is
+            written for the person holding the link, and `messageNl` says it in
             Dutch, for a migration's link too since the owner's decisions of
             2026-11-26.
         '500':
@@ -7049,11 +7060,11 @@ paths:
         '409':
           description: |
             Nothing was written. `nothing_to_grant`: none of the person's
-            migrations can be granted through a link (the reason lists each
-            migration's own).
+            migrations can be granted through a link (`message` lists each
+            migration's own reason).
             `web_url_unset`: the deployment cannot build the address.
             `grant_links_at_limit`: the organisation holds as many live grant
-            links as it may. Or `conditions_not_accepted`
+            links as it may, with `live` and `limit`. Or `conditions_not_accepted`
             (`ConditionsNotAccepted`), as for a migration's grant link.
           content:
             application/json:
@@ -7062,7 +7073,9 @@ paths:
                   - type: object
                     properties:
                       error: { type: string }
-                      reason: { type: string }
+                      message: { type: string }
+                      live: { type: integer }
+                      limit: { type: integer }
                   - { $ref: '#/components/schemas/ConditionsNotAccepted' }
     get:
       tags: [Grant links]
@@ -11572,23 +11585,27 @@ components:
 
     GiftRefusal:
       type: object
-      description: A refusal the reader of a page reads, in both languages (ADR-0024).
+      description: |
+        A refusal the reader of a page reads, in both languages (ADR-0024):
+        `gift_refused`, `already_in`, or `too_many_tries` past the door's
+        limit (`Too many requests` before alpha.28). A 429 can also be the
+        whole API's limit (`TooManyRequests`), which says its Dutch as
+        `reasonNl`, so `messageNl` is there where the server has it.
       properties:
         error: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
-        message: { type: string, description: 'The English sentence again, on a 429 only.' }
-      required: [error, reason, reasonNl]
+        message: { type: string }
+        messageNl: { type: string, description: '`message` in Dutch, where the server has it.' }
+      required: [error, message]
 
     GiftFull:
       type: object
       description: The Alpha has no room for a code now (workplan 0177 §20.3). The code is kept, until its last day.
       properties:
         error: { type: string, enum: [full] }
-        reason: { type: string }
-        reasonNl: { type: string }
+        message: { type: string }
+        messageNl: { type: string, description: '`message` in Dutch.' }
         until: { type: string, format: date-time }
-      required: [error, reason, reasonNl, until]
+      required: [error, message, messageNl, until]
 
     GrantDecision:
       type: object

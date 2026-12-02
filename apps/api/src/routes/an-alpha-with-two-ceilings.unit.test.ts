@@ -229,11 +229,11 @@ describe('the second ceiling (§20.3)', () => {
     expect(refused.status).toBe(409);
     expect(refused.body.error).toBe('no_room');
     // In both languages, as the giver's page says it (0177, alpha.22).
-    expect(refused.body).toMatchObject({
-      reason: 'The Alpha is full for now. No new recommendation can be made.',
-      reasonNl: 'De Alpha is nu vol. U kunt nu geen aanbeveling maken.',
+    expect(refused.body).toEqual({
+      error: 'no_room',
+      message: 'The Alpha is full for now. No new recommendation can be made.',
+      messageNl: 'De Alpha is nu vol. U kunt nu geen aanbeveling maken.',
     });
-    expect(refused.body.message).toBe(refused.body.reason);
     expect(await rows('SELECT 1 FROM gift WHERE giver_user_id = $1', [BRAM])).toHaveLength(0);
 
     // A card withdrawn gives its place back.
@@ -254,8 +254,8 @@ describe('the second ceiling (§20.3)', () => {
     const before = await written();
     const full = {
       error: 'full',
-      reason: 'Nobody can be let in with a code right now. Your code is not used.',
-      reasonNl: 'Met een code kan nu niemand worden toegelaten. Uw code is niet gebruikt.',
+      message: 'Nobody can be let in with a code right now. Your code is not used.',
+      messageNl: 'Met een code kan nu niemand worden toegelaten. Uw code is niet gebruikt.',
       until: second.expiresAt,
     };
     const checked = await check(second.code);
@@ -307,8 +307,16 @@ describe('the operator’s two numbers (§20.2, §20.6)', () => {
 
   it('takes a whole number, nought or more, and refuses anything else', async () => {
     for (const body of [{}, { ownerCeiling: -1 }, { recommendationCeiling: 1.5 }, { ownerCeiling: '9' }, { other: 1 }]) {
-      expect((await setRule(body)).status, JSON.stringify(body)).toBe(400);
+      const refused = await setRule(body);
+      expect(refused.status, JSON.stringify(body)).toBe(400);
+      // A validation's refusal (workplan 0182 T3): a code, the issues summed
+      // up as the sentence, and the issues beside it.
+      expect(refused.body.error).toBe('invalid_body');
+      expect(refused.body.details).toEqual(expect.any(Array));
     }
+    expect((await setRule({})).body.message).toBe(
+      'Name at least one of giftsPerPerson, ownerCeiling and recommendationCeiling.',
+    );
     expect((await setRule({ ownerCeiling: 0, recommendationCeiling: 0 })).status).toBe(200);
     expect(await rows('SELECT owner_ceiling, recommendation_ceiling FROM gift_rule')).toEqual([
       { owner_ceiling: 0, recommendation_ceiling: 0 },
@@ -388,8 +396,8 @@ describe('who may recommend, as the owner answered D18 (§20.7)', () => {
   }
 
   const SAID = {
-    reason: 'During the Alpha, only the people Ownpace let in itself can recommend someone.',
-    reasonNl: 'Tijdens de Alpha kunnen alleen de mensen die Ownpace zelf toeliet iemand aanbevelen.',
+    message: 'During the Alpha, only the people Ownpace let in itself can recommend someone.',
+    messageNl: 'Tijdens de Alpha kunnen alleen de mensen die Ownpace zelf toeliet iemand aanbevelen.',
   };
 
   it('during the Alpha, a member let in by a recommendation has none: nought, onlyAfterAlpha, and 409 only_after_alpha', async () => {
@@ -399,7 +407,7 @@ describe('who may recommend, as the owner answered D18 (§20.7)', () => {
     expect((await request(app).get('/api/gifts/mine')).body).toMatchObject({ limit: 0, held: 0, onlyAfterAlpha: true });
     const refused = await request(app).post('/api/gifts').send({ locale: 'nl' });
     expect(refused.status).toBe(409);
-    expect(refused.body).toMatchObject({ error: 'only_after_alpha', ...SAID });
+    expect(refused.body).toEqual({ error: 'only_after_alpha', ...SAID });
     expect(await rows('SELECT 1 FROM gift WHERE giver_user_id = $1', [CATO])).toHaveLength(0);
   });
 

@@ -124,16 +124,10 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'routes/attention.ts': 1,
   'routes/connections.ts': 39,
   'routes/decisions.ts': 13,
-  'routes/gifts.ts': 21,
-  'routes/grant-password.ts': 12,
-  'routes/grant.ts': 22,
   'routes/invitations.ts': 3,
-  'routes/link-address-changes.ts': 1,
-  'routes/link-reports.ts': 7,
   'routes/me.ts': 5,
   'routes/people.ts': 8,
   'routes/permissions.ts': 7,
-  'routes/person-link-routes.ts': 8,
   'routes/platform-pause.ts': 4,
   'routes/problem-reports.ts': 11,
   'routes/setup.ts': 6,
@@ -142,7 +136,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'routes/tenants/index.ts': 22,
   'routes/tenants/members.ts': 23,
   'routes/unreadable-answers.ts': 2,
-  'routes/view.ts': 6,
   'undecodable-path.ts': 1,
   'unreadable-body.ts': 2,
 };
@@ -156,7 +149,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
  */
 const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
   'routes/address-changes.ts': 6,
-  'routes/link-address-changes.ts': 4,
   'routes/migrations/cirrux-oauth-routes.ts': 4,
   'routes/migrations/dropbox-oauth-routes.ts': 3,
   'routes/migrations/google-oauth-routes.ts': 3,

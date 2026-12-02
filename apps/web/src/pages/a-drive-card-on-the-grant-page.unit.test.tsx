@@ -182,8 +182,8 @@ describe('the Cirrux Drive card (0174 §4.4)', () => {
     driveMock.mockRejectedValue(
       refused(409, {
         error: 'not_ready',
-        reason: 'This Cirrux account has no app password yet.',
-        reasonNl: 'Dit Cirrux-account heeft nog geen app-wachtwoord.',
+        message: 'This Cirrux account has no app password yet.',
+        messageNl: 'Dit Cirrux-account heeft nog geen app-wachtwoord.',
       }),
     );
     renderPage(locale);
