@@ -2232,7 +2232,8 @@ removed:
    or not: the keep goes with the mark, and a later deletion of it is offered
    (workplan 0164).
 
-A call that is refused always says why, in a `reason` you can read as-is —
+A call that is refused always says why, in a `message` you can read as-is,
+beside its code in `error` (since alpha.28; it was `reason` before) —
 `target_cannot_remove`, `not_found`, `not_confirmed`,
 `weak_evidence`, `not_ours`, `edited_on_target`, `version_unknown`,
 `kept_for_guests`, `mass_deletion_suspected`, `after_cutover`,

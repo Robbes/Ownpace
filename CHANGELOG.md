@@ -384,6 +384,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   head, the fault, the two `removed_not_recorded`, and the operating UI's two plain-text answers
   for a file. E2E (self-hosted)'s Finish test and the owner-flows gate's fake appliance read the
   new shape.
+- **The old fields of a refusal are gone: read `error` and `message`** (workplan 0182 T7 and T8;
+  #2310). For whoever reads the answers, the managed API's consumers and the appliance's owner
+  alike: from this release on, no refusal and no fault of either edition says `reason`,
+  `reasonNl` or `hint`, and `error` is never a sentence. Read `error`, a code a program matches,
+  and `message`, the sentence for a person, with `messageNl`, its Dutch, where the server has it;
+  a door's own fields, a validation's `details` among them, stay beside them. Where a program
+  read `reason`, it reads `message`; where it read `reasonNl`,
+  `messageNl`; where it read a `hint`, the end of `message` says it; where it showed `error` as a
+  sentence, it shows `message`.
+  - **The appliance's faults** answer in the API's shape, through the writer's 500 case
+    (`writeFault`, `apps/selfhost/src/write-refusal.ts`), on the same rules as the API's
+    (`faultBody`, `@openmig/shared`). A request it failed on said its sentence with a reference
+    as `error`, and says it as `message`, under the API's catch's code, `unhandled`; an apply
+    press's `removed_not_recorded` said its sentence as `reason`, and says it as `message`. The
+    web shows the first as the appliance says it, pointing its owner to its log with the
+    reference (the owner, 2026-12-02), and keeps its own words, in the reader's language, for the
+    API's fault sentence alone. Statuses and sentences do not change. **Code renamed** where a program might have
+    matched it: the appliance's fault, whose `error` was its sentence → `unhandled`.
+  - **The web reads the one shape and nothing else.** `serverMessage`, `refusalWords`,
+    `linkRefusal`, the Delete-all panel and the permissions download read `message` and
+    `messageNl`: no longer `reason`, the old rate limit's `reasonNl`, a validation's `details` or
+    `error` as a sentence. A body that says no `message` is said as one with no body.
+    `DecisionRefused` (`@openmig/shared`) no longer has `reason` or `reasonNl`.
+  - The managed smoke reads a refused share decision's `message`, then its code.
+  - What is no refusal keeps its fields (0182 D7): a Test's and a folder listing's
+    `{ ok: false, reason }`, a grant page's `notReady`, a refused row of a folder press and its
+    `limit`, a receipt's `reason`, a decision's detail.
+  - The appliance's guard names no 500 written another way: each of its three faults is a named
+    call of `writeFault`, and no exemption says an old field.
 
 ### Fixed
 

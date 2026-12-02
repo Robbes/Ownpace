@@ -38,9 +38,9 @@ interface Refusal {
 // reads it, which fails as "Cannot access 'FakeRefused' before initialization".
 const { decideFailureGroupMock, FakeRefused } = vi.hoisted(() => {
   class FakeRefused extends Error {
-    readonly refusal: { error: string; message?: string; reason?: string };
+    readonly refusal: { error: string; message?: string; messageNl?: string };
     readonly httpStatus = 400;
-    constructor(refusal: { error: string; message?: string; reason?: string }) {
+    constructor(refusal: { error: string; message?: string; messageNl?: string }) {
       super(refusal.error);
       this.refusal = refusal;
     }

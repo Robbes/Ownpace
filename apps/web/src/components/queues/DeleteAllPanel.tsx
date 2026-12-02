@@ -228,13 +228,12 @@ const isTerminal = (r: ApplyReceipt): boolean =>
 
 /**
  * The words a refusal's body carries, as served: `message`, both editions'
- * sentence (workplan 0182 T3, T4), else `reason`, which a 500 still says
- * until faults move (0182 T3, group 5b): the appliance's
- * `removed_not_recorded` among them.
+ * sentence (workplan 0182 T3, T4), the appliance's 500 `removed_not_recorded`
+ * among them since T7.
  */
 function wordsOf(err: DecisionRefusedError): string | undefined {
-  const said = err.refusal as { message?: unknown; reason?: string };
-  return (typeof said.message === 'string' ? said.message : undefined) ?? said.reason;
+  const said: unknown = err.refusal.message;
+  return typeof said === 'string' && said !== '' ? said : undefined;
 }
 
 /** A refused press as served: its words, its `error` and its status. */

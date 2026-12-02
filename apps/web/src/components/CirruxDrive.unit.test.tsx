@@ -196,7 +196,7 @@ describe.each(['en', 'nl'] as const)('in %s', (locale) => {
       statusText: 'Refused',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'no_cirrux_client', reason: 'This deployment has no Cirrux client yet.' },
+      data: { error: 'no_cirrux_client', message: 'This deployment has no Cirrux client yet.' },
     };
     cirruxDriveAuthorize.mockRejectedValue(err);
     wrap(locale, <CirruxDrivePanel connection={account(NOT_GRANTED)} onChanged={() => {}} />);
@@ -301,7 +301,7 @@ describe.each(['en', 'nl'] as const)('in %s', (locale) => {
         statusText: 'Not Found',
         headers: {},
         config: { headers: new AxiosHeaders() },
-        data: { error: 'not_a_cirrux_account', reason: 'No Cirrux destination with that id is on your Accounts page.' },
+        data: { error: 'not_a_cirrux_account', message: 'No Cirrux destination with that id is on your Accounts page.' },
       };
       cirruxDriveDisconnect.mockRejectedValue(err);
       const onChanged = vi.fn();

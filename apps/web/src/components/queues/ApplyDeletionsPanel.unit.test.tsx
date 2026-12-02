@@ -21,10 +21,10 @@ import { LocaleProvider } from '../../i18n/index.tsx';
 const { fetchApplyDeletionsFlag, setApplyDeletionsFlag, DecisionRefusedError } = vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
+      readonly refusal: { error: string; message?: string; messageNl?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.message ?? refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -129,7 +129,7 @@ describe('the automatic switch (managed)', () => {
   it("shows the server's refusal in its own words when the change is denied", async () => {
     fetchApplyDeletionsFlag.mockResolvedValue(OFF);
     setApplyDeletionsFlag.mockRejectedValue(
-      new DecisionRefusedError({ error: 'Forbidden', reason: 'Only an owner can change this.' }, 403),
+      new DecisionRefusedError({ error: 'owner_or_admin_only', message: 'Only an owner can change this.' }, 403),
     );
     renderPanel();
 

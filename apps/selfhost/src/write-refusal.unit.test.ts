@@ -15,8 +15,8 @@
 
 import { describe, it, expect, afterEach } from 'vitest';
 import { createServer, type Server, type ServerResponse } from 'node:http';
-import { fullStop, sentenceThenHint, writeRefusal } from './write-refusal.ts';
-import type { DoorFields, Refusal } from '@openmig/shared';
+import { fullStop, sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
+import type { DoorFields, Fault, Refusal } from '@openmig/shared';
 
 let server: Server | undefined;
 
@@ -163,5 +163,47 @@ describe('a sentence that was the code, and a hint folded into it (0182 §3)', (
     expect(sentenceThenHint('Starting is its own door, not a status update.', 'Use Start. Nothing was changed.')).toBe(
       'Starting is its own door, not a status update. Use Start. Nothing was changed.',
     );
+  });
+});
+
+/**
+ * THE APPLIANCE'S FAULTS, IN THE ONE SHAPE (workplan 0182 T7). A fault on the
+ * appliance's side answered `{ error: <the sentence with its reference> }`, and
+ * the two apply presses' `removed_not_recorded` `{ error, reason }`. They
+ * answer as the API's faults do since 0182 T3's last group: `error` a code,
+ * `message` the sentence, and nothing beside them, through `writeFault`, on
+ * the rules both editions' faults are built by (`faultBody`, `@openmig/shared`).
+ */
+describe("the appliance's writeFault: a 500 in the one shape", () => {
+  it('answers 500, as JSON, with the code and the sentence, and nothing beside them', async () => {
+    const said = 'Something went wrong answering this request. Reference 0a1b2c3d: its log has the detail under it.';
+    const got = await answered((res) => writeFault(res, { error: 'unhandled', message: said }));
+    expect(got.status).toBe(500);
+    expect(got.type).toBe('application/json');
+    expect(got.body).toEqual({ error: 'unhandled', message: said });
+  });
+
+  it('will not write a sentence as the code, the old fields, or no sentence, before anything is answered', () => {
+    const ANSWERED = 'ANSWERED: the writer reached the response';
+    const reached = () => {
+      throw new Error(ANSWERED);
+    };
+    const res = { writeHead: reached, setHeader: reached, end: reached, write: reached } as unknown as ServerResponse;
+    const thrown = (fault: () => void): string => {
+      try {
+        fault();
+      } catch (err) {
+        return err instanceof Error ? err.message : String(err);
+      }
+      return '(nothing thrown)';
+    };
+    // A sentence as the code, computed at run time as the catch's was: the types let it by, the writer does not.
+    const sentence: string = 'Something went wrong. Reference 0a1b2c3d.';
+    expect(thrown(() => writeFault(res, { error: sentence, message: 'x' }))).toMatch(/^writeFault: error .* is no code/);
+    const old = { error: 'removed_not_recorded', reason: 'The copy WAS removed.' } as unknown as Fault;
+    expect(thrown(() => writeFault(res, old))).toMatch(/has no message/);
+    const both = { error: 'removed_not_recorded', message: 'x', reason: 'x' } as unknown as Fault;
+    expect(thrown(() => writeFault(res, both))).toMatch(/says reason, which no fault says/);
+    expect(thrown(() => writeFault(res, { error: 'removed_not_recorded', message: 'The copy WAS removed.' }))).toBe(ANSWERED);
   });
 });
