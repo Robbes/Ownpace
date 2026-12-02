@@ -20,10 +20,10 @@ import { A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING, type ShareGrantRow } from '@op
 const { fetchSharing, decideSharing, rescanSharing, DecisionRefusedError } = vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; reason?: string; reasonNl?: string; hint?: string },
+      readonly refusal: { error: string; message?: string; messageNl?: string; reason?: string; reasonNl?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.reason ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -211,7 +211,7 @@ describe('the checklist', () => {
     });
     decideSharing.mockRejectedValue(
       new DecisionRefusedError(
-        { error: 'not_cut_over', reason: 'Shares are applied at or after cutover, not before.' },
+        { error: 'not_cut_over', message: 'Shares are applied at or after cutover, not before.' },
         409,
       ),
     );
@@ -342,10 +342,10 @@ describe('a refused rescan, in the reader’s language', () => {
     expect(screen.queryByText(EN_REQUEST_FAILED)).not.toBeInTheDocument();
   });
 
-  it('still says the appliance’s `reason`, as it answers until it moves too (0182 T4)', async () => {
+  it('says the appliance’s refusal, in the one shape since 0182 T4', async () => {
     fetchSharing.mockResolvedValue(empty);
     const said = 'This mapping does not state which mailbox it reads, so its sharing cannot be inventoried.';
-    rescanSharing.mockRejectedValue(refused({ error: 'address_unstated', reason: said }));
+    rescanSharing.mockRejectedValue(refused({ error: 'address_unstated', message: said }));
     renderScreen();
     fireEvent.click(await screen.findByRole('button', { name: /Refresh from the source/ }));
     expect(await screen.findByText(said)).toBeInTheDocument();
@@ -420,8 +420,9 @@ describe('a refused rescan, in the reader’s language', () => {
  * a share's refusal on apply). On managed the API writes that refusal itself,
  * in both languages (`message` and `messageNl`, since 0182 T3), and never in
  * the server's words; the page shows the half in its language, and the
- * English as served when no Dutch half came. The appliance says `reason` until
- * it moves too (0182 T4), and the page still reads it.
+ * English as served when no Dutch half came. The appliance says it the same
+ * way since 0182 T4; a body that still says `reason` and `reasonNl` is read
+ * too, until the last doors move (0182 T3, group 5b).
  */
 describe('a refused share in the reader’s language', () => {
   const EN = 'The new system refused this share (status 403). Reference 0136f5aa.';
@@ -479,7 +480,13 @@ describe('a refused share in the reader’s language', () => {
     expect(await screen.findByText('Shares are applied at or after cutover.')).toBeInTheDocument();
   });
 
-  it('the appliance’s `reason` and `reasonNl` are still read, as it answers until it moves too', async () => {
+  it('the appliance’s limit, in the one shape since 0182 T4: a Dutch reader reads its `messageNl`', async () => {
+    await refusedIn('nl', { error: 'target_limited', message: EN, messageNl: NL });
+    expect(await screen.findByText(NL)).toBeInTheDocument();
+    expect(screen.queryByText(EN)).toBeNull();
+  });
+
+  it('a body that still says `reason` and `reasonNl` is read too, until the last doors move', async () => {
     await refusedIn('nl', { error: 'target_refused', reason: EN, reasonNl: NL });
     expect(await screen.findByText(NL)).toBeInTheDocument();
   });

@@ -869,26 +869,26 @@ export interface DecisionAccepted {
 /**
  * A decision that was refused, or had nothing to act on.
  *
- * The managed API says why in `message`, and its Dutch as `messageNl` where it
- * has one, beside a code in `error` (workplan 0182 T3). The appliance still
- * says it in `reason` or `hint` until it moves too (0182 T4): `reason` comes
- * from `applyDeletion`'s refusal codes and explains a gate; `hint` explains an
- * absence. A page reads `message` first, then those.
+ * Both editions say why in `message`, and its Dutch as `messageNl` where they
+ * have one, beside a code in `error`: the managed API since workplan 0182 T3,
+ * the appliance since T4, whose `hint`, which explained an absence, now ends
+ * its `message`. A page reads `message` first, then `reason`, which the doors
+ * in front of the API's routes and a 500 still say until they move (0182 T3,
+ * group 5b).
  */
 export interface DecisionRefused {
   readonly error: string;
-  /** The sentence, as the managed API says it (0182 T3). */
+  /** The sentence, as both editions say it (0182 T3, T4). */
   readonly message?: string;
   /** `message` in Dutch, where the server has it. */
   readonly messageNl?: string;
+  /** The old sentence field, which a door not yet moved still says (0182 T3, group 5b). */
   readonly reason?: string;
   /**
-   * `reason` in Dutch, where the server wrote the refusal in both languages:
-   * a share the new system refused, on managed (workplan 0136 T3). A screen
-   * shows it to a Dutch reader, and `reason` as served otherwise.
+   * `reason` in Dutch, where such a door wrote the refusal in both languages.
+   * A screen shows it to a Dutch reader, and `reason` as served otherwise.
    */
   readonly reasonNl?: string;
-  readonly hint?: string;
 }
 
 export type DecisionOutcome = DecisionAccepted | DecisionRefused;

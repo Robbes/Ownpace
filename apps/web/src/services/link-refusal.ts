@@ -10,7 +10,7 @@
  * the English one, under the same name with `Nl` added. Since workplan 0182
  * T3 that is `message` and `messageNl` on every route of these pages; the
  * API's rate limit still says its Dutch as `reasonNl` beside a `reason` that
- * is its `message` again, and the appliance says `reason` until it moves too.
+ * is its `message` again.
  *
  * The English is the sentence `serverMessage` would show, `message` first and
  * then `reason`, in its own order. Under `nl` this reads the Dutch half OF THAT

@@ -462,7 +462,7 @@ export type ApplyOutcome =
  * the UI SHOWS, `applyDeletion` decides what actually happens.
  *
  * Refusals arrive the same way in both editions (403/404 with the shared code
- * + reason shape → `DecisionRefusedError`); only the SUCCESS shape differs,
+ * and `message` → `DecisionRefusedError`); only the SUCCESS shape differs,
  * per `ApplyOutcome`.
  */
 export async function applyDeletion(mappingId: string, hash: string): Promise<ApplyOutcome> {

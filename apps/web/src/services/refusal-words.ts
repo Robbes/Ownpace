@@ -1,12 +1,15 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3).
+ * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3,
+ * T4).
  *
- * The managed API says why in `message`, and in Dutch in `messageNl` (0182
- * T3). The API's rate limit says its English as `message` and as `reason`,
- * and its Dutch only as `reasonNl` (0182 §2.4). The appliance says why in
- * `reason` and `reasonNl`, or in `hint`, until it moves too (0182 T4).
+ * Both editions say why in `message`, and in Dutch in `messageNl`: the managed
+ * API since 0182 T3, the appliance since T4. The API's rate limit says its
+ * English as `message` and as `reason`, and its Dutch only as `reasonNl`
+ * (0182 §2.4); the other doors in front of the API's routes, and a 500, still
+ * say `reason` until they move (0182 T3, group 5b). No server says a `hint`
+ * any more: the appliance's folded into its `message` (0182 T4).
  *
  * The screens that read a refused press themselves read it here, with the
  * rule `serverMessage` (`api.ts`) keeps for every other refusal: `message`
@@ -64,8 +67,7 @@ export function refusalSentence(body: unknown): RefusalSentence | undefined {
  * English summed up for a program (`refuseInvalid` in the API, its issues as
  * `details`). It carried no sentence before it moved, so the screen said its
  * own line, and still does. Undefined too where the body says no `message`:
- * these screens read `message` alone, and on their doors the appliance's
- * `reason` is a parser's own words or a sentence for a program.
+ * these screens read `message` alone.
  */
 export function sentenceForThePerson(body: unknown, locale?: string): string | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
@@ -78,11 +80,10 @@ export function sentenceForThePerson(body: unknown, locale?: string): string | u
 
 /**
  * What a refused press says: its sentence, in Dutch to a Dutch reader where
- * the server sent the Dutch (`refusalSentence`); else the appliance's `hint`;
- * else the code.
+ * the server sent the Dutch (`refusalSentence`); else the code.
  */
 export function refusalWords(refusal: DecisionRefused, locale?: string): string {
   const words = refusalSentence(refusal);
   if (words !== undefined) return locale === 'nl' && words.nl !== undefined ? words.nl : words.en;
-  return said(refusal.hint) ?? refusal.error;
+  return refusal.error;
 }
