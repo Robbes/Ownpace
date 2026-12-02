@@ -118,14 +118,14 @@ async function tablesIn(data: string): Promise<Array<Record<string, unknown>>> {
   }
 }
 
-function ask(
+/** A request whose body is sent as it is written, and the answer's text as it came. */
+function askRaw(
   h: SelfhostHandle,
   method: string,
   path: string,
-  body?: unknown,
-): Promise<{ status: number; json: Record<string, unknown> }> {
+  payload?: string,
+): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
-    const payload = body === undefined ? undefined : JSON.stringify(body);
     const req = request(
       {
         host: '127.0.0.1',
@@ -137,12 +137,22 @@ function ask(
       (res) => {
         let text = '';
         res.on('data', (chunk: Buffer) => (text += chunk.toString()));
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, json: text ? JSON.parse(text) : {} }));
+        res.on('end', () => resolve({ status: res.statusCode ?? 0, text }));
       },
     );
     req.on('error', reject);
     req.end(payload);
   });
+}
+
+async function ask(
+  h: SelfhostHandle,
+  method: string,
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; json: Record<string, unknown> }> {
+  const { status, text } = await askRaw(h, method, path, body === undefined ? undefined : JSON.stringify(body));
+  return { status, json: text ? JSON.parse(text) : {} };
 }
 
 describe('the page door, without address-changes.json', () => {
@@ -207,6 +217,27 @@ describe('the page door, without address-changes.json', () => {
     expect(res.json.error).toBe('invalid_request');
     expect(res.json.messageNl).not.toBe(res.json.message);
     expect(res.json.messageNl).toContain('niet goed gecodeerd');
+  });
+
+  // Workplan 0182 §3: `message` is one sentence of ours, never an error's own
+  // text. The English says what the Dutch already said.
+  it.each(['POST', 'PUT'])("%s with a body that is not JSON is the caller's 400, in a sentence of ours, never the parser's", async (method) => {
+    const sent = '{not json';
+    let parserSaid = '';
+    try {
+      JSON.parse(sent);
+    } catch (err) {
+      parserSaid = (err as Error).message;
+    }
+    expect(parserSaid).not.toBe('');
+    const res = await askRaw(h, method, method === 'POST' ? '/address-changes' : '/address-changes/memyself%40gmail.com', sent);
+    expect(res.status).toBe(400);
+    expect(JSON.parse(res.text)).toEqual({
+      error: 'invalid_request',
+      message: 'This request is not JSON.',
+      messageNl: 'Dit verzoek is geen JSON.',
+    });
+    expect(res.text).not.toContain(parserSaid);
   });
 
   // 0168's review, finding 4: who confirmed which row, by reference, in the

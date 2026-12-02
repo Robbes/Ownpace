@@ -1,15 +1,16 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3).
+ * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3,
+ * T4).
  *
  * The screens that read a refused press themselves read it through one
- * helper, with the rule `serverMessage` keeps for every other refusal: the
- * managed API's `message` and `messageNl`; the pair the API's rate limit
- * answered until 0182 T3's last group, its Dutch only as `reasonNl`, beside a
- * `reason` that is the same sentence as `message` (0182 §2.4), read until T7;
- * and the appliance's `reason`, `reasonNl` and `hint`, until it moves too
- * (0182 T4).
+ * helper, with the rule `serverMessage` keeps for every other refusal: both
+ * editions' `message` and `messageNl` (the appliance's since 0182 T4); the
+ * pair the API's rate limit answered until 0182 T3's last group, its Dutch
+ * only as `reasonNl`, beside a `reason` that is the same sentence as `message`
+ * (0182 §2.4), read until T7; and a bare `reason`, read until T7 too. No
+ * server says a `hint` any more.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -35,14 +36,24 @@ describe('a refusal on these routes, in its words', () => {
     );
   });
 
-  it("still reads the appliance's `reason`, then its `hint`, then the code", () => {
+  it("reads the appliance's refusal in the same shape, `message` (0182 T4)", () => {
+    const said =
+      'No open move under that natural key. It may have been moved back on the source, or already been decided: ' +
+      'kept, or its old copy removed.';
+    expect(refusalWords({ error: 'move_not_found', message: said })).toBe(said);
+  });
+
+  it('still reads `reason`, as a door in front of the API\'s routes and a 500 say it until they move, then the code', () => {
     expect(refusalWords({ error: 'not_ours', reason: 'It was there before this migration ran.' })).toBe(
       'It was there before this migration ran.',
     );
-    expect(refusalWords({ error: 'no open move under that natural key', hint: 'It may have been moved back.' })).toBe(
-      'It may have been moved back.',
-    );
     expect(refusalWords({ error: 'already_settled' })).toBe('already_settled');
+  });
+
+  it('says the code where a body says only a `hint`: no server says one since the appliance moved (0182 T4)', () => {
+    // As the appliance answered before alpha.28: its sentence in `error`, what to do in `hint`.
+    const old = { error: 'move_not_found', hint: 'It may have been moved back on the source.' };
+    expect(refusalWords(old)).toBe('move_not_found');
   });
 
   it('says `messageNl` to a Dutch reader, and `message` to everyone else', () => {
@@ -68,7 +79,7 @@ describe('a refusal on these routes, in its words', () => {
     ).toBe(SHARE_EN);
   });
 
-  it("says the appliance's `reasonNl` beside its `reason`, until it moves too", () => {
+  it('says a `reasonNl` beside its `reason`, as a body says them until it moves (0182 T3, group 5b)', () => {
     expect(refusalWords({ error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL }, 'nl')).toBe(SHARE_NL);
     expect(refusalWords({ error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL }, 'en')).toBe(SHARE_EN);
   });
@@ -88,7 +99,8 @@ describe('the sentence a body says', () => {
     });
     expect(refusalSentence(TOO_MANY)).toEqual({ en: TOO_MANY_EN, nl: TOO_MANY_NL });
     expect(refusalSentence(OLD_PAIR)).toEqual({ en: TOO_MANY_EN, nl: TOO_MANY_NL });
-    expect(refusalSentence({ error: 'address_unstated', reason: SHARE_EN })).toEqual({ en: SHARE_EN });
+    expect(refusalSentence({ error: 'address_unstated', message: SHARE_EN })).toEqual({ en: SHARE_EN });
+    expect(refusalSentence({ error: 'not_ours', reason: SHARE_EN })).toEqual({ en: SHARE_EN });
   });
 
   it('is nothing for a body that says no sentence, so the page says its own line', () => {

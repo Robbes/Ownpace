@@ -55,7 +55,7 @@ let configDir: string;
 
 const press = async (path: string) => {
   const res = await fetch(`${base}${path}`, { method: 'POST' });
-  return { status: res.status, body: (await res.json()) as { error?: string; reason?: string } };
+  return { status: res.status, body: (await res.json()) as { error?: string; message?: string; reason?: string } };
 };
 const queue = async (path: string) =>
   ((await (await fetch(`${base}${path}`)).json()) as Record<string, { afterCutover?: string[] }>)[MAPPING_ID];
@@ -156,7 +156,9 @@ describe("the appliance's apply routes, after cutover", () => {
     const deletion = await press(`/mappings/${MAPPING_ID}/deletions/${BINNED}/apply`);
     expect(deletion.status).toBe(403);
     expect(deletion.body.error).toBe('after_cutover');
-    expect(deletion.body.reason).toMatch(/no longer decides what exists/);
+    // In the one shape (workplan 0182 T4): the gate's sentence as `message`.
+    expect(deletion.body.message).toMatch(/no longer decides what exists/);
+    expect(deletion.body.reason).toBeUndefined();
     const move = await press(`/mappings/${MAPPING_ID}/moves/${KEPT_MOVE}/apply`);
     expect(move.status).toBe(403);
     expect(move.body.error).toBe('after_cutover');

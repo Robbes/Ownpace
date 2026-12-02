@@ -120,6 +120,7 @@ import { startTransition, finishTransition, updateTransition } from './lifecycle
 import { serveUi, UI_MOUNT } from './static-ui.ts';
 import { landingPath, type LandingFacts } from './landing.ts';
 import { createVerifyRunner } from './verify-run.ts';
+import { fullStop, sentenceThenHint, writeRefusal } from './write-refusal.ts';
 import { applianceOpener } from '@openmig/orchestration';
 import {
   destinationOpenersFromConfig,
@@ -1793,11 +1794,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           `[selfhost] refused a ${req.method} to ${(req.url ?? '').split('?')[0]}: it asked for the name ` +
             `"${name}", which this appliance does not answer to (SELFHOST_ALLOWED_HOSTS).`,
         );
-        return sendJson(res, 421, {
-          error: `Refused: this appliance does not answer to the name "${name}".`,
-          hint:
-            'Reach it by its IP address or localhost, or add the name to SELFHOST_ALLOWED_HOSTS ' +
-            '(comma-separated) and restart it.',
+        return writeRefusal(res, 421, {
+          error: 'host_not_allowed',
+          message:
+            `Refused: this appliance does not answer to the name "${name}". Reach it by its IP address or ` +
+            'localhost, or add the name to SELFHOST_ALLOWED_HOSTS (comma-separated) and restart it.',
         });
       }
 
@@ -1809,9 +1810,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           `[selfhost] refused a ${req.method} to ${(req.url ?? '').split('?')[0]}: a page on another ` +
             'website sent it through a browser on this machine.',
         );
-        return sendJson(res, 403, {
-          error: 'Refused: this request was sent by a page on another website.',
-          hint: "Use the appliance's own screens, at its own address. A script or curl is not affected.",
+        return writeRefusal(res, 403, {
+          error: 'cross_site_write',
+          message:
+            "Refused: this request was sent by a page on another website. Use the appliance's own screens, at " +
+            'its own address. A script or curl is not affected.',
         });
       }
 
@@ -1858,9 +1861,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         }
         const report = parseUnreadableAnswer(body);
         if (!report) {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'invalid_report',
-            reason: 'A report of an unreadable answer needs the reference the page showed: eight hex characters.',
+            message: 'A report of an unreadable answer needs the reference the page showed: eight hex characters.',
           });
         }
         log.error(unreadableAnswerLogLine(report, buildIdentity()));
@@ -1993,7 +1996,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         (req.method === 'DELETE' && /^\/people\/[^/]+$/.test(req.url ?? ''))
       ) {
         await drain(req);
-        return sendJson(res, 409, {
+        return writeRefusal(res, 409, {
           error: ONE_PERSON_HERE,
           message:
             'This appliance moves one person: every migration in its config directory is theirs. ' +
@@ -2568,15 +2571,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const stepKey = decodeURIComponent(setupPutMatch[3]!);
         const state = (body as { state?: string }).state;
         if (state !== 'open' && state !== 'done' && state !== 'skipped') {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'invalid_body',
-            reason: "Send { state } — one of 'open', 'done' or 'skipped'.",
+            message: "Send { state } — one of 'open', 'done' or 'skipped'.",
           });
         }
         if (!setupStepsFor(side, provider).some((x) => x.key === stepKey)) {
-          return sendJson(res, 404, {
+          return writeRefusal(res, 404, {
             error: 'unknown_step',
-            reason: `'${stepKey}' is not a setup step for the ${side} '${provider}'.`,
+            message: `'${stepKey}' is not a setup step for the ${side} '${provider}'.`,
           });
         }
         // One operator on an appliance, so the decider is the operator — the
@@ -2619,7 +2622,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       ) {
         const id = decodeURIComponent(finishCheckMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const { address, source } = applianceAddressSource(m.config.source as { type: string });
         if (finishCheckMatch[2] === 'addresses') {
           return sendJson(
@@ -2631,7 +2634,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const wait = mxPace.take(id);
         if (wait > 0) {
           res.setHeader('Retry-After', String(Math.ceil(wait / 1000)));
-          return sendJson(res, 429, { error: 'mx_check_paced', retryAfterMs: wait });
+          return writeRefusal(res, 429, MX_CHECK_PACED, { retryAfterMs: wait });
         }
         const target = (m.config.domains?.mail?.target ?? m.config.target) as { type?: string };
         return sendJson(
@@ -2651,7 +2654,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (sharingGetMatch) {
         const id = decodeURIComponent(sharingGetMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const lifecycle = await mappingStatus(m);
         const grants = await ledger.listShareGrants(
           m.config.tenantId as TenantId,
@@ -2677,16 +2680,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         await drain(req);
         const id = decodeURIComponent(sharingRescanMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const coverage = resolveCoverage([
           { mappingId: m.config.mappingId, source: m.config.source },
         ]);
         const mailbox = coverage.addresses[0];
         if (!mailbox) {
           // The same fact the permission report refuses over, named (rule 9).
-          return sendJson(res, 409, {
+          return writeRefusal(res, 409, {
             error: 'address_unstated',
-            reason:
+            message:
               'This mapping does not state which mailbox it reads, so its sharing cannot ' +
               'be inventoried.',
           });
@@ -2712,17 +2715,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(sharingDecisionMatch[1]!);
         const grantId = decodeURIComponent(sharingDecisionMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           action?: string;
           reason?: string;
           grantee?: string;
         };
         if (body.action !== 'apply' && body.action !== 'done' && body.action !== 'skip') {
-          return sendJson(res, 400, {
-            error: 'unknown action',
-            hint:
-              "A sharing row can be applied ('apply'), ticked off as done by hand " +
+          return writeRefusal(res, 400, {
+            error: 'unknown_action',
+            message:
+              "Unknown action. A sharing row can be applied ('apply'), ticked off as done by hand " +
               "('done'), or skipped ('skip').",
           });
         }
@@ -2756,11 +2759,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                 body.reason,
               );
         if (!outcome.ok) {
-          return sendJson(res, outcome.code === 'not_found' ? 404 : 409, {
-            error: outcome.code,
-            reason: outcome.reason,
+          // The row's `not_found` is the 404's own name, which the one shape
+          // does not answer: the row is what was not found, under the API's
+          // code for it (workplan 0182 T4).
+          const notFound = outcome.code === 'not_found';
+          return writeRefusal(res, notFound ? 404 : 409, {
+            error: notFound ? 'share_not_found' : outcome.code,
+            message: outcome.reason,
             // The target's limit is said in both languages (workplan 0104).
-            ...(outcome.reasonNl === undefined ? {} : { reasonNl: outcome.reasonNl }),
+            ...(outcome.reasonNl === undefined ? {} : { messageNl: outcome.reasonNl }),
           });
         }
         return sendJson(res, 200, { status: 'ok', grant: outcome.row });
@@ -2777,7 +2784,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (sharingApplyAllMatch) {
         const id = decodeURIComponent(sharingApplyAllMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as { note?: string };
         const note =
           typeof body.note === 'string' && body.note.trim()
@@ -2795,7 +2802,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           ...(createShare ? { createShare } : {}),
         });
         if (!outcome.ok) {
-          return sendJson(res, 409, { error: outcome.code, reason: outcome.reason });
+          return writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
         }
         return sendJson(res, 200, { status: 'ok', pressedBy: 'operator', ...outcome });
       }
@@ -2812,7 +2819,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (sharingApplyFolderMatch) {
         const id = decodeURIComponent(sharingApplyFolderMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           parentKey?: unknown;
           confirmed?: unknown;
@@ -2820,9 +2827,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         };
         const parentKey = typeof body.parentKey === 'string' ? body.parentKey.trim() : '';
         if (!parentKey) {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'parent_key_required',
-            hint: 'Name the container to apply, as `parentKey` — the id the sharing rows carry.',
+            message: 'Name the container to apply, as `parentKey` — the id the sharing rows carry.',
           });
         }
         const confirmed: Record<string, string> = {};
@@ -2853,11 +2860,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           parentKey,
         );
         if (!outcome.ok) {
-          return sendJson(res, outcome.code === 'no_such_folder' ? 404 : 409, {
-            error: outcome.code,
-            reason: outcome.reason,
-            ...(outcome.code === 'unconfirmed_grantees' ? { grantees: outcome.grantees } : {}),
-          });
+          return writeRefusal(
+            res,
+            outcome.code === 'no_such_folder' ? 404 : 409,
+            { error: outcome.code, message: outcome.reason },
+            outcome.code === 'unconfirmed_grantees' ? { grantees: outcome.grantees } : undefined,
+          );
         }
         return sendJson(res, 200, { status: 'ok', pressedBy: 'operator', parentKey, ...outcome });
       }
@@ -2876,7 +2884,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (sharingAnnounceMatch) {
         const id = decodeURIComponent(sharingAnnounceMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           note?: string;
           locale?: string;
@@ -2884,9 +2892,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         };
         const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
         if (!note) {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'note_required',
-            reason:
+            message:
               'The announcement must say where things live now — write one or two ' +
               'sentences with the new location. The product cannot know where a ' +
               'by-hand share landed.',
@@ -2925,7 +2933,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           },
           { note, locale, confirmResend: body.confirmResend === true },
         );
-        if (!outcome.ok) return sendJson(res, 409, { error: outcome.code, reason: outcome.reason });
+        if (!outcome.ok) return writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
         return sendJson(res, 200, { status: 'ok', pressedBy: 'operator', ...outcome });
       }
       // The §14.2 permission inventory (workplan 0029 T1/T3/T4). Markdown,
@@ -2954,7 +2962,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         let scope = mappings;
         if (!mailbox && askedMappingId) {
           const m = mappings.find((x) => x.config.mappingId === askedMappingId);
-          if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+          if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
           scope = [m];
           const coverage = resolveCoverage([
             { mappingId: m.config.mappingId, source: m.config.source },
@@ -2963,9 +2971,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           if (!mailbox) {
             // An UNSTATED mapping — a Graph source reading /me, whose address
             // the config never records. Said, not guessed (rule 9).
-            return sendJson(res, 409, {
+            return writeRefusal(res, 409, {
               error: 'address_unstated',
-              reason:
+              message:
                 'This mapping does not state which mailbox it reads, so its permissions ' +
                 'cannot be inventoried. Ask for a mailbox directly: ' +
                 '?mailbox=someone@example.com',
@@ -2973,9 +2981,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           }
         }
         if (!mailbox) {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'missing_mailbox',
-            reason:
+            message:
               'GET /permissions/report?mailbox=someone@example.com ' +
               '(or ?mappingId=… to resolve it from a migration)',
           });
@@ -3060,7 +3068,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const asked = Object.fromEntries(new URL(req.url, 'http://x').searchParams);
         const filters = parseLogFilters(asked);
         if ('field' in filters) {
-          return sendJson(res, 400, { error: 'Bad request', field: filters.field, message: filters.message });
+          return writeRefusal(res, 400, { error: 'invalid_query', message: filters.message }, { field: filters.field });
         }
         const tenantIds = [...new Set(mappings.map((m) => m.config.tenantId))];
         // A migration by the name its screens use: the row holds the slug.
@@ -3087,7 +3095,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // The same rules the managed operator's download reads by (hard rule 5).
         const asked = parseAuditExportQuery({ after: params.get('after'), limit: params.get('limit') });
         if ('field' in asked) {
-          return sendJson(res, 400, { error: 'Bad request', field: asked.field, message: asked.message });
+          return writeRefusal(res, 400, { error: 'invalid_query', message: asked.message }, { field: asked.field });
         }
         const { after, afterText, limit } = asked;
         const tenantIds = [...new Set(mappings.map((m) => m.config.tenantId))];
@@ -3173,8 +3181,8 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const body = await readJsonOrNone(req);
         const action = (body as { action?: unknown } | undefined)?.action;
         if (action !== 'auto' && action !== 'ask') {
-          return sendJson(res, 400, {
-            error: 'Bad Request',
+          return writeRefusal(res, 400, {
+            error: 'invalid_body',
             message: "action must be 'auto' or 'ask'.",
           });
         }
@@ -3199,19 +3207,16 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           body = await readJson(req);
         } catch (err) {
           if (err instanceof BodyTooLarge) throw err;
-          return sendJson(res, 400, {
-            error: 'invalid_json',
-            reason: err instanceof Error ? err.message : String(err),
-          });
+          return writeRefusal(res, 400, NOT_JSON);
         }
         const resolution =
           body && typeof body === 'object' && 'resolution' in body
             ? ((body as { resolution: unknown }).resolution as Record<string, unknown>)
             : undefined;
         if (action === 'resolve' && (resolution === undefined || typeof resolution !== 'object')) {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'missing_resolution',
-            reason: 'resolve carries the answer: POST { "resolution": { ... } }',
+            message: 'resolve carries the answer: POST { "resolution": { ... } }',
           });
         }
         const store = new PgDecisionStore(db);
@@ -3251,9 +3256,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           }
         }
         if (!closed!) {
-          // Same wording as the managed edition (ADR-0026): one contract.
-          return sendJson(res, 409, {
-            error: 'Conflict',
+          // Same wording and code as the managed edition (ADR-0026): one contract.
+          return writeRefusal(res, 409, {
+            error: 'not_pending',
             message: 'This decision does not exist or has already been answered.',
           });
         }
@@ -3276,7 +3281,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (completionMatch && req.method === 'GET') {
         const id = decodeURIComponent(completionMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const tId = m.config.tenantId as TenantId;
         const mId = m.mailboxMappingId as MappingId;
         const statuses = await statusStore.getStatus(tId, mId);
@@ -3325,7 +3330,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (applyFlagMatch && req.method === 'GET') {
         const id = decodeURIComponent(applyFlagMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const flag: ApplyDeletionsFlag = {
           autoApplyRelocations: m.config.autoApplyRelocations === true,
           source: 'config',
@@ -3337,9 +3342,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // config-file-owned, and pretending the route does not exist would
         // send somebody hunting for a different URL instead of the file.
         await drain(req);
-        return sendJson(res, 405, {
+        return writeRefusal(res, 405, {
           error: 'config_owned',
-          reason:
+          message:
             "The appliance's flag lives in the mapping's config file " +
             '(`autoApplyRelocations`); edit the file and restart the appliance. ' +
             'No API changes it.',
@@ -3354,7 +3359,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(deletionMatch[1]!);
         const hash = decodeURIComponent(deletionMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const applied = await ledger.resolveDeletion(
           m.config.tenantId as TenantId,
@@ -3365,11 +3370,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // False means nothing under that key is CONFIRMED and open — it came
         // back, it is still only being watched, or someone already decided.
         if (!applied) {
-          return sendJson(res, 404, {
-            error: 'no confirmed, open disappearance under that natural key',
-            hint:
-              'It may have reappeared on the source, already been acknowledged, or — for an ' +
-              'inferred deletion — not yet been missing for ' +
+          return writeRefusal(res, 404, {
+            error: 'deletion_not_found',
+            message:
+              'No confirmed, open disappearance under that natural key. It may have reappeared on the ' +
+              'source, already been acknowledged, or — for an inferred deletion — not yet been missing for ' +
               `${DELETION_CONFIRMATIONS} consecutive scans.`,
           });
         }
@@ -3405,7 +3410,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(applyDeletionMatch[1]!);
         const hash = decodeURIComponent(applyDeletionMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const configWithCorrectMappingId = { ...m.config, mappingId: m.mailboxMappingId };
         // The data type's phase is asked at the press, from this reader: after
@@ -3423,16 +3428,24 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // would not say so. 404 would tell an operator there was nothing
           // here to act on, which is the opposite of what happened, and 403
           // would say they may not — so it answers 500 with the reason, which
-          // is what a state needing a human actually is.
+          // is what a state needing a human actually is. A 500 is no refusal:
+          // it keeps its shape until the appliance's faults move (0182 T3,
+          // group 5b), and the rest are refusals in the one shape (0182 T4).
+          if (outcome.code === 'removed_not_recorded') {
+            return sendJson(res, 500, { error: outcome.code, reason: outcome.reason });
+          }
           const status =
-            outcome.code === 'removed_not_recorded'
-              ? 500
-              : outcome.code === 'not_found' ||
-                  outcome.code === 'not_confirmed' ||
-                  outcome.code === 'already_applied'
-                ? 404
-                : 403;
-          return sendJson(res, status, { error: outcome.code, reason: outcome.reason });
+            outcome.code === 'not_found' ||
+            outcome.code === 'not_confirmed' ||
+            outcome.code === 'already_applied'
+              ? 404
+              : 403;
+          // The gates' `not_found` is the 404's own name: the item is what
+          // was not found, under the API's code for it.
+          return writeRefusal(res, status, {
+            error: outcome.code === 'not_found' ? 'item_not_found' : outcome.code,
+            message: outcome.reason,
+          });
         }
 
         log.warn(
@@ -3462,7 +3475,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(applyMoveMatch[1]!);
         const hash = decodeURIComponent(applyMoveMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const configWithCorrectMappingId = { ...m.config, mappingId: m.mailboxMappingId };
         const outcome = await applyMappingRelocation(
@@ -3476,17 +3489,22 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // Same status mapping as the deletion route: 404 for "nothing here to
           // act on", 403 for "this exists but you may not remove it".
           // `not_relocated` is a 404 — an ordinary move genuinely has nothing
-          // for this route to act on.
+          // for this route to act on. `removed_not_recorded` is the deletion
+          // route's 500, as it says why.
+          if (outcome.code === 'removed_not_recorded') {
+            return sendJson(res, 500, { error: outcome.code, reason: outcome.reason });
+          }
           const status =
-            outcome.code === 'removed_not_recorded'
-              ? 500
-              : outcome.code === 'not_found' ||
-                  outcome.code === 'not_confirmed' ||
-                  outcome.code === 'already_applied' ||
-                  outcome.code === 'not_relocated'
-                ? 404
-                : 403;
-          return sendJson(res, status, { error: outcome.code, reason: outcome.reason });
+            outcome.code === 'not_found' ||
+            outcome.code === 'not_confirmed' ||
+            outcome.code === 'already_applied' ||
+            outcome.code === 'not_relocated'
+              ? 404
+              : 403;
+          return writeRefusal(res, status, {
+            error: outcome.code === 'not_found' ? 'item_not_found' : outcome.code,
+            message: outcome.reason,
+          });
         }
 
         log.warn(
@@ -3511,7 +3529,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(moveMatch[1]!);
         const hash = decodeURIComponent(moveMatch[2]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const applied = await ledger.resolveMove(
           m.config.tenantId as TenantId,
@@ -3523,9 +3541,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // source, or someone already decided. Saying "not found" beats
         // reporting a decision that did not happen.
         if (!applied) {
-          return sendJson(res, 404, {
-            error: 'no open move under that natural key',
-            hint: 'It may have been moved back on the source, or already been decided: kept, or its old copy removed.',
+          return writeRefusal(res, 404, {
+            error: 'move_not_found',
+            message:
+              'No open move under that natural key. It may have been moved back on the source, or already been ' +
+              'decided: kept, or its old copy removed.',
           });
         }
 
@@ -3556,7 +3576,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (failureGroupMatch) {
         const id = decodeURIComponent(failureGroupMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const body = ((await readJson(req).catch(unlessTooLarge({}))) ?? {}) as {
           action?: unknown;
@@ -3566,17 +3586,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         };
         const raw = String(body.action ?? '');
         if (raw !== 'retry' && raw !== 'accept') {
-          return sendJson(res, 400, {
-            error: `unknown action '${raw}'`,
-            hint: 'A group of failed items can be retried or accepted.',
+          return writeRefusal(res, 400, {
+            error: 'unknown_action',
+            message: `Unknown action '${raw}'. A group of failed items can be retried or accepted.`,
           });
         }
         const action: FailureAction = raw;
         const domain = body.domain === undefined ? undefined : String(body.domain);
         if (domain !== undefined && !(DISCOVERY_DOMAINS as readonly string[]).includes(domain)) {
-          return sendJson(res, 400, {
-            error: `unknown domain '${domain}'`,
-            hint: `One of ${DISCOVERY_DOMAINS.join(', ')}.`,
+          return writeRefusal(res, 400, {
+            error: 'unknown_domain',
+            message: `Unknown domain '${domain}'. One of ${DISCOVERY_DOMAINS.join(', ')}.`,
           });
         }
         // THE SAME THIRD FIELD THE MANAGED ROUTE TAKES. One web bundle serves
@@ -3586,9 +3606,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // domain, and change more rows than the count on screen promised.
         const category = body.category === undefined ? undefined : String(body.category);
         if (category !== undefined && !isFailureCategory(category)) {
-          return sendJson(res, 400, {
-            error: `unknown category '${category}'`,
-            hint: `One of ${FAILURE_CATEGORIES.join(', ')}.`,
+          return writeRefusal(res, 400, {
+            error: 'unknown_category',
+            message: `Unknown category '${category}'. One of ${FAILURE_CATEGORIES.join(', ')}.`,
           });
         }
         const errorContains =
@@ -3601,12 +3621,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           category === undefined &&
           (errorContains === undefined || errorContains === '')
         ) {
-          return sendJson(res, 400, {
-            error: 'a group decision has to say WHICH failures it is for',
-            hint:
-              'Send a domain, a category, an errorContains substring, or any combination. The ' +
-              'queue holds refusals that will not change on a retry, so "all of them" is almost ' +
-              'never the intent.',
+          return writeRefusal(res, 400, {
+            error: 'match_required',
+            message:
+              'A group decision has to say WHICH failures it is for. Send a domain, a category, an ' +
+              'errorContains substring, or any combination. The queue holds refusals that will not ' +
+              'change on a retry, so "all of them" is almost never the intent.',
           });
         }
 
@@ -3648,7 +3668,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const hash = decodeURIComponent(failureMatch[2]!);
         const action = failureMatch[3] as FailureAction;
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const applied = await ledger.resolveFailure(
           m.config.tenantId as TenantId,
@@ -3660,9 +3680,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // the meantime, or someone already decided. Saying "not found" beats
         // reporting a decision that did not happen.
         if (!applied) {
-          return sendJson(res, 404, {
-            error: 'no unresolved failure under that natural key',
-            hint: 'It may have succeeded on a later pass, or already been retried or accepted.',
+          return writeRefusal(res, 404, {
+            error: 'failure_not_found',
+            message:
+              'No unresolved failure under that natural key. It may have succeeded on a later pass, or already ' +
+              'been retried or accepted.',
           });
         }
 
@@ -3694,7 +3716,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (runsMatch) {
         const id = decodeURIComponent(runsMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         // The ledger keys runs by the mailbox_mapping row id, not the config
         // mappingId -- same translation every other read here makes.
         const { runs, truncated } = await withTenant(
@@ -3731,11 +3753,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         await drain(req);
         const id = decodeURIComponent(stopMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const domain = decodeURIComponent(stopMatch[2]!);
         if (!(DISCOVERY_DOMAINS as readonly string[]).includes(domain)) {
-          const reason = `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.`;
-          return sendJson(res, 400, { error: 'invalid_domain', message: reason, reason });
+          return writeRefusal(res, 400, { error: 'invalid_domain', message: `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.` });
         }
         const action = stopMatch[3] as 'stop' | 'resume';
         const stop = action === 'stop';
@@ -3749,9 +3770,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           }),
         );
         if ('refused' in outcome) {
-          if (outcome.refused === 'not_found') return sendJson(res, 404, { error: 'unknown mapping' });
-          const reason = pathStopRefusalReason(outcome, domain as DiscoveryDomain);
-          return sendJson(res, 409, { error: `${action}_refused`, refused: outcome.refused, message: reason, reason });
+          if (outcome.refused === 'not_found') return writeRefusal(res, 404, UNKNOWN_MAPPING);
+          return writeRefusal(
+            res,
+            409,
+            { error: `${action}_refused`, message: pathStopRefusalReason(outcome, domain as DiscoveryDomain) },
+            { refused: outcome.refused },
+          );
         }
         if (outcome.changed) {
           log.info(`[selfhost] ${m.config.mappingId}: ${domain} ${stop ? 'stopped' : 'resumed'} by operator`);
@@ -3771,16 +3796,17 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const body = (await readJsonOrNone(req)) as { digest?: unknown } | undefined;
         const id = decodeURIComponent(applyMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        // In both languages, as managed answers (0168, found on the way).
+        // In both languages, as managed answers (0168, found on the way),
+        // under its code for the same refusal (0182 T4).
         const noSuchMigration = {
-          error: 'unknown mapping',
+          error: 'migration_not_found',
           message: NO_SUCH_MIGRATION_HERE.en,
           messageNl: NO_SUCH_MIGRATION_HERE.nl,
-        };
-        if (!m) return sendJson(res, 404, noSuchMigration);
+        } as const;
+        if (!m) return writeRefusal(res, 404, noSuchMigration);
         const shown = body?.digest;
         if (typeof shown !== 'string' || !/^[0-9a-f]{64}$/.test(shown)) {
-          return sendJson(res, 400, {
+          return writeRefusal(res, 400, {
             error: 'digest_required',
             message: ADDRESS_PRESS_NAMES_NO_TABLE.en,
             messageNl: ADDRESS_PRESS_NAMES_NO_TABLE.nl,
@@ -3790,15 +3816,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const applied = await withTenant(persistenceBackend.driver, tenantId, (tdb) =>
           applyNewAddressesHere(tdb, tenantId, m.mailboxMappingId, 'operator', shown),
         );
-        if (applied === null) return sendJson(res, 404, noSuchMigration);
+        if (applied === null) return writeRefusal(res, 404, noSuchMigration);
         if (applied.moved) {
-          return sendJson(res, 409, {
-            error: 'address_table_moved',
-            message: ADDRESS_TABLE_MOVED.en,
-            messageNl: ADDRESS_TABLE_MOVED.nl,
-            digest: applied.digest,
-            rows: applied.rows,
-          });
+          return writeRefusal(
+            res,
+            409,
+            { error: 'address_table_moved', message: ADDRESS_TABLE_MOVED.en, messageNl: ADDRESS_TABLE_MOVED.nl },
+            { digest: applied.digest, rows: applied.rows },
+          );
         }
         log.info(`[selfhost] ${m.config.mappingId}: new addresses applied here too by operator (${applied.rows} row(s))`);
         return sendJson(res, 200, { id, applied: true, digest: applied.digest, rows: applied.rows });
@@ -3818,11 +3843,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         await drain(req);
         const id = decodeURIComponent(endingMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const domain = decodeURIComponent(endingMatch[2]!);
         if (!(DISCOVERY_DOMAINS as readonly string[]).includes(domain)) {
-          const reason = `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.`;
-          return sendJson(res, 400, { error: 'invalid_domain', message: reason, reason });
+          return writeRefusal(res, 400, { error: 'invalid_domain', message: `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.` });
         }
         const ending = endingMatch[3] as PathEnding;
         const force = new URLSearchParams(endingMatch[4] ?? '').get('force') === 'true';
@@ -3842,15 +3866,13 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           }),
         );
         if ('refused' in outcome) {
-          if (outcome.refused === 'not_found') return sendJson(res, 404, { error: 'unknown mapping' });
-          const reason = pathEndingRefusalReason(outcome, domain as DiscoveryDomain);
-          return sendJson(res, 409, {
-            error: `${ending}_refused`,
-            ...outcome,
-            message: reason,
-            reason,
-            ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}),
-          });
+          if (outcome.refused === 'not_found') return writeRefusal(res, 404, UNKNOWN_MAPPING);
+          return writeRefusal(
+            res,
+            409,
+            { error: `${ending}_refused`, message: pathEndingRefusalReason(outcome, domain as DiscoveryDomain) },
+            { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
+          );
         }
         if (outcome.changed) {
           log.info(`[selfhost] ${m.config.mappingId}: ${domain} ${ending === 'end' ? 'ended' : 'kept copying'} by operator`);
@@ -3880,24 +3902,28 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const body = (await readJsonOrNone(req)) as Record<string, unknown> | undefined;
         const id = decodeURIComponent(laneMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const to = body?.status;
         if (typeof to !== 'string' || Object.keys(body ?? {}).some((k) => k !== 'status')) {
-          const reason =
-            "This door takes a status and nothing else: send {\"status\": \"continuous\"} to keep " +
-            'copying after the cutover. The rest of a mapping is its file. Nothing was changed.';
-          return sendJson(res, 400, { error: 'invalid_request', message: reason, reason });
+          return writeRefusal(res, 400, {
+            error: 'invalid_request',
+            message:
+              "This door takes a status and nothing else: send {\"status\": \"continuous\"} to keep " +
+              'copying after the cutover. The rest of a mapping is its file. Nothing was changed.',
+          });
         }
         const from = await mappingStatus(m);
         // Not into the lane while it copies only the last 90 days (workplan 0170 D8).
         const transition = updateTransition(from, to, undefined, m.config.recentOnly !== undefined);
         if ('refuse' in transition) {
-          return sendJson(res, 409, {
-            error: 'lifecycle_refused',
-            message: transition.refuse,
-            hint: transition.hint,
-            code: transition.code,
-          });
+          // The hint, which names the door that does what was asked, ends the
+          // sentence, as the API says it (0182 T3); `code` stays beside it.
+          return writeRefusal(
+            res,
+            409,
+            { error: 'lifecycle_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+            { code: transition.code },
+          );
         }
         if (!transition.apply) {
           return sendJson(res, 200, { id, status: from, changed: false });
@@ -3907,7 +3933,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             `On this appliance '${to}' has its own door: Start (POST /mappings/{id}/start), Finish ` +
             "(POST /mappings/{id}/finish), or the operator CLI's cutover. This one enters the " +
             'continuous lane only. Nothing was changed.';
-          return sendJson(res, 409, { error: 'lifecycle_refused', message: reason, code: 'own_door' });
+          return writeRefusal(res, 409, { error: 'lifecycle_refused', message: reason }, { code: 'own_door' });
         }
         // No `onSlotsTaken`: the appliance bills nothing, and keeps no peak.
         await applyMappingStatusChange(persistenceBackend.driver, m.config.tenantId as string, {
@@ -3933,7 +3959,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (spaceMatch) {
         const id = decodeURIComponent(spaceMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
         const discovered = await discoveryStore.getDiscovery(
           m.config.tenantId as TenantId,
           m.mailboxMappingId as MappingId,
@@ -3951,12 +3977,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         await drain(req);
         const id = decodeURIComponent(startMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const status = await mappingStatus(m);
         const transition = startTransition(status);
         if ('conflict' in transition) {
-          return sendJson(res, 409, { error: transition.conflict });
+          // Past the cutover: the API's code for the same refusal, and the
+          // sentence that was `error` (0182 T4).
+          return writeRefusal(res, 409, { error: 'after_cutover', message: fullStop(transition.conflict) });
         }
         if (transition.activate) {
           // Through the ledger's own door (0128 T5, slice 2a): the status, its
@@ -4034,7 +4062,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const id = decodeURIComponent(finishMatch[1]!);
         const force = new URLSearchParams(finishMatch[2] ?? '').get('force') === 'true';
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         const status = await mappingStatus(m);
         const failures = await ledger.listFailures(
@@ -4045,7 +4073,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const transition = finishTransition(status, unresolved, force);
 
         if ('refuse' in transition) {
-          return sendJson(res, 409, { error: transition.refuse, hint: transition.hint, code: transition.code });
+          // As the API says Finish refused (0182 T3): the sentence that was
+          // `error`, then what was its hint, and `code` beside them.
+          return writeRefusal(
+            res,
+            409,
+            { error: 'finish_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+            { code: transition.code },
+          );
         }
         if (transition.finish === false) {
           const already: FinishAccepted = {
@@ -4119,7 +4154,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         await drain(req);
         const id = decodeURIComponent(runNowMatch[1]!);
         const m = mappings.find((x) => x.config.mappingId === id);
-        if (!m) return sendJson(res, 404, { error: 'unknown mapping' });
+        if (!m) return writeRefusal(res, 404, UNKNOWN_MAPPING);
 
         // Only a mapping whose passes run NOW syncs, and `runsPassesNow` is the
         // one authority on that — asked through `passesRunNow`, as the startup
@@ -4131,9 +4166,14 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         // and a finished one is finished.
         const status = await mappingStatus(m);
         if (!(await passesRunNow(m))) {
-          return sendJson(res, 409, {
-            error: `mapping is '${status}', which does not run passes`,
-            hint:
+          // A paused mapping under the API's code for *Sync now* on one
+          // (`paused`); any other under `not_running`, as the data types'
+          // doors say a migration that does not run. The sentence that was
+          // `error`, then what was its hint (0182 T4).
+          return writeRefusal(res, 409, {
+            error: status === 'paused' ? 'paused' : 'not_running',
+            message: sentenceThenHint(
+              `Mapping is '${status}', which does not run passes`,
               status === 'paused'
                 ? 'Confirm the migration first (POST /mappings/{id}/start).'
                 : // NOT "cutover or done" any more, and the change is the
@@ -4146,6 +4186,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
                     'continuous one keeps going.'
                   : 'A finished mapping has stopped syncing; a continuous one keeps going, and ' +
                     'this one is not.',
+            ),
           });
         }
 
@@ -4161,7 +4202,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
             'been a pass already in progress when you asked — read /status to see what it did.',
         });
       }
-      return sendJson(res, 404, { error: 'not found' });
+      // An address nothing here answers: the API's code for it, and the
+      // sentence that was `error` (0182 T4).
+      return writeRefusal(res, 404, { error: 'route_not_found', message: 'Not found.' });
     } catch (err) {
       // A body over the limit (`request-body.ts`) is the caller's: 413, and the
       // connection closes after it, so what is left of the body is never read
@@ -4169,7 +4212,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       if (err instanceof BodyTooLarge) {
         log.warn(`[selfhost] refused a ${req.method} to ${loggableUrl(req.url)}: its body is over ${err.limit} bytes.`);
         res.setHeader('connection', 'close');
-        return sendJson(res, 413, {
+        return writeRefusal(res, 413, {
           error: 'body_too_large',
           message: 'The request body is too large for this appliance.',
         });
@@ -4238,6 +4281,22 @@ const finishHttp: HttpClient = {
 
 /** One MX check per ten seconds per mapping (0171 §7.3). */
 const mxPace = new MxCheckPace();
+
+/**
+ * A mapping the config directory does not carry, under the API's code for the
+ * same refusal (workplan 0182 T4); its sentence is what `error` said.
+ */
+const UNKNOWN_MAPPING = { error: 'migration_not_found', message: 'Unknown mapping.' } as const;
+
+/** What the MX check's pace says, as the API and the Finish page say it (0182 T3, group 1). */
+const MX_CHECK_PACED = { error: 'mx_check_paced', message: 'Checked a moment ago; try again in a few seconds.' } as const;
+
+/**
+ * A decision whose body is not JSON, under the door's own code, in the API's
+ * sentence for the same refusal (`unreadable-body.ts`): `message` is never an
+ * error's own text (0182 §3), and the parser's said where it stopped reading.
+ */
+const NOT_JSON = { error: 'invalid_json', message: 'The request body could not be read as JSON.' } as const;
 
 function sendJson(res: ServerResponse, code: number, body: unknown): void {
   res.writeHead(code, { 'content-type': 'application/json' });

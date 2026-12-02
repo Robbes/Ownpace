@@ -86,7 +86,8 @@ describe('GET /log', () => {
     const res = await fetch(`${base}/log?level=loud`);
 
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ field: 'level' });
+    // The API's code for the same refusal, `field` beside it (workplan 0182 T4).
+    expect(await res.json()).toEqual({ error: 'invalid_query', message: 'A level is error, warn or info.', field: 'level' });
   });
 
   it('serves the failure a real pass just recorded, named as its screens name the migration', async () => {
@@ -155,10 +156,15 @@ describe('POST /unreadable-answers', () => {
     const res = await send({ ...report('5e5e5e5e'), reference: 'nope' });
 
     expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({ error: 'invalid_report' });
+    expect(await res.json()).toEqual({
+      error: 'invalid_report',
+      message: 'A report of an unreadable answer needs the reference the page showed: eight hex characters.',
+    });
   });
 
   it('is a write, refused when a page on another site sends it', async () => {
-    expect((await send(report('6f6f6f6f'), { 'sec-fetch-site': 'cross-site' })).status).toBe(403);
+    const refused = await send(report('6f6f6f6f'), { 'sec-fetch-site': 'cross-site' });
+    expect(refused.status).toBe(403);
+    expect(((await refused.json()) as { error: string }).error).toBe('cross_site_write');
   });
 });

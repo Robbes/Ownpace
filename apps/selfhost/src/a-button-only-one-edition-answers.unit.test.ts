@@ -130,8 +130,10 @@ describe('the appliance answers one decision over a group of failures', () => {
     );
     expect(groupHandler).toContain('resolveFailureGroup');
     expect(groupHandler).toContain('cursorStore.clear');
-    // And it must narrow: a press naming neither is refused, not widened.
-    expect(groupHandler).toContain('a group decision has to say WHICH failures it is for');
+    // And it must narrow: a press naming neither is refused, not widened,
+    // under the managed route's code (workplan 0182 T4).
+    expect(groupHandler).toContain("error: 'match_required'");
+    expect(groupHandler).toContain('A group decision has to say WHICH failures it is for.');
   });
 });
 

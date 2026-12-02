@@ -96,6 +96,8 @@ export * from './file-body.ts';
 export * from './credential-refusals.ts';
 export * from './guide-handle.ts';
 export * from './link-holder-refusals.ts';
+// The one shape of a refusal and its rules, which both editions' writers answer (0182 §3, T4).
+export * from './refusal-shape.ts';
 export * from './grant-withdrawal.ts';
 export * from './organisation-closed.ts';
 export * from './failure-category.ts';

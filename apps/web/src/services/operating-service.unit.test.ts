@@ -174,13 +174,12 @@ describe('requestFinalPass on managed asks for the final pass', () => {
 });
 
 /**
- * A REFUSAL'S WORDS, IN EITHER EDITION'S SHAPE (workplan 0182 T3).
+ * A REFUSAL'S WORDS, IN BOTH EDITIONS' SHAPE (workplan 0182 T3, T4).
  *
- * The managed API answers a refusal of these routes as `{ error, message }`,
- * with `messageNl` where it has the Dutch; the appliance answers `reason` or
- * `hint` beside its `error` until it moves too (0182 T4). One reader takes
- * either, the sentence first, so a managed refusal is never shown as its bare
- * code.
+ * Both editions answer a refusal of these routes as `{ error, message }`, with
+ * `messageNl` where they have the Dutch: the managed API since 0182 T3, the
+ * appliance since T4. One reader takes it, the sentence first, so a refusal is
+ * never shown as its bare code.
  */
 // The words themselves are `refusal-words.unit.test.ts`'s.
 describe('a refusal on these routes, in its words', () => {

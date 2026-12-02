@@ -100,7 +100,12 @@ describe('a data type stopped on the appliance', () => {
       // Not while the migration is a draft: it does not run yet.
       const early = await press(booted.base, 'stop', 'calendar');
       expect(early.status).toBe(409);
-      expect(((await early.json()) as { refused: string }).refused).toBe('not_running');
+      // In the one shape, the door's own `refused` beside it (workplan 0182 T4).
+      expect(await early.json()).toEqual({
+        error: 'stop_refused',
+        message: "A data type is stopped or resumed while its migration runs. This one is 'paused'.",
+        refused: 'not_running',
+      });
 
       expect((await fetch(`${booted.base}/mappings/${MAPPING}/start`, { method: 'POST' })).status).toBe(200);
       const stopped = await press(booted.base, 'stop', 'calendar');
@@ -110,9 +115,15 @@ describe('a data type stopped on the appliance', () => {
       // D5: contacts are the last data type still copying.
       const last = await press(booted.base, 'stop', 'contact');
       expect(last.status).toBe(409);
-      expect(((await last.json()) as { message: string }).message).toMatch(/end the migration instead/);
+      expect(await last.json()).toEqual({
+        error: 'stop_refused',
+        message: 'contact is the last data type still copying. To stop it, end the migration instead.',
+        refused: 'last_one_copying',
+      });
 
-      expect((await press(booted.base, 'stop', 'photos')).status).toBe(400);
+      const photos = await press(booted.base, 'stop', 'photos');
+      expect(photos.status).toBe(400);
+      expect(await photos.json()).toEqual({ error: 'invalid_domain', message: 'Name one data type: email, calendar, contact, file, task.' });
 
       // The page's half (slice 3c): `/status` offers what the door just did,
       // by the door's own rule, and says whose stop it is.

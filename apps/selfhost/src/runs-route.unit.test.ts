@@ -99,6 +99,7 @@ describe('GET /mappings/{id}/runs', () => {
     // who typo'd an id must not be told their migration has never run.
     const res = await fetch(`${base}/mappings/does-not-exist/runs`);
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
   });
 
   it('serves the run a real (failing) pass just wrote, error events verbatim', async () => {

@@ -30,7 +30,6 @@ import { STRINGS } from '../../i18n/strings.ts';
 interface Refusal {
   readonly error: string;
   readonly message?: string;
-  readonly hint?: string;
   readonly reason?: string;
 }
 
@@ -39,9 +38,9 @@ interface Refusal {
 // reads it, which fails as "Cannot access 'FakeRefused' before initialization".
 const { decideFailureGroupMock, FakeRefused } = vi.hoisted(() => {
   class FakeRefused extends Error {
-    readonly refusal: { error: string; message?: string; hint?: string; reason?: string };
+    readonly refusal: { error: string; message?: string; reason?: string };
     readonly httpStatus = 400;
-    constructor(refusal: { error: string; message?: string; hint?: string; reason?: string }) {
+    constructor(refusal: { error: string; message?: string; reason?: string }) {
       super(refusal.error);
       this.refusal = refusal;
     }
@@ -225,20 +224,19 @@ describe('the press', () => {
     });
   });
 
-  it('shows a refusal in the server’s words, not its own', async () => {
-    decideFailureGroupMock.mockRejectedValue(
-      new FakeRefused({
-        error: 'a group decision has to say WHICH failures it is for',
-        hint: 'Send a domain, an errorContains substring, or both.',
-      } satisfies Refusal),
-    );
+  it('shows a refusal in the server’s words, not its own: the appliance’s, in the one shape (0182 T4)', async () => {
+    // As the appliance words it since 0182 T4, under the managed route's code.
+    const said =
+      'A group decision has to say WHICH failures it is for. Send a domain, a category, an errorContains ' +
+      'substring, or any combination. The queue holds refusals that will not change on a retry, so "all of ' +
+      'them" is almost never the intent.';
+    decideFailureGroupMock.mockRejectedValue(new FakeRefused({ error: 'match_required', message: said } satisfies Refusal));
     renderPanel();
     await userEvent.type(screen.getByLabelText('Error contains'), 'MKCOL');
     await userEvent.click(screen.getByRole('button', { name: 'Try all of these again' }));
 
-    await waitFor(() => {
-      expect(screen.getByText(/Send a domain, an errorContains substring/)).toBeInTheDocument();
-    });
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.queryByText('match_required')).not.toBeInTheDocument();
   });
 
   it('shows a managed refusal in its sentence, `message`, and never as its bare code (0182 T3)', async () => {

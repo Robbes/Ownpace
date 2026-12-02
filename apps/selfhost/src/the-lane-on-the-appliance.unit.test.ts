@@ -123,12 +123,29 @@ describe('the continuous lane on the appliance', () => {
       // Before the cutover the source is still the authority: not yet.
       const early = await put(booted.base, { status: 'continuous' });
       expect(early.status).toBe(409);
-      expect(((await early.json()) as { code: string }).code).toBe('before_cutover');
+      // In the one shape (workplan 0182 T4): the refusal's sentence, then what
+      // was its hint, and the door's own `code` beside them.
+      expect(await early.json()).toEqual({
+        error: 'lifecycle_refused',
+        message:
+          "The continuous lane is entered after a cutover — from 'cutover' or 'done' — and this migration is " +
+          "'active'. In the lane the source is no longer the authority and deletions there are not mirrored; " +
+          "that is not yet true of a migration still syncing. Declare the cutover first (status 'cutover'), or " +
+          'finish. Nothing was changed.',
+        code: 'before_cutover',
+      });
       // A move managed's update door makes (a pause) is not this door's: it
       // enters the lane and nothing else, so no state gets a second door here.
       const pause = await put(booted.base, { status: 'paused' });
       expect(pause.status).toBe(409);
-      expect(((await pause.json()) as { code: string }).code).toBe('own_door');
+      expect(await pause.json()).toEqual({
+        error: 'lifecycle_refused',
+        message:
+          "On this appliance 'paused' has its own door: Start (POST /mappings/{id}/start), Finish " +
+          "(POST /mappings/{id}/finish), or the operator CLI's cutover. This one enters the continuous lane " +
+          'only. Nothing was changed.',
+        code: 'own_door',
+      });
     } finally {
       await booted.handle.stop();
     }
@@ -137,12 +154,22 @@ describe('the continuous lane on the appliance', () => {
     booted = await boot(cfg, dataDir);
     try {
       // A status and nothing else: the rest of a mapping is its file.
-      expect((await put(booted.base, { status: 'continuous', schedule: 'x' })).status).toBe(400);
+      const more = await put(booted.base, { status: 'continuous', schedule: 'x' });
+      expect(more.status).toBe(400);
+      expect(await more.json()).toEqual({
+        error: 'invalid_request',
+        message:
+          'This door takes a status and nothing else: send {"status": "continuous"} to keep copying after the ' +
+          'cutover. The rest of a mapping is its file. Nothing was changed.',
+      });
       expect((await put(booted.base, {})).status).toBe(400);
       // Every other move has its own door on this edition.
       const done = await put(booted.base, { status: 'done' });
       expect(done.status).toBe(409);
-      expect(((await done.json()) as { code: string }).code).toBe('own_door');
+      const doneSaid = (await done.json()) as Record<string, unknown>;
+      expect(doneSaid).toMatchObject({ error: 'lifecycle_refused', code: 'own_door' });
+      expect(doneSaid.message).toMatch(/^Finishing is its own door, not a status update\. Use Finish /);
+      expect(Object.keys(doneSaid).sort()).toEqual(['code', 'error', 'message']);
 
       // Finished first, so nothing is scheduled: the lane is entered from
       // `done` as well as from `cutover` (D3: Keep beside End), and entering
@@ -177,7 +204,14 @@ describe('the continuous lane on the appliance', () => {
       // In the lane, no update goes back before the cutover.
       const back = await put(booted.base, { status: 'paused' });
       expect(back.status).toBe(409);
-      expect(((await back.json()) as { code: string }).code).toBe('after_cutover');
+      expect(await back.json()).toEqual({
+        error: 'lifecycle_refused',
+        message:
+          "This migration is after its cutover ('continuous'); the source is no longer the authority on what " +
+          'exists, and a status update does not bring it back before the cutover. Only a rollback does that, ' +
+          "recorded as one: the operator CLI's 'rollback'. Nothing was changed.",
+        code: 'after_cutover',
+      });
 
       // Ended through Finish's own door, as on managed.
       expect((await fetch(`${booted.base}/mappings/${MAPPING}/finish`, { method: 'POST' })).status).toBe(200);

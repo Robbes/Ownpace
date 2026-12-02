@@ -94,15 +94,20 @@ describe('finishing a migration', () => {
   it('refuses while an item is still awaiting a decision, and says how many', async () => {
     // The whole point of the gate. A migration closed over an open decision is
     // a customer told "this is what you got" by omission.
-    const { status, body } = await json<{ error: string; hint?: string }>(
+    const { status, body } = await json<{ error: string; message: string; code?: string }>(
       `/mappings/${encodeURIComponent(MAPPING)}/finish`,
       { method: 'POST' },
     );
     expect(status).toBe(409);
-    expect(body.error).toMatch(new RegExp(`${unresolvedCount} item\\(s\\)`));
-    expect(body.error).toMatch(/awaiting a decision/i);
+    // In the one shape (workplan 0182 T4): a code a program matches, the
+    // sentence with the way out after it, and the refusal's own `code`.
+    expect(body.error).toBe('finish_refused');
+    expect(body.code).toBe('unresolved_failures');
+    expect(body.message).toMatch(new RegExp(`${unresolvedCount} item\\(s\\)`));
+    expect(body.message).toMatch(/awaiting a decision/i);
     // And it must point at the way out, or an operator is simply stuck.
-    expect(`${body.error} ${body.hint ?? ''}`).toMatch(/force|accept|decide|resolve/i);
+    expect(body.message).toMatch(/force|accept|decide|resolve/i);
+    expect(body).not.toHaveProperty('hint');
   }, 60_000);
 
   it('still syncs — a refused finish changed nothing', async () => {

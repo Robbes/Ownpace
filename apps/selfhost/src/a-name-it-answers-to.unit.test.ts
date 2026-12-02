@@ -146,9 +146,14 @@ describe('the appliance', () => {
     const res = await ask('GET', '/status', 'rebind.example:8081');
 
     expect(res.status).toBe(421);
-    const body = JSON.parse(res.body) as { error: string; hint: string };
-    expect(body.error).toBe('Refused: this appliance does not answer to the name "rebind.example".');
-    expect(body.hint).toMatch(/SELFHOST_ALLOWED_HOSTS/);
+    // In the one shape (workplan 0182 T4): a code, and the sentence that was
+    // `error`, with what was its hint after it.
+    expect(JSON.parse(res.body)).toEqual({
+      error: 'host_not_allowed',
+      message:
+        'Refused: this appliance does not answer to the name "rebind.example". Reach it by its IP address or ' +
+        'localhost, or add the name to SELFHOST_ALLOWED_HOSTS (comma-separated) and restart it.',
+    });
   });
 
   it('refuses a write the same way, before the cross-site check could let it through', async () => {

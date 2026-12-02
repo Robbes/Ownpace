@@ -134,6 +134,8 @@ describe('GET /mappings/{id}/apply-deletions', () => {
   it('404s an unknown mapping', async () => {
     const res = await fetch(`${base}/mappings/no-such/apply-deletions`);
     expect(res.status).toBe(404);
+    // Under the API's code for the same refusal, with what was `error` as the sentence (workplan 0182 T4).
+    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
   });
 });
 
@@ -145,10 +147,13 @@ describe('PATCH /mappings/{id}/apply-deletions', () => {
       body: JSON.stringify({ autoApplyRelocations: true }),
     });
     expect(res.status).toBe(405);
-    const body = (await res.json()) as { error: string; reason: string };
-    expect(body.error).toBe('config_owned');
-    expect(body.reason).toMatch(/config file/);
-    expect(body.reason).toMatch(/autoApplyRelocations/);
+    // In the one shape (workplan 0182 T4): the sentence as `message`.
+    expect(await res.json()).toEqual({
+      error: 'config_owned',
+      message:
+        "The appliance's flag lives in the mapping's config file (`autoApplyRelocations`); edit the file and " +
+        'restart the appliance. No API changes it.',
+    });
 
     // And nothing changed.
     const after = await fetch(`${base}/mappings/${MAPPING_ON}/apply-deletions`);

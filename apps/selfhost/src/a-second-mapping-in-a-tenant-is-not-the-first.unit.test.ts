@@ -145,7 +145,11 @@ describe('two mappings in one tenant', () => {
 
       const run = await fetch(`${base}/mappings/${B}/run`, { method: 'POST' });
       expect(run.status).toBe(409);
-      expect(await run.text()).toContain("'paused'");
+      // *Sync now* on a paused migration: the API's code for it (workplan 0182 T4).
+      expect(await run.json()).toEqual({
+        error: 'paused',
+        message: "Mapping is 'paused', which does not run passes. Confirm the migration first (POST /mappings/{id}/start).",
+      });
 
       await waitForASettledRun(base, A, 45_000);
     } finally {

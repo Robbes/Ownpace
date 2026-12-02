@@ -96,6 +96,7 @@ import {
   type Pseudonymize,
   type StoredAddressChange,
 } from '@openmig/shared';
+import { writeRefusal } from './write-refusal.ts';
 
 /** Which door the rows come in by, and what the file said when it is the file. */
 export type ApplianceAddressDoor =
@@ -193,6 +194,7 @@ export interface AddressChangeRouteContext {
   readonly door: ApplianceAddressDoor;
   /** Every tenant the config directory names, first the one the appliance reads by. */
   readonly tenantIds: () => readonly string[];
+  /** The answer that is no refusal: a refusal goes through `writeRefusal` (workplan 0182 T4). */
   readonly sendJson: (res: ServerResponse, status: number, body: unknown) => void;
   readonly readJson: (req: IncomingMessage) => Promise<unknown>;
   readonly drain: (req: IncomingMessage) => Promise<void>;
@@ -204,6 +206,16 @@ const PATH = /^\/address-changes(?:\/([^/?]+))?$/;
 const PATH_NOT_ENCODED: Bilingual = {
   en: 'The address in the path is not encoded correctly. Encode it as encodeURIComponent does.',
   nl: 'Het adres in het pad is niet goed gecodeerd. Codeer het zoals encodeURIComponent dat doet.',
+};
+
+/**
+ * A body that does not parse: the caller's 400, in a sentence of ours, never
+ * the parser's own text (workplan 0182 §3). The English says what the Dutch
+ * says.
+ */
+const NOT_JSON: Bilingual = {
+  en: 'This request is not JSON.',
+  nl: 'Dit verzoek is geen JSON.',
 };
 
 /** Before a mapping file names a tenant there is no table to write. */
@@ -266,7 +278,13 @@ export async function handleAddressChanges(
   if (!match) return false;
   const segment = match[1];
   const method = req.method ?? 'GET';
-  const refuse = (r: AddressChangeRefusal): void => ctx.sendJson(res, refusalStatus(r), r);
+  // Through the appliance's one writer (workplan 0182 T4): the table's
+  // refusal is in the one shape already, `@openmig/shared` builds it so for
+  // both editions, and what it names (`field`, `row`, `file`) is the door's.
+  const refuse = (r: AddressChangeRefusal): void => {
+    const { error, message, messageNl, ...names } = r;
+    writeRefusal(res, refusalStatus(r), { error, message, messageNl }, names);
+  };
   const tenants = ctx.tenantIds();
 
   if (method === 'GET' && segment === undefined) {
@@ -300,7 +318,7 @@ export async function handleAddressChanges(
       // Only a body that does not parse is the caller's; a request cut short
       // goes on to the server's own catch, which logs it (hard rule 9).
       if (!(err instanceof SyntaxError)) throw err;
-      refuse(invalidAddressChange({ en: `This request is not JSON: ${err.message}`, nl: 'Dit verzoek is geen JSON.' }));
+      refuse(invalidAddressChange(NOT_JSON));
       return true;
     }
     const shape = bodyShape(body, method === 'POST');

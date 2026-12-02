@@ -160,5 +160,7 @@ describe('the verify pair over HTTP', () => {
     // open for a whole target scan.
     const res = await fetch(`${base}/verify`);
     expect(res.status).toBe(404);
+    // An address nothing answers, under the API's code for it (workplan 0182 T4).
+    expect(await res.json()).toEqual({ error: 'route_not_found', message: 'Not found.' });
   });
 });

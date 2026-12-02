@@ -701,7 +701,11 @@ describe('the appliance answers one decision over a group', () => {
     const res = await press({ action: 'retry' });
 
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toContain('WHICH failures');
+    // In the one shape (workplan 0182 T4): the API's code, and the sentence
+    // that was `error` with what was its hint after it.
+    const body = (await res.json()) as { error: string; message: string };
+    expect(body.error).toBe('match_required');
+    expect(body.message).toContain('has to say WHICH failures it is for. Send a domain');
     expect(await attemptsFor('grp-a')).toBe(MAX_ITEM_ATTEMPTS);
     expect(await cursors()).toBe(1);
   });
@@ -771,5 +775,6 @@ describe('the appliance answers one decision over a group', () => {
       body: JSON.stringify({ action: 'retry', domain: 'file' }),
     });
     expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
   });
 });

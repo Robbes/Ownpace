@@ -340,6 +340,51 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   lists no refusal written in place any more, and holds that only `server-fault.ts` takes the fault
   path; the four consent callbacks still answer a browser with a page.
 
+- **The appliance's refusals say why in the one shape, as the managed API's do** (workplan 0182
+  T4, the owner's D6 (a); #2306). Every refusal the self-hosted appliance writes, the 75 in
+  `apps/selfhost/src/index.ts` and the address changes' door's, now goes through a writer of its
+  own, `writeRefusal` (`apps/selfhost/src/write-refusal.ts`), on the same rules as the API's:
+  `error` is always a code, `message` the sentence, `messageNl` its Dutch where the appliance has
+  it, and a door's own fields beside them, unchanged (`refused`, `count`, `forceable`, `code`,
+  `field`, `grantees`, `digest`, `rows`, `retryAfterMs`, an address change's `row` and `file`). The
+  rules are in one place, `refusalBody` in `@openmig/shared`, which the API's `writeRefusal` now
+  answers by too, and whose check of a code and its sentence (`checkCodeAndSentence`) the API's
+  `writeFault` checks a fault by; nothing the API answers changes. A refusal that said its sentence as `reason`, or
+  as `message` and `reason` both, says it once, as `message`, and a sharing decision's `reasonNl`
+  (the new system's limit) is its `messageNl`. Where `error` held the only sentence, that sentence
+  is `message`, with a capital and a full stop; where a `hint` said what to do instead, it ends
+  `message`. The MX check's pace, which said no sentence, says the API's: *Checked a moment ago;
+  try again in a few seconds.* Two refusals of a body that is not JSON said the parser's own
+  text, which `message` never is (0182 §3): a decision's (`invalid_json`) says the API's sentence
+  for the same refusal, *The request body could not be read as JSON.*, and an address change's
+  (`invalid_request`) says *This request is not JSON.*, which its Dutch already said. Codes
+  renamed where a program might have matched them:
+  `unknown mapping` → `migration_not_found` (the address press keeps its sentence in both
+  languages); `not found`, an address nothing answers → `route_not_found`; the 421 for a name the
+  appliance does not answer to → `host_not_allowed`; the 403 for a write a page on another site
+  sent → `cross_site_write`; `unknown action` and `unknown action '…'` → `unknown_action`;
+  `unknown domain '…'` → `unknown_domain`; `unknown category '…'` → `unknown_category`;
+  `a group decision has to say WHICH failures it is for` → `match_required`;
+  `no confirmed, open disappearance under that natural key` → `deletion_not_found`;
+  `no open move under that natural key` → `move_not_found`;
+  `no unresolved failure under that natural key` → `failure_not_found`; the two apply presses'
+  `not_found` (404) → `item_not_found`; a sharing decision's `not_found` (404) →
+  `share_not_found`; the log's and the audit download's `Bad request` → `invalid_query`, `field`
+  beside it; the standing answer's `Bad Request` → `invalid_body`; a decision that is not open to
+  answer, `Conflict` → `not_pending`; Start's sentence past the cutover → `after_cutover`; Finish's
+  sentence → `finish_refused`, its `code` beside it; and *Sync now*'s sentence → `paused` for a
+  paused mapping, `not_running` for one that runs no passes otherwise. Every other code stays.
+  Statuses do not change, and neither do the appliance's 500s: the fault it answers with a
+  reference, and an apply press's `removed_not_recorded`, follow the API's faults (0182 T3,
+  group 5b) in a follow-up. The web reads these refusals as it reads the API's, `message` first; no server says a
+  `hint` any more, so `refusalWords` and the Delete-all panel no longer read one, and
+  `DecisionRefused` (`@openmig/shared`) carries none. `every-refusal-goes-through-the-writer.unit.test.ts`
+  in `apps/selfhost/src` reads the appliance's sources with TypeScript's parser and holds that no
+  refusal is written another way, naming the answers from 400 up that are none: `sendJson`'s own
+  head, the fault, the two `removed_not_recorded`, and the operating UI's two plain-text answers
+  for a file. E2E (self-hosted)'s Finish test and the owner-flows gate's fake appliance read the
+  new shape.
+
 ### Fixed
 
 - **A Dutch reader reads the API's rate limit in Dutch, on the app's pages and a link's**

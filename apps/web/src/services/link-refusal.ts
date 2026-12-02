@@ -11,7 +11,7 @@
  * T3 that is `message` and `messageNl` on every route of these pages, the
  * API's rate limit's included since T3's last group (it said its Dutch as
  * `reasonNl` beside a `reason` that was its `message` again, a pair still
- * read until T7), and the appliance says `reason` until it moves too.
+ * read until T7), and the appliance's since T4.
  *
  * The English is the sentence `serverMessage` would show, `message` first and
  * then `reason`, in its own order. Under `nl` this reads the Dutch half OF THAT
