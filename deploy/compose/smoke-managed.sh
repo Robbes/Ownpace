@@ -649,11 +649,11 @@ console.log(jwt.sign({sub:process.env.SUB,email:process.env.SUB+'@smoke.local',t
 # WHY THIS EXISTS. `selectAuthMode` returns `managed` the moment JWT_ISSUER is
 # set, and the symmetric JWT_SECRET then STOPS BEING USED — deliberately, so a
 # lingering secret cannot silently downgrade verification. Tokens minted with
-# that secret meet an RS256 key set and the provider's own library says exactly
-# what it thinks of them:
+# that secret meet an RS256 key set, are refused `401 invalid_token`, and the
+# provider's own library says exactly what it thinks of them in the API's log:
 #
-#   401 {"error":"Unauthorized","message":"Token verification failed:
-#        Unsupported \"alg\" value for a JSON Web Key Set"}
+#   [auth] refused a token (invalid_token): Token verification failed:
+#          Unsupported "alg" value for a JSON Web Key Set
 #
 # So the gate signs in for real, the way a browser does — authorization request,
 # a session proved with a password, the auth request finalised against that

@@ -570,8 +570,9 @@ jobs:
   # start on it and read back the row written there. E2E (self-hosted) and its
   # backup and restore drill start the appliance on new volumes. On a pull
   # request only: on main and on a tag this workflow publishes, and this job has
-  # nothing to publish. The arm64 builds are the weekly image scan's
-  # (security-scan.yml), which counts the findings. Held by
+  # nothing to publish. The arm64 builds are the daily image scan's, and a
+  # pull request's that changes one (security-scan.yml), which count the
+  # findings. Held by
   # scripts/a-database-started-as-root.unit.test.ts.
   database:
     name: build (postgres)
@@ -716,7 +717,7 @@ jobs:
   # 2026-11-13, for alpha.8). managed.yml's pgbouncer runs
   # `localhost/pgbouncer:<tag>-<hash>`, which compose builds on the machine
   # from deploy/compose/pgbouncer: edoburu's image at its pinned digest, with
-  # seven Alpine packages at the versions that carry their fixes. Nothing
+  # ten Alpine packages at the versions that carry their fixes. Nothing
   # publishes it, so the matrix above never builds it, and without this job
   # the first build of a pull request that moved it would be the branch's E2E
   # (managed). The packages are Alpine's builds for each platform, so both
@@ -725,7 +726,7 @@ jobs:
   # Dockerfile names, to both.
   #
   # It builds the directory under the name managed.yml gives it, whose own
-  # RUNs take the seven at their exact versions, refuse a base that carries one
+  # RUNs take the ten at their exact versions, refuse a base that carries one
   # already and anything else that moved, and start pgbouncer and psql as
   # upstream's user. It checks the image's user, entrypoint, command, working
   # directory, ports and environment are upstream's. Then it starts the image
@@ -734,7 +735,7 @@ jobs:
   # pooler reads it, and a userlist with a password made here. No database is
   # behind it, and none is needed: it asks the pooler's own admin console,
   # with the command managed.yml's healthcheck runs, word for word. Then it
-  # reads the seven from the running image's package database, at the versions
+  # reads the ten from the running image's package database, at the versions
   # the Dockerfile names; process 1 must be pgbouncer, as uid 70; and SHOW
   # POOLS must list the console's own pool. The job exits with the verdict of
   # every check, and the guard runs this step against a stub docker that
@@ -825,7 +826,7 @@ jobs:
             echo "::error::the pooler did not pass managed.yml's healthcheck within 30 seconds"
             exit 1
           fi
-          # The seven packages, as the running image's package database has them.
+          # The ten packages, as the running image's package database has them.
           have="$(docker exec pooler-built awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed || true)"
           for pin in $pins; do
             if ! grep -qxF "$pin" <<<"$have"; then

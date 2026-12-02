@@ -292,6 +292,53 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `Unauthorized` → `not_signed_in`; every other code stays. A Test's and a folder listing's
   `{ ok: false, reason }`, and a rotation's `notResumed`, are no refusals and stay as they are. The
   managed smoke reads `archive_on_server`'s `message`. Statuses do not change, and neither do 500s.
+- **The doors every request passes, a fault, and an address with nothing at it say why in the one
+  shape** (workplan 0182 T3, group 5b, and T5; #2305). The last refusals the API wrote in place
+  now go through `writeRefusal`: sign-in, the membership gate and the roles (`middleware/auth.ts`),
+  the platform hold and a closed organisation at every door that starts work, the texts not
+  accepted, the limit on tests, the whole API's request limit, and the readers of a body, a path and
+  an id. `error` is always a code, `message` the sentence each already said, `messageNl` its Dutch
+  where the server has it, and a door's own fields (`tenants`, `since`, `closedAt`, `purgeAfter`,
+  `documents`) stay beside them. The hold, a closed organisation and the texts said their sentence
+  twice, as `message` and `reason` (and their Dutch as `messageNl` and `reasonNl`), and say it once;
+  the limit on tests said it as `reason`, and the request limit its Dutch as `reasonNl`: both say
+  `message` and `messageNl` now.
+  - **A fault** (`serverFault`, a 500) answers `{ error, message }`, the sentence with its reference
+    in `message`, where it was `reason`; the log line and the reference are as they were. The three
+    500s whose sentence is the fix answer the same shape, under a code.
+  - **The membership refusal has a code**, `not_a_member`, which the web now signs a dead session out
+    by, where it compared the sentence *No active membership for this tenant*.
+  - **A refused token says its code's sentence**, *Invalid token* or *Token expired*, whichever
+    verifier refused it. The issuer's refusals said the verifier's own words behind `Token
+    verification failed: `, and a token without a claim it must carry said *Missing required claims
+    in token payload*; `message` is never an error's own text (0182 §3), so those words are in the
+    API's log now, `[auth] refused a token (invalid_token): …`, where whoever brings an issuer up
+    reads which check refused the token.
+  - **An `/api` path no route answers** is 404 `route_not_found`, *There is nothing at this
+    address.*, in every method, where Express answered an HTML page. Paths outside `/api` answer as
+    before.
+  - **Codes renamed** where a program might have matched them: `Unauthorized` → `not_signed_in` (no
+    bearer token, or nobody on the request), `token_expired` (*Token expired*, and the issuer's
+    expired token) and `invalid_token` (*Invalid token*, and a token the issuer does not verify);
+    `Forbidden` → `not_a_member` (no membership), `invitation_unanswered` (none, with an invitation
+    waiting), `not_permitted` (*Insufficient permissions*) and `another_organisation` (*Access
+    denied to this tenant*); `Bad Request` → `tenant_id_required`; `Tenant required` →
+    `tenant_required`; `Too many requests` → `rate_limited`; `Bad request` (a text with a NUL
+    character) → `nul_in_text`; `Server Configuration Error` → `auth_not_configured`;
+    `Configuration error` → `payments_not_set_up`; and an id that is no UUID's `Not found` →
+    the code its door answers a row it does not find with (`invoice_not_found`,
+    `payment_method_not_found` on billing's routes, the last to rely on the reader's own default,
+    which says `id_not_found`).
+  - **The description** (`apps/api/docs/openapi.yaml`) has one `Error`: `error`, a code, and
+    `message` required, `messageNl` and `details` beside them, and a door's own fields allowed; its
+    siblings carry the same pair, and no refusal is described with `reason`, `reasonNl` or `hint`.
+    Its `hint` line, whose comma cut the description short, is gone with `hint`.
+  - The support page's Close knows a purge begun since its read by its type
+    (`OrganisationNotClosable`), no longer by the words it was thrown with.
+
+  Statuses do not change, and neither do the sentences, but a refused token's. The writer's guard
+  lists no refusal written in place any more, and holds that only `server-fault.ts` takes the fault
+  path; the four consent callbacks still answer a browser with a page.
 
 - **The appliance's refusals say why in the one shape, as the managed API's do** (workplan 0182
   T4, the owner's D6 (a); #2306). Every refusal the self-hosted appliance writes, the 75 in
@@ -301,7 +348,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it, and a door's own fields beside them, unchanged (`refused`, `count`, `forceable`, `code`,
   `field`, `grantees`, `digest`, `rows`, `retryAfterMs`, an address change's `row` and `file`). The
   rules are in one place, `refusalBody` in `@openmig/shared`, which the API's `writeRefusal` now
-  answers by too; nothing the API answers changes. A refusal that said its sentence as `reason`, or
+  answers by too, and whose check of a code and its sentence (`checkCodeAndSentence`) the API's
+  `writeFault` checks a fault by; nothing the API answers changes. A refusal that said its sentence as `reason`, or
   as `message` and `reason` both, says it once, as `message`, and a sharing decision's `reasonNl`
   (the new system's limit) is its `messageNl`. Where `error` held the only sentence, that sentence
   is `message`, with a capital and a full stop; where a `hint` said what to do instead, it ends
@@ -328,7 +376,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   paused mapping, `not_running` for one that runs no passes otherwise. Every other code stays.
   Statuses do not change, and neither do the appliance's 500s: the fault it answers with a
   reference, and an apply press's `removed_not_recorded`, follow the API's faults (0182 T3,
-  group 5b). The web reads these refusals as it reads the API's, `message` first; no server says a
+  group 5b) in a follow-up. The web reads these refusals as it reads the API's, `message` first; no server says a
   `hint` any more, so `refusalWords` and the Delete-all panel no longer read one, and
   `DecisionRefused` (`@openmig/shared`) carries none. `every-refusal-goes-through-the-writer.unit.test.ts`
   in `apps/selfhost/src` reads the appliance's sources with TypeScript's parser and holds that no
@@ -372,6 +420,90 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   runs and each part of the rule to it, with a real failed query over PGlite among its cases, and
   `packages/ledger/src/a-scope-that-failed-on-our-side.unit.test.ts` the scope's tag; both failed
   on the old code.
+
+- **A data type the check could not measure because our own database failed says a sentence of
+  ours, not the target's** (workplan 0182 T9, the owner's D5 (a); found in T6's review). The
+  check measures each data type on its own, and one whose measurement threw was reported
+  NOT_VERIFIABLE with the error quoted, as a target that could not be read: *"…the target could
+  not be read for this domain: <error>"*, advised *"the new system did not answer for it … Put
+  that right"*. Most of what that measurement reads is our own ledger (what was recorded, what
+  was left behind, the samples, the hashes each listing is matched against, the sizes, the address
+  table, the window the old account's own count covers, and the organisation's own row), so a
+  statement of ours past its timeout put `Failed query: select …`, the query and its parameters,
+  on the report, and the Check page told the person the new system did not answer and to look at
+  its account; while the old account's own count was read, it was said as that count being
+  unreadable. Our own database failing, told by what threw it as the worker's catch-alls tell it
+  (the rule is one function now, `isOurDatabaseFailing` in `@openmig/shared`, which both ask), is
+  reported for its own data type, still NOT_VERIFIABLE and still holding the cutover, in the
+  sentence every fault on our side is said in, *"Something went wrong checking the mail — this is
+  a fault on our side, …"*, with a reference: the error goes to the log under it, and the
+  operator's log page records `verification.<type>.failed` under it. The finding's id is
+  `FAULT_ON_OUR_SIDE_<type>`, where it was `TARGET_UNREAD_<type>`, or `NOT_VERIFIABLE_<type>` for
+  the old account's count; a program matching ids sees the new one. Its advice says the fault was
+  on our side, gives the reference, and says to verify again: the operator's `verify` prints the
+  advice, and a failed cutover keeps it as its reason. The Check page says it as it says every
+  fault of ours, in the reader's language (`answer.fault`), the reference kept; the server's
+  sentence stays under *Technical details*. A target that refuses, and an old account whose own
+  count could not be read, are said as before, word for word. Both editions.
+  `packages/core/src/a-data-type-that-failed-on-our-side.unit.test.ts` holds each read and each
+  way our database fails, and
+  `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` a real statement
+  timeout on a real ledger; both failed on the old code.
+
+### Security
+
+- **BusyBox's CVE-2026-140044 leaves the images built here: the databases, the pooler, the web
+  image and GoAccess take Alpine's BusyBox 1.37.0-r32** (workplan 0119; the image scan of
+  2026-12-02, Security Scan run 46872284145, read it at one high in each of busybox,
+  busybox-binsh and ssl_client 1.37.0-r31 in each of those images; GoAccess carries no
+  ssl_client). The fix is 1.37.0-r32, which the images take from Alpine's signed repository,
+  under the three-day floor's exception for a security fix (`docs/security-fix-fast-path.md`,
+  switch 2): no waiver was needed.
+  - Both Postgres builds take the three at exactly 1.37.0-r32, in a RUN of their own that refuses
+    a base carrying any but 1.37.0-r31, under a new name,
+    `localhost/postgres:18.7-alpine-b1608f492988`, which each machine builds at its next `up`,
+    restarting its databases once.
+  - The pooler's build takes them with its seven packages, ten now, at exactly 1.37.0-r32, as
+    `localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The web image's build takes the three at 1.37.0-r32 or later, over the 1.37.0-r31 of its
+    base, and refuses a base that carries the fix. It names a floor, as for OpenSSL: live builds
+    the image at every deploy, and Alpine's mirror keeps only a package's newest build.
+  - GoAccess's build takes busybox and busybox-binsh at 1.37.0-r32 or later, first in its run
+    stage, while apk is still there, and refuses a base that carries the fix. Its name,
+    `localhost/goaccess:1.12`, stays; the first visit count after a deploy builds it.
+  - The site's nginx (`deploy/compose/www.yml`) still runs 1.37.0-r31: it is upstream's image as
+    pulled, and upstream had not rebuilt the tag on 2026-12-02, so its pin waits for that rebuild.
+
+- **The image scan runs every day, a release is refused over a fixable high in an image it ships,
+  and a pull request that changes an image has it scanned** (workplan 0119; the owner, 2026-12-02:
+  *"Scan 1: a, Scan 2: a"*, Scan 2 being these three). On 2026-12-02 code scanning held 19 open
+  alerts from the image scan, each with a fixed version, and nothing would have kept a release from
+  shipping them: the scan was report only, ran on Mondays, never read a pull request's image, and
+  put no limit on waiting for upstream.
+  - **Every day.** Security Scan's schedule runs at 06:00 UTC every day instead of on Mondays: the
+    repository scan, the image scans and the end-of-life issues, as before. Every run on `main`
+    stays report only, so a CVE published overnight never turns `main` red.
+  - **A release is refused.** Release's preflight gains `image-scan-clear` (docs/release.md §1). The
+    newest image scan on `main` at exactly C, begun after C's Images run published `:edge`, may
+    leave no critical or high finding with a fixed version in an image of a production tier or the
+    shipped tier, unless `scripts/image-scan-accepted.json` accepts it. Not a test-only image's, and
+    not the newest release's own images, which this release replaces. A finding with no fixed
+    version blocks nothing. The list holds one entry per finding, with the owner's reason, the day
+    decided and a last day at most 30 days later; the day after, the entry is a refusal of its own.
+    It holds six entries, each to 2027-01-01: Zitadel's `golang.org/x/net` finding, the owner's
+    standing decision to wait for Zitadel's release, and Gatus v5.38.0's five, inside its own
+    binary, where no Gatus release carries the fixes yet (the owner's "5. a" of 2026-12-02). The
+    scan's summary now opens with what a release from its commit would refuse, image by image, and
+    its run keeps that as the artifact `image-gate` for the preflight.
+  - **A pull request's image.** A pull request that changes an image's pin line, a build context of
+    an image built here, or an app's Dockerfile has that image scanned by Security Scan, which fails
+    on a finding a release would refuse and names it. Nothing of it goes to code scanning. Its one
+    check, `image-gate`, becomes a required check once this change has merged: the owner adds it to
+    the ruleset that holds `main`'s required checks ("6. Yes", the same day).
+  - `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the list, the rule, the report and the
+    pull request's jobs; `a-release-preflight-that-said-yes-too-soon` holds the preflight's check.
+    Nothing deployed changes.
 
 ## [0.2.0-alpha.27] - 2026-12-01
 

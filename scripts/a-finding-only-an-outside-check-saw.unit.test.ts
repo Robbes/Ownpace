@@ -327,11 +327,12 @@ describe('Semgrep in CI, one rule blocking (workplan 0163 T3 and T5, the ownerâ€
     const job = '  semgrep:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: node scripts/semgrep-report.mjs\n';
     expect(ci.endsWith('\n'), 'ci.yml does not end in a newline, so the job below would not be one of its jobs').toBe(true);
     expect(gateProblems(`${ci}${job}`, testing)).toEqual([expect.stringMatching(/^ci\.yml runs Semgrep in semgrep: ci-complete waits/)]);
-    const named = '`Check for committed artifacts`, and `Semgrep`.';
+    // `image-gate` ends the list since 2026-12-02 (the owner's "Scan 2: a", workplan 0119).
+    const named = '`Check for committed artifacts`, `Semgrep`, and `image-gate`.';
     expect(testing, `docs/testing.md's required checks do not end with "${named}"`).toContain(named);
     const without = (to: string) => testing.replace(named, to).replace(/`Semgrep` joins them/, 'It joins them').replace(/a red `Semgrep` shows/, 'a red one shows');
-    expect(gateProblems(ci, without('`Check for committed artifacts`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
-    expect(gateProblems(ci, without('`Check for committed artifacts`, and `Semgrep (report only)`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
+    expect(gateProblems(ci, without('`Check for committed artifacts`, and `image-gate`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
+    expect(gateProblems(ci, without('`Check for committed artifacts`, `Semgrep (report only)`, and `image-gate`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
   });
 });
 

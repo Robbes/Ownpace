@@ -2986,7 +2986,7 @@ docker run --rm --pull never --network none localhost/goaccess:1.12 --version
 ```
 
 The second line should print `GoAccess - 1.12.`. The image built here is
-scanned every week (*Nothing phones home* says what it sends: nothing).
+scanned every day (*Nothing phones home* says what it sends: nothing).
 
 **The first run on the machine is Docker's own test.** Upstream's image's
 GoAccess, and GoAccess built from the commit the Dockerfile fetches with its
@@ -4556,7 +4556,7 @@ journal of whatever ran it), 2 refused.
 | Every authenticated request answers `HTTP 500 {"error":"auth_failed"}`, while `/api/ready` answers 200 and `docker compose ps` shows everything healthy | **The API cannot reach its own issuer, so verification never gets as far as a token.** With `ZITADEL_EXTERNALDOMAIN=localhost` the issuer is `http://localhost:3126` — an address the HOST reaches through the published port and the API container cannot, because inside that container `localhost` is the API. Discovery throws `connect ECONNREFUSED 127.0.0.1:3126`, which is not a JWT error, so it lands in `serverFault` as a 500 rather than a 401 | Nothing to do on a current checkout: the default is `ownpace-idp`, a network alias on the provider's own container, and the provider listens on the number it publishes so the origin matches from both sides. On a stack initialised under the old value the provider will refuse the new origin — see the `Instance not found` row below. A browser on the same machine needs `127.0.0.1  ownpace-idp` in `/etc/hosts`; a real deployment sets a real hostname and DNS answers for both sides |
 | `[setup-zitadel] FATAL:` a call answered `HTTP 404` with `unable to set instance using origin` / `Instance not found` | **The provider does not serve the origin being presented.** Zitadel resolves which instance a request is for from the request's origin — host AND **port** — and refuses any other. **Check the port before assuming the host is wrong:** `ownpace-idp:8080` and `ownpace-idp:3126` are different origins, so a provider listening on one port and stamping another into its issuer looks like trusted domains not working | Nothing to do on a current checkout in the ordinary case: `setup-zitadel.sh` registers `ZITADEL_EXTERNALDOMAIN` as an instance **trusted domain** on every run, which is enough to make an instance answer for an origin it was not initialised with, even one initialised as `localhost` and never re-initialised. It can only do that once it can reach the instance, so if NOTHING the instance knows still resolves, the last resort is to initialise it again; the refusal prints those commands. A provisioning token cannot add an instance *domain*: `POST /admin/v1/domains` answers `404 Not Found` and the System API answers `401 Errors.Token.Invalid` |
 | Sign-in fails at the very first step with `{"error":"invalid_request","error_description":"This client's redirect_uri is http and is not allowed."}` | **The application was provisioned with `devMode:false` against an `http://` WEB_URL.** Zitadel refuses a plaintext redirect URI outright, at `/oauth/v2/authorize`, before any login screen — so the sign-in button could never work, while provisioning reported complete success: project created, application created, client id written to `.env` | Nothing to do on a current checkout: `devMode` is derived from the scheme of `WEB_URL`, and `setup-zitadel.sh` RECONCILES an application it finds rather than only reading its client id, so an existing stack is put right on the next bring-up |
-| Sign-in completes and then every request is refused with `Missing required claims in token payload` | **The access token carries no email address, and the API requires one.** The required claims are `sub` + `email` because invitations are addressed to an email address and a first-time signer-in has no row to look one up in. Zitadel puts user info claims in the ID token and NOT in the access token — measured with `idTokenUserinfoAssertion` both off and on | Nothing to do on a current checkout: the application is provisioned with `idTokenUserinfoAssertion` on, and `apps/web/src/services/oidc.ts` sends the ID token. Its audience is `[client id, project id]` and `JWT_AUDIENCE` is that project id, so the API validates issuer, audience, signature and expiry exactly as it would for an access token |
+| Sign-in completes and then every request is refused, `401 invalid_token`, and the API's log says `[auth] refused a token (invalid_token): Token verification failed: missing required "email" claim` (an older API said `Missing required claims in token payload` in its answer) | **The access token carries no email address, and the API requires one.** The required claims are `sub` + `email` because invitations are addressed to an email address and a first-time signer-in has no row to look one up in. Zitadel puts user info claims in the ID token and NOT in the access token — measured with `idTokenUserinfoAssertion` both off and on | Nothing to do on a current checkout: the application is provisioned with `idTokenUserinfoAssertion` on, and `apps/web/src/services/oidc.ts` sends the ID token. Its audience is `[client id, project id]` and `JWT_AUDIENCE` is that project id, so the API validates issuer, audience, signature and expiry exactly as it would for an access token |
 | The smoke says `the API cannot reach the issuer at all` on a stack whose issuer is plainly fine | **The check asked with a client the image has not got.** The API's image has no curl, no wget and no shell, so an older smoke's `docker exec … curl …` printed `curl: not found`, `\|\| true` swallowed the 127, and the empty string was reported as a verdict about the issuer. The container's own HEALTHCHECK uses `node -e "fetch(...)"` | Nothing to do on a current checkout: the smoke asks with node, by its path in the image (`/nodejs/bin/node`, or `/usr/local/bin/node` on the Node image of `v0.2.0-alpha.2` and earlier), and keeps "the probe could not run", "the issuer could not be reached" and "the issuer answered X" apart — three facts about three different things (hard rule 10) |
 | The sign-in screen shows the same provider button several times — nine Google buttons after a week of re-runs | An older `configure_idp` looked for an existing provider on the deprecated `/admin/v1/idps/_search` list, which does not list the template kind it creates, so every re-run of the app phase added one more. The current one reads `/admin/v1/idps/templates/_search`, keeps the oldest, and reports duplicates by count | `./deploy/compose/setup-zitadel.sh --offer-one Google` keeps the **oldest** button (the one your first sign-ins were linked to) and takes the others off the screen by removing their login-policy links — every provider stays, and so does everyone's link to it. The console's **instance** page does the same (Default settings → Login Behaviour and Security → Identity Providers, the 'available' toggle); an organisation-page toggle is undone by the next bring-up, which resets an organisation's own login policy on purpose. The script never deletes a provider. If a Google sign-in then asks to link the account, accept once |
 | The bring-up stops before the API with `N of M Docker networks lie outside the ranges the rule refuses` and `A Docker network on this machine lies outside the ranges a tester's host is refused in` | A network on this machine, this stack's or another stack's, has a subnet or a gateway outside the ranges the rule for a tester's host refuses. A host that resolves there would reach this machine through that network's gateway, and the rule would let it through | The `OUTSIDE` lines above the refusal name each network, its compose project, and the subnet or gateway outside. Set the daemon's `default-address-pools` inside `10.0.0.0/8`, `172.16.0.0/12` or `192.168.0.0/16` and recreate the network, or remove it if nothing uses it. Then `--from app` |
@@ -4584,9 +4584,11 @@ alpha.18 the Trigger.dev plane had one, with notes here on each of its
 services; an update from alpha.17 to alpha.18 removes what is left of its
 containers in the `plane` phase (*Trigger.dev's plane, removed*). Since
 2026-12-01 the web image's build also takes OpenSSL's libcrypto3 and libssl3,
-3.5.9-r2 or later, from Alpine's mirror (`dl-cdn.alpinelinux.org`), until
-nginx's own image carries that fix (`apps/web/Dockerfile`, workplan 0119), so
-an update needs that mirror as well as Docker Hub.
+3.5.9-r2 or later, and since 2026-12-02 busybox, busybox-binsh and
+ssl_client, 1.37.0-r32 or later, from Alpine's mirror
+(`dl-cdn.alpinelinux.org`), until nginx's own image carries those fixes
+(`apps/web/Dockerfile`, workplan 0119), so an update needs that mirror as
+well as Docker Hub.
 
 **The stores' and the fronts' images move with the checkout, never with a
 `docker pull`.** The database, the pooler, the demo's Nextcloud, the site's nginx and the web image's base are
@@ -4597,7 +4599,7 @@ nightly gate (each database restarts once), live at the next `deploy-live.sh` of
 a tag that carries it, and the OTA site only when somebody runs `docker compose
 -f deploy/compose/www.yml up -d` in `~/ownpace-managed`, since nothing else
 recreates it. The pin watch's summary issue says when a newer tag is listed, and
-the weekly image scan counts the findings a rebuild under the same tag would
+the daily image scan counts the findings a rebuild under the same tag would
 fix.
 
 > **Nextcloud's pin moves one way on the OTA stack.** Its image upgrades the
@@ -4642,11 +4644,12 @@ the user gosu dropped to, it never does. What that means for you:
   did Trigger.dev's `trigger-db`, on the same build): the OTA stack at the E2E (managed) run of the branch or
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
   tag. The build pulls the pinned base when the machine does not have it (as
-  `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5
-  and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.10-r0 from
-  Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for
-  CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26) and CVE-2026-124709
-  (workplan 0119), which the base does not carry yet. On
+  `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
+  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
+  2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's
+  mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for CVE-2026-86144
+  (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709 and
+  CVE-2026-140044 (workplan 0119), which the base does not carry yet. On
   `v0.2.0-alpha.4` to `v0.2.0-alpha.7` it also took four of Alpine's security
   updates from that mirror, which PostgreSQL 18.7's image, from alpha.8 to
   alpha.13, carried itself, so those releases needed no package mirror. The
@@ -4718,7 +4721,8 @@ the user gosu dropped to, it never does. What that means for you:
   change what is built, so the same guard refuses a parser directive, a COPY,
   ADD or `--mount`, and a `build:` with args or a target. The integration
   tests start the same FROM. The pin watch reports a newer tag of the FROM,
-  and the weekly image scan builds the Dockerfile and scans what it built.
+  and the daily image scan builds the Dockerfile and scans what it built, as
+  Security Scan does on the pull request that changes it.
   Before it merges, read the new minor's release notes for REINDEX advice
   against the indexes the database holds: 18.7's named none of its.
 
@@ -4744,10 +4748,12 @@ they went with the plane (workplan 0167 T9).
 `v0.2.0-alpha.8`. `pgbouncer` runs
 `localhost/pgbouncer:<base tag>-<12 hex>`, which compose builds from
 `deploy/compose/pgbouncer`: `edoburu/pgbouncer:v1.26.1-p0` at the digest its
-Dockerfile pins, with seven Alpine packages at the versions that carry their
+Dockerfile pins, with ten Alpine packages at the versions that carry their
 fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
-zlib 1.4-r0, and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3 3.5.10-r0
-(with the fix for CVE-2026-124709). As pulled, the image held 79 high findings in the first five
+zlib 1.4-r0, since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0
+(with the fix for CVE-2026-124709), and since 2026-12-02 busybox,
+busybox-binsh and ssl_client 1.37.0-r32 (with the fix for CVE-2026-140044).
+As pulled, the image held 79 high findings in the first five
 (the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its
 entrypoint and its healthcheck are as they were.
@@ -4756,7 +4762,7 @@ entrypoint and its healthcheck are as they were.
   data phase finds no image of that name at its first `up` of the pooler (the
   forced recreate after a replaced `postgres`, else `up_wait pgbouncer`) and
   builds it, pulling the pinned base from Docker Hub when the machine does not
-  have it and the seven packages from Alpine's mirror
+  have it and the ten packages from Alpine's mirror
   (`dl-cdn.alpinelinux.org`), then recreates `pgbouncer` because its image
   changed: the OTA stack at the E2E (managed) run of the branch or the next
   nightly gate, live inside `deploy-live.sh`'s hold and drain, from the tag.
@@ -4766,7 +4772,7 @@ entrypoint and its healthcheck are as they were.
   such a deploy this adds no restart. `pull_policy: never`, as for the
   databases.
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package in a stable branch. Once it moves one of the five again,
+  build of a package in a stable branch. Once it moves one of the ten again,
   a machine that does not have the image cannot build it: `up` stops at the
   build, before it recreates the pooler, with the Dockerfile's own message
   (*the mirror no longer serves those versions*). On a deploy that also
@@ -4775,8 +4781,8 @@ entrypoint and its healthcheck are as they were.
   the image is not touched, and live and the OTA stack share one Docker
   daemon, so the name the OTA stack built is there for live's deploy of the
   same Dockerfile. So neither stack is where it shows first. That is where the
-  image is built afresh: the weekly image scan's `pgbouncer` leg (Mondays at
-  06:00 UTC, on `main`), which then has nothing to scan, leaves no report and
+  image is built afresh: the daily image scan's `pgbouncer` leg (06:00 UTC, on
+  `main`), which then has nothing to scan, leaves no report and
   fails its run, and `build (pgbouncer, amd64)` and `build (pgbouncer, arm64)`
   on a pull request that touches `deploy/`. The remedy is a pull request that
   moves the version the Dockerfile names, or takes the build out.

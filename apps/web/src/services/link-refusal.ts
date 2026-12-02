@@ -8,9 +8,10 @@
  * person who sent the link. Since 0145 T6 the server sends each of those in
  * both languages, from the pairs in `@openmig/shared`: the Dutch half beside
  * the English one, under the same name with `Nl` added. Since workplan 0182
- * T3 that is `message` and `messageNl` on every route of these pages; the
- * API's rate limit still says its Dutch as `reasonNl` beside a `reason` that
- * is its `message` again.
+ * T3 that is `message` and `messageNl` on every route of these pages, the
+ * API's rate limit's included since T3's last group (it said its Dutch as
+ * `reasonNl` beside a `reason` that was its `message` again, a pair still
+ * read until T7), and the appliance's since T4.
  *
  * The English is the sentence `serverMessage` would show, `message` first and
  * then `reason`, in its own order. Under `nl` this reads the Dutch half OF THAT
@@ -48,8 +49,9 @@ export function refusalSentence(data: unknown, locale: Locale): string | null {
     if (locale !== 'nl') return d.message;
     if (nonEmpty(d.messageNl)) return d.messageNl;
     // Or its Dutch is `reasonNl`, beside a `reason` that is the same
-    // sentence: the API's rate limit answers its 429 so, and `/api/grant`
-    // and `/api/view` sit behind it (workplan 0182 T2, as `serverMessage`).
+    // sentence: the API's rate limit answered its 429 so until 0182 T3's last
+    // group, and `/api/grant` and `/api/view` sit behind it (0182 T2, as
+    // `serverMessage`). No door answers it now; T7 drops it.
     return d.reason === d.message && nonEmpty(d.reasonNl) ? d.reasonNl : d.message;
   }
   if (nonEmpty(d.reason)) return locale === 'nl' && nonEmpty(d.reasonNl) ? d.reasonNl : d.reason;

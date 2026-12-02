@@ -111,11 +111,11 @@ describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
     ['the caller’s limit (429)', 429, { error: 'too_many_tests', message: 'Too many passwords were tested.' }, { kind: 'refusal', sentence: null }],
     ['a migration’s own link (404)', 404, { error: 'route_not_found', message: 'There is nothing at this address.' }, { kind: 'refusal', sentence: null }],
     ['a category it has no words for', 422, { error: 'some_new_category', message: 'Something new.', tries: { left: 5, locked: false } }, { kind: 'refusal', sentence: null }],
-    // The API's own limit still says its Dutch as `reasonNl` (0182 T2): read so.
+    // The API's own limit says its Dutch as `messageNl` since 0182 T3's last group: read so.
     [
       'the API’s rate limit',
       429,
-      { error: 'Too many requests', message: 'That is more requests.', reason: 'That is more requests.', reasonNl: 'Dat waren meer verzoeken.' },
+      { error: 'rate_limited', message: 'That is more requests.', messageNl: 'Dat waren meer verzoeken.' },
       { kind: 'refusal', sentence: { en: 'That is more requests.', nl: 'Dat waren meer verzoeken.' } },
     ],
     // The route answers exactly §5.3's bodies; the names T4 once tolerated are not read.

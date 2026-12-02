@@ -7,10 +7,10 @@
  * The screens that read a refused press themselves read it through one
  * helper, with the rule `serverMessage` keeps for every other refusal: both
  * editions' `message` and `messageNl` (the appliance's since 0182 T4); the
- * API's rate limit, which says its Dutch only as `reasonNl`, beside a `reason`
- * that is the same sentence as `message` (0182 §2.4); and `reason` and
- * `reasonNl`, which the doors in front of the API's routes and a 500 still say
- * until they move (0182 T3, group 5b). No server says a `hint` any more.
+ * pair the API's rate limit answered until 0182 T3's last group, its Dutch
+ * only as `reasonNl`, beside a `reason` that is the same sentence as `message`
+ * (0182 §2.4), read until T7; and a bare `reason`, read until T7 too. No
+ * server says a `hint` any more.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -21,8 +21,10 @@ const TOO_MANY_EN =
   'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
 const TOO_MANY_NL =
   'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
-/** What the limiter answers: `{ error, message: en, ...reasonPair(API_TOO_MANY_REQUESTS) }`. */
-const TOO_MANY = { error: 'Too many requests', message: TOO_MANY_EN, reason: TOO_MANY_EN, reasonNl: TOO_MANY_NL };
+/** What the limiter answers: `{ error: 'rate_limited', ...messagePair(API_TOO_MANY_REQUESTS) }`. */
+const TOO_MANY = { error: 'rate_limited', message: TOO_MANY_EN, messageNl: TOO_MANY_NL };
+/** What it answered until 0182 T3's last group: the Dutch as `reasonNl`, beside a `reason` that is `message`. */
+const OLD_PAIR = { error: 'Too many requests', message: TOO_MANY_EN, reason: TOO_MANY_EN, reasonNl: TOO_MANY_NL };
 
 const SHARE_EN = 'The new system refused this share (status 403). Reference 0136f5aa.';
 const SHARE_NL = 'Het nieuwe systeem weigerde dit delen (status 403). Referentie 0136f5aa.';
@@ -61,9 +63,14 @@ describe('a refusal on these routes, in its words', () => {
     expect(refusalWords(refused)).toBe(SHARE_EN);
   });
 
-  it("says the rate limit's 429 in Dutch to a Dutch reader: `reasonNl`, beside a `reason` that is the same sentence as `message` (0182 §2.4)", () => {
+  it("says the rate limit's 429 in Dutch to a Dutch reader: its `messageNl`", () => {
     expect(refusalWords(TOO_MANY, 'nl')).toBe(TOO_MANY_NL);
     expect(refusalWords(TOO_MANY, 'en')).toBe(TOO_MANY_EN);
+  });
+
+  it('says the old pair in Dutch too, `reasonNl` beside a `reason` that is `message` (0182 §2.4), until T7', () => {
+    expect(refusalWords(OLD_PAIR, 'nl')).toBe(TOO_MANY_NL);
+    expect(refusalWords(OLD_PAIR, 'en')).toBe(TOO_MANY_EN);
   });
 
   it('never says a `reasonNl` of another sentence for `message`', () => {
@@ -91,6 +98,7 @@ describe('the sentence a body says', () => {
       nl: SHARE_NL,
     });
     expect(refusalSentence(TOO_MANY)).toEqual({ en: TOO_MANY_EN, nl: TOO_MANY_NL });
+    expect(refusalSentence(OLD_PAIR)).toEqual({ en: TOO_MANY_EN, nl: TOO_MANY_NL });
     expect(refusalSentence({ error: 'address_unstated', message: SHARE_EN })).toEqual({ en: SHARE_EN });
     expect(refusalSentence({ error: 'not_ours', reason: SHARE_EN })).toEqual({ en: SHARE_EN });
   });

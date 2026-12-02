@@ -21,11 +21,10 @@
  *  1. A FEW NAMED OPERATIONS, through the real app, with an id that is no
  *     UUID: each answers 404 with `{ error, message }`, and no handler runs
  *     (no database is configured here, so a handler that ran would answer
- *     500, which is what each of them answered before). The migrations'
- *     routers, the organisation's own and its members', and the connections'
- *     router answer it in the one shape (workplan 0182 T3), under the code
- *     the same door answers a row it does not find with: one answer each,
- *     held exactly here.
+ *     500, which is what each of them answered before). Every router answers
+ *     it in the one shape (workplan 0182 T3), under the code the same door
+ *     answers a row it does not find with: one answer each, held exactly
+ *     here. Billing's were the last to rely on the reader's own default.
  *     The one query id that reached the database the same way,
  *     `GET /api/permissions/report?mappingId=`, answers the same, as the
  *     description's 404 for a migration that is not there.
@@ -34,7 +33,9 @@
  *  3. EVERY ROUTE THAT TAKES ONE PASSES THROUGH IT. The real app is walked,
  *     router by router: each route whose path has a parameter named in
  *     `UUID_PATH_PARAMS` belongs to a router that has the check for that
- *     name. A new route, or a new router, cannot forget it.
+ *     name. A new route, or a new router, cannot forget it. And none relies
+ *     on the reader's own default answer (`id_not_found`): each router says
+ *     the code its own unknown-id refusal says (0182 T3).
  *  4. THE LIST IS THE DESCRIPTION'S. Every path parameter
  *     `apps/api/docs/openapi.yaml` declares `format: uuid` is in the list,
  *     and no parameter the code fills with something else (a link, a hash, a
@@ -47,7 +48,16 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 import { NO_SUCH_MIGRATION_HERE } from '@openmig/shared';
-import { NOT_FOUND, UUID_PATH_PARAMS, checkedByItsRoutes, isTheCheck, isUuid } from './an-id-that-is-no-uuid.ts';
+import express from 'express';
+import {
+  NOT_FOUND,
+  UUID_PATH_PARAMS,
+  checkedByItsRoutes,
+  idsThatAreNoUuid,
+  isTheCheck,
+  isUuid,
+  uuidParamCheck,
+} from './an-id-that-is-no-uuid.ts';
 
 vi.mock('./middleware/auth.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./middleware/auth.ts')>();
@@ -69,9 +79,18 @@ const { app } = await import('./index.ts');
 const NO_UUID = 'not-a-uuid';
 const A_UUID = '0e260000-e29b-41d4-a716-4466554400aa';
 
-/** Operations that answered 500 for an id that is no UUID before this (Schemathesis, 2026-11-26). */
-const NAMED: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string]> = [
-  ['get', (id) => `/api/billing/invoices/${id}`],
+/**
+ * Billing's doors that take an id, and the one answer each gives an id that is
+ * no UUID: the code its door answers an invoice or a payment method it does
+ * not find with (group 2's), in the id reader's own sentence. `GET
+ * /api/billing/invoices/{id}` is one of the operations that answered 500
+ * before (Schemathesis, 2026-11-26).
+ */
+const BILLING: ReadonlyArray<readonly ['get' | 'post' | 'patch', (id: string) => string, object]> = [
+  ['get', (id) => `/api/billing/invoices/${id}`, { error: 'invoice_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/billing/invoices/${id}/pdf`, { error: 'invoice_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/billing/invoices/${id}/pay`, { error: 'invoice_not_found', message: NOT_FOUND }],
+  ['patch', (id) => `/api/billing/payment-methods/${id}/default`, { error: 'payment_method_not_found', message: NOT_FOUND }],
 ];
 
 /** A migration that is not there, as every router of `/api/migrations` answers it (0182 T3). */
@@ -140,12 +159,11 @@ const CONNECTIONS: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'delete', (i
 ];
 
 describe('an id that is no UUID is a row that is not there (1, 2)', () => {
-  for (const [method, path] of NAMED) {
-    it(`${method.toUpperCase()} ${path(':id')} answers 404 in the Error shape`, async () => {
+  for (const [method, path, answer] of BILLING) {
+    it(`${method.toUpperCase()} ${path(':id')} answers 404 in the one shape, under the code its door answers (0182 T3)`, async () => {
       const res = await request(app)[method](path(NO_UUID)).send({});
       expect(res.status).toBe(404);
-      // The id reader's own answer, exactly, until the last group moves it to the one shape (0182 T3).
-      expect(res.body).toEqual({ error: 'Not found', message: NOT_FOUND });
+      expect(res.body).toEqual(answer);
     });
 
     it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
@@ -199,6 +217,15 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
     expect(res.body).toEqual({ error: 'migration_not_found', message: NOT_FOUND });
   });
 
+  it("answers with its own default, `id_not_found`, only for a router that names no answer of its own", async () => {
+    const stand = express();
+    stand.use('/things', idsThatAreNoUuid(express.Router()).get('/:id', (_req, res) => void res.json({ found: true })));
+    const res = await request(stand).get(`/things/${NO_UUID}`);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'id_not_found', message: NOT_FOUND });
+    expect((await request(stand).get(`/things/${A_UUID}`)).body).toEqual({ found: true });
+  });
+
   it('reads a UUID as Postgres writes one, in either case, and nothing else', () => {
     expect(isUuid(A_UUID)).toBe(true);
     expect(isUuid(A_UUID.toUpperCase())).toBe(true);
@@ -248,6 +275,21 @@ describe('every route that takes an id passes through the check (3, 4)', () => {
     expect(missing, 'these routes take an id that reaches the database unchecked: call idsThatAreNoUuid(router) on their router').toEqual([]);
     expect(checked).toBeGreaterThan(50);
     expect(ownChecks).toBeGreaterThan(0);
+  });
+
+  it("has no route rely on the reader's own default: each router says its own unknown-id code (0182 T3)", () => {
+    // A malformed id is answered as the door answers an id it does not find,
+    // under the same code, so a program reads one code for "not there". The
+    // default's `id_not_found` is no door's; a router that leans on it names
+    // a code its own refusal never says. Pass `answers` to idsThatAreNoUuid.
+    const onTheDefault = routes().flatMap(({ path, router }) =>
+      [...path.matchAll(/:([A-Za-z]+)/g)]
+        .map((m) => m[1]!)
+        .filter((name) => (UUID_PATH_PARAMS as readonly string[]).includes(name))
+        .filter((name) => (router.params?.[name] ?? []).includes(uuidParamCheck))
+        .map((name) => `${path} (:${name})`),
+    );
+    expect(onTheDefault).toEqual([]);
   });
 
   it('lists every path parameter the description declares a UUID, and none it fills with something else', () => {

@@ -59,7 +59,7 @@ export type DoorFields = Readonly<Record<string, unknown>> & {
  * A code, as far as its type can tell: lowercase, with no space, dash or dot
  * (D2). A code computed at run time is a `string`, and is checked when it runs.
  */
-type CodeOf<C extends string> = string extends C
+export type CodeOf<C extends string> = string extends C
   ? C
   : C extends Lowercase<C>
     ? C extends `${string}${' ' | '-' | '.'}${string}`
@@ -117,6 +117,33 @@ function asCode(name: string): string {
 }
 
 /**
+ * The code and the sentence, checked as every refusal and every fault checks
+ * them: a code that is a code and not the answered status's own name, and a
+ * sentence. Throws, naming `by.name`. `refusalBody` calls it, and so does the
+ * API's 500 case, `writeFault`, which says a fault in the same shape.
+ */
+export function checkCodeAndSentence(
+  by: Pick<RefusalWriter, 'name' | 'statusName'>,
+  status: number,
+  said: { readonly error: unknown; readonly message: unknown },
+): void {
+  if (typeof said.error !== 'string' || !CODE.test(said.error)) {
+    throw new TypeError(
+      `${by.name}: error ${JSON.stringify(said.error)} is no code; a code is lowercase letters, digits and underscores`,
+    );
+  }
+  const name = by.statusName(status);
+  if (name !== undefined && said.error === asCode(name)) {
+    throw new TypeError(
+      `${by.name}: error ${said.error} is ${status}'s own name, which the status already says; the code says what was refused`,
+    );
+  }
+  if (typeof said.message !== 'string' || said.message.trim() === '') {
+    throw new TypeError(`${by.name}: ${said.error} has no message, the sentence for the person who pressed`);
+  }
+}
+
+/**
  * The body a refusal answers with `status`: `{ error, message, messageNl? }`
  * and the door's own fields beside them, after checking the call against the
  * shape. Throws, naming `by.name`, a call that breaks it.
@@ -132,20 +159,7 @@ export function refusalBody(by: RefusalWriter, status: number, said: Refusal, fi
   if (status === 500) {
     throw new RangeError(`${by.name}: a 500 is a fault on our side, said with a reference by ${by.faults}`);
   }
-  if (typeof said.error !== 'string' || !CODE.test(said.error)) {
-    throw new TypeError(
-      `${by.name}: error ${JSON.stringify(said.error)} is no code; a code is lowercase letters, digits and underscores`,
-    );
-  }
-  const name = by.statusName(status);
-  if (name !== undefined && said.error === asCode(name)) {
-    throw new TypeError(
-      `${by.name}: error ${said.error} is ${status}'s own name, which the status already says; the code says what was refused`,
-    );
-  }
-  if (typeof said.message !== 'string' || said.message.trim() === '') {
-    throw new TypeError(`${by.name}: ${said.error} has no message, the sentence for the person who pressed`);
-  }
+  checkCodeAndSentence(by, status, said);
   if (said.messageNl !== undefined) {
     if (typeof said.messageNl !== 'string') {
       throw new TypeError(`${by.name}: ${said.error} has a messageNl that is no string; leave it out where there is no Dutch`);

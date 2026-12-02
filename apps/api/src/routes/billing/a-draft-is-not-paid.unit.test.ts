@@ -73,6 +73,8 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
 const CHECKOUT = 'https://www.mollie.com/checkout/tr_test';
 /** The stand-in's checkout for the next payment, or null for one Mollie gives none. */
 let checkout: string | null = CHECKOUT;
+/** What the stand-in throws instead of making a payment, as the real service does without its key. */
+let unset: Error | null = null;
 
 type Asked = { amount: number; redirectUrl: string; metadata?: Record<string, string> };
 const payments: Asked[] = [];
@@ -81,6 +83,7 @@ vi.mock('../../services/mollie/index.ts', () => ({
     // As Mollie answers: the page to come back to is the one asked for, and
     // the checkout is apart from it (`MolliePayment.checkoutUrl`).
     createPayment: async (params: Asked) => {
+      if (unset) throw unset;
       payments.push(params);
       return { id: 'tr_test', status: 'open', redirectUrl: params.redirectUrl, checkoutUrl: checkout };
     },
@@ -117,6 +120,7 @@ afterAll(async () => {
 beforeEach(async () => {
   payments.length = 0;
   checkout = CHECKOUT;
+  unset = null;
   await owner('DELETE FROM invoice');
   await owner(
     `INSERT INTO invoice (id, tenant_id, period_start, period_end, status, subtotal, tax_rate, tax_amount, total, currency, reference, metadata)
@@ -215,6 +219,18 @@ describe('POST /api/billing/invoices/:id/pay', () => {
     // ...and that page is not where they pay.
     expect(res.body.paymentUrl).toBe(CHECKOUT);
     expect(res.body.paymentUrl).not.toBe(payments[0]!.redirectUrl);
+  });
+
+  it('a service with no Mollie key says so as a 500 whose sentence is the fix, in the one shape (0182 T3)', async () => {
+    // What `getMollieService` throws on a deployment without its key.
+    unset = new Error('MOLLIE_API_KEY environment variable not set');
+
+    const res = await request(app).post(`/api/billing/invoices/${ISSUED}/pay`);
+
+    expect(res.status).toBe(500);
+    // The webhook's code for the same fact, where `error` said 'Configuration error'.
+    expect(res.body).toEqual({ error: 'payments_not_set_up', message: 'Mollie API key not configured' });
+    expect(await row(ISSUED)).toEqual({ status: 'sent', payment_id: null, metadata: { kept: 'yes' } });
   });
 
   it('refuses a payment Mollie gave no checkout, with 502 in both languages, and records nothing of it', async () => {

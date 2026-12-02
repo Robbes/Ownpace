@@ -317,7 +317,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
       log.error('[api] reading whether a grant link’s organisation was closed failed:', error);
       return refuse(500, NOT_KEPT, 'unused');
     }
-    if (closed) return refuse(409, { en: closed.reason, nl: closed.reasonNl }, 'unused');
+    if (closed) return refuse(409, { en: closed.message, nl: closed.messageNl }, 'unused');
   }
   const outcome = await exchangeCode({
     code,

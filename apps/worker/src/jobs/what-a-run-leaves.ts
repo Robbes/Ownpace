@@ -43,7 +43,7 @@ import {
   classifyFailure,
   faultOnOurSide,
   isCredentialRefusal,
-  isFromOurDatabase,
+  isOurDatabaseFailing,
   log,
   newReference,
   recordAppEvent,
@@ -185,24 +185,6 @@ export async function recordTaskFailure(error: unknown, where: RunWhere): Promis
   return said;
 }
 
-/** How far along a `cause` chain a database's error is looked for: as far as a side is (`failureSideOf`). */
-const CAUSE_DEPTH = 8;
-
-/** A database's own error: a SQLSTATE and a severity, as node-postgres's `DatabaseError` and PGlite's carry them. */
-function isADatabaseError(value: object): boolean {
-  const { code, severity } = value as { code?: unknown; severity?: unknown };
-  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) && typeof severity === 'string';
-}
-
-/** Drizzle's error for a query of ours that failed (`DrizzleQueryError`): its message is the query and its parameters. */
-function isAFailedQuery(value: object): boolean {
-  return (
-    value instanceof Error &&
-    value.message.startsWith('Failed query: ') &&
-    typeof (value as { query?: unknown }).query === 'string'
-  );
-}
-
 /**
  * Node's codes for a value it would not take that somebody may have typed: an
  * address that is not a URL, a character a header cannot carry, a port that is
@@ -241,13 +223,14 @@ function isAnErrorInOurCode(error: unknown): boolean {
  * Whether a run's failure is a fault of our own, told by what threw it and
  * never by its words (workplan 0182 T6):
  *
- * - **our database**: an error that carries a SQLSTATE and a severity, here or
- *   along its `cause` chain; or one the tenant scope tagged as our database
- *   failing to give a connection or to take the scope's own statements
- *   (`isFromOurDatabase`, `inTenantScope` in `packages/ledger/src/db.ts`),
- *   whose words are a socket's and say nothing of whose it is;
- * - **a query of ours**: Drizzle's error for one that failed, the query and its
- *   parameters in its message, whatever is under it;
+ * - **our database** (`isOurDatabaseFailing`, the rule the check's own
+ *   measurement asks too, 0182 T9): an error that carries a SQLSTATE and a
+ *   severity, here or along its `cause` chain; Drizzle's error for a query of
+ *   ours that failed, the query and its parameters in its message, whatever is
+ *   under it; or one the tenant scope tagged as our database failing to give a
+ *   connection or to take the scope's own statements (`inTenantScope` in
+ *   `packages/ledger/src/db.ts`), whose words are a socket's and say nothing
+ *   of whose it is;
  * - **our code**: a `TypeError`, `ReferenceError` or `RangeError` of our own
  *   ({@link isAnErrorInOurCode}).
  *
@@ -259,14 +242,7 @@ function isAnErrorInOurCode(error: unknown): boolean {
 export function isAFaultOfOurs(error: unknown): boolean {
   if (statedFailureCategoryOf(error) !== undefined || failureSideOf(error) !== undefined) return false;
   if (isCredentialRefusal(error)) return false;
-  if (isFromOurDatabase(error)) return true;
-  if (isAnErrorInOurCode(error)) return true;
-  let current: unknown = error;
-  for (let depth = 0; depth < CAUSE_DEPTH && typeof current === 'object' && current !== null; depth += 1) {
-    if (isADatabaseError(current) || isAFailedQuery(current)) return true;
-    current = (current as { cause?: unknown }).cause;
-  }
-  return false;
+  return isOurDatabaseFailing(error) || isAnErrorInOurCode(error);
 }
 
 /**
