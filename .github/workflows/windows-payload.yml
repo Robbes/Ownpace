@@ -50,6 +50,11 @@ jobs:
         platform: ["${{ inputs.platform || 'win-x64' }}"]
     name: build ${{ matrix.platform }}
     runs-on: ubuntu-24.04
+    # It takes under a minute. Bounded so that this job, `smoke` and `release`
+    # together stay inside the 60 minutes release.yml's publish-payload waits
+    # for the run, with four to spare for runners and polls; the guard reads
+    # that wait from release.yml.
+    timeout-minutes: 6
     # What `smoke` and `release` need to find this run's upload and to know
     # what the payload must say about itself. One platform per run, so the
     # matrix's single leg is the one these come from.
@@ -293,7 +298,7 @@ jobs:
   #   CONFIG_DIR outside the payload, not there yet, are made there, a
   #   database of their own is migrated there, and it serves.
   # - The upgrade in place (workplan 0181 T5, since alpha.28): the previous
-  #   release's published zip, checked against the sum the release publishes,
+  #   release's published zip, held to the digest GitHub lists for it,
   #   started on a data root of its own, items written beside its rows by its
   #   own node.exe and PGlite, then this payload started on the same data
   #   root, healthy, reading the same items with its own engine. Where that
@@ -330,11 +335,12 @@ jobs:
     # limit above the sum of its own waits, so a slow run fails a STEP: a
     # step's limit is a failure, which keeps the logs below, while the job's
     # is a cancellation, which would skip them. The job's limit is above the
-    # steps' together (6, 18, 4 and 13 minutes, the last two the upgrade's,
-    # since 0181 T5), and with `build` and `release` inside the 60 minutes
-    # release.yml's publish-payload waits for this run. A run takes a minute
-    # or two.
-    timeout-minutes: 45
+    # steps' together (3, 16, 4 and 13 minutes, the last two the upgrade's,
+    # since 0181 T5) with four to spare for the download and the upload, and
+    # with `build` (6) and `release` (10) it stays inside the 60 minutes
+    # release.yml's publish-payload waits for this run, with four to spare.
+    # A run of this job takes about a minute.
+    timeout-minutes: 40
     env:
       EXPECT_NODE: ${{ needs.build.outputs.node }}
       EXPECT_VERSION: ${{ needs.build.outputs.version }}
@@ -348,10 +354,10 @@ jobs:
           name: ${{ needs.build.outputs.artifact }}
           path: ${{ runner.temp }}/payload
 
-      # About 1,600 files to hash; a minute or two at most.
+      # About 420 files to hash: a second on this runner, a minute or two at most.
       - name: 'Phase 1: the payload as downloaded'
         shell: pwsh
-        timeout-minutes: 6
+        timeout-minutes: 3
         run: |
           $ErrorActionPreference = 'Stop'
           Set-StrictMode -Version Latest
@@ -438,7 +444,7 @@ jobs:
       # second 1 s.
       - name: 'Phases 1 and 2: start it, start it again, then with its data outside it'
         shell: pwsh
-        timeout-minutes: 18
+        timeout-minutes: 16
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
@@ -634,18 +640,27 @@ jobs:
       # one upgrade ever run on Windows was the runbook's by hand, 2026-08-13.
       # PGlite's move to PostgreSQL 19 (0181 T2) carries an appliance's
       # database over at its first start, and on the move's branch this phase
-      # is that carry-over's proof on Windows, the way back included.
+      # is that carry-over's proof on Windows, the way back included. Once
+      # alpha.28 is published, the release before is on PostgreSQL 19 too, and
+      # the carry-over is no longer tried here. A second leg from the last
+      # release on 18 is 0181's follow-up, with T4's on Linux (§7.1), for as
+      # long as D4 keeps the carry-over.
       #
       # Which release: the newest the releases API lists to this job's
-      # read-only token that is published, not above this build's version
-      # (package.json's), and not this build itself (its tag on this commit:
-      # on the tag, and on the tagged commit, the one before). One with no
-      # Windows zip attached is passed over, and the summary says so. The zip
-      # is held to the SHA-256 the release publishes for it (its asset's
-      # digest), the payload in it to its own SHA256SUMS.txt as Phase 1 holds
-      # this one's, and its build stamp to the release's version and its tag's
-      # commit. Its waits: 20 s for the list, 15 s for each tag's commit, 90 s
-      # for the download; the rest is hashing and unpacking about 420 files.
+      # read-only token, every page of it, that is published, not above this
+      # build's version (package.json's), and not this build itself (its tag
+      # on this commit: on the tag, and on the tagged commit, the one before).
+      # One with no Windows zip attached is passed over, and the summary says
+      # so. The token is taken out of the step's environment before anything
+      # runs, so nothing it starts inherits it. The zip is held to the digest
+      # GitHub lists for the release's asset, which shows it is the zip the
+      # release carries now and says nothing of where it came from; only then
+      # is it unpacked. The payload in it is held to its own SHA256SUMS.txt,
+      # as Phase 1 holds this one's, before anything from it runs, and its
+      # build stamp to the release's version and its tag's commit. Its waits:
+      # 45 s for the list's pages and 15 s for each request (60 s at most),
+      # 15 s for each of two tags' commits, 90 s for the download: 180 s. The
+      # rest is hashing and unpacking about 420 files, seconds on this runner.
       - name: 'Upgrade, 1 of 2: the previous release, as it was published'
         id: previous
         shell: pwsh
@@ -659,8 +674,13 @@ jobs:
 
           if ($env:EXPECT_VERSION -cnotmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "EXPECT_VERSION is '$env:EXPECT_VERSION', not a version: the build job's output is missing." }
           if ([string]::IsNullOrEmpty($env:GH_TOKEN)) { throw 'GH_TOKEN is empty, so the releases cannot be listed.' }
+          # Kept in this script, and out of the environment before anything
+          # runs, so nothing this step starts inherits it: the previous
+          # release's node.exe least of all.
+          $token = $env:GH_TOKEN
+          Remove-Item Env:GH_TOKEN
           $api = "$env:GITHUB_API_URL/repos/$env:GITHUB_REPOSITORY"
-          $json = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/vnd.github+json' }
+          $json = @{ Authorization = "Bearer $token"; Accept = 'application/vnd.github+json' }
 
           # SemVer's order (semver.org, section 11): the three numbers by value;
           # a pre-release below its release; its identifiers left to right, a
@@ -698,10 +718,23 @@ jobs:
             return [string]$commit.sha
           }
 
-          # 1. The release: the newest published one not above this build and not this build.
+          # 1. The release: the newest published one not above this build and
+          #    not this build, from every page of the list, since the API's
+          #    order is not the order the releases were made in.
           $want = $env:EXPECT_VERSION
-          $releases = @((Invoke-WebRequest -Uri "$api/releases?per_page=100" -Headers $json -TimeoutSec 20).Content | ConvertFrom-Json)
+          $releases = [System.Collections.Generic.List[object]]::new()
+          $next = "$api/releases?per_page=20"
+          $pages = 0
+          $deadline = (Get-Date).AddSeconds(45)
+          while ($null -ne $next) {
+            if ((Get-Date) -gt $deadline) { throw "The releases API was still listing releases after 45 s, at page $($pages + 1)." }
+            $page = Invoke-WebRequest -Uri $next -Headers $json -TimeoutSec 15
+            foreach ($release in @($page.Content | ConvertFrom-Json)) { $releases.Add($release) }
+            $pages++
+            $next = if ($null -ne $page.RelationLink -and $page.RelationLink.ContainsKey('next')) { $page.RelationLink['next'] } else { $null }
+          }
           if ($releases.Count -eq 0) { throw "The releases API lists no release of $env:GITHUB_REPOSITORY." }
+          Write-Host "The releases API listed $($releases.Count) releases, on $pages page(s)."
           $passed = [System.Collections.Generic.List[string]]::new()
           $candidates = [System.Collections.Generic.List[object]]::new()
           foreach ($release in $releases) {
@@ -725,11 +758,13 @@ jobs:
           if ($null -eq $chosen) { throw "No published release before this build ($want) has a Windows zip to upgrade from. Passed over: $($passed -join '; ')" }
           Write-Host "Upgrading from $($chosen.Tag); passed over: $(if ($passed.Count -gt 0) { $passed -join '; ' } else { 'none' })"
 
-          # 2. Its zip, held to the SHA-256 the release publishes for it.
+          # 2. Its zip, held to the digest GitHub lists for the release's asset:
+          #    the zip the release carries now, which says nothing of where it
+          #    came from.
           $asset = $chosen.Asset
           $digest = if ($asset.PSObject.Properties['digest']) { [string]$asset.digest } else { '' }
           $published = [regex]::Match($digest, '^sha256:([0-9a-f]{64})$')
-          if (-not $published.Success) { throw "$($chosen.Tag) publishes no SHA-256 for $($chosen.Name) (its digest reads '$digest'), so the download cannot be checked." }
+          if (-not $published.Success) { throw "GitHub lists no SHA-256 digest for $($chosen.Name) on $($chosen.Tag) (it reads '$digest'), so the download cannot be checked." }
           $zipDir = Join-Path $env:RUNNER_TEMP 'previous-zip'
           $unpacked = Join-Path $env:RUNNER_TEMP 'previous'
           foreach ($dir in $zipDir, $unpacked) {
@@ -738,12 +773,12 @@ jobs:
           }
           $zip = Join-Path $zipDir $chosen.Name
           # The API's asset address, with the token; its redirect to the file goes without it.
-          Invoke-WebRequest -Uri ([string]$asset.url) -Headers @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = 'application/octet-stream' } -OutFile $zip -TimeoutSec 90
+          Invoke-WebRequest -Uri ([string]$asset.url) -Headers @{ Authorization = "Bearer $token"; Accept = 'application/octet-stream' } -OutFile $zip -TimeoutSec 90
           $size = (Get-Item -LiteralPath $zip).Length
           if ($size -ne [long]$asset.size) { throw "$($chosen.Name) came down as $size bytes; the release lists $($asset.size)." }
           $sum = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($sum -cne $published.Groups[1].Value) { throw "$($chosen.Name) hashes to $sum; $($chosen.Tag) publishes $($published.Groups[1].Value)." }
-          Write-Host "$($chosen.Name): $size bytes, SHA-256 $sum, as $($chosen.Tag) publishes it"
+          if ($sum -cne $published.Groups[1].Value) { throw "$($chosen.Name) hashes to $sum; GitHub lists $($published.Groups[1].Value) for the asset $($chosen.Tag) carries." }
+          Write-Host "$($chosen.Name): $size bytes, SHA-256 $sum, the digest GitHub lists for the asset $($chosen.Tag) carries"
 
           # 3. The payload in it: one ownpace-appliance-win-x64 directory, as `release` zips it.
           Expand-Archive -LiteralPath $zip -DestinationPath $unpacked
@@ -760,18 +795,8 @@ jobs:
           }
           if (Test-Path -LiteralPath (Join-Path $payload 'data')) { throw "The payload of $($chosen.Tag) holds a data directory, so its first start would not be a first start." }
 
-          # 4. Its build stamp names the release's version and its tag's commit, and its node.exe runs.
-          $stampLines = @(Select-String -LiteralPath (Join-Path $payload 'start.mjs') -Pattern '^const BUILD = (\{[^}]*\});$' -CaseSensitive)
-          if ($stampLines.Count -ne 1) { throw "The start.mjs of $($chosen.Tag) has $($stampLines.Count) 'const BUILD = {...};' lines, not one." }
-          $stamp = $stampLines[0].Matches[0].Groups[1].Value | ConvertFrom-Json
-          $tagCommit = Get-TagCommit $chosen.Tag
-          if ($stamp.version -cne $chosen.Version -or $stamp.commit -cne $tagCommit.Substring(0, 12)) {
-            throw "The start.mjs of $($chosen.Tag) is stamped $($stamp.version) ($($stamp.commit)); the release is $($chosen.Version), its tag on $tagCommit."
-          }
-          $nodeVersion = (& (Join-Path $payload 'node.exe') --version | Out-String).Trim()
-          if ($LASTEXITCODE -ne 0 -or $nodeVersion -cnotmatch '^v\d+\.\d+\.\d+$') { throw "The node.exe of $($chosen.Tag) answered '$nodeVersion' to --version, exit $LASTEXITCODE." }
-
-          # 5. SHA256SUMS.txt holds for every file it lists, and lists every file.
+          # 4. SHA256SUMS.txt holds for every file it lists, and lists every file,
+          #    before anything from the zip runs.
           $sumsPath = [System.IO.Path]::GetFullPath((Join-Path $payload 'SHA256SUMS.txt'))
           $listed = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
           $problems = [System.Collections.Generic.List[string]]::new()
@@ -794,6 +819,18 @@ jobs:
           }
           Write-Host "SHA256SUMS.txt of $($chosen.Tag): $($entries.Count) files, each verified with Get-FileHash, and no file outside it."
 
+          # 5. Its build stamp names the release's version and its tag's commit,
+          #    and only then does its node.exe run.
+          $stampLines = @(Select-String -LiteralPath (Join-Path $payload 'start.mjs') -Pattern '^const BUILD = (\{[^}]*\});$' -CaseSensitive)
+          if ($stampLines.Count -ne 1) { throw "The start.mjs of $($chosen.Tag) has $($stampLines.Count) 'const BUILD = {...};' lines, not one." }
+          $stamp = $stampLines[0].Matches[0].Groups[1].Value | ConvertFrom-Json
+          $tagCommit = Get-TagCommit $chosen.Tag
+          if ($stamp.version -cne $chosen.Version -or $stamp.commit -cne $tagCommit.Substring(0, 12)) {
+            throw "The start.mjs of $($chosen.Tag) is stamped $($stamp.version) ($($stamp.commit)); the release is $($chosen.Version), its tag on $tagCommit."
+          }
+          $nodeVersion = (& (Join-Path $payload 'node.exe') --version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0 -or $nodeVersion -cnotmatch '^v\d+\.\d+\.\d+$') { throw "The node.exe of $($chosen.Tag) answered '$nodeVersion' to --version, exit $LASTEXITCODE." }
+
           Add-Content -LiteralPath $env:GITHUB_OUTPUT -Value @("tag=$($chosen.Tag)", "version=$($chosen.Version)", "commit=$($stamp.commit)") -Encoding utf8
           $lines = @(
             '## Windows smoke: the previous release, as it was published'
@@ -801,7 +838,8 @@ jobs:
             '| | |'
             '|---|---|'
             ('| the release | `{0}`, the newest published before this build (`{1}`); passed over: {2} |' -f $chosen.Tag, $want, $(if ($passed.Count -gt 0) { $passed -join '; ' } else { 'none' }))
-            ('| its zip | `{0}`, {1} bytes, SHA-256 `{2}`, the digest the release publishes for it |' -f $chosen.Name, $size, $sum)
+            ('| its zip | `{0}`, {1} bytes, SHA-256 `{2}`: the digest GitHub lists for the asset, so the zip the release carries now (which says nothing of where it came from) |' -f $chosen.Name, $size, $sum)
+            ('| the list | {0} releases, on {1} page(s) of the releases API |' -f $releases.Count, $pages)
             ('| build stamp | `{0}`: the release''s version, and its tag''s commit |' -f $stampLines[0].Line)
             ('| its `node.exe --version` | `{0}` |' -f $nodeVersion)
             ('| SHA256SUMS.txt | {0} files verified with Get-FileHash, none outside it |' -f $entries.Count)
@@ -818,8 +856,11 @@ jobs:
       # back. Started again on them, and stopped as Phase 2 stops it, by its
       # own handle (TerminateProcess, as a scheduled task is stopped). Then
       # this build started on the same data root: healthy, its migrations on
-      # top, the mapping listed, and the same items, per data type and state
-      # and by a digest of every one, read by this build's own engine.
+      # top, the mapping listed, its own ledger code reporting per data type
+      # on /status what the previous release's did, and the same items, per
+      # data type and state and by a digest of every one, read by this build's
+      # own engine. Each engine is held to the PG_VERSION of the directory it
+      # read.
       #
       # Which path ran is read from the disk, and the summary says it:
       # `pglite\PG_VERSION` the same before and after this build's start is the
@@ -882,7 +923,9 @@ jobs:
           # its directory, where node_modules\@electric-sql\pglite is, and opens
           # the database as the appliance does (pgcrypto loaded). Its one marked
           # line is what it read: the engine, the items per data type and state,
-          # a digest of every item, the mapping rows and the migrations.
+          # a digest of every item (its id and every column the items are
+          # written with: the uuid, text, bigint and jsonb), the mapping rows
+          # and the migrations.
           $jsOpen = @'
           import { PGlite } from '@electric-sql/pglite';
           import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
@@ -923,7 +966,7 @@ jobs:
             const rows = async (sql) => (await db.query(sql)).rows;
             const engine = (await rows(`SHOW server_version`))[0].server_version;
             const ledger = (await rows(`SELECT domain, status, count(*)::int AS n FROM item GROUP BY 1, 2 ORDER BY domain COLLATE ucs_basic, status COLLATE ucs_basic`)).map((r) => r.domain + '|' + r.status + '|' + r.n);
-            const digest = (await rows(`SELECT md5(coalesce(string_agg(domain || '/' || item_type || '/' || natural_key_hash || '/' || status, ',' ORDER BY domain COLLATE ucs_basic, natural_key_hash COLLATE ucs_basic), '')) AS d FROM item`))[0].d;
+            const digest = (await rows(`SELECT md5(coalesce(string_agg(concat_ws('/', id::text, domain, item_type, collection, natural_key, natural_key_hash, status, coalesce(content_hash, ''), coalesce(size_bytes::text, ''), source_ref::text, coalesce(last_error, '')), ',' ORDER BY domain COLLATE ucs_basic, natural_key_hash COLLATE ucs_basic), '')) AS d FROM item`))[0].d;
             const mappings = (await rows(`SELECT count(*)::int AS n FROM mailbox_mapping`))[0].n;
             const migrations = (await rows(`SELECT version FROM schema_migrations ORDER BY version COLLATE ucs_basic`)).map((r) => r.version);
             console.log('UPGRADE-READ ' + JSON.stringify({ engine, ledger, digest, mappings, migrations }));
@@ -1044,6 +1087,22 @@ jobs:
             if ($Read.mappings -ne $Before.mappings) { throw "${What}: $($Read.mappings) mapping row(s); before the upgrade $($Before.mappings)." }
           }
 
+          # The engine that read a database is the PostgreSQL its directory says it is.
+          function Assert-Engine($Read, [string] $Major, [string] $What) {
+            $m = [regex]::Match([string]$Read.engine, '^(\d+)')
+            if (-not $m.Success -or $m.Groups[1].Value -cne $Major) { throw "${What}: read by PostgreSQL $($Read.engine), where the directory's PG_VERSION is $Major." }
+          }
+
+          # What a start's own ledger code reports on /status per data type,
+          # counted from the items: sorted, so that two releases' orders agree.
+          function Get-DomainCounts($Status) {
+            $mine = @($Status.mappings | Where-Object { $_.mappingId -ceq $mappingId })
+            if ($mine.Count -ne 1) { throw "/status lists the mapping $mappingId $($mine.Count) time(s), not once." }
+            $counts = @($mine[0].domains | ForEach-Object { '{0} {1} synced, {2} failed, {3} bytes' -f $_.domain, $_.itemsSynced, $_.itemsFailed, $_.bytesTransferred })
+            if ($counts.Count -eq 0) { throw "/status reports no data type of the mapping $mappingId, so there is nothing to compare." }
+            return (@($counts | Sort-Object) -join '; ')
+          }
+
           function Get-PgVersion([string] $Dir) {
             $file = Join-Path $Dir 'PG_VERSION'
             if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "No PG_VERSION in ${Dir}: no database there." }
@@ -1085,11 +1144,14 @@ jobs:
             $again = Start-Appliance $previous 'upgrade-3-previous-again' 18086 60 @("[migrate] schema up to date at $($previous.Last)", $loaded)
             if ($again.Text.Contains('[migrate] applying ')) { throw 'upgrade-3-previous-again: applied migrations again to the database its first start made.' }
             $versionBefore = Get-PgVersion $pglite
-            $rows.Add(('| The previous release, again | `[migrate] schema up to date at {0}`, served, and stopped by its own handle (TerminateProcess), as Phase 2 stops it; `pglite\PG_VERSION` reads `{1}` |' -f $previous.Last, $versionBefore))
+            Assert-Engine $before $versionBefore "the previous release's engine"
+            $countsBefore = Get-DomainCounts $again.Status
+            $rows.Add(('| The previous release, again | `[migrate] schema up to date at {0}`, served, and stopped by its own handle (TerminateProcess), as Phase 2 stops it; `pglite\PG_VERSION` reads `{1}`, the major of the engine that wrote the items; its `/status` per data type: {2} |' -f $previous.Last, $versionBefore, $countsBefore))
 
             # 4. This build, on the same data root.
             $upgraded = Start-Appliance $current 'upgrade-4-this-build' 18087 150 @("[selfhost] persistence: pglite ($pglite)", $loaded)
             if (@($upgraded.Status.mappings | Where-Object { $_.mappingId -ceq $mappingId }).Count -ne 1) { throw "upgrade-4-this-build: /status does not list the mapping $mappingId." }
+            if ((Get-DomainCounts $upgraded.Status) -cne $countsBefore) { throw "upgrade-4-this-build: /status reports $(Get-DomainCounts $upgraded.Status) per data type; the previous release reported $countsBefore." }
             $after = Invoke-Script $current 'upgrade-5-this-build-reads' $readJs @{ SELFHOST_PGLITE_DIR = $pglite }
             Assert-SameItems $after $before "this build's engine, after the upgrade"
             $lost = @($before.migrations | Where-Object { @($after.migrations) -cnotcontains $_ })
@@ -1100,11 +1162,12 @@ jobs:
             $said = if ($crossed.Count -eq 0) { "[migrate] schema up to date at $($current.Last)" } else { "[migrate] applied $($crossed.Count) migration(s); now at $($current.Last)" }
             if (-not $upgraded.Text.Contains($said)) { throw "upgrade-4-this-build: no '$said' in its output." }
             $migrated = if ($crossed.Count -eq 0) { 'the two carry the same {0} migrations, so this upgrade is of the code only' -f $before.migrations.Count } else { 'applied {0} migration(s) on top: {1}' -f $crossed.Count, ($crossed -join ', ') }
-            $rows.Add(('| This build, on the same data root | `{0}`: `{1}`, {2}; `/status` lists the mapping, `/version` names this build; stopped |' -f $current.BuildLine, $said, $migrated))
-            $rows.Add(('| Read by this build''s engine | PostgreSQL {0}: the same items per data type and state, the same digest of every one (`{1}`), and {2} migrations, none lost |' -f $after.engine, $after.digest, @($after.migrations).Count))
+            $rows.Add(('| This build, on the same data root | `{0}`: `{1}`, {2}; `/status` lists the mapping, and its own ledger code reports per data type what the previous release''s did; `/version` names this build; stopped |' -f $current.BuildLine, $said, $migrated))
 
             # 5. Which path ran, read from the disk.
             $versionAfter = Get-PgVersion $pglite
+            Assert-Engine $after $versionAfter "this build's engine"
+            $rows.Add(('| Read by this build''s engine | PostgreSQL {0}, the major `pglite\PG_VERSION` now names: the same items per data type and state, the same digest of every item, its id and every column written (`{1}`), and {2} migrations, none lost |' -f $after.engine, $after.digest, @($after.migrations).Count))
             $kept = @(Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object { $_.Name.StartsWith('pglite.postgresql-', [System.StringComparison]::OrdinalIgnoreCase) })
             Write-Host "pglite\PG_VERSION read $versionBefore before this build's start and $versionAfter after it; beside it: $(if ($kept.Count -gt 0) { ($kept | ForEach-Object { $_.Name }) -join ', ' } else { 'nothing kept' })"
             if ($versionAfter -ceq $versionBefore) {
@@ -1125,13 +1188,15 @@ jobs:
               $aside = "pglite.postgresql-$versionAfter-aside"
               Rename-Soon $pglite $aside
               Rename-Soon $keptDir.FullName 'pglite'
-              if ((Get-PgVersion $pglite) -cne $versionBefore) { throw "After the renames pglite\PG_VERSION does not read $versionBefore." }
+              $versionBack = Get-PgVersion $pglite
+              if ($versionBack -cne $versionBefore) { throw "After the renames pglite\PG_VERSION reads $versionBack, not $versionBefore." }
               $back = Start-Appliance $previous 'upgrade-6-previous-way-back' 18088 60 @("[migrate] schema up to date at $($previous.Last)", $loaded)
               if ($back.Text.Contains('[migrate] applying ')) { throw 'upgrade-6-previous-way-back: applied migrations to the kept directory.' }
               $readBack = Invoke-Script $previous 'upgrade-7-previous-reads-again' $readJs @{ SELFHOST_PGLITE_DIR = $pglite }
               Assert-SameItems $readBack $before 'the previous release, on the way back'
+              Assert-Engine $readBack $versionBack "the previous release's engine, on the way back"
               if ((@($readBack.migrations) -join ',') -cne (@($before.migrations) -join ',')) { throw 'The way back: the kept directory records other migrations than it did before the upgrade.' }
-              $rows.Add(('| The way back | `pglite` renamed `{0}` and the kept directory renamed `pglite`, as the runbook says; the previous release started on it (`schema up to date at {1}`), served, and its engine (PostgreSQL {2}) read the same items and digest, and its own {3} migrations |' -f $aside, $previous.Last, $readBack.engine, @($readBack.migrations).Count))
+              $rows.Add(('| The way back | `pglite` renamed `{0}` and the kept directory renamed `pglite`, as the runbook says; the previous release started on it (`schema up to date at {1}`), served, and its engine (PostgreSQL {2}, the major the kept directory names) read the same items and digest, and its own {3} migrations |' -f $aside, $previous.Last, $readBack.engine, @($readBack.migrations).Count))
             }
             $entries = (@(Get-ChildItem -LiteralPath $root -Force | ForEach-Object { $_.Name }) | Sort-Object | ForEach-Object { '`{0}`' -f $_ }) -join ', '
             $rows.Add(('| The data root afterwards | {0} |' -f $entries))
