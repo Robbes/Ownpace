@@ -82,9 +82,10 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
     it(`${method.toUpperCase()} ${path(':id')} answers 404 in the Error shape`, async () => {
       const res = await request(app)[method](path(NO_UUID)).send({});
       expect(res.status).toBe(404);
-      // In the API's Error shape, or in the router's own words for a row that is not there.
+      // In the API's Error shape, or in the router's own words for a row that is not there:
+      // the migrations' routes answer it in the one shape, with its code (0182 T3).
       expect([NOT_FOUND, NO_SUCH_MIGRATION_HERE.en, undefined]).toContain(res.body.message);
-      expect(['Not found', 'not_found']).toContain(res.body.error);
+      expect(['Not found', 'not_found', 'migration_not_found']).toContain(res.body.error);
     });
 
     it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
@@ -92,6 +93,16 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
       expect(res.status).not.toBe(404);
     });
   }
+
+  it("answers the migrations' doors in the one shape: the code, and the sentence in English and Dutch (0182 T3)", async () => {
+    const res = await request(app).get(`/api/migrations/${NO_UUID}/runs`);
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: 'migration_not_found',
+      message: NO_SUCH_MIGRATION_HERE.en,
+      messageNl: NO_SUCH_MIGRATION_HERE.nl,
+    });
+  });
 
   it('answers a query id that is no UUID as the description answers a migration that is not there: GET /api/permissions/report?mappingId=', async () => {
     const res = await request(app).get(`/api/permissions/report?mappingId=${NO_UUID}`);

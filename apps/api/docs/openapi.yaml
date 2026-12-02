@@ -3016,7 +3016,7 @@ paths:
             (workplan 0136 T5): an export archive at a path on this service's own
             machine — for a new connection, or in a reused one's override —
             refused before anything is stored. That refusal also carries
-            `fields: [path]` and `reason`, the same sentence as `message`.
+            `fields: [path]` beside its `message`.
             An archive whose `sourceConfig.where` is `target` (workplan 0148
             T9) is read from a folder of the destination's own files, so a
             destination that cannot serve it is refused at `targetType`: JMAP,
@@ -3299,7 +3299,6 @@ paths:
                       error: { type: string, enum: [revision_refused, lifecycle_refused, duplicate_mapping] }
                       message: { type: string }
                       messageNl: { type: string, description: 'The same sentence in Dutch, on a test_migration or recent_only refusal.' }
-                      hint: { type: string }
                       code:
                         type: string
                         enum: [own_door, after_cutover, finished, before_cutover, unknown, test_migration, recent_only]
@@ -3380,11 +3379,11 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Nothing was changed. `Conflict`: the migration is past cutover.
+            Nothing was changed. `after_cutover`: the migration is past cutover.
             `grant_withdrawn` or `awaiting_grant`: nobody's grant lets a pass
-            read the account, with `reason` saying whose. An `awaiting_grant`
+            read the account, with `message` saying whose. An `awaiting_grant`
             for a migration that has never run, whose person's move was ever
-            started, also carries `startsWhenGranted: true`, and its `reason`
+            started, also carries `startsWhenGranted: true`, and its `message`
             says it starts by itself once that person has connected (ADR-0035's
             amendment, start when granted). `platform_held`: an operator hold
             is open (`PlatformHeld`). `account_closed`: the organisation was
@@ -3453,7 +3452,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `kind_refused`, with a `reason` that says what to do instead: the
+            `kind_refused`, with a `message` that says what to do instead: the
             data type is already there, one side cannot carry it, the last Test
             measured that it cannot, or the migration is past cutover. Or
             `account_closed` (`AccountClosed`): the organisation was closed
@@ -3509,7 +3508,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `stop_refused`, with `refused` the stable part and a `reason` that
+            `stop_refused`, with `refused` the stable part and a `message` that
             says what to do instead: `not_running` (the migration is paused,
             in its cutover or finished), `not_a_path` (the migration does not
             carry this data type), `not_stoppable` (the data type is past its
@@ -3550,7 +3549,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `resume_refused`, with `refused` and a `reason`: `not_running`,
+            `resume_refused`, with `refused` and a `message`: `not_running`,
             `not_a_path` or `not_stoppable`, as for a stop. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. A stop is not refused
@@ -3615,15 +3614,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `end_refused`, with `refused` the stable part and a `reason`:
+            `end_refused`, with `refused` the stable part and a `message`:
             `not_running` (the migration or the data type is paused or never
             started; `status` names it), `not_a_path` (the migration does not
             carry this data type), `unresolved_failures` (`count` of its
             own failures waiting on a decision; `forceable` true), or
             `test_migration` (a test migration is never finished, workplan
             0162 T3: delete it when the test is over). That last one is said
-            in both languages: `message` and `reason` in English, `messageNl`
-            and `reasonNl` in Dutch.
+            in both languages: `message` in English, `messageNl` in Dutch.
 
   /api/migrations/{mappingId}/domains/{domain}/keep:
     parameters:
@@ -3673,7 +3671,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `keep_refused`, with `refused` and a `reason`: `not_running`,
+            `keep_refused`, with `refused` and a `message`: `not_running`,
             `not_a_path`, `stopped` (resume it first, or end it), or
             `test_migration` (a test migration is never finished, workplan
             0162 T3; in both languages, as End says it). Or
@@ -3871,7 +3869,7 @@ paths:
                   - type: object
                     required: [error, message, messageNl]
                     properties:
-                      error: { type: string, enum: ['Not found'] }
+                      error: { type: string, enum: [migration_not_found] }
                       message: { type: string }
                       messageNl: { type: string }
                   - $ref: '#/components/schemas/Error'
@@ -4004,7 +4002,6 @@ paths:
                       error: { type: string, enum: [cutover_refused] }
                       message: { type: string }
                       messageNl: { type: string, description: 'The same sentence in Dutch, on a recent_only refusal.' }
-                      hint: { type: string }
                       code: { type: string, enum: [under_way, closed, cut_over_by_data_type, whole_under_way, not_a_path, test_migration, recent_only] }
                       state: { type: string, enum: [CUTOVER_IN_PROGRESS, GRACE_PERIOD, COMPLETED] }
                   - { $ref: '#/components/schemas/PlatformHeld' }

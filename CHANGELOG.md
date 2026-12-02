@@ -25,6 +25,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   helper in another file, or `next(err)`. `messagePair` (`@openmig/shared`) puts a sentence and
   its Dutch on the wire as `message` and `messageNl`, as `reasonPair` does for `reason`. Nothing
   the API answers changes yet.
+- **The migrations' routes refuse in the one shape** (workplan 0182 T3, group 1). Every refusal
+  of `/api/migrations` itself and its doors in `apps/api/src/routes/migrations/index.ts` now goes
+  through `writeRefusal`, and a validation's through `refuseInvalid`: `error` is always a code,
+  `message` the sentence, `messageNl` its Dutch where the server has it, and a door's own fields
+  (`fields`, `details`, `refused`, `tier`, `existingMappingId`, `startsWhenGranted` and the
+  others) beside them, unchanged. A refusal that said its sentence as `reason`, or as both
+  `message` and `reason`, says it once, as `message`, and its `reasonNl` became `messageNl`; the
+  `hint` of the cutover's `cutover_refused` and the status update's `lifecycle_refused`, which
+  named what to do instead, now ends `message`. Codes renamed where a program might have matched
+  them: `Not found` → `migration_not_found`, `Unauthorized` → `not_signed_in`, `Validation error`
+  → `invalid_body` (the issues stay as `details`, and `message` sums them up),
+  `mappingId is required` → `mapping_id_required`, Start's `Conflict` past the cutover →
+  `after_cutover`, and the create door's refusal of a reused account it cannot use
+  (`Validation error`) → `invalid_connection`. Statuses do not change, and neither do 500s.
 
 ### Fixed
 

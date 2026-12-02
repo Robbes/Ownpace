@@ -19,7 +19,7 @@ import {
   activateAddedPath,
   endOrKeepDataType,
   movePathsWithMapping,
-  pathsNeedAYesBody,
+  pathsNeedAYesFields,
   stopOrResumeDataType,
 } from './path-lifecycle-wiring.ts';
 
@@ -30,7 +30,7 @@ import {
  */
 function refusedPastTheTier(res: Response, error: unknown): boolean {
   if (!(error instanceof PathsNeedAYes)) return false;
-  res.status(409).json(pathsNeedAYesBody(error));
+  writeRefusal(res, 409, { error: 'paths_need_a_yes', message: error.message }, pathsNeedAYesFields(error));
   return true;
 }
 import { eq, and, desc, isNull } from 'drizzle-orm';
@@ -197,6 +197,8 @@ import {
   PASS_RUNNING_STATES,
 } from '@openmig/shared';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
+import { refuseInvalid } from '../../refuse-invalid.ts';
 import { probeAnswers } from '../../probe-answer.ts';
 import { readFailureAnswers } from '../../failure-answer.ts';
 import { refusedOverTestLimit } from '../../probe-limit.ts';
@@ -1127,7 +1129,7 @@ export function sourceCredentialRecord(
 // below), before any route of this router asks the database (workplan 0178,
 // A1). The press below had this answer alone; now every route has it.
 const router = idsThatAreNoUuid(Router(), {
-  answers: { mappingId: (res) => void res.status(404).json(NO_SUCH_MIGRATION) },
+  answers: { mappingId: (res) => writeRefusal(res, 404, NO_SUCH_MIGRATION) },
 });
 
 /**
@@ -2277,7 +2279,7 @@ const DropboxBrowseSchema = GoogleBrowseSchema;
 /** The refusal for a body the Dropbox browse cannot read. */
 const DROPBOX_BROWSE_BODY_REFUSAL = {
   error: 'invalid_body',
-  reason:
+  message:
     'Send { refreshToken } and, unless this deployment carries its own Dropbox app, ' +
     '{ clientId, clientSecret } — the App key and App secret, under the same keys the ' +
     'Dropbox source stores.',
@@ -2286,7 +2288,7 @@ const DROPBOX_BROWSE_BODY_REFUSAL = {
 /** The refusal for a body the Google browse cannot read. */
 const GOOGLE_BROWSE_BODY_REFUSAL = {
   error: 'invalid_body',
-  reason:
+  message:
     'Send { refreshToken } and, unless this deployment carries its own Google client, ' +
     '{ clientId, clientSecret } — the values the Drive source stores.',
 } as const;
@@ -2298,11 +2300,11 @@ router.post(
     try {
       const parsed = GoogleBrowseSchema.safeParse(req.body);
       if (!parsed.success) {
-        return void res.status(400).json(GOOGLE_BROWSE_BODY_REFUSAL);
+        return void writeRefusal(res, 400, GOOGLE_BROWSE_BODY_REFUSAL);
       }
       const client = resolveGoogleClient(parsed.data);
       if (!client.ok) {
-        return void res.status(400).json({ error: client.error, reason: client.reason });
+        return void writeRefusal(res, 400, { error: client.error, message: client.reason });
       }
       res.json(
         await listGoogleSharedDrives({
@@ -2327,11 +2329,11 @@ router.post(
     try {
       const parsed = GoogleBrowseSchema.safeParse(req.body);
       if (!parsed.success) {
-        return void res.status(400).json(GOOGLE_BROWSE_BODY_REFUSAL);
+        return void writeRefusal(res, 400, GOOGLE_BROWSE_BODY_REFUSAL);
       }
       const client = resolveGoogleClient(parsed.data);
       if (!client.ok) {
-        return void res.status(400).json({ error: client.error, reason: client.reason });
+        return void writeRefusal(res, 400, { error: client.error, message: client.reason });
       }
       res.json(
         await listGoogleSharedFolders({
@@ -2362,11 +2364,11 @@ router.post(
     try {
       const parsed = DropboxBrowseSchema.safeParse(req.body);
       if (!parsed.success) {
-        return void res.status(400).json(DROPBOX_BROWSE_BODY_REFUSAL);
+        return void writeRefusal(res, 400, DROPBOX_BROWSE_BODY_REFUSAL);
       }
       const client = resolveDropboxClient(parsed.data);
       if (!client.ok) {
-        return void res.status(400).json({ error: client.error, reason: client.reason });
+        return void writeRefusal(res, 400, { error: client.error, message: client.reason });
       }
       res.json(
         await listDropboxSharedFolders({
@@ -2384,18 +2386,13 @@ router.post(
 router.post('/test-connection', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const parsed = TestConnectionSchema.safeParse(req.body);
-    if (!parsed.success) {
-      return void res.status(400).json({
-        error: 'invalid_body',
-        reason: parsed.error.issues.map((i) => i.message).join(' '),
-      });
-    }
+    if (!parsed.success) return void refuseInvalid(res, 'invalid_body', parsed.error.issues);
     const body = parsed.data;
     if (body.side === 'source') {
       if (!body.sourceType || !body.sourceConfig) {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'invalid_body',
-          reason: 'Testing the source needs sourceType and sourceConfig.',
+          message: 'Testing the source needs sourceType and sourceConfig.',
         });
       }
       const half = { sourceType: body.sourceType, sourceConfig: body.sourceConfig };
@@ -2403,7 +2400,9 @@ router.post('/test-connection', authenticate, async (req: AuthenticatedRequest, 
       // NOT A PATH ON THIS MACHINE (0136 T5), judged on exactly what the probe
       // would open. See `archive-on-the-server.ts`.
       const onServer = archiveOnServerRefusal(sourceKindFor(body.sourceType), config);
-      if (onServer) return void res.status(400).json(onServer);
+      if (onServer) {
+        return void writeRefusal(res, 400, { error: onServer.error, message: onServer.reason }, { fields: onServer.fields });
+      }
       // One test against the member's limit, then the answer from its parts (0136 T3).
       if (refusedOverTestLimit(req, res)) return;
       const result = probeAnswers('testing a connection', req.tenantId).result(
@@ -2412,20 +2411,16 @@ router.post('/test-connection', authenticate, async (req: AuthenticatedRequest, 
       return void res.json(result);
     }
     if (!body.targetType || !body.targetConfig) {
-      return void res.status(400).json({
+      return void writeRefusal(res, 400, {
         error: 'invalid_body',
-        reason: 'Testing the target needs targetType and targetConfig.',
+        message: 'Testing the target needs targetType and targetConfig.',
       });
     }
     // Half a mail login is refused here as at the create door (workplan 0161
     // T1), before anything is probed: a Test of what could never be stored.
     const halfLogin = halfMailLogin(body.targetType, body.targetConfig);
     if (halfLogin) {
-      return void res.status(400).json({
-        error: 'missing_fields',
-        fields: [halfLogin],
-        reason: halfMailLoginRefusal(halfLogin),
-      });
+      return void writeRefusal(res, 400, { error: 'missing_fields', message: halfMailLoginRefusal(halfLogin) }, { fields: [halfLogin] });
     }
     if (refusedOverTestLimit(req, res)) return;
     // EXACTLY the record create would encrypt (`targetCredentialRecord`), so a
@@ -2481,10 +2476,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
     const tenantId = req.tenantId;
 
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
 
@@ -2616,7 +2608,7 @@ router.get('/pace', authenticate, async (req: AuthenticatedRequest, res: Respons
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found in authentication context' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
     res.json(await paceOfOrganisation(tenantId, getSharedPool()));
@@ -2629,7 +2621,7 @@ router.get('/progress', authenticate, async (req: AuthenticatedRequest, res: Res
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found in authentication context' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
     const mappings = await withTenantDb(tenantId, getSharedPool(), async (db) => {
@@ -2702,10 +2694,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     const body = CreateMappingSchema.parse(req.body);
 
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
 
@@ -2726,20 +2715,18 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
           )
         : sourceConnectionConfig(body);
       const onServer = archiveOnServerRefusal(sourceKindFor(body.sourceType), location);
-      // With `message` too: this door's 400 is documented as the `Error`
-      // shape, and the other refusals here carry one.
-      if (onServer) return void res.status(400).json({ ...onServer, message: onServer.reason });
+      // In the one shape (0182 T3): the sentence as `message`, the field at fault beside it.
+      if (onServer) {
+        return void writeRefusal(res, 400, { error: onServer.error, message: onServer.reason }, { fields: onServer.fields });
+      }
       // And in the destination's files, a destination that can serve it: the
       // superRefine's rule (0148 D11), asked again of the location the pass
       // will read, because a reused row can say `target` when the body does
       // not. The same shape as the schema's refusal, anchored the same way.
       const inTarget = location['where'] === 'target' ? archiveInTargetRefusal(body.targetType) : null;
       if (inTarget) {
-        return void res.status(400).json({
-          error: 'Validation error',
-          message: inTarget,
-          details: [{ code: 'custom', path: ['targetType'], message: inTarget }],
-        });
+        const issue = { code: 'custom', path: ['targetType'], message: inTarget };
+        return void refuseInvalid(res, 'invalid_body', [issue]);
       }
     }
 
@@ -2751,7 +2738,14 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     // pass a day, outside the alpha. Refused before anything is written,
     // saying why and what changes it. No schedule (Automatic) is never refused.
     const atPace = await scheduleRefusalAtPace(tenantId, body.syncConfig.schedule, getSharedPool());
-    if (atPace) return void res.status(409).json(atPace);
+    if (atPace) {
+      return void writeRefusal(
+        res,
+        409,
+        { error: atPace.error, message: atPace.message },
+        { leastMinutesBetweenPasses: atPace.leastMinutesBetweenPasses },
+      );
+    }
     // Nor does anybody who has not accepted the current texts, while the
     // deployment asks (0139 T3): this door stores the source's and the
     // destination's access.
@@ -3091,49 +3085,45 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
   } catch (error) {
     if (refusedPastTheTier(res, error)) return;
     if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: 'Validation error',
-        // The sentences the schema wrote for exactly this refusal, where
-        // serverMessage() finds them — `details` alone left the wizard
-        // rendering the two words 'Validation error' while the refusal that
-        // names both sides of an incoherent choice sat unread in the issue
-        // list (0037 T4).
-        message: error.issues.map((i) => i.message).join(' '),
-        details: error.issues,
-      });
+      // The sentences the schema wrote for exactly this refusal, as `message`,
+      // where serverMessage() finds them — `details` alone left the wizard
+      // rendering the two words 'Validation error' while the refusal that
+      // names both sides of an incoherent choice sat unread in the issue list
+      // (0037 T4). `refuseInvalid` sums them up so (0182 T3).
+      refuseInvalid(res, 'invalid_body', error.issues);
     } else if (error instanceof ConfigError) {
       // A reused account that cannot carry what was asked, found in the
       // create transaction: another role or kind, a face its own Test
       // measured as no (0106 T3a), or Cirrux Drive not connected on it (0160
       // T5). A refusal with its sentence, which until 2026-11-19 reached the
       // person as a 500 that called it a fault on our side. Nothing was stored.
-      res.status(400).json({ error: 'Validation error', message: error.message });
+      // `invalid_connection`: the account the body names cannot be used here (0182 T3).
+      writeRefusal(res, 400, { error: 'invalid_connection', message: error.message });
     } else if (error instanceof ForPersonNotFound) {
-      res.status(PERSON_NOT_FOUND.status).json(PERSON_NOT_FOUND.body);
+      writeRefusal(res, PERSON_NOT_FOUND.status, { error: PERSON_NOT_FOUND.body.error, message: PERSON_NOT_FOUND.body.reason });
     } else if (error instanceof GrantedByAnother) {
       // A destination a person connected themselves, asked to take somebody
       // else's migration, or nobody's (workplan 0174 §4.3). Nothing was stored.
-      res.status(409).json({ error: 'granted_by_another_person', message: error.said.en, messageNl: error.said.nl });
+      writeRefusal(res, 409, { error: 'granted_by_another_person', message: error.said.en, messageNl: error.said.nl });
     } else if (error instanceof DuplicateMappingError) {
       // A refusal the person can act on, so it must not look like a fault:
       // this used to reach them as a 500 about a unique index (0071 T6).
-      res.status(409).json({
-        error: 'duplicate_mapping',
-        existingMappingId: error.existingId,
-        existingMappingName: error.existingName,
-        message: error.message,
-      });
+      writeRefusal(
+        res,
+        409,
+        { error: 'duplicate_mapping', message: error.message },
+        { existingMappingId: error.existingId, existingMappingName: error.existingName },
+      );
     } else if (error instanceof PastTheCap) {
       // Also a refusal the person can act on (0143 T2a): the sentence says how
       // many there are, how many there may be, and what makes room. Its Dutch
       // rides beside it as `messageNl`, as a link holder's refusals do.
-      res.status(409).json({
-        error: 'migration_cap',
-        unfinished: error.unfinished,
-        cap: error.cap,
-        message: error.said.en,
-        messageNl: error.said.nl,
-      });
+      writeRefusal(
+        res,
+        409,
+        { error: 'migration_cap', message: error.said.en, messageNl: error.said.nl },
+        { unfinished: error.unfinished, cap: error.cap },
+      );
     } else {
       // A 500 is a BUG, not a refusal, so its internals must not reach a
       // browser — a driver error can carry a connection string. But "Failed to
@@ -3155,16 +3145,13 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
   try {
     const mappingId = req.params.mappingId;
     if (!mappingId || Array.isArray(mappingId)) {
-      res.status(400).json({ error: "mappingId is required" });
+      writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
       return;
     }
     const tenantId = req.tenantId;
 
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
 
@@ -3280,10 +3267,7 @@ router.get('/:mappingId', authenticate, async (req: AuthenticatedRequest, res: R
     );
 
     if (!mapping) {
-      res.status(404).json({
-        error: 'Not found',
-        message: 'Mapping not found',
-      });
+      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
       return;
     }
 
@@ -3461,17 +3445,14 @@ router.put(
     try {
       const mappingId = req.params.mappingId;
       if (!mappingId || Array.isArray(mappingId)) {
-        res.status(400).json({ error: "mappingId is required" });
+        writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
         return;
       }
       const body = UpdateMappingSchema.parse(req.body);
       const tenantId = req.tenantId;
 
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
         return;
       }
 
@@ -3494,7 +3475,7 @@ router.put(
       // §4.3, D1 (a)): only that person's migrations go there.
       const notTheirs = await withTenantDb(tenantId, pool, (db) => migrationReceivingRefusal(db, tenantId, mappingId));
       if (notTheirs) {
-        res.status(409).json({ error: 'granted_by_another_person', message: notTheirs.en, messageNl: notTheirs.nl });
+        writeRefusal(res, 409, { error: 'granted_by_another_person', message: notTheirs.en, messageNl: notTheirs.nl });
         return;
       }
 
@@ -3580,12 +3561,12 @@ router.put(
           : await withTenantDb(tenantId, pool, (db) => hasCopiedAnything(db, tenantId, mappingId));
       const refused = refusalsFor(proposedRevisions(body), copiedAnything === undefined ? {} : { copiedAnything });
       if (refused.length > 0) {
-        res.status(409).json({
-          error: 'revision_refused',
-          message:
-            'Some of what was asked for cannot change on a migration that already exists.',
-          refused: refused.map((r) => ({ field: r.field, reason: r.reason })),
-        });
+        writeRefusal(
+          res,
+          409,
+          { error: 'revision_refused', message: 'Some of what was asked for cannot change on a migration that already exists.' },
+          { refused: refused.map((r) => ({ field: r.field, reason: r.reason })) },
+        );
         return;
       }
 
@@ -3595,7 +3576,12 @@ router.put(
       // Automatic (null) is never refused.
       const atPace = await scheduleRefusalAtPace(tenantId, body.syncConfig?.schedule, pool);
       if (atPace) {
-        res.status(409).json(atPace);
+        writeRefusal(
+          res,
+          409,
+          { error: atPace.error, message: atPace.message },
+          { leastMinutesBetweenPasses: atPace.leastMinutesBetweenPasses },
+        );
         return;
       }
 
@@ -3804,87 +3790,80 @@ router.put(
 
       if (outcome.kind === 'recent_narrowing') {
         // The table's own refusal, as every revision refused here is given.
-        res.status(409).json({
-          error: 'revision_refused',
-          message: 'Some of what was asked for cannot change on a migration that already exists.',
-          refused: refusalsFor(['recentOnly'], { recentOnly: 'narrowing' }).map((r) => ({
-            field: r.field,
-            reason: r.reason,
-          })),
-        });
+        writeRefusal(
+          res,
+          409,
+          { error: 'revision_refused', message: 'Some of what was asked for cannot change on a migration that already exists.' },
+          { refused: refusalsFor(['recentOnly'], { recentOnly: 'narrowing' }).map((r) => ({ field: r.field, reason: r.reason })) },
+        );
         return;
       }
       if (outcome.kind === 'copied_since') {
         // The table's own refusals, as the check before the transaction gives them.
-        res.status(409).json({
-          error: 'revision_refused',
-          message: 'Some of what was asked for cannot change on a migration that already exists.',
-          refused: refusalsFor(outcome.fields).map((r) => ({ field: r.field, reason: r.reason })),
-        });
+        writeRefusal(
+          res,
+          409,
+          { error: 'revision_refused', message: 'Some of what was asked for cannot change on a migration that already exists.' },
+          { refused: refusalsFor(outcome.fields).map((r) => ({ field: r.field, reason: r.reason })) },
+        );
         return;
       }
       if (outcome.kind === 'duplicate') {
         // The sentence create answers with, for the same index.
-        res.status(409).json({
-          error: 'duplicate_mapping',
-          existingMappingId: outcome.existingId,
-          existingMappingName: outcome.existingName,
-          message: new DuplicateMappingError(outcome.existingId, outcome.existingName).message,
-        });
+        writeRefusal(
+          res,
+          409,
+          { error: 'duplicate_mapping', message: new DuplicateMappingError(outcome.existingId, outcome.existingName).message },
+          { existingMappingId: outcome.existingId, existingMappingName: outcome.existingName },
+        );
         return;
       }
       if (outcome.kind === 'root_refused') {
-        res.status(400).json({
-          error: 'Validation error',
-          details: [{ code: 'custom', path: ['sourceConfig', outcome.field], message: outcome.message }],
-        });
+        const issue = { code: 'custom', path: ['sourceConfig', outcome.field], message: outcome.message };
+        refuseInvalid(res, 'invalid_body', [issue]);
         return;
       }
       if (outcome.kind === 'format_for_another_source') {
         // 400: the request names a setting this migration's source does not
         // have, anchored on the key the way the schema's refusals are.
-        res.status(400).json({
-          error: 'Validation error',
-          details: [
-            {
-              code: 'custom',
-              path: ['sourceConfig', 'nativeFilePolicies'],
-              message:
-                outcome.sourceKind === 'dropbox'
-                  ? 'A Dropbox migration chooses a format for its Paper docs only: ' +
-                    '{ "paper": "markdown" }, "html" or "refuse". Google formats do not apply to it.'
-                  : 'A format for Paper docs applies to a Dropbox migration only, and this ' +
-                    'migration does not copy from Dropbox.',
-            },
-          ],
-        });
+        const issue = {
+          code: 'custom',
+          path: ['sourceConfig', 'nativeFilePolicies'],
+          message:
+            outcome.sourceKind === 'dropbox'
+              ? 'A Dropbox migration chooses a format for its Paper docs only: ' +
+                '{ "paper": "markdown" }, "html" or "refuse". Google formats do not apply to it.'
+              : 'A format for Paper docs applies to a Dropbox migration only, and this ' +
+                'migration does not copy from Dropbox.',
+        };
+        refuseInvalid(res, 'invalid_body', [issue]);
         return;
       }
       if (outcome.kind === 'refused') {
         // 409, not 400: the body is well-formed and understood. What refuses
         // it is the lifecycle of the migration it names — and `code` is the
         // stable part, so a screen can offer the right door without matching
-        // sentence text (the `finishTransition` precedent, 0038 T1).
-        res.status(409).json({
-          error: 'lifecycle_refused',
-          message: outcome.refused.refuse,
-          // Its Dutch where the sentence is ours in both languages: a test
-          // migration's, so a page shows its reader's half.
-          ...(outcome.refused.refuseNl !== undefined ? { messageNl: outcome.refused.refuseNl } : {}),
-          hint: outcome.refused.hint,
-          code: outcome.refused.code,
-          from: outcome.from,
-          to: outcome.to,
-        });
+        // sentence text (the `finishTransition` precedent, 0038 T1). The
+        // hint, which names the door that does what was asked, ends the
+        // sentence (0182 T3).
+        writeRefusal(
+          res,
+          409,
+          {
+            error: 'lifecycle_refused',
+            message: `${outcome.refused.refuse} ${outcome.refused.hint}`,
+            // Its Dutch where the sentence is ours in both languages: a test
+            // migration's, so a page shows its reader's half.
+            ...(outcome.refused.refuseNl !== undefined ? { messageNl: outcome.refused.refuseNl } : {}),
+          },
+          { code: outcome.refused.code, from: outcome.from, to: outcome.to },
+        );
         return;
       }
       const updated = outcome.row;
 
       if (!updated) {
-        res.status(404).json({
-          error: 'Not found',
-          message: 'Mapping not found',
-        });
+        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         return;
       }
 
@@ -3896,10 +3875,7 @@ router.put(
     } catch (error) {
       if (refusedPastTheTier(res, error)) return;
       if (error instanceof z.ZodError) {
-        res.status(400).json({
-          error: 'Validation error',
-          details: error.issues,
-        });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'update_failed', 'updating this migration', error);
       }
@@ -3971,16 +3947,13 @@ router.delete(
     try {
       const mappingId = req.params.mappingId;
       if (!mappingId || Array.isArray(mappingId)) {
-        res.status(400).json({ error: "mappingId is required" });
+        writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
         return;
       }
       const tenantId = req.tenantId;
 
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
         return;
       }
 
@@ -4021,10 +3994,7 @@ router.delete(
       });
 
       if (!deleted) {
-        res.status(404).json({
-          error: 'Not found',
-          message: 'Mapping not found',
-        });
+        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         return;
       }
 
@@ -4058,17 +4028,14 @@ router.post(
     try {
       const { mappingId } = req.params;
       if (!mappingId || Array.isArray(mappingId)) {
-        res.status(400).json({ error: "mappingId is required" });
+        writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
         return;
       }
       const body = TriggerSyncSchema.parse(req.body);
       const tenantId = req.tenantId;
 
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
         return;
       }
 
@@ -4097,10 +4064,7 @@ router.post(
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({
-          error: 'Validation error',
-          details: error.issues,
-        });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'sync_failed', 'starting this sync', error);
       }
@@ -4122,12 +4086,12 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
   try {
     const { mappingId } = req.params;
     if (!mappingId || Array.isArray(mappingId)) {
-      res.status(400).json({ error: 'mappingId is required' });
+      writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
       return;
     }
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found in authentication context' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
     const pool = getSharedPool();
@@ -4138,7 +4102,7 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
         .where(and(eq(schema.mailboxMapping.id, mappingId), eq(schema.mailboxMapping.tenantId, tenantId))),
     );
     if (found.length === 0) {
-      res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
       return;
     }
     res.json(await recordVisit(tenantId, mappingId, pool));
@@ -4169,7 +4133,7 @@ router.post('/:mappingId/visit', authenticate, async (req: AuthenticatedRequest,
  * whose uuid column would refuse it as a 500.
  */
 const NO_SUCH_MIGRATION = {
-  error: 'Not found',
+  error: 'migration_not_found',
   message: NO_SUCH_MIGRATION_HERE.en,
   messageNl: NO_SUCH_MIGRATION_HERE.nl,
 } as const;
@@ -4179,21 +4143,21 @@ router.post('/:mappingId/address-changes/apply', authenticate, async (req: Authe
   try {
     const { mappingId } = req.params;
     if (!mappingId || Array.isArray(mappingId)) {
-      res.status(400).json({ error: 'mappingId is required' });
+      writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
       return;
     }
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found in authentication context' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
       return;
     }
     if (!A_UUID.test(mappingId)) {
-      res.status(404).json(NO_SUCH_MIGRATION);
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
     const shown = (req.body as { digest?: unknown } | undefined)?.digest;
     if (typeof shown !== 'string' || !/^[0-9a-f]{64}$/.test(shown)) {
-      res.status(400).json({
+      writeRefusal(res, 400, {
         error: 'digest_required',
         message: ADDRESS_PRESS_NAMES_NO_TABLE.en,
         messageNl: ADDRESS_PRESS_NAMES_NO_TABLE.nl,
@@ -4204,17 +4168,16 @@ router.post('/:mappingId/address-changes/apply', authenticate, async (req: Authe
       applyNewAddressesHere(db, tenantId, mappingId, req.userId ?? 'unknown', shown),
     );
     if (applied === null) {
-      res.status(404).json(NO_SUCH_MIGRATION);
+      writeRefusal(res, 404, NO_SUCH_MIGRATION);
       return;
     }
     if (applied.moved) {
-      res.status(409).json({
-        error: 'address_table_moved',
-        message: ADDRESS_TABLE_MOVED.en,
-        messageNl: ADDRESS_TABLE_MOVED.nl,
-        digest: applied.digest,
-        rows: applied.rows,
-      });
+      writeRefusal(
+        res,
+        409,
+        { error: 'address_table_moved', message: ADDRESS_TABLE_MOVED.en, messageNl: ADDRESS_TABLE_MOVED.nl },
+        { digest: applied.digest, rows: applied.rows },
+      );
       return;
     }
     res.json({ id: mappingId, applied: true, digest: applied.digest, rows: applied.rows });
@@ -4256,17 +4219,14 @@ router.post(
     try {
       const { mappingId } = req.params;
       if (!mappingId || Array.isArray(mappingId)) {
-        res.status(400).json({ error: "mappingId is required" });
+        writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
         return;
       }
       const body = TriggerCutoverSchema.parse(req.body);
       const tenantId = req.tenantId;
 
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
         return;
       }
 
@@ -4285,10 +4245,7 @@ router.post(
       });
 
       if (mappings.length === 0) {
-        res.status(404).json({
-          error: 'Not found',
-          message: 'Mapping not found',
-        });
+        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         return;
       }
 
@@ -4296,12 +4253,12 @@ router.post(
       // refuses to prepare one, so this door refuses it first, by the rule
       // below, and nothing is enqueued.
       if (mappings[0]!.testMarker !== null) {
-        res.status(409).json({
-          error: 'cutover_refused',
-          message: A_TEST_IS_NOT_SWITCHED_OVER.en,
-          hint: 'Nothing was changed.',
-          code: 'test_migration',
-        });
+        writeRefusal(
+          res,
+          409,
+          { error: 'cutover_refused', message: `${A_TEST_IS_NOT_SWITCHED_OVER.en} Nothing was changed.` },
+          { code: 'test_migration' },
+        );
         return;
       }
       // Nor one that copies only the last 90 days, until it is broadened
@@ -4310,13 +4267,16 @@ router.post(
         parseRecentOnly((mappings[0]!.sourceConfigOverride as Record<string, unknown> | null)?.[RECENT_ONLY_FIELD]) !==
         undefined;
       if (!recentOnlyIsSwitchedOver(recentOnly)) {
-        res.status(409).json({
-          error: 'cutover_refused',
-          message: A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.en,
-          messageNl: A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.nl,
-          hint: 'Nothing was changed.',
-          code: 'recent_only',
-        });
+        writeRefusal(
+          res,
+          409,
+          {
+            error: 'cutover_refused',
+            message: `${A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.en} Nothing was changed.`,
+            messageNl: A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER.nl,
+          },
+          { code: 'recent_only' },
+        );
         return;
       }
 
@@ -4338,12 +4298,17 @@ router.post(
 
       // Only a data type the migration carries is cut over on its own.
       if (body.domain !== undefined && !carried!.includes(body.domain)) {
-        res.status(409).json({
-          error: 'cutover_refused',
-          message: `This migration does not carry ${body.domain}; it carries ${carried!.join(', ') || 'no data type'}.`,
-          hint: 'Name a data type the migration carries. Nothing was changed.',
-          code: 'not_a_path',
-        });
+        writeRefusal(
+          res,
+          409,
+          {
+            error: 'cutover_refused',
+            message:
+              `This migration does not carry ${body.domain}; it carries ${carried!.join(', ') || 'no data type'}. ` +
+              'Name a data type the migration carries. Nothing was changed.',
+          },
+          { code: 'not_a_path' },
+        );
         return;
       }
 
@@ -4352,20 +4317,24 @@ router.post(
       // way (0128 T5, slices 5b and 5c). The job refuses the same.
       const begin = cutoverBeginRefusal(ledgers, body.domain);
       if (begin) {
-        res.status(409).json({ error: 'cutover_refused', message: begin.refuse, hint: begin.hint, code: begin.code });
+        writeRefusal(
+          res,
+          409,
+          { error: 'cutover_refused', message: `${begin.refuse} ${begin.hint}` },
+          { code: begin.code },
+        );
         return;
       }
 
       const decision = prepareTransition(ledger ? (ledger.currentState ?? ledger.state) : undefined);
 
       if ('refuse' in decision) {
-        res.status(409).json({
-          error: 'cutover_refused',
-          message: decision.refuse,
-          hint: decision.hint,
-          code: decision.code,
-          state: decision.from,
-        });
+        writeRefusal(
+          res,
+          409,
+          { error: 'cutover_refused', message: `${decision.refuse} ${decision.hint}` },
+          { code: decision.code, state: decision.from },
+        );
         return;
       }
 
@@ -4447,10 +4416,7 @@ router.post(
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({
-          error: 'Validation error',
-          details: error.issues,
-        });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'cutover_failed', 'starting this cutover', error);
       }
@@ -4476,23 +4442,20 @@ router.get(
     try {
       const mappingId = req.params.mappingId;
       if (!mappingId || Array.isArray(mappingId)) {
-        res.status(400).json({ error: "mappingId is required" });
+        writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
         return;
       }
       const tenantId = req.tenantId;
 
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
         return;
       }
 
       // A migration that is not this organisation's is not found, as at its
       // own door (`GET /:mappingId`), rather than an empty list of runs.
       if (!(await loadMapping(tenantId, mappingId))) {
-        res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+        writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         return;
       }
 
@@ -4590,12 +4553,12 @@ router.post('/:mappingId/discover', authenticate, async (req: AuthenticatedReque
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
-    if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+    if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const body = DiscoverSchema.parse(req.body ?? {});
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
 
     // No `domains`: `run-discovery` resolves the mapping's own scope_selection
     // when the payload omits them, exactly as the start route leaves it to
@@ -4617,7 +4580,7 @@ router.post('/:mappingId/discover', authenticate, async (req: AuthenticatedReque
     res.status(202).json({ success: true, runId: run.id, jobType: 'run-discovery', triggeredAt: new Date().toISOString() });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ error: 'Validation error', details: error.issues });
+      refuseInvalid(res, 'invalid_body', error.issues);
     } else {
       serverFault(res, 'discovery_failed', 'starting discovery', error);
     }
@@ -4643,11 +4606,11 @@ router.get('/:mappingId/discovery', authenticate, async (req: AuthenticatedReque
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
-    if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+    if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
 
     const domains = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       const [stored, scopeRows, said] = await Promise.all([
@@ -4703,11 +4666,11 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
-    if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+    if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const mapping = await loadMapping(tenantId, mappingId);
-    if (!mapping) return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    if (!mapping) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
 
     // The same refusal `startTransition` makes for the appliance, through the
     // same predicate rather than a second copy of the comparison — this line
@@ -4720,7 +4683,7 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     // are exactly the ones where that becomes true. `isAfterCutover` carries
     // that reasoning; two inline comparisons carried none of it.
     if (isAfterCutover(mapping.status)) {
-      return void res.status(409).json({ error: 'Conflict', message: `Cannot start a mapping in '${mapping.status}' state` });
+      return void writeRefusal(res, 409, { error: 'after_cutover', message: `Cannot start a mapping in '${mapping.status}' state` });
     }
 
     // A closed organisation (0085 T2), before the grant's refusals and before
@@ -4743,7 +4706,7 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
     // said no to. The builder refuses it too; this is where the owner hears it.
     if (mapping.grantWithdrawnAt) {
       const withdrawn = grantWithdrawnRefusal(mapping.grantWithdrawnAt).en;
-      return void res.status(409).json({ error: 'grant_withdrawn', message: withdrawn, reason: withdrawn });
+      return void writeRefusal(res, 409, { error: 'grant_withdrawn', message: withdrawn });
     }
     const waiting = await awaitingGrant(tenantId, mappingId, mapping.sourceSecretRef);
     if (waiting) {
@@ -4758,12 +4721,12 @@ router.post('/:mappingId/start', authenticate, async (req: AuthenticatedRequest,
         whose === undefined
           ? waiting
           : `${waiting} It starts by itself once ${whose} has connected: another migration of theirs has been started.`;
-      return void res.status(409).json({
-        error: 'awaiting_grant',
-        message: said,
-        reason: said,
-        ...(whose === undefined ? {} : { startsWhenGranted: true }),
-      });
+      return void writeRefusal(
+        res,
+        409,
+        { error: 'awaiting_grant', message: said },
+        whose === undefined ? undefined : { startsWhenGranted: true },
+      );
     }
 
     const activated = mapping.status !== 'active';
@@ -4873,13 +4836,13 @@ router.post('/:mappingId/domains', authenticate, async (req: AuthenticatedReques
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
-    if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+    if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const parsed = AddKindSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      const reason = `Send { domain } naming one kind: ${DISCOVERY_DOMAINS.join(', ')}.`;
-      return void res.status(400).json({ error: 'invalid_body', message: reason, reason });
+      const said = `Send { domain } naming one kind: ${DISCOVERY_DOMAINS.join(', ')}.`;
+      return void writeRefusal(res, 400, { error: 'invalid_body', message: said });
     }
     const { domain } = parsed.data;
     // A data type added to a closed organisation's migration would be copied
@@ -4961,12 +4924,10 @@ router.post('/:mappingId/domains', authenticate, async (req: AuthenticatedReques
     });
 
     if (outcome.kind === 'not-found') {
-      return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+      return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
     }
     if (outcome.kind === 'refused') {
-      return void res
-        .status(409)
-        .json({ error: 'kind_refused', message: outcome.reason, reason: outcome.reason });
+      return void writeRefusal(res, 409, { error: 'kind_refused', message: outcome.reason });
     }
     res.json({ id: mappingId, added: domain, domains: outcome.domains });
   } catch (error) {
@@ -4996,12 +4957,11 @@ function stopOrResumeRoute(stop: boolean) {
     try {
       const { mappingId, domain: rawDomain } = req.params;
       const tenantId = req.tenantId;
-      if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-      if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+      if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
       const parsed = z.enum(DISCOVERY_DOMAINS).safeParse(rawDomain);
       if (!parsed.success) {
-        const reason = `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.`;
-        return void res.status(400).json({ error: 'invalid_domain', message: reason, reason });
+        return void writeRefusal(res, 400, { error: 'invalid_domain', message: `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.` });
       }
       const domain = parsed.data;
       // A resume re-arms the data type's passes (0085 T2): refused while the
@@ -5013,10 +4973,14 @@ function stopOrResumeRoute(stop: boolean) {
       );
       if ('refused' in outcome) {
         if (outcome.refused === 'not_found') {
-          return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+          return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         }
-        const reason = pathStopRefusalReason(outcome, domain);
-        return void res.status(409).json({ error: `${action}_refused`, refused: outcome.refused, message: reason, reason });
+        return void writeRefusal(
+          res,
+          409,
+          { error: `${action}_refused`, message: pathStopRefusalReason(outcome, domain) },
+          { refused: outcome.refused },
+        );
       }
       res.json({ id: mappingId, domain, stopped: stop, changed: outcome.changed });
     } catch (error) {
@@ -5048,12 +5012,11 @@ function endOrKeepRoute(ending: PathEnding) {
     try {
       const { mappingId, domain: rawDomain } = req.params;
       const tenantId = req.tenantId;
-      if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-      if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+      if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
       const parsed = z.enum(DISCOVERY_DOMAINS).safeParse(rawDomain);
       if (!parsed.success) {
-        const reason = `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.`;
-        return void res.status(400).json({ error: 'invalid_domain', message: reason, reason });
+        return void writeRefusal(res, 400, { error: 'invalid_domain', message: `Name one data type: ${DISCOVERY_DOMAINS.join(', ')}.` });
       }
       const domain = parsed.data;
       const force = String(req.query.force) === 'true';
@@ -5075,29 +5038,25 @@ function endOrKeepRoute(ending: PathEnding) {
       });
       if ('refused' in outcome) {
         if (outcome.refused === 'not_found') {
-          return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+          return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
         }
         // A test migration is neither ended nor kept (workplan 0162 T3). The
         // Finish page shows this refusal, so it is answered in both halves
         // and the page says the one in its reader's language.
         if (outcome.refused === 'test_migration') {
-          return void res.status(409).json({
-            error: `${ending}_refused`,
-            refused: outcome.refused,
-            message: A_TEST_IS_NOT_FINISHED.en,
-            messageNl: A_TEST_IS_NOT_FINISHED.nl,
-            reason: A_TEST_IS_NOT_FINISHED.en,
-            reasonNl: A_TEST_IS_NOT_FINISHED.nl,
-          });
+          return void writeRefusal(
+            res,
+            409,
+            { error: `${ending}_refused`, message: A_TEST_IS_NOT_FINISHED.en, messageNl: A_TEST_IS_NOT_FINISHED.nl },
+            { refused: outcome.refused },
+          );
         }
-        const reason = pathEndingRefusalReason(outcome, domain);
-        return void res.status(409).json({
-          error: `${ending}_refused`,
-          ...outcome,
-          message: reason,
-          reason,
-          ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}),
-        });
+        return void writeRefusal(
+          res,
+          409,
+          { error: `${ending}_refused`, message: pathEndingRefusalReason(outcome, domain) },
+          { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
+        );
       }
       res.json({ id: mappingId, domain, ending, ...outcome });
     } catch (error) {

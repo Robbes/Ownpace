@@ -322,7 +322,8 @@ describe('a migration of files into the account, once disconnected', () => {
         syncConfig: { domains: ['file'] },
       });
     expect(res.status, JSON.stringify(res.body)).toBe(400);
-    expect(JSON.stringify(res.body)).toContain('Connect Cirrux Drive');
+    expect(res.body.error).toBe('invalid_connection');
+    expect(res.body.message).toContain('Connect Cirrux Drive');
     const [n] = await rows<{ n: string | number }>('SELECT count(*) AS n FROM mailbox_mapping WHERE tenant_id = $1', [TENANT]);
     expect(Number(n!.n)).toBe(0);
   });

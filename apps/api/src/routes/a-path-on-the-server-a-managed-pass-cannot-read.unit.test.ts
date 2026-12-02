@@ -153,12 +153,21 @@ function nothingOpened(): void {
   expect(vi.mocked(factory.archiveReaderForLocation), 'a reader was asked for').not.toHaveBeenCalled();
 }
 
-/** The refusal, by its stable code and the two things its sentence must say. */
-function refused(res: request.Response, status: number): void {
+/**
+ * The refusal, by its stable code and the two things its sentence must say.
+ * `said` is the field the sentence is in: the migrations' doors answer it as
+ * `message`, in the one shape (workplan 0182 T3); the connections' doors
+ * still say `reason` until their own group moves.
+ */
+function refused(res: request.Response, status: number, said: 'message' | 'reason' = 'reason'): void {
   expect(res.status, JSON.stringify(res.body)).toBe(status);
   expect(res.body.error).toBe('archive_on_server');
-  expect(res.body.reason).toContain('cannot read a file on the server');
-  expect(res.body.reason).toMatch(/folder of the Nextcloud or WebDAV files the migration writes to/);
+  expect(res.body[said]).toContain('cannot read a file on the server');
+  expect(res.body[said]).toMatch(/folder of the Nextcloud or WebDAV files the migration writes to/);
+  if (said === 'message') {
+    expect(res.body.fields).toEqual(['path']);
+    expect(res.body).not.toHaveProperty('reason');
+  }
 }
 
 beforeEach(() => {
@@ -208,7 +217,7 @@ describe('POST /api/migrations/test-connection — the wizard’s Test', () => {
     const res = await request(app)
       .post('/api/migrations/test-connection')
       .send({ side: 'source', sourceType: 'archive', sourceConfig: mapping(over).sourceConfig });
-    refused(res, 400);
+    refused(res, 400, 'message');
     nothingOpened();
   });
 });
@@ -219,9 +228,8 @@ describe('POST /api/migrations — the create door', () => {
     ['with `where: "disk"` said out loud', { where: 'disk' }],
   ])('refuses a new archive connection %s, and stores nothing', async (_, over) => {
     const res = await request(app).post('/api/migrations').send(mapping(over));
-    refused(res, 400);
-    // This door's documented 400 is the `Error` shape, which carries `message`.
-    expect(res.body.message).toBe(res.body.reason);
+    // This door's documented 400 is the `Error` shape: the sentence is `message`.
+    refused(res, 400, 'message');
     nothingOpened();
     expect(vi.mocked(auth.withTenantDb), 'a refused migration was written').not.toHaveBeenCalled();
   });
@@ -238,7 +246,7 @@ describe('POST /api/migrations — the create door', () => {
           { sourceConnectionId: '11111111-1111-4111-8111-111111111111' },
         ),
       );
-    refused(res, 400);
+    refused(res, 400, 'message');
     nothingOpened();
     // REWRITTEN ON PURPOSE by 0148 T9's review: this asked that the door touch
     // no database at all. The door now READS the stored row first, because

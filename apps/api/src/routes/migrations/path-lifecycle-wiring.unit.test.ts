@@ -462,6 +462,8 @@ describe('a migration begins paused or active, and nothing later', () => {
     const before = await migrations();
     const res = await create(status);
     expect(res.status).toBe(400);
+    // A validation's refusal in the one shape (0182 T3): a code, the issues summed up, the issues.
+    expect(res.body.error).toBe('invalid_body');
     expect(res.body.message).toContain(`not '${status}'`);
     expect(res.body.message).toContain('Keep copying');
     expect(res.body.details.map((d: { path: string[] }) => d.path)).toEqual([['status']]);

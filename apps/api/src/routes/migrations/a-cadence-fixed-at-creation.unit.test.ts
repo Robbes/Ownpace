@@ -221,6 +221,9 @@ describe('the update route, against real rows', () => {
     expect(res.status).toBe(400);
     const details = res.body.details as Array<{ path: string[]; message: string }>;
     expect(details.map((d) => d.path.join('.'))).toEqual(['syncConfig.schedule']);
+    // In the one shape (0182 T3): a code, and the issues summed up as the sentence.
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.message).toBe(details.map((d) => d.message).join(' '));
     expect((await rowOf()).schedule).toBe('0 * * * *');
   });
 

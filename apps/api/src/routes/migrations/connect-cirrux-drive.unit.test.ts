@@ -424,7 +424,9 @@ describe('a migration into the Drive', () => {
   it('is refused while the account stores no Drive grant, in the sentence that names the button', async () => {
     const res = await request(app).post('/api/migrations').send(files());
     expect(res.status, JSON.stringify(res.body)).toBe(400);
-    expect(JSON.stringify(res.body)).toContain('Connect Cirrux Drive');
+    // In the one shape (0182 T3): the reused account is what was refused, and the sentence names the button.
+    expect(res.body.error).toBe('invalid_connection');
+    expect(res.body.message).toContain('Connect Cirrux Drive');
     const [n] = await rows<{ n: string | number }>('SELECT count(*) AS n FROM mailbox_mapping WHERE tenant_id = $1', [TENANT]);
     expect(Number(n!.n)).toBe(0);
   });

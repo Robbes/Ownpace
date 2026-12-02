@@ -1353,7 +1353,7 @@ export const mappingApi = {
    * ADD ONE DATA TYPE TO A MIGRATION THAT ALREADY EXISTS (workplan 0125 T6).
    *
    * Accepted exactly when the detail's `kindChoices` calls it addable; any
-   * other answer is a 409 `kind_refused` whose `reason` says why, and the
+   * other answer is a 409 `kind_refused` whose `message` says why, and the
    * caller shows that sentence rather than its own guess.
    */
   addDomain: async (mappingId: string, domain: string) => {
