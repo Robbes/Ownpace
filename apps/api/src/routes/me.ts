@@ -50,6 +50,7 @@ import {
 } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { log } from '@openmig/shared';
 import {
   LEGAL_DOCUMENTS,
@@ -77,7 +78,7 @@ router.get('/', authenticateSubject, async (req: AuthenticatedRequest, res: Resp
   try {
     const userId = req.userId;
     if (!userId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'No subject on this request' });
       return;
     }
 
@@ -266,25 +267,20 @@ router.post('/acceptance', authenticate, async (req: AuthenticatedRequest, res: 
   try {
     const { tenantId, userId } = req;
     if (!tenantId || !userId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'No organisation or subject on this request' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'No organisation or subject on this request' });
       return;
     }
     const parsed = AcceptanceSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({
+      writeRefusal(res, 400, {
         error: 'invalid_body',
         message: `Send { versions: { ${LEGAL_DOCUMENTS.join(', ')} }, language: ${LEGAL_LANGUAGES.map((l) => `'${l}'`).join(' or ')} }.`,
       });
       return;
     }
     if (!acceptanceAsked()) {
-      res.status(409).json({
-        error: ACCEPTANCE_NOT_ASKED,
-        message: NOT_ASKED_EN,
-        messageNl: NOT_ASKED_NL,
-        reason: NOT_ASKED_EN,
-        reasonNl: NOT_ASKED_NL,
-      });
+      // Said once, as `message` and `messageNl` (workplan 0182 T3).
+      writeRefusal(res, 409, { error: ACCEPTANCE_NOT_ASKED, message: NOT_ASKED_EN, messageNl: NOT_ASKED_NL });
       return;
     }
     const { versions, language } = parsed.data;
@@ -292,15 +288,12 @@ router.post('/acceptance', authenticate, async (req: AuthenticatedRequest, res: 
       recordAcceptance(db, tenantId, userId, versions, language),
     );
     if (outcome.kind === 'not_current') {
-      res.status(409).json({
-        error: VERSION_NOT_CURRENT,
-        message: NOT_CURRENT_EN,
-        messageNl: NOT_CURRENT_NL,
-        reason: NOT_CURRENT_EN,
-        reasonNl: NOT_CURRENT_NL,
-        stale: outcome.stale,
-        current: outcome.current,
-      });
+      writeRefusal(
+        res,
+        409,
+        { error: VERSION_NOT_CURRENT, message: NOT_CURRENT_EN, messageNl: NOT_CURRENT_NL },
+        { stale: outcome.stale, current: outcome.current },
+      );
       return;
     }
     if (outcome.written > 0) {

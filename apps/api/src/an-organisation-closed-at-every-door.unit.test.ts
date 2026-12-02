@@ -924,7 +924,8 @@ describe('once the owner closes the organisation', () => {
 
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(res.body.error).toBe('not_open');
-    expect(res.body.reason).toMatch(/closed already: its window stands until a reopen undoes it/);
+    expect(res.body.message).toMatch(/closed already: its window stands until a reopen undoes it/);
+    expect(res.body).not.toHaveProperty('reason');
     const door = { name: 'close', path: `/api/tenants/${TENANT}/close`, spec: '/api/tenants/{tenantId}/close', accepted: 200 };
     expect(CHECKER.satisfies(CHECKER.responseSchema(door, '409').schema, res.body)).toBe(true);
     expect(await rows(closure, [TENANT]), 'the refused close moved the window').toEqual(before);
@@ -1023,5 +1024,18 @@ describe('once the owner reopens it, each door answers as it did before the clos
     expect(before, 'the open press did not run').toBeDefined();
     expect({ status: res.status, error: res.body?.error }, JSON.stringify(res.body)).toEqual(before);
     if (live.task) expect(enqueued).toEqual([live.task]);
+  });
+
+  // A refusal says a sentence of ours, never an error's own text (workplan
+  // 0182 §3): the reopen answered the text `reopenTenant` threw, which names
+  // the organisation by its id.
+  it('a reopen of an open organisation answers 409 cannot_reopen, in a sentence of ours that names no id', async () => {
+    const res = await asOwner(`/api/tenants/${TENANT}/reopen`).send({});
+    expect(res.status, JSON.stringify(res.body)).toBe(409);
+    expect(res.body).toEqual({
+      error: 'cannot_reopen',
+      message: 'This organisation cannot be reopened: it is not closed, or the time to reopen it has passed.',
+    });
+    expect(res.body.message).not.toContain(TENANT);
   });
 });

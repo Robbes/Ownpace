@@ -218,6 +218,9 @@ describe('an acceptance with its version', () => {
 
       expect(res.status, JSON.stringify(res.body)).toBe(409);
       expect(res.body.error).toBe('version_not_current');
+      expect(res.body.message).toMatch(/changed while the page was open/);
+      expect(res.body.messageNl).toMatch(/gewijzigd terwijl de pagina openstond/);
+      expect(res.body).not.toHaveProperty('reason');
       expect(res.body.stale).toEqual(['privacy']);
       expect(res.body.current).toEqual(CURRENT);
       expect((await acceptances(ASKED, TESTER)).rows).toEqual([]);

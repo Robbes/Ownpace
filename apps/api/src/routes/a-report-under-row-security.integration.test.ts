@@ -179,6 +179,7 @@ describe('the permission report reads one organisation, under row security', () 
         'own filter, and nothing in the database stopped it',
     ).not.toContain(B_ADDRESS);
     expect(res.status, res.text).toBe(409);
+    expect(res.body.error).toBe('address_unstated');
     expect(res.body.message).toContain('does not record which mailbox it reads');
   });
 

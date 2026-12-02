@@ -55,6 +55,28 @@ export function refusalSentence(body: unknown): RefusalSentence | undefined {
 }
 
 /**
+ * What a screen that reads a refused press itself says (workplan 0182 T3): the
+ * refusal's sentence where it was written for the person who pressed, in Dutch
+ * to a Dutch reader where the server sent the Dutch (`refusalSentence`); or
+ * undefined, for the screen's own line in the reader's language.
+ *
+ * Undefined for a validation's refusal: its sentence is the schema's own
+ * English summed up for a program (`refuseInvalid` in the API, its issues as
+ * `details`). It carried no sentence before it moved, so the screen said its
+ * own line, and still does. Undefined too where the body says no `message`:
+ * these screens read `message` alone, and on their doors the appliance's
+ * `reason` is a parser's own words or a sentence for a program.
+ */
+export function sentenceForThePerson(body: unknown, locale?: string): string | undefined {
+  if (typeof body !== 'object' || body === null) return undefined;
+  const b = body as { message?: unknown; details?: unknown };
+  if (Array.isArray(b.details) || said(b.message) === undefined) return undefined;
+  const words = refusalSentence(body);
+  if (words === undefined) return undefined;
+  return locale === 'nl' && words.nl !== undefined ? words.nl : words.en;
+}
+
+/**
  * What a refused press says: its sentence, in Dutch to a Dutch reader where
  * the server sent the Dutch (`refusalSentence`); else the appliance's `hint`;
  * else the code.

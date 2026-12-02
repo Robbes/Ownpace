@@ -174,7 +174,7 @@ describe('the log page', () => {
       statusText: 'Bad Request',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'Bad request', field: 'reference', message: 'A reference is eight characters, 0-9 and a-f.' },
+      data: { error: 'invalid_query', field: 'reference', message: 'A reference is eight characters, 0-9 and a-f.' },
     };
     logMock.mockRejectedValue(refusal);
     mount('/support/log?reference=xyz');

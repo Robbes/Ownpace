@@ -119,22 +119,8 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'enqueue-unless-held.ts': 2,
   'middleware/auth.ts': 17,
   'probe-limit.ts': 1,
-  'routes/access-requests.ts': 15,
-  'routes/address-changes.ts': 3,
-  'routes/attention.ts': 1,
   'routes/connections.ts': 39,
-  'routes/decisions.ts': 13,
-  'routes/invitations.ts': 3,
-  'routes/me.ts': 5,
-  'routes/people.ts': 8,
-  'routes/permissions.ts': 7,
-  'routes/platform-pause.ts': 4,
   'routes/problem-reports.ts': 11,
-  'routes/setup.ts': 6,
-  'routes/shared-addresses.ts': 2,
-  'routes/support.ts': 54,
-  'routes/tenants/index.ts': 22,
-  'routes/tenants/members.ts': 23,
   'routes/unreadable-answers.ts': 2,
   'undecodable-path.ts': 1,
   'unreadable-body.ts': 2,
@@ -148,7 +134,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
  * and `CEILING.anotherWay` with it.
  */
 const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
-  'routes/address-changes.ts': 6,
   'routes/migrations/cirrux-oauth-routes.ts': 4,
   'routes/migrations/dropbox-oauth-routes.ts': 3,
   'routes/migrations/google-oauth-routes.ts': 3,
@@ -160,7 +145,7 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  * refusals to the writer, and never raised: raising one is the edit the
  * review refuses.
  */
-const CEILING = { inPlace: 391, anotherWay: 23 } as const;
+const CEILING = { inPlace: 225, anotherWay: 17 } as const;
 
 /**
  * Where the ceilings started, on 2026-12-01: a ceiling may never pass these.

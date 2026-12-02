@@ -25,8 +25,12 @@ import { PgGroupDefStore } from '@openmig/ledger';
 import { asTenantId } from '@openmig/shared';
 import { renderGroupRunbook } from '@openmig/core';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 
 const router = idsThatAreNoUuid(Router());
+
+/** No organisation on the request, in the one shape (workplan 0182 T3). */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' } as const;
 
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
 function getSharedPool() {
@@ -40,10 +44,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
 
@@ -77,10 +78,7 @@ router.get('/runbook', authenticate, async (req: AuthenticatedRequest, res: Resp
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
 

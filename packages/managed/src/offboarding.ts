@@ -475,11 +475,30 @@ export async function closeTenant(
 }
 
 /**
+ * A reopen the organisation cannot take: it is not closed, or its window has
+ * run out, which a window of 0 has from the moment it closed (0085 T2). The
+ * reopen is one DELETE that matches neither, so here the two are one refusal.
+ * Each door says it in its own words, as it says `OrganisationClosedAlready`:
+ * 409 `cannot_reopen` at both routes, and never this message, which names the
+ * organisation by its id and is for the log (workplan 0182 §3: a refusal's
+ * sentence is ours, never an error's own text).
+ */
+export class OrganisationNotReopenable extends Error {
+  readonly tenantId: string;
+  constructor(tenantId: string) {
+    super(`Cannot reopen tenant ${tenantId}: it is not closed, or its purge window has already passed.`);
+    this.name = 'OrganisationNotReopenable';
+    this.tenantId = tenantId;
+  }
+}
+
+/**
  * Undo a close, while the window is still open.
  *
  * The reason the staged flow exists at all: somebody closes by mistake, or a
  * card dispute resolves, or a bug in the purge is spotted. Once `deleting` has
- * begun there is nothing to come back to and this refuses.
+ * begun there is nothing to come back to and this refuses
+ * (`OrganisationNotReopenable`).
  */
 export async function reopenTenant(db: PgDatabase, tenantId: string, now: Date): Promise<void> {
   // Deleting the closure row IS the reopen, and it carries the whole condition:
@@ -492,11 +511,7 @@ export async function reopenTenant(db: PgDatabase, tenantId: string, now: Date):
      WHERE tenant_id = ${tenantId}::uuid AND purge_after > ${now}
     RETURNING tenant_id
   `);
-  if (resultRows(rows).length === 0) {
-    throw new Error(
-      `Cannot reopen tenant ${tenantId}: it is not closed, or its purge window has already passed.`,
-    );
-  }
+  if (resultRows(rows).length === 0) throw new OrganisationNotReopenable(tenantId);
   await db.execute(sql`
     UPDATE tenant SET status = 'active' WHERE id = ${tenantId}::uuid AND status = 'closed'
   `);
