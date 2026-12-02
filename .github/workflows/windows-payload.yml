@@ -1105,9 +1105,11 @@ jobs:
             # 5. Which path ran, read from the disk.
             $versionAfter = Get-PgVersion $pglite
             $kept = @(Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object { $_.Name.StartsWith('pglite.postgresql-', [System.StringComparison]::OrdinalIgnoreCase) })
+            Write-Host "pglite\PG_VERSION read $versionBefore before this build's start and $versionAfter after it; beside it: $(if ($kept.Count -gt 0) { ($kept | ForEach-Object { $_.Name }) -join ', ' } else { 'nothing kept' })"
             if ($versionAfter -ceq $versionBefore) {
               if ($kept.Count -gt 0) { throw "pglite\PG_VERSION stayed $versionBefore, yet $($kept[0].Name) is beside the database." }
               $ran = 'plain'
+              Write-Host 'Which path ran: the plain upgrade in place. Nothing was carried over, so there is no way back to try.'
             } else {
               if ($kept.Count -ne 1) { throw "pglite\PG_VERSION went from $versionBefore to $versionAfter, and $($kept.Count) directories named pglite.postgresql-* are beside it, where a carry-over keeps one." }
               $keptDir = $kept[0]
@@ -1115,6 +1117,7 @@ jobs:
               if ((Get-PgVersion $keptDir.FullName) -cne $versionBefore) { throw "The kept directory $($keptDir.Name) does not hold the PostgreSQL $versionBefore database." }
               if (-not $upgraded.All.Contains($keptDir.Name)) { throw "This build's start does not name the kept directory $($keptDir.Name) in its output." }
               $ran = 'carried'
+              Write-Host "Which path ran: the carry-over, from PostgreSQL $versionBefore to $versionAfter, the old directory kept as $($keptDir.Name). Now the way back."
               $rows.Add(('| Carried over | `pglite\PG_VERSION` went from `{0}` to `{1}`; the old directory is kept beside it as `{2}`, holding `{0}`, and this build''s output names it |' -f $versionBefore, $versionAfter, $keptDir.Name))
 
               # 6. The way back, as the move's runbook says: the new directory aside, the kept one back.
