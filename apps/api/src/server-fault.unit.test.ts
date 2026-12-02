@@ -19,8 +19,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { Response } from 'express';
 import { inspect } from 'node:util';
-import { log } from '@openmig/shared';
-import { serverFault } from './server-fault.ts';
+import { log, setAppEventSink, type AppEvent } from '@openmig/shared';
+import { configurationFault, serverFault } from './server-fault.ts';
 
 /** Just enough Express Response to see what was sent. */
 function fakeRes() {
@@ -67,7 +67,7 @@ describe('serverFault', () => {
 
     serverFault(res, 'add_failed', 'adding this connection', new Error('boom'));
 
-    const body = (sent.body as { reason: string }).reason;
+    const body = (sent.body as { message: string }).message;
     const ref = /Reference ([0-9a-f]{8})/.exec(body)?.[1];
     expect(ref, 'the response carries no reference to quote').toBeTruthy();
     expect(logged.join('\n'), 'the log line does not carry the same reference').toContain(
@@ -79,16 +79,31 @@ describe('serverFault', () => {
     const { res, sent } = fakeRes();
     serverFault(res, 'rotate_failed', 'replacing these credentials', new Error('boom'));
 
-    const body = sent.body as { error: string; reason: string };
+    const body = sent.body as { error: string; message: string };
     expect(body.error).toBe('rotate_failed');
     // The person did nothing wrong, and the sentence says so — a 500 that
     // reads like a refusal sends somebody hunting through their own input.
-    expect(body.reason).toContain('fault on our side');
-    expect(body.reason).toContain('replacing these credentials');
+    expect(body.message).toContain('fault on our side');
+    expect(body.message).toContain('replacing these credentials');
     // What to do with the reference, in a tester's words (the owner,
     // 2026-10-14): mention it to us. The server log is ours, not theirs.
-    expect(body.reason).toMatch(/Reference [0-9a-f]{8}: mention it when you contact us\.$/);
-    expect(body.reason).not.toMatch(/server log/);
+    expect(body.message).toMatch(/Reference [0-9a-f]{8}: mention it when you contact us\.$/);
+    expect(body.message).not.toMatch(/server log/);
+  });
+
+  it('answers in the one shape every refusal answers: the code, and the sentence as `message` (workplan 0182 §3)', () => {
+    const { res, sent } = fakeRes();
+    serverFault(res, 'list_failed', 'listing your connections', new Error('boom'));
+
+    expect(sent.status).toBe(500);
+    expect(sent.body).toEqual({
+      error: 'list_failed',
+      message: expect.stringMatching(
+        /^Something went wrong listing your connections — this is a fault on our side, not something your input caused\. Reference [0-9a-f]{8}: mention it when you contact us\.$/,
+      ),
+    });
+    // `reason` was the fault's field until it became the writer's 500 case.
+    expect(sent.body).not.toHaveProperty('reason');
   });
 
   it("never prints an error's body, and still prints its message and stack", () => {
@@ -145,9 +160,44 @@ describe('serverFault', () => {
     for (let i = 0; i < 5; i++) {
       const { res, sent } = fakeRes();
       serverFault(res, 'probe_failed', 'testing this connection', new Error('boom'));
-      refs.add(/Reference ([0-9a-f]{8})/.exec((sent.body as { reason: string }).reason)![1]!);
+      refs.add(/Reference ([0-9a-f]{8})/.exec((sent.body as { message: string }).message)![1]!);
     }
     // A reference shared between two faults finds two stacks and settles nothing.
     expect(refs.size).toBe(5);
+  });
+});
+
+/**
+ * A 500 WHOSE SENTENCE IS THE FIX (`every-500-carries-a-reference.unit.test.ts`
+ * names each one): the server lacks a setting only the operator can give it.
+ * In the one shape too (workplan 0182 T3, group 5b), with no reference: there
+ * is no log line to find, and "something went wrong on our side" would replace
+ * the only words that say what to do.
+ */
+describe('configurationFault', () => {
+  it('answers 500 with the code and the sentence as given, and nothing else', () => {
+    const { res, sent } = fakeRes();
+    configurationFault(res, 'payments_not_set_up', 'Mollie API key not configured');
+    expect(sent.status).toBe(500);
+    expect(sent.body).toEqual({ error: 'payments_not_set_up', message: 'Mollie API key not configured' });
+  });
+
+  it('logs nothing and records nothing: it is no fault to look up', () => {
+    const logged = vi.spyOn(log, 'error').mockImplementation(() => {});
+    const events: AppEvent[] = [];
+    setAppEventSink({ record: async (e) => void events.push(e) });
+    try {
+      configurationFault(fakeRes().res, 'auth_not_configured', 'Set JWT_SECRET.');
+      expect(logged).not.toHaveBeenCalled();
+      expect(events).toEqual([]);
+    } finally {
+      setAppEventSink(undefined);
+    }
+  });
+
+  it('refuses a code that is no code, as the writer does, before it answers anything', () => {
+    const { res, sent } = fakeRes();
+    expect(() => configurationFault(res, 'Configuration error', 'Mollie API key not configured')).toThrow(/no code/);
+    expect(sent.status).toBeUndefined();
   });
 });

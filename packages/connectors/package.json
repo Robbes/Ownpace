@@ -22,7 +22,7 @@
     "@openmig/core": "workspace:*",
     "@openmig/shared": "workspace:*",
     "imapflow": "^2.12.2",
-    "jmap-jam": "^0.13.8",
+    "jmap-jam": "^0.13.9",
     "nodemailer": "^10.6.1"
   }
 }

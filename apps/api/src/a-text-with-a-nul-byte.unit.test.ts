@@ -50,7 +50,8 @@ const NUL = '\u0000';
 const SECRET = 'words-that-stay-out-of-the-answer';
 const refused = (res: { status: number; body: unknown; text: string }) => {
   expect(res.status).toBe(400);
-  expect(res.body).toEqual({ error: 'Bad request', message: A_TEXT_WITH_A_NUL });
+  // A code where `error` said `Bad request`, the status's name (0182 T3).
+  expect(res.body).toEqual({ error: 'nul_in_text', message: A_TEXT_WITH_A_NUL });
   expect(res.text).not.toContain(SECRET);
 };
 

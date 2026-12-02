@@ -251,6 +251,13 @@ export function sourceNamesItsHost(kind: string | undefined, config: Record<stri
  * source, in `NOT_CONNECTED` (above), which names no host and nothing inside
  * this service: the category's remedy says what to do, and it is never
  * offered as a provider's message.
+ *
+ * Nor is `fault_on_our_side` (workplan 0182 T10), a fault and not a refusal.
+ * What it keeps is our sentence with its reference (`textToKeep` in
+ * `@openmig/core`), which the rule says as written; were it ever an error's
+ * own words, a socket's among them, the rule would say those without the
+ * address it tried. It is answered by the rule like any failure whose side is
+ * not known.
  */
 const OURS: ReadonlySet<FailureCategory> = new Set<FailureCategory>(['policy_refused', 'too_large']);
 

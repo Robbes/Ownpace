@@ -190,9 +190,10 @@ describe('serverMessage — a fault on our side', () => {
       config,
       data,
     });
+  /** `serverFault`'s 500, as the writer's 500 case answers it (workplan 0182 T3). */
   const FAULT = {
     error: 'list_failed',
-    reason:
+    message:
       'Something went wrong listing your migrations — this is a fault on our side, not something your ' +
       'input caused. Reference 1a2b3c4d: mention it when you contact us.',
   };
@@ -213,7 +214,7 @@ describe('serverMessage — a fault on our side', () => {
   });
 
   it('leaves a 500 without a reference, and another answer that quotes one, as the server said them', () => {
-    expect(serverMessage(answered(500, { error: 'x', reason: 'Something else went wrong.' }))).toBe(
+    expect(serverMessage(answered(500, { error: 'x', message: 'Something else went wrong.' }))).toBe(
       'Something else went wrong.',
     );
     expect(serverMessage(answered(409, { error: 'x', message: 'Busy. Reference 1a2b3c4d.' }))).toBe(
@@ -226,11 +227,15 @@ describe('serverMessage — a fault on our side', () => {
     expect(serverMessage(answered(502, { error: 'report_not_delivered', message: notDelivered }))).toBe(notDelivered);
   });
 
-  it('finds the reference in `reason` or `message`', () => {
+  it('finds the reference in `message`, where every fault says it', () => {
     expect(referenceIn(answered(500, FAULT))).toBe('1a2b3c4d');
     expect(referenceIn(answered(500, { message: 'Oops. Reference 0a0b0c0d; see the log.' }))).toBe('0a0b0c0d');
-    expect(referenceIn(answered(500, { reason: 'No reference here.' }))).toBeUndefined();
+    expect(referenceIn(answered(500, { message: 'No reference here.' }))).toBeUndefined();
     expect(referenceIn(new Error('Reference 1a2b3c4d'))).toBeUndefined();
+  });
+
+  it('reads no reference out of `reason`, which no fault answers since it became the writer\'s 500 case (0182 T3)', () => {
+    expect(referenceIn(answered(500, { error: 'list_failed', reason: 'Something went wrong. Reference 1a2b3c4d.' }))).toBeUndefined();
   });
 });
 
@@ -284,14 +289,17 @@ describe('serverMessage — a refusal with its own Dutch', () => {
 });
 
 /**
- * THE DUTCH BESIDE `reason` (workplan 0182 T2).
+ * THE DUTCH BESIDE `reason` (workplan 0182 T2), AND THEN AS `messageNl` (T3).
  *
- * The API's rate limit answers its 429 with `message`, and with `reason` and
- * `reasonNl` beside it, and no `messageNl` (`apps/api/src/api-rate-limit.ts`).
- * `serverMessage` read `message` first and never read `reasonNl`, so every
- * page that says a 429 through it said it in English to a Dutch reader. The
- * body below is the limiter's, word for word, and the first case holds it to
- * the limiter's source, so the two cannot drift apart unseen.
+ * The API's rate limit answered its 429 with `message`, and with `reason` and
+ * `reasonNl` beside it, and no `messageNl`. `serverMessage` read `message`
+ * first and never read `reasonNl`, so every page that says a 429 through it
+ * said it in English to a Dutch reader; T2 made it read that pair. Since T3's
+ * last group the limiter answers in the one shape, `message` and `messageNl`
+ * (`apps/api/src/api-rate-limit.ts`). The body below is the limiter's, word
+ * for word, and the first case holds it to the limiter's source, so the two
+ * cannot drift apart unseen. No door answers the old pair any more; it is
+ * still read, until T7 drops it.
  */
 describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
   const config = { headers: new AxiosHeaders() };
@@ -307,16 +315,18 @@ describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
     'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
   const NL =
     'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
-  /** What the limiter answers: `{ error, message: en, ...reasonPair(API_TOO_MANY_REQUESTS) }`. */
-  const TOO_MANY = { error: 'Too many requests', message: EN, reason: EN, reasonNl: NL };
+  /** What the limiter answers: `{ error: 'rate_limited', ...messagePair(API_TOO_MANY_REQUESTS) }`. */
+  const TOO_MANY = { error: 'rate_limited', message: EN, messageNl: NL };
+  /** What it answered until 0182 T3's last group: the Dutch as `reasonNl`, beside a `reason` that is `message`. */
+  const OLD_PAIR = { error: 'Too many requests', message: EN, reason: EN, reasonNl: NL };
   afterEach(() => publishLocale('en'));
 
-  it('reads the limiter\'s own sentences, in both languages', () => {
+  it('reads the limiter\'s own sentences, in both languages, in the one shape', () => {
     const limiter = readFileSync(join(import.meta.dirname, '..', '..', '..', 'api', 'src', 'api-rate-limit.ts'), 'utf8');
     expect(limiter).toContain(`en: '${EN}'`);
     expect(limiter).toContain(`nl: '${NL}'`);
-    expect(limiter).toContain('message: API_TOO_MANY_REQUESTS.en,');
-    expect(limiter).toContain('...reasonPair(API_TOO_MANY_REQUESTS),');
+    expect(limiter).toContain("error: 'rate_limited', ...messagePair(API_TOO_MANY_REQUESTS)");
+    expect(limiter).not.toContain('reasonPair');
   });
   it('nl: the rate limit is said in Dutch', () => {
     publishLocale('nl');
@@ -325,6 +335,10 @@ describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
   it('en: the rate limit is said in English', () => {
     publishLocale('en');
     expect(serverMessage(refused(429, TOO_MANY))).toBe(EN);
+  });
+  it('nl: the old pair, `reasonNl` beside a `reason` that is `message`, is still said in Dutch, until T7', () => {
+    publishLocale('nl');
+    expect(serverMessage(refused(429, OLD_PAIR))).toBe(NL);
   });
   it('nl: a refusal that says why in `reason` alone is said in its `reasonNl`', () => {
     publishLocale('nl');
@@ -344,7 +358,8 @@ describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
   });
   it('nl, with no Dutch or an empty one: the English as said', () => {
     publishLocale('nl');
-    expect(serverMessage(refused(429, { ...TOO_MANY, reasonNl: '' }))).toBe(EN);
+    expect(serverMessage(refused(429, { ...TOO_MANY, messageNl: '' }))).toBe(EN);
+    expect(serverMessage(refused(429, { ...OLD_PAIR, reasonNl: '' }))).toBe(EN);
     expect(serverMessage(refused(409, { error: 'in_use', reason: 'In use.' }))).toBe('In use.');
   });
 });
@@ -517,7 +532,11 @@ describe('the membership 403, and who it is really about', () => {
         }),
       );
 
-  const MEMBERSHIP_403 = { status: 403, body: { message: 'No active membership for this tenant' } };
+  /** The membership gate's refusal, as the API answers it (workplan 0182 T3). */
+  const MEMBERSHIP_403 = {
+    status: 403,
+    body: { error: 'not_a_member', message: 'No active membership for this tenant' },
+  };
 
   let original: AxiosAdapter | undefined;
 
@@ -558,6 +577,30 @@ describe('the membership 403, and who it is really about', () => {
     });
   });
 
+  it('knows the refusal by its code, not its words: a reworded sentence still signs out', async () => {
+    // The web compared the sentence, character for character, and a reword
+    // on the API's side left a dead session "logged in" (0182 §2.4). The
+    // code is what a program matches.
+    signedInAs(false);
+    const state = await ask(403, { error: 'not_a_member', message: 'Your membership of this organisation has ended.' });
+    expect(state.isAuthenticated).toBe(false);
+  });
+
+  it('reads no sentence for it: the old words without the code are a 403 like any other', async () => {
+    signedInAs(false);
+    const state = await ask(403, { message: 'No active membership for this tenant' });
+    expect(state.isAuthenticated).toBe(true);
+  });
+
+  it('leaves an invitation not answered yet to the screen: the person has a button to press, not a dead session', async () => {
+    signedInAs(false);
+    const state = await ask(403, {
+      error: 'invitation_unanswered',
+      message: 'You have an invitation to Acme that has not been answered yet. Accept it and this will work.',
+    });
+    expect(state.isAuthenticated).toBe(true);
+  });
+
   it('leaves a platform operator signed in — their session was never the problem', async () => {
     signedInAs(true);
     const state = await ask(MEMBERSHIP_403.status, MEMBERSHIP_403.body);
@@ -585,7 +628,7 @@ describe('the membership 403, and who it is really about', () => {
     // A different 403 — a member opening Billing — never signed anybody out
     // and still must not, for either kind of caller.
     signedInAs(false);
-    const state = await ask(403, { message: 'Owner or admin only' });
+    const state = await ask(403, { error: 'not_permitted', message: 'Insufficient permissions' });
     expect(state.isAuthenticated).toBe(true);
   });
 });

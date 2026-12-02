@@ -3396,7 +3396,9 @@ export interface MigrationStatusStore {
     /**
      * The category the throw site stated (`statedFailureCategoryOf`), which
      * wins over the one the message classifies as, as it does for an item
-     * (0125 T4; workplan 0160, a disconnected Cirrux Drive).
+     * (0125 T4; workplan 0160, a disconnected Cirrux Drive), or
+     * `fault_on_our_side` for our own database's fault: the callers hand on
+     * `categoryOfWhatThrew` (`@openmig/core`, workplan 0182 T10).
      */
     stated?: FailureCategory,
   ): Promise<void>;

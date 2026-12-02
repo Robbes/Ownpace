@@ -64,10 +64,10 @@ const {
 } = vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; reason?: string; hint?: string },
+      readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.reason ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -783,7 +783,7 @@ describe('a fault is not a refusal', () => {
   it('keeps the server’s own words for a fault, marked English on a Dutch page', async () => {
     fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion('a'), deletion('b')] }));
     applyDeletion.mockImplementation(async (_m: string, hash: string) => {
-      if (hash === 'a') throw new DecisionRefusedError({ error: 'deletion_apply_failed', reason: 'Something went wrong.' }, 500);
+      if (hash === 'a') throw new DecisionRefusedError({ error: 'deletion_apply_failed', message: 'Something went wrong.' }, 500);
       return removed(hash);
     });
     renderScreen({ locale: 'nl' });
@@ -795,11 +795,11 @@ describe('a fault is not a refusal', () => {
   });
 
   it.each([
-    ['a fault on the server', new DecisionRefusedError({ error: 'deletion_apply_failed', reason: 'Something went wrong — Reference AB12.' }, 500)],
+    ['a fault on the server', new DecisionRefusedError({ error: 'deletion_apply_failed', message: 'Something went wrong — Reference AB12.' }, 500)],
     ['the appliance’s catch-all', new DecisionRefusedError({ error: 'connect ECONNREFUSED' }, 500)],
     ['a 403 with a code no gate refuses with', new DecisionRefusedError({ error: 'forbidden', reason: 'No.' }, 403)],
     // A gate's code, but on a status no gate answers with: not a refusal.
-    ['a gate’s code on a 500', new DecisionRefusedError({ error: 'not_ours', reason: 'The copy was already there.' }, 500)],
+    ['a gate’s code on a 500', new DecisionRefusedError({ error: 'not_ours', message: 'The copy was already there.' }, 500)],
     ['a hold’s code on a 502', new DecisionRefusedError({ error: 'platform_held', reason: 'Ownpace is being updated.' }, 502)],
     ['a time-out', new Error('timeout of 30000ms exceeded')],
   ])('%s is not known, and nothing after it is ordered', async (_what, error) => {

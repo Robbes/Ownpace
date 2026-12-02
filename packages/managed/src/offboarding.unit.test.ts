@@ -32,6 +32,7 @@ import {
   CLOSE_WINDOWS_DAYS,
   isCloseWindow,
   OrganisationClosedAlready,
+  OrganisationNotClosable,
   OrganisationNotReopenable,
 } from './offboarding.ts';
 import { statementsInTurn, type LedgerDriver, type StatementsInTurn } from '@openmig/ledger';
@@ -407,6 +408,21 @@ describe('closing a tenant', () => {
   // Marked closed with no closure row: no window stands, and none would ever
   // come due ("no row = not closed", managed 0001). The refusal is for a
   // window that stands; this one is closed as any open one is, and gets one.
+  // The support page's Close knew a purge begun since its read by the words
+  // this was thrown with; it knows it by its type now, as both reopens know
+  // `OrganisationNotReopenable` (workplan 0182 T3). The words stay, for the
+  // log and `operator.sh close`, and name the organisation by its id.
+  it('a close of an organisation whose purge has begun, or that is not there, is refused as OrganisationNotClosable', async () => {
+    await conn.query(`UPDATE tenant SET status = 'deleting' WHERE id = $1`, [LEAVING]);
+    await expect(closeTenant(db, LEAVING, 30, 'operator-subject', NOW)).rejects.toBeInstanceOf(OrganisationNotClosable);
+    await expect(closeTenant(db, LEAVING, 30, 'operator-subject', NOW)).rejects.toThrow(
+      `Cannot close tenant ${LEAVING}: it does not exist, or its purge has already started.`,
+    );
+    const absent = '5abb0000-e29b-41d4-a716-446655441899';
+    await expect(closeTenant(db, absent, 30, 'operator-subject', NOW)).rejects.toBeInstanceOf(OrganisationNotClosable);
+    expect(await erasureRecords(LEAVING), 'a refused close wrote a request').toHaveLength(0);
+  });
+
   it('a tenant marked closed with no closure row is closed with a window, and not refused', async () => {
     await conn.query(`UPDATE tenant SET status = 'closed' WHERE id = $1`, [LEAVING]);
     const closed = await closeTenant(db, LEAVING, 30, 'operator-subject', NOW, 7);

@@ -887,10 +887,10 @@ describe('once the owner closes the organisation', () => {
       expect(res.body.error).toBe('account_closed');
       expect(res.body.message).toContain(`closed on ${closedDay}`);
       expect(res.body.message).toContain(purgeDay);
-      expect(res.body.reason).toBe(res.body.message);
-      // Both halves, for a page that shows the reader's language.
+      // Both halves, for a page that shows the reader's language, once each
+      // (0182 T3): `reason` and `reasonNl` said them a second time.
       expect(res.body.messageNl).toContain(purgeDay);
-      expect(res.body.reasonNl).toBe(res.body.messageNl);
+      expect(Object.keys(res.body).sort()).toEqual(['closedAt', 'error', 'message', 'messageNl', 'purgeAfter']);
       expect(day(res.body.purgeAfter)).toBe(purgeDay);
       expect(day(res.body.closedAt)).toBe(closedDay);
       expect(enqueued, 'a closed door enqueued a task').toEqual([]);

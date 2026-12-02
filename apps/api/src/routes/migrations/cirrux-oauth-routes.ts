@@ -286,7 +286,7 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
     log.error('[api] reading whether a Connect Cirrux Drive organisation was closed failed:', error);
     return refuse(500, CIRRUX_CONSENT_FOR_THE_OWNER.notStored);
   }
-  if (closed) return refuse(409, { en: closed.reason, nl: closed.reasonNl });
+  if (closed) return refuse(409, { en: closed.message, nl: closed.messageNl });
 
   const outcome = await exchangeCirruxCode({ code, verifier, clientId: pending.clientId, redirectUri: pending.redirectUri });
   if (!outcome.ok) {

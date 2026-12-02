@@ -21,10 +21,17 @@
  * message stays safe, and quoting the reference finds the detail. Reference
  * `e133a809` is how the create-route 500 was diagnosed at all — this is that,
  * everywhere.
+ *
+ * In the one shape every refusal answers (workplan 0182 §3, T3's last group):
+ * `error`, the code, and `message`, the sentence with its reference, through
+ * the writer's 500 case (`writeFault`), which only this file takes. The
+ * reference stays inside the sentence, where the web and a report have
+ * always read it, and the log line is as it was.
  */
 
 import type { Response } from 'express';
 import { faultOnOurSide, log, loggableError, newReference, recordAppEvent } from '@openmig/shared';
+import { writeFault } from './write-refusal.ts';
 
 /**
  * Log a fault under a new reference, record it for the operator's log page,
@@ -74,5 +81,18 @@ export function faultSentence(
 
 /** Log the fault with a reference and answer a 500 with a safe sentence carrying it. */
 export function serverFault(res: Response, code: string, doing: string, error: unknown): void {
-  res.status(500).json({ error: code, reason: faultSentence(res, code, doing, error) });
+  writeFault(res, { error: code, message: faultSentence(res, code, doing, error) });
+}
+
+/**
+ * A 500 whose sentence is the fix: the server lacks a setting only its
+ * operator can give it (a verifier for tokens, the payment provider's key,
+ * half a VIES requester pair). Said as it is, with no reference: there is no
+ * log line to look up, and "something went wrong on our side" would replace
+ * the only words that say what to do. Each call is named, with its reason, in
+ * `every-500-carries-a-reference.unit.test.ts`; a new one is a deliberate edit
+ * there.
+ */
+export function configurationFault(res: Response, code: string, sentence: string): void {
+  writeFault(res, { error: code, message: sentence });
 }

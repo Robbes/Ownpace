@@ -292,6 +292,53 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `Unauthorized` → `not_signed_in`; every other code stays. A Test's and a folder listing's
   `{ ok: false, reason }`, and a rotation's `notResumed`, are no refusals and stay as they are. The
   managed smoke reads `archive_on_server`'s `message`. Statuses do not change, and neither do 500s.
+- **The doors every request passes, a fault, and an address with nothing at it say why in the one
+  shape** (workplan 0182 T3, group 5b, and T5; #2305). The last refusals the API wrote in place
+  now go through `writeRefusal`: sign-in, the membership gate and the roles (`middleware/auth.ts`),
+  the platform hold and a closed organisation at every door that starts work, the texts not
+  accepted, the limit on tests, the whole API's request limit, and the readers of a body, a path and
+  an id. `error` is always a code, `message` the sentence each already said, `messageNl` its Dutch
+  where the server has it, and a door's own fields (`tenants`, `since`, `closedAt`, `purgeAfter`,
+  `documents`) stay beside them. The hold, a closed organisation and the texts said their sentence
+  twice, as `message` and `reason` (and their Dutch as `messageNl` and `reasonNl`), and say it once;
+  the limit on tests said it as `reason`, and the request limit its Dutch as `reasonNl`: both say
+  `message` and `messageNl` now.
+  - **A fault** (`serverFault`, a 500) answers `{ error, message }`, the sentence with its reference
+    in `message`, where it was `reason`; the log line and the reference are as they were. The three
+    500s whose sentence is the fix answer the same shape, under a code.
+  - **The membership refusal has a code**, `not_a_member`, which the web now signs a dead session out
+    by, where it compared the sentence *No active membership for this tenant*.
+  - **A refused token says its code's sentence**, *Invalid token* or *Token expired*, whichever
+    verifier refused it. The issuer's refusals said the verifier's own words behind `Token
+    verification failed: `, and a token without a claim it must carry said *Missing required claims
+    in token payload*; `message` is never an error's own text (0182 §3), so those words are in the
+    API's log now, `[auth] refused a token (invalid_token): …`, where whoever brings an issuer up
+    reads which check refused the token.
+  - **An `/api` path no route answers** is 404 `route_not_found`, *There is nothing at this
+    address.*, in every method, where Express answered an HTML page. Paths outside `/api` answer as
+    before.
+  - **Codes renamed** where a program might have matched them: `Unauthorized` → `not_signed_in` (no
+    bearer token, or nobody on the request), `token_expired` (*Token expired*, and the issuer's
+    expired token) and `invalid_token` (*Invalid token*, and a token the issuer does not verify);
+    `Forbidden` → `not_a_member` (no membership), `invitation_unanswered` (none, with an invitation
+    waiting), `not_permitted` (*Insufficient permissions*) and `another_organisation` (*Access
+    denied to this tenant*); `Bad Request` → `tenant_id_required`; `Tenant required` →
+    `tenant_required`; `Too many requests` → `rate_limited`; `Bad request` (a text with a NUL
+    character) → `nul_in_text`; `Server Configuration Error` → `auth_not_configured`;
+    `Configuration error` → `payments_not_set_up`; and an id that is no UUID's `Not found` →
+    the code its door answers a row it does not find with (`invoice_not_found`,
+    `payment_method_not_found` on billing's routes, the last to rely on the reader's own default,
+    which says `id_not_found`).
+  - **The description** (`apps/api/docs/openapi.yaml`) has one `Error`: `error`, a code, and
+    `message` required, `messageNl` and `details` beside them, and a door's own fields allowed; its
+    siblings carry the same pair, and no refusal is described with `reason`, `reasonNl` or `hint`.
+    Its `hint` line, whose comma cut the description short, is gone with `hint`.
+  - The support page's Close knows a purge begun since its read by its type
+    (`OrganisationNotClosable`), no longer by the words it was thrown with.
+
+  Statuses do not change, and neither do the sentences, but a refused token's. The writer's guard
+  lists no refusal written in place any more, and holds that only `server-fault.ts` takes the fault
+  path; the four consent callbacks still answer a browser with a page.
 
 ### Fixed
 
@@ -357,6 +404,53 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   way our database fails, and
   `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` a real statement
   timeout on a real ledger; both failed on the old code.
+
+- **A fault of ours is filed under a category of its own, whose remedy is ours** (workplan 0182
+  T10; the owner's words of 2026-12-02). A failure's category was read off its words, and our own
+  database's words are a login's: our database refusing our own role (`28P01`, *password
+  authentication failed*) was filed `auth_expired`. The progress page then told the person to
+  reconnect an account that was fine, with the way to the Accounts page, the person following a
+  migration read that the connection to their account needed renewing, and the migration was
+  asked less and less often, as for a cause only the person can clear. A twelfth category,
+  `fault_on_our_side`, is stated by what threw the failure, never read off its words:
+  - **our own database failing**, as `isOurDatabaseFailing` tells it, on a data type's status row
+    and its `sync.<type>.failed` event in both editions, on an item's row, and on the check's own
+    `verification.<type>.failed` (T9);
+  - **what a run keeps as a sentence of ours** (#2292's `isAFaultOfOurs`), on the operator's log
+    page (`task.<id>.failed`) and in the run's own error.
+
+  A refusal is filed as before, and a target's expired grant is still `auth_expired`. The progress
+  page's remedy is the owner's: *"Something went wrong on our side, not at any of your accounts,
+  so there is nothing for you to change. It carries on once we have put it right; if it stays,
+  send it to us with the reference."*, with *Send it to us* beside it. A person who only follows
+  the migration reads *"Something went wrong on our side, not at any of your accounts. It carries
+  on once it is put right."*, in Dutch with *u* or with *je*. It keeps the migration's cadence, as
+  a rate limit does, the owner's choice, and a reconnect does not press *Sync now* for it. The
+  operator's log page lists it among its categories, `last_error_category` and a failure's
+  `category` may hold it (`openapi.yaml`), and the operator runbook's export says it; a build
+  before this one says no sentence for it, as for any value it does not know.
+
+  Under that remedy our database's own words stood: *password authentication failed for user …*,
+  or a failed query with its parameters. A failure filed `fault_on_our_side` now keeps the
+  sentence every fault on our side is said in, with the reference its error is logged under (the
+  owner's *"3 and 4: yes"*, the same day), as T6 and T9 keep theirs: *"Something went wrong
+  copying the contacts — this is a fault on our side, not something your input caused. Reference
+  1a2b3c4d: mention it when you contact us."* It is kept on a data type's status row, under the
+  `sync.<type>.failed` event's reference, in the run's log in both editions, and on an item's row
+  under a reference of its own (*"…copying this item…"*). A target's or a source's refusal keeps
+  its words.
+  - The progress strip shows the reference on its own line, as before.
+  - The Failures page's *Send it to us* carries the reference, read from the sentence.
+  - For an account a person granted, the sentence is not withheld, since it names nobody's files.
+  - The API's failure rule says it as written.
+
+  Both editions. `packages/core/src/a-fault-of-ours-filed-as-ours.unit.test.ts` (an item, and
+  what a failure keeps), `packages/orchestration/src/a-pass-our-own-database-failed.unit.test.ts`
+  (a pass, and what its row keeps) and
+  `apps/worker/src/jobs/a-fault-of-ours-on-the-operators-log.unit.test.ts` hold each filer;
+  `failure-side-recorded.unit.test.ts` holds what both catches keep, and
+  `apps/web/src/i18n/a-fault-of-ours-in-the-owners-words.unit.test.ts` the words. All failed on
+  the old code.
 
 ### Security
 

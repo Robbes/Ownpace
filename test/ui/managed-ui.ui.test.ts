@@ -602,9 +602,9 @@ const FIXTURES: Record<string, unknown> = {
 /**
  * Forced refusals. A bare number is a status with a generic body; the object
  * form carries the BODY too, because one refusal in this product is keyed on
- * its sentence rather than its status — `api.ts` treats
- * `403 {message: 'No active membership for this tenant'}` as a dead session and
- * signs the caller out, and a generic 403 proves nothing about it.
+ * its code rather than its status — `api.ts` treats
+ * `403 {error: 'not_a_member'}` as a dead session and signs the caller out,
+ * and a generic 403 proves nothing about it.
  */
 const failures = new Map<string, number | { status: number; body: unknown }>();
 /** Every `/api` path the browser asked for, and the ones no fixture knew. */
@@ -1612,7 +1612,7 @@ describe("a sign-in's example (the owner, 2026-09-29)", () => {
  * has only ever walked an ordinary owner's product — and the operator's shipped
  * with six nav entries that each answered
  *
- *     403 { message: 'No active membership for this tenant' }
+ *     403 { error: 'not_a_member', message: 'No active membership for this tenant' }
  *
  * which `api.ts` reads as a dead session and signs them out. Reported from the
  * OTA instance on 2026-08-31: "I see the full menu, and if I click on any menu
@@ -1680,7 +1680,7 @@ describe('signed in as a platform operator', () => {
         expect(
           links,
           `the nav offers ${hidden} to somebody with no organisation. Its first\n` +
-            'request answers 403 "No active membership for this tenant", which\n' +
+            'request answers 403 not_a_member, "No active membership for this tenant", which\n' +
             'api.ts reads as a dead session — so the entry is not merely a dead\n' +
             'end, it signs the operator out.',
         ).not.toContain(hidden);
@@ -1700,7 +1700,7 @@ describe('signed in as a platform operator', () => {
     const restore = asOperator();
     failures.set('GET /api/migrations', {
       status: 403,
-      body: { error: 'Forbidden', message: 'No active membership for this tenant' },
+      body: { error: 'not_a_member', message: 'No active membership for this tenant' },
     });
     try {
       const l = await open('/mappings');
@@ -1762,8 +1762,6 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
         error: 'conditions_not_accepted',
         message: REFUSAL,
         messageNl: REFUSAL,
-        reason: REFUSAL,
-        reasonNl: REFUSAL,
         documents: documents(false).map(({ document, version }) => ({ document, version })),
       },
     });

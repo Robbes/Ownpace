@@ -283,7 +283,7 @@ export type CirruxLinkPage =
 
 /** The effects the ending needs, injected. */
 export interface CirruxLinkEffects {
-  readonly closedOrganisation: (tenantId: string) => Promise<{ reason: string; reasonNl: string } | null>;
+  readonly closedOrganisation: (tenantId: string) => Promise<{ message: string; messageNl: string } | null>;
   readonly finish: (code: string, redirectUri: string, client: GrantClient, verifier: string) => Promise<GrantFinish>;
   readonly store: (target: PersonDriveTarget, secret: Readonly<Record<string, string>>) => Promise<PersonDriveStoreResult>;
   /** After the commit: what waited starts, and the account is measured. Never undoes the grant. */
@@ -340,7 +340,7 @@ export async function decideCirruxLinkEnding(
     log.error('[api] reading whether a Cirrux grant link’s organisation was closed failed:', error);
     return { status: 500, ok: false, reason: NOT_KEPT, link: 'unused' };
   }
-  if (closed) return { status: 409, ok: false, reason: { en: closed.reason, nl: closed.reasonNl }, link: 'unused' };
+  if (closed) return { status: 409, ok: false, reason: { en: closed.message, nl: closed.messageNl }, link: 'unused' };
 
   let finished: GrantFinish;
   try {

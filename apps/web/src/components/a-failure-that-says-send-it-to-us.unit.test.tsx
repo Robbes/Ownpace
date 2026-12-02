@@ -12,6 +12,10 @@
  *  - the link, on the progress strip, carrying the strip's reference;
  *  - following it fills the form in;
  *  - a failed item's line (no reference) links with its category only;
+ *  - a fault of ours links the same way, since its remedy ends *"if it stays,
+ *    send it to us with the reference"* (workplan 0182 T10, 2026-12-02), and a
+ *    failed item's row on the Failures page with the reference its sentence
+ *    carries;
  *  - no link for a failure somebody can act on themselves, when the service
  *    takes no reports, or on the appliance, which has no form.
  */
@@ -21,11 +25,13 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FAILURE_CATEGORIES, faultOnOurSide } from '@openmig/shared';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import LiveProgress, { type LiveProgressRow } from './LiveProgress.tsx';
 import { SendItToUs } from './SendItToUs.tsx';
 import ReportProblem from '../pages/ReportProblem.tsx';
+import Failures from '../pages/Failures.tsx';
 
 const EN = STRINGS.en;
 const getMock = vi.fn();
@@ -33,6 +39,12 @@ vi.mock('../services/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/api.ts')>();
   return { ...actual, default: { get: (...args: unknown[]) => getMock(...args), post: vi.fn() } };
 });
+// The Failures page's queue, read through its own client.
+const fetchFailuresMock = vi.hoisted(() => vi.fn());
+vi.mock('../services/operating-service.ts', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../services/operating-service.ts')>()),
+  fetchFailures: fetchFailuresMock,
+}));
 const edition = vi.hoisted(() => ({ selfhost: false }));
 vi.mock('../services/edition.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../services/edition.ts')>()),
@@ -96,6 +108,20 @@ describe('the progress strip', () => {
     expect(screen.getByText(EN['report.page'].replace('{page}', '/mappings/acme'))).toBeInTheDocument();
   });
 
+  /**
+   * A FAULT OF OURS (workplan 0182 T10; the owner's words of 2026-12-02). Its
+   * remedy ends *"if it stays, send it to us with the reference"*, so the
+   * strip links the form with the reference, as it does for `unknown`.
+   */
+  it('links a fault of ours to the form, with its reference, as its remedy says', async () => {
+    at('/mappings/acme', <LiveProgress domains={[{ ...FAILED, lastErrorCategory: 'fault_on_our_side' }]} />);
+
+    expect(await screen.findByRole('link', { name: EN['failure.sendItToUs'] })).toHaveAttribute(
+      'href',
+      '/report?from=%2Fmappings%2Facme&category=fault_on_our_side&reference=0a1b2c3d&dataType=contact',
+    );
+  });
+
   it('offers nothing for a failure the person can act on themselves', async () => {
     at('/mappings/acme', <LiveProgress domains={[{ ...FAILED, lastErrorCategory: 'auth_expired' }]} />);
 
@@ -105,23 +131,28 @@ describe('the progress strip', () => {
 });
 
 describe("a failed item's line", () => {
-  it('offers nothing for any category but unknown: each of the others has its own way out', async () => {
+  it('offers the form for unknown and a fault of ours alone: each of the others has its own way out', async () => {
     // The item, group and Connections lines pass whatever category they have,
     // so the component is the only thing standing between a customer with an
-    // expired connection and a form they do not need.
-    // Beside an `unknown` one, so the check below runs once the service has
-    // answered, and not before the link could have appeared.
+    // expired connection and a form they do not need. Every category is
+    // drawn, so the check below runs once the service has answered, and not
+    // before a link could have appeared. A fault of ours joined `unknown` on
+    // 2026-12-02 (workplan 0182 T10): the fault is ours to put right, and its
+    // remedy asks to be told if it stays.
     at(
       '/mappings/acme',
       <>
-        <SendItToUs category="auth_expired" />
-        <SendItToUs category="unknown" />
+        {FAILURE_CATEGORIES.map((category) => (
+          <SendItToUs key={category} category={category} />
+        ))}
       </>,
     );
 
     const links = await screen.findAllByRole('link', { name: EN['failure.sendItToUs'] });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', expect.stringContaining('category=unknown'));
+    expect(links.map((link) => new URLSearchParams(link.getAttribute('href')!.split('?')[1]).get('category'))).toEqual([
+      'fault_on_our_side',
+      'unknown',
+    ]);
   });
 
   it('links with its category, and no reference it does not have', async () => {
@@ -131,6 +162,36 @@ describe("a failed item's line", () => {
       'href',
       '/report?from=%2Fmappings%2Facme&category=unknown',
     );
+  });
+});
+
+/**
+ * A FAULT OF OURS ON THE FAILURES PAGE (workplan 0182 T10; the owner's "3 and
+ * 4: yes", 2026-12-02). An item our own database failed on keeps the sentence
+ * every fault on our side is said in, with the reference its error is logged
+ * under, which the row shows as its technical message. Its remedy asks the
+ * reader to send it to us with the reference, so the link carries it.
+ */
+describe("a failed item's row on the Failures page", () => {
+  it('links a fault of ours with the reference its sentence carries', async () => {
+    const kept = faultOnOurSide('copying this item', '0a1b2c3d');
+    fetchFailuresMock.mockResolvedValue({
+      acme: {
+        migrationStatus: 'active',
+        needsDecision: [
+          { naturalKeyHash: 'h-1', domain: 'contact', attempts: 1, needsDecision: true, category: 'fault_on_our_side', lastError: kept },
+        ],
+        retrying: [],
+        howToResolve: { retry: 'Try it again.', accept: 'Migrate without it.', doNothing: 'It stays here.' },
+      },
+    });
+    at('/mappings/acme', <Failures />);
+
+    expect(await screen.findByRole('link', { name: EN['failure.sendItToUs'] })).toHaveAttribute(
+      'href',
+      '/report?from=%2Fmappings%2Facme&category=fault_on_our_side&reference=0a1b2c3d&dataType=contact',
+    );
+    expect(screen.getByText(kept)).toBeInTheDocument();
   });
 });
 

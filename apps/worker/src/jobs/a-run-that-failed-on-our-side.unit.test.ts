@@ -395,7 +395,8 @@ describe("the owner's Finish check (run-verification)", () => {
       const logged = lines.filter((line) => line.includes(`[ref ${reference}]`));
       expect(logged, what).toHaveLength(1);
       expect(logged[0], what).toMatch(OUR_WORDS);
-      // The fault on the operator's log page, under the same reference.
+      // The fault on the operator's log page, under the same reference, and
+      // filed as a fault of ours, never by its words (workplan 0182 T10).
       expect(events, what).toEqual([
         expect.objectContaining({
           level: 'error',
@@ -403,6 +404,7 @@ describe("the owner's Finish check (run-verification)", () => {
           reference,
           tenantId: TENANT,
           mappingId: MAPPING,
+          category: 'fault_on_our_side',
         }),
       ]);
       // And the run fails with it, so the job's own record names it too.
@@ -469,7 +471,13 @@ describe('a removal (apply-one-item), both jobs', () => {
       expect(logged, what).toHaveLength(1);
       expect(logged[0], what).toMatch(OUR_WORDS);
       expect(events, what).toEqual([
-        expect.objectContaining({ event: `task.${name}.failed`, reference, tenantId: TENANT, mappingId: MAPPING }),
+        expect.objectContaining({
+          event: `task.${name}.failed`,
+          reference,
+          tenantId: TENANT,
+          mappingId: MAPPING,
+          category: 'fault_on_our_side',
+        }),
       ]);
       expect(failed.message, what).toContain(`Reference ${reference}.`);
 

@@ -30,7 +30,7 @@ import express from 'express';
 import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { runManagedMigrations } from '@openmig/managed';
+import { OrganisationNotClosable, runManagedMigrations } from '@openmig/managed';
 
 /** Used: an owner signed in, a connection, a migration and a pass. */
 const USED = 'c105e000-e29b-41d4-a716-446655440001';
@@ -88,6 +88,21 @@ vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) =>
     (ref: string) => cancelled.push(ref),
   ),
 );
+
+/**
+ * What the close meets between the page's read and its own, when a case sets
+ * it: the purge beginning in that moment, which no single request can make
+ * happen against a real database. Otherwise the close is the real one.
+ */
+const meanwhile = vi.hoisted(() => ({ thrown: undefined as Error | undefined }));
+vi.mock('../close-account.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../close-account.ts')>();
+  return {
+    ...actual,
+    runCloseCommand: (...args: Parameters<typeof actual.runCloseCommand>) =>
+      meanwhile.thrown ? Promise.reject(meanwhile.thrown) : actual.runCloseCommand(...args),
+  };
+});
 
 const { default: supportRoutes } = await import('./support.ts');
 
@@ -287,6 +302,32 @@ describe('a close is refused before anything is written', () => {
     const res = await close('not-a-uuid', { windowDays: 30, reference: REFERENCE });
     expect(res.status).toBe(400);
     expect(res.body).toEqual({ error: 'invalid_path', message: 'tenantId must be one uuid' });
+  });
+
+  it('an organisation whose erasure began after the page read it: the same 409, known by its refusal, not its words', async () => {
+    caller = OPERATOR;
+    meanwhile.thrown = new OrganisationNotClosable(UNUSED);
+    try {
+      const res = await close(UNUSED, { windowDays: 30, reference: REFERENCE });
+      expect(res.status).toBe(409);
+      expect(res.body).toEqual({ error: 'not_open', message: 'Its erasure has begun, so there is nothing to close' });
+    } finally {
+      meanwhile.thrown = undefined;
+    }
+  });
+
+  it('an error that only says those words is no refusal: a fault with a reference (0182 T3)', async () => {
+    caller = OPERATOR;
+    meanwhile.thrown = new Error(`Cannot close tenant ${UNUSED}: it does not exist, or its purge has already started.`);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const res = await close(UNUSED, { windowDays: 30, reference: REFERENCE });
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({ error: 'support_close_failed', message: expect.stringMatching(/Reference [0-9a-f]{8}/) });
+    } finally {
+      meanwhile.thrown = undefined;
+      vi.restoreAllMocks();
+    }
   });
 
   it('an organisation being erased: 409, and nothing written', async () => {

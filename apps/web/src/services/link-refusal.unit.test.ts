@@ -5,12 +5,13 @@
  * 0182 T2, the review of #2291).
  *
  * The grant and view pages say every refusal through `linkRefusal`, and
- * `/api/grant` and `/api/view` sit behind the API's rate limit, which answers
+ * `/api/grant` and `/api/view` sit behind the API's rate limit, which answered
  * its 429 with `message`, and with `reason` and its Dutch, `reasonNl`, beside
- * it, and no `messageNl` (`apps/api/src/api-rate-limit.ts`). The reader took
- * `message` and its `messageNl` only, so a Dutch link holder read the limit
- * in English. It reads the Dutch of the sentence it shows, as `serverMessage`
- * does, and never the Dutch of another one.
+ * it, and no `messageNl`. The reader took `message` and its `messageNl` only,
+ * so a Dutch link holder read the limit in English. It reads the Dutch of the
+ * sentence it shows, as `serverMessage` does, and never the Dutch of another
+ * one. Since 0182 T3's last group the limiter answers `messageNl`
+ * (`apps/api/src/api-rate-limit.ts`); the old pair is still read, until T7.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -34,8 +35,10 @@ const EN =
   'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
 const NL =
   'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
-/** What the limiter answers: `{ error, message: en, ...reasonPair(API_TOO_MANY_REQUESTS) }`. */
-const TOO_MANY = { error: 'Too many requests', message: EN, reason: EN, reasonNl: NL };
+/** What the limiter answers: `{ error: 'rate_limited', ...messagePair(API_TOO_MANY_REQUESTS) }`. */
+const TOO_MANY = { error: 'rate_limited', message: EN, messageNl: NL };
+/** What it answered until 0182 T3's last group: the Dutch as `reasonNl`, beside a `reason` that is `message`. */
+const OLD_PAIR = { error: 'Too many requests', message: EN, reason: EN, reasonNl: NL };
 
 describe('linkRefusal: the Dutch of the sentence it shows', () => {
   it('nl: the rate limit is said in Dutch', () => {
@@ -51,11 +54,15 @@ describe('linkRefusal: the Dutch of the sentence it shows', () => {
     const two = { message: 'The first sentence.', reason: 'Another sentence.', reasonNl: 'Een andere zin.' };
     expect(linkRefusal(refused(409, two), 'nl', t)).toBe(two.message);
   });
+  it('nl: the old pair, `reasonNl` beside a `reason` that is `message`, is still said in Dutch, until T7', () => {
+    expect(linkRefusal(refused(429, OLD_PAIR), 'nl', t)).toBe(NL);
+  });
   it('nl: a refusal that says why in `reason` alone, in its `reasonNl`', () => {
     expect(linkRefusal(refused(410, { reason: 'Gone.', reasonNl: 'Weg.' }), 'nl', t)).toBe('Weg.');
   });
   it('nl, with no Dutch: the English as served', () => {
-    expect(linkRefusal(refused(429, { ...TOO_MANY, reasonNl: '' }), 'nl', t)).toBe(EN);
+    expect(linkRefusal(refused(429, { ...TOO_MANY, messageNl: '' }), 'nl', t)).toBe(EN);
+    expect(linkRefusal(refused(429, { ...OLD_PAIR, reasonNl: '' }), 'nl', t)).toBe(EN);
   });
   it("a failure with no sentence is the page's own", () => {
     expect(linkRefusal(refused(502, '<html>Bad gateway</html>'), 'nl', t)).toBe('<link.unreadable>');
@@ -112,8 +119,9 @@ describe('refusalSentence: the sentence of a refusal’s body, by the one rule',
     expect(refusalSentences(MOVED)).toEqual({ en: 'Not ready.', nl: 'Nog niet klaar.' });
   });
 
-  it('reads the rate limit, which says its Dutch as `reasonNl`, in Dutch', () => {
+  it('reads the rate limit in Dutch, in the one shape and in the old pair', () => {
     expect(refusalSentences(TOO_MANY)).toEqual({ en: EN, nl: NL });
+    expect(refusalSentences(OLD_PAIR)).toEqual({ en: EN, nl: NL });
   });
 
   it('says the English twice where the server has no Dutch, as `linkRefusal` does', () => {

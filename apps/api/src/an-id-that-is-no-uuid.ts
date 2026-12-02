@@ -21,10 +21,12 @@
  * declares no route with one of these names is not touched by it.
  *
  * TWO WAYS A ROUTER SAYS MORE.
- *   - `answers`: the router's own answer for a row that is not there, where
- *     it has one (the connections'
- *     `{ error: 'connection_not_found', message }`), so a malformed id is
- *     answered as a missing one is, in that router's words.
+ *   - `answers`: the router's own answer for a row that is not there (the
+ *     connections' `{ error: 'connection_not_found', message }`), so a
+ *     malformed id is answered as a missing one is, under that router's code
+ *     (workplan 0182 T3). Every router passes it for every name its routes
+ *     take: the guard holds that no route relies on the check's own default,
+ *     `id_not_found`, which is no door's code.
  *   - `checkedByItsRoutes`: a name whose routes check it themselves, after
  *     sign-in, with an answer of their own the description and their tests
  *     already hold (the operator's routes answer 400 *"must be one uuid"*
@@ -38,6 +40,7 @@
  */
 
 import type { NextFunction, Request, Response, Router } from 'express';
+import { writeRefusal } from './write-refusal.ts';
 
 /**
  * The path parameters that name a row by its `uuid` key, in every router
@@ -70,9 +73,14 @@ export function isUuid(value: unknown): value is string {
 /** What the answer says. The `Error` shape's `message` is shown to a person as it is. */
 export const NOT_FOUND = 'There is nothing here by that id.';
 
-/** The answer for a row that is not there, where a router has none of its own. */
+/**
+ * The answer for a row that is not there, where a router names none of its
+ * own: `id_not_found`, where `error` said `Not found`, the status's name
+ * (0182 T3). No route answers it today: each router says the code its own
+ * unknown-id refusal says, which `an-id-that-is-no-uuid.unit.test.ts` holds.
+ */
 export function notFound(res: Response): void {
-  res.status(404).json({ error: 'Not found', message: NOT_FOUND });
+  writeRefusal(res, 404, { error: 'id_not_found', message: NOT_FOUND });
 }
 
 /** Every check this module made, so the guard can tell one by identity. */

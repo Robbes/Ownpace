@@ -4,7 +4,7 @@
  * A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
  *
  * `apps/web/src/services/api.ts` logs somebody out when the API refuses them
- * for having no membership — and it recognises that refusal by comparing the
+ * for having no membership — and it recognised that refusal by comparing the
  * server's sentence, character for character:
  *
  *     error.response?.data?.message === 'No active membership for this tenant'
@@ -14,29 +14,35 @@
  * route forever, and before this the UI stayed "logged in" rendering a wall of
  * red reads. It is deliberately narrow — a role refusal (a member opening
  * Billing) is also a 403 and must pass through to the screen that knows how to
- * say it — so it cannot be widened to "any 403" and the sentence is the whole
- * mechanism.
+ * say it — so it cannot be widened to "any 403".
  *
- * NOTHING TIED IT TO THE API. The string is written out five times: twice in
+ * NOTHING TIED IT TO THE API. The string was written out five times: twice in
  * `middleware/auth.ts` where the refusal is built, twice more in that
- * middleware's own tests, and once here in the browser.
+ * middleware's own tests, and once in the browser.
  *
  * MEASURED, NOT ASSUMED (2026-08-25). Reword the API's message and update the
  * API-side tests — which is simply what making that change looks like — and
- * the whole suite goes green with the browser still matching the old sentence.
- * The run that established this failed exactly one test,
- * `apps/api/src/middleware/auth-verify.unit.test.ts`, and after fixing that the
- * gap is silent. The next dead-membership session then never logs out, which is
- * the precise bug the comparison was added to fix, restored by a rename that
- * looked complete.
+ * the whole suite went green with the browser still matching the old sentence.
+ * The next dead-membership session then never logs out, which is the precise
+ * bug the comparison was added to fix, restored by a rename that looked
+ * complete.
  *
- * A CONSTANT SHARED BETWEEN THE TWO WOULD BE BETTER and is not available here:
- * `apps/web` and `apps/api` are separate packages, and the edition rule (hard
- * rule 5) keeps the dependency from being invented for one string. So the
- * agreement is enforced the way `status-page.unit.test.ts` enforces gatus's
- * `[BODY].signIn` against `ready.ts` — by a rule that reads both files, which
- * is the established answer in this repository for two files that must say the
- * same thing.
+ * A CODE NOW, AND ONE CONSTANT FOR IT (workplan 0182 T3, its last group). The
+ * refusal says `error: 'not_a_member'`, the code the people routes already
+ * answer for the same fact (whoever asked is no member of this organisation),
+ * and both sides name it by the one constant in `@openmig/shared`,
+ * `NOT_A_MEMBER`, which the web imports as well as the API: a reworded
+ * sentence no longer changes what the browser watches for, and a renamed code
+ * changes both sides at once. What an import cannot hold, this does, by a rule
+ * that reads the files, as `status-page.unit.test.ts` holds gatus's
+ * `[BODY].signIn` against `ready.ts`:
+ *
+ *  - the browser compares the code of a 403, through the constant, and no
+ *    longer the sentence;
+ *  - the API writes the refusal once, under the constant, and answers it at
+ *    both of its sites: `resolveTenant`'s, for somebody who belongs nowhere,
+ *    and the gate's, for somebody who named an organisation they are not in;
+ *  - the constant is the code the people routes answer.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -47,58 +53,44 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const webClient = readFileSync(join(ROOT, 'apps/web/src/services/api.ts'), 'utf8');
 const apiAuth = readFileSync(join(ROOT, 'apps/api/src/middleware/auth.ts'), 'utf8');
+const shared = readFileSync(join(ROOT, 'packages/shared/src/people.ts'), 'utf8');
 
-describe('the sentence the browser watches for is one the API says', () => {
-  /** What `api.ts` compares the server's `message` against, if anything. */
-  const watched = /data\?\.message\s*===\s*'([^']+)'/.exec(webClient);
+/** Whether a source imports `name` from `@openmig/shared`. */
+const importsFromShared = (text: string, name: string): boolean =>
+  [...text.matchAll(/import\s*\{([^}]*)\}\s*from\s*'@openmig\/shared'/g)].some((m) =>
+    m[1]!.split(',').some((part) => part.trim() === name),
+  );
 
-  it('still recognises a refusal by its sentence', () => {
+const SENTENCE = 'No active membership for this tenant';
+
+describe('the refusal the browser signs a dead membership out by is one the API answers', () => {
+  it('is matched by its code in the browser, through the shared constant, never by its sentence', () => {
     expect(
-      watched,
-      "apps/web/src/services/api.ts no longer compares the server's message.\n" +
-        'If the dead-membership logout now works some better way — a code, a\n' +
-        'typed error — rewrite this rule for it. If it was simply dropped, the\n' +
-        'bug it fixed is back: a subject with no active membership 403s on every\n' +
-        'route and the UI stays "logged in" rendering a wall of red reads.',
-    ).toBeTruthy();
+      importsFromShared(webClient, 'NOT_A_MEMBER'),
+      'apps/web/src/services/api.ts no longer imports NOT_A_MEMBER from @openmig/shared.\n' +
+        'If the dead-membership logout now works some better way, rewrite this rule for it.\n' +
+        'If it was simply dropped, the bug it fixed is back: a subject with no active\n' +
+        'membership 403s on every route and the UI stays "logged in" rendering a wall of red.',
+    ).toBe(true);
+    expect(webClient).toMatch(/status === 403 &&\s*error\.response\?\.data\?\.error === NOT_A_MEMBER/);
+    expect(webClient, 'the browser compares a sentence again, which a reword on the API side breaks').not.toMatch(
+      /data\?\.message\s*===/,
+    );
   });
 
-  it('watches for a sentence the API actually produces', () => {
-    const sentence = watched![1]!;
-    // `message:` and not merely the text: prose about the refusal is not the
-    // refusal, and this file's own comments discuss it.
-    expect(
-      apiAuth,
-      `the browser logs somebody out when the API answers exactly:\n\n` +
-        `    "${sentence}"\n\n` +
-        'and apps/api/src/middleware/auth.ts never sends that. The comparison\n' +
-        'therefore never fires, and a subject with no active membership stays\n' +
-        '"logged in" 403ing on every route — the exact bug it was added to fix.\n\n' +
-        'This is what a reword looks like from the browser side: the API tests\n' +
-        'fail loudly and get updated, and this one line is left behind because\n' +
-        'nothing points at it.',
-    ).toContain(`message: '${sentence}'`);
+  it('is written once by the API, under that constant, and answered at both of its sites', () => {
+    expect(importsFromShared(apiAuth, 'NOT_A_MEMBER')).toBe(true);
+    expect(apiAuth).toContain(`const NO_MEMBERSHIP = { error: NOT_A_MEMBER, message: '${SENTENCE}' } as const;`);
+    expect(apiAuth.split(`'${SENTENCE}'`).length - 1, `auth.ts writes "${SENTENCE}" more than once`).toBe(1);
+    // Both sites, not just whichever one is found first: resolveTenant for
+    // somebody who belongs nowhere, and the membership gate for somebody who
+    // named an organisation they are not in. The browser's one comparison has
+    // to cover both, or half of these sessions stay stuck.
+    expect(apiAuth).toMatch(/refusal: \{ status: 403, said: NO_MEMBERSHIP \}/);
+    expect(apiAuth).toMatch(/writeRefusal\(res, 403, NO_MEMBERSHIP\)/);
   });
 
-  /**
-   * BOTH REFUSAL SITES, not just whichever one is found first. `auth.ts` builds
-   * this refusal in two places — `resolveTenant`, for somebody who belongs
-   * nowhere, and the membership check, for somebody who named a tenant they are
-   * not in. The browser's single comparison has to cover both, so a reword that
-   * changed one and missed the other would leave half the sessions stuck.
-   */
-  it('says it the same way everywhere it says it', () => {
-    const sentence = watched![1]!;
-    const sites = apiAuth.split(`message: '${sentence}'`).length - 1;
-    const refusals = apiAuth.split("error: 'Forbidden',").length - 1;
-    expect(
-      sites,
-      `auth.ts sends ${refusals} Forbidden refusals but only ${sites} carry the\n` +
-        `sentence the browser watches for ("${sentence}").\n\n` +
-        'That is fine if the others are role refusals — those must pass through\n' +
-        'to the screen that explains them. It is NOT fine if a membership\n' +
-        'refusal was reworded in one place and not the other, which leaves half\n' +
-        'of these sessions unable to log themselves out. Check which this is.',
-    ).toBeGreaterThanOrEqual(2);
+  it('names by that constant the code the people routes answer for the same fact', () => {
+    expect(shared).toContain("export const NOT_A_MEMBER = 'not_a_member';");
   });
 });

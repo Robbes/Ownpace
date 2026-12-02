@@ -20,9 +20,12 @@ import {
   runFileSync,
   runTaskSync,
   type FileSyncDeps,
+  categoryOfWhatThrew,
+  copyingThe,
   failureSideOf,
   itemsHandled,
   passCounts,
+  textToKeep,
 } from '@openmig/core';
 import { budgetPauseToReason, HALT_IN_WORDS } from '@openmig/shared';
 import { passStepBefore, whyThisDataTypeStops, type PassHalt, type PassSkip } from './stopping-a-pass.ts';
@@ -58,7 +61,6 @@ import {
   domainDeadline,
   domainFailedEvent,
   recordAppEvent,
-  statedFailureCategoryOf,
 } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 
@@ -1195,17 +1197,24 @@ export const runDeltaSyncRun = leavesAReference(
             message: errorMessage,
             side: failureSideOf(error),
             // The category the throw site stated, which wins over the message
-            // (workplan 0160): the same one `markFailed` stores below.
-            stated: statedFailureCategoryOf(error),
+            // (workplan 0160), or our own database's fault, told by what threw
+            // it (0182 T10): the same one `markFailed` stores below.
+            stated: categoryOfWhatThrew(error),
           });
           log.error(`Domain ${domain} sync failed [ref ${failed.reference}]:`, errorMessage);
-          // Record the failure verbatim in the run log (hard rule 9) before
-          // surfacing it. Best-effort: a logging failure must not replace the
-          // real error with a logging error.
+          // What the run log and the status row keep (0182 T10; the owner's
+          // "3 and 4: yes", 2026-12-02): for a fault of ours, our sentence
+          // with the event's reference, whose error the line above logged
+          // under it; a refusal's own words, as before. The same function the
+          // appliance's loop asks (orchestration's runOneDomain).
+          const kept = textToKeep(failed.category, errorMessage, { doing: copyingThe(domain), reference: failed.reference });
+          // Record the failure in the run log (hard rule 9), as kept above,
+          // before surfacing it. Best-effort: a logging failure must not
+          // replace the real error with a logging error.
           try {
             await withTenant(pool, tenantId, async (db) => {
               await new RunStore(db).logEvent(tenantId, runId, 'error',
-                `${domain} sync failed: ${errorMessage}`, { domain });
+                `${domain} sync failed: ${kept}`, { domain });
             });
           } catch (logErr) {
             log.error('Failed to write run event:', logErr);
@@ -1224,10 +1233,10 @@ export const runDeltaSyncRun = leavesAReference(
                 tenantId,
                 mappingId,
                 domain,
-                errorMessage,
+                kept,
                 failureSideOf(error),
                 failed.reference,
-                statedFailureCategoryOf(error),
+                categoryOfWhatThrew(error),
               );
             });
           } catch (statusErr) {

@@ -684,8 +684,10 @@ export const item = pgTable(
      * It is STATED by the code that refused, because that code is ours and
      * already knew: the item was declined by THIS MIGRATION's export policy
      * while the source would have handed it over, so a setting is the remedy
-     * and the item becomes eligible again when it changes. The only category
-     * here whose cause is us.
+     * and the item becomes eligible again when it changes. The first category
+     * here whose cause is us. `fault_on_our_side` (workplan 0182 T10) is
+     * stated too, by what threw it: our own database failing under the item's
+     * write, whose words read `auth_expired`.
      *
      * NULL on every row written before 0049, and not backfilled: classifying
      * old prose without its side is the exact mistake 0048 exists to undo.

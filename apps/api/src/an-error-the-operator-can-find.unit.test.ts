@@ -18,14 +18,14 @@ import { setAppEventSink, type AppEvent } from '@openmig/shared';
 import { serverFault } from './server-fault.ts';
 
 function fakeRes(locals?: Record<string, unknown>) {
-  const sent: { status?: number; body?: { error?: string; reason?: string } } = {};
+  const sent: { status?: number; body?: { error?: string; message?: string } } = {};
   const res = {
     ...(locals ? { locals } : {}),
     status(code: number) {
       sent.status = code;
       return this;
     },
-    json(body: { error?: string; reason?: string }) {
+    json(body: { error?: string; message?: string }) {
       sent.body = body;
       return this;
     },
@@ -60,7 +60,7 @@ describe('a request that answered 500', () => {
       reference: events[0]!.reference,
       tenantId,
     });
-    expect(sent.body?.reason).toContain(`Reference ${events[0]!.reference}`);
+    expect(sent.body?.message).toContain(`Reference ${events[0]!.reference}`);
   });
 
   it('keeps the error text out of the event, where the log line has it', () => {

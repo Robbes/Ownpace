@@ -259,9 +259,17 @@ describe("the owner's Finish check, a data type at a time, on a real ledger", ()
     expect(logged[0]).toMatch(/Failed query/);
     expect(logged[0]).toMatch(/canceling statement due to statement timeout/);
     expect(logged[0]).toMatch(/57014/);
-    // The fault on the operator's log page, under the same reference.
+    // The fault on the operator's log page, under the same reference, filed
+    // as a fault of ours (workplan 0182 T10).
     expect(events).toEqual([
-      { level: 'error', event: 'verification.files.failed', reference, tenantId: TENANT, mappingId: MAPPING },
+      {
+        level: 'error',
+        event: 'verification.files.failed',
+        reference,
+        tenantId: TENANT,
+        mappingId: MAPPING,
+        category: 'fault_on_our_side',
+      },
     ]);
   });
 
