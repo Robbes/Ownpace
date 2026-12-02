@@ -172,7 +172,7 @@ const InvoiceDetailsCard: React.FC<{ free: boolean }> = ({ free }) => {
   }, [party]);
 
   // Ask VIES about the stored number and keep the answer (0111 T2). Refusals
-  // and outages arrive as sentences (`reason`) and render verbatim below the
+  // and outages arrive as sentences (`message`) and render verbatim below the
   // field — an unreachable VIES is a state, not a crash.
   const checkMutation = useMutation({
     mutationFn: () => billingApi.checkVat(),
