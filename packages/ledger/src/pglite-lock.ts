@@ -20,8 +20,8 @@
  * that died is told from one that runs:
  *
  * - a lock left before this machine last started has no holder: on Linux, its
- *   boot id is another (and a touch after now is from before a clock set back
- *   at the start); elsewhere, it was last touched before the start;
+ *   boot id is another (and a touch well after now is from before a clock set
+ *   back at the start); elsewhere, it was last touched before the start;
  * - on this host, in the same process id namespace, by asking whether the
  *   process it names still runs. On Linux, whether that process started when
  *   the holder did: if so, it is the holder, and holds the lock however long
@@ -216,7 +216,8 @@ function runs(pid: number): boolean {
  *
  * - Another start of this machine, by its boot id: no holder on this kernel is from then. A fresh
  *   touch is waited for: another kernel with this hostname, a virtual machine say, whose process
- *   ids mean nothing here. A touch after now is from before a clock set back at the start.
+ *   ids mean nothing here. A touch more than two refreshes after now is from before a clock set
+ *   back at the start.
  * - From another process id namespace: the same, its age decides.
  * - Otherwise the process it names. One that does not run held nothing. On Linux, one that runs is
  *   the holder if it started when the holder did, whatever the lock's age; if it started at
@@ -231,7 +232,9 @@ function judgeOnThisHost(note: LockNote, age: number, staleMs: number, refreshMs
   const fresh = age <= 2 * refreshMs;
   const boot = bootId();
   const comparableBoot = note.boot !== undefined && boot !== undefined;
-  if (comparableBoot && note.boot !== boot) return age >= 0 && fresh ? 'wait' : 'stale';
+  // Fresh either side of now: a file's time has a finer grain than this clock's milliseconds, and
+  // another kernel's clock may run a little ahead.
+  if (comparableBoot && note.boot !== boot) return Math.abs(age) <= 2 * refreshMs ? 'wait' : 'stale';
   const ns = pidNamespace();
   if (note.pidns !== undefined && ns !== undefined && note.pidns !== ns) return age > staleMs ? 'stale-if-quiet' : 'wait';
   // A note with this process's own id was written by an earlier process that had it.

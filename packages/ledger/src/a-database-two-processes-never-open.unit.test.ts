@@ -241,6 +241,18 @@ describe('the appliance\'s lock on its PGlite database', () => {
     }
   }, 10_000);
 
+  it('waits for a lock from another boot touched a moment after now by this clock, as a fresh one (Linux)', async () => {
+    // A file's time has a finer grain than Date.now(), and another kernel's clock may run a little
+    // ahead: a touch a moment after now is a fresh touch, not one from before a clock set back.
+    if (thisBootAndNamespace().boot === undefined) return;
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'just-now', boot: '00000000-0000-4000-8000-000000000000' }));
+    const soon = new Date(Date.now() + 500);
+    utimesSync(path, soon, soon);
+    await expect(holdPgliteLock(path, { waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+    expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('just-now');
+  });
+
   it('takes over at once a lock from another boot whose last touch lies in the future (Linux)', async () => {
     // A clock set back at the start makes a lock from before it look touched just now, or later.
     if (thisBootAndNamespace().boot === undefined) return;

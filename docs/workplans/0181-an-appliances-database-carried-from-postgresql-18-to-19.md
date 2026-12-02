@@ -30,8 +30,8 @@ blocking; four important points and five smaller, all fixed:
   one started at another time took the id since. Everywhere, a lock old by the wall clock is taken
   over only once it stays untouched for two refreshes on the taker's own clock; one touched while
   it is watched is looked at again, until the start has waited as long as it waits.
-- **Smaller:** a lock from another boot touched after now (a clock set back at the start) is
-  taken over; the swap flushes the data root before its first rename too; a refused rename at the
+- **Smaller:** a lock from another boot touched more than two refreshes after now (a clock set
+  back at the start) is taken over, one touched a moment after now still waited for; the swap flushes the data root before its first rename too; a refused rename at the
   finish gives the Windows hint and the warning not to start the release before; the way back
   names the kept directory first and moves one directory per command, so a mistyped name can be
   run again; and `a-carry-over-on-the-disk-in-order.unit.test.ts` watches the calls a crash would
