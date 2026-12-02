@@ -181,7 +181,7 @@ router.post('/mollie', async (req: Request, res: Response) => {
  */
 router.get('/mollie/test', (req: Request, res: Response) => {
   if (process.env.NODE_ENV === 'production') {
-    writeRefusal(res, 404, { error: 'route_not_found', message: 'This route is not found.' });
+    writeRefusal(res, 404, { error: 'route_not_found', message: 'There is nothing at this address.' });
     return;
   }
   res.json({

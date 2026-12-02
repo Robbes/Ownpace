@@ -154,7 +154,7 @@ describe('the check of the webhook’s address, GET /api/billing/webhooks/mollie
     process.env.NODE_ENV = 'production';
     const res = await request(app).get('/api/billing/webhooks/mollie/test');
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'route_not_found', message: 'This route is not found.' });
+    expect(res.body).toEqual({ error: 'route_not_found', message: 'There is nothing at this address.' });
   });
 
   it('says the webhook is configured, outside production', async () => {
