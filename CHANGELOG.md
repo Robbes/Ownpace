@@ -111,11 +111,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `not_pending`, because it cannot tell an unknown decision from one answered already, and an id
   that is no uuid keeps the id reader's 404, so it says `decision_not_found`, a code no other answer
   of the queue says. The web reads these refusals through `serverMessage` and the readers it had,
-  which read `message` first, and matches the codes it already matched; the Team and Attention
-  pages, which read a refusal themselves, say a validation's refusal in their own words, in the
-  reader's language, as before it carried a sentence (`sentenceForThePerson`), since its sentence is
-  the schema's English. The web's tests send the codes the API sends. Statuses do not change, and
-  neither do 500s.
+  which read `message` first, and matches the codes it already matched; the Team page and the
+  *Needs you* page, which read a refusal themselves, say a validation's refusal in their own words,
+  in the reader's language, as before it carried a sentence (`sentenceForThePerson`), since its
+  sentence is the schema's English. The web's tests send the codes the API sends. Statuses do not
+  change, and neither do 500s.
 
 ### Fixed
 
