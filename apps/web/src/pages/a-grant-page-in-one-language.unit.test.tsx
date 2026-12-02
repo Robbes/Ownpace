@@ -173,7 +173,7 @@ describe('a refusal in the page’s language, announced', () => {
 
   it('a refusal after the button shows its Dutch half, as an alert', async () => {
     authorizeMock.mockRejectedValue(
-      refusal(409, { error: 'not_ready', reason: 'Not ready, in English.', reasonNl: 'Nog niet klaar, in het Nederlands.' }),
+      refusal(409, { error: 'not_ready', message: 'Not ready, in English.', messageNl: 'Nog niet klaar, in het Nederlands.' }),
     );
     inLocale('nl');
     renderAt('/grant/abc.def');
@@ -182,7 +182,7 @@ describe('a refusal in the page’s language, announced', () => {
   });
 
   it('a refusal with no Dutch half shows the English one rather than nothing', async () => {
-    readMock.mockRejectedValue(refusal(409, { error: 'x', reason: 'Only English here.' }));
+    readMock.mockRejectedValue(refusal(409, { error: 'x', message: 'Only English here.' }));
     inLocale('nl');
     renderAt('/grant/abc.def');
     expect(await screen.findByRole('alert')).toHaveTextContent('Only English here.');

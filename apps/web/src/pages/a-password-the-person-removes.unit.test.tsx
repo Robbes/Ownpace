@@ -124,7 +124,7 @@ describe('a destination the person connected, on their progress page (0174 §4.3
       statusText: 'Conflict',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'changed', reason: 'Your permission changed since this page was opened.', reasonNl: 'Uw toestemming is gewijzigd.' },
+      data: { error: 'changed', message: 'Your permission changed since this page was opened.', messageNl: 'Uw toestemming is gewijzigd.' },
     });
     withdrawDestinationMock.mockRejectedValue(stale);
     renderPage();

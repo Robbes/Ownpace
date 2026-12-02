@@ -15,7 +15,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { linkRefusal } from './link-refusal.ts';
+import { linkRefusal, refusalSentence, refusalSentences } from './link-refusal.ts';
 import type { StringKey } from '../i18n/strings.ts';
 
 const config = { headers: new AxiosHeaders() };
@@ -61,5 +61,38 @@ describe('linkRefusal: the Dutch of the sentence it shows', () => {
     expect(linkRefusal(refused(502, '<html>Bad gateway</html>'), 'nl', t)).toBe('<link.unreadable>');
     expect(linkRefusal(new AxiosError('Network Error', 'ERR_NETWORK', config), 'nl', t)).toBe('<link.unreachable>');
     expect(linkRefusal(new Error('not a request'), 'nl', t)).toBe('<link.unreadable>');
+  });
+});
+
+/**
+ * THE ONE RULE, FOR EVERY READER OF A LINK'S REFUSAL (workplan 0182 T3). The
+ * grant and view pages, the password card and the code door read a refusal's
+ * body by it, whether an axios error carried the body or `fetch` did.
+ */
+describe('refusalSentence: the sentence of a refusal’s body, by the one rule', () => {
+  /** A refusal of the link pages in the one shape: `message` and `messageNl`. */
+  const MOVED = { error: 'not_ready', message: 'Not ready.', messageNl: 'Nog niet klaar.' };
+
+  it('reads a refusal in the one shape in each language', () => {
+    expect(refusalSentence(MOVED, 'en')).toBe('Not ready.');
+    expect(refusalSentence(MOVED, 'nl')).toBe('Nog niet klaar.');
+    expect(refusalSentences(MOVED)).toEqual({ en: 'Not ready.', nl: 'Nog niet klaar.' });
+  });
+
+  it('reads the rate limit, which says its Dutch as `reasonNl`, in Dutch', () => {
+    expect(refusalSentences(TOO_MANY)).toEqual({ en: EN, nl: NL });
+  });
+
+  it('says the English twice where the server has no Dutch, as `linkRefusal` does', () => {
+    expect(refusalSentences({ error: 'too_many_reports', message: 'Many reports.' })).toEqual({
+      en: 'Many reports.',
+      nl: 'Many reports.',
+    });
+  });
+
+  it('has nothing to say for a body with no sentence in it', () => {
+    expect(refusalSentence({ error: 'json_only' }, 'nl')).toBeNull();
+    expect(refusalSentences('<html>Bad gateway</html>')).toBeNull();
+    expect(refusalSentences(null)).toBeNull();
   });
 });
