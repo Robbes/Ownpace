@@ -193,7 +193,7 @@ describe('a pick', () => {
       const words = STRINGS[locale];
       getPick.mockResolvedValue(ON_FREE);
       pickTier.mockRejectedValue(
-        refused({ error: 'invoice_details_first', reason: 'Your invoice details come first: …' }),
+        refused({ error: 'invoice_details_first', message: 'Your invoice details come first: …' }),
       );
       renderCard(locale);
       // The plan by its name in the page's language: Klein in Dutch (the owner, 2026-11-24).
