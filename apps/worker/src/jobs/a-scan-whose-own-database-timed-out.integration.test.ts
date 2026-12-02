@@ -23,16 +23,17 @@
  * node-postgres (`tenantScopedDb`). The core rule is pinned read by read in
  * `packages/core/src/a-data-type-that-failed-on-our-side.unit.test.ts`.
  *
- * Runs against a Testcontainers Postgres (pnpm test:integration). The files
- * target is stood in and nothing is contacted. UUID family:
- * 0182c900-e29b-41d4-a716-44665544xxxx.
+ * Runs against a Testcontainers Postgres (pnpm test:integration), in a
+ * database of its own made from it and dropped after, so the table it takes
+ * holds up no other test. The files target is stood in and nothing is
+ * contacted. UUID family: 0182c900-e29b-41d4-a716-44665544xxxx.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import { inspect } from 'node:util';
 import { Pool, type PoolClient } from 'pg';
 import { sql } from 'drizzle-orm';
-import { createPgDb } from '@openmig/ledger';
+import { createPgDb, runMigrations } from '@openmig/ledger';
 import {
   asMappingId,
   asTenantId,
@@ -44,8 +45,8 @@ import {
   type VerificationResult,
 } from '@openmig/shared';
 
-const PG_CONNECTION_STRING = process.env.TEST_DATABASE_URL;
-if (!PG_CONNECTION_STRING) {
+const ADMIN_URL = process.env.TEST_DATABASE_URL;
+if (!ADMIN_URL) {
   throw new Error('TEST_DATABASE_URL is not set. Run: pnpm test:integration');
 }
 
@@ -87,6 +88,8 @@ process.env.SYSTEM_DATABASE_URL ??= 'postgres://unused:unused@scan.test.invalid/
 
 const { verifyForTheOwner } = await import('./run-verification.ts');
 
+/** The database this file makes for itself, and drops. */
+let dbName: string;
 let db: ReturnType<typeof createPgDb>;
 /** The scan's pool, whose statements Postgres cancels past the timeout. */
 let scanPool: Pool;
@@ -155,44 +158,50 @@ async function filesOnTheReport(): Promise<VerificationResult['files']> {
 const scan = () => verifyForTheOwner(scanPool, { tenantId: TENANT, mappingId: MAPPING, runId: RUN });
 
 beforeAll(async () => {
-  db = createPgDb(PG_CONNECTION_STRING);
-  scanPool = new Pool({ connectionString: PG_CONNECTION_STRING, statement_timeout: STATEMENT_TIMEOUT_MS });
-  lockers = new Pool({ connectionString: PG_CONNECTION_STRING, max: 1 });
+  dbName = `scan_timed_out_${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
+  const admin = new Pool({ connectionString: ADMIN_URL });
+  await admin.query(`CREATE DATABASE ${dbName}`);
+  await admin.end();
+  const own = new URL(ADMIN_URL);
+  own.pathname = `/${dbName}`;
+  const url = own.toString();
+  await runMigrations({ connectionString: url, logger: () => {} });
+
+  db = createPgDb(url);
+  scanPool = new Pool({ connectionString: url, statement_timeout: STATEMENT_TIMEOUT_MS });
+  lockers = new Pool({ connectionString: url, max: 1 });
 
   await db.execute(sql`
-    INSERT INTO tenant (id, name, status) VALUES (${TENANT}, 'A scan that timed out', 'active')
-    ON CONFLICT (id) DO NOTHING`);
+    INSERT INTO tenant (id, name, status) VALUES (${TENANT}, 'A scan that timed out', 'active')`);
   await db.execute(sql`
     INSERT INTO connection (id, tenant_id, role, kind, display_name, status, config)
-    VALUES (${CONNECTION}, ${TENANT}, 'source', 'imap', 'fixture', 'connected', '{}'::jsonb)
-    ON CONFLICT (id) DO NOTHING`);
+    VALUES (${CONNECTION}, ${TENANT}, 'source', 'imap', 'fixture', 'connected', '{}'::jsonb)`);
   await db.execute(sql`
     INSERT INTO mailbox (id, tenant_id, connection_id, kind, external_id)
     VALUES (${SOURCE_MAILBOX}, ${TENANT}, ${CONNECTION}, 'user', 'source'),
-           (${TARGET_MAILBOX}, ${TENANT}, ${CONNECTION}, 'user', 'target')
-    ON CONFLICT (id) DO NOTHING`);
+           (${TARGET_MAILBOX}, ${TENANT}, ${CONNECTION}, 'user', 'target')`);
   await db.execute(sql`
     INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status)
-    VALUES (${MAPPING}, ${TENANT}, ${SOURCE_MAILBOX}, ${TARGET_MAILBOX}, 'mirror', 'active')
-    ON CONFLICT (id) DO NOTHING`);
-  await db.execute(sql`DELETE FROM scope_selection WHERE tenant_id = ${TENANT} AND mapping_id = ${MAPPING}`);
+    VALUES (${MAPPING}, ${TENANT}, ${SOURCE_MAILBOX}, ${TARGET_MAILBOX}, 'mirror', 'active')`);
   await db.execute(sql`
     INSERT INTO scope_selection (tenant_id, mapping_id, domain, included)
     VALUES (${TENANT}, ${MAPPING}, 'file', true)`);
   // Three files a pass copied.
-  await db.execute(sql`DELETE FROM item WHERE tenant_id = ${TENANT} AND mapping_id = ${MAPPING}`);
   for (const path of FILES) {
     await db.execute(sql`
       INSERT INTO item (tenant_id, mapping_id, domain, item_type, collection, natural_key, natural_key_hash,
                         size_bytes, status)
       VALUES (${TENANT}, ${MAPPING}, 'file', 'file', '/', ${path}, ${fileNaturalKeyHash(path)}, 10, 'copied')`);
   }
-});
+}, 120_000);
 
 afterAll(async () => {
   await scanPool?.end();
   await lockers?.end();
   await db?.close();
+  const admin = new Pool({ connectionString: ADMIN_URL });
+  await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+  await admin.end();
 });
 
 beforeEach(async () => {
