@@ -6,7 +6,9 @@
 
 **2026-12-01: T6 built, for alpha.28** (#2292, merged after alpha.27's tag): the worker's two
 catch-alls keep a fault of ours as the sentence every fault on our side is said in, with a
-reference, and a refusal as before (§2.5, D5 (a)).
+reference, and a refusal as before (§2.5, D5 (a)); our own database failing to connect is told
+by a tag the tenant scope sets. Its review found two more places a fault of ours is said as
+something else: T9 and T10, for alpha.28.
 
 **2026-12-01, planned and decided; nothing is built.** Written from `main` at `ed23a698`
 (alpha.27's C) and merged in alpha.27, on the owner's words of that day: *"Can you add these to
@@ -32,6 +34,8 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🟡 Built, #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
+| T9 A scan's data type that could not be read quotes our own database's error | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. `runVerification` in `packages/core/src/verification.ts` quotes the error into a NOT_VERIFIABLE issue on the report (*"…the target could not be read for this domain: <error>"*), and the reads it covers include our own database's (`getSourceCount`, `getLeftBehindCount`, `getSourceSamples`, the tenant's read): a statement timeout there stores `Failed query: …` and blames the target, where a scan spends most of its time. |
+| T10 The operator's category for a fault of ours | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. The category on the operator's log page is still read off the error's words (`classifyFailure`), so our own database refusing our role (28P01) is filed `auth_expired`, whose remedy is *Reconnect*. |
 
 ## 1. In short
 
