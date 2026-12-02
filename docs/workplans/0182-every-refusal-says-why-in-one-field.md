@@ -4,7 +4,13 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
-**2026-12-01, planned and decided; nothing is built.** Written from `main` at `ed23a698`
+**2026-12-01: T6 built, for alpha.28** (#2292, merged after alpha.27's tag): the worker's two
+catch-alls keep a fault of ours as the sentence every fault on our side is said in, with a
+reference, and a refusal as before (§2.5, D5 (a)); our own database failing to connect is told
+by a tag the tenant scope sets. Its review found two more places a fault of ours is said as
+something else: T9 and T10, for alpha.28.
+
+**2026-12-01, planned and decided; T1 and T2 built (#2291, below).** Written from `main` at `ed23a698`
 (alpha.27's C) and merged in alpha.27, on the owner's words of that day: *"Can you add these to
 27?"* and *"I waive the waiting and nights"*. The work it plans is alpha.28's, as the owner
 decided earlier the same day, when offered one field for the API's error messages: *"2 not yet,
@@ -20,14 +26,25 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | Task | Owner | State | Note |
 |---|---|---|---|
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §2. |
-| T1 One writer for a refusal, and a guard that every refusal goes through it | builder | 🕓 alpha.28, first | S. Today's exceptions listed by name, the list only shrinking. |
-| T2 The web's one reader reads both Dutch fields | builder | 🕓 alpha.28, with T1 | S. Fixes the English a Dutch reader gets today (§2.4). |
-| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1). |
+| T1 One writer for a refusal, and a guard that every refusal goes through it | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `writeRefusal` (`apps/api/src/write-refusal.ts`); the guard lists today's 571 in 47 files by file and count, the list only shrinking. |
+| T2 The web's one reader reads both Dutch fields | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `serverMessage` says `reasonNl`: the rate limit's 429 reaches a Dutch reader in Dutch (§2.4). |
+| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer: today an unmatched `/api/*` gets Express's HTML 404 (`apps/api/src/index.ts`). |
 | T4 The appliance's refusals | builder | 🕓 alpha.28 | M. |
 | T5 The description: one `Error`, its siblings, and Schemathesis | builder | 🕓 alpha.28, with T3's last | S. |
-| T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🕓 alpha.28 | S to M. 0006 §Y's leftover. |
+| T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | ✅ Done 2026-12-02 in #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
+| T9 A scan's data type that could not be read quotes our own database's error | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. `runVerification` in `packages/core/src/verification.ts` quotes the error into a NOT_VERIFIABLE issue on the report (*"…the target could not be read for this domain: <error>"*), and the reads it covers include our own database's (`getSourceCount`, `getLeftBehindCount`, `getSourceSamples`, the tenant's read): a statement timeout there stores `Failed query: …` and blames the target, where a scan spends most of its time. |
+| T10 The operator's category for a fault of ours | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. The category on the operator's log page is still read off the error's words (`classifyFailure`), so our own database refusing our role (28P01) is filed `auth_expired`, whose remedy is *Reconnect*. |
+
+**2026-12-01: T1 and T2 built, in #2291, for alpha.28.** `writeRefusal`
+(`apps/api/src/write-refusal.ts`) writes the one shape and refuses a code that is no code or the
+answered status's own name, an empty sentence, a 500 and the old fields.
+`every-refusal-goes-through-the-writer.unit.test.ts` lists the 566 refusals written in place in 45
+files (§2.1's 571, less five answers that are no refusals, named) and 23 answered another way, each
+list's total held to a ceiling that T3 lowers. `serverMessage` and the link pages' `linkRefusal`
+say `reasonNl` beside `reason`, so the rate limit's 429 reaches a Dutch reader in Dutch. It merges
+after alpha.27's tag.
 
 ## 1. In short
 

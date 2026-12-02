@@ -7,10 +7,12 @@
  * enqueues this; the job runs the SAME gate the cutover job runs — counts and
  * samples per enabled domain, one reindexer per domain, read-only against the
  * target — and lands the outcome on that row: `done` with the wire-shaped
- * report as jsonb, or `failed` with the reason. `GET .../verify/report` then
- * serves the row. Target I/O stays in the worker, which is the whole reason
- * this pair exists: the API must never hold connector credentials for the
- * minutes a scan takes (ADR-0026's deliberate gap, closed here).
+ * report as jsonb, or `failed` with the reason (a refusal's words, or a fault
+ * of ours said as one, with a reference: workplan 0182 T6).
+ * `GET .../verify/report` then serves the row. Target I/O stays in the
+ * worker, which is the whole reason this pair exists: the API must never hold
+ * connector credentials for the minutes a scan takes (ADR-0026's deliberate
+ * gap, closed here).
  *
  * The verification wiring is lifted from `run-cutover.ts`'s gate rather than
  * shared with it yet — the cutover job consumes the result inline where this
@@ -24,7 +26,7 @@
 import './refuse-internal-addresses.ts';
 import type { Pool } from 'pg';
 import { z } from 'zod';
-import { leavesAReference } from './what-a-run-leaves.ts';
+import { leavesAReference, planeErrorFor, whatTheRowKeeps } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { eq } from 'drizzle-orm';
 import { asTenantId, asMappingId, log } from '@openmig/shared';
@@ -152,11 +154,19 @@ export async function verifyForTheOwner(
     // The RUN failed — carried onto the row with its reason, never left
     // 'running' forever and never silently dropped (hard rule 9). A domain
     // that merely could not be read is NOT_VERIFIABLE inside a done report;
-    // this branch is the scan itself crashing.
-    const message = err instanceof Error ? err.message : String(err);
-    log.error(`[run-verification] ${mappingId}: scan failed: ${message}`);
-    await landRun(pool, tenantId, runId, { state: 'failed', error: message });
-    throw err;
+    // this branch is the scan itself crashing. The row keeps a refusal's
+    // words as before, for the API's failure rule, and a fault of ours as
+    // our sentence with a reference: the one the log line, the operator's
+    // event and the run's own error carry (workplan 0182 T6).
+    const where = { task: 'run-verification', tenantId, mappingId };
+    const kept = await whatTheRowKeeps(err, where, 'running the scan');
+    log.error(
+      kept.recorded
+        ? `[run-verification] ${mappingId}: scan failed on our side (reference ${kept.recorded.reference})`
+        : `[run-verification] ${mappingId}: scan failed: ${kept.text}`,
+    );
+    await landRun(pool, tenantId, runId, { state: 'failed', error: kept.text });
+    throw kept.recorded ? await planeErrorFor(err, where, kept.recorded) : err;
   }
 }
 

@@ -53,6 +53,7 @@ const JOB: ApplyJob = {
   name: 'run-apply-deletion',
   apply: applyDeletion,
   removed: (item, kind) => `removed ${item} (${kind})`,
+  doing: 'removing the copy',
 };
 
 /**

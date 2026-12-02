@@ -60,7 +60,7 @@ function pairsIn(value: unknown, path: string, out: Array<[string, Bilingual]>):
 }
 
 /** The helpers that make no sentence of their own. */
-const HELPERS = new Set(['inLocale', 'localeOf', 'reasonPair']);
+const HELPERS = new Set(['inLocale', 'localeOf', 'messagePair', 'reasonPair']);
 
 /**
  * WHAT ONLY A MIGRATION'S OWN LINK SAYS, by export (and by key, inside a
@@ -168,6 +168,9 @@ describe('every server sentence a person’s link can say with u has its je (§1
     expect(prose.reasonPair(pair, 'informal').reasonNl).toBe(pair.nlJe);
     expect(prose.reasonPair(pair, 'formal').reasonNl).toBe(pair.nl);
     expect(prose.reasonPair(pair).reasonNl).toBe(pair.nl);
+    expect(prose.messagePair(pair, 'informal').messageNl).toBe(pair.nlJe);
+    expect(prose.messagePair(pair, 'formal').messageNl).toBe(pair.nl);
+    expect(prose.messagePair(pair).messageNl).toBe(pair.nl);
     expect(prose.inLocale(pair, 'nl', 'informal')).toBe(pair.nlJe);
     expect(prose.inLocale(pair, 'en', 'informal')).toBe(pair.en);
     // A pair with no twin says its formal half, whatever the register.

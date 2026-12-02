@@ -51,6 +51,7 @@ const JOB: ApplyJob = {
   apply: applyRelocation,
   removed: (item, kind) =>
     `removed the OLD copy of ${item} (${kind}) — the same bytes remain under the key the source moved it to.`,
+  doing: 'removing the old copy',
 };
 
 /**

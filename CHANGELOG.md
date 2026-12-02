@@ -34,6 +34,64 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `scripts/a-zip-no-windows-had-started.unit.test.ts` holds the phase, read as it runs, and fails
   each of the changes #2296's review made to it.
 
+### Changed
+
+- **One writer for a refusal, and a guard that counts every refusal written another way**
+  (workplan 0182 T1, on the owner's decisions of 2026-12-01: *"0182: all advised"*). A refusal
+  says why in one shape: `error`, a code a program matches; `message`, one sentence for the person
+  who pressed; `messageNl`, its Dutch, where the server has it; and a door's own fields beside
+  them. `writeRefusal` (`apps/api/src/write-refusal.ts`) writes it. Its types refuse a stray field
+  and a code written as a sentence or with a dash, and when it runs it refuses a code that is no
+  code or the answered status's own name, a refusal with no sentence, a 500, which stays a fault
+  said with a reference by `serverFault`, and the old `reason`, `reasonNl` and `hint`.
+  `every-refusal-goes-through-the-writer.unit.test.ts` reads the API's sources with TypeScript's
+  parser and lists, by file and count, the 566 refusals written in place today, in 45 files, and
+  the 23 answers from 400 up written another way: a status reached through other calls or with no
+  answer after it, `writeHead`, `statusCode`, and each call of a local helper that refuses with
+  what its caller hands it. Five answers that are no refusals are named, each with a marker its
+  source holds. Each list's total is held to a ceiling that every pull request moving refusals to
+  the writer lowers with it (0182 T3), and one more refusal written another way fails the guard
+  unless the ceiling is raised, an edit the review sees. It does not see a helper of a helper, a
+  helper in another file, or `next(err)`. `messagePair` (`@openmig/shared`) puts a sentence and
+  its Dutch on the wire as `message` and `messageNl`, as `reasonPair` does for `reason`. Nothing
+  the API answers changes yet.
+
+### Fixed
+
+- **A Dutch reader reads the API's rate limit in Dutch, on the app's pages and a link's**
+  (workplan 0182 T2). The rate limit answers its 429 with `message`, and with `reason` and its
+  Dutch, `reasonNl`, beside it. The web's one reader of a refusal (`serverMessage`) read `message`
+  first and never read `reasonNl`, so every page that said a 429 through it said it in English;
+  and the grant and view pages, whose `/api/grant` and `/api/view` sit behind the same limit, read
+  it through `linkRefusal`, which did the same to a Dutch link holder. Both now say `reasonNl`
+  beside a `reason` that is the same sentence as `message`, and `serverMessage` beside a `reason`
+  said alone, which also brings their Dutch to the refusals that say why in `reason` and
+  `reasonNl`; a `reasonNl` of another sentence is never said for `message`.
+  `apps/web/src/services/api.unit.test.ts` and `link-refusal.unit.test.ts` hold it with the
+  limiter's own words; three of their cases failed on the old readers.
+
+- **A scan or a removal that failed on our side keeps a sentence of ours, never the error**
+  (workplan 0182 T6, the owner's D5 (a); 0006 §Y left the scan's half for alpha.28). A scan that
+  failed (the owner's Finish check) was landed on its `verification_run`, and a removal that
+  failed on its `apply_receipt`, with the thrown error's text, whatever threw it; the Check page
+  and the receipt read it back through the API's failure rule, which says as stored what it does
+  not read as a refusal. So a fault of ours reached the person as it was thrown: what a database
+  says names a role, a table, a host or a port, and Drizzle's error for a failed query is the
+  query and its parameters; and our own database that could not be reached, or dropped the
+  connection, read as the person's own server not answering. Each run now tells a fault of ours
+  from a refusal by what threw it: our database (its own error, or, for a connection it could not
+  give or a scope statement it did not take, a tag the tenant scope sets where it takes the
+  connection), a query of ours, an error in our code. The fault is kept as the sentence every
+  fault on our side is said in, *"Something went wrong running the scan — this is a fault on our
+  side, …"*, with a reference that the log line, the operator's log page and the run's own error
+  all carry; a refusal (a target's words, a closed organisation, a network that did not reach, a
+  value somebody typed that Node would not take) is kept as before, for the rule to say. The
+  sentence is one function now, `faultOnOurSide` in `@openmig/shared`, which the API's faults use
+  too. Managed only. `apps/worker/src/jobs/a-run-that-failed-on-our-side.unit.test.ts` holds both
+  runs and each part of the rule to it, with a real failed query over PGlite among its cases, and
+  `packages/ledger/src/a-scope-that-failed-on-our-side.unit.test.ts` the scope's tag; both failed
+  on the old code.
+
 ## [0.2.0-alpha.27] - 2026-12-01
 
 The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an
