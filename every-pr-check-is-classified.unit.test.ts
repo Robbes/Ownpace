@@ -176,6 +176,15 @@ const NOT_REQUIRABLE = new Map([
       "PR touching none of those paths the workflow never runs and neither leg is reported. A PR " +
       "that moves the pooler's Dockerfile does run them, and E2E (managed) builds the image anyway.",
   ],
+  // images.yml's builds of deploy/compose/nginx, the website's nginx (workplan
+  // 0119, 2026-12-02), on both platforms: the same workflow and filter, and a
+  // matrix job, which a skipped run reports under its unexpanded name.
+  [
+    'build (nginx, ${{ matrix.arch }})',
+    'images.yml carries a `paths:` filter on its pull_request trigger (deploy/** among them), so on a ' +
+      "PR touching none of those paths the workflow never runs and neither leg is reported. A PR " +
+      "that moves the site's Dockerfile does run them, red until it is read again; no E2E brings www.yml up.",
+  ],
   // images.yml's check of the tasks' base pin (workplan 0119 §3 item 13,
   // 2026-11-06): the same workflow, so the same `paths:` filter silences it.
   [

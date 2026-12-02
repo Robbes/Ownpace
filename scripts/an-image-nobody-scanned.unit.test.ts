@@ -395,12 +395,14 @@ describe('which images it scans', () => {
     expect(() => newestReleaseTag(lsRemote('latest', 'edge'))).toThrow(/no v\* release tag/);
   });
 
-  it("leaves out the Dockerfiles' FROM bases, which are inside Ownpace's images, but scans www.yml's nginx, which runs as it is", async () => {
+  it("leaves out the Dockerfiles' FROM bases, which are inside Ownpace's images, and scans www.yml's nginx as it is built here, under the name the pulled image had", async () => {
     // The images a Dockerfile of Ownpace's builds FROM are inside the image it
-    // publishes, as the API's are inside ownpace-api, and the worker's inside
-    // ownpace-worker.
+    // publishes, as the API's are inside ownpace-api, the worker's inside
+    // ownpace-worker, and the web image's nginx inside ownpace-web: until
+    // 2026-12-02 www.yml ran that same nginx as it ships, so it was scanned
+    // once, under www.yml's name.
     const images = await imagesToScan(REAL, fakeNet());
-    for (const dockerfile of ['apps/api/Dockerfile', 'apps/selfhost/Dockerfile', 'apps/worker/Dockerfile']) {
+    for (const dockerfile of ['apps/api/Dockerfile', 'apps/selfhost/Dockerfile', 'apps/web/Dockerfile', 'apps/worker/Dockerfile']) {
       // Every image a stage builds FROM: the API's are the Node image it builds
       // on and the distroless one it runs on (0146 T13), both inside ownpace-api.
       const froms = [...REAL.read(dockerfile)!.matchAll(/^FROM\s+(\S+[:@]\S+)/gm)].map((m) => m[1]!);
@@ -409,8 +411,18 @@ describe('which images it scans', () => {
         expect(images.filter((i) => i.ref === from).map((i) => i.name), `${from} is scanned twice`).toEqual([]);
       }
     }
-    const www = readImages(REAL.read('deploy/compose/www.yml')!).find((i) => i.repo === 'nginx')!;
-    expect(images.find((i) => i.ref === www.ref)?.where).toBe('deploy/compose/www.yml');
+    // www.yml's nginx is built here since 2026-12-02 (workplan 0119, for
+    // alpha.28), from deploy/compose/nginx: upstream's image with Alpine's
+    // BusyBox and OpenSSL at the versions that carry their fixes. Its leg
+    // builds that directory, and its name stays `nginx`, so its code scanning
+    // category is the one the pulled image's findings are open in, and they
+    // close at the first scan of main that reads the build.
+    const www = readImages(REAL.read('deploy/compose/www.yml')!).find((i) => i.repo === 'localhost/nginx');
+    expect(www?.ref, "www.yml's nginx is pulled from a registry again").toMatch(/^localhost\/nginx:\d+\.\d+\.\d+-alpine-slim-[0-9a-f]{12}$/);
+    const site = images.find((i) => i.ref === www!.ref);
+    expect(site).toMatchObject({ name: 'nginx', tier: 'production-public', where: 'deploy/compose/www.yml', floating: false, context: 'deploy/compose/nginx' });
+    expect(REAL.read(`${site!.context}/Dockerfile`)).toMatch(/^FROM nginx:/m);
+    expect(images.filter((i) => /nginx/.test(i.name) || /nginx/.test(i.ref)).map((i) => i.name), 'one scan of the site, under its old name').toEqual(['nginx']);
   });
 
   it('names each image once, with its stack only where both stacks run that name', async () => {

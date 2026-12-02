@@ -474,8 +474,34 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   - GoAccess's build takes busybox and busybox-binsh at 1.37.0-r32 or later, first in its run
     stage, while apk is still there, and refuses a base that carries the fix. Its name,
     `localhost/goaccess:1.12`, stays; the first visit count after a deploy builds it.
-  - The site's nginx (`deploy/compose/www.yml`) still runs 1.37.0-r31: it is upstream's image as
-    pulled, and upstream had not rebuilt the tag on 2026-12-02, so its pin waits for that rebuild.
+  - The site's nginx (`deploy/compose/www.yml`), upstream's image as pulled, which upstream had
+    not rebuilt on 2026-12-02, takes the same fix in a build of its own: the entry below.
+
+- **The website's nginx takes Alpine's fixed BusyBox and OpenSSL: `www.yml` builds it from the
+  same pinned image, and the seven findings the image scan read in it go** (workplan 0119; the
+  owner's decision of 2026-12-02, *"Scan 1: a"*). The site ran `nginx:1.31.10-alpine-slim` as it
+  ships, at the digest the web image's runtime stage pins. The image scan of 2026-12-02 (Security
+  Scan run 46872284145) read it at seven high, each with a fix: CVE-2026-140044 in busybox,
+  busybox-binsh and ssl_client 1.37.0-r31, and CVE-2026-107494 and CVE-2026-124709, two
+  denial-of-service flaws in OpenSSL's QUIC, in libcrypto3 and libssl3 3.5.9-r1. None was within
+  reach there: the site serves plain HTTP on port 80 behind the front, with no QUIC, and nothing
+  starts BusyBox's web server. Upstream had not rebuilt the tag.
+  - `deploy/compose/nginx/Dockerfile` is that image and one RUN, which takes busybox, busybox-binsh
+    and ssl_client 1.37.0-r32 and libcrypto3 and libssl3 3.5.10-r0, exactly, from Alpine's signed
+    repository, under the three-day floor's exception for a security fix
+    (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. It refuses a base that
+    carries any of them already, and an install that moved anything else. nginx itself, its user
+    (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four capabilities, the
+    ports and the healthcheck are as they were.
+  - `www` runs it as `localhost/nginx:1.31.10-alpine-slim-15f319ce6ae4`, which a machine builds at
+    the site's next `up`, restarting the site once: the OTA site at the next
+    `docker compose -f deploy/compose/www.yml up -d` from an updated checkout, live's copy at its
+    next deploy's site step. The build reaches Alpine's mirror as well as Docker Hub.
+  - A pull request that changes it builds it on amd64 and arm64 and starts it as `www.yml` runs it
+    (`images.yml`, `build (nginx, …)`); Dependabot moves its base in an entry of its own; the pin
+    watch holds it to the web image's nginx; and the image scan builds it under the name `nginx`,
+    so the findings close at its next scan of `main`.
+    `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts` holds it.
 
 - **The image scan runs every day, a release is refused over a fixable high in an image it ships,
   and a pull request that changes an image has it scanned** (workplan 0119; the owner, 2026-12-02:

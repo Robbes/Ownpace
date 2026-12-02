@@ -600,7 +600,9 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   runs is not compared (none today: `db-roles.sh` reads its client from `managed.yml`). Against a registry a tag is compared, never a digest: a
   rebuild under the same tag is the image scan's to report. The exception is `www.yml`'s nginx,
   which is compared with `apps/web/Dockerfile`'s FROM by tag and digest, so a digest-only move of
-  the web image's base lists `www.yml` too. It moves nothing: each issue gives the route for the
+  the web image's base lists `www.yml` too; since 2026-12-02 that nginx is a build here, and the row
+  reads its Dockerfile's FROM (`deploy/compose/nginx/Dockerfile`), which Dependabot moves in an
+  entry of its own. It moves nothing: each issue gives the route for the
   move. A row that cannot read its upstream, or finds its pin ahead of every
   tag listed, fails the run and never closes an issue.
   The cosign `images.yml` signs with, and `release.yml`'s verify job and `e2e.yml`'s upgrade gate
@@ -618,7 +620,9 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   `deploy/compose/postgres` and `deploy/selfhost/postgres`, and checks each runs as uid 70
   without gosu; it publishes nothing. The appliance's starts on the
   volume an existing appliance has, one the official image initialised as root, and must read
-  back the row written there. `pgbouncer` builds the pooler's image the same way. (Until alpha.18
+  back the row written there. `pgbouncer` builds the pooler's image the same way, and `nginx` the
+  website's (`deploy/compose/nginx`, since 2026-12-02), each started as its compose file runs it and
+  asked with its healthcheck, on amd64 and arm64. (Until alpha.18
   the workflow also built Trigger.dev's webapp and supervisor, the plane's socket proxy, TLS front
   and Redis, and the tasks' prebuilt base, with a job that checked its pin; they went with the
   plane, workplan 0167 T9.)
@@ -837,8 +841,8 @@ against recorded runs, that `abandoned` one among them, and every event and chan
 red when the two disagree.
 
 Do **not** require `integration-tests (ubuntu-24.04)` / `(ubuntu-24.04-arm)`, nor
-`build (api|web|selfhost|worker)`, `build (postgres)` or `build (pgbouncer, amd64|arm64)`
-from `images.yml`, nor `DAV suites on the second Nextcloud major` from `nextcloud-second-major.yml`,
+`build (api|web|selfhost|worker)`, `build (postgres)`, `build (pgbouncer, amd64|arm64)` or
+`build (nginx, amd64|arm64)` from `images.yml`, nor `DAV suites on the second Nextcloud major` from `nextcloud-second-major.yml`,
 nor `Build (deploy/compose/goaccess)` from `script-images.yml`, nor `zizmor` from `zizmor.yml`.
 None is reported at all on some
 pull requests —

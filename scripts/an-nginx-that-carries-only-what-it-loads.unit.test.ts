@@ -27,6 +27,13 @@
  * when `www.yml` differs from it, so this names the variant and not a version.
  * Going back to `-alpine` is a decision, made here, with a reason that
  * outweighs what the scan counts.
+ *
+ * Since 2026-12-02 (workplan 0119, for alpha.28) www.yml's nginx is a build,
+ * `deploy/compose/nginx/Dockerfile`: upstream's image with Alpine's BusyBox
+ * and OpenSSL at the versions that carry their fixes, until upstream rebuilds
+ * it (`an-nginx-upstream-has-not-rebuilt`). Its nginx is that Dockerfile's
+ * FROM, which this holds to the variant, as it held the image line, and the
+ * service is found by its build as well as by an image line.
  */
 
 import { describe, expect, it } from 'vitest';
@@ -59,7 +66,13 @@ type Service = {
   healthcheck?: { test?: string[] | string };
 };
 
-/** Every service in deploy/compose that runs this nginx: by image, or built from the web image. */
+/** The site's build of this nginx (workplan 0119, 2026-12-02): a directory beside the compose files. */
+const SITE_BUILD = 'deploy/compose/nginx';
+
+/** The directory a service's string `build:` names, from deploy/compose, or null. */
+const builtFrom = (s: Service) => (typeof s.build === 'string' ? join('deploy/compose', s.build) : null);
+
+/** Every service in deploy/compose that runs this nginx: by image, built from the web image, or the site's build of it. */
 const services = readdirSync(join(ROOT, 'deploy/compose'))
   .filter((f) => /\.ya?ml$/.test(f))
   .flatMap((f) => {
@@ -68,7 +81,8 @@ const services = readdirSync(join(ROOT, 'deploy/compose'))
   })
   .filter(({ s }) =>
     /^nginx:/.test(s.image ?? '') ||
-    (typeof s.build === 'object' && s.build?.dockerfile === DOCKERFILE_PATH),
+    (typeof s.build === 'object' && s.build?.dockerfile === DOCKERFILE_PATH) ||
+    builtFrom(s) === SITE_BUILD,
   );
 
 describe('an nginx that carries only what it loads', () => {
@@ -78,10 +92,14 @@ describe('an nginx that carries only what it loads', () => {
     expect(from).toMatch(SLIM);
   });
 
-  it("www.yml's nginx is -alpine-slim, by tag and digest", () => {
+  it("www.yml's nginx is -alpine-slim, by tag and digest: its build's FROM, or its image line once upstream's runs again", () => {
     const www = services.filter(({ where }) => where.startsWith('deploy/compose/www.yml'));
     expect(www.map(({ where }) => where)).toEqual(['deploy/compose/www.yml → www']);
-    expect(www[0]!.s.image).toMatch(SLIM);
+    const { s } = www[0]!;
+    const built = builtFrom(s);
+    const froms = built ? [...read(`${built}/Dockerfile`).matchAll(/^FROM (\S+)\s*$/gm)].map((m) => m[1]!) : [s.image];
+    expect(froms, built ? `${built}/Dockerfile builds on more than one image` : "www.yml's www names no image").toHaveLength(1);
+    expect(froms[0]).toMatch(SLIM);
   });
 
   it('neither config names a directive of the modules slim does not have', () => {

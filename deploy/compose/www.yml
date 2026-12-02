@@ -51,10 +51,11 @@
 # URIs registered with Google carry no port. It reaches that port on the
 # address WWW_BIND publishes it on (see `ports:` below).
 #
-# THE BUILD IS NOT RUN HERE. `site/dist` is generated and mounted read-only
-# rather than baked into an image, so re-publishing is the build command above
-# and nothing else — no restart — BECAUSE `site/build.mjs` EMPTIES `dist`
-# instead of replacing it.
+# THE SITE'S BUILD IS NOT RUN HERE. `site/dist` is generated and mounted
+# read-only rather than baked into an image (the image `www` runs is nginx
+# alone, built from deploy/compose/nginx, below), so re-publishing is the
+# build command above and nothing else — no restart — BECAUSE
+# `site/build.mjs` EMPTIES `dist` instead of replacing it.
 #
 # That distinction is load-bearing, not a detail. A bind mount resolves to an
 # INODE when the container starts. A build that removed and recreated the
@@ -133,20 +134,31 @@ name: ownpace-www
 
 services:
   www:
-    # The web image's nginx, by tag and digest (2026-10-23): Dependabot moves
-    # apps/web/Dockerfile's, and the pin watch says when this one differs.
+    # BUILT HERE SINCE 2026-12-02 (workplan 0119, for alpha.28; the owner's
+    # decision of that day, "Scan 1: a"): the web image's nginx, by the tag
+    # and digest apps/web/Dockerfile's runtime stage pins, with five of
+    # Alpine's packages at the versions that carry their fixes, until upstream
+    # rebuilds its image. As pulled, it carried busybox, busybox-binsh and
+    # ssl_client 1.37.0-r31 (CVE-2026-140044) and OpenSSL's libcrypto3 and
+    # libssl3 3.5.9-r1 (CVE-2026-107494 and CVE-2026-124709, in QUIC), seven
+    # high findings in the image scan of that day, none within reach here and
+    # every one fixed in Alpine; upstream had not rebuilt the tag.
+    # deploy/compose/nginx/Dockerfile says which versions it takes, why exact
+    # ones, what the build risks, when it goes again, and why the name carries
+    # the hash of its instructions. Compose builds it on the first `up` that
+    # finds no image of this name, before it touches the running container,
+    # reaching Docker Hub and Alpine's mirror (dl-cdn.alpinelinux.org); `never`:
+    # no registry serves this name. Dependabot moves the Dockerfile's FROM in an
+    # entry of its own and apps/web/Dockerfile's in the apps', and the pin
+    # watch says when the two differ.
     # -alpine-slim since 2026-10-25 (workplan 0146 T12a): the same nginx package
     # on the same base layers as -alpine, without the modules and tools
     # -alpine adds (njs, xslt, geoip, image-filter, acme, curl), which
     # www-nginx.conf never loads. 1.31.8-alpine read 0 critical and 1 high
     # (brotli-libs), 1.31.8-alpine-slim 0 and 0.
-    # This digest carries OpenSSL's libcrypto3 and libssl3 3.5.9-r1, one high
-    # each in the image scan of 2026-12-01 (CVE-2026-124709, a memory leak in
-    # OpenSSL's QUIC stream handling; www-nginx.conf listens for plain HTTP on
-    # port 80, no QUIC). Upstream had not rebuilt the tag that day, so this pin
-    # waits for its rebuild, a new digest (workplan 0119). The web image takes
-    # Alpine's fix in its own build (apps/web/Dockerfile).
-    image: nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
+    image: localhost/nginx:1.31.10-alpine-slim-15f319ce6ae4
+    build: ./nginx
+    pull_policy: never
     # THE PROJECT'S NAME, NOT A FIXED ONE (workplan 0139 T10). Under the
     # default project this renders the name the container always had.
     # `docker compose -p` does not namespace a fixed `container_name`, so a
@@ -154,13 +166,17 @@ services:
     container_name: ${COMPOSE_PROJECT_NAME}
     restart: unless-stopped
     # HOW IT RUNS (2026-11-03, workplan 0119): the nginx image the web app's
-    # build in managed.yml starts from, run as it ships (the web app's build
-    # runs nginx as its own user since 2026-11-19). The master is root, binds port 80
-    # (NET_BIND_SERVICE; Docker's own sysctl makes it redundant today, and it is
-    # kept so that port 80 does not rest on a daemon default), chowns its temp
-    # directories to nginx (CHOWN), and its workers become nginx (SETUID,
-    # SETGID). Measured on this image with this file's www-nginx.conf; without
-    # CHOWN, SETUID or SETGID nginx does not serve.
+    # build in managed.yml starts from, as it ships but for the five packages
+    # above (the web app's build runs nginx as its own user since 2026-11-19).
+    # The build keeps upstream's user, entrypoint and command, so the master
+    # is root, binds port 80 (NET_BIND_SERVICE; Docker's own sysctl makes it
+    # redundant today, and it is kept so that port 80 does not rest on a
+    # daemon default), chowns its temp directories to nginx (CHOWN), and its
+    # workers become nginx (SETUID, SETGID). Measured on upstream's image with
+    # this file's www-nginx.conf;
+    # without CHOWN, SETUID or SETGID nginx does not serve. images.yml's
+    # `build (nginx, …)` starts the build with these four and no other, and
+    # reads process 1 as root and its workers as nginx, on both platforms.
     # scripts/a-privilege-no-service-uses.unit.test.ts holds it.
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
