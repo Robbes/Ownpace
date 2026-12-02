@@ -31,6 +31,7 @@ import { sql } from 'drizzle-orm';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, checkVat, type ViesOutcome } from '@openmig/managed';
+import { log } from '@openmig/shared';
 
 const TENANT_A = '5f5f0000-e29b-41d4-a716-446655441801';
 const TENANT_B = '5f5f0000-e29b-41d4-a716-446655441802';
@@ -206,6 +207,30 @@ describe('POST /api/billing/party/check-vat', () => {
     expect(res.status).toBe(503);
     expect(res.body).toEqual({ error: 'vies_unavailable', message: 'VIES reported MS_UNAVAILABLE — ask again later.' });
     expect(await consultationCount(TENANT_A)).toBe(0);
+  });
+
+  it('an unreachable VIES is a 503 in a sentence of ours: what the fetch threw goes to the log, never the answer', async () => {
+    // The real client, with a fetch that throws as a refused connection does,
+    // naming where it tried (0182 §3: `message` is never an error's own text).
+    await seedBusinessParty();
+    const thrown = new Error('connect ECONNREFUSED 203.0.113.7:443');
+    const real = await vi.importActual<typeof import('@openmig/managed')>('@openmig/managed');
+    checkVatMock.mockImplementation((check, requester) =>
+      real.checkVat(check, requester, (async () => {
+        throw thrown;
+      }) as unknown as typeof fetch),
+    );
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    try {
+      const res = await request(app).post('/api/billing/party/check-vat');
+      expect(res.status).toBe(503);
+      expect(res.body).toEqual({ error: 'vies_unavailable', message: 'VIES could not be reached — ask again later.' });
+      expect(res.text).not.toContain('203.0.113.7');
+      expect(warned).toHaveBeenCalledWith(expect.stringContaining('VIES could not be reached'), { error: thrown });
+      expect(await consultationCount(TENANT_A)).toBe(0);
+    } finally {
+      warned.mockRestore();
+    }
   });
 
   it('a number VIES can never answer for is 409, decided before Brussels is bothered', async () => {

@@ -1431,6 +1431,11 @@ router.post('/party/check-vat', authenticate, requireBillingWrite, async (req: A
       return void writeRefusal(res, 409, { error: 'vat_not_checkable', message: outcome.reason });
     }
     if (outcome.kind === 'unavailable') {
+      // What a fetch threw names where it tried: the log's to read, never the
+      // answer's (workplan 0182 §3). The answer says the sentence of ours.
+      if (outcome.cause !== undefined) {
+        log.warn(`[billing] organisation ${tenantId}: VIES could not be reached`, { error: outcome.cause });
+      }
       return void writeRefusal(res, 503, { error: 'vies_unavailable', message: outcome.reason });
     }
 
