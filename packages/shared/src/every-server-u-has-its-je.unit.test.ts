@@ -9,9 +9,9 @@
  * them too: a link that cannot be used, a sign-in that did not finish, an
  * account that cannot be asked yet. The page shows the half the server
  * wrote, so the server writes the *je* form beside the *u* form, and a
- * person's link says it (`reasonPair(text, register)`, `inLocale(text,
- * locale, register)`). §11: *"a guard on the dictionary alone would pass with
- * a u on a je page."*
+ * person's link says it (`messagePair(text, register)`, `inLocale(text,
+ * locale, register)`; `reasonPair` where an answer still says `reasonNl`).
+ * §11: *"a guard on the dictionary alone would pass with a u on a je page."*
  *
  * Every pair this module exports is found, and every function it exports is
  * called, as `a-refusal-the-link-holder-can-read.unit.test.ts` does, so a new
