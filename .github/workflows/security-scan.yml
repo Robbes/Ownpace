@@ -422,7 +422,7 @@ jobs:
       # TO MOVE IT: the release the pin watch's Trivy row names, three days
       # old; INSTALL_TRIVY_VERSION and both sums from that release's
       # `checksums.txt` (or let this step fail once: it prints the sum it saw
-      # for each architecture), in both copies, and `version:` on every
+      # for each architecture), in every copy, and `version:` on every
       # trivy-action step, in one pull request.
       - name: Install Trivy from its GitHub release, checked by its sha256
         env:
@@ -982,7 +982,7 @@ jobs:
       # TO MOVE IT: the release the pin watch's Trivy row names, three days
       # old; INSTALL_TRIVY_VERSION and both sums from that release's
       # `checksums.txt` (or let this step fail once: it prints the sum it saw
-      # for each architecture), in both copies, and `version:` on every
+      # for each architecture), in every copy, and `version:` on every
       # trivy-action step, in one pull request.
       - name: Install the image scan's Trivy from its GitHub release, checked by its sha256
         env:
@@ -1220,3 +1220,238 @@ jobs:
           path: image-gate.json
           retention-days: 90
           if-no-files-found: error
+
+  # ---------- A PULL REQUEST THAT CHANGES AN IMAGE HAS IT SCANNED (2026-12-02) ----------
+  #
+  # The owner's "Scan 2: a" of 2026-12-02 (workplan 0119), its third part.
+  # Until then no pull request's image was scanned: a pin moved to a tag with
+  # a fixable high, or a Dockerfile that took a package back behind its fix,
+  # was green on every check, and the daily scan on main was the first to
+  # read it. Now a pull request that changes an image has that image scanned
+  # here, by the release's own rule and accept list, and fails on a finding
+  # a release would refuse, naming it. Three jobs, on pull requests only:
+  #
+  #   pr-image-list   the images the merge commit changes against the base
+  #                   it merges into (image-scan.mjs `changed`): an image
+  #                   whose pin line moved or that is new to the stacks, an
+  #                   image built here whose build context holds a changed
+  #                   file, and Ownpace's image whose Dockerfile changed. A
+  #                   pull request that changes none ends here, in seconds,
+  #                   and nothing is built or scanned.
+  #   pr-image-scan   one leg per changed image, as the daily legs scan it:
+  #                   linux/arm64, the pinned Trivy, a build from a checkout
+  #                   under src/ for an image built here (Ownpace's from the
+  #                   repository's root), and the registry's otherwise. Its
+  #                   last step reads the report with the release's rule
+  #                   against the pull request's own accept list
+  #                   (image-scan.mjs `gate`). A test-only image is scanned
+  #                   and said, and fails nothing.
+  #   image-gate      one check of one name whatever changed: green when the
+  #                   pull request changes no image or every leg passed. Not
+  #                   a required check until the owner adds it to the ruleset
+  #                   that holds main's (docs/testing.md); until then a red
+  #                   one shows on the pull request and does not stop it.
+  #
+  # NOTHING GOES TO CODE SCANNING: a pull request uploads no per-image
+  # category (ONE CATEGORY PER IMAGE, above, says why), and these jobs may
+  # read the repository and nothing else. Release's dispatches skip all three,
+  # as they skip the image scan's (release-dispatch.mjs, imageJobsSkipped).
+  # Held by scripts/a-fixable-high-nobody-handled.unit.test.ts, and the Trivy
+  # step by a-pin-that-knows-it-is-behind (TRIVY_JOBS).
+  pr-image-list:
+    name: Images this pull request changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.changed.outputs.images }}
+      count: ${{ steps.changed.outputs.count }}
+    steps:
+      # The merge commit and its first parent, the base branch's head: what
+      # the pull request changes, as it would merge.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      - name: List the images this pull request changes
+        id: changed
+        run: node scripts/image-scan.mjs changed HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+
+  pr-image-scan:
+    name: Image scan of a changed image (${{ matrix.name }})
+    needs: pr-image-list
+    if: github.event_name == 'pull_request' && needs.pr-image-list.outputs.count != '0'
+    # As the daily legs: a leg that builds its image builds it natively on
+    # GitHub's arm64 runner, every other reads the registry from amd64.
+    runs-on: ${{ matrix.context && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pr-image-list.outputs.images) }}
+    env:
+      TRIVY_PLATFORM: linux/arm64
+      TRIVY_IMAGE_SRC: ${{ matrix.context && 'docker' || 'remote' }}
+    steps:
+      # Under src/, never the working directory the scan runs in (THE
+      # CHECKOUT GOES TO `src/` in the image scan's job says why); on every
+      # leg, since the last step runs the pull request's own gate and list.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: src
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      # An image built here, from the Dockerfile the list names: a compose
+      # file's or a script's directory, or Ownpace's app from the repository's
+      # root. It pushes nothing and logs in nowhere.
+      - name: Build the changed image from its Dockerfile here
+        id: pr_build
+        if: matrix.context
+        env:
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          docker build --pull --platform "$TRIVY_PLATFORM" --file "src/$DOCKERFILE" --tag "$REF" "src/$CONTEXT"
+          docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{.Config.User}}' "$REF"
+
+      # The image scan's install step, word for word (its comment says why
+      # each line is there); a-pin-that-knows-it-is-behind holds every copy.
+      - name: Install the pull request scan's Trivy from its GitHub release, checked by its sha256
+        env:
+          INSTALL_TRIVY_VERSION: v0.76.2
+          INSTALL_TRIVY_SHA256_AMD64: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          INSTALL_TRIVY_SHA256_ARM64: ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) native=64bit ;;
+            aarch64) native=ARM64 ;;
+            *) echo "::error::No Trivy is pinned for $(uname -m): only x86_64 and aarch64."; exit 1 ;;
+          esac
+          refused=0
+          for arch in 64bit ARM64; do
+            if [ "$arch" = 64bit ]; then pinned="$INSTALL_TRIVY_SHA256_AMD64"; else pinned="$INSTALL_TRIVY_SHA256_ARM64"; fi
+            download="$RUNNER_TEMP/trivy_${INSTALL_TRIVY_VERSION#v}_Linux-$arch.tar.gz"
+            rm -f "$download"
+            for attempt in 1 2 3 4 5; do
+              if curl --proto '=https' --tlsv1.2 -sSfL -o "$download" \
+                  "https://github.com/aquasecurity/trivy/releases/download/${INSTALL_TRIVY_VERSION}/trivy_${INSTALL_TRIVY_VERSION#v}_Linux-${arch}.tar.gz"; then
+                break
+              fi
+              echo "::warning::Trivy $INSTALL_TRIVY_VERSION Linux-$arch: download attempt $attempt failed"
+              if [ "$attempt" = 5 ]; then
+                echo "::error::Trivy $INSTALL_TRIVY_VERSION could not be downloaded from its GitHub release after 5 attempts. Nothing was scanned. Either GitHub's release download is unavailable or the release no longer serves this file."
+                exit 1
+              fi
+              # 5s, 15s, 45s, then 135s, as the stalwart-cli step waits.
+              sleep $((5 * 3 ** (attempt - 1)))
+            done
+            seen="$(sha256sum "$download")"
+            seen="${seen%% *}"
+            if [ "$seen" = "$pinned" ]; then
+              echo "Trivy $INSTALL_TRIVY_VERSION Linux-$arch: sha256 $seen, as pinned."
+            else
+              echo "::error::Trivy $INSTALL_TRIVY_VERSION Linux-$arch is not the build this workflow pins: its sha256 is $seen, and the pin is $pinned. Nothing was run."
+              refused=1
+            fi
+          done
+          [ "$refused" = 0 ] || exit 1
+          unpacked="$RUNNER_TEMP/trivy-unpacked"
+          rm -rf "$unpacked"
+          mkdir -p "$unpacked" "$RUNNER_TEMP/trivy-bin"
+          tar -xzf "$RUNNER_TEMP/trivy_${INSTALL_TRIVY_VERSION#v}_Linux-$native.tar.gz" -C "$unpacked" --no-same-owner trivy
+          install -m 0755 "$unpacked/trivy" "$RUNNER_TEMP/trivy-bin/trivy"
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+          said="$("$RUNNER_TEMP/trivy-bin/trivy" --version)"
+          echo "$said"
+          if [ "${said%%$'\n'*}" != "Version: ${INSTALL_TRIVY_VERSION#v}" ]; then
+            echo "::error::The Trivy this step installed does not call itself ${INSTALL_TRIVY_VERSION#v}."
+            exit 1
+          fi
+
+      - name: Scan the changed image with Trivy (JSON)
+        id: pr_trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          # The Trivy the jobs above name: raise them together.
+          version: v0.76.2
+          # The binary the step above installed and checked, on the PATH.
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: ${{ matrix.ref }}
+          format: json
+          output: trivy-image-${{ matrix.name }}.json
+          severity: HIGH,CRITICAL
+          scanners: vuln
+          # The last step decides: a finding never fails the scan itself.
+          exit-code: '0'
+          cache: 'false'
+
+      # The release's rule, against the accept list as the pull request has
+      # it: a critical or high finding with a fixed version in an image a
+      # release reads, that no entry accepts to today, fails the leg and is
+      # named (an ::error:: each), and so does an entry of this image past
+      # its last day. A build or a scan that did not finish is named first.
+      - name: Nothing in the changed image that a release would refuse
+        if: always()
+        env:
+          IMAGE: ${{ toJSON(matrix) }}
+          NAME: ${{ matrix.name }}
+          BUILD_OUTCOME: ${{ steps.pr_build.outcome }}
+          TRIVY_OUTCOME: ${{ steps.pr_trivy.outcome }}
+        run: |
+          set -uo pipefail
+          case "$BUILD_OUTCOME" in
+            success | skipped) ;;
+            *) echo "::error::${NAME}: the build of the changed image ended '${BUILD_OUTCOME}', so there was nothing to scan"; exit 1 ;;
+          esac
+          if [ "$TRIVY_OUTCOME" != success ]; then
+            echo "::error::${NAME}: the Trivy step ended '${TRIVY_OUTCOME}', so there is no report to read"
+            exit 1
+          fi
+          node src/scripts/image-scan.mjs gate "trivy-image-${NAME}.json"
+
+  image-gate:
+    name: image-gate
+    needs: [pr-image-list, pr-image-scan]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The images this pull request changes leave nothing a release would refuse
+        env:
+          LIST: ${{ needs.pr-image-list.result }}
+          COUNT: ${{ needs.pr-image-list.outputs.count }}
+          SCAN: ${{ needs.pr-image-scan.result }}
+        run: |
+          set -uo pipefail
+          if [ "$LIST" != success ]; then
+            echo "::error::The images this pull request changes could not be listed (the list ended '${LIST}'), so none of them was scanned: read its job, Images this pull request changes."
+            exit 1
+          fi
+          if [ "$COUNT" = 0 ]; then
+            echo "This pull request changes no image: nothing to scan, and nothing a release would refuse."
+            exit 0
+          fi
+          if [ "$SCAN" = success ]; then
+            echo "Every image this pull request changes was scanned, and none holds a finding a release would refuse."
+            exit 0
+          fi
+          echo "::error::a changed image has a finding a release would refuse, or its scan did not finish (the scan ended '${SCAN}'): each leg, Image scan of a changed image, names its own."
+          exit 1

@@ -1199,7 +1199,10 @@ describe(`${WORKFLOW_FILE}: the image scan`, () => {
   const report = workflow.jobs['image-scan-report'];
 
   it('has the three jobs, after the existing one, which keeps its name and its first place', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['security-scan', 'image-list', 'image-scan', 'image-scan-report']);
+    // And after them, since 2026-12-02, the three that scan an image a pull request changes
+    // (the owner's "Scan 2: a"), held by a-fixable-high-nobody-handled.
+    expect(Object.keys(workflow.jobs).slice(0, 4)).toEqual(['security-scan', 'image-list', 'image-scan', 'image-scan-report']);
+    expect(Object.keys(workflow.jobs).slice(4)).toEqual(['pr-image-list', 'pr-image-scan', 'image-gate']);
     expect(workflow.jobs['security-scan']!.name).toBe('security-scan');
   });
 

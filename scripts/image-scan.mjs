@@ -347,7 +347,14 @@ function buildContext(repo, dir, image) {
  * Trivy pulls (or, for the one with `build`, the base its leg builds on and
  * the local tag it builds under), and where it comes from.
  */
-export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
+/**
+ * The images the stacks run that are not Ownpace's own: every compose file's
+ * `image:` lines and the images the scripts name, once per stack and
+ * reference, each named, tiered, and with the directory its leg builds it
+ * from when no registry serves it. `imagesToScan`'s first half, and what a
+ * pull request's list compares with its base's (`changedImages`).
+ */
+export function stackImages(repo) {
   const ownpace = `${OWNPACE_REGISTRY}/ownpace-`;
   // Once per stack and reference: one reference both stacks run is two scans,
   // so neither name moves when two pins converge.
@@ -387,6 +394,13 @@ export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
     if (image.context) return { name, tier, ref: image.ref, where: image.where.join(', '), floating: false, context: image.context };
     return { name, tier, ref: image.ref, where: image.where.join(', '), floating: isFloating(image) };
   });
+  assertNames(entries);
+  return entries;
+}
+
+export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
+  const ownpace = `${OWNPACE_REGISTRY}/ownpace-`;
+  const entries = stackImages(repo);
 
   // Ownpace's own: what main publishes, and the newest release.
   const release = newestReleaseTag(await net.lsRemote(upstream));
@@ -399,15 +413,18 @@ export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
     entries.push({ name: tagged, tier: tierOf(tagged), ref: `${ownpace}${image}:${release}`, where: `v${release}, the newest release tag (images.yml)`, floating: false });
   }
 
-  // Two images of one name would share a category, and each upload would
-  // replace the other's.
+  assertNames(entries);
+  return entries;
+}
+
+/** Two images of one name would share a category, and each upload would replace the other's. */
+function assertNames(entries) {
   const seen = new Map();
   for (const { name, ref } of entries) {
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) throw new Error(`${name} cannot name a scan, a SARIF category and an artifact`);
     if (seen.has(name)) throw new Error(`two images would both be named ${name}: ${seen.get(name)} and ${ref}`);
     seen.set(name, ref);
   }
-  return entries;
 }
 
 // ------------------------------------------------------------ reports ----
@@ -1197,6 +1214,64 @@ export function withGate(lines, gate) {
   return at < 0 ? [...lines, '', ...gate] : [...lines.slice(0, at), ...gate, '', ...lines.slice(at)];
 }
 
+// ------------------------------------- a pull request that changes an image --
+
+/**
+ * A reader of the repository at a git revision, shaped as `repoReader`:
+ * `read` gives a file's text or null, `list` a directory's names. A pull
+ * request's list reads its merge commit and the base it merges into this way.
+ */
+export function gitReader(root, rev) {
+  const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  return {
+    read: (rel) => {
+      try {
+        return git(['show', `${rev}:${rel}`]);
+      } catch {
+        return null;
+      }
+    },
+    list: (rel) => git(['ls-tree', '--name-only', `${rev}:${rel}`]).split('\n').filter(Boolean),
+  };
+}
+
+/**
+ * The images a pull request changes (the owner's "Scan 2: a", 2026-12-02):
+ * each image the stacks run whose reference moved or that is new to the
+ * stacks, read from `head` and `base` with the list's own reader, so a pin's
+ * move keeps the image's name; each image built here whose build context
+ * holds a changed file, though its reference did not move (a script's
+ * `localhost/goaccess:1.12`); and each of Ownpace's images whose Dockerfile
+ * changed, built from the repository's root and named as main's `:edge` is
+ * scanned (`ownpace-<image>-edge`). A change to an app's sources alone moves
+ * no package the image scan reads that the advisory gate does not already
+ * read from the lockfile. Each says `why`, and a built one names the
+ * `dockerfile` its leg builds. An image with no tier fails here, naming it,
+ * as the daily list does.
+ */
+export function changedImages(head, base, changedFiles) {
+  const files = new Set(changedFiles);
+  const before = new Map(stackImages(base).map((image) => [image.name, image]));
+  const changed = [];
+  for (const image of stackImages(head)) {
+    const was = before.get(image.name);
+    const why = [];
+    if (!was) why.push('new to the stacks');
+    else if (was.ref !== image.ref) why.push(`its pin moved from ${was.ref}`);
+    if (image.context && changedFiles.some((f) => f.startsWith(`${image.context}/`))) why.push(`its build context ${image.context} changed`);
+    if (why.length === 0) continue;
+    changed.push({ ...image, ...(image.context ? { dockerfile: `${image.context}/Dockerfile` } : {}), why: why.join('; ') });
+  }
+  for (const app of OWNPACE_IMAGES) {
+    const dockerfile = `apps/${app}/Dockerfile`;
+    if (!files.has(dockerfile)) continue;
+    const name = `ownpace-${app}-edge`;
+    changed.push({ name, tier: tierOf(name), ref: `localhost/ownpace-${app}:pull-request`, where: dockerfile, floating: false, context: '.', dockerfile, why: `${dockerfile} changed` });
+  }
+  assertNames(changed);
+  return changed;
+}
+
 /** The accept list's text at `path`, or null when the checkout has none. */
 const readText = (path) => (existsSync(path) && statSync(path).isFile() ? readFileSync(path, 'utf8') : null);
 
@@ -1278,6 +1353,21 @@ async function main(argv, env) {
     }
     return failed ? 1 : 0;
   }
+  if (command === 'changed') {
+    // A pull request's list (security-scan.yml, pr-image-list): the images its merge commit
+    // changes against the base it merges into, as the matrix of its scan and a count.
+    const [base, head = 'HEAD'] = rest;
+    if (!base) throw new Error('changed needs the base revision, and takes the head (HEAD by default)');
+    const files = execFileSync('git', ['diff', '--name-only', '--no-renames', base, head], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      .split('\n')
+      .filter(Boolean);
+    const images = changedImages(gitReader(root, head), gitReader(root, base), files);
+    for (const image of images) console.error(`${image.name.padEnd(28)} ${image.tier.padEnd(20)} ${shortRef(image.ref)}: ${image.why}`);
+    if (images.length === 0) console.error(`This pull request changes no image (${files.length} file${files.length === 1 ? '' : 's'} changed): nothing to scan.`);
+    console.log(`images=${JSON.stringify(images)}`);
+    console.log(`count=${images.length}`);
+    return 0;
+  }
   if (command === 'gate') {
     // A pull request's leg (security-scan.yml, pr-image-scan): the one image it changed, read by
     // the release's rule against the accept list as the pull request has it. Its findings fail
@@ -1315,7 +1405,7 @@ async function main(argv, env) {
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
     return errors.length === 0 ? 0 : 1;
   }
-  throw new Error('usage: image-scan.mjs list | report <dir> [--issue] [--gate <file>] [--accepted <file>] | gate <report> [--accepted <file>]');
+  throw new Error('usage: image-scan.mjs list | report <dir> [--issue] [--gate <file>] [--accepted <file>] | changed <base> [<head>] | gate <report> [--accepted <file>]');
 }
 
 /** The one image a pull request's leg scanned, as its matrix entry hands it on in `IMAGE`. */

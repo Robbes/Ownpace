@@ -189,3 +189,17 @@ export declare function gateVerdict(judgement: Pick<GateJudgement, 'clear' | 'bl
 export declare function gateLines(judgement: GateJudgement, problems?: string[], options?: { title?: string }): string[];
 export declare function withGate(lines: string[], gate: string[]): string[];
 export declare function imageFromEnv(text: string | undefined): ScanImage;
+
+/** One image a pull request changes: the image as the list names it, why, and for one built here the Dockerfile its leg builds. */
+export interface ChangedImage extends ScanImage {
+  /** For an image built here: the Dockerfile its leg builds, from `context`. */
+  dockerfile?: string;
+  /** What changed: its pin moved, it is new to the stacks, its build context changed, or its Dockerfile did. */
+  why: string;
+}
+/** The images the stacks run that are not Ownpace's own, named and tiered: the list's first half. */
+export declare function stackImages(repo: Repo): ScanImage[];
+/** A reader of the repository at a git revision, shaped as `repoReader`. */
+export declare function gitReader(root: string, rev: string): Repo;
+/** The images a pull request changes, from its head, its base and the files it changes. */
+export declare function changedImages(head: Repo, base: Repo, changedFiles: string[]): ChangedImage[];

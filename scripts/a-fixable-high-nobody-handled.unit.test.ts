@@ -49,12 +49,13 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { readImages, repoReader, stepsUsing, type Repo } from './idp-pin-watch.mjs';
 import {
   ACCEPT_BY,
   ACCEPT_DAYS,
@@ -64,14 +65,18 @@ import {
   GATE_FILE,
   GATED_TIERS,
   IMAGE_TIERS,
+  OWNPACE_IMAGES,
   TIERS,
+  changedImages,
   gateDocument,
+  gitReader,
   gateLines,
   gatesRelease,
   judgeGate,
   readAccepted,
   readGateDocument,
   readReport,
+  stackImages,
   summarize,
   type AcceptEntry,
   type GateDocument,
@@ -431,5 +436,227 @@ describe('.github/workflows/security-scan.yml: the report job writes what the pr
     expect(GATE_ARTIFACT).toBe('image-gate');
     // Report only: the report job's permissions are what they were, and it asks for none to keep the artifact.
     expect(report.permissions).toEqual({ contents: 'read', issues: 'write' });
+  });
+});
+
+// ------------------------------------- a pull request that changes an image --
+
+describe('a pull request that changes an image has that image scanned (the owner, 2026-12-02)', () => {
+  const REAL = repoReader(REPO_ROOT);
+  const withFiles = (over: Record<string, string | null>): Repo => ({
+    read: (rel) => (Object.hasOwn(over, rel) ? over[rel]! : REAL.read(rel)),
+    list: (rel) => REAL.list(rel),
+  });
+  /** `file` with its image line of `repo` pointed at `ref`, read with the reader the list uses. */
+  const repin = (file: string, repo: string, ref: string) => {
+    const text = REAL.read(file)!;
+    const hit = readImages(text).find((i) => i.repo === repo)!;
+    expect(hit, `${file} runs no ${repo}`).toBeDefined();
+    const lines = text.split('\n');
+    lines[hit.line - 1] = lines[hit.line - 1]!.replace(/image:.*$/, `image: ${ref}`);
+    return lines.join('\n');
+  };
+
+  it('lists none when nothing an image is made of moved: such a pull request runs as before', () => {
+    expect(changedImages(REAL, REAL, ['docs/release.md', 'scripts/image-scan.mjs', 'deploy/compose/managed.env.example'])).toEqual([]);
+  });
+
+  it('lists an image whose pin moved, under the name the scan gives it, with its tier and what moved', () => {
+    const now = readImages(REAL.read('deploy/compose/managed.yml')!).find((i) => i.repo === 'ghcr.io/twin/gatus')!;
+    const head = withFiles({ 'deploy/compose/managed.yml': repin('deploy/compose/managed.yml', 'ghcr.io/twin/gatus', 'ghcr.io/twin/gatus:v99.0.0') });
+    const changed = changedImages(head, REAL, ['deploy/compose/managed.yml']);
+    expect(changed.map((i) => [i.name, i.tier, i.ref, i.context])).toEqual([['gatus', 'production-public', 'ghcr.io/twin/gatus:v99.0.0', undefined]]);
+    expect(changed[0]!.why).toBe(`its pin moved from ${now.ref}`);
+  });
+
+  it('lists an image built here whose build context changed, though its name did not, with the Dockerfile its leg builds', () => {
+    for (const [file, name] of [
+      ['deploy/compose/goaccess/Dockerfile', 'goaccess'],
+      ['deploy/compose/pgbouncer/pgbouncer.ini', 'pgbouncer'],
+      ['deploy/selfhost/postgres/Dockerfile', 'postgres-selfhost'],
+    ] as const) {
+      const changed = changedImages(REAL, REAL, [file]);
+      expect(changed.map((i) => i.name), file).toEqual([name]);
+      const context = file.split('/').slice(0, 3).join('/');
+      expect(changed[0]).toMatchObject({ context, dockerfile: `${context}/Dockerfile`, why: `its build context ${context} changed` });
+    }
+  });
+
+  it("lists Ownpace's image whose Dockerfile changed, built from the repository's root under the name main's :edge is scanned by", () => {
+    expect(OWNPACE_IMAGES).toEqual(['api', 'web', 'selfhost', 'worker']);
+    for (const image of OWNPACE_IMAGES) {
+      const changed = changedImages(REAL, REAL, [`apps/${image}/Dockerfile`]);
+      expect(changed).toEqual([
+        {
+          name: `ownpace-${image}-edge`,
+          tier: IMAGE_TIERS[`ownpace-${image}-edge`],
+          ref: `localhost/ownpace-${image}:pull-request`,
+          where: `apps/${image}/Dockerfile`,
+          floating: false,
+          context: '.',
+          dockerfile: `apps/${image}/Dockerfile`,
+          why: `apps/${image}/Dockerfile changed`,
+        },
+      ]);
+    }
+    // A change to its sources alone moves no package the scan reads: the advisory gate reads the lockfile.
+    expect(changedImages(REAL, REAL, ['apps/web/src/main.tsx', 'pnpm-lock.yaml'])).toEqual([]);
+  });
+
+  it('lists an image new to the stacks, and refuses one with no tier, naming it, as the daily list does', () => {
+    const www = REAL.read('deploy/compose/www.yml')!;
+    const without = www.replace(/^(\s*)image:/m, '$1# image:');
+    expect(without).not.toBe(www);
+    const added = changedImages(REAL, withFiles({ 'deploy/compose/www.yml': without }), ['deploy/compose/www.yml']);
+    expect(added.map((i) => [i.name, i.why])).toEqual([['nginx', 'new to the stacks']]);
+    const managed = REAL.read('deploy/compose/managed.yml')!;
+    const newcomer = managed.replace(/^ {2}gatus:\n/m, '  newcomer:\n    image: example/newcomer:1.2.3\n  gatus:\n');
+    expect(newcomer).not.toBe(managed);
+    expect(() => changedImages(withFiles({ 'deploy/compose/managed.yml': newcomer }), REAL, ['deploy/compose/managed.yml'])).toThrow(/newcomer has no tier/);
+  });
+
+  it('reads a revision with git, as the list job reads the base the pull request merges into', () => {
+    const head = gitReader(REPO_ROOT, 'HEAD');
+    expect(head.read('LICENSE')).toBe(read('LICENSE'));
+    expect(head.read('no/such/file')).toBeNull();
+    const listed = head.list('deploy/compose');
+    expect(listed).toContain('managed.yml');
+    for (const name of listed) expect(readdirSync(join(REPO_ROOT, 'deploy/compose')), name).toContain(name);
+    // The same stacks as the working tree's, at a commit that holds them.
+    expect(stackImages(head).map((i) => i.name)).toEqual(stackImages(REAL).map((i) => i.name));
+  });
+
+  it('the command lists the images a pull request changes as the matrix and a count, and none between a commit and itself', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, 'changed', 'HEAD', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.split('\n').filter(Boolean)).toEqual(['images=[]', 'count=0']);
+    expect(r.stderr).toContain('changes no image');
+  });
+});
+
+describe('.github/workflows/security-scan.yml: a pull request that changes an image', () => {
+  const jobs = workflow.jobs as Record<string, Job & { 'runs-on'?: string; outputs?: Record<string, string>; strategy?: { 'fail-fast'?: boolean; matrix?: unknown }; env?: Record<string, string> }>;
+  const list = jobs['pr-image-list']!;
+  const scan = jobs['pr-image-scan']!;
+  const gate = jobs['image-gate']!;
+
+  it('has its three jobs after the image scan’s, which keep their place and their names', () => {
+    expect(Object.keys(jobs)).toEqual(['security-scan', 'image-list', 'image-scan', 'image-scan-report', 'pr-image-list', 'pr-image-scan', 'image-gate']);
+    expect([list.name, gate.name]).toEqual(['Images this pull request changes', 'image-gate']);
+    expect(scan.name).toBe('Image scan of a changed image (${{ matrix.name }})');
+  });
+
+  it('runs on a pull request only, scans only when an image changed, and the gate always says so', () => {
+    expect(list.if).toBe("github.event_name == 'pull_request'");
+    expect(scan.if).toBe("github.event_name == 'pull_request' && needs.pr-image-list.outputs.count != '0'");
+    expect(scan.needs).toBe('pr-image-list');
+    expect(gate.if).toBe("always() && github.event_name == 'pull_request'");
+    expect(gate.needs).toEqual(['pr-image-list', 'pr-image-scan']);
+  });
+
+  it('may read the repository and nothing else: a pull request uploads nothing to code scanning', () => {
+    expect(list.permissions).toEqual({ contents: 'read' });
+    expect(scan.permissions).toEqual({ contents: 'read' });
+    expect(gate.permissions).toEqual({});
+    const text = JSON.stringify(scan);
+    expect(text).not.toContain('upload-sarif');
+    expect(text).not.toContain('trivy convert');
+  });
+
+  it('lists the images from the merge commit and the base it merges into', () => {
+    const checkout = list.steps.find((s) => s.uses?.startsWith('actions/checkout@'))!;
+    expect(checkout.with).toEqual({ 'persist-credentials': false, 'fetch-depth': 2 });
+    const node = list.steps.find((s) => s.uses?.startsWith('actions/setup-node@'))!;
+    expect(node.with).toMatchObject({ 'node-version': '26', 'check-latest': true, 'package-manager-cache': false });
+    const run = list.steps.find((s) => s.id === 'changed')!;
+    expect(run.run?.trim()).toBe('node scripts/image-scan.mjs changed HEAD^1 HEAD >> "$GITHUB_OUTPUT"');
+    expect(list.outputs).toEqual({ images: '${{ steps.changed.outputs.images }}', count: '${{ steps.changed.outputs.count }}' });
+  });
+
+  it("scans each as the daily scan does: the platform the stacks run, a build from a checkout under src/, the same Trivy, as JSON", () => {
+    expect(scan['runs-on']).toBe("${{ matrix.context && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}");
+    expect(scan.strategy).toEqual({ 'fail-fast': false, matrix: { include: '${{ fromJSON(needs.pr-image-list.outputs.images) }}' } });
+    expect(scan.env).toEqual({ TRIVY_PLATFORM: 'linux/arm64', TRIVY_IMAGE_SRC: "${{ matrix.context && 'docker' || 'remote' }}" });
+    const checkout = scan.steps.find((s) => s.uses?.startsWith('actions/checkout@'))!;
+    expect(checkout.with).toEqual({ 'persist-credentials': false, path: 'src' });
+    const build = scan.steps.find((s) => s.id === 'pr_build')!;
+    expect(build.if).toBe('matrix.context');
+    expect(build.env).toEqual({ CONTEXT: '${{ matrix.context }}', DOCKERFILE: '${{ matrix.dockerfile }}', REF: '${{ matrix.ref }}' });
+    expect(build.run).toContain('docker build --pull --platform "$TRIVY_PLATFORM" --file "src/$DOCKERFILE" --tag "$REF" "src/$CONTEXT"');
+    expect(build.run, 'a build here pushes nothing').not.toMatch(/--push|docker push|docker login/);
+    const [daily, , pr] = stepsUsing(read('.github/workflows/security-scan.yml'), 'aquasecurity/trivy-action');
+    expect(pr, 'the pull request’s leg runs no trivy-action').toBeDefined();
+    expect(pr!.sha).toBe(daily!.sha);
+    expect(pr!.with).toMatchObject({
+      version: daily!.with.version,
+      'skip-setup-trivy': 'true',
+      'scan-type': 'image',
+      'image-ref': '${{ matrix.ref }}',
+      format: 'json',
+      output: 'trivy-image-${{ matrix.name }}.json',
+      severity: 'HIGH,CRITICAL',
+      scanners: 'vuln',
+      'exit-code': '0',
+      cache: 'false',
+    });
+  });
+
+  it('fails the leg on a finding a release would refuse, by the gate command of the pull request’s own checkout, naming a build or a scan that failed first', () => {
+    const last = scan.steps.at(-1)!;
+    expect(last.if).toBe('always()');
+    expect(last.env).toEqual({
+      IMAGE: '${{ toJSON(matrix) }}',
+      NAME: '${{ matrix.name }}',
+      BUILD_OUTCOME: '${{ steps.pr_build.outcome }}',
+      TRIVY_OUTCOME: '${{ steps.pr_trivy.outcome }}',
+    });
+    expect(last.run).toContain('node src/scripts/image-scan.mjs gate "trivy-image-${NAME}.json"');
+    const node = scan.steps.find((s) => s.uses?.startsWith('actions/setup-node@'))!;
+    expect(scan.steps.indexOf(node)).toBeLessThan(scan.steps.indexOf(last));
+    const dir = mkdtempSync(join(tmpdir(), 'pr-image-gate-'));
+    try {
+      const bin = join(dir, 'bin');
+      const runIt = (env: Record<string, string>) =>
+        spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', last.run!.replace('node src/scripts/image-scan.mjs gate', 'echo gate-ran')], {
+          cwd: dir,
+          encoding: 'utf8',
+          env: { PATH: `${bin}:${process.env.PATH}`, IMAGE: '{}', NAME: 'x', BUILD_OUTCOME: 'skipped', TRIVY_OUTCOME: 'success', ...env },
+        });
+      const ok = runIt({});
+      expect(ok.status, ok.stdout + ok.stderr).toBe(0);
+      expect(ok.stdout).toContain('gate-ran');
+      const built = runIt({ BUILD_OUTCOME: 'failure' });
+      expect(built.status).toBe(1);
+      expect(built.stdout).toContain("::error::x: the build of the changed image ended 'failure', so there was nothing to scan");
+      expect(built.stdout).not.toContain('gate-ran');
+      const scanned = runIt({ TRIVY_OUTCOME: 'failure' });
+      expect(scanned.status).toBe(1);
+      expect(scanned.stdout).toContain("::error::x: the Trivy step ended 'failure'");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('the gate is one check of one name, which the owner may require: green when nothing changed or every leg passed, red otherwise', () => {
+    const step = gate.steps.at(-1)!;
+    expect(step.env).toEqual({
+      LIST: '${{ needs.pr-image-list.result }}',
+      COUNT: '${{ needs.pr-image-list.outputs.count }}',
+      SCAN: '${{ needs.pr-image-scan.result }}',
+    });
+    const runIt = (env: Record<string, string>) => spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', step.run!], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...env } });
+    expect(runIt({ LIST: 'success', COUNT: '0', SCAN: 'skipped' })).toMatchObject({ status: 0 });
+    expect(runIt({ LIST: 'success', COUNT: '0', SCAN: 'skipped' }).stdout).toContain('This pull request changes no image');
+    expect(runIt({ LIST: 'success', COUNT: '2', SCAN: 'success' })).toMatchObject({ status: 0 });
+    for (const [env, why] of [
+      [{ LIST: 'success', COUNT: '2', SCAN: 'failure' }, /a changed image has a finding a release would refuse, or its scan did not finish/],
+      [{ LIST: 'success', COUNT: '2', SCAN: 'cancelled' }, /a changed image has a finding a release would refuse, or its scan did not finish/],
+      [{ LIST: 'success', COUNT: '2', SCAN: 'skipped' }, /a changed image has a finding a release would refuse, or its scan did not finish/],
+      [{ LIST: 'failure', COUNT: '', SCAN: 'skipped' }, /The images this pull request changes could not be listed/],
+    ] as const) {
+      const r = runIt(env);
+      expect(r.status, JSON.stringify(env)).toBe(1);
+      expect(r.stdout).toMatch(why);
+    }
   });
 });
