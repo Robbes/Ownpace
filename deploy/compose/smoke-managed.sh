@@ -4470,13 +4470,14 @@ r="$(http POST "$API/api/connections" "$TOK_R" \
   '{"role":"source", "type":"archive", "displayName":"gate: a path on the server", "values":{"provider":"google-takeout","path":"/tmp"}}')"
 code="${r%% *}"; body="${r#* }"
 archive_error="$(jq -r '.error // empty' <<<"$body")"
-archive_reason="$(jq -r '.reason // empty' <<<"$body")"
+# The sentence is `message`, in the one shape every refusal answers (workplan 0182 T3).
+archive_message="$(jq -r '.message // empty' <<<"$body")"
 archive_rows_after="$(q "SELECT count(*) FROM connection WHERE display_name = 'gate: a path on the server'")"
 # Two questions, each with its own reason, so the verdict says which one broke.
 # What the gate sees is the answer and the row count; that nothing opened the
 # path is the unit guard's to prove (a-path-on-the-server-a-managed-pass-cannot-read).
 if [ "$code" = "400" ] && [ "$archive_error" = "archive_on_server" ] \
-  && [[ "$archive_reason" == *"cannot read a file on the server"* ]]; then
+  && [[ "$archive_message" == *"cannot read a file on the server"* ]]; then
   echo "archive at a path on the server: HTTP 400 archive_on_server, 'cannot read a file on the server'"
 else
   echo "archive at a path on the server: HTTP $code, error '${archive_error:-<none>}' — ${body:0:250} (expected 400 archive_on_server, 'cannot read a file on the server')"
