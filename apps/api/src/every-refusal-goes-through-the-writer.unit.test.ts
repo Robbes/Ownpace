@@ -97,9 +97,7 @@ const THE_FAULT_PATH = { name: 'writeFault', takenIn: 'server-fault.ts' } as con
  * Lower a count as a route group moves to `writeRefusal` (0182 T3), and
  * `CEILING.inPlace` with it.
  */
-const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
-  'an-id-that-is-no-uuid.ts': 1,
-};
+const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {};
 
 /**
  * Today's answers from 400 up written another way, by file: the four consent
@@ -120,7 +118,7 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  * refusals to the writer, and never raised: raising one is the edit the
  * review refuses.
  */
-const CEILING = { inPlace: 1, anotherWay: 13 } as const;
+const CEILING = { inPlace: 0, anotherWay: 13 } as const;
 
 /**
  * Where the ceilings started, on 2026-12-01: a ceiling may never pass these.

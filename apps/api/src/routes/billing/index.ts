@@ -10,7 +10,7 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, getDbPool, withTenantDb } from '../../middleware/auth.ts';
@@ -104,7 +104,15 @@ import {
   type UsageHistoryRow,
 } from '../../services/usage-history.ts';
 
-const router = idsThatAreNoUuid(Router());
+// An invoice or a payment method named by an id that is no UUID is refused
+// under the code one that is not there is (`invoice_not_found`,
+// `payment_method_not_found`), in the check's own sentence (workplan 0182 T3).
+const router = idsThatAreNoUuid(Router(), {
+  answers: {
+    invoiceId: (res: Response) => writeRefusal(res, 404, { error: 'invoice_not_found', message: NOT_FOUND }),
+    paymentMethodId: (res: Response) => writeRefusal(res, 404, { error: 'payment_method_not_found', message: NOT_FOUND }),
+  },
+});
 
 // Role guards (0039 T1). Every write that moves money or changes how money
 // moves requires owner/admin, mirroring the Tenants routes' own pattern —
