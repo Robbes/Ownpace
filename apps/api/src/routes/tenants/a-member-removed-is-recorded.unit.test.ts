@@ -313,10 +313,13 @@ describe('a member removed on the Team page is recorded', () => {
     caller = ADMIN;
     const byTheAdmin = await request(app).delete(`/api/tenants/${TENANT}/members/${ownerId}`);
     expect(byTheAdmin.status).toBe(403);
+    // In the one shape (workplan 0182 T3): a code, and the sentence it said.
+    expect(byTheAdmin.body).toEqual({ error: 'not_permitted', message: 'Only an owner can remove an owner' });
     // The owner removing themselves.
     caller = OWNER;
     const byTheOwner = await request(app).delete(`/api/tenants/${TENANT}/members/${ownerId}`);
     expect(byTheOwner.status).toBe(400);
+    expect(byTheOwner.body).toEqual({ error: 'self_removal', message: 'Cannot remove yourself from the tenant' });
     expect(await removals()).toEqual([]);
   });
 

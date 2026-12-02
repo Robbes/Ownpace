@@ -149,7 +149,8 @@ describe('the press', () => {
   it('shows a refusal in the door’s own words, never as a stop that worked', async () => {
     const reason = 'email is the last data type still copying. To stop it, end the migration instead.';
     stopOrResumeDataType.mockRejectedValue(
-      axiosError(409, { error: 'stop_refused', refused: 'last_one_copying', message: reason, reason }),
+      // As the API answers it since 0182 T3: the sentence once, as `message`.
+      axiosError(409, { error: 'stop_refused', refused: 'last_one_copying', message: reason }),
     );
     renderPanel(on(COPYING), COPYING);
 

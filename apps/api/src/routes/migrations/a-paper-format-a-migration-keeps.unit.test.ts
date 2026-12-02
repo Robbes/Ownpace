@@ -257,6 +257,9 @@ describe('the update route, against real rows', () => {
     const details = res.body.details as Array<{ path: string[]; message: string }>;
     expect(details.map((d) => d.path.join('.'))).toEqual(['sourceConfig.nativeFilePolicies']);
     expect(details[0]?.message).toContain('applies to a Dropbox migration only');
+    // In the one shape (0182 T3): a code, and the issue's sentence as the refusal's.
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.message).toBe(details[0]?.message);
     expect(await overrideOf(GOOGLE_MAPPING)).toEqual({ user: 'someone@example.invalid' });
   });
 

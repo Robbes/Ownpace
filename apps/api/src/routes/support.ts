@@ -87,6 +87,7 @@ import {
   CLOSE_WINDOWS_DAYS,
   holdsMigrationsSaid,
   OrganisationClosedAlready,
+  OrganisationNotReopenable,
 } from '@openmig/managed';
 import { cancelRun } from '../job-runner.ts';
 import { auditPseudonymKey } from '../audit-key.ts';
@@ -112,6 +113,7 @@ import {
 import { authenticateSubject, getDbPool } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import {
   CURSOR_TIME_FORMAT,
   SUPPORT_PAGE,
@@ -136,6 +138,25 @@ const router = idsThatAreNoUuid(Router(), {
     creditNoteId: 'oneUuid after sign-in and the operator check, 400 (support-routes.unit.test.ts)',
   },
 });
+
+/**
+ * The refusals every route here says the same way, in the one shape (workplan
+ * 0182 T3): `error` a code, `message` the sentence it always said.
+ *
+ * - No subject on the request: sign-in let it through with none.
+ * - An organisation the subject's `support_tenants` does not serve: one that
+ *   does not exist, and one a subject who is no operator may not see, alike.
+ * - A path id that is not one uuid, an operator's typing to be told about
+ *   (`oneUuid`).
+ */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'No subject on this request' } as const;
+const NO_SUCH_ORGANISATION = { error: 'organisation_not_found', message: 'No such organisation' } as const;
+const TENANT_ID_NOT_ONE_UUID = { error: 'invalid_path', message: 'tenantId must be one uuid' } as const;
+
+/** A query this route reads that is not in its form, naming the field: `after`, a filter, a page size. */
+function refuseTheQuery(res: Response, field: string, message: string): void {
+  writeRefusal(res, 400, { error: 'invalid_query', message }, { field });
+}
 
 /**
  * `Pool | LedgerDriver` and not `Pool`, because that is what `withSubject`
@@ -253,15 +274,11 @@ router.get('/tenants', authenticateSubject, async (req: AuthenticatedRequest, re
   try {
     const userId = req.userId;
     if (!userId) {
-      return void res
-        .status(401)
-        .json({ error: 'Unauthorized', message: 'No subject on this request' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const after = parseTenantsCursor(req.query.after);
     if (after === undefined) {
-      return void res
-        .status(400)
-        .json({ error: 'Bad request', field: 'after', message: 'after is not a cursor this list gave' });
+      return void refuseTheQuery(res, 'after', 'after is not a cursor this list gave');
     }
     const page = await withSubject(pool(), userId, async (db) => {
       const result = await db.execute(
@@ -310,15 +327,11 @@ router.get(
     try {
       const userId = req.userId;
       if (!userId) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const tenantId = oneUuid(req.params.tenantId);
       if (!tenantId) {
-        return void res
-          .status(400)
-          .json({ error: 'Bad request', message: 'tenantId must be one uuid' });
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
       }
 
       const found = await withSubject(pool(), userId, async (db) => {
@@ -396,7 +409,7 @@ router.get(
       });
 
       if (!found) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       res.json(found);
     } catch (error) {
@@ -483,36 +496,38 @@ router.post(
     try {
       const operator = req.userId;
       if (!operator) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const tenantId = oneUuid(req.params.tenantId);
       if (!tenantId) {
-        return void res.status(400).json({ error: 'Bad request', message: 'tenantId must be one uuid' });
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
       }
       const body = (req.body ?? {}) as { windowDays?: unknown; reference?: unknown };
       const windowDays = body.windowDays;
       if (!isCloseWindow(windowDays)) {
-        return void res.status(400).json({
-          error: 'bad_window',
-          message:
-            `windowDays must be one of ${CLOSE_WINDOWS_DAYS.join(', ')}: the days before the erasure. ` +
-            '0 erases at the next purge, and cannot be undone.',
-          allowed: CLOSE_WINDOWS_DAYS,
-        });
+        return void writeRefusal(
+          res,
+          400,
+          {
+            error: 'bad_window',
+            message:
+              `windowDays must be one of ${CLOSE_WINDOWS_DAYS.join(', ')}: the days before the erasure. ` +
+              '0 erases at the next purge, and cannot be undone.',
+          },
+          { allowed: CLOSE_WINDOWS_DAYS },
+        );
       }
       const reference = referenceOf(body.reference);
       if (typeof reference !== 'string') {
-        return void res.status(400).json({ error: 'bad_reference', message: reference.error });
+        return void writeRefusal(res, 400, { error: 'bad_reference', message: reference.error });
       }
 
       const status = await statusAsServed(operator, tenantId);
       if (status === null) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       if (status !== 'active') {
-        return void res.status(409).json({
+        return void writeRefusal(res, 409, {
           error: 'not_open',
           message:
             status === 'closed'
@@ -530,12 +545,12 @@ router.post(
       res.json(closed);
     } catch (error) {
       if (error instanceof NotAnAppointedOperator) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       // Closed between the read above and the close, by its owner or another
       // operator: the same refusal as when the read found it closed.
       if (error instanceof OrganisationClosedAlready) {
-        return void res.status(409).json({
+        return void writeRefusal(res, 409, {
           error: 'not_open',
           message: 'It is closed already: its window stands until a reopen undoes it',
         });
@@ -544,7 +559,7 @@ router.post(
       // said as one, not a fault.
       const message = error instanceof Error ? error.message : String(error);
       if (/purge has already started/.test(message)) {
-        return void res.status(409).json({
+        return void writeRefusal(res, 409, {
           error: 'not_open',
           message: 'Its erasure has begun, so there is nothing to close',
         });
@@ -571,25 +586,23 @@ router.post(
     try {
       const operator = req.userId;
       if (!operator) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const tenantId = oneUuid(req.params.tenantId);
       if (!tenantId) {
-        return void res.status(400).json({ error: 'Bad request', message: 'tenantId must be one uuid' });
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
       }
       const reference = referenceOf((req.body as { reference?: unknown } | undefined)?.reference);
       if (typeof reference !== 'string') {
-        return void res.status(400).json({ error: 'bad_reference', message: reference.error });
+        return void writeRefusal(res, 400, { error: 'bad_reference', message: reference.error });
       }
 
       const status = await statusAsServed(operator, tenantId);
       if (status === null) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       if (status !== 'closed') {
-        return void res.status(409).json({
+        return void writeRefusal(res, 409, {
           error: 'cannot_reopen',
           message: status === 'active' ? 'It is open' : 'Its erasure has begun',
         });
@@ -599,11 +612,11 @@ router.post(
       res.json({ status: 'active' });
     } catch (error) {
       if (error instanceof NotAnAppointedOperator) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
-      const message = error instanceof Error ? error.message : String(error);
-      if (/window has already passed|not closed/.test(message)) {
-        return void res.status(409).json({
+      // Known by its type, not by the words it was thrown with (0182 §3).
+      if (error instanceof OrganisationNotReopenable) {
+        return void writeRefusal(res, 409, {
           error: 'cannot_reopen',
           message: 'Its window has run out: the erasure is due, and a reopen can no longer happen',
         });
@@ -661,10 +674,10 @@ function notOpenForATest(status: string): { error: 'not_open'; message: string }
  */
 function refusedAsNotOpen(res: Response, status: string | null): void {
   if (status === null) {
-    res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+    writeRefusal(res, 404, NO_SUCH_ORGANISATION);
     return;
   }
-  res.status(409).json(notOpenForATest(status));
+  writeRefusal(res, 409, notOpenForATest(status));
 }
 
 router.post(
@@ -674,39 +687,38 @@ router.post(
     try {
       const operator = req.userId;
       if (!operator) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const tenantId = oneUuid(req.params.tenantId);
       if (!tenantId) {
-        return void res.status(400).json({ error: 'Bad request', message: 'tenantId must be one uuid' });
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
       }
       const read = readTestMarker((req.body as { marker?: unknown } | undefined)?.marker);
       if ('refused' in read) {
-        return void res.status(400).json({ error: 'bad_marker', message: read.refused });
+        return void writeRefusal(res, 400, { error: 'bad_marker', message: read.refused });
       }
 
       // The operator's view says whether this subject may see the
       // organisation at all. Whether it is open is the door's own question,
       // asked and held in its transaction.
       if ((await statusAsServed(operator, tenantId)) === null) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       const marked = await markAsTestAsOperator(pool(), { tenantId, by: operator, marker: read.marker });
       if ('notOpen' in marked) return void refusedAsNotOpen(res, marked.notOpen);
       if ('held' in marked) {
-        return void res.status(409).json({
-          error: 'holds_a_migration',
-          held: marked.held,
-          message: holdsMigrationsSaid(marked.held, 'mark'),
-        });
+        return void writeRefusal(
+          res,
+          409,
+          { error: 'holds_a_migration', message: holdsMigrationsSaid(marked.held, 'mark') },
+          { held: marked.held },
+        );
       }
       if ('unchanged' in marked) return void res.json({ testMarker: marked.marker, unchanged: true });
       res.json({ testMarker: marked.marker, ...(marked.replaced !== undefined ? { replaced: marked.replaced } : {}) });
     } catch (error) {
       if (error instanceof NotAnAppointedOperator) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       serverFault(res, 'support_test_mark_failed', 'marking an organisation as a test', error);
     }
@@ -720,34 +732,33 @@ router.delete(
     try {
       const operator = req.userId;
       if (!operator) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const tenantId = oneUuid(req.params.tenantId);
       if (!tenantId) {
-        return void res.status(400).json({ error: 'Bad request', message: 'tenantId must be one uuid' });
+        return void writeRefusal(res, 400, TENANT_ID_NOT_ONE_UUID);
       }
 
       // As the mark: the view decides the 404, the door whether it is open.
       if ((await statusAsServed(operator, tenantId)) === null) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       const unmarked = await unmarkTestAsOperator(pool(), { tenantId, by: operator });
       if ('notOpen' in unmarked) return void refusedAsNotOpen(res, unmarked.notOpen);
       if ('held' in unmarked) {
-        return void res.status(409).json({
-          error: 'holds_a_migration',
-          held: unmarked.held,
-          message: holdsMigrationsSaid(unmarked.held, 'unmark'),
-        });
+        return void writeRefusal(
+          res,
+          409,
+          { error: 'holds_a_migration', message: holdsMigrationsSaid(unmarked.held, 'unmark') },
+          { held: unmarked.held },
+        );
       }
       // Null for an organisation that was not a test: nothing changed, and
       // nothing was recorded.
       res.json({ testMarker: null, cleared: unmarked.cleared ?? null });
     } catch (error) {
       if (error instanceof NotAnAppointedOperator) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such organisation' });
+        return void writeRefusal(res, 404, NO_SUCH_ORGANISATION);
       }
       serverFault(res, 'support_test_unmark_failed', "clearing an organisation's test marker", error);
     }
@@ -768,15 +779,11 @@ router.get(
     try {
       const userId = req.userId;
       if (!userId) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const mappingId = oneUuid(req.params.mappingId);
       if (!mappingId) {
-        return void res
-          .status(400)
-          .json({ error: 'Bad request', message: 'mappingId must be one uuid' });
+        return void writeRefusal(res, 400, { error: 'invalid_path', message: 'mappingId must be one uuid' });
       }
 
       const found = await withSubject(pool(), userId, async (db) => {
@@ -809,7 +816,7 @@ router.get(
       });
 
       if (!found) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such migration' });
+        return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'No such migration' });
       }
       res.json(found);
     } catch (error) {
@@ -862,14 +869,12 @@ router.get('/people', authenticateSubject, async (req: AuthenticatedRequest, res
   try {
     const userId = req.userId;
     if (!userId) {
-      return void res
-        .status(401)
-        .json({ error: 'Unauthorized', message: 'No subject on this request' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const raw = typeof req.query.q === 'string' ? req.query.q.trim() : '';
     if (raw.length < PEOPLE_QUERY_MIN) {
-      return void res.status(400).json({
-        error: 'Bad request',
+      return void writeRefusal(res, 400, {
+        error: 'query_too_short',
         message: `Search for at least ${PEOPLE_QUERY_MIN} characters — a shorter one matches everybody, and every customer's people is not an answer to a blank box.`,
       });
     }
@@ -930,15 +935,13 @@ router.post(
     try {
       const operator = req.userId;
       if (!operator) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const tenantId = oneUuid(req.params.tenantId);
       const subject = typeof req.params.userId === 'string' ? req.params.userId.trim() : '';
       if (!tenantId || !subject) {
-        return void res.status(400).json({
-          error: 'Bad request',
+        return void writeRefusal(res, 400, {
+          error: 'invalid_path',
           message: 'tenantId must be one uuid, and userId must be a subject',
         });
       }
@@ -958,7 +961,7 @@ router.post(
         // The same answer for "no such membership" and "not yours to see", for
         // the reason every route here gives: telling them apart undoes what the
         // views refuse to say.
-        return void res.status(404).json({ error: 'Not found', message: 'No such person' });
+        return void writeRefusal(res, 404, { error: 'member_not_found', message: 'No such person' });
       }
       res.status(204).end();
     } catch (error) {
@@ -1015,15 +1018,11 @@ router.get(
     try {
       const userId = req.userId;
       if (!userId) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const after = parseRetainedCursor(req.query.after);
       if (after === undefined) {
-        return void res
-          .status(400)
-          .json({ error: 'Bad request', field: 'after', message: 'after is not a cursor this list gave' });
+        return void refuseTheQuery(res, 'after', 'after is not a cursor this list gave');
       }
       // On the first page both lists start; on a later one, only a list the
       // cursor says has more is read at all.
@@ -1149,9 +1148,7 @@ router.get(
     try {
       const userId = req.userId;
       if (!userId) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const items = await withSubject(pool(), userId, async (db) => {
         const listed = await listMoneyToGiveBack(db);
@@ -1183,28 +1180,26 @@ router.post(
     try {
       const operator = req.userId;
       if (!operator) {
-        return void res
-          .status(401)
-          .json({ error: 'Unauthorized', message: 'No subject on this request' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
       const creditNoteId = oneUuid(req.params.creditNoteId);
       if (!creditNoteId) {
-        return void res.status(400).json({ error: 'Bad request', message: 'creditNoteId must be one uuid' });
+        return void writeRefusal(res, 400, { error: 'invalid_path', message: 'creditNoteId must be one uuid' });
       }
       const outcome = await withSubject(pool(), operator, (db) =>
         markMoneyGivenBack(db, creditNoteId, operator, new Date()),
       );
       if (outcome === 'marked') return void res.status(204).end();
       if (outcome === 'already') {
-        return void res.status(409).json({ error: 'Conflict', message: 'It was marked given back before' });
+        return void writeRefusal(res, 409, { error: 'already_given_back', message: 'It was marked given back before' });
       }
       if (outcome === 'watched') {
-        return void res.status(409).json({
-          error: 'Conflict',
+        return void writeRefusal(res, 409, {
+          error: 'late_refund',
           message: 'A late refund takes no mark: it leaves the list when Mollie ends it',
         });
       }
-      res.status(404).json({ error: 'Not found', message: 'No such credit note to give back' });
+      writeRefusal(res, 404, { error: 'credit_note_not_found', message: 'No such credit note to give back' });
     } catch (error) {
       serverFault(res, 'support_money_given_back_failed', 'marking money given back', error);
     }
@@ -1261,15 +1256,11 @@ router.get('/log', authenticateSubject, async (req: AuthenticatedRequest, res: R
   try {
     const userId = req.userId;
     if (!userId) {
-      return void res
-        .status(401)
-        .json({ error: 'Unauthorized', message: 'No subject on this request' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const filters = parseLogFilters(req.query as Record<string, unknown>);
     if ('field' in filters) {
-      return void res
-        .status(400)
-        .json({ error: 'Bad request', field: filters.field, message: filters.message });
+      return void refuseTheQuery(res, filters.field, filters.message);
     }
 
     const where = [
@@ -1374,16 +1365,12 @@ router.get('/audit-export', authenticateSubject, async (req: AuthenticatedReques
   try {
     const userId = req.userId;
     if (!userId) {
-      return void res
-        .status(401)
-        .json({ error: 'Unauthorized', message: 'No subject on this request' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const one = (v: unknown) => (typeof v === 'string' ? v : null);
     const asked = parseAuditExportQuery({ after: one(req.query.after), limit: one(req.query.limit) });
     if ('field' in asked) {
-      return void res
-        .status(400)
-        .json({ error: 'Bad request', field: asked.field, message: asked.message });
+      return void refuseTheQuery(res, asked.field, asked.message);
     }
     const { after, afterText, limit } = asked;
 

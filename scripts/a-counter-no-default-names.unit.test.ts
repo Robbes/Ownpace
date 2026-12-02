@@ -42,6 +42,9 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SQL = readFileSync(join(REPO_ROOT, 'deploy', 'compose', 'nextcloud-counters.sql'), 'utf8');
 
 // Resolved from the ledger package, where the dependency is declared.
+// PostgreSQL 18, as live and the OTA stack run it: these rehearse SQL that runs there, so they
+// stay on the old engine while the appliance's PGlite moves to 19 (workplan 0181 D5 (c);
+// held by scripts/the-old-engine-only-carries-over.unit.test.ts).
 const requireFromLedger = createRequire(join(REPO_ROOT, 'packages', 'ledger', 'package.json'));
 interface PgliteLike {
   query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -49,7 +52,7 @@ interface PgliteLike {
   close(): Promise<void>;
 }
 type PgliteCtor = new () => PgliteLike;
-const { PGlite } = requireFromLedger('@electric-sql/pglite') as { PGlite: PgliteCtor };
+const { PGlite } = requireFromLedger('pglite-postgres18') as { PGlite: PgliteCtor };
 
 const open: PgliteLike[] = [];
 afterEach(async () => {

@@ -188,7 +188,9 @@ describe('POST /api/migrations — real persistence', () => {
       .send({ ...body, syncConfig: { domains: ['email', 'calendar'], schedule: '0 2 * * *' } });
     expect(res.status).toBe(400);
     // The refusal sentence sits in `message`, where the wizard's
-    // serverMessage() renders it — not only in the zod issue list.
+    // serverMessage() renders it — not only in the zod issue list. In the one
+    // shape (0182 T3), `error` is the code a program matches.
+    expect(res.body.error).toBe('invalid_body');
     expect(res.body.message).toContain('no JMAP calendar target');
     expect(res.body.message).toContain('CalDAV');
     // Nothing was stored: refused means refused, not stored-with-a-warning.
@@ -340,6 +342,7 @@ describe('POST /api/migrations — real persistence', () => {
       // A refusal, NOT a 500 — that distinction is the whole fix.
       expect(res.status, JSON.stringify(res.body)).toBe(409);
       expect(res.body.error).toBe('duplicate_mapping');
+      expect(res.body.message).toContain('A migration between these two accounts already exists');
       // Named and linkable, so "no" points at the thing already doing it.
       expect(res.body.existingMappingName).toBe('Acme mail migration');
       expect(res.body.existingMappingId).toBeTruthy();

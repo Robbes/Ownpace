@@ -19,10 +19,10 @@
  * each time, is a check that can be written wrong each time; this one runs on
  * every push and states its allow-list out loud.
  *
- * The allow-list is the honest part. Two 500s are NOT faults with a reference:
+ * The allow-list is the honest part. Three 500s are NOT faults with a reference:
  * they are configuration refusals whose message *is* the fix, and wrapping them
  * in "something went wrong on our side" would destroy the only actionable words
- * they carry. They are named here so that adding a third is a deliberate edit
+ * they carry. They are named here so that adding a fourth is a deliberate edit
  * to this file rather than a silent drift back.
  */
 
@@ -53,6 +53,14 @@ const DELIBERATE: ReadonlyArray<{ file: string; marker: string; why: string }> =
     why:
       '"Mollie API key not configured" is the same shape: an operator-facing ' +
       'configuration answer, not a bug to be looked up in a log.',
+  },
+  {
+    file: 'routes/billing/index.ts',
+    marker: "error: 'vies_requester_misconfigured'",
+    why:
+      'Half a VIES requester pair (VIES_REQUESTER_MEMBER_STATE and VIES_REQUESTER_VAT_NUMBER, ' +
+      'set together or not at all): the message names both variables, the same shape again. ' +
+      'Covered by its file until 0182 T3 named it.',
   },
 ];
 

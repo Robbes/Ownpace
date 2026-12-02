@@ -159,12 +159,15 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
   });
 
   describe('on the same mapping, with nothing turned on', () => {
-    it('404s an unknown item as not_found', async () => {
+    it('404s an unknown item as item_not_found', async () => {
       const res = await request
         .post(`/api/migrations/${MAPPING}/deletions/${HASH_NONE}/apply`)
         .set(auth);
       expect(res.status).toBe(404);
-      expect(res.body.error).toBe('not_found');
+      // The gates' `not_found`, which a 404 cannot carry in the one shape: the
+      // status's own name (0182 T3). The sentence is `message`.
+      expect(res.body.error).toBe('item_not_found');
+      expect(res.body.message).toMatch(/^No migrated item under that natural key/);
     });
 
     it('404s an unconfirmed deletion as not_confirmed — absence is never evidence', async () => {
@@ -181,7 +184,8 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
         .set(auth);
       expect(res.status).toBe(403);
       expect(res.body.error).toBe('not_ours');
-      expect(res.body.reason).toMatch(/before this migration ran/i);
+      expect(res.body.message).toMatch(/before this migration ran/i);
+      expect(res.body).not.toHaveProperty('reason');
     });
 
     it('403s a deletion the owner already answered with keep — that answer holds, and nothing is queued', async () => {
@@ -198,7 +202,7 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
         .set(auth);
       expect(res.status).toBe(403);
       expect(res.body.error).toBe('already_kept');
-      expect(res.body.reason).toMatch(/chose to keep the target's copy/i);
+      expect(res.body.message).toMatch(/chose to keep the target's copy/i);
 
       // Refused on the request: no receipt, no job, and no order recorded.
       const receipt = await request
@@ -267,7 +271,8 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
         .post(`/api/migrations/${MAPPING}/deletions/${HASH_QUEUEFAIL}/apply`)
         .set(auth);
       expect(res.status).toBe(502);
-      expect(res.body.error).toBe('Could not queue the removal');
+      // In the one shape (0182 T3): a code where the sentence was, the sentence as `message`.
+      expect(res.body.error).toBe('removal_not_queued');
       // Said as a fault of ours, with a reference, and never in the error's
       // own words, which the log keeps under that reference (workplan 0006 §Y).
       expect(res.body.message).not.toMatch(/no job queue in this environment/);
@@ -365,7 +370,7 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
         .set(auth);
       expect(res.status).toBe(403);
       expect(res.body.error).toBe('already_kept');
-      expect(res.body.reason).toMatch(/leave the old copy alone/i);
+      expect(res.body.message).toMatch(/leave the old copy alone/i);
     });
 
     it('a queued DELETION receipt on the same item is NOT joined — different question', async () => {
@@ -428,7 +433,7 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
       // Permitted, so the route queues — and this file's job queue throws.
       expect(res.body.error, JSON.stringify(res.body)).not.toBe('not_enabled');
       expect(res.status).toBe(502);
-      expect(res.body.error).toBe('Could not queue the removal');
+      expect(res.body.error).toBe('removal_not_queued');
     });
   });
 
@@ -478,7 +483,7 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
         .set(auth);
       expect(res.status).toBe(403);
       expect(res.body.error).toBe('after_cutover');
-      expect(res.body.reason).toMatch(/no longer decides what exists/);
+      expect(res.body.message).toMatch(/no longer decides what exists/);
       const receipt = await request
         .get(`/api/migrations/${CUT_MAPPING}/deletions/${CUT_DELETION}/receipt`)
         .set(auth);
@@ -562,7 +567,7 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
           .send({ allowApplyDeletions: value });
         expect(res.status).toBe(400);
         expect(res.body.error).toBe('invalid_body');
-        expect(res.body.reason).toMatch(/no switch since alpha\.21/);
+        expect(res.body.message).toMatch(/no switch since alpha\.21/);
       }
       const read = await request.get(`/api/migrations/${MAPPING}/apply-deletions`).set(auth);
       expect(read.body).toEqual({ autoApplyRelocations: false, source: 'mapping' });

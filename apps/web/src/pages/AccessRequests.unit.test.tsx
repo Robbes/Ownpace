@@ -327,7 +327,7 @@ describe('granting somebody who already owns an organisation', () => {
     response: {
       status: 409,
       data: {
-        error: 'Conflict',
+        error: 'already_an_owner',
         message:
           'That address already owns organisations: De Vries, Bakerloo SMB. Granting again ' +
           'creates another one, with them as owner of both.',

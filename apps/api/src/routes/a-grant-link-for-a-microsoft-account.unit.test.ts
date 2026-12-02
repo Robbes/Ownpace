@@ -70,7 +70,7 @@ vi.mock('../middleware/auth.ts', async (importOriginal) => {
   return { ...actual, getDbPool: () => driver };
 });
 
-const { default: grantRoutes } = await import('./grant.ts');
+const { default: grantRoutes, NOT_THIS_PROVIDER } = await import('./grant.ts');
 const { default: microsoftOauthRoutes } = await import('./migrations/microsoft-oauth-routes.ts');
 
 const app = express();
@@ -327,9 +327,15 @@ describe('the page and the button of a Microsoft account’s link', () => {
     const { token } = await mintLink(MAPPING);
     // Dropbox has an entry since alpha.21 (workplan 0174 §6): its door exists,
     // and a Microsoft account's link is not one it opens.
-    expect((await begin(token, 'dropbox')).body.error).toBe('not_this_provider');
-    expect((await begin(token, 'apple')).status).toBe(404);
-    expect((await begin(token, 'nonsense')).status).toBe(404);
+    const dropbox = await begin(token, 'dropbox');
+    expect(dropbox.body.error).toBe('not_this_provider');
+    expect(dropbox.body.message).toBe(NOT_THIS_PROVIDER.en);
+    for (const provider of ['apple', 'nonsense']) {
+      const none = await begin(token, provider);
+      expect(none.status).toBe(404);
+      // As the `/api` catch-all says it: there is no door here (workplan 0182 T3).
+      expect(none.body).toEqual({ error: 'route_not_found', message: 'There is nothing at this address.' });
+    }
   });
 });
 

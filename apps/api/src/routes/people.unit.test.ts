@@ -209,8 +209,10 @@ describe('POST /api/people', () => {
     const res = await request(app).post('/api/people').send(body);
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation error');
+    // A validation's refusal in the one shape (workplan 0182 T3).
+    expect(res.body.error).toBe('invalid_body');
     expect(res.body.message).toMatch(said);
+    expect(Array.isArray(res.body.details)).toBe(true);
     expect(await owner(`SELECT count(*)::int AS n FROM person`)).toEqual(before);
   });
 });
@@ -287,7 +289,7 @@ describe('POST /api/people/{personId}/migrations', () => {
     for (const body of [{}, { mappingId: 'mail' }]) {
       const res = await request(app).post(`/api/people/${bram}/migrations`).send(body);
       expect(res.status, JSON.stringify(body)).toBe(400);
-      expect(res.body.error).toBe('Validation error');
+      expect(res.body.error).toBe('invalid_body');
     }
   });
 

@@ -140,10 +140,24 @@ import { recordMappingStatusChange } from './mapping-status-audit.ts';
 import { movePathsWithMapping } from './path-lifecycle-wiring.ts';
 import { readsAPersonsGrant } from './whose-data.ts';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
+import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 import { readFailureAnswers, receiptInOurWords, verificationInOurWords } from '../../failure-answer.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 
-const router = idsThatAreNoUuid(Router({ mergeParams: true }));
+// An id that is no UUID is refused under the code its door refuses a row it
+// does not find with (`not-found-by-id.ts`, 0182 T3).
+const router = idsThatAreNoUuid(Router({ mergeParams: true }), { answers: NOT_FOUND_BY_ID });
+
+/**
+ * A refusal's sentence, then what to do instead, as one message (0182 T3).
+ * The sentence is given the full stop it lacks: two of Finish's
+ * (`finishTransition`) end in none, because the appliance still answers them
+ * as `error`, and without it the two run into one.
+ */
+function sentenceThenHint(refuse: string, hint: string): string {
+  return `${/[.!?]$/.test(refuse) ? refuse : `${refuse}.`} ${hint}`;
+}
 
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
 function pool() {
@@ -180,11 +194,11 @@ async function scope(req: AuthenticatedRequest, res: Response): Promise<Scoped |
   const { mappingId } = req.params;
   const tenantId = req.tenantId;
   if (!mappingId || Array.isArray(mappingId)) {
-    res.status(400).json({ error: 'mappingId is required' });
+    writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
     return null;
   }
   if (!tenantId) {
-    res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
     return null;
   }
 
@@ -206,7 +220,7 @@ async function scope(req: AuthenticatedRequest, res: Response): Promise<Scoped |
   );
   const row = rows[0];
   if (!row) {
-    res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
     return null;
   }
   if (!MAPPING_LIFECYCLES.includes(row.status as MappingLifecycle)) {
@@ -701,12 +715,13 @@ router.post(
       if (!mailbox) {
         // The same sentence the permission report answers with — one fact
         // missing, named (rule 9).
-        return void res.status(409).json({
-          error: 'Conflict',
-          reason:
+        // Under the appliance's code for the same fact (`address_unstated`).
+        return void writeRefusal(res, 409, {
+          error: 'address_unstated',
+          message:
             'This migration does not record which mailbox it reads, so its sharing could not ' +
             'be read. Please contact us.',
-          reasonNl:
+          messageNl:
             'Deze migratie legt niet vast welk postvak ze leest, dus het delen kon niet worden ' +
             'gelezen. Neem contact met ons op.',
         });
@@ -718,12 +733,12 @@ router.post(
       // what it is on saves nothing at all, in the reader's language.
       const scans = await migrationInventoryScans(s.tenantId, s.mappingId, mailbox);
       if (scans.refused) {
-        return void res.status(409).json({
-          error: 'Conflict',
-          reason: scans.refused.en,
-          reasonNl: scans.refused.nl,
-          code: 'test_migration',
-        });
+        return void writeRefusal(
+          res,
+          409,
+          { error: 'test_migration', message: scans.refused.en, messageNl: scans.refused.nl },
+          { code: 'test_migration' },
+        );
       }
       const result = await refreshShareGrants({
         tenantId: s.tenantId as TenantId,
@@ -750,7 +765,7 @@ router.post(
       if (error instanceof ShareListWithoutMigration || error instanceof MigrationGone) {
         // As `scope` answers a migration that is not there: deleted while the
         // scans ran, or before they read its row (workplan 0162).
-        return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+        return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
       }
       serverError(res, 'sharing_rescan_failed', 'rescanning sharing', error);
     }
@@ -767,9 +782,10 @@ router.post(
       const grantId = String(req.params.grantId);
       const body = (req.body ?? {}) as { action?: string; reason?: string; grantee?: string };
       if (body.action !== 'apply' && body.action !== 'done' && body.action !== 'skip') {
-        return void res.status(400).json({
-          error: 'unknown action',
-          hint: "A sharing row can be applied ('apply'), ticked off as done by hand ('done'), or skipped ('skip').",
+        return void writeRefusal(res, 400, {
+          error: 'unknown_action',
+          message:
+            "Unknown action. A sharing row can be applied ('apply'), ticked off as done by hand ('done'), or skipped ('skip').",
         });
       }
       // Applying creates the share on the destination with its stored access
@@ -812,11 +828,14 @@ router.post(
       });
 
       if (!outcome.ok) {
-        return void res.status(outcome.code === 'not_found' ? 404 : 409).json({
-          error: outcome.code,
-          reason: outcome.reason,
+        // The queue's `not_found` is the 404's own name, which the one shape
+        // does not answer (0182 T3): the row is what was not found.
+        const notFound = outcome.code === 'not_found';
+        return void writeRefusal(res, notFound ? 404 : 409, {
+          error: notFound ? 'share_not_found' : outcome.code,
+          message: outcome.reason,
           // A refusal said in both languages (0136 T3) carries its Dutch beside it.
-          ...(outcome.reasonNl === undefined ? {} : { reasonNl: outcome.reasonNl }),
+          ...(outcome.reasonNl === undefined ? {} : { messageNl: outcome.reasonNl }),
         });
       }
       res.json({ status: 'ok', grant: outcome.row });
@@ -866,7 +885,7 @@ router.post(
       });
 
       if (!outcome.ok) {
-        return void res.status(409).json({ error: outcome.code, reason: outcome.reason });
+        return void writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
       }
       res.json({ status: 'ok', pressedBy: decidedBy, ...outcome });
     } catch (error) {
@@ -905,9 +924,9 @@ router.post(
       };
       const parentKey = typeof body.parentKey === 'string' ? body.parentKey.trim() : '';
       if (!parentKey) {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'parent_key_required',
-          hint: 'Name the container to apply, as `parentKey` — the id the sharing rows carry.',
+          message: 'Name the container to apply, as `parentKey` — the id the sharing rows carry.',
         });
       }
       // Strings only, trimmed, and an empty one is not a confirmation. A
@@ -945,13 +964,12 @@ router.post(
       });
 
       if (!outcome.ok) {
-        return void res
-          .status(outcome.code === 'no_such_folder' ? 404 : 409)
-          .json({
-            error: outcome.code,
-            reason: outcome.reason,
-            ...(outcome.code === 'unconfirmed_grantees' ? { grantees: outcome.grantees } : {}),
-          });
+        return void writeRefusal(
+          res,
+          outcome.code === 'no_such_folder' ? 404 : 409,
+          { error: outcome.code, message: outcome.reason },
+          outcome.code === 'unconfirmed_grantees' ? { grantees: outcome.grantees } : undefined,
+        );
       }
       res.json({ status: 'ok', pressedBy: decidedBy, parentKey, ...outcome });
     } catch (error) {
@@ -982,9 +1000,9 @@ router.post(
       const body = (req.body ?? {}) as { note?: unknown; locale?: unknown; confirmResend?: unknown };
       const note = typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : '';
       if (!note) {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'note_required',
-          reason:
+          message:
             'The announcement must say where things live now — write one or two sentences ' +
             'with the new location. The product cannot know where a by-hand share landed.',
         });
@@ -1017,7 +1035,7 @@ router.post(
       );
 
       if (!outcome.ok) {
-        return void res.status(409).json({ error: outcome.code, reason: outcome.reason });
+        return void writeRefusal(res, 409, { error: outcome.code, message: outcome.reason });
       }
       res.json({ status: 'ok', pressedBy: decidedBy, ...outcome });
     } catch (error) {
@@ -1040,11 +1058,12 @@ router.post(
       // False means nothing under that key is CONFIRMED and open — it came
       // back, it is still only being watched, or somebody already decided.
       if (!applied) {
-        return void res.status(404).json({
-          error: 'no confirmed, open disappearance under that natural key',
-          hint:
-            'It may have reappeared on the source, already been acknowledged, or — for an ' +
-            'inferred deletion — not yet been missing for enough consecutive scans.',
+        return void writeRefusal(res, 404, {
+          error: 'deletion_not_found',
+          message:
+            'No confirmed, open disappearance under that natural key. It may have reappeared on ' +
+            'the source, already been acknowledged, or — for an inferred deletion — not yet been ' +
+            'missing for enough consecutive scans.',
         });
       }
       // What it did, in English as `effect` and in Dutch as `effectNl`, from
@@ -1074,9 +1093,11 @@ router.post(
         l.resolveMove(s.tenantId as TenantId, s.mappingId as MappingId, hash, 'keep'),
       );
       if (!applied) {
-        return void res.status(404).json({
-          error: 'no open move under that natural key',
-          hint: 'It may have been moved back on the source, or already been decided: kept, or its old copy removed.',
+        return void writeRefusal(res, 404, {
+          error: 'move_not_found',
+          message:
+            'No open move under that natural key. It may have been moved back on the source, or ' +
+            'already been decided: kept, or its old copy removed.',
         });
       }
       const body: DecisionAccepted = {
@@ -1119,18 +1140,18 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
     };
     const raw = String(body.action ?? '');
     if (raw !== 'retry' && raw !== 'accept') {
-      return void res.status(400).json({
-        error: `unknown action '${raw}'`,
-        hint: 'A group of failed items can be retried or accepted.',
+      return void writeRefusal(res, 400, {
+        error: 'unknown_action',
+        message: `Unknown action '${raw}'. A group of failed items can be retried or accepted.`,
       });
     }
     const action: 'retry' | 'accept' = raw;
 
     const domain = body.domain === undefined ? undefined : String(body.domain);
     if (domain !== undefined && !(DISCOVERY_DOMAINS as readonly string[]).includes(domain)) {
-      return void res.status(400).json({
-        error: `unknown domain '${domain}'`,
-        hint: `One of ${DISCOVERY_DOMAINS.join(', ')}.`,
+      return void writeRefusal(res, 400, {
+        error: 'unknown_domain',
+        message: `Unknown domain '${domain}'. One of ${DISCOVERY_DOMAINS.join(', ')}.`,
       });
     }
     // THE PRODUCT'S OWN GROUPING VOCABULARY (the owner, 2026-09-17: *"why now
@@ -1142,9 +1163,9 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
     // nothing is how somebody concludes the screen is broken.
     const category = body.category === undefined ? undefined : String(body.category);
     if (category !== undefined && !isFailureCategory(category)) {
-      return void res.status(400).json({
-        error: `unknown category '${category}'`,
-        hint: `One of ${FAILURE_CATEGORIES.join(', ')}.`,
+      return void writeRefusal(res, 400, {
+        error: 'unknown_category',
+        message: `Unknown category '${category}'. One of ${FAILURE_CATEGORIES.join(', ')}.`,
       });
     }
     const errorContains =
@@ -1160,12 +1181,12 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
       category === undefined &&
       (errorContains === undefined || errorContains === '')
     ) {
-      return void res.status(400).json({
-        error: 'a group decision has to say WHICH failures it is for',
-        hint:
-          'Send a domain, a category, an errorContains substring, or any combination. The queue ' +
-          'holds refusals that will not change on a retry, so "all of them" is almost never the ' +
-          'intent.',
+      return void writeRefusal(res, 400, {
+        error: 'match_required',
+        message:
+          'A group decision has to say WHICH failures it is for. Send a domain, a category, an ' +
+          'errorContains substring, or any combination. The queue holds refusals that will not ' +
+          'change on a retry, so "all of them" is almost never the intent.',
       });
     }
 
@@ -1175,11 +1196,12 @@ router.post('/:mappingId/failures', authenticate, async (req: AuthenticatedReque
     // one guess at a time: the count of rows a match reaches answers the
     // question "does any failure here mention X?" (ADR-0035 decision 5).
     if (s.personGranted && errorContains !== undefined && errorContains !== '') {
-      return void res.status(400).json({
-        error: "this migration's failure text is not shown, so it cannot be matched",
-        hint:
-          'The account was connected by the person being migrated, and the text can name their ' +
-          'files (ADR-0035). Choose the group by data type and category.',
+      return void writeRefusal(res, 400, {
+        error: 'failure_text_not_shown',
+        message:
+          "This migration's failure text is not shown, so it cannot be matched. The account was " +
+          'connected by the person being migrated, and the text can name their files (ADR-0035). ' +
+          'Choose the group by data type and category.',
       });
     }
 
@@ -1262,9 +1284,9 @@ router.post(
     try {
       const raw = String(req.params.action);
       if (raw !== 'retry' && raw !== 'accept') {
-        return void res.status(404).json({
-          error: `unknown action '${raw}'`,
-          hint: 'A failed item can be retried or accepted.',
+        return void writeRefusal(res, 404, {
+          error: 'unknown_action',
+          message: `Unknown action '${raw}'. A failed item can be retried or accepted.`,
         });
       }
       const action: 'retry' | 'accept' = raw;
@@ -1277,9 +1299,11 @@ router.post(
         l.resolveFailure(s.tenantId as TenantId, s.mappingId as MappingId, hash, action),
       );
       if (!applied) {
-        return void res.status(404).json({
-          error: 'no unresolved failure under that natural key',
-          hint: 'It may have succeeded on a later pass, or already been retried or accepted.',
+        return void writeRefusal(res, 404, {
+          error: 'failure_not_found',
+          message:
+            'No unresolved failure under that natural key. It may have succeeded on a later pass, ' +
+            'or already been retried or accepted.',
         });
       }
 
@@ -1329,7 +1353,13 @@ router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest
     const transition = finishTransition(s.lifecycle, unresolved, force, s.testMarker);
 
     if ('refuse' in transition) {
-      return void res.status(409).json({ error: transition.refuse, hint: transition.hint, code: transition.code });
+      // `code` stays the stable part (0038 T1); the hint ends the sentence (0182 T3).
+      return void writeRefusal(
+        res,
+        409,
+        { error: 'finish_refused', message: sentenceThenHint(transition.refuse, transition.hint) },
+        { code: transition.code },
+      );
     }
     if (transition.finish === false) {
       const already: FinishAccepted = {
@@ -1505,7 +1535,7 @@ router.post('/:mappingId/verify/start', authenticate, async (req: AuthenticatedR
           .set({ state: 'failed', finishedAt: new Date(), error: said })
           .where(eq(schema.verificationRun.id, run.id)),
       );
-      return void res.status(502).json({ error: 'Could not start the scan', message: said });
+      return void writeRefusal(res, 502, { error: 'scan_not_started', message: said });
     }
 
     const body: VerifyStartResponse = {
@@ -1655,7 +1685,7 @@ router.post(
       const s = await scope(req, res);
       if (!s) return;
       const hash = String(req.params.hash ?? '');
-      if (!hash) return void res.status(400).json({ error: 'hash is required' });
+      if (!hash) return void writeRefusal(res, 400, { error: 'hash_required', message: 'hash is required.' });
 
       // Joined, not stacked: an open receipt for this item means the job is
       // already on its way, and §11.2's "one item, one decision, one call"
@@ -1708,7 +1738,10 @@ router.post(
           verdict.code === 'already_applied'
             ? 404
             : 403;
-        return void res.status(status).json({ error: verdict.code, reason: verdict.reason });
+        // The gates' `not_found` is the 404's own name, which the one shape
+        // does not answer (0182 T3): the item is what was not found.
+        const code = verdict.code === 'not_found' ? 'item_not_found' : verdict.code;
+        return void writeRefusal(res, status, { error: code, message: verdict.reason });
       }
 
       // Asked before the receipt and the record of who ordered it are
@@ -1736,7 +1769,7 @@ router.post(
             .set({ state: 'failed', finishedAt: new Date(), reason: said })
             .where(eq(schema.applyReceipt.id, receipt.id)),
         );
-        return void res.status(502).json({ error: 'Could not queue the removal', message: said });
+        return void writeRefusal(res, 502, { error: 'removal_not_queued', message: said });
       }
 
       log.warn(
@@ -1762,7 +1795,7 @@ router.get(
       const s = await scope(req, res);
       if (!s) return;
       const hash = String(req.params.hash ?? '');
-      if (!hash) return void res.status(400).json({ error: 'hash is required' });
+      if (!hash) return void writeRefusal(res, 400, { error: 'hash_required', message: 'hash is required.' });
       res.json(await latestReceipt(s, hash, 'deletion'));
     } catch (error) {
       serverError(res, 'deletion_receipt_failed', 'reading this deletion receipt', error);
@@ -1795,7 +1828,7 @@ router.post(
       const s = await scope(req, res);
       if (!s) return;
       const hash = String(req.params.hash ?? '');
-      if (!hash) return void res.status(400).json({ error: 'hash is required' });
+      if (!hash) return void writeRefusal(res, 400, { error: 'hash_required', message: 'hash is required.' });
 
       // Joined, not stacked — scoped to THIS action: a queued DELETION on the
       // same item (renamed, then the new name deleted) is a different question
@@ -1841,7 +1874,10 @@ router.post(
           verdict.code === 'not_relocated'
             ? 404
             : 403;
-        return void res.status(status).json({ error: verdict.code, reason: verdict.reason });
+        // The gates' `not_found` is the 404's own name, which the one shape
+        // does not answer (0182 T3): the item is what was not found.
+        const code = verdict.code === 'not_found' ? 'item_not_found' : verdict.code;
+        return void writeRefusal(res, status, { error: code, message: verdict.reason });
       }
 
       // As the deletion's: asked before anything is written (0132 T6 (b)).
@@ -1872,7 +1908,7 @@ router.post(
             .set({ state: 'failed', finishedAt: new Date(), reason: said })
             .where(eq(schema.applyReceipt.id, receipt.id)),
         );
-        return void res.status(502).json({ error: 'Could not queue the removal', message: said });
+        return void writeRefusal(res, 502, { error: 'removal_not_queued', message: said });
       }
 
       log.warn(
@@ -1898,7 +1934,7 @@ router.get(
       const s = await scope(req, res);
       if (!s) return;
       const hash = String(req.params.hash ?? '');
-      if (!hash) return void res.status(400).json({ error: 'hash is required' });
+      if (!hash) return void writeRefusal(res, 400, { error: 'hash_required', message: 'hash is required.' });
       res.json(await latestReceipt(s, hash, 'relocation'));
     } catch (error) {
       serverError(res, 'relocation_receipt_failed', 'reading this relocation receipt', error);
@@ -1967,9 +2003,9 @@ router.patch(
       // The old switch, sent by a client from before alpha.21: refused by
       // name. Ignoring it would answer 200 for a change that did not happen.
       if (patch?.allowApplyDeletions !== undefined) {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'invalid_body',
-          reason:
+          message:
             'Deleting by hand has no switch since alpha.21: `allowApplyDeletions` is no longer ' +
             'accepted. Send { "autoApplyRelocations": true | false }.',
         });
@@ -1978,9 +2014,9 @@ router.patch(
       // change nothing, which is refused rather than answered with an
       // unchanged echo that reads like success.
       if (typeof auto !== 'boolean') {
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'invalid_body',
-          reason: 'Send { "autoApplyRelocations": true | false } — nothing else is accepted.',
+          message: 'Send { "autoApplyRelocations": true | false } — nothing else is accepted.',
         });
       }
       const updated = await withTenantDb(s.tenantId, pool(), (db) =>
@@ -2069,7 +2105,7 @@ router.post('/:mappingId/confirm', authenticate, async (req: AuthenticatedReques
       // happen rather than leaving the page to poll for a pass nobody queued,
       // in a sentence that holds nothing of the error (0006 §Y).
       const said = enqueueFailedSentence(res, 'confirm_enqueue_failed', 'queuing the confirmation pass', err, s.mappingId);
-      res.status(502).json({ error: 'Could not start the confirmation', message: said });
+      writeRefusal(res, 502, { error: 'confirmation_not_started', message: said });
     }
   } catch (error) {
     serverError(res, 'confirm_start_failed', 'starting the confirmation', error);

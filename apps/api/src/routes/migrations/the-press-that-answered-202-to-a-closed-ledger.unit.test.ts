@@ -49,12 +49,13 @@ describe('the cutover door asks the ledger before it enqueues', () => {
     expect(enqueueAt).toBeGreaterThan(askAt);
   });
 
-  it('answers 409 cutover_refused with the reason, the hint, the stable code and the state', () => {
-    expect(POST).toMatch(/status\(409\)[\s\S]{0,80}error: 'cutover_refused'/);
+  it('answers 409 cutover_refused through the one writer: the reason and its hint as one sentence, the stable code and the state', () => {
+    expect(POST).toMatch(/writeRefusal\(\s*res,\s*409,\s*\{[\s\S]{0,80}error: 'cutover_refused'/);
+    expect(POST).not.toMatch(/\.status\(4\d\d\)/);
     // The ledger's own refusal is the last one; the begin rule's comes first (below).
     const at = POST.lastIndexOf("error: 'cutover_refused'");
     const refusal = POST.slice(at, at + 300);
-    for (const field of ['message: decision.refuse', 'hint: decision.hint', 'code: decision.code', 'state: decision.from']) {
+    for (const field of ['message: `${decision.refuse} ${decision.hint}`', 'code: decision.code', 'state: decision.from']) {
       expect(refusal).toContain(field);
     }
   });
@@ -67,7 +68,7 @@ describe('the cutover door asks the ledger before it enqueues', () => {
     expect(askAt).toBeGreaterThan(beginAt);
     const refusedAt = POST.indexOf("error: 'cutover_refused'", beginAt);
     const refusal = POST.slice(refusedAt, refusedAt + 200);
-    for (const field of ['message: begin.refuse', 'hint: begin.hint', 'code: begin.code']) {
+    for (const field of ['message: `${begin.refuse} ${begin.hint}`', 'code: begin.code']) {
       expect(refusal).toContain(field);
     }
     expect(POST.indexOf('return;', refusedAt)).toBeLessThan(enqueueAt);

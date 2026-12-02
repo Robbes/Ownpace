@@ -419,8 +419,9 @@ describe('a gate that refuses is data beside the rotation, never its answer', ()
       expect(byMigration(body.notResumed)).toEqual(
         byMigration([
           ...[EXPIRED, UNPLACED, IN_GRACE].map((mappingId) => ({ mappingId, error: 'platform_held', reason: SENTENCE })),
-          // The paused gate comes before the hold, as it does for the button.
-          { mappingId: PAUSED, error: 'Conflict', reason: (await whatTheButtonSays(PAUSED)).message },
+          // The paused gate comes before the hold, as it does for the button,
+          // under its code in the one shape (0182 T3).
+          { mappingId: PAUSED, error: 'paused', reason: (await whatTheButtonSays(PAUSED)).message },
         ]),
       );
       expect(enqueued, 'a held press enqueued a pass').toEqual([]);

@@ -37,6 +37,7 @@ import {
 import { authenticate } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { createKnockLimiter, type KnockLimiter } from '../knock-limit.ts';
+import { writeRefusal } from '../write-refusal.ts';
 
 /** Thirty reports an hour, per person. */
 export const UNREADABLE_ANSWER_LIMIT = { windowMs: 60 * 60 * 1000, max: 30 } as const;
@@ -56,17 +57,17 @@ export function unreadableAnswerRoutes(deps: UnreadableAnswerDeps = {}): Router 
     const who = req.userId ?? req.userEmail ?? '';
     if (!limiter.take(who)) {
       res.set('Retry-After', String(limiter.retryAfterSeconds(who)));
-      res.status(429).json({
+      writeRefusal(res, 429, {
         error: 'too_many_reports',
-        reason: 'Your pages have reported many unreadable answers in the last hour. The first ones are kept.',
+        message: 'Your pages have reported many unreadable answers in the last hour. The first ones are kept.',
       });
       return;
     }
     const report = parseUnreadableAnswer(req.body);
     if (!report) {
-      res.status(400).json({
+      writeRefusal(res, 400, {
         error: 'invalid_report',
-        reason: 'A report of an unreadable answer needs the reference the page showed: eight hex characters.',
+        message: 'A report of an unreadable answer needs the reference the page showed: eight hex characters.',
       });
       return;
     }

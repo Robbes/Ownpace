@@ -67,6 +67,7 @@ import { DISCOVERY_DOMAINS, PERSON_NOT_FOUND, PERSON_VOICES, log, withoutTrailin
 import { authenticate, getDbPool, requireRole, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { refusedUntilAccepted } from '../conditions-not-accepted.ts';
 import { grantLinkAsk, viewLinkRefusal } from './migrations/grant-link-readiness.ts';
 import { grantReadiness, readGrantRows } from './migrations/grant-subject.ts';
@@ -92,6 +93,9 @@ const MAY_ISSUE = ['owner', 'admin'] as const;
 
 /** An id's shape, checked before it reaches a uuid column (`people.ts`'s). */
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A link that is not this person's, or no link (404 `link_not_found`, as a migration's links say it). */
+const NO_SUCH_LINK = 'No such link for this person';
 
 /**
  * Both purposes, and the expiry checked against the purpose. The two lifetimes
@@ -151,12 +155,12 @@ async function scopedPerson(
 ): Promise<{ tenantId: string; personId: string; name: string; migrations: readonly string[] } | null> {
   const tenantId = req.tenantId;
   if (!tenantId) {
-    res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
     return null;
   }
   const personId = req.params.personId;
   const notFound = () =>
-    void res.status(404).json({ error: PERSON_NOT_FOUND, message: 'There is no such person in this organisation.' });
+    writeRefusal(res, 404, { error: PERSON_NOT_FOUND, message: 'There is no such person in this organisation.' });
   if (typeof personId !== 'string' || !ID.test(personId)) {
     notFound();
     return null;
@@ -216,9 +220,9 @@ router.post(
       const parsed = IssueSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
         const offered = MAPPING_LINK_PURPOSES.map((p) => `${p}: ${MAPPING_LINK_LIFETIMES[p].days.join(', ')}`).join('; ');
-        return void res.status(400).json({
+        return void writeRefusal(res, 400, {
           error: 'invalid_body',
-          reason:
+          message:
             `Send { purpose, expiryDays, voice }. The expiries offered, in days, are — ${offered}. ` +
             `A voice is one of ${PERSON_VOICES.join(', ')}, or null.`,
         });
@@ -231,7 +235,7 @@ router.post(
       const noAddress = viewLinkRefusal({ hasWebUrl: base !== null });
       if (noAddress) {
         if (noAddress.operatorDetail) log.warn(`[api] no person link (${noAddress.code}): ${noAddress.operatorDetail}`);
-        return void res.status(409).json({ error: noAddress.code, reason: noAddress.reason });
+        return void writeRefusal(res, 409, { error: noAddress.code, message: noAddress.reason });
       }
 
       // A grant link asks for each account of theirs that is not connected,
@@ -244,8 +248,8 @@ router.post(
         );
         const askable = subject?.accounts.filter((a) => a.ask.ok) ?? [];
         if (askable.length === 0) {
-          const reason = await whyNothingToGrant(s.tenantId, s.name, s.migrations);
-          return void res.status(409).json({ error: 'nothing_to_grant', reason });
+          const why = await whyNothingToGrant(s.tenantId, s.name, s.migrations);
+          return void writeRefusal(res, 409, { error: 'nothing_to_grant', message: why });
         }
         if (askable.every((a) => a.granted)) asksAgain = askable.flatMap((a) => a.migrations.map((m) => m.mappingId));
         copies = whatTheLinkCopies(askable);
@@ -270,12 +274,12 @@ router.post(
         return { outcome: issued, voice: await readPersonVoice(db, s.tenantId, s.personId) };
       });
       if (outcome.kind === 'at_the_limit') {
-        return void res.status(409).json({
-          error: 'grant_links_at_limit',
-          reason: atTheLimit(outcome.live, outcome.allowed),
-          live: outcome.live,
-          limit: outcome.allowed.limit,
-        });
+        return void writeRefusal(
+          res,
+          409,
+          { error: 'grant_links_at_limit', message: atTheLimit(outcome.live, outcome.allowed) },
+          { live: outcome.live, limit: outcome.allowed.limit },
+        );
       }
       const { issued } = outcome;
       res.status(201).json({
@@ -363,7 +367,7 @@ router.delete(
       if (!s) return;
       const { linkId } = req.params;
       if (typeof linkId !== 'string' || !ID.test(linkId)) {
-        return void res.status(404).json({ error: 'Not found', message: 'No such link for this person' });
+        return void writeRefusal(res, 404, { error: 'link_not_found', message: NO_SUCH_LINK });
       }
       const revoked = await withTenantDb(s.tenantId, pool(), (db) =>
         revokePersonLink(db, { tenantId: s.tenantId, personId: s.personId, linkId }),
@@ -373,7 +377,7 @@ router.delete(
         listPersonLinks(db, { tenantId: s.tenantId, personId: s.personId }),
       );
       if (existing.some((l) => l.id === linkId)) return void res.json({ revoked: false });
-      res.status(404).json({ error: 'Not found', message: 'No such link for this person' });
+      writeRefusal(res, 404, { error: 'link_not_found', message: NO_SUCH_LINK });
     } catch (error) {
       serverFault(res, 'person_link_revoke_failed', "revoking this person's link", error);
     }

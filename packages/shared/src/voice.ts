@@ -14,7 +14,7 @@
  * dictionary reads its informal layer for an informal page and the language
  * switch still wins. The server says its own Dutch in the register too: a
  * sentence it writes for a person's link has its *je* twin (`Bilingual.nlJe`),
- * chosen by `inLocale` and `reasonPair`.
+ * chosen by `inLocale`, `messagePair` and `reasonPair`.
  */
 
 /** The three, in the order the member's form offers them. */

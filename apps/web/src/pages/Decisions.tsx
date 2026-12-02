@@ -40,6 +40,7 @@ import {
   fetchDecisionPresets,
   setDecisionPreset,
 } from '../services/operating-service.ts';
+import { sentenceForThePerson } from '../services/refusal-words.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { isSelfHost } from '../services/edition.ts';
 import { useLocale, useFormatters } from '../i18n/index.tsx';
@@ -94,11 +95,15 @@ function detailText(decision: DecisionRow, key: 'address' | 'displayName'): stri
   return typeof v === 'string' && v.trim() ? v : undefined;
 }
 
-/** The server's message for a failed request, verbatim; dictionary fallback. */
-function errorText(err: unknown, fallback: string): string {
-  const data = (err as { response?: { data?: { message?: unknown } } })?.response?.data;
-  if (data && typeof data.message === 'string' && data.message) return data.message;
-  return fallback;
+/**
+ * The server's message for a failed request, verbatim, in Dutch where it sent
+ * the Dutch; the dictionary fallback, in the reader's language, for a failure
+ * that never reached the server and for a validation's refusal, whose words
+ * are the schema's English for a program (`sentenceForThePerson`, workplan
+ * 0182 T3).
+ */
+function errorText(err: unknown, fallback: string, locale: string): string {
+  return sentenceForThePerson((err as { response?: { data?: unknown } })?.response?.data, locale) ?? fallback;
 }
 
 const Decisions: React.FC = () => {
@@ -174,7 +179,7 @@ const Decisions: React.FC = () => {
       // would show a standing answer nobody has. But say WHY it reverted —
       // the silent snap-back read as a flaky dropdown (0038 T4).
       setPresetDraft(null);
-      setPresetError(errorText(err, t('common.requestFailed')));
+      setPresetError(errorText(err, t('common.requestFailed'), locale));
     } finally {
       setPresetBusy(false);
     }
@@ -222,7 +227,7 @@ const Decisions: React.FC = () => {
     } catch (err) {
       setRowErrors((errors) => ({
         ...errors,
-        [decision.id]: errorText(err, t('common.requestFailed')),
+        [decision.id]: errorText(err, t('common.requestFailed'), locale),
       }));
     } finally {
       setBusyRow(null);

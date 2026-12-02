@@ -104,7 +104,7 @@ async function download(query = '') {
     caughtUp: res.headers['ownpace-caught-up'] as string | undefined,
     text,
     lines: res.status === 200 ? text.split('\n').filter(Boolean).map((l) => JSON.parse(l) as Line) : [],
-    body: res.body as { field?: string },
+    body: res.body as { error?: string; message?: string; field?: string },
   };
 }
 
@@ -269,6 +269,9 @@ describe('what it serves nothing to, and records nothing for', () => {
       const got = await download(query);
       expect(got.status, query).toBe(400);
       expect(got.body.field, query).toBe(field);
+      // In the one shape (workplan 0182 T3): a code beside the sentence and the field.
+      expect(got.body.error, query).toBe('invalid_query');
+      expect(typeof got.body.message, query).toBe('string');
     }
     expect(await reads()).toEqual([]);
   });

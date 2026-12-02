@@ -205,7 +205,9 @@ describe('an account with no folders to list', () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('no_folders');
-    expect(res.body.reason).toMatch(reason);
+    // In the one shape (0182 T3): the sentence is `message`.
+    expect(res.body.message).toMatch(reason);
+    expect(res.body).not.toHaveProperty('reason');
     expect(probe.listGoogleSharedDrives).not.toHaveBeenCalled();
     expect(probe.listDropboxSharedFolders).not.toHaveBeenCalled();
   });
@@ -227,6 +229,6 @@ describe('an account with no folders to list', () => {
     const res = await folders();
 
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('not_found');
+    expect(res.body).toEqual({ error: 'connection_not_found', message: 'No such connection.' });
   });
 });

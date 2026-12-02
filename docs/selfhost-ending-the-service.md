@@ -117,9 +117,21 @@ SELFHOST_PERSISTENCE=pglite SELFHOST_PGLITE_DIR=/data/state/pglite \
 `/data/state/pglite` is where the image and `compose.pglite.yml` keep PGlite's
 database, inside the state volume. If you run `forget-me` outside the
 container, point `SELFHOST_PGLITE_DIR` at wherever that directory is on your
-machine. A directory with no database in it reads as a wiped appliance:
-`forget-me` says there is no database there, makes none, and ends WITHOUT THE
-DATA, the same as a wrong `DATABASE_URL` below.
+machine. A directory with no database in it reads as a wiped appliance, and so
+does one that is not there at all, nor the directory it would be in (after
+`down -v`, say): `forget-me` says there is no database there, makes none, and
+ends WITHOUT THE DATA, the same as a wrong `DATABASE_URL` below.
+
+From 0.2.0-alpha.28, whose PGlite is PostgreSQL 19, `forget-me` takes the
+database's lock before it looks, so it refuses while the appliance runs. A
+PostgreSQL 18 directory, which the appliance of this release carries over at
+its first start, it does not read: it withdraws the Google tokens in its own
+environment, ends NOT DONE, and says the way on: the `forget-me` of the
+release before (0.2.0-alpha.27 or older, from a checkout of its tag), which
+reads that database, or one start of this release's appliance and `forget-me`
+again. Beside a missing database, a kept `pglite.postgresql-18-…` directory or
+a `pglite.carry-over` work area means that move stopped half way: the same
+ending, and one start of this release's appliance finishes it.
 
 A wrong `DATABASE_URL` looks exactly like an already-wiped appliance — neither
 has an organisation in it for `forget-me` to read — so its WITHOUT THE DATA

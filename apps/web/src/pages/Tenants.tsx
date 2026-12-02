@@ -56,10 +56,11 @@ import {
 // this screen shows and what they act on cannot be two different answers.
 import { readTenantNotificationPrefs, readTenantContactPhone } from '@openmig/shared';
 import { useAuthStore } from '../stores/auth-store.ts';
-import { useT, useFormatters } from '../i18n/index.tsx';
+import { useLocale, useFormatters } from '../i18n/index.tsx';
 import { Hint } from '../components/Hint.tsx';
 import type { StringKey } from '../i18n/index.tsx';
 import { ownerOrAdminOnly } from '../services/api.ts';
+import { sentenceForThePerson } from '../services/refusal-words.ts';
 import { AddressChanges } from '../components/AddressChanges.tsx';
 
 /** The roles this screen grants (0137 T7): the API refuses the other two. */
@@ -109,17 +110,18 @@ const SENDER_REFUSALS: Readonly<Record<string, StringKey>> = {
 
 /**
  * The server's own words for a failed request, verbatim (the prose boundary:
- * "Cannot demote the last owner" is a finding, not a frame). The dictionary
- * fallback covers transport failures that never reached the server.
+ * "Cannot demote the last owner" is a finding, not a frame), in Dutch where it
+ * sent the Dutch. The dictionary fallback, in the reader's language, covers
+ * transport failures that never reached the server, and a validation's
+ * refusal, whose words are the schema's English for a program
+ * (`sentenceForThePerson`, workplan 0182 T3).
  */
-function errorText(err: unknown, fallback: string): string {
-  const data = (err as { response?: { data?: { message?: unknown } } })?.response?.data;
-  if (data && typeof data.message === 'string' && data.message) return data.message;
-  return fallback;
+function errorText(err: unknown, fallback: string, locale: string): string {
+  return sentenceForThePerson((err as { response?: { data?: unknown } })?.response?.data, locale) ?? fallback;
 }
 
 const Tenants: React.FC = () => {
-  const t = useT();
+  const { t, locale } = useLocale();
   const senderRefusal = (err: unknown): string | null => {
     const code = (err as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
     const key = typeof code === 'string' ? SENDER_REFUSALS[code] : undefined;
@@ -208,7 +210,7 @@ const Tenants: React.FC = () => {
       await refetchMembers();
     } catch (err) {
       setInviteError(
-        ownerOrAdminOnly(err) ? t('tenants.ownerOrAdminOnly') : errorText(err, t('common.requestFailed')),
+        ownerOrAdminOnly(err) ? t('tenants.ownerOrAdminOnly') : errorText(err, t('common.requestFailed'), locale),
       );
     } finally {
       setInviteBusy(false);
@@ -237,7 +239,7 @@ const Tenants: React.FC = () => {
         ...errors,
         [member.id]: ownerOrAdminOnly(err)
           ? t('tenants.ownerOrAdminOnly')
-          : errorText(err, t('common.requestFailed')),
+          : errorText(err, t('common.requestFailed'), locale),
       }));
     } finally {
       setBusyRow(null);
@@ -260,7 +262,7 @@ const Tenants: React.FC = () => {
     } catch (err) {
       setRowErrors((errors) => ({
         ...errors,
-        [member.id]: errorText(err, t('common.requestFailed')),
+        [member.id]: errorText(err, t('common.requestFailed'), locale),
       }));
     } finally {
       setBusyRow(null);
@@ -278,7 +280,7 @@ const Tenants: React.FC = () => {
     } catch (err) {
       setRowErrors((errors) => ({
         ...errors,
-        [member.id]: errorText(err, t('common.requestFailed')),
+        [member.id]: errorText(err, t('common.requestFailed'), locale),
       }));
     } finally {
       setBusyRow(null);
@@ -292,7 +294,7 @@ const Tenants: React.FC = () => {
       setRenaming(false);
       await queryClient.invalidateQueries({ queryKey: ['tenant', tenantId] });
     } catch (err) {
-      setRenameError(errorText(err, t('common.requestFailed')));
+      setRenameError(errorText(err, t('common.requestFailed'), locale));
     }
   };
 
@@ -317,7 +319,7 @@ const Tenants: React.FC = () => {
       setSenderSaved(true);
       await refetchMembers();
     } catch (err) {
-      setSenderError(senderRefusal(err) ?? errorText(err, t('common.requestFailed')));
+      setSenderError(senderRefusal(err) ?? errorText(err, t('common.requestFailed'), locale));
     } finally {
       setSenderBusy(false);
     }
@@ -342,7 +344,7 @@ const Tenants: React.FC = () => {
       setPhoneSaved(true);
       await queryClient.invalidateQueries({ queryKey: ['tenant', tenantId] });
     } catch (err) {
-      setPhoneError(errorText(err, t('common.requestFailed')));
+      setPhoneError(errorText(err, t('common.requestFailed'), locale));
     } finally {
       setPhoneBusy(false);
     }
@@ -374,7 +376,7 @@ const Tenants: React.FC = () => {
       // Back to what is actually stored: leaving the new value on screen
       // after a failed save would show a setting nobody has.
       setNotifyDraft(null);
-      setNotifyError(errorText(err, t('common.requestFailed')));
+      setNotifyError(errorText(err, t('common.requestFailed'), locale));
     } finally {
       setNotifyBusy(false);
     }

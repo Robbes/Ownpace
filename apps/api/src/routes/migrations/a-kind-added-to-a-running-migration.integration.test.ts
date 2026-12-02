@@ -269,7 +269,8 @@ describe('a kind added to a running migration', () => {
 
     const res = await add(MAPPING.done, { domain: 'task' });
     expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({ error: 'kind_refused', reason: KIND_AFTER_CUTOVER_REFUSAL });
+    // In the one shape (0182 T3): the sentence is `message`, said once.
+    expect(res.body).toEqual({ error: 'kind_refused', message: KIND_AFTER_CUTOVER_REFUSAL });
     expect(await scopeOf(MAPPING.done)).toEqual(['calendar']);
     expect((await updatedAtOf(MAPPING.done)).toISOString()).toBe(LONG_AGO);
   });
@@ -282,26 +283,29 @@ describe('a kind added to a running migration', () => {
     const res = await add(MAPPING.withoutTasks, { domain: 'task' });
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('kind_refused');
-    expect(res.body.reason).toContain('The grant does not include tasks.readonly.');
+    expect(res.body.message).toContain('The grant does not include tasks.readonly.');
     expect(await scopeOf(MAPPING.withoutTasks)).toEqual(['calendar']);
   });
 
   it('refuses what is already there, and what the source cannot provide', async () => {
     const already = await add(MAPPING.active, { domain: 'calendar' });
     expect(already.status).toBe(409);
-    expect(already.body.reason).toBe("'calendar' is already part of this migration.");
+    expect(already.body.message).toBe("'calendar' is already part of this migration.");
 
     const mail = await add(MAPPING.active, { domain: 'email' });
     expect(mail.status).toBe(409);
-    expect(mail.body.reason).toMatch(/source cannot provide 'email'/);
+    expect(mail.body.message).toMatch(/source cannot provide 'email'/);
   });
 
   it('answers a body that names no kind, and a migration that is not there', async () => {
     const bad = await add(MAPPING.active, { domain: 'mail' });
     expect(bad.status).toBe(400);
     expect(bad.body.error).toBe('invalid_body');
+    expect(bad.body.message).toMatch(/^Send \{ domain \} naming one kind: /);
+    expect(bad.body).not.toHaveProperty('reason');
 
     const missing = await add(NOBODY, { domain: 'task' });
     expect(missing.status).toBe(404);
+    expect(missing.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
   });
 });

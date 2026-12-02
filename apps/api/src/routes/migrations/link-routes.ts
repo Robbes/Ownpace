@@ -36,8 +36,12 @@ import { readPersonOfMigration } from '@openmig/managed';
 import { authenticate, getDbPool, requireRole, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
+import { NOT_FOUND_BY_ID } from './not-found-by-id.ts';
 
-const router = idsThatAreNoUuid(Router({ mergeParams: true }));
+// An id that is no UUID is refused under the code its door refuses a row it
+// does not find with (`not-found-by-id.ts`, 0182 T3).
+const router = idsThatAreNoUuid(Router({ mergeParams: true }), { answers: NOT_FOUND_BY_ID });
 
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
 function pool() {
@@ -66,11 +70,11 @@ async function scopedMapping(
   const { mappingId } = req.params;
   const tenantId = req.tenantId;
   if (!mappingId || Array.isArray(mappingId)) {
-    res.status(400).json({ error: 'mappingId is required' });
+    writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
     return null;
   }
   if (!tenantId) {
-    res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
     return null;
   }
   const rows = await withTenantDb(tenantId, pool(), (db) =>
@@ -82,7 +86,7 @@ async function scopedMapping(
       ),
   );
   if (!rows[0]) {
-    res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
     return null;
   }
   return { tenantId, mappingId };
@@ -114,17 +118,21 @@ router.post(
         readPersonOfMigration(db, s.tenantId, s.mappingId),
       );
       if (person) {
-        return void res.status(409).json({
-          error: LINKS_ARE_PER_PERSON,
-          reason:
-            `Links are made per person now: one for all of ${person.displayName}'s migrations. ` +
-            'Make it on their page.',
-          personId: person.id,
-        });
+        return void writeRefusal(
+          res,
+          409,
+          {
+            error: LINKS_ARE_PER_PERSON,
+            message:
+              `Links are made per person now: one for all of ${person.displayName}'s migrations. ` +
+              'Make it on their page.',
+          },
+          { personId: person.id },
+        );
       }
-      res.status(409).json({
+      writeRefusal(res, 409, {
         error: LINKS_ARE_PER_PERSON,
-        reason:
+        message:
           'Links are made per person now, and this migration is not with a person yet. ' +
           'Say who it is for on its page, then make the link on theirs.',
       });
@@ -192,7 +200,7 @@ router.delete(
       if (!s) return;
       const { linkId } = req.params;
       if (!linkId || Array.isArray(linkId)) {
-        return void res.status(400).json({ error: 'linkId is required' });
+        return void writeRefusal(res, 400, { error: 'link_id_required', message: 'linkId is required.' });
       }
 
       const revoked = await withTenantDb(s.tenantId, pool(), (db) =>
@@ -208,7 +216,7 @@ router.delete(
         listMappingLinks(db, { tenantId: s.tenantId, mappingId: s.mappingId }),
       );
       if (existing.some((l) => l.id === linkId)) return void res.json({ revoked: false });
-      res.status(404).json({ error: 'Not found', message: 'No such link on this migration' });
+      writeRefusal(res, 404, { error: 'link_not_found', message: 'No such link on this migration' });
     } catch (error) {
       serverFault(res, 'link_revoke_failed', 'revoking a grant link', error);
     }

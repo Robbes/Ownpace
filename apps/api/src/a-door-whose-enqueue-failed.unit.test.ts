@@ -231,7 +231,8 @@ describe('what the five doors store is the sentence they answered, never the err
     const res = await press(door('/verify/start'));
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Could not start the scan');
+    // In the one shape (0182 T3): a code a program matches, the sentence as `message`.
+    expect(res.body.error).toBe('scan_not_started');
     const sentence = res.body.message as string;
     expect(referenceIn(sentence)).toBeDefined();
     expect(sentence).not.toMatch(QUEUE_WORDS);
@@ -251,7 +252,7 @@ describe('what the five doors store is the sentence they answered, never the err
     const res = await press(door(spec));
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Could not queue the removal');
+    expect(res.body.error).toBe('removal_not_queued');
     const sentence = res.body.message as string;
     expect(referenceIn(sentence)).toBeDefined();
     expect(sentence).not.toMatch(QUEUE_WORDS);
@@ -277,7 +278,7 @@ describe('what the five doors store is the sentence they answered, never the err
     const res = await press(door('/confirm'));
 
     expect(res.status).toBe(502);
-    expect(res.body.error).toBe('Could not start the confirmation');
+    expect(res.body.error).toBe('confirmation_not_started');
     expect(res.body.message).toMatch(
       /^Something went wrong [a-z ]+ — this is a fault on our side, not something your input caused\. Reference [0-9a-f]{8}: mention it when you contact us\.$/,
     );

@@ -211,7 +211,9 @@ describe('POST /api/migrations/:id/cutover asks the ledger before it enqueues', 
       expect(res.status).toBe(409);
       expect(res.body).toMatchObject({ error: 'cutover_refused', code: 'under_way', state });
       expect(res.body.message).toContain(`A cutover in ${state} is under way`);
-      expect(res.body.hint).toContain('rollback --yes');
+      // In the one shape (0182 T3): what to do instead is in the sentence, not beside it.
+      expect(res.body.message).toContain('rollback --yes');
+      expect(res.body).not.toHaveProperty('hint');
       expect(triggerMock).not.toHaveBeenCalled();
       const persisted = await cutoverStore.loadCutoverState(TENANT as never, mappingId as never);
       expect(persisted?.currentState).toBe(state);
@@ -226,7 +228,8 @@ describe('POST /api/migrations/:id/cutover asks the ledger before it enqueues', 
 
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: 'cutover_refused', code: 'closed', state: 'COMPLETED' });
-    expect(res.body.hint).toContain('finished');
+    expect(res.body.message).toContain('finished');
+    expect(res.body).not.toHaveProperty('hint');
     expect(triggerMock).not.toHaveBeenCalled();
   });
 
@@ -243,7 +246,8 @@ describe('POST /api/migrations/:id/cutover asks the ledger before it enqueues', 
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: 'cutover_refused', code: 'cut_over_by_data_type' });
     expect(res.body.message).toContain('email');
-    expect(res.body.hint).toContain('--kind');
+    expect(res.body.message).toContain('--kind');
+    expect(res.body).not.toHaveProperty('hint');
     expect(triggerMock).not.toHaveBeenCalled();
     expect(await cutoverStore.loadLedgers(TENANT as never, mappingId as never)).toEqual([
       { domain: 'email', state: 'PREPARING' },
@@ -295,7 +299,9 @@ describe('POST /api/migrations/:id/cutover asks the ledger before it enqueues', 
 
       expect(res.status).toBe(409);
       expect(res.body).toMatchObject({ error: 'cutover_refused', code: 'not_a_path' });
-      expect(res.body.message).toBe('This migration does not carry calendar; it carries email.');
+      expect(res.body.message).toBe(
+        'This migration does not carry calendar; it carries email. Name a data type the migration carries. Nothing was changed.',
+      );
       expect(triggerMock).not.toHaveBeenCalled();
     });
 

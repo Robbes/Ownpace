@@ -116,7 +116,11 @@ describe('POST /api/unreadable-answers', () => {
     await settle();
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('invalid_report');
+    // In the one shape (0182 T3): the code, and its sentence as `message`.
+    expect(res.body).toEqual({
+      error: 'invalid_report',
+      message: 'A report of an unreadable answer needs the reference the page showed: eight hex characters.',
+    });
     expect(recorded).toEqual([]);
     expect(lines).toEqual([]);
   });
@@ -139,6 +143,10 @@ describe('POST /api/unreadable-answers', () => {
     const third = await send('anna', '00000003');
     expect(third.status).toBe(429);
     expect(Number(third.headers['retry-after'])).toBeGreaterThan(0);
+    expect(third.body).toEqual({
+      error: 'too_many_reports',
+      message: 'Your pages have reported many unreadable answers in the last hour. The first ones are kept.',
+    });
     // Somebody else's pages are not held back by Anna's.
     expect((await send('bert', '00000004')).status).toBe(204);
     await settle();

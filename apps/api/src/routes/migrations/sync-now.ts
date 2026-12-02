@@ -18,6 +18,7 @@
  */
 
 import type { Pool } from 'pg';
+import type { Response } from 'express';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import { grantWithdrawnRefusal } from '@openmig/shared';
@@ -25,6 +26,7 @@ import { withTenantDb } from '../../middleware/auth.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 import { enqueueUnlessHeld, type Enqueue } from '../../enqueue-unless-held.ts';
 import { freePaceRefusal } from './free-pace.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import { resolveSyncJob } from './job-resolution.ts';
 import type { Answerable } from '../../types/api.ts';
 
@@ -38,7 +40,9 @@ export interface SyncNowBody {
 
 /**
  * Press *Sync now*: the run enqueued and its task, or null once a refusal has
- * been written to `res`.
+ * been written to `res`, in the one shape (workplan 0182 T3):
+ * `migration_not_found`, `paused`, `grant_withdrawn` and `free_pace` here, and
+ * the close's and the hold's own.
  */
 export async function pressSyncNow(
   res: Answerable,
@@ -47,6 +51,12 @@ export async function pressSyncNow(
   body: SyncNowBody,
   pool: Pool,
 ): Promise<{ readonly run: Awaited<ReturnType<Enqueue>>; readonly taskId: 'run-delta-sync' } | null> {
+  // The writer takes a route's `Response`; a press answers into an
+  // `Answerable` (the route's, `scripts/live-pass.ts`'s recorder, or a
+  // rotation's in `routes/connections.ts`). The writer calls only
+  // `status(…).json(…)`, which each of them answers.
+  const answer = res as Response;
+
   // Verify mapping exists and belongs to tenant (RLS enforced via withTenantDb)
   const mappings = await withTenantDb(tenantId, pool, async (db) => {
     return await db
@@ -61,10 +71,7 @@ export async function pressSyncNow(
   });
 
   if (mappings.length === 0) {
-    res.status(404).json({
-      error: 'Not found',
-      message: 'Mapping not found',
-    });
+    writeRefusal(answer, 404, { error: 'migration_not_found', message: 'Mapping not found' });
     return null;
   }
 
@@ -77,8 +84,8 @@ export async function pressSyncNow(
   // 0013 T5: a paused (draft) mapping must not sync until the owner green-lights it
   // via POST …/start. Refuse rather than silently kicking off a pass.
   if (mappings[0]?.status === 'paused') {
-    res.status(409).json({
-      error: 'Conflict',
+    writeRefusal(answer, 409, {
+      error: 'paused',
       message: 'Mapping is paused — review the discovery counts and start it first (POST /start).',
     });
     return null;
@@ -89,7 +96,7 @@ export async function pressSyncNow(
   const withdrawnAt = mappings[0]?.grantWithdrawnAt;
   if (withdrawnAt) {
     const withdrawn = grantWithdrawnRefusal(withdrawnAt).en;
-    res.status(409).json({ error: 'grant_withdrawn', message: withdrawn, reason: withdrawn });
+    writeRefusal(answer, 409, { error: 'grant_withdrawn', message: withdrawn });
     return null;
   }
 
@@ -99,7 +106,7 @@ export async function pressSyncNow(
   if (!body.final) {
     const pace = await freePaceRefusal(tenantId, mappingId, pool);
     if (pace) {
-      res.status(409).json(pace);
+      writeRefusal(answer, 409, { error: pace.error, message: pace.message }, { nextPassAt: pace.nextPassAt });
       return null;
     }
   }

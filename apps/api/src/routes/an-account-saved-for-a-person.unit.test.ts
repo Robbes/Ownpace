@@ -178,7 +178,8 @@ describe('an account saved for a person (0174 §8.2)', () => {
       forPerson: ANNA,
     });
     expect(imap.status).toBe(400);
-    expect(imap.body).toMatchObject({ error: 'missing_fields', fields: ['host'] });
+    // In the one shape (0182 T3): the code, its sentence as `message`, the fields beside them.
+    expect(imap.body).toEqual({ error: 'missing_fields', message: 'Still needed: host.', fields: ['host'] });
 
     const nextcloud = await add({
       role: 'target',
@@ -214,7 +215,13 @@ describe('an account saved for a person (0174 §8.2)', () => {
       forPerson: ANNA,
     });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: 'secret_for_person', fields: ['password'] });
+    expect(res.body).toEqual({
+      error: 'secret_for_person',
+      message:
+        'An account saved for somebody else takes no password: they type it themselves, on the ' +
+        'page their grant link opens, and it never passes through you.',
+      fields: ['password'],
+    });
     expect(JSON.stringify(res.body)).not.toContain('placeholder-not-a-password');
     expect(await stored()).toEqual([]);
   });
@@ -228,7 +235,12 @@ describe('an account saved for a person (0174 §8.2)', () => {
       forPerson: ANNA,
     });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: 'not_by_link' });
+    expect(res.body).toEqual({
+      error: 'not_by_link',
+      message:
+        'This account is not one a person connects with their own password on a grant link, ' +
+        'so it cannot be saved for them without its credentials.',
+    });
     expect(await stored()).toEqual([]);
   });
 
@@ -241,7 +253,7 @@ describe('an account saved for a person (0174 §8.2)', () => {
       forPerson: SOMEBODY_ELSES,
     });
     expect(res.status).toBe(404);
-    expect(res.body).toMatchObject({ error: 'person_not_found' });
+    expect(res.body).toEqual({ error: 'person_not_found', message: 'This organisation has no such person.' });
     expect(await stored()).toEqual([]);
   });
 

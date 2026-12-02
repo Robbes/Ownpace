@@ -196,13 +196,14 @@ describe('the giver', () => {
     const second = await request(app).post('/api/gifts').send({ locale: 'en' });
     expect(second.status).toBe(409);
     // In both languages, as the giver's page says it (0177, alpha.22).
-    expect(second.body).toMatchObject({
+    // In the one shape (workplan 0182 T3): the code, the sentence and its
+    // Dutch, and the door's own number beside them.
+    expect(second.body).toEqual({
       error: 'gift_limit',
       limit: 1,
-      reason: 'You have recommended someone already. Withdraw an unused card to make another.',
-      reasonNl: 'U hebt al iemand aanbevolen. Trek een ongebruikte kaart in om een nieuwe te maken.',
+      message: 'You have recommended someone already. Withdraw an unused card to make another.',
+      messageNl: 'U hebt al iemand aanbevolen. Trek een ongebruikte kaart in om een nieuwe te maken.',
     });
-    expect(second.body.message).toBe(second.body.reason);
   });
 
   it('is refused one more than their number, with the number, in both languages', async () => {
@@ -212,13 +213,12 @@ describe('the giver', () => {
     as(anna);
     const third = await request(app).post('/api/gifts').send({ locale: 'en' });
     expect(third.status).toBe(409);
-    expect(third.body).toMatchObject({
+    expect(third.body).toEqual({
       error: 'gift_limit',
       limit: 2,
-      reason: 'You have recommended 2 people already. Withdraw an unused card to make another.',
-      reasonNl: 'U hebt al 2 mensen aanbevolen. Trek een ongebruikte kaart in om een nieuwe te maken.',
+      message: 'You have recommended 2 people already. Withdraw an unused card to make another.',
+      messageNl: 'U hebt al 2 mensen aanbevolen. Trek een ongebruikte kaart in om een nieuwe te maken.',
     });
-    expect(third.body.message).toBe(third.body.reason);
   });
 
   it('revokes their own unused gift, and may then make another; not somebody else’s', async () => {
@@ -226,20 +226,20 @@ describe('the giver', () => {
     as(bram);
     const notTheirs = await request(app).post(`/api/gifts/${made.id}/revoke`);
     expect(notTheirs.status).toBe(404);
-    expect(notTheirs.body).toMatchObject({
-      reason: 'This recommendation is not yours, or does not exist.',
-      reasonNl: 'Deze aanbeveling is niet van u, of bestaat niet.',
+    expect(notTheirs.body).toEqual({
+      error: 'gift_not_found',
+      message: 'This recommendation is not yours, or does not exist.',
+      messageNl: 'Deze aanbeveling is niet van u, of bestaat niet.',
     });
-    expect(notTheirs.body.message).toBe(notTheirs.body.reason);
     as(anna);
     expect((await request(app).post(`/api/gifts/${made.id}/revoke`)).status).toBe(200);
     const again = await request(app).post(`/api/gifts/${made.id}/revoke`);
     expect(again.status).toBe(409);
-    expect(again.body).toMatchObject({
-      reason: 'Only an unused recommendation can be withdrawn.',
-      reasonNl: 'Alleen een ongebruikte aanbeveling kan worden ingetrokken.',
+    expect(again.body).toEqual({
+      error: 'gift_not_unused',
+      message: 'Only an unused recommendation can be withdrawn.',
+      messageNl: 'Alleen een ongebruikte aanbeveling kan worden ingetrokken.',
     });
-    expect(again.body.message).toBe(again.body.reason);
     expect((await request(app).post('/api/gifts').send({})).status).toBe(201);
   });
 
@@ -247,11 +247,11 @@ describe('the giver', () => {
     as({ userId: ANNA });
     for (const res of [await request(app).get('/api/gifts/mine'), await request(app).post('/api/gifts').send({})]) {
       expect(res.status).toBe(400);
-      expect(res.body).toMatchObject({
-        reason: 'A recommendation is made from an organisation, and this sign-in has none.',
-        reasonNl: 'Een aanbeveling maakt u vanuit een organisatie, en bij deze aanmelding hoort er geen.',
+      expect(res.body).toEqual({
+        error: 'no_organisation',
+        message: 'A recommendation is made from an organisation, and this sign-in has none.',
+        messageNl: 'Een aanbeveling maakt u vanuit een organisatie, en bij deze aanmelding hoort er geen.',
       });
-      expect(res.body.message).toBe(res.body.reason);
     }
   });
 
@@ -307,7 +307,7 @@ describe('the check (0177 §5, step 1 of 3)', () => {
       bodies.add(JSON.stringify(redeemed.body));
     }
     expect([...bodies]).toEqual([
-      JSON.stringify({ error: 'gift_refused', reason: GIFT_REFUSAL.en, reasonNl: GIFT_REFUSAL.nl }),
+      JSON.stringify({ error: 'gift_refused', message: GIFT_REFUSAL.en, messageNl: GIFT_REFUSAL.nl }),
     ]);
     expect(await rows("SELECT 1 FROM access_request WHERE email = 'dirk@example.com'")).toHaveLength(0);
   });
@@ -321,11 +321,11 @@ describe('the check (0177 §5, step 1 of 3)', () => {
     for (const over of [await check('ZZZZ-ZZZZ-ZZZZ-ZZZZ'), await redeem('ZZZZ-ZZZZ-ZZZZ-ZZZZ')]) {
       expect(over.status).toBe(429);
       expect(Number(over.headers['retry-after'])).toBeGreaterThan(0);
-      expect(over.body).toMatchObject({
-        reason: 'That is more tries than we expected from one place. Try again later. Nothing is lost.',
-        reasonNl: 'Dat waren meer pogingen dan wij van één plek verwachten. Probeer het later opnieuw. Er gaat niets verloren.',
+      expect(over.body).toEqual({
+        error: 'too_many_tries',
+        message: 'That is more tries than we expected from one place. Try again later. Nothing is lost.',
+        messageNl: 'Dat waren meer pogingen dan wij van één plek verwachten. Probeer het later opnieuw. Er gaat niets verloren.',
       });
-      expect(over.body.message).toBe(over.body.reason);
     }
   });
 });
@@ -403,8 +403,8 @@ describe('the door (0177 §5, step 3 of 3: let in at once)', () => {
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
       error: 'already_in',
-      reason: 'This email address already has access to Ownpace. Your code is not used. Sign in with that email address.',
-      reasonNl: 'Dit e-mailadres heeft al toegang tot Ownpace. Uw code is niet gebruikt. Meld u aan met dat e-mailadres.',
+      message: 'This email address already has access to Ownpace. Your code is not used. Sign in with that email address.',
+      messageNl: 'Dit e-mailadres heeft al toegang tot Ownpace. Uw code is niet gebruikt. Meld u aan met dat e-mailadres.',
     });
     expect(await written()).toEqual(before);
     expect((await rows('SELECT redeemed_at FROM gift WHERE id = $1', [id]))[0]!.redeemed_at).toBeNull();
@@ -457,6 +457,21 @@ describe('the door (0177 §5, step 3 of 3: let in at once)', () => {
 });
 
 describe('the operator', () => {
+  it('answers an id that is no UUID as a gift that is not there, at each door in its own words (0182 T3)', async () => {
+    as(anna);
+    const giver = await request(app).post('/api/gifts/not-a-uuid/revoke');
+    expect(giver.status).toBe(404);
+    expect(giver.body).toEqual({
+      error: 'gift_not_found',
+      message: 'This recommendation is not yours, or does not exist.',
+      messageNl: 'Deze aanbeveling is niet van u, of bestaat niet.',
+    });
+    as(operator);
+    const theOperators = await request(app).post('/api/gifts/operator/not-a-uuid/revoke');
+    expect(theOperators.status).toBe(404);
+    expect(theOperators.body).toEqual({ error: 'gift_not_found', message: 'No such gift.' });
+  });
+
   it('sees every gift with its giver, the request it became, and the Alpha’s counts', async () => {
     const { code } = await makeOne();
     await makeOne(bram);
@@ -493,7 +508,7 @@ describe('the operator', () => {
     expect((await request(app).post(`/api/gifts/operator/${id}/revoke`)).status).toBe(200);
     // The operator's screen is English only, and its words are its own: never *not yours*.
     expect((await request(app).post(`/api/gifts/operator/${id}/revoke`)).body).toEqual({
-      error: 'Conflict',
+      error: 'gift_not_unused',
       message: 'Only an unused gift can be revoked.',
     });
     expect((await request(app).put('/api/gifts/operator/rule').send({ giftsPerPerson: 0 })).status).toBe(200);
@@ -508,7 +523,10 @@ describe('the operator', () => {
     as(operator);
     const listed = await request(app).get('/api/gifts/operator');
     expect(listed.body.allowances).toMatchObject([{ email: 'bram@example.com', gifts: 2 }]);
-    expect((await request(app).put('/api/gifts/operator/allowance').send({ email: 'nobody@example.com', gifts: 2 })).status).toBe(404);
+    expect((await request(app).put('/api/gifts/operator/allowance').send({ email: 'nobody@example.com', gifts: 2 })).body).toEqual({
+      error: 'member_not_found',
+      message: 'No member who has signed in has that address.',
+    });
     expect((await request(app).put('/api/gifts/operator/allowance').send({ email: 'bram@example.com', gifts: null })).status).toBe(200);
     expect(await rows('SELECT 1 FROM gift_allowance')).toHaveLength(0);
   });

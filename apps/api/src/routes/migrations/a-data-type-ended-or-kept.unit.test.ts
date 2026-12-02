@@ -156,6 +156,8 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ error: 'end_refused', refused: 'unresolved_failures', count: 2, forceable: true });
     expect(refused.body.message).toMatch(/^2 item\(s\) of calendar could not be migrated/);
+    // In the one shape (0182 T3): the sentence once, as `message`.
+    expect(refused.body).not.toHaveProperty('reason');
 
     // Mail's End does not wait on the calendars' failures, and Keep waits on none.
     expect((await press('end', 'email')).status).toBe(200);
@@ -221,6 +223,10 @@ describe('POST /:mappingId/domains/:domain/end and /keep', () => {
     const invalid = await press('end', 'photos');
     expect(invalid.status).toBe(400);
     expect(invalid.body.error).toBe('invalid_domain');
-    expect((await press('end', 'email', { mapping: GONE })).status).toBe(404);
+    expect(invalid.body.message).toMatch(/^Name one data type: /);
+    expect(invalid.body).not.toHaveProperty('reason');
+    const gone = await press('end', 'email', { mapping: GONE });
+    expect(gone.status).toBe(404);
+    expect(gone.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
   });
 });

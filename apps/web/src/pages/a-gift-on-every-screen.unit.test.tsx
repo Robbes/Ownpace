@@ -260,17 +260,27 @@ describe('the giver’s page', () => {
   });
 
   // The page loaded with room for a card, and the answer changed before the
-  // press: a second tab, or the Alpha filling up. The server's two sentences
-  // are English only (0177 §19, as built); the page has its own for both.
+  // press: a second tab, or the Alpha filling up. The server says both in the
+  // one shape, `message` and `messageNl` (workplan 0182 T3); the page has its
+  // own words for both.
   it.each([
     [
       'the number each person may recommend is reached',
-      { error: 'gift_limit', message: 'You have recommended 2 people already. Withdraw an unused card to make another.', limit: 2 },
+      {
+        error: 'gift_limit',
+        message: 'You have recommended 2 people already. Withdraw an unused card to make another.',
+        messageNl: 'U hebt al 2 mensen aanbevolen. Trek een ongebruikte kaart in om een nieuwe te maken.',
+        limit: 2,
+      },
       'U hebt al iemand aanbevolen. Trek een ongebruikte kaart in om een nieuwe te maken.',
     ],
     [
       'the Alpha has no place for a new card',
-      { error: 'no_room', message: 'The Alpha is full for now. No new recommendation can be made.' },
+      {
+        error: 'no_room',
+        message: 'The Alpha is full for now. No new recommendation can be made.',
+        messageNl: 'De Alpha is nu vol. U kunt nu geen aanbeveling maken.',
+      },
       'De Alpha is nu vol. U kunt nu geen aanbeveling maken.',
     ],
   ])('a card the server refuses because %s is refused in the page’s own words, in Dutch on a Dutch page', async (_, body, words) => {
@@ -290,7 +300,13 @@ describe('the giver’s page', () => {
       .mockResolvedValueOnce({ data: { ...MINE, limit: 2, held: 1, gifts: [{ ...card, redeemedAt: null, state: 'unused' }] } })
       .mockResolvedValue({ data: { ...MINE, limit: 2, held: 1, gifts: [{ ...card, redeemedAt: '2026-12-25T10:00:00Z', state: 'redeemed' }] } });
     // Used at the door while the page stood open: the server's 409, as built.
-    postMock.mockRejectedValue(answer(409, { error: 'Conflict', message: 'Only an unused gift can be revoked.' }));
+    postMock.mockRejectedValue(
+      answer(409, {
+        error: 'gift_not_unused',
+        message: 'Only an unused recommendation can be withdrawn.',
+        messageNl: 'Alleen een ongebruikte aanbeveling kan worden ingetrokken.',
+      }),
+    );
     wrap(<Give />);
     await userEvent.click(await screen.findByRole('button', { name: 'Intrekken' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/^De aanbeveling kon niet worden ingetrokken\.$/);

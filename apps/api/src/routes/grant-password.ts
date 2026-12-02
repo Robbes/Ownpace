@@ -30,7 +30,8 @@
  *    provider publishes its server (Apple, Cirrux, Infomaniak) is tried only
  *    against that server, whatever the row says (`pinnedToPublished`).
  * 5. A try is claimed (§5.5, `person-link-tries.ts`): none left, 423
- *    `locked`, and no test. The sixth try is never tested.
+ *    `card_locked` (`locked` until workplan 0182 T3: a code is never its
+ *    status's own name), and no test. The sixth try is never tested.
  * 6. The test (§5.4, `password-test.ts`), within the door's budget.
  * 7. A failure: the try kept for `refused_login` (D4) and given back for
  *    anything else, `mapping.grant_refused` written, 422 with the category
@@ -56,7 +57,10 @@
  * known. JSON only, which a cross-site form cannot send without a preflight.
  *
  * The words for each answer are the page's (T4): this route answers codes,
- * and the two sentences a person may need to forward, in both languages.
+ * in the one shape every refusal answers since workplan 0182 T3, each with a
+ * sentence of ours (`message`), and in both languages (`messageNl`) where the
+ * server has the Dutch: the sentences a person may need to forward, and the
+ * two its store answers too. The rest the page words itself.
  */
 
 import type { Pool } from 'pg';
@@ -64,7 +68,7 @@ import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { LINK_SPENT, log, pinnedToPublished, reasonPair, type Bilingual, type DiscoveryDomain } from '@openmig/shared';
+import { LINK_SPENT, log, messagePair, pinnedToPublished, type Bilingual, type DiscoveryDomain } from '@openmig/shared';
 import { HostInsideOurNetwork, reachableHost } from '@openmig/shared/reachable-host';
 import { withTenantDb } from '../middleware/auth.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
@@ -72,6 +76,7 @@ import { registerOfPerson } from '../person-register.ts';
 import { createKnockLimiter, type KnockLimiter } from '../knock-limit.ts';
 import { probeAnswers } from '../probe-answer.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import type { PersonLinkRequest } from '../types/api.ts';
 import { DOOR_BUDGET_MS } from './qualify-and-remember.ts';
 import { readGrantRows, storedCredentials } from './migrations/grant-subject.ts';
@@ -82,6 +87,8 @@ import {
   type PersonGrantSubject,
 } from './migrations/person-grant-subject.ts';
 import {
+  ALREADY_CONNECTED,
+  NOTHING_LEFT_TO_GRANT,
   mintPersonProgressLink,
   recordPasswordRefused,
   storePersonPassword,
@@ -101,6 +108,32 @@ const VALUE_LIMIT = 1024;
 
 /** Tests per caller per hour (§7.4): one process, keyed by `req.ip`, as `knock-limit.ts` says. */
 export const PASSWORD_TESTS_PER_HOUR = 30;
+
+/**
+ * What each refusal says that answered a code alone until workplan 0182 T3
+ * gave every refusal a sentence: ours, in English, for whatever reads the
+ * answer. The page words each of these itself, in the reader's language (T4):
+ * a test that failed by its category, a locked card by its status, and the
+ * rest as a page that went wrong. So none has Dutch here (0182 §3), and none
+ * repeats anything that was sent (§5.6).
+ */
+const SAID = {
+  too_many_tests: 'Too many passwords were tested from one place in the last hour. Try again later.',
+  json_only: 'Send the password as JSON (application/json).',
+  body_too_large: `The body is larger than the ${PASSWORD_BODY_LIMIT_BYTES / 1024} KiB this route reads.`,
+  body_not_an_object: 'Send a JSON object with "ref", "values" and "locale".',
+  unknown_key: 'Send only "ref", "values" and "locale".',
+  ref_missing: 'Send the "ref" of the card, as the grant page read it.',
+  values_missing: 'Send "values", an object of the fields the card asks for.',
+  values_not_the_fields: `Send exactly the fields the card asks for, each filled in with at most ${VALUE_LIMIT} characters.`,
+  refused_login: 'The server did not accept this password.',
+  unreachable: 'The server could not be reached. This is not a problem with your password. Try again in a few minutes.',
+  face_missing: 'Your password works, but the server gives no access to some of what this link copies.',
+  card_locked: 'Too many tries on this link. Ask the person who sent you the link for a new one.',
+} as const;
+
+/** The body's refusals (§5.3 step 2), by code. */
+type BodyRefused = 'json_only' | 'body_too_large' | 'body_not_an_object' | 'unknown_key' | 'ref_missing' | 'values_missing' | 'values_not_the_fields';
 
 /** When the owner named the server by a number, so the password is not sent to it (§5.8, D3 (a)). */
 export const SERVER_NOT_A_NAME: Bilingual = {
@@ -172,7 +205,7 @@ export function passwordLimit(limiter: KnockLimiter): RequestHandler {
     const key = req.ip ?? 'unknown';
     if (limiter.take(key)) return next();
     res.setHeader('Retry-After', String(limiter.retryAfterSeconds(key)));
-    res.status(429).json({ error: 'too_many_tests' });
+    writeRefusal(res, 429, { error: 'too_many_tests', message: SAID.too_many_tests });
   };
 }
 
@@ -198,27 +231,33 @@ export function passwordLimiter(env: NodeJS.ProcessEnv = process.env): KnockLimi
   return createKnockLimiter({ windowMs: 60 * 60 * 1000, max });
 }
 
+/** A refusal of the body: its status and its code, said in `SAID`'s words. */
+const bodyRefused = (status: 400 | 413 | 415, error: BodyRefused) =>
+  ({ ok: false, status, error, message: SAID[error] }) as const;
+
 /** The body, checked (§5.3 step 2): the ref and the values, or the code of what is wrong. */
 function readBody(
   req: Request,
-): { readonly ok: true; readonly ref: string; readonly values: Record<string, string> } | { readonly ok: false; readonly status: number; readonly error: string } {
-  if (!req.is('application/json')) return { ok: false, status: 415, error: 'json_only' };
+):
+  | { readonly ok: true; readonly ref: string; readonly values: Record<string, string> }
+  | ReturnType<typeof bodyRefused> {
+  if (!req.is('application/json')) return bodyRefused(415, 'json_only');
   const declared = Number(req.get('content-length'));
   const body: unknown = req.body;
   const size = Number.isFinite(declared) && declared > 0 ? declared : Buffer.byteLength(JSON.stringify(body ?? null));
-  if (size > PASSWORD_BODY_LIMIT_BYTES) return { ok: false, status: 413, error: 'body_too_large' };
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) return { ok: false, status: 400, error: 'body_not_an_object' };
+  if (size > PASSWORD_BODY_LIMIT_BYTES) return bodyRefused(413, 'body_too_large');
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return bodyRefused(400, 'body_not_an_object');
   const b = body as Record<string, unknown>;
   if (Object.keys(b).some((k) => k !== 'ref' && k !== 'values' && k !== 'locale')) {
-    return { ok: false, status: 400, error: 'unknown_key' };
+    return bodyRefused(400, 'unknown_key');
   }
-  if (typeof b.ref !== 'string' || b.ref === '' || b.ref.length > 64) return { ok: false, status: 400, error: 'ref_missing' };
+  if (typeof b.ref !== 'string' || b.ref === '' || b.ref.length > 64) return bodyRefused(400, 'ref_missing');
   const v = b.values;
-  if (typeof v !== 'object' || v === null || Array.isArray(v)) return { ok: false, status: 400, error: 'values_missing' };
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return bodyRefused(400, 'values_missing');
   const values: Record<string, string> = {};
   for (const [k, value] of Object.entries(v as Record<string, unknown>)) {
     if (typeof value !== 'string' || value === '' || value.length > VALUE_LIMIT) {
-      return { ok: false, status: 400, error: 'values_not_the_fields' };
+      return bodyRefused(400, 'values_not_the_fields');
     }
     values[k] = value;
   }
@@ -311,35 +350,39 @@ async function withinTheDoor(run: Promise<PasswordTestRun>): Promise<PasswordTes
 export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = {}): RequestHandler {
   return async (req: Request, res: Response) => {
     const link = (req as PersonLinkRequest).personLink;
-    // A migration's own link has no password page (§13): as if no door were here.
-    if (!link) return void res.status(404).json({ error: 'not_found' });
+    // A migration's own link has no password page (§13): as if no door were
+    // here, in the code and sentence of an address with nothing at it (0182 T3).
+    if (!link) return void writeRefusal(res, 404, { error: 'route_not_found', message: 'There is nothing at this address.' });
     const body = readBody(req);
-    if (!body.ok) return void res.status(body.status).json({ error: body.error });
+    if (!body.ok) return void writeRefusal(res, body.status, { error: body.error, message: body.message });
     try {
       if (await refusedAsClosed(res, link.tenantId, pool())) return;
+      // The person's register (0176 T7): each sentence below says its Dutch in it.
+      const register = await registerOfPerson(pool(), link.tenantId, link.personId);
       const subject: PersonGrantSubject | null = await withTenantDb(link.tenantId, pool(), (db) =>
         readPersonGrantSubject(db, link.tenantId, link.personId, process.env, { linkId: link.linkId }),
       );
       const account = subject?.accounts.find((a) => a.ref === body.ref);
       if (!account || account.way !== 'password' || !account.ask.ok || account.ask.way !== 'password') {
-        return void res.status(409).json({ error: 'not_this_account' });
+        // What the page showed has changed since it was opened: the one
+        // sentence this route says for the code, as its store says it too.
+        return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOTHING_LEFT_TO_GRANT, register) });
       }
       const ask = account.ask;
       // Exactly the card's person fields: none missing, none added (§5.3 step 2).
       const personKeys = (account.fields ?? []).filter((f) => f.who === 'person').map((f) => f.key);
       const given = Object.keys(body.values);
       if (given.length !== personKeys.length || !personKeys.every((k) => given.includes(k))) {
-        return void res.status(400).json({ error: 'values_not_the_fields' });
+        return void writeRefusal(res, 400, { error: 'values_not_the_fields', message: SAID.values_not_the_fields });
       }
-      // A replay, or a second tab, tries no login (§7.2).
+      // A replay, or a second tab, tries no login (§7.2): the store's own
+      // sentence for it, which says this case too.
       if (account.granted && !asksAgainFor(link, account)) {
-        return void res.status(409).json({ error: 'already_connected' });
+        return void writeRefusal(res, 409, { error: 'already_connected', ...messagePair(ALREADY_CONNECTED, register) });
       }
-      // The person's register (0176 T7): each sentence below says its Dutch in it.
-      const register = await registerOfPerson(pool(), link.tenantId, link.personId);
       // A password is sent to a name, never a number (§5.8, D3 (a)).
       if (account.server && !account.server.published && account.server.hosts.some(isAddressLiteral)) {
-        return void res.status(409).json({ error: 'server_not_a_name', ...reasonPair(SERVER_NOT_A_NAME, register) });
+        return void writeRefusal(res, 409, { error: 'server_not_a_name', ...messagePair(SERVER_NOT_A_NAME, register) });
       }
       // Nor to a name inside a private network (§5.8, D3 (a)): refused before
       // a try is claimed, so nothing is counted and nothing is sent.
@@ -348,7 +391,7 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
         for (const host of account.server.hosts) {
           if (await inside(host)) {
             log.info(`[grant] a password on a person's link: server_not_public (ref ${account.ref})`);
-            return void res.status(409).json({ error: 'server_not_public', ...reasonPair(SERVER_NOT_PUBLIC, register) });
+            return void writeRefusal(res, 409, { error: 'server_not_public', ...messagePair(SERVER_NOT_PUBLIC, register) });
           }
         }
       }
@@ -359,13 +402,13 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
       if (!claim.claimed) {
         log.info(`[grant] a password on a person's link: locked (ref ${account.ref})`);
         await recordPasswordRefused(pool(), target, mappingIds, 'locked');
-        return void res.status(423).json({ error: 'locked' });
+        return void writeRefusal(res, 423, { error: 'card_locked', message: SAID.card_locked });
       }
 
       const prepared = await testInput(pool(), link, { ...account, ask }, body.values);
       if (!prepared) {
         await giveTheTryBack(pool(), target);
-        return void res.status(409).json({ error: 'not_this_account' });
+        return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOTHING_LEFT_TO_GRANT, register) });
       }
       const answers = probeAnswers('testing a password on a grant link', link.tenantId);
       const run = await withinTheDoor(
@@ -384,11 +427,12 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
         }
         log.info(`[grant] a password on a person's link: ${category} (ref ${account.ref})`);
         await recordPasswordRefused(pool(), target, mappingIds, category);
-        return void res.status(422).json({
-          error: category,
-          ...(run.test.faces === undefined ? {} : { faces: run.test.faces }),
-          tries,
-        });
+        return void writeRefusal(
+          res,
+          422,
+          { error: category, message: SAID[category] },
+          { ...(run.test.faces === undefined ? {} : { faces: run.test.faces }), tries },
+        );
       }
 
       // A login that worked is no try.
@@ -397,8 +441,8 @@ export function passwordThroughLink(pool: PoolSource, deps: PasswordRouteDeps = 
       if (!stored.ok) {
         log.info(`[grant] a tested password was not stored: ${stored.code} (ref ${account.ref})`);
         const status = stored.code === 'link_spent' ? 401 : 409;
-        const reason = stored.code === 'link_spent' ? LINK_SPENT : stored.reason;
-        return void res.status(status).json({ error: stored.code, ...reasonPair(reason, register) });
+        const said = stored.code === 'link_spent' ? LINK_SPENT : stored.reason;
+        return void writeRefusal(res, status, { error: stored.code, ...messagePair(said, register) });
       }
       log.info(`[grant] a password on a person's link: connected (ref ${account.ref})`);
       // After the commit, as a sign-in's ending: neither can undo the grant.

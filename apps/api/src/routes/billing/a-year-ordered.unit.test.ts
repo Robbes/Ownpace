@@ -15,7 +15,9 @@
  *  - a year of the tier the month bills is no pick; bought in a month already
  *    billed, it pays from the next, and its credit is held before then;
  *  - invoice details first; nothing during the alpha; only an owner or admin;
- *  - another organisation's years are not this one's.
+ *  - another organisation's years are not this one's;
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, and
+ *    its sentence as `message`, no longer with `reason` beside it.
  *
  * UUID family 0111d000-…, unused elsewhere in the repo.
  */
@@ -75,6 +77,9 @@ const picksOf = async (tenantId: string) =>
   (await owner(`SELECT tier_id FROM tier_pick WHERE tenant_id = $1 ORDER BY picked_at`, [tenantId])).rows;
 const yesesOf = async (tenantId: string) =>
   (await owner(`SELECT tier_id, axis FROM data_allowance WHERE tenant_id = $1 ORDER BY consented_at`, [tenantId])).rows;
+
+/** What a year refused with the year as it is now says. */
+const YEAR_CHANGED = 'What a year would be has changed since the page was shown. Look at it again before ordering.';
 
 const order = (tierId: string, yearCents: number, yearsBefore: number) =>
   request(app).post('/api/billing/year').send({ tierId, yearCents, yearsBefore });
@@ -143,7 +148,7 @@ describe('a year, outside the alpha', () => {
     for (const cents of [48000, 24000]) {
       const res = await order('xl', cents, 0);
       expect(res.status, `${cents}`).toBe(409);
-      expect(res.body.error).toBe('offer_changed');
+      expect(res.body).toEqual({ error: 'offer_changed', message: YEAR_CHANGED, year: expect.any(Object) });
     }
     expect(await invoicesOf(ON_FREE)).toEqual([]);
     expect(await picksOf(ON_FREE)).toEqual([]);
@@ -179,7 +184,11 @@ describe('a year, outside the alpha', () => {
     ] as const) {
       const res = await order(tierId, cents, before);
       expect(res.status).toBe(409);
-      expect(res.body).toMatchObject({ error: 'offer_changed', year: { yearsBefore: 1 } });
+      expect(res.body).toEqual({
+        error: 'offer_changed',
+        message: YEAR_CHANGED,
+        year: expect.objectContaining({ yearsBefore: 1 }),
+      });
     }
     expect(await invoicesOf(ON_FREE)).toHaveLength(1);
     expect(await picksOf(ON_FREE)).toHaveLength(1);
@@ -208,7 +217,12 @@ describe('a year, outside the alpha', () => {
     tenant = NO_DETAILS;
     const res = await order('small', 3000, 0);
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('invoice_details_first');
+    expect(res.body).toEqual({
+      error: 'invoice_details_first',
+      message:
+        'Your invoice details come first: the name and address an invoice is made out to. ' +
+        'Add them under Invoice details, then say yes again.',
+    });
     expect(await invoicesOf(NO_DETAILS)).toEqual([]);
   });
 
@@ -225,7 +239,10 @@ describe('a year, refused', () => {
     expect((await request(app).get('/api/billing/year')).body.holds).toBe(false);
     const res = await order('small', 3000, 1);
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('nothing_charged_during_the_alpha');
+    expect(res.body).toEqual({
+      error: 'nothing_charged_during_the_alpha',
+      message: 'Nothing is charged during the Alpha, so there is nothing to order yet.',
+    });
   });
 
   it('is an owner or admin action', async () => {

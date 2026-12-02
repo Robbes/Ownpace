@@ -4470,13 +4470,14 @@ r="$(http POST "$API/api/connections" "$TOK_R" \
   '{"role":"source", "type":"archive", "displayName":"gate: a path on the server", "values":{"provider":"google-takeout","path":"/tmp"}}')"
 code="${r%% *}"; body="${r#* }"
 archive_error="$(jq -r '.error // empty' <<<"$body")"
-archive_reason="$(jq -r '.reason // empty' <<<"$body")"
+# The sentence is `message`, in the one shape every refusal answers (workplan 0182 T3).
+archive_message="$(jq -r '.message // empty' <<<"$body")"
 archive_rows_after="$(q "SELECT count(*) FROM connection WHERE display_name = 'gate: a path on the server'")"
 # Two questions, each with its own reason, so the verdict says which one broke.
 # What the gate sees is the answer and the row count; that nothing opened the
 # path is the unit guard's to prove (a-path-on-the-server-a-managed-pass-cannot-read).
 if [ "$code" = "400" ] && [ "$archive_error" = "archive_on_server" ] \
-  && [[ "$archive_reason" == *"cannot read a file on the server"* ]]; then
+  && [[ "$archive_message" == *"cannot read a file on the server"* ]]; then
   echo "archive at a path on the server: HTTP 400 archive_on_server, 'cannot read a file on the server'"
 else
   echo "archive at a path on the server: HTTP $code, error '${archive_error:-<none>}' — ${body:0:250} (expected 400 archive_on_server, 'cannot read a file on the server')"
@@ -6347,8 +6348,9 @@ if [ -n "$BALANCE_TAG" ]; then
   # 2026-10-25). Each reason ends with the target's status and a Reference,
   # and the status is what says why. The first six lines of the JSON stopped
   # short of it, so a 429 read like any other refusal. With nothing refused it
-  # prints the reason or the count, never the body: an applied row carries the
-  # source's share verbatim, token and address included, and this log is public.
+  # prints the press's own sentence (`message`, workplan 0182 T3) or the count,
+  # never the body: an applied row carries the source's share verbatim, token
+  # and address included, and this log is public.
   # A press now stops at the target's 429 and lists the rows from there in
   # `waitingForLimit`, apart from the refused, with one sentence in `limit`
   # (workplan 0104, Status of 2026-10-25); those are printed after the refused.
@@ -6356,7 +6358,7 @@ if [ -n "$BALANCE_TAG" ]; then
     [ -n "$1" ] || { echo "    (the press answered with no body)"; return; }
     jq -r 'if (.refused | type) == "array" and (.refused | length) > 0
       then .refused[] | "    \(.on)  \(.code)  \(.reason)"
-      else "    \(.reason // .error // "no row refused, \(.applied | length) applied")" end' <<<"$1" 2>/dev/null \
+      else "    \(.message // .error // "no row refused, \(.applied | length) applied")" end' <<<"$1" 2>/dev/null \
       || printf '    %s\n' "${1:0:300}"
     jq -r 'select((.waitingForLimit | type) == "array" and (.waitingForLimit | length) > 0)
       | "    \(.waitingForLimit | length) row(s) not tried, waiting for the limit on new shares:",
@@ -6495,7 +6497,7 @@ if [ -n "$BALANCE_TAG" ]; then
         fail_at
       elif ! grep -q "$folder_addr" <<<"$ungated_body"; then
         echo "the refusal did not NAME the grantee it is waiting on:"
-        jq -r '.reason // .' <<<"$ungated_body" 2>/dev/null | awk 'NR<=4 {print "    " $0}'
+        jq -r '.message // .' <<<"$ungated_body" 2>/dev/null | awk 'NR<=4 {print "    " $0}'
         echo "  \"some address is unconfirmed\" is not something anybody can act on."
         fail_at
       else
@@ -6717,7 +6719,7 @@ else
       gate_settled=$((gate_settled + 1))
       echo "  skipped  ${grant_on}  (${grant_id})"
     else
-      echo "  REFUSED  ${grant_on}  (${grant_id}): HTTP ${skip_out##*$'\n'} $(jq -r '.reason // .error // empty' <<<"${skip_out%$'\n'*}" 2>/dev/null)"
+      echo "  REFUSED  ${grant_on}  (${grant_id}): HTTP ${skip_out##*$'\n'} $(jq -r '.message // .reason // .error // empty' <<<"${skip_out%$'\n'*}" 2>/dev/null)"
       fail_at "the decision route refused to skip share row ${grant_id}"
     fi
   done <<<"$gate_rows"
@@ -6940,7 +6942,7 @@ fi
 #  2. their grant link's page shows two password cards, the source's before
 #     the destination's, each naming its own server;
 #  3. five wrong passwords for the source are refused by Stalwart, one try
-#     each; the sixth, the right password, is answered `locked` and never
+#     each; the sixth, the right password, is answered `card_locked` and never
 #     tried: the try row says five, and Stalwart's own log five failed logins;
 #  4. a new link starts at zero, the right passwords connect both, the link is
 #     spent and nothing of theirs waits any more;
@@ -7163,10 +7165,10 @@ if [ -n "$PW_SOURCE_REF" ]; then
     fi
   done
   read -r code body <<<"$(pw_put "$PW_TOKEN" "$PW_SOURCE_REF" "$PW_SOURCE_PASSWORD")"
-  if [ "$code" = "423" ] && [ "$(jq -r '.error // empty' <<<"$body")" = "locked" ]; then
-    echo "the sixth, the right password, answered locked"
+  if [ "$code" = "423" ] && [ "$(jq -r '.error // empty' <<<"$body")" = "card_locked" ]; then
+    echo "the sixth, the right password, answered card_locked"
   else
-    echo "the sixth try answered $code: ${body:0:250} (expected 423 locked)"
+    echo "the sixth try answered $code: ${body:0:250} (expected 423 card_locked)"
     fail_at "the sixth try on a locked card was not refused as locked"
   fi
   tries="$(q "SELECT refused || ' ' || (locked_at IS NOT NULL) FROM person_link_try WHERE link_id = '${PW_LINK_ID}' AND account_ref = '${PW_SOURCE_REF}'")"
@@ -7719,7 +7721,8 @@ if [ -n "$GC_GRANTED" ]; then
         fail_at "the owner's Start did not say the person had stopped it"
       fi
       read -r code body <<<"$(gc_stop "$view" "$ref")"
-      nl="$(jq -r '.reasonNl // empty' <<<"$body" 2>/dev/null)"
+      # Its Dutch is `messageNl`, the one shape of a refusal (workplan 0182 T3).
+      nl="$(jq -r '.messageNl // empty' <<<"$body" 2>/dev/null)"
       if [ "$code" = "409" ] && [[ "$nl" == "Je toestemming"* ]]; then
         echo "a second stop is refused, in the je twin of its sentence"
       else
