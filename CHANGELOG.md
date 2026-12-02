@@ -4,6 +4,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The Windows payload is upgraded in place from the previous release on GitHub's Windows
+  runner** (workplan 0181 T5; the owner's D6 (a) of 2026-12-01, *"0181: all advised"*). Until now
+  the one upgrade ever run on Windows was the runbook's by hand, on 2026-08-13.
+  - **The release.** After Phases 1 and 2, `windows-payload.yml`'s `smoke` job reads every page of
+    the releases API, with the job's read-only token, which it then takes out of its environment.
+    It takes the newest published release not above this build's version and not this build
+    itself.
+  - **Its zip.** The zip is held to the digest GitHub lists for it, so it is the zip the release
+    carries now. The payload in it is held to its own `SHA256SUMS.txt` before anything from it
+    runs.
+  - **The rows.** That payload starts on a data root of its own. Its own `node.exe` and PGlite
+    write 1,000 items in five data types beside its mapping's rows.
+  - **This build.** This build then starts on the same data root: healthy, its migrations on top,
+    and its `/status` counting per data type what the previous release's did. Its own engine reads
+    the same items, by a digest of every column they are written with, and each engine is held to
+    the PostgreSQL version of the directory it read.
+  - **Which path ran.** The step summary says it, read from `PG_VERSION`: the plain upgrade, or the
+    carry-over to PostgreSQL 19 that alpha.28's move makes at the first start. On the carry-over it
+    also checks the kept directory and the way back, the previous release started again on that
+    directory.
+  - **Time.** `smoke`'s limit goes from 30 to 40 minutes and `build` gets one of 6, so the three
+    jobs stay inside the hour Release waits for them. A run takes about two minutes.
+
+  Once alpha.28 is published the release before is on PostgreSQL 19 too, and a second leg from the
+  last release on 18 is a follow-up. Nothing deployed changes.
+  `scripts/a-zip-no-windows-had-started.unit.test.ts` holds the phase, read as it runs, and fails
+  each of the changes #2296's review made to it.
+
 ### Changed
 
 - **The appliance on PGlite moves to PostgreSQL 19, and carries its database over by itself at

@@ -47,7 +47,8 @@ one line per check, `pass` or `refuse`, every reason at once):
 - **C's payload ran on Windows:** the newest dispatched run of
   `windows-payload.yml` on C is green and its `smoke` job passed, which starts
   the win-x64 payload on a hosted `windows-2025` runner (Phases 1 and 2 of the
-  [Windows runbook](./windows-appliance-runbook.md)). A win-arm64 run is
+  [Windows runbook](./windows-appliance-runbook.md)) and upgrades the payload
+  of the release before it to it in place (workplan 0181 T5). A win-arm64 run is
   green with `smoke` skipped, and is refused. Release runs the workflow again
   on the tag, but only after Security Scan has made the release page and
   beside the images, so this is the run that shows a Windows failure while
@@ -322,7 +323,7 @@ time the `latest` channel exists — check it appeared.
 | `security-scan.yml` | the GitHub release, first under Release, with its generated body (pull lines, verify one-liner, changelog link) and `bom.json` (CycloneDX SBOM) | published, the pre-release flag right, exactly one generated block, the changelog link, `bom.json` attached, CycloneDX, naming the version |
 | `images.yml` | `ownpace-{api,web,selfhost,worker}:<X.Y.Z>` multi-arch on GHCR, cosign-signed by digest | linux/amd64 and linux/arm64, the revision label C, `sha-<C>` the same index, `latest` withheld from a pre-release, and `cosign verify` by digest with the exact identity `https://github.com/Robbes/Ownpace/.github/workflows/images.yml@refs/tags/<tag>` and then the documented one: `cosign verify ghcr.io/robbes/ownpace-selfhost:<X.Y.Z> --certificate-identity-regexp '^https://github\.com/Robbes/(open-migrate|ownpace|Ownpace)/' --certificate-oidc-issuer https://token.actions.githubusercontent.com` |
 | `images.yml` (its `image-sboms` job, from `0.2.0-alpha.20` on) | one SPDX file per published image and platform, `ownpace-<image>-<X.Y.Z>.linux-amd64.spdx.json` and `….linux-arm64.spdx.json`, eight in all: the SBOM attestation each index carries, read back from GHCR by digest | each attached and not empty, SPDX 2, listing operating-system packages, and named after the index `<X.Y.Z>` resolves to now (`ghcr.io/robbes/ownpace-<image>@sha256:… linux/<arch>`); a tag before alpha.20 gets a note |
-| `windows-payload.yml` | `ownpace-appliance-win-x64-v<X.Y.Z>.zip` attached to the release by its `release` job, only after its `smoke` job ran that payload on a hosted `windows-2025` runner (Phases 1 and 2 of the Windows runbook) (unsigned — SmartScreen prompt documented in the runbook) | attached, its `SHA256SUMS.txt` holds for every file, and its `node.exe` hashes to the sum the tagged commit pins (`NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs`, read at the commit; a tag from before 2026-11-01 gets a note) |
+| `windows-payload.yml` | `ownpace-appliance-win-x64-v<X.Y.Z>.zip` attached to the release by its `release` job, only after its `smoke` job ran that payload on a hosted `windows-2025` runner (Phases 1 and 2 of the Windows runbook, and the upgrade in place from the release before) (unsigned — SmartScreen prompt documented in the runbook) | attached, its `SHA256SUMS.txt` holds for every file, and its `node.exe` hashes to the sum the tagged commit pins (`NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs`, read at the commit; a tag from before 2026-11-01 gets a note) |
 
 And `GET /version` on the selfhost image, started on PGlite: the version and C.
 
@@ -412,7 +413,8 @@ that really fails on Windows fails the same way every time: read the
 `appliance-logs-…` artefact, fix it, and cut a new version. The preflight's
 `windows-smoke-green` makes this rare, since C's payload passed the same job
 before the tag; the tag's run builds the payload again from the same
-commit, so what is left to fail there is mostly the runner.
+commit, so what is left to fail there is mostly the runner, and since the
+upgrade in place (0181 T5), the download of the release before's zip.
 
 **`mode=verify` on an existing tag.** `v0.2.0-alpha.1` refuses only its
 missing `bom.json`: its tag's scan failed before the SBOM step, and nothing

@@ -4,6 +4,26 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02, T5 built in #2296, for alpha.28, to merge before #2293.** D6 (b) is not owed: asked
+whether a Windows appliance with data still runs, the owner answered *"no one runs it yet"*. So
+T5's phase of `windows-payload.yml`'s `smoke` is the Windows proof (D6 (a)).
+- **What it does.** It finds the newest published release before the build through the releases
+  API. It holds that release's zip to the digest GitHub lists for it, which shows the zip is the
+  one the release carries, not where it came from. It writes 1,000 items with that release's own
+  `node.exe` and PGlite. Then the build starts on the same data root and reads them back, each
+  engine held to its directory's `PG_VERSION`. The summary says which path ran, by `PG_VERSION`.
+- **Where it passed.** The plain path passed on #2296's branch. The carry-over, its kept directory
+  and the way back passed on a trial merge with #2293's branch. The runs are named in #2296.
+- **The review's fixes.** #2296's review found that the guard held the phase by strings in the
+  raw text, so five changes to it went through green. The guard now reads the steps as they run,
+  checks their order, and fails each of those changes.
+- **A gap, recorded rather than built (the same review).** Once alpha.28 is published, the Windows
+  phase upgrades from a PostgreSQL 19 release, so its carry-over and its way back no longer run
+  while D4 keeps the carry-over shipping. A second leg from the last PostgreSQL 18 release is a
+  follow-up, to be added with T4's second leg on Linux, which §7.1 already plans, for as long as
+  D4 keeps the carry-over. The risk is small for now: the owner said no one runs a Windows
+  appliance yet.
+
 **2026-12-02, PostgreSQL 19's release notes read against our SQL, and D6 (b) answered.** The
 source is PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public
 repository: every item of *Migration to Version 19*, and every item of *Changes* that touches
@@ -228,7 +248,7 @@ before T5.
 | T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02 in #2293, not merged (alpha.28) | M to L. §3. Read against our SQL 2026-12-02: PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public repository. No item changes our SQL, so nothing to fix; the items that touch it, and why, are in the Status block. |
 | T3 PGlite 0.6.1 itself | builder | 🔄 Built with T2 in #2293 | S. Takes #2262's change. |
 | T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01 in #2290 (alpha.27) | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
-| T5 Windows: an in-place upgrade from the previous release | builder | 🔄 Being built 2026-12-02, its own pull request, merged before #2293 (alpha.28) | M. A phase of `windows-payload.yml`. It no longer waits for D6 (b): the owner, 2026-12-02, *"no one runs it yet"*, so D6 (b) is not needed. |
+| T5 Windows: an in-place upgrade from the previous release | builder | ✅ Built 2026-12-02 in #2296 (alpha.28) | M. A phase of `windows-payload.yml`'s `smoke`, two steps after Phase 2. The plain path passed on its branch. The carry-over and the way back passed on a trial merge with #2293. Its runs are named in #2296. After alpha.28 is published it upgrades from a PostgreSQL 19 release. A second leg from the last 18 release is a follow-up, with T4's (§7.1), while D4 keeps the carry-over. |
 | T6 The tests' engine | builder | 🔄 Built with T2 in #2293: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
 | T7 Docs and the release notes | builder | 🔄 Built with T2 in #2293 | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
