@@ -122,9 +122,8 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
     it(`${method.toUpperCase()} ${path(':id')} answers 404 in the Error shape`, async () => {
       const res = await request(app)[method](path(NO_UUID)).send({});
       expect(res.status).toBe(404);
-      // In the API's Error shape, or in the router's own words for a row that is not there.
-      expect([NOT_FOUND, NO_SUCH_MIGRATION_HERE.en, undefined]).toContain(res.body.message);
-      expect(['Not found', 'not_found']).toContain(res.body.error);
+      // The id reader's own answer, exactly, until the last group moves it to the one shape (0182 T3).
+      expect(res.body).toEqual({ error: 'Not found', message: NOT_FOUND });
     });
 
     it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
