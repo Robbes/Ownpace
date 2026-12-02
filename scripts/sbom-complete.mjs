@@ -19,8 +19,8 @@
  * `link:` packages left out (they are this product, not a dependency of it).
  * A package installed under a name of its own, an `npm:` alias, is named by
  * what it is, pnpm's `from`, as the SBOM lists it: the ledger keeps PGlite
- * 0.5.17 as `pglite-postgres18` for the carry-over (workplan 0181 §3.2), and
- * `bom.json` holds it as `@electric-sql/pglite@0.5.17`.
+ * 0.5.17 under an alias of its own for the carry-over (workplan 0181 §3.2),
+ * and `bom.json` holds it as `@electric-sql/pglite@0.5.17`.
  * Four names the apps import must be in that set too, so a `pnpm ls` that
  * answered nothing cannot pass by having nothing to look for.
  *
