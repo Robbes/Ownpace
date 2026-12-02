@@ -443,6 +443,11 @@ describe('an account a person connected themselves', () => {
     expect(await storedCreds(ANNAS_CIRRUX)).toEqual(before);
     const drive = await request(app).post('/api/migrations/cirrux/authorize').send({ connectionId: ANNAS_CIRRUX });
     expect(drive.status).toBe(409);
-    expect(drive.body.error).toBe('connected_by_the_person');
+    // The Cirrux door in the one shape (0182 T3): the same sentences, as `message` and `messageNl`.
+    expect(drive.body).toEqual({
+      error: 'connected_by_the_person',
+      message: 'Anna connected this account themselves. Make them a new grant link to change it.',
+      messageNl: 'Anna heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor Anna om het te wijzigen.',
+    });
   });
 });

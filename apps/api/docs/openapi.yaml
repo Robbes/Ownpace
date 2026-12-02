@@ -2187,8 +2187,8 @@ paths:
             `account_closed` or `conditions_not_accepted`; or
             `connected_by_the_person`, when a person connected this account
             themselves through their grant link, whose Drive is theirs to
-            change with a new link (workplan 0174 §4.3, D6), with `reason`
-            and `reasonNl`. Nothing was begun.
+            change with a new link (workplan 0174 §4.3, D6), with `message`
+            and `messageNl`. Nothing was begun.
 
   /api/migrations/cirrux/callback:
     get:
@@ -3731,11 +3731,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Nothing was enqueued. The migration is paused (review discovery and
-            start it first), its grant was withdrawn (`grant_withdrawn`), or an
-            operator hold is open (`platform_held`, `PlatformHeld`), or the
-            organisation was closed (`account_closed`, `AccountClosed`, workplan
-            0085 T2). `anyOf`, not `oneOf`: those two bodies are an `Error` too.
+            Nothing was enqueued. The migration is paused (`paused`: review
+            discovery and start it first), its grant was withdrawn
+            (`grant_withdrawn`), or an operator hold is open (`platform_held`,
+            `PlatformHeld`), or the organisation was closed (`account_closed`,
+            `AccountClosed`, workplan 0085 T2). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
 
             On Free, outside the alpha, a press within a day of the migration's
             last pass is refused with `free_pace`, its `message` in English and
@@ -4171,10 +4172,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [error, reason]
+                required: [error, message]
                 properties:
                   error: { type: string, enum: [links_are_per_person] }
-                  reason: { type: string }
+                  message: { type: string }
                   personId: { type: string, format: uuid }
     get:
       tags: [Grant links]
@@ -6684,7 +6685,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429':
-          description: Checked less than ten seconds ago; `Retry-After` says when to ask again.
+          description: '`mx_check_paced`: checked less than ten seconds ago; `Retry-After` says when to ask again, and `retryAfterMs` how long in milliseconds.'
 
   /api/migrations/{mappingId}/finish:
     parameters:

@@ -43,6 +43,7 @@ import {
 import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
 
 const router = idsThatAreNoUuid(Router());
@@ -129,11 +130,11 @@ function idsOf(req: AuthenticatedRequest, res: Response): { tenantId: string; ma
   const { mappingId } = req.params;
   const tenantId = req.tenantId;
   if (!mappingId || Array.isArray(mappingId)) {
-    res.status(400).json({ error: 'mappingId is required' });
+    writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
     return null;
   }
   if (!tenantId) {
-    res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
     return null;
   }
   return { tenantId, mappingId };
@@ -147,7 +148,7 @@ router.get('/:mappingId/finish/addresses', authenticate, async (req: Authenticat
     // refused first, as the permission report is (0085 T2).
     if (await refusedAsClosed(res, ids.tenantId, pool())) return;
     const row = await finishRowOf(ids.tenantId, ids.mappingId);
-    if (!row) return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    if (!row) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
     const address = row.address?.trim() || undefined;
     res.json(
       await finishAddresses(address, async () => {
@@ -172,11 +173,18 @@ router.post('/:mappingId/finish/mx-check', authenticate, async (req: Authenticat
     // refused first, as the permission report is (0085 T2).
     if (await refusedAsClosed(res, ids.tenantId, pool())) return;
     const row = await finishRowOf(ids.tenantId, ids.mappingId);
-    if (!row) return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    if (!row) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
     const wait = pace.take(`${ids.tenantId}:${ids.mappingId}`);
     if (wait > 0) {
       res.setHeader('Retry-After', String(Math.ceil(wait / 1000)));
-      return void res.status(429).json({ error: 'mx_check_paced', retryAfterMs: wait });
+      // The page says it in its own words (`finish.mx.paced`); these are the
+      // same English, for any other reader (0182 T3).
+      return void writeRefusal(
+        res,
+        429,
+        { error: 'mx_check_paced', message: 'Checked a moment ago; try again in a few seconds.' },
+        { retryAfterMs: wait },
+      );
     }
     const target = merged(row.target_config, row.target_override);
     res.json(

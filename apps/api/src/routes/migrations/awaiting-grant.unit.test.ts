@@ -257,7 +257,9 @@ describe('a grant the person took back (0108 T8 (c))', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('grant_withdrawn');
-    expect(res.body.reason).toContain('withdrew their permission on 2026-09-24');
+    // In the one shape (0182 T3): the sentence once, as `message`.
+    expect(res.body.message).toContain('withdrew their permission on 2026-09-24');
+    expect(res.body).not.toHaveProperty('reason');
   });
 
   it('is said on the migration’s own page', async () => {

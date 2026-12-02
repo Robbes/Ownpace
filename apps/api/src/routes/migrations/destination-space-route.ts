@@ -26,6 +26,7 @@ import {
 import { authenticate, getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 
 const router = idsThatAreNoUuid(Router({ mergeParams: true }));
 
@@ -54,8 +55,8 @@ router.get('/:mappingId/destination-space', authenticate, async (req: Authentica
   try {
     const { mappingId } = req.params;
     const tenantId = req.tenantId;
-    if (!mappingId || Array.isArray(mappingId)) return void res.status(400).json({ error: 'mappingId is required' });
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+    if (!mappingId || Array.isArray(mappingId)) return void writeRefusal(res, 400, { error: 'mapping_id_required', message: 'mappingId is required.' });
+    if (!tenantId) return void writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
 
     const facts = await withTenantDb(tenantId, pool(), async (db) => {
       const [mapping] = await db
@@ -86,7 +87,7 @@ router.get('/:mappingId/destination-space', authenticate, async (req: Authentica
       const discovery = await new schema.PgDiscoveryStore(db).getDiscovery(tenantId as TenantId, mappingId as MappingId);
       return { target, dataTypes: scope.map((r) => r.domain as DiscoveryDomain), discovery };
     });
-    if (!facts) return void res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+    if (!facts) return void writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
 
     const destination = destinationLabelOf(facts.target?.kind ?? 'unknown', facts.target?.config);
     const pools = await readDestinationSpace(

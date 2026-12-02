@@ -84,7 +84,9 @@ describe('the authorize door', () => {
     const none = await authorize();
     expect(none.status).toBe(400);
     expect(none.body.error).toBe('no_dropbox_client');
-    expect(none.body.reason).toContain('DROPBOX_OAUTH_CLIENT_ID');
+    // In the one shape (0182 T3): the sentence is `message`, said once.
+    expect(none.body.message).toContain('DROPBOX_OAUTH_CLIENT_ID');
+    expect(none.body).not.toHaveProperty('reason');
   });
 });
 

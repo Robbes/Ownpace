@@ -202,7 +202,9 @@ describe('the authorize door', () => {
     const res = await authorize({ connectionId: CIRRUX });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('no_cirrux_client');
-    expect(res.body.reason).toContain('CIRRUX_OAUTH_CLIENT_ID');
+    // In the one shape (0182 T3): the sentence is `message`, said once.
+    expect(res.body.message).toContain('CIRRUX_OAUTH_CLIENT_ID');
+    expect(res.body).not.toHaveProperty('reason');
     expect(res.body).not.toHaveProperty('url');
   });
 
@@ -211,8 +213,11 @@ describe('the authorize door', () => {
       const res = await authorize({ connectionId });
       expect(res.status, connectionId).toBe(404);
       expect(res.body.error).toBe('not_a_cirrux_account');
+      expect(res.body.message).toMatch(/^No Cirrux destination with that id is on your Accounts page/);
     }
-    expect((await authorize({})).status).toBe(400);
+    const unread = await authorize({});
+    expect(unread.status).toBe(400);
+    expect(unread.body).toEqual({ error: 'invalid_body', message: 'Send { connectionId }: the Cirrux account to connect Drive on.' });
   });
 
   it('the URL: the deployment’s public client, the six scopes, the state and an S256 challenge, and no secret', async () => {
