@@ -4,6 +4,12 @@
 
 ## Status — 2026-12-01 (update this block at the end of every session)
 
+**2026-12-01: T6 built, for alpha.28** (#2292, merged after alpha.27's tag): the worker's two
+catch-alls keep a fault of ours as the sentence every fault on our side is said in, with a
+reference, and a refusal as before (§2.5, D5 (a)); our own database failing to connect is told
+by a tag the tenant scope sets. Its review found two more places a fault of ours is said as
+something else: T9 and T10, for alpha.28.
+
 **2026-12-01, planned and decided; T1 and T2 built (#2291, below).** Written from `main` at `ed23a698`
 (alpha.27's C) and merged in alpha.27, on the owner's words of that day: *"Can you add these to
 27?"* and *"I waive the waiting and nights"*. The work it plans is alpha.28's, as the owner
@@ -25,9 +31,11 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer: today an unmatched `/api/*` gets Express's HTML 404 (`apps/api/src/index.ts`). Group 1 (migrations) in #2294. Group 2 (billing) in #2295. Group 3 (the link holders' pages) in #2297. Group 4 (tenants, members, support and the smaller routes) in #2298. |
 | T4 The appliance's refusals | builder | 🕓 alpha.28 | M. |
 | T5 The description: one `Error`, its siblings, and Schemathesis | builder | 🕓 alpha.28, with T3's last | S. |
-| T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🕓 alpha.28 | S to M. 0006 §Y's leftover. |
+| T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | ✅ Done 2026-12-02 in #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
+| T9 A scan's data type that could not be read quotes our own database's error | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. `runVerification` in `packages/core/src/verification.ts` quotes the error into a NOT_VERIFIABLE issue on the report (*"…the target could not be read for this domain: <error>"*), and the reads it covers include our own database's (`getSourceCount`, `getLeftBehindCount`, `getSourceSamples`, the tenant's read): a statement timeout there stores `Failed query: …` and blames the target, where a scan spends most of its time. |
+| T10 The operator's category for a fault of ours | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. The category on the operator's log page is still read off the error's words (`classifyFailure`), so our own database refusing our role (28P01) is filed `auth_expired`, whose remedy is *Reconnect*. |
 
 **2026-12-01: T1 and T2 built, in #2291, for alpha.28.** `writeRefusal`
 (`apps/api/src/write-refusal.ts`) writes the one shape and refuses a code that is no code or the

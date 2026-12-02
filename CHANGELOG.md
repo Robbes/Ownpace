@@ -211,6 +211,28 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `apps/web/src/services/api.unit.test.ts` and `link-refusal.unit.test.ts` hold it with the
   limiter's own words; three of their cases failed on the old readers.
 
+- **A scan or a removal that failed on our side keeps a sentence of ours, never the error**
+  (workplan 0182 T6, the owner's D5 (a); 0006 §Y left the scan's half for alpha.28). A scan that
+  failed (the owner's Finish check) was landed on its `verification_run`, and a removal that
+  failed on its `apply_receipt`, with the thrown error's text, whatever threw it; the Check page
+  and the receipt read it back through the API's failure rule, which says as stored what it does
+  not read as a refusal. So a fault of ours reached the person as it was thrown: what a database
+  says names a role, a table, a host or a port, and Drizzle's error for a failed query is the
+  query and its parameters; and our own database that could not be reached, or dropped the
+  connection, read as the person's own server not answering. Each run now tells a fault of ours
+  from a refusal by what threw it: our database (its own error, or, for a connection it could not
+  give or a scope statement it did not take, a tag the tenant scope sets where it takes the
+  connection), a query of ours, an error in our code. The fault is kept as the sentence every
+  fault on our side is said in, *"Something went wrong running the scan — this is a fault on our
+  side, …"*, with a reference that the log line, the operator's log page and the run's own error
+  all carry; a refusal (a target's words, a closed organisation, a network that did not reach, a
+  value somebody typed that Node would not take) is kept as before, for the rule to say. The
+  sentence is one function now, `faultOnOurSide` in `@openmig/shared`, which the API's faults use
+  too. Managed only. `apps/worker/src/jobs/a-run-that-failed-on-our-side.unit.test.ts` holds both
+  runs and each part of the rule to it, with a real failed query over PGlite among its cases, and
+  `packages/ledger/src/a-scope-that-failed-on-our-side.unit.test.ts` the scope's tag; both failed
+  on the old code.
+
 ## [0.2.0-alpha.27] - 2026-12-01
 
 The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an
