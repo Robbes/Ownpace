@@ -171,7 +171,7 @@ services:
     # registry serves this name, so `docker compose pull` passes it by rather
     # than failing on it, and `up` builds it when it is missing without first
     # asking whatever answers on this host's port 443 for it.
-    image: localhost/postgres:18.7-alpine-71bb631e36a1
+    image: localhost/postgres:18.7-alpine-b1608f492988
     build: ./postgres
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-db
@@ -272,7 +272,7 @@ services:
   # `up` that finds no image of this name; `never`, as for the databases: no
   # registry serves this name.
   pgbouncer:
-    image: localhost/pgbouncer:v1.26.1-p0-05dc80ac838e
+    image: localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74
     build: ./pgbouncer
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-pgbouncer

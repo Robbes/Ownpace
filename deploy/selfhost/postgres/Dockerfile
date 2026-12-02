@@ -55,8 +55,9 @@
 # so that RUN went, and an appliance's first `up` needed Docker Hub alone
 # again, until the libxml2 RUN below (2026-11-21, workplan 0166 T3), which
 # needs Alpine's mirror too, as the OpenSSL RUN after it does (2026-12-01,
-# workplan 0119). 18.7's notes asked for no REINDEX of anything the
-# appliance's database holds.
+# workplan 0119) and the BusyBox RUN after that (2026-12-02, workplan 0119).
+# 18.7's notes asked for no REINDEX of anything the appliance's database
+# holds.
 #
 # THE NAME. compose.yml builds this as `localhost/postgres:<base tag>-<12
 # hex>`, the hex being the SHA-256 of this file's instruction lines (comments
@@ -140,6 +141,37 @@ RUN set -eu; \
       if [ "$now" != 3.5.10-r0 ]; then echo "$pkg is '$now' after the add, not 3.5.10-r0"; exit 1; fi; \
     done; \
     echo "libcrypto3 and libssl3 3.5.9-r0 -> 3.5.10-r0"
+
+# BUSYBOX 1.37.0-r32, WITH THE FIX FOR CVE-2026-140044 (workplan 0119,
+# 2026-12-02). The base's Alpine 3.24.4 carries busybox, busybox-binsh and
+# ssl_client 1.37.0-r31, which the image scan reads at one high each
+# (Security Scan run 46872284145). The fix is 1.37.0-r32. Taken under the
+# three-day floor's exception for a security fix
+# (docs/security-fix-fast-path.md, switch 2). This RUN takes all three from
+# Alpine's signed repository at that exact version, as the two RUNs above
+# do, and reads them from apk's own database, before and after:
+#   - before, the base must carry 1.37.0-r31. A base that carries a later
+#     build (a rebuild of the tag, or the next PostgreSQL release, which
+#     Dependabot offers) stops the build here, and THE WAY OUT is to delete
+#     this RUN and its comment in both Postgres Dockerfiles, move the names
+#     the guard prints, and take BusyBox out of what the four documents the
+#     guard names say the build takes from Alpine's mirror;
+#   - after, all three must be 1.37.0-r32.
+# Alpine's mirror keeps only a package's newest build. Once it serves a newer
+# BusyBox than 1.37.0-r32, a machine without the image cannot build it: the
+# same way out, or a newer exact version.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    for pkg in busybox busybox-binsh ssl_client; do \
+      was="$(installed "$pkg")"; \
+      if [ "$was" != 1.37.0-r31 ]; then echo "$pkg is '$was' in the base, not 1.37.0-r31: the base carries its own, so this RUN goes (THE WAY OUT, above)"; exit 1; fi; \
+    done; \
+    apk add --no-cache busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32; \
+    for pkg in busybox busybox-binsh ssl_client; do \
+      now="$(installed "$pkg")"; \
+      if [ "$now" != 1.37.0-r32 ]; then echo "$pkg is '$now' after the add, not 1.37.0-r32"; exit 1; fi; \
+    done; \
+    echo "busybox, busybox-binsh and ssl_client 1.37.0-r31 -> 1.37.0-r32"
 
 # uid 70's home is /var/lib/postgresql, the data volume. An interactive psql or
 # shell in the container would leave its history there, kept for as long as the

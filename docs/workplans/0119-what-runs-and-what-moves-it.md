@@ -2,7 +2,49 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-01 (update this block at the end of every session)
+## Status — 2026-12-02 (update this block at the end of every session)
+
+**2026-12-02: BusyBox 1.37.0-r32 in the images built here, under the three-day floor's
+security-fix exception, for CVE-2026-140044, for alpha.28.** On branch
+`claude/ownpace-public-readiness-y7orc6-a28-busybox`, from `main` at `a700ee7e`.
+
+- **The finding.** The image scan after alpha.27's tag (Security Scan run 46872284145, dispatched
+  on `main` at `3f027f48` with `image_scans`, 2026-12-02 11:32–11:34 UTC; report job
+  143430116901) read CVE-2026-140044, high, once in each of busybox, busybox-binsh and ssl_client
+  1.37.0-r31 of every production image on Alpine: the web image at `:edge` and at alpha.27, both
+  Postgres builds, the pooler (on Alpine 3.24.2) and the site's nginx, three findings each, and
+  GoAccess, two (it carries no ssl_client since 2026-12-01). The fix is 1.37.0-r32. The test-only
+  Mailpit and Stalwart carry it too, and stay as they are: live runs neither.
+- **Why the exception.** The move clears a finding the image scan reads on the current pins, so it
+  is taken under the floor's exception for a security fix (`docs/security-fix-fast-path.md`,
+  switch 2), as OpenSSL's was on 2026-12-01, and no waiver was asked for. Alpine's index could not
+  be read from here; the builds of this branch, on both platforms, are what prove the mirror
+  serves the version they name.
+- **What moves, per image.**
+  - Both Postgres builds: a third RUN takes busybox, busybox-binsh and ssl_client at exactly
+    1.37.0-r32 and refuses a base that carries any but 1.37.0-r31 (THE WAY OUT in its comment),
+    held by `a-database-started-as-root`. The name moves from `…-71bb631e36a1` to
+    `localhost/postgres:18.7-alpine-b1608f492988` in `managed.yml`, `dev.yml` and
+    `deploy/selfhost/compose.yml`.
+  - The pooler: its packages' RUN takes the three with its seven, ten at exact versions, and its
+    checks, images.yml's job and `a-rebuild-upstream-has-not-made` name ten. The name moves from
+    `…-05dc80ac838e` to `localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74`.
+  - The web image: a RUN after the OpenSSL one, before anything that changes from one build to the
+    next, takes the three at 1.37.0-r32 or later and refuses a base that already carries the fix;
+    a floor, for the reason the OpenSSL RUN gives.
+  - GoAccess (`localhost/goaccess:1.12`, a name that stays): a RUN first in its run stage, while
+    apk is still there, takes busybox and busybox-binsh at 1.37.0-r32 or later, with the same
+    checks; its header counts seven changes against upstream now.
+  - The site's nginx (`www.yml`): Docker Hub still served the pinned digest of
+    `nginx:1.31.10-alpine-slim` (`c293b287…`, pushed 2026-11-24) when read on 2026-12-02 at 11:47
+    UTC, so its pin waits for upstream's rebuild, as for OpenSSL. `postgres:18.7-alpine`,
+    `alpine:3.24.4` and `edoburu/pgbouncer:v1.26.1-p0` still served their pinned digests too.
+- **What live and an appliance do with it.** Live takes the new images with its next deploy,
+  alpha.28's; the owner skipped alpha.27 on live, so that deploy goes from alpha.26's names. It
+  builds the two images by name before the hold and recreates both databases and the pooler in
+  it; the web image's build takes the fix from Alpine's mirror; and the first daily visit count
+  after the deploy builds GoAccess afresh. An appliance builds its new Postgres image at its next
+  `up -d`, from Docker Hub and Alpine's mirror, and restarts its database once.
 
 **2026-12-01: what alpha.27 moves: OpenSSL in the images built here, the developer tools'
 minimatch and CI's Atlas.** The fold for `v0.2.0-alpha.27` (0146's entry of the same day) carries
