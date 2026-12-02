@@ -12,31 +12,45 @@
  * refusal is written in, and says the rest as stored. A fault of our own
  * reached the person as it was thrown: a database's words name a role, a
  * table, a host and a port, and Drizzle's error for a failed query is the
- * query itself and its parameters.
+ * query itself. And our own database that could not be reached read, by the
+ * rule, as the person's own server that did not answer.
  *
- * Each run now tells the two apart. A fault of ours (our database, a query of
- * ours, an error in our code) is stored as the sentence every fault on our
- * side is said in, with a reference; the error goes to the log under that
- * reference, and the operator's log page records the fault under it, and the
- * run fails with the same reference. A refusal (a target's words, ours for
- * the person such as a closed organisation, a network that did not reach) is
- * stored as before, for the API's rule to say.
+ * Each run now tells the two apart, by what threw the error and never by its
+ * words (`isAFaultOfOurs`, pinned case by case in the first block below). A
+ * fault of ours (our database, a query of ours, an error in our code) is
+ * stored as the sentence every fault on our side is said in, with a
+ * reference; the error goes to the log under that reference, the operator's
+ * log page records the fault under it, and the run fails with the same one.
+ * A refusal (a target's words, ours for the person such as a closed
+ * organisation, a network that did not reach, a value somebody typed that
+ * Node would not take) is stored as before, for the API's rule to say, and
+ * records nothing.
  *
  * Over a real ledger (PGlite); the targets, and the item a removal finds, are
- * stood in. The addresses are invented.
+ * stood in, and so is our database failing to give a connection or to take
+ * the scope's own statements. The addresses are invented or documentation
+ * addresses.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
+import http from 'node:http';
+import { inspect } from 'node:util';
+import net from 'node:net';
+import tls from 'node:tls';
 import pg from 'pg';
 import type { Pool } from 'pg';
 import { sql } from 'drizzle-orm';
-import { createPgliteDb, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
+import { DrizzleQueryError } from 'drizzle-orm/errors';
+import { createPgliteDb, runMigrations, withTenant, type LedgerConnection, type LedgerDriver } from '@openmig/ledger';
+import { withFailureSide } from '@openmig/core';
 import {
   CredentialRefusalError,
   asMappingId,
   asTenantId,
+  fromOurDatabase,
   organisationClosedRefusal,
   setAppEventSink,
+  withFailureCategory,
   type AppEvent,
 } from '@openmig/shared';
 
@@ -52,7 +66,8 @@ const RECEIPT = `${P}07`;
 const HASH = 'f'.repeat(64);
 
 /** What a fault of ours names, in the cases below: none of it is the person's to read. */
-const OUR_WORDS = /jobs_writer|jobs_vault|jobs-db\.internal\.invalid|6432|Failed query|params:|targetRef|SELECT/;
+const OUR_WORDS =
+  /jobs_writer|jobs_vault|jobs-db\.internal\.invalid|192\.0\.2\.10|6432|Failed query|params:|targetRef|SELECT|ECONNREFUSED|Connection terminated/;
 
 /** The sentence a fault on our side is said in, for a run doing `doing`. */
 const OUR_SENTENCE = (doing: string) =>
@@ -65,6 +80,9 @@ let driver: LedgerDriver;
 
 /** What the stand-ins below throw, set by each case. */
 const thrown: { error: unknown } = { error: new Error('set by each case') };
+
+/** Our database failing, once, where a case says: the next connection taken, or the next statement named. */
+const failing: { acquire?: unknown; statement?: readonly [string, unknown] } = {};
 
 // The scan's targets are built from the stored access; here building them
 // throws what the case sets, which is the run itself failing, not a data type
@@ -95,8 +113,44 @@ process.env.SYSTEM_DATABASE_URL ??= 'postgres://unused:unused@fault.test.invalid
 
 const { verifyForTheOwner } = await import('./run-verification.ts');
 const { applyOneItem } = await import('./apply-one-item.ts');
+const { isAFaultOfOurs } = await import('./what-a-run-leaves.ts');
 
-const pool = () => driver as unknown as Pool;
+/**
+ * The ledger the runs are handed: PGlite's, through which our database fails
+ * once where `failing` says, as a real one does (the scope's own code, in
+ * `withTenant`, sees it exactly as a pool's).
+ */
+function theLedger(): Pool {
+  const flaky: LedgerDriver = {
+    role: driver.role,
+    async acquire() {
+      if (failing.acquire !== undefined) {
+        const error = failing.acquire;
+        delete failing.acquire;
+        throw error;
+      }
+      const conn = await driver.acquire();
+      return new Proxy(conn, {
+        get(target, key) {
+          if (key === 'query') {
+            return (text: string, params?: readonly unknown[]) => {
+              const statement = failing.statement;
+              if (statement && text.startsWith(statement[0])) {
+                delete failing.statement;
+                return Promise.reject(statement[1]);
+              }
+              return target.query(text, params);
+            };
+          }
+          const value: unknown = Reflect.get(target, key, target);
+          return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+        },
+      }) as LedgerConnection;
+    },
+    end: () => driver.end(),
+  };
+  return flaky as unknown as Pool;
+}
 
 /** One statement, on a connection taken and given back (PGlite has one). */
 async function query<R = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<R[]> {
@@ -123,47 +177,83 @@ function watch() {
   const events: AppEvent[] = [];
   setAppEventSink({ record: async (event) => void events.push(event) });
   const lines: string[] = [];
+  // As the console prints them: an error with its stack and its causes.
   const keep = (...args: unknown[]) =>
-    void lines.push(
-      args
-        .map((a) => (a instanceof Error ? `${a.message}\n${a.stack}` : typeof a === 'string' ? a : JSON.stringify(a)))
-        .join(' '),
-    );
+    void lines.push(args.map((a) => (typeof a === 'string' ? a : inspect(a, { depth: 8 }))).join(' '));
   vi.spyOn(console, 'error').mockImplementation(keep);
   vi.spyOn(console, 'warn').mockImplementation(keep);
   vi.spyOn(console, 'log').mockImplementation(() => {});
   return { events, lines };
 }
 
-/**
- * The faults of ours each run is held to, as each would reach it.
- *
- * - A query of ours that failed, made here for real: Drizzle's own error over
- *   PGlite, whose message is the query and its parameters.
- * - The database refusing our own role, as node-postgres throws it.
- * - An error in our own code.
- */
-async function faultsOfOurs(): Promise<Array<readonly [string, unknown]>> {
-  const failedQuery = await withTenant(driver, TENANT, (db) =>
-    db.execute(sql`SELECT secret FROM jobs_vault WHERE host = ${'jobs-db.internal.invalid:6432'}`),
-  ).then(
-    () => {
-      throw new Error('the query was meant to fail');
-    },
-    (error: unknown) => error,
-  );
-  const refusedRole = Object.assign(
-    new pg.DatabaseError('password authentication failed for user "jobs_writer"', 0, 'error'),
-    { severity: 'FATAL', code: '28P01' },
-  );
-  return [
-    ['a query of ours that failed', failedQuery],
-    ['the database refusing our role', refusedRole],
-    ['an error in our code', new TypeError("Cannot read properties of undefined (reading 'targetRef')")],
-  ];
+/** What a call threw, synchronously: Node refusing a value, as it does. */
+function refusedBy(call: () => unknown): Error {
+  try {
+    call();
+  } catch (error) {
+    return error as Error;
+  }
+  throw new Error('the call did not refuse');
 }
 
-/** Refusals, stored as before for the API's failure rule to say. */
+/** node-postgres's error for our database refusing our own role. */
+const refusedRole = () =>
+  Object.assign(new pg.DatabaseError('password authentication failed for user "jobs_writer"', 0, 'error'), {
+    severity: 'FATAL',
+    code: '28P01',
+  });
+
+/** A socket's words for our database that could not be reached, as node-postgres throws them. */
+const unreachable = () =>
+  Object.assign(new Error('connect ECONNREFUSED 192.0.2.10:6432'), { code: 'ECONNREFUSED', port: 6432 });
+
+/** What counts as a fault of ours: each part of the rule, and the refusals it must leave alone. */
+const OURS: Array<readonly [string, () => unknown]> = [
+  ['our database refusing our role', refusedRole],
+  ['a database error as the cause of a plain error', () => new Error('could not read the mapping', { cause: refusedRole() })],
+  ['a database error two causes down', () => new Error('outer', { cause: new Error('inner', { cause: refusedRole() }) })],
+  [
+    'Drizzle’s failed query over a dropped connection, with no database error under it',
+    () =>
+      new DrizzleQueryError(
+        'SELECT secret FROM jobs_vault WHERE host = $1',
+        ['jobs-db.internal.invalid:6432'],
+        new Error('Connection terminated unexpectedly'),
+      ),
+  ],
+  ['a connection to our database that could not be made, as the scope tags it', () => fromOurDatabase(unreachable())],
+  ['the same, as the cause of a plain error', () => new Error('could not land the run', { cause: fromOurDatabase(unreachable()) })],
+  ['a TypeError of our own', () => new TypeError("Cannot read properties of undefined (reading 'targetRef')")],
+  ['a ReferenceError of our own', () => new ReferenceError('targetRef is not defined')],
+  ['a RangeError of our own', () => refusedBy(() => new Array(-1))],
+  ['Node refusing an argument our code passed (ERR_INVALID_ARG_TYPE)', () => refusedBy(() => Buffer.from(undefined as never))],
+  ['undici refusing what our code handed fetch (no code)', () => refusedBy(() => new Request('https://user:secret@dav.example.test/'))],
+];
+
+const NOT_OURS: Array<readonly [string, () => unknown]> = [
+  ['a target’s refusal, in the words the failure rule reads', () =>
+    new Error('DELETE https://dav.example.test/remote.php/dav/files/x/a.txt failed with status 403: Forbidden')],
+  ['a network that did not reach, as fetch reports it', () =>
+    Object.assign(new TypeError('fetch failed'), {
+      cause: Object.assign(new Error('connect ECONNREFUSED 203.0.113.9:443'), { code: 'ECONNREFUSED' }),
+    })],
+  ['a target’s socket that did not answer, not tagged as our database', () =>
+    Object.assign(new Error('connect ECONNREFUSED 203.0.113.9:993'), { code: 'ECONNREFUSED' })],
+  ['an address that is not a URL (ERR_INVALID_URL)', () => refusedBy(() => new URL('dav.example.test'))],
+  ['a character a header cannot carry (ERR_INVALID_CHAR)', () => refusedBy(() => http.validateHeaderValue('x', 'a\nb'))],
+  ['a port that is not one (ERR_SOCKET_BAD_PORT)', () => refusedBy(() => net.connect({ port: 99999, host: 'dav.example.test' }))],
+  ['a TLS setting that is not one (ERR_TLS_*)', () => refusedBy(() => tls.createSecureContext({ minVersion: 'TLSv9' as never }))],
+  ['a refusal of ours for the person, with a database error under it', () =>
+    Object.assign(new CredentialRefusalError(organisationClosedRefusal({ closedAt: null, purgeAfter: null })), {
+      cause: refusedRole(),
+    })],
+  ['a target’s refusal that states its side, with a database error under it', () =>
+    withFailureSide('target', new Error('PROPPATCH refused', { cause: refusedRole() }))],
+  ['a refusal that states its category, with a database error under it', () =>
+    withFailureCategory('policy_refused', new Error('this migration’s settings declined it', { cause: refusedRole() }))],
+];
+
+/** Refusals, as the runs store them: as before, for the API's failure rule to say. */
 const REFUSALS: Array<readonly [string, () => unknown]> = [
   ['a refusal of ours for the person: the organisation is closed', () =>
     new CredentialRefusalError(organisationClosedRefusal({ closedAt: null, purgeAfter: null }))],
@@ -173,7 +263,46 @@ const REFUSALS: Array<readonly [string, () => unknown]> = [
     Object.assign(new TypeError('fetch failed'), {
       cause: Object.assign(new Error('connect ECONNREFUSED 203.0.113.9:443'), { code: 'ECONNREFUSED' }),
     })],
+  ['an address that is not a URL', () => refusedBy(() => new URL('dav.example.test'))],
 ];
+
+/**
+ * The faults of ours each run is held to, as each would reach it: what it
+ * throws itself (`thrown`), or what our database does under it (`failing`).
+ */
+async function faultsOfOurs(): Promise<Array<readonly [string, () => void]>> {
+  // A query of ours that failed, made here for real: Drizzle's own error over
+  // PGlite, whose message is the query.
+  const failedQuery = await withTenant(driver, TENANT, (db) =>
+    db.execute(sql`SELECT secret FROM jobs_vault WHERE host = ${'jobs-db.internal.invalid:6432'}`),
+  ).then(
+    () => {
+      throw new Error('the query was meant to fail');
+    },
+    (error: unknown) => error,
+  );
+  const ours = (error: unknown) => () => {
+    thrown.error = error;
+  };
+  return [
+    ['a query of ours that failed', ours(failedQuery)],
+    ['the database refusing our role', ours(refusedRole())],
+    ['a database error as the cause of a plain error', ours(new Error('could not read the mapping', { cause: refusedRole() }))],
+    ['an error in our code', ours(new TypeError("Cannot read properties of undefined (reading 'targetRef')"))],
+    [
+      'our database refusing the connection, as the scope takes it',
+      () => {
+        failing.acquire = unreachable();
+      },
+    ],
+    [
+      'our database dropping the connection on the scope’s own BEGIN',
+      () => {
+        failing.statement = ['BEGIN', new Error('Connection terminated unexpectedly')];
+      },
+    ],
+  ];
+}
 
 beforeAll(async () => {
   driver = (await createPgliteDb({})).driver;
@@ -210,15 +339,31 @@ afterAll(async () => {
   await driver?.end();
 });
 
+beforeEach(() => {
+  delete failing.acquire;
+  delete failing.statement;
+  thrown.error = new Error('a stand-in that throws nothing of ours');
+});
+
 afterEach(() => {
   setAppEventSink(undefined);
   vi.restoreAllMocks();
 });
 
+describe('what counts as a fault of ours (isAFaultOfOurs)', () => {
+  it.each(OURS)('%s: ours', (_what, make) => {
+    expect(isAFaultOfOurs(make())).toBe(true);
+  });
+
+  it.each(NOT_OURS)('%s: not ours', (_what, make) => {
+    expect(isAFaultOfOurs(make())).toBe(false);
+  });
+});
+
 describe("the owner's Finish check (run-verification)", () => {
   const runRow = async () =>
     (await query<{ state: string; error: string | null }>(`SELECT state, error FROM verification_run WHERE id = $1`, [RUN]))[0]!;
-  const scan = () => verifyForTheOwner(pool(), { tenantId: TENANT, mappingId: MAPPING, runId: RUN });
+  const scan = () => verifyForTheOwner(theLedger(), { tenantId: TENANT, mappingId: MAPPING, runId: RUN });
 
   /** The run the API opened, `running`, as the scan finds it. */
   async function opened(): Promise<void> {
@@ -233,10 +378,10 @@ describe("the owner's Finish check (run-verification)", () => {
   beforeEach(opened);
 
   it('stores a fault of ours as our sentence, with a reference the log, the event and the run all carry', async () => {
-    for (const [what, error] of await faultsOfOurs()) {
+    for (const [what, set] of await faultsOfOurs()) {
       await opened();
       const { events, lines } = watch();
-      thrown.error = error;
+      set();
       const failed = await thrownBy(scan());
 
       const row = await runRow();
@@ -269,8 +414,8 @@ describe("the owner's Finish check (run-verification)", () => {
     }
   });
 
-  it.each(REFUSALS)('stores %s as before', async (_what, make) => {
-    watch();
+  it.each(REFUSALS)('stores %s as before, and records nothing', async (_what, make) => {
+    const { events } = watch();
     const error = make();
     thrown.error = error;
     const failed = await thrownBy(scan());
@@ -278,6 +423,7 @@ describe("the owner's Finish check (run-verification)", () => {
     expect(row.state).toBe('failed');
     expect(row.error).toBe((error as Error).message);
     expect(failed).toBe(error);
+    expect(events).toEqual([]);
   });
 });
 
@@ -296,10 +442,6 @@ describe('a removal (apply-one-item), both jobs', () => {
     removed: (item: string) => `removed ${item}`,
   });
 
-  beforeEach(async () => {
-    await query(`DELETE FROM apply_receipt WHERE id = $1`, [RECEIPT]);
-  });
-
   async function queued(action: string): Promise<void> {
     await query(`DELETE FROM apply_receipt WHERE id = $1`, [RECEIPT]);
     await query(
@@ -310,11 +452,11 @@ describe('a removal (apply-one-item), both jobs', () => {
   }
 
   it.each(JOBS)('%s stores a fault of ours as our sentence, with one reference throughout', async (name, action, doing) => {
-    for (const [what, error] of await faultsOfOurs()) {
+    for (const [what, set] of await faultsOfOurs()) {
       await queued(action);
       const { events, lines } = watch();
-      thrown.error = error;
-      const failed = await thrownBy(applyOneItem(jobThatThrows(name, doing) as never, pool(), payload));
+      set();
+      const failed = await thrownBy(applyOneItem(jobThatThrows(name, doing) as never, theLedger(), payload));
 
       const row = await receiptRow();
       expect(row.state, what).toBe('failed');
@@ -336,15 +478,18 @@ describe('a removal (apply-one-item), both jobs', () => {
     }
   });
 
-  it.each(REFUSALS)('stores %s as before', async (_what, make) => {
+  it.each(REFUSALS)('stores %s as before, and records nothing', async (_what, make) => {
     await queued('deletion');
-    watch();
+    const { events } = watch();
     const error = make();
     thrown.error = error;
-    const failed = await thrownBy(applyOneItem(jobThatThrows('run-apply-deletion', 'removing the copy') as never, pool(), payload));
+    const failed = await thrownBy(
+      applyOneItem(jobThatThrows('run-apply-deletion', 'removing the copy') as never, theLedger(), payload),
+    );
     const row = await receiptRow();
     expect(row.state).toBe('failed');
     expect(row.reason).toBe((error as Error).message);
     expect(failed).toBe(error);
+    expect(events).toEqual([]);
   });
 });

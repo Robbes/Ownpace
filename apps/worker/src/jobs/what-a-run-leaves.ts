@@ -43,6 +43,7 @@ import {
   classifyFailure,
   faultOnOurSide,
   isCredentialRefusal,
+  isFromOurDatabase,
   log,
   newReference,
   recordAppEvent,
@@ -203,15 +204,37 @@ function isAFailedQuery(value: object): boolean {
 }
 
 /**
- * An error in our own code, by the language's own classes. Not one with a
- * cause: fetch says a network that did not reach as a `TypeError`, `fetch
- * failed`, with the socket's error as its cause. Not one with a code: that is
- * Node refusing a value it was handed, an address that is not a URL say,
- * which may be what somebody typed.
+ * Node's codes for a value it would not take that somebody may have typed: an
+ * address that is not a URL, a character a header cannot carry, a port that is
+ * not one. A TLS setting or certificate it would not take is `ERR_TLS_*`.
+ */
+const A_VALUE_SOMEBODY_TYPED: ReadonlySet<string> = new Set([
+  'ERR_INVALID_URL',
+  'ERR_INVALID_CHAR',
+  'ERR_SOCKET_BAD_PORT',
+]);
+
+/**
+ * An error in our own code, by the language's own classes: a `TypeError`, a
+ * `ReferenceError` or a `RangeError`.
+ *
+ * - **Ours with no code**, the language's own (`Cannot read properties of
+ *   undefined`) and undici's refusals of what our code handed fetch (a URL
+ *   that carries credentials, a header value it will not send): what our code
+ *   hands on is ours to have checked.
+ * - **Ours with a code of Node's for an argument our code passed**:
+ *   `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` and the rest.
+ * - **Not one with a cause**: fetch says a network that did not reach as a
+ *   `TypeError`, `fetch failed`, with the socket's error as its cause.
+ * - **Not one whose code says Node would not take a value somebody may have
+ *   typed** ({@link A_VALUE_SOMEBODY_TYPED}, `ERR_TLS_*`): said as before, for
+ *   the person to correct.
  */
 function isAnErrorInOurCode(error: unknown): boolean {
   if (!(error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) return false;
-  return error.cause === undefined && !('code' in error);
+  if (error.cause !== undefined) return false;
+  const code: unknown = (error as { code?: unknown }).code;
+  return typeof code !== 'string' || !(A_VALUE_SOMEBODY_TYPED.has(code) || code.startsWith('ERR_TLS_'));
 }
 
 /**
@@ -219,9 +242,12 @@ function isAnErrorInOurCode(error: unknown): boolean {
  * never by its words (workplan 0182 T6):
  *
  * - **our database**: an error that carries a SQLSTATE and a severity, here or
- *   along its `cause` chain;
+ *   along its `cause` chain; or one the tenant scope tagged as our database
+ *   failing to give a connection or to take the scope's own statements
+ *   (`isFromOurDatabase`, `inTenantScope` in `packages/ledger/src/db.ts`),
+ *   whose words are a socket's and say nothing of whose it is;
  * - **a query of ours**: Drizzle's error for one that failed, the query and its
- *   parameters in its message;
+ *   parameters in its message, whatever is under it;
  * - **our code**: a `TypeError`, `ReferenceError` or `RangeError` of our own
  *   ({@link isAnErrorInOurCode}).
  *
@@ -233,6 +259,7 @@ function isAnErrorInOurCode(error: unknown): boolean {
 export function isAFaultOfOurs(error: unknown): boolean {
   if (statedFailureCategoryOf(error) !== undefined || failureSideOf(error) !== undefined) return false;
   if (isCredentialRefusal(error)) return false;
+  if (isFromOurDatabase(error)) return true;
   if (isAnErrorInOurCode(error)) return true;
   let current: unknown = error;
   for (let depth = 0; depth < CAUSE_DEPTH && typeof current === 'object' && current !== null; depth += 1) {
@@ -255,7 +282,8 @@ export function isAFaultOfOurs(error: unknown): boolean {
  *
  * - **a refusal as before**, for that rule to say: a target's words, one of
  *   ours written for the person (a closed organisation), a network that did
- *   not reach (said without its address);
+ *   not reach (said without its address), a value somebody typed that Node
+ *   would not take;
  * - **a fault of ours** ({@link isAFaultOfOurs}) as the sentence every fault
  *   on our side is said in (`faultOnOurSide`), with a new reference. The error
  *   goes to the container's output and the operator's log page under that
