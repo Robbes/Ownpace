@@ -25,7 +25,7 @@
   "dependencies": {
     "@azure/msal-node": "^7.2.3",
     "croner": "^11.0.1",
-    "jmap-jam": "^0.13.8"
+    "jmap-jam": "^0.13.9"
   },
   "devDependencies": {
     "@cyclonedx/cyclonedx-npm": "^7.0.1",
@@ -40,7 +40,7 @@
     "drizzle-kit": "^0.31.11",
     "drizzle-orm": "catalog:",
     "esbuild": "^0.28.2",
-    "eslint": "10.15.0",
+    "eslint": "10.16.0",
     "imapflow": "^2.12.2",
     "jsdom": "^31.0.1",
     "nodemailer": "^10.6.1",
