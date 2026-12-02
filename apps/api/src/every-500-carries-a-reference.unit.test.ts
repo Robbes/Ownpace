@@ -124,7 +124,7 @@ describe('every 500 carries a reference', () => {
     const lines = readFileSync(join(SRC, THE_FAULT_PATH), 'utf8')
       .split('\n')
       .filter((text) => text.includes('status(500)'));
-    expect(lines.map((t) => t.trim())).toEqual(['res.status(500).json({ error: said.error, message: said.message });']);
+    expect(lines.map((t) => t.trim())).toEqual(['res.status(500).json(body);']);
   });
 
   it('still contains each deliberate exception, worded as it was decided', () => {

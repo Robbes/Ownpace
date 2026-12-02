@@ -42,17 +42,18 @@
 import { STATUS_CODES } from 'node:http';
 import type { Response } from 'express';
 import {
-  checkCodeAndSentence,
+  faultBody,
   refusalBody,
-  type CodeOf,
-  type DoorFields,
+  type Fault,
+  type FaultSaid,
   type Refusal,
   type RefusalSaid,
   type RefusalWriter,
+  type DoorFields,
 } from '@openmig/shared';
 import type { Answerable } from './types/api.ts';
 
-export type { DoorFields, Refusal } from '@openmig/shared';
+export type { DoorFields, Fault, Refusal } from '@openmig/shared';
 
 /** This writer, as a call that breaks the shape is told: a 500 is `serverFault`'s. */
 const THIS_WRITER: RefusalWriter = {
@@ -84,27 +85,8 @@ export function writeRefusal<const S extends Refusal>(
   res.status(status).json(body);
 }
 
-/**
- * What a fault says: a code and its sentence, and nothing else. No Dutch: the
- * web says a fault in the reader's language from its reference (`serverMessage`,
- * `answer.fault`), and a configuration fault speaks to the operator.
- */
-export interface Fault {
-  /** A code a program matches, as a refusal's: `list_failed`, `auth_not_configured`. */
-  readonly error: string;
-  /** The sentence: a fault on our side with its reference, or the setting that fixes it. */
-  readonly message: string;
-  readonly messageNl?: never;
-  readonly reason?: never;
-  readonly reasonNl?: never;
-  readonly hint?: never;
-}
-
 /** The 500 case, as a call that breaks the shape is told. */
 const FAULT_WRITER = { name: 'writeFault', statusName: (status: number) => STATUS_CODES[status] };
-
-/** A fault's own fields: what `said` may hold, and nothing else. */
-const A_FAULTS_OWN = new Set(['error', 'message']);
 
 /**
  * The writer's 500 case: answer a fault in the shape every refusal answers,
@@ -112,17 +94,11 @@ const A_FAULTS_OWN = new Set(['error', 'message']);
  * (`every-refusal-goes-through-the-writer.unit.test.ts` holds that), so a
  * route answers a fault with `serverFault`, never with a 500 of its own.
  * Like `writeRefusal`, a call that breaks the shape throws before anything is
- * answered.
+ * answered. The body and its rules are `faultBody` (`@openmig/shared`), which
+ * the appliance's 500 case answers too (0182 T7).
  */
-export function writeFault<const F extends Fault>(
-  res: Response,
-  said: F & { readonly [K in Exclude<keyof F, keyof Fault>]: never } & { readonly error: CodeOf<F['error']> },
-): void {
-  checkCodeAndSentence(FAULT_WRITER, 500, said);
-  for (const key of Object.keys(said)) {
-    if (!A_FAULTS_OWN.has(key)) {
-      throw new TypeError(`writeFault: ${said.error} says ${key}, which no fault says; a fault says its code and its sentence`);
-    }
-  }
-  res.status(500).json({ error: said.error, message: said.message });
+export function writeFault<const F extends Fault>(res: Response, said: FaultSaid<F>): void {
+  // Built first: a call that breaks the shape throws before the response is touched.
+  const body = faultBody(FAULT_WRITER, said);
+  res.status(500).json(body);
 }

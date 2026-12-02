@@ -103,19 +103,15 @@ export const PermissionsHandover: React.FC<{
       // The server's own words where it has them: a mapping whose source
       // address was never recorded answers with which fact is missing, and
       // that is more useful than "the request failed" (rule 9).
-      const data = (
-        err as { response?: { data?: { message?: unknown; messageNl?: unknown; reason?: unknown } } }
-      )?.response?.data;
+      const data = (err as { response?: { data?: { message?: unknown; messageNl?: unknown } } })?.response?.data;
       // Its Dutch to a Dutch reader, where the server sent one (the owner,
-      // 2026-10-16).
+      // 2026-10-16): the one shape, `message` and `messageNl` (0182 T7).
       const said =
         locale === 'nl' && typeof data?.messageNl === 'string' && data.messageNl
           ? data.messageNl
           : typeof data?.message === 'string'
             ? data.message
-            : typeof data?.reason === 'string'
-              ? data.reason
-              : '';
+            : '';
       setError(said || t('permissions.failed'));
     } finally {
       setBusy(false);

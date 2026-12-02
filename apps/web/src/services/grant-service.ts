@@ -251,8 +251,8 @@ const SAID_BY_THE_PAGE: ReadonlySet<string> = new Set([
  * other answer is a refusal with the server's sentence in both languages, by
  * the one rule (`refusalSentences`): the link refused at the door (401), revoked
  * while the test ran (401 `link_spent`), a server named by a number (409
- * `server_not_a_name`), the API's own rate limit (429, its Dutch as
- * `reasonNl`). Exported for the tests.
+ * `server_not_a_name`), the API's own rate limit (429). Exported for the
+ * tests.
  */
 export function passwordAnswerOf(status: number, body: unknown): PasswordAnswer {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;

@@ -64,10 +64,10 @@ const {
 } = vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
+      readonly refusal: { error: string; message?: string; messageNl?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.message ?? refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -140,7 +140,7 @@ const removed = (hash: string) => ({
   },
 });
 /** A gate's refusal, as both editions answer one: 403 (or 404) with its code. */
-const refusal = (error: string, reason: string, status = 403) => new DecisionRefusedError({ error, reason }, status);
+const refusal = (error: string, message: string, status = 403) => new DecisionRefusedError({ error, message }, status);
 
 const BREAKER =
   '7 of 30 migrated calendar items (23%) are pending deletion, which is more likely to be a source problem.';
@@ -796,11 +796,21 @@ describe('a fault is not a refusal', () => {
 
   it.each([
     ['a fault on the server', new DecisionRefusedError({ error: 'deletion_apply_failed', message: 'Something went wrong — Reference AB12.' }, 500)],
-    ['the appliance’s catch-all', new DecisionRefusedError({ error: 'connect ECONNREFUSED' }, 500)],
-    ['a 403 with a code no gate refuses with', new DecisionRefusedError({ error: 'forbidden', reason: 'No.' }, 403)],
+    [
+      'the appliance’s catch-all, in the one shape (0182 T7)',
+      new DecisionRefusedError(
+        {
+          error: 'unhandled',
+          message:
+            'Something went wrong answering this request — this is a fault in the appliance, not something your input caused. Reference 5e6f7a8b: its log has the detail under it.',
+        },
+        500,
+      ),
+    ],
+    ['a 403 with a code no gate refuses with', new DecisionRefusedError({ error: 'forbidden', message: 'No.' }, 403)],
     // A gate's code, but on a status no gate answers with: not a refusal.
     ['a gate’s code on a 500', new DecisionRefusedError({ error: 'not_ours', message: 'The copy was already there.' }, 500)],
-    ['a hold’s code on a 502', new DecisionRefusedError({ error: 'platform_held', reason: 'Ownpace is being updated.' }, 502)],
+    ['a hold’s code on a 502', new DecisionRefusedError({ error: 'platform_held', message: 'Ownpace is being updated.' }, 502)],
     ['a time-out', new Error('timeout of 30000ms exceeded')],
   ])('%s is not known, and nothing after it is ordered', async (_what, error) => {
     fetchDeletions.mockResolvedValue(
@@ -835,13 +845,13 @@ describe('a press the server started nothing for', () => {
   it.each([
     [
       'the operator’s hold',
-      new DecisionRefusedError({ error: 'platform_held', reason: 'Ownpace is being updated.' }, 409),
+      new DecisionRefusedError({ error: 'platform_held', message: 'Ownpace is being updated.' }, 409),
       'deletions.refused.held',
       'Ownpace is being updated. (platform_held, HTTP 409)',
     ],
     [
       'a closed account',
-      new DecisionRefusedError({ error: 'account_closed', reason: 'This account was closed.' }, 409),
+      new DecisionRefusedError({ error: 'account_closed', message: 'This account was closed.' }, 409),
       'deletions.refused.accountClosed',
       'This account was closed. (account_closed, HTTP 409)',
     ],

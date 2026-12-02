@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { z } from 'zod';
-import { NOT_A_MEMBER, issuePathForLog } from '@openmig/shared';
+import { NOT_A_MEMBER, issuePathForLog, referenceInFaultOnOurSide } from '@openmig/shared';
 import { activeLocale, tActive } from '../i18n/active-locale.ts';
 import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -156,65 +156,35 @@ apiClient.interceptors.response.use(
  * falls back to the transport message only when there is no body to show.
  * When nothing of ours answered at all (no network, a timeout, a gateway's
  * 502, 503 or 504), the sentence is ours, in the reader's language
- * (`answer.unreachable`). So is a fault on our side (a 500 whose sentence
- * carries a reference, `serverFault`): its sentence is English only, and the
- * page around it is in the reader's language, so it is said in theirs
- * (`answer.fault`), with the reference kept so it can be quoted to us.
+ * (`answer.unreachable`). So is a fault on our side (a 500 whose sentence is
+ * `serverFault`'s, `faultOnOurSide` in `@openmig/shared`): its sentence is
+ * English only, and the page around it is in the reader's language, so it is
+ * said in theirs (`answer.fault`), with the reference kept so it can be quoted
+ * to us. The appliance's fault is said as it answered it: its owner runs it,
+ * and its sentence sends them to its log, not to us (the owner, 2026-12-02).
  */
 export function serverMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const data: unknown = err.response?.data;
-    // `serverFault`'s answer, and only its: a 500 whose sentence carries a
-    // reference. A 502 that carries one (a report not delivered) has its own
-    // sentence to say, and says it.
-    const reference = err.response?.status === 500 ? referenceIn(err) : undefined;
+    // `serverFault`'s answer, and only its: a 500 whose sentence is
+    // `faultOnOurSide`'s. A 502 that carries a reference (a report not
+    // delivered) has its own sentence to say, and says it; so has the
+    // appliance's fault, whose sentence points its owner to its log (0182 T7).
+    const reference = err.response?.status === 500 ? referenceInOurFault(data) : undefined;
     if (reference) return tActive('answer.fault', { reference });
     if (data && typeof data === 'object') {
-      const d = data as {
-        message?: unknown;
-        messageNl?: unknown;
-        reason?: unknown;
-        reasonNl?: unknown;
-        error?: unknown;
-        details?: unknown;
-      };
-      const dutch = activeLocale() === 'nl';
+      // The one shape every refusal answers, on both editions (workplan 0182):
+      // the sentence is `message`, and its Dutch `messageNl` where the server
+      // has it, shown to a Dutch reader. Nothing else is read since 0182 T7:
+      // `error` is a code, for a program and never for the person who
+      // pressed, and the old fields (`reason`, `reasonNl`, `hint`) and a
+      // validation's `details` are no sentence of the refusal. A body that
+      // says no `message` is said as one with no body.
+      const d = data as { message?: unknown; messageNl?: unknown };
       if (typeof d.message === 'string' && d.message) {
-        // A refusal that brings its own Dutch (`messageNl`, beside `message`,
-        // as the link refusals and the migration cap do) is shown in it to a
-        // Dutch reader; everything else is shown as the server said it.
-        if (dutch && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
-        // Or its Dutch is `reasonNl`, beside a `reason` that is the same
-        // sentence: the API's rate limit answered its 429 so until 0182 T3's
-        // last group, and a Dutch reader read it in English (0182 T2). No
-        // door answers it now; T7 drops it. A `reasonNl` of another sentence
-        // is not said for this one.
-        if (dutch && d.reason === d.message && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
+        if (activeLocale() === 'nl' && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
         return d.message;
       }
-      // `reason` is the OTHER shape this API answers with — 24 routes use it
-      // where 44 use `message`, and the connections routes are all in the first
-      // group. Without this the delete-in-use refusal renders as the bare code
-      // 'in_use' (it falls through to `error` below), which is how a sentence
-      // naming the migrations that block the delete became a word nobody can
-      // act on. Found on a phone, in Dutch, by the owner (workplan 0068).
-      if (typeof d.reason === 'string' && d.reason) {
-        // And its Dutch, `reasonNl`, to a Dutch reader (0182 T2).
-        if (dutch && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
-        return d.reason;
-      }
-      // Zod refusals from routes that answer `{error, details}` without a
-      // message: the sentences the schema wrote live on the issues. Showing
-      // only the label 'Validation error' would discard exactly the words the
-      // refusal exists to deliver (0037 T4).
-      if (Array.isArray(d.details)) {
-        const sentences = d.details
-          .map((i) => (i && typeof i === 'object' ? (i as { message?: unknown }).message : undefined))
-          .filter((m): m is string => typeof m === 'string' && m !== '');
-        if (sentences.length > 0) return sentences.join(' ');
-      }
-      if (unreachable(err)) return unreachableSentence(err);
-      if (typeof d.error === 'string' && d.error) return d.error;
     }
     if (unreachable(err)) return unreachableSentence(err);
     return err.message;
@@ -229,6 +199,13 @@ export function serverMessage(err: unknown): string {
     return tActive('answer.unreadable', { reference: referenceFor(unreadable) });
   }
   return err instanceof Error ? err.message : String(err);
+}
+
+/** The reference in a body whose `message` is `serverFault`'s sentence, or undefined. */
+function referenceInOurFault(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const { message } = data as { message?: unknown };
+  return typeof message === 'string' ? referenceInFaultOnOurSide(message) : undefined;
 }
 
 /**

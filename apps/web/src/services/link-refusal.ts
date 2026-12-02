@@ -10,12 +10,12 @@
  * the English one, under the same name with `Nl` added. Since workplan 0182
  * T3 that is `message` and `messageNl` on every route of these pages, the
  * API's rate limit's included since T3's last group (it said its Dutch as
- * `reasonNl` beside a `reason` that was its `message` again, a pair still
- * read until T7), and the appliance's since T4.
+ * `reasonNl` beside a `reason` that was its `message` again), and the
+ * appliance's since T4. Since T7 nothing else is read.
  *
- * The English is the sentence `serverMessage` would show, `message` first and
- * then `reason`, in its own order. Under `nl` this reads the Dutch half OF THAT
- * SENTENCE, so the two languages can never be two different refusals. A
+ * The English is the sentence `serverMessage` would show, `message`. Under
+ * `nl` this reads the Dutch half OF THAT SENTENCE, `messageNl`, so the two
+ * languages can never be two different refusals. A
  * server sentence without a Dutch half (an older server, a fault, a sentence
  * nobody has paired yet) is shown in the English as served, rather than as
  * nothing. That one rule is `refusalSentence`, which every reader of these
@@ -37,25 +37,15 @@ const nonEmpty = (v: unknown): v is string => typeof v === 'string' && v !== '';
 
 /**
  * A refusal's sentence in `locale`, by `serverMessage`'s rule: `message`, and
- * for a Dutch reader its `messageNl`, else `reasonNl` when `reason` is the
- * same sentence as `message`; an answer that says why in `reason` alone, in
- * `reason` and its `reasonNl`. Null for a body with no sentence in it: a
+ * for a Dutch reader its `messageNl` where the server sent one (0182 T7: the
+ * one shape, and nothing else). Null for a body with no sentence in it: a
  * proxy's page, or a body that names only a code.
  */
 export function refusalSentence(data: unknown, locale: Locale): string | null {
   if (!data || typeof data !== 'object') return null;
-  const d = data as { message?: unknown; messageNl?: unknown; reason?: unknown; reasonNl?: unknown };
-  if (nonEmpty(d.message)) {
-    if (locale !== 'nl') return d.message;
-    if (nonEmpty(d.messageNl)) return d.messageNl;
-    // Or its Dutch is `reasonNl`, beside a `reason` that is the same
-    // sentence: the API's rate limit answered its 429 so until 0182 T3's last
-    // group, and `/api/grant` and `/api/view` sit behind it (0182 T2, as
-    // `serverMessage`). No door answers it now; T7 drops it.
-    return d.reason === d.message && nonEmpty(d.reasonNl) ? d.reasonNl : d.message;
-  }
-  if (nonEmpty(d.reason)) return locale === 'nl' && nonEmpty(d.reasonNl) ? d.reasonNl : d.reason;
-  return null;
+  const d = data as { message?: unknown; messageNl?: unknown };
+  if (!nonEmpty(d.message)) return null;
+  return locale === 'nl' && nonEmpty(d.messageNl) ? d.messageNl : d.message;
 }
 
 /**

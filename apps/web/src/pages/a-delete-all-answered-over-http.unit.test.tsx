@@ -196,7 +196,7 @@ describe('Delete all of these here too, answered over HTTP', () => {
     // a: a gate's refusal, as the route sends it.
     http.answers.set(`POST ${M}/deletions/a/apply`, {
       status: 403,
-      data: { error: 'not_ours', reason: 'The copy on the target was already there before this migration ran.' },
+      data: { error: 'not_ours', message: 'The copy on the target was already there before this migration ran.' },
     });
     // b: a fault, as `serverFault` sends it: an `error` field, and a 500.
     http.answers.set(`POST ${M}/deletions/b/apply`, {
@@ -295,7 +295,7 @@ describe('Delete all of these here too, answered over HTTP', () => {
       () =>
         http.answers.set(`POST ${M}/deletions/a/apply`, {
           status: 500,
-          data: { error: 'not_ours', reason: 'The copy on the target was already there.' },
+          data: { error: 'not_ours', message: 'The copy on the target was already there.' },
         }),
     ],
     [
@@ -340,7 +340,8 @@ describe('Delete all of these here too, answered over HTTP', () => {
     http.answers.set(`POST ${A}/deletions/a/apply`, removedAnswer('a'));
     http.answers.set(`POST ${A}/deletions/b/apply`, {
       status: 500,
-      data: { error: 'removed_not_recorded', reason: 'The copy WAS removed from the target.' },
+      // The appliance's 500 in the one shape, through its `writeFault` (0182 T7).
+      data: { error: 'removed_not_recorded', message: 'The copy WAS removed from the target.' },
     });
     appliance();
     await pressAllFour();

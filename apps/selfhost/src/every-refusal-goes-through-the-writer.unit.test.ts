@@ -37,6 +37,13 @@
  * with a marker its source holds verbatim, how many answers it names, and
  * why. Every other answer from 400 up fails here: say it through
  * `writeRefusal`. Naming another is an edit the review sees, and decides.
+ *
+ * **A fault** is no refusal either, and since workplan 0182 T7 none is
+ * written another way: the appliance says each through the writer's 500
+ * case, `writeFault`, in the shape the API's faults answer (`error` a code,
+ * `message` the sentence). Each call is named in `FAULTS`, by a marker its
+ * source holds and why; an answer in the old fields, a sentence as `error` or
+ * a `reason`, has no exemption left to hide under.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -63,23 +70,6 @@ const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; answers?: numb
       'is counted where it is made.',
   },
   {
-    file: 'index.ts',
-    marker: "'Something went wrong answering this request — this is a fault in the appliance, not '",
-    why:
-      "The appliance's fault: a 500 with a reference, as the API's `serverFault` answers one " +
-      '(a-fault-the-appliance-answers-with-a-reference.unit.test.ts). A 500 is no refusal, and the writer ' +
-      "takes none; its shape follows the API's faults (0182 T3, group 5b) in a follow-up.",
-  },
-  {
-    file: 'index.ts',
-    marker: 'sendJson(res, 500, { error: outcome.code, reason: outcome.reason })',
-    answers: 2,
-    why:
-      "The two apply presses' `removed_not_recorded`: the target's copy is gone and the ledger would not " +
-      'record it, a state needing a person, answered 500 with the reason (apply-deletion.ts). A 500 is no ' +
-      "refusal, and it follows the API's faults (0182 T3, group 5b) with the appliance's other 500.",
-  },
-  {
     file: 'static-ui.ts',
     marker: "res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' })",
     why:
@@ -92,6 +82,29 @@ const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; answers?: numb
     why:
       "The same: a file the UI's bundle does not hold, or a bundle not built, which it says how to build, " +
       'in plain text to a person at a browser.',
+  },
+];
+
+/**
+ * The faults the appliance answers, each through `writeFault`, by its file, a
+ * marker its source holds verbatim, how many calls the marker names (one
+ * unless said), and why it is a fault and not a refusal (0182 T7).
+ */
+const FAULTS: ReadonlyArray<{ file: string; marker: string; calls?: number; why: string }> = [
+  {
+    file: 'index.ts',
+    marker: "error: 'unhandled'",
+    why:
+      "The request handler's catch: a fault on the appliance's side, said in a sentence with a reference, as the " +
+      "API's catch says one under the same code (a-fault-the-appliance-answers-with-a-reference.unit.test.ts).",
+  },
+  {
+    file: 'index.ts',
+    marker: 'writeFault(res, { error: outcome.code, message: outcome.reason })',
+    calls: 2,
+    why:
+      "The two apply presses' `removed_not_recorded`: the target's copy is gone and the ledger would not record " +
+      'it, a state needing a person, answered 500 with the sentence that says so (apply-deletion.ts).',
   },
 ];
 
@@ -274,6 +287,20 @@ function exemptIn(file: string): (answer: string) => boolean {
   return (answer) => markers.some((marker) => answer.includes(marker));
 }
 
+/** Each call of `writeFault` a source makes, by its line and its source. */
+function faultsIn(fileName: string, text: string): Array<{ line: number; text: string }> {
+  const source = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const found: Array<{ line: number; text: string }> = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === 'writeFault') {
+      found.push({ line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, text: node.getText(source) });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(source);
+  return found;
+}
+
 /** Every answer from 400 up outside the writer that no `NOT_REFUSALS` names, said where it is. */
 function refusalsOutsideTheWriter(): string[] {
   const outside: string[] = [];
@@ -301,11 +328,30 @@ describe("every refusal on the appliance goes through its one writer (0182 T4)",
     expect(wrong).toEqual([]);
   });
 
-  it('has the writer write the one refusal it is for', () => {
+  it('has the writer write the refusal and the fault it is for, and nothing else', () => {
     const text = readFileSync(join(SRC, THE_WRITER), 'utf8');
-    expect(answeredIn(THE_WRITER, text)).toEqual({ inPlace: [], anotherWay: [expect.any(Number)] });
+    expect(answeredIn(THE_WRITER, text)).toEqual({ inPlace: [], anotherWay: [expect.any(Number), expect.any(Number)] });
     expect(text).toMatch(/export function writeRefusal</);
     expect(text).toMatch(/refusalBody\(THIS_WRITER, status, said, fields\)/);
+    expect(text).toMatch(/export function writeFault</);
+    expect(text).toMatch(/faultBody\(THE_500_CASE, said\)/);
+  });
+
+  it('says every fault through writeFault, each call named, and no answer exempt says an old field (0182 T7)', () => {
+    const calls = shippedFiles()
+      .map((file) => relative(SRC, file))
+      .filter((rel) => rel !== THE_WRITER)
+      .flatMap((rel) => faultsIn(rel, readFileSync(join(SRC, rel), 'utf8')).map((call) => ({ rel, ...call })));
+    const unnamed = calls.filter(({ rel, text }) => !FAULTS.some((f) => f.file === rel && text.includes(f.marker)));
+    expect(unnamed.map(({ rel, line, text }) => `${rel}:${line}: ${text.slice(0, 90)}`)).toEqual([]);
+    const miscounted = FAULTS.flatMap(({ file, marker, calls: n = 1 }) => {
+      const matched = calls.filter((c) => c.rel === file && c.text.includes(marker)).length;
+      return matched === n ? [] : [`${file}: "${marker}" names ${matched} calls, not ${n}`];
+    });
+    expect(miscounted).toEqual([]);
+    // What an exemption names is no answer in the old fields: no `reason`,
+    // `reasonNl` or `hint`, and no sentence where the code goes.
+    for (const { marker } of [...NOT_REFUSALS, ...FAULTS]) expect(marker).not.toMatch(/\b(reason|reasonNl|hint):|error: '[A-Z]/);
   });
 
   it('counts what it says it counts: sendJson, a handed-in sendJson, and a choice between two statuses', () => {

@@ -15,7 +15,16 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { STATUS_CODES } from 'node:http';
-import { refusalBody, type DoorFields, type Refusal, type RefusalSaid, type RefusalWriter } from './refusal-shape.ts';
+import {
+  faultBody,
+  refusalBody,
+  type DoorFields,
+  type Fault,
+  type FaultSaid,
+  type Refusal,
+  type RefusalSaid,
+  type RefusalWriter,
+} from './refusal-shape.ts';
 
 /** A writer as both editions name theirs, with the status names HTTP gives them. */
 const BY: RefusalWriter = {
@@ -193,5 +202,63 @@ describe('RefusalSaid: the types say the same before anything runs', () => {
     // A code computed at run time is checked when it runs.
     const computed = (code: string) => () => takes({ error: code, message: 'x' });
     expect([old, asField, stray, sentence, dashed, computed].length).toBe(6);
+  });
+});
+
+/**
+ * A FAULT, IN THE SAME SHAPE (workplan 0182 §3 and T7). A fault on our side
+ * answers a 500 with `error`, a code, and `message`, the sentence with its
+ * reference, and nothing beside them: no Dutch, which the web says from the
+ * reference, and none of the old fields. The API's `writeFault` and the
+ * appliance's answer the body `faultBody` builds, so the two editions cannot
+ * come to answer a fault in two shapes: the appliance's said its sentence as
+ * `error` until 0182 T7, and its `removed_not_recorded` said it as `reason`.
+ */
+describe('faultBody: the body a fault answers', () => {
+  const FAULTS = { name: 'writeFault', statusName: (status: number) => STATUS_CODES[status] };
+
+  it('is the code and the sentence, and nothing else', () => {
+    expect(faultBody(FAULTS, { error: 'unhandled', message: 'Something went wrong. Reference 0a1b2c3d.' })).toEqual({
+      error: 'unhandled',
+      message: 'Something went wrong. Reference 0a1b2c3d.',
+    });
+    expect(Object.keys(faultBody(FAULTS, { error: 'removed_not_recorded', message: 'The copy WAS removed.' }))).toEqual([
+      'error',
+      'message',
+    ]);
+  });
+
+  it('will not build a code that is no code, 500 by its own name, or no sentence (D1, D2)', () => {
+    const sentence =
+      'Something went wrong answering this request — this is a fault in the appliance, not something your input caused.';
+    expect(thrown(() => faultBody(FAULTS, { error: sentence, message: sentence }))).toMatch(/^writeFault: error .* is no code/);
+    expect(thrown(() => faultBody(FAULTS, { error: 'internal_server_error', message: 'x' }))).toMatch(
+      /error internal_server_error is 500's own name/,
+    );
+    expect(thrown(() => faultBody(FAULTS, { error: 'unhandled', message: ' ' }))).toMatch(/no message/);
+  });
+
+  it('will not build a fault with the old fields, or Dutch, beside its own', () => {
+    for (const key of ['reason', 'reasonNl', 'hint', 'messageNl', 'details']) {
+      const said = { error: 'removed_not_recorded', message: 'x', [key]: 'x' } as unknown as Fault;
+      expect(thrown(() => faultBody(FAULTS, said))).toBe(
+        `writeFault: removed_not_recorded says ${key}, which no fault says; a fault says its code and its sentence`,
+      );
+    }
+    // As the appliance's `removed_not_recorded` answered until 0182 T7: no `message` at all.
+    const old = { error: 'removed_not_recorded', reason: 'The copy WAS removed.' } as unknown as Fault;
+    expect(thrown(() => faultBody(FAULTS, old))).toMatch(/has no message/);
+  });
+
+  it('the types say the same before anything runs', () => {
+    const takes = <const F extends Fault>(said: FaultSaid<F>): FaultSaid<F> => said;
+    expect(takes({ error: 'unhandled', message: 'x' })).toEqual({ error: 'unhandled', message: 'x' });
+    // @ts-expect-error — the old sentence field is no field of a fault.
+    const old: Fault = { error: 'x', message: 'x', reason: 'x' };
+    // @ts-expect-error — nor Dutch: a fault is said in the reader's language by the web, from its reference.
+    const dutch: Fault = { error: 'x', message: 'x', messageNl: 'x' };
+    // @ts-expect-error — a sentence written as the code (D2).
+    const sentence = () => takes({ error: 'Something went wrong', message: 'x' });
+    expect([old, dutch, sentence].length).toBe(3);
   });
 });

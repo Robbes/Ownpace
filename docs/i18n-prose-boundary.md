@@ -15,7 +15,7 @@ of* it.
 
 | Class | Fields (operating contract) | Why |
 |---|---|---|
-| **Refusals** | `code` + `reason` (queue actions, apply-deletions), `error` + `hint` (Finish) | The gates' words are the gates' words (hard rule 2's protections, ADR-0024). A translation layer between a refusal and the operator is drift by design. Pinned by test: `i18n.unit.test.tsx` renders a refusal under `nl` and asserts the exact English words + code. |
+| **Refusals** | `error` (a code) + `message`, with `messageNl` where the server has the Dutch, on every refusal of both editions (workplan 0182; Finish's `hint` ends its `message`); a receipt's `code` + `reason` (apply-deletions on managed) | The gates' words are the gates' words (hard rule 2's protections, ADR-0024). A translation layer between a refusal and the operator is drift by design. Pinned by test: `i18n.unit.test.tsx` renders a refusal under `nl` and asserts the exact English words + code. |
 | **Failure diagnostics** | `lastError` | Evidence, not copy (hard rule 9). The difference between a 507, a 403 and a parse error is the only thing that tells an operator whether `retry` has any chance of working; summarising or translating it removes exactly that. On managed, the API answers it in its own English for a host a tester typed (workplan 0136 T3, second step, `apps/api/src/failure-answer.ts`): our prose and the status stay, a server's words only as an error document we know. The screen still renders what it is served. |
 | **Operating guidance** | `whatThisMeans`, `howToResolve` | The operator's text, API paths and field names included, deliberately authored once in `@openmig/shared` so the two editions cannot drift (ADR-0026), and served as it is to the API's callers. **The screens do not show it**: a tester would read `POST /mappings/{mappingId}/moves/…/keep` under a Dutch heading. They show the customer's version, written the shared-package way (class 4 below, *the queues' guidance*). A web-side translation of either would fork it per language — the one thing the shared contract exists to prevent. |
 | **Action outcomes** | `effect`, `ifYouNeedToResume` | Written (in the contract, on purpose) to be read verbatim by the person who just clicked. |
@@ -36,8 +36,8 @@ of* it.
    token is the handle; the localized prose sits
    beside it, and a chip that says the client's word keeps the token at the
    end of its title, as *(reported)*. This is the sanctioned path if
-   client-side explanation of refusal `code`s is ever wanted — the `reason`
-   still renders as served. Verify's sentences for the four findings it knows
+   client-side explanation of refusal `code`s is ever wanted — the refusal's
+   `message` still renders as served. Verify's sentences for the four findings it knows
    by their id are the same kind (*Verification findings* above): the id is
    the handle, and the server's text stays in the fold beside it. So is what
    a row under *Already decided* says was decided on Deletions and Moves
@@ -50,8 +50,8 @@ of* it.
    explanation of refusal `code`s** (workplan 0164 T3). The list a run leaves
    on Deletions says each one in the reader's language from the refusal's
    `code` (`deletions.refused.*` in the dictionary, chosen in
-   `DeleteAllPanel.tsx`), and the `reason` with its code renders as served
-   beside it, under *Technical details*, marked `lang="en"` on a Dutch page.
+   `DeleteAllPanel.tsx`), and the refusal's `message` (a receipt's `reason`)
+   with its code renders as served beside it, under *Technical details*, marked `lang="en"` on a Dutch page.
    Only a 403 or 404 whose code the destructive path refuses with
    (`APPLY_REFUSAL_CODES` in `@openmig/shared`), or the 500
    `removed_not_recorded`, counts as a refusal. A 409 hold or closed account,
@@ -60,7 +60,7 @@ of* it.
    known. Each one's words stay as served under *Technical details*, marked
    `lang="en"` only where they are the server's: a not-known line can be the
    page's own sentence, in the reader's language. The row itself still shows
-   the `reason` as served, as a single press does.
+   the `message` as served, as a single press does.
 
    **A Test at an address the tester typed is the one place the client says
    the `reason` itself** (workplan 0136 T3). On managed, that `reason` is not
@@ -104,9 +104,10 @@ of* it.
    sign-in wrappers, and the callback's refusals. The grant ending's own
    sentences are paired in `google-consent.ts` (`GRANT_ENDING`). The
    withdrawal and report-a-link refusals, and the ending for an unknown or
-   expired consent state, are not paired yet (0145 Status). On the wire a pair
-   travels as `reason` and `reasonNl` (`message` and `messageNl` for the link
-   check), and the page shows the half in its language, or the English as
+   expired consent state, are not paired yet (0145 Status). On the wire a
+   refusal's pair travels as `message` and `messageNl` (workplan 0182; a grant
+   page's `notReady`, which is no refusal, keeps `reason` and `reasonNl`), and
+   the page shows the half in its language, or the English as
    served when there is no Dutch half. A failure the server wrote no sentence
    for (no connection, a timeout, an answer the page cannot read) is the
    page's own, from the dictionary (`link.unreachable`, `link.unreadable`),
@@ -121,8 +122,9 @@ of* it.
    share's refusal on apply). On managed, the target's OCS reply is not
    passed on: the address is one a tester typed. The API says a sentence of
    ours, chosen by the status and OCS's code, from `share-refusals.ts`, as
-   `reason` and `reasonNl` on `…/sharing/:grantId/decision` and on each
-   refused row of `apply-all` and `apply-folder`, each ending with the
+   `message` and `messageNl` on `…/sharing/:grantId/decision`'s refusal
+   (workplan 0182), and as `reason` and `reasonNl` on each refused row of
+   `apply-all` and `apply-folder`, which answer 200, each ending with the
    reference the target's words are logged under. The Sharing page shows the
    half in its reader's language: a row's own press under the row, and the
    rows a folder press did not share under the folder, one line per person
@@ -132,9 +134,10 @@ of* it.
    folder and in the row's card; a row's own press shows it unmarked. The
    appliance answers with the target's words, as served, except for the
    target's limit on new shares (a 429, workplan 0104): Nextcloud's says
-   nothing, so both editions say ours, as `reason` and `reasonNl`, with when
-   to apply again. A press that meets it stops, and its answer lists the rows
-   from there as `waitingForLimit`, with that sentence as `limit`; the
+   nothing, so both editions say ours, with when to apply again: as `message`
+   and `messageNl` where it refuses a press (workplan 0182). A folder press
+   that meets it stops, and its answer lists the rows from there as
+   `waitingForLimit`, with that sentence as `limit`'s `reason` and `reasonNl`; the
    Sharing page says them under the folder as waiting, not as refused.
 
    **The queues' guidance is the fifth.** *What this means and what you can do* on
