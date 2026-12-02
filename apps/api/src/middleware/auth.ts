@@ -44,6 +44,17 @@ const NO_BEARER = { error: 'not_signed_in', message: 'Missing or invalid Authori
 const NOT_AUTHENTICATED = { error: 'not_signed_in', message: 'Authentication required' } as const;
 
 /**
+ * A token refused, past its time or for any other reason, whichever verifier
+ * read it: the local one (`jsonwebtoken`) or the issuer's (`jose`). The
+ * sentence is the code's own, never the verifier's text (0182 §3): the
+ * issuer's refusals said jose's words behind `Token verification failed: `
+ * until 0182 T3's last group, and the log keeps them now
+ * (`respondToAuthError`).
+ */
+const TOKEN_EXPIRED = { error: 'token_expired', message: 'Token expired' } as const;
+const INVALID_TOKEN = { error: 'invalid_token', message: 'Invalid token' } as const;
+
+/**
  * Whoever asked is no member of this organisation: `not_a_member`, the code
  * the people routes answer for the same fact. The web signs a session out by
  * this code (`apps/web/src/services/api.ts`), where it compared the sentence
@@ -1271,18 +1282,25 @@ function respondToAuthError(res: Response, error: unknown): void {
     configurationFault(res, 'auth_not_configured', error.message);
   } else if (error instanceof jwt.TokenExpiredError) {
     // Must be checked BEFORE JsonWebTokenError — TokenExpiredError extends it.
-    writeRefusal(res, 401, { error: 'token_expired', message: 'Token expired' });
+    writeRefusal(res, 401, TOKEN_EXPIRED);
   } else if (error instanceof jwt.JsonWebTokenError) {
-    writeRefusal(res, 401, { error: 'invalid_token', message: 'Invalid token' });
+    writeRefusal(res, 401, INVALID_TOKEN);
   } else if (error instanceof Error) {
     // Handle jose errors and other verification failures
     if (error.message.includes('Token verification failed') || 
         error.message.includes('Invalid token') ||
         error.message.includes('Missing required claims')) {
       // The issuer's token past its time is the same refusal as the local
-      // one's, so a program reads one code to sign in again.
+      // one's, so a program reads one code to sign in again; and each says
+      // the code's own sentence, as the local verifier's does, never this
+      // error's text (0182 §3). That text is which check refused the token,
+      // and a refused sign-in has several causes an operator can fix (an
+      // issuer that moved, an audience, a claim the token lacks), told apart
+      // by it: it goes to the log. An expired token is nobody's fault, and
+      // its code says why.
       const expired = error.cause instanceof joseErrors.JWTExpired;
-      writeRefusal(res, 401, { error: expired ? 'token_expired' : 'invalid_token', message: error.message });
+      if (!expired) log.warn(`[auth] refused a token (invalid_token): ${error.message}`);
+      writeRefusal(res, 401, expired ? TOKEN_EXPIRED : INVALID_TOKEN);
     } else {
       serverFault(res, 'auth_failed', 'verifying your session', error);
     }

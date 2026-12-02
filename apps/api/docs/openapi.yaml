@@ -9991,8 +9991,9 @@ components:
     Unauthorized:
       description: |
         No token, or one that is not ours (workplan 0182 T3): `not_signed_in`
-        (no bearer token, or no organisation on the request), `token_expired`,
-        or `invalid_token`.
+        (no bearer token, or no organisation on the request), `token_expired`
+        (*Token expired*), or `invalid_token` (*Invalid token*, whichever check
+        refused the token; the API's log says which).
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

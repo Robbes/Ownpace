@@ -10,8 +10,10 @@
  * of several organisations with a sentence there (`Tenant required`). Each now
  * answers `error`, a code a program matches, and `message`, the sentence it
  * already said, through the one writer (`write-refusal.ts`); a door's own
- * field (`tenants`) stays beside them. A server with no verifier says so in
- * the same shape, as a 500 whose sentence is the fix.
+ * field (`tenants`) stays beside them. A refused token says its code's own
+ * sentence, *Invalid token* or *Token expired*, whichever verifier refused it:
+ * never the verifier's text, which goes to the log (0182 §3). A server with
+ * no verifier says so in the same shape, as a 500 whose sentence is the fix.
  *
  * Every answer is held whole (`toEqual`), so a `reason` or a status's name
  * left beside the code fails here.
@@ -24,7 +26,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import jwt from 'jsonwebtoken';
 import type { NextFunction, Request, Response } from 'express';
-import { NOT_A_MEMBER } from '@openmig/shared';
+import { NOT_A_MEMBER, log } from '@openmig/shared';
 
 /** The invitations `pendingInvitations` reads, as the ledger would hand them back. */
 const waiting = vi.hoisted(() => ({
@@ -136,11 +138,17 @@ describe('authenticate and authenticateSubject: no token, or one that is not our
     expect(got.body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
   });
 
-  it('a token without a claim it must carry is 401 invalid_token, with the sentence it said', async () => {
-    const withoutEmail = jwt.sign({ sub: 'user-1', tenantId: A }, SECRET, { algorithm: 'HS256' });
-    const got = await through(authenticate, bearer(withoutEmail));
-    expect(got.status).toBe(401);
-    expect(got.body).toEqual({ error: 'invalid_token', message: 'Missing required claims in token payload' });
+  it("a token without a claim it must carry is 401 invalid_token in the code's own sentence, and the log says which check", async () => {
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    try {
+      const withoutEmail = jwt.sign({ sub: 'user-1', tenantId: A }, SECRET, { algorithm: 'HS256' });
+      const got = await through(authenticate, bearer(withoutEmail));
+      expect(got.status).toBe(401);
+      expect(got.body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+      expect(warned).toHaveBeenCalledWith('[auth] refused a token (invalid_token): Missing required claims in token payload');
+    } finally {
+      warned.mockRestore();
+    }
   });
 
   it('a server with no verifier, outside development and test, is a 500 auth_not_configured that names the settings', async () => {

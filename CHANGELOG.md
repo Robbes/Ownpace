@@ -308,6 +308,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     500s whose sentence is the fix answer the same shape, under a code.
   - **The membership refusal has a code**, `not_a_member`, which the web now signs a dead session out
     by, where it compared the sentence *No active membership for this tenant*.
+  - **A refused token says its code's sentence**, *Invalid token* or *Token expired*, whichever
+    verifier refused it. The issuer's refusals said the verifier's own words behind `Token
+    verification failed: `, and a token without a claim it must carry said *Missing required claims
+    in token payload*; `message` is never an error's own text (0182 §3), so those words are in the
+    API's log now, `[auth] refused a token (invalid_token): …`, where whoever brings an issuer up
+    reads which check refused the token.
   - **An `/api` path no route answers** is 404 `route_not_found`, *There is nothing at this
     address.*, in every method, where Express answered an HTML page. Paths outside `/api` answer as
     before.
@@ -330,9 +336,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   - The support page's Close knows a purge begun since its read by its type
     (`OrganisationNotClosable`), no longer by the words it was thrown with.
 
-  Statuses do not change, and neither do the sentences. The writer's guard lists no refusal written
-  in place any more, and holds that only `server-fault.ts` takes the fault path; the four consent
-  callbacks still answer a browser with a page.
+  Statuses do not change, and neither do the sentences, but a refused token's. The writer's guard
+  lists no refusal written in place any more, and holds that only `server-fault.ts` takes the fault
+  path; the four consent callbacks still answer a browser with a page.
 
 ### Fixed
 
