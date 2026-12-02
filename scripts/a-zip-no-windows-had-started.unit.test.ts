@@ -45,6 +45,16 @@
  * - Every job of the workflow that publishes needs `smoke`, with no status
  *   function in its `if:` that would let it run after `smoke` failed, and
  *   zips the same upload by the same name.
+ * - After Phase 2, the upgrade in place (workplan 0181 T5, the owner's D6 (a)
+ *   of 2026-12-01): the previous release found through the releases API with
+ *   the job's own token, which no other step is given; its zip held to the
+ *   digest the release publishes and its payload to its own SHA256SUMS.txt;
+ *   items written by its own node.exe and PGlite, run from its directory;
+ *   this payload started on the same data root and reading them back; which
+ *   path ran read from `PG_VERSION` and said in the summary; and, where the
+ *   start carried the database over, the way back through the kept directory
+ *   as the move names it. The job's limit rose from 30 to 45 minutes for it:
+ *   release.yml's publish-payload waits 60 minutes for the whole run.
  *
  * The rule a job is judged by is run on small jobs first, so a rule that went
  * blind fails here rather than passing everything.
@@ -56,6 +66,9 @@
  * runbook's Windows 11 did, only a run shows. Nor does it cover what the job
  * says it leaves to a person: the refusal under `C:\Program Files\`, a clean
  * Ctrl+C, Task Scheduler, the operator scripts, SmartScreen, and win-arm64.
+ * Nor an upgrade over a real ledger: the runner has no sources, so the rows
+ * the previous release keeps there are its own mapping's and the items the
+ * phase writes beside them.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -68,12 +81,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKFLOW = join(ROOT, '.github', 'workflows', 'windows-payload.yml');
 
 type Step = {
+  id?: string;
   name?: string;
   uses?: string;
   run?: string;
   shell?: string;
   if?: unknown;
   'timeout-minutes'?: unknown;
+  env?: Record<string, unknown>;
   with?: Record<string, unknown>;
   'continue-on-error'?: unknown;
 };
@@ -161,7 +176,9 @@ describe('windows-payload.yml runs the payload on Windows before a tag attaches 
     expect(needsOf(smoke)).toContain('build');
     expect(String(smoke.if)).toContain("'win-x64'");
     expect(typeof smoke['timeout-minutes']).toBe('number');
-    expect(smoke['timeout-minutes'] as number).toBeLessThanOrEqual(30);
+    // 45 since the upgrade in place (0181 T5): with `build` and `release`
+    // still inside the 60 minutes release.yml's publish-payload waits.
+    expect(smoke['timeout-minutes'] as number).toBeLessThanOrEqual(45);
     expect(smoke['continue-on-error']).toBeUndefined();
     expect(steps.filter((s) => s['continue-on-error'] !== undefined).map((s) => s.name)).toEqual([]);
   });
@@ -225,6 +242,56 @@ describe('windows-payload.yml runs the payload on Windows before a tag attaches 
       'SELFHOST_PGLITE_DIR = $pgliteDir; CONFIG_DIR = $configDir', // Phase 2: data outside the payload
     ]) {
       expect(powershell, check).toContain(check);
+    }
+  });
+
+  it('upgrades the previous release in place, with items its own engine wrote, and says which path ran (0181 T5)', () => {
+    const at = (s: Step | undefined): number => (s === undefined ? -1 : steps.indexOf(s));
+    const phases = steps.find((s) => typeof s.run === 'string' && s.run.includes("'phase2-outside'"));
+    const find = steps.find((s) => typeof s.run === 'string' && s.run.includes('/releases?per_page='));
+    const upgrade = steps.find((s) => typeof s.run === 'string' && s.run.includes("'UPGRADE-READ '"));
+    const keep = steps.find((s) => action(s) === 'actions/upload-artifact');
+    // After Phases 1 and 2; the release found and checked before anything starts it; the logs kept after both.
+    expect(at(phases)).toBeGreaterThanOrEqual(0);
+    expect(at(find)).toBeGreaterThan(at(phases));
+    expect(at(upgrade)).toBeGreaterThan(at(find));
+    expect(at(keep)).toBeGreaterThan(at(upgrade));
+    // The releases API with the job's own token, on that step alone.
+    expect(find?.env?.GH_TOKEN).toBe('${{ github.token }}');
+    expect(steps.filter((s) => JSON.stringify(s.env ?? {}).includes('github.token'))).toEqual([find]);
+    for (const check of [
+      'ownpace-appliance-win-x64-$($c.Tag).zip', // the release's Windows zip, by its name
+      "$_.state -ceq 'uploaded'",
+      '-ceq $env:GITHUB_SHA', // never this build itself
+      '^sha256:([0-9a-f]{64})$', // the digest the release publishes for it
+      'Get-FileHash -LiteralPath $zip -Algorithm SHA256',
+      'SHA256SUMS.txt',
+      '$stamp.commit -cne $tagCommit.Substring(0, 12)', // its stamp names its tag's commit
+    ]) {
+      expect(find?.run, check).toContain(check);
+    }
+    // What that step found reaches the next through env, never pasted into its script.
+    expect(find?.id).toBe('previous');
+    expect(upgrade?.env?.PREVIOUS_TAG).toBe('${{ steps.previous.outputs.tag }}');
+    expect(upgrade?.run).not.toContain('${{');
+    for (const check of [
+      // items written and read by a payload's own node.exe and PGlite, from its own directory
+      "@('--input-type=module', '-e', $Code)",
+      '$info.WorkingDirectory = $Side.Dir',
+      "import { PGlite } from '@electric-sql/pglite';",
+      'INSERT INTO item',
+      // this build on the same data root, and the same items read by its engine
+      'Start-Appliance $current',
+      'Assert-SameItems $after $before',
+      // which path ran, read from the disk, and said
+      'Get-PgVersion $pglite',
+      "'pglite.postgresql-'",
+      'Which path ran',
+      // on a carry-over, the way back: the kept directory renamed back, the previous release on it
+      "Rename-Soon $keptDir.FullName 'pglite'",
+      'Assert-SameItems $readBack $before',
+    ]) {
+      expect(upgrade?.run, check).toContain(check);
     }
   });
 
