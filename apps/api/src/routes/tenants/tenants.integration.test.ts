@@ -309,6 +309,7 @@ describe('API Tenant Isolation', () => {
       // this resource takes no POST, which is no fault of the server's.
       expect(response.status).toBe(405);
       expect(response.headers.allow).toBe('GET, HEAD');
+      expect(response.body.error).toBe('tenant_creation_unavailable');
     });
   });
 
@@ -336,7 +337,7 @@ describe('API Tenant Isolation', () => {
       // rather than seeing what looks like a routing bug.
       expect(response.status).toBe(410);
       expect(response.body.error).toBe('use_close');
-      expect(response.body.reason).toMatch(/close/i);
+      expect(response.body.message).toMatch(/close/i);
 
       // And the tenant is STILL THERE — the whole point of the refusal.
       const check = await superuserPool.query(
@@ -442,6 +443,7 @@ describe('API Tenant Isolation', () => {
 
       expect(response.status).toBe(400);
       expect(response.body.error).toBe('bad_window');
+      expect(response.body.message).toMatch(/windowDays must be one of 0, 7, 30, 90/);
       // Named, not a shrug: the caller has to learn which values exist.
       expect(response.body.allowed).toEqual([0, 7, 30, 90]);
     });

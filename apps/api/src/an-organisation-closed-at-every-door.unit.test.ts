@@ -924,7 +924,8 @@ describe('once the owner closes the organisation', () => {
 
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(res.body.error).toBe('not_open');
-    expect(res.body.reason).toMatch(/closed already: its window stands until a reopen undoes it/);
+    expect(res.body.message).toMatch(/closed already: its window stands until a reopen undoes it/);
+    expect(res.body).not.toHaveProperty('reason');
     const door = { name: 'close', path: `/api/tenants/${TENANT}/close`, spec: '/api/tenants/{tenantId}/close', accepted: 200 };
     expect(CHECKER.satisfies(CHECKER.responseSchema(door, '409').schema, res.body)).toBe(true);
     expect(await rows(closure, [TENANT]), 'the refused close moved the window').toEqual(before);

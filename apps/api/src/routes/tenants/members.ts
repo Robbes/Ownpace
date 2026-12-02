@@ -10,7 +10,7 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { randomUUID } from 'node:crypto';
@@ -31,13 +31,19 @@ import {
   isSelfRemoval,
 } from './member-guards.ts';
 import { serverFault } from '../../server-fault.ts';
+import { refuseInvalid } from '../../refuse-invalid.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import { mailInvitation, SEND_AGAIN_AFTER, sendAgainAfterSeconds } from './invitation-mail.ts';
 
 // `mergeParams`: the organisation is named in the path this router is mounted
 // at (`/api/tenants/:tenantId/members`), and every door here refuses one that
 // is not the caller's (`requireTenantMatch`). Its ids pass the UUID check as
-// every router's do (`an-id-that-is-no-uuid.ts`).
-const router = idsThatAreNoUuid(Router({ mergeParams: true }));
+// every router's do (`an-id-that-is-no-uuid.ts`), and a member id that is no
+// UUID is refused under the code a member that is not there is
+// (`member_not_found`), in the check's own sentence (workplan 0182 T3).
+const router = idsThatAreNoUuid(Router({ mergeParams: true }), {
+  answers: { memberId: (res: Response) => writeRefusal(res, 404, { error: 'member_not_found', message: NOT_FOUND }) },
+});
 
 /**
  * What a member's removal is recorded under in `audit_log`, as `operator.sh
@@ -53,12 +59,25 @@ const router = idsThatAreNoUuid(Router({ mergeParams: true }));
  */
 export const MEMBER_REMOVED_ACTION = 'member.removed';
 
-/** A refusal a membership change answers with, decided inside its transaction. */
-type Refusal = { readonly status: 400 | 403 | 404; readonly body: { error: string; message: string } };
+/**
+ * A refusal a membership change answers with, decided inside its transaction:
+ * its status, and what it says in the one shape, `error` a code and `message`
+ * the sentence (workplan 0182 T3).
+ */
+type Refusal = { readonly status: 400 | 403 | 404; readonly said: { readonly error: string; readonly message: string } };
 
-const MEMBER_NOT_FOUND: Refusal = { status: 404, body: { error: 'Not found', message: 'Member not found' } };
-const forbidden = (message: string): Refusal => ({ status: 403, body: { error: 'Forbidden', message } });
-const badRequest = (message: string): Refusal => ({ status: 400, body: { error: 'Bad Request', message } });
+/** No organisation on the request: `authenticate` resolved none. */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' } as const;
+/** A path that names no member. */
+const MEMBER_ID_REQUIRED = { error: 'member_id_required', message: 'Tenant ID and member ID required' } as const;
+/** A member this organisation does not have. */
+const MEMBER_NOT_FOUND = { error: 'member_not_found', message: 'Member not found' } as const;
+
+const memberNotFound: Refusal = { status: 404, said: MEMBER_NOT_FOUND };
+/** Only an owner makes an owner, and changes or removes one (0137 T3). */
+const notPermitted = (message: string): Refusal => ({ status: 403, said: { error: 'not_permitted', message } });
+/** A change that is refused for what it would do: `last_owner`, `self_removal`. */
+const refusedChange = (error: string, message: string): Refusal => ({ status: 400, said: { error, message } });
 
 /**
  * THE OWNER ROWS AND THE TARGET, LOCKED (workplan 0137 T3 (b); the owner,
@@ -192,12 +211,7 @@ router.get(
       const { tenantId: _tenantId } = req.params;
       const tenantId = req.tenantId;
       
-      if (!tenantId) {
-        return res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
-      }
+      if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
 
       const members = await withTenantDb(tenantId, getSharedPool(), async (db) => {
         return await db.select({
@@ -251,20 +265,12 @@ router.post(
       const tenantId = req.tenantId;
       const body = InviteMemberSchema.parse(req.body);
 
-      if (!tenantId) {
-        return res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
-      }
+      if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
 
       // Granting owner is owner-only on EVERY door (member-guards.ts): an
       // invitation as owner is a grant that lands on acceptance.
       if (grantsOwnerWithoutPermission(body.role, req.userRole === 'owner')) {
-        return res.status(403).json({
-          error: 'Forbidden',
-          message: 'Only an owner can grant the owner role',
-        });
+        return void writeRefusal(res, 403, { error: 'not_permitted', message: 'Only an owner can grant the owner role' });
       }
 
       const result = await withTenantDb(tenantId, getSharedPool(), async (db) => {
@@ -313,13 +319,14 @@ router.post(
       });
 
       if ('duplicate' in result && result.duplicate) {
-        res.status(409).json({
-          error: 'Conflict',
-          message:
-            result.duplicate.status === 'invited'
-              ? `${result.duplicate.email} already has an open invitation (as ${result.duplicate.role}). ` +
-                'Use Send again on that row, or remove it first if you want a new one.'
-              : `${result.duplicate.email} is already a member of this organization (as ${result.duplicate.role}).`,
+        // Under the state of the row that is there: an open invitation, or a member.
+        const invited = result.duplicate.status === 'invited';
+        writeRefusal(res, 409, {
+          error: invited ? 'already_invited' : 'already_member',
+          message: invited
+            ? `${result.duplicate.email} already has an open invitation (as ${result.duplicate.role}). ` +
+              'Use Send again on that row, or remove it first if you want a new one.'
+            : `${result.duplicate.email} is already a member of this organization (as ${result.duplicate.role}).`,
         });
         return;
       }
@@ -338,12 +345,9 @@ router.post(
       res.status(201).json({ ...inserted, notified });
     } catch (error) {
       if (error instanceof z.ZodError && refusedOverRole(error, req.body)) {
-        res.status(400).json(OWNER_OR_ADMIN_ONLY);
+        writeRefusal(res, 400, OWNER_OR_ADMIN_ONLY);
       } else if (error instanceof z.ZodError) {
-        res.status(400).json({
-          error: 'Validation error',
-          details: error.issues,
-        });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'invite_failed', 'inviting this member', error);
       }
@@ -376,10 +380,7 @@ router.post(
       const tenantId = req.tenantId;
       const { memberId } = req.params;
       if (!tenantId || !memberId || Array.isArray(memberId)) {
-        return res.status(400).json({
-          error: 'Bad Request',
-          message: 'Tenant ID and member ID required',
-        });
+        return void writeRefusal(res, 400, MEMBER_ID_REQUIRED);
       }
 
       const [member] = await withTenantDb(tenantId, getSharedPool(), (db) =>
@@ -398,12 +399,10 @@ router.post(
             ),
           ),
       );
-      if (!member) {
-        return res.status(404).json({ error: 'Not found', message: 'Member not found' });
-      }
+      if (!member) return void writeRefusal(res, 404, MEMBER_NOT_FOUND);
       if (member.status !== 'invited' || member.origin !== 'invited') {
-        return res.status(409).json({
-          error: 'Conflict',
+        return void writeRefusal(res, 409, {
+          error: 'no_open_invitation',
           message:
             member.status === 'invited'
               ? `${member.email} asked for access and was granted it, and was mailed then; there ` +
@@ -414,13 +413,17 @@ router.post(
       const wait = sendAgainAfterSeconds(member.id);
       if (wait > 0) {
         res.set('Retry-After', String(wait));
-        return res.status(429).json({
-          error: 'too_soon',
-          message:
-            `This invitation was emailed less than ${SEND_AGAIN_AFTER.windowMs / 60_000} minutes ` +
-            `ago. Send it again in ${Math.ceil(wait / 60)} minute(s).`,
-          retryAfterSeconds: wait,
-        });
+        return void writeRefusal(
+          res,
+          429,
+          {
+            error: 'too_soon',
+            message:
+              `This invitation was emailed less than ${SEND_AGAIN_AFTER.windowMs / 60_000} minutes ` +
+              `ago. Send it again in ${Math.ceil(wait / 60)} minute(s).`,
+          },
+          { retryAfterSeconds: wait },
+        );
       }
 
       const notified = await mailInvitation(
@@ -470,25 +473,23 @@ router.put(
     try {
       const tenantId = req.tenantId;
       const userId = req.userId;
-      if (!tenantId || !userId) {
-        return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found in authentication context' });
-      }
+      if (!tenantId || !userId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
       const parsed = SenderOfMyselfSchema.safeParse(req.body ?? {});
       if (!parsed.success) {
-        return res.status(400).json({
-          error: 'Bad Request',
+        return void writeRefusal(res, 400, {
+          error: 'invalid_body',
           message: 'Send { displayName, phone }: each a string, null or left out.',
         });
       }
       const set: { displayName?: string | null; phone?: string | null } = {};
       if (parsed.data.displayName !== undefined) {
         const name = senderNameFrom(parsed.data.displayName);
-        if (!name.ok) return res.status(400).json({ error: name.code, message: name.reason });
+        if (!name.ok) return void writeRefusal(res, 400, { error: name.code, message: name.reason });
         set.displayName = name.name;
       }
       if (parsed.data.phone !== undefined) {
         const phone = senderPhoneFrom(parsed.data.phone);
-        if (!phone.ok) return res.status(400).json({ error: phone.code, message: phone.reason });
+        if (!phone.ok) return void writeRefusal(res, 400, { error: phone.code, message: phone.reason });
         set.phone = phone.phone;
       }
 
@@ -506,7 +507,7 @@ router.put(
           .where(mine);
       });
       const row = rows[0];
-      if (!row) return res.status(404).json(MEMBER_NOT_FOUND.body);
+      if (!row) return void writeRefusal(res, 404, MEMBER_NOT_FOUND);
       const shown = senderOnAPage({ name: row.displayName, phone: row.phone });
       res.json({ displayName: shown.name, phone: shown.phone });
     } catch (error) {
@@ -530,10 +531,7 @@ router.get(
       const tenantId = req.tenantId;
       
       if (!tenantId || !memberId || Array.isArray(memberId)) {
-        return res.status(400).json({
-          error: 'Bad Request',
-          message: 'Tenant ID and member ID required',
-        });
+        return void writeRefusal(res, 400, MEMBER_ID_REQUIRED);
       }
 
       const members = await withTenantDb(tenantId, getSharedPool(), async (db) => {
@@ -559,10 +557,7 @@ router.get(
       });
 
       if (members.length === 0) {
-        res.status(404).json({
-          error: 'Not found',
-          message: 'Member not found',
-        });
+        writeRefusal(res, 404, MEMBER_NOT_FOUND);
         return;
       }
 
@@ -591,10 +586,7 @@ router.patch(
       const body = UpdateMemberRoleSchema.parse(req.body);
 
       if (!tenantId || !memberId || Array.isArray(memberId)) {
-        return res.status(400).json({
-          error: 'Bad Request',
-          message: 'Tenant ID and member ID required',
-        });
+        return void writeRefusal(res, 400, MEMBER_ID_REQUIRED);
       }
 
       // The guards and the write in ONE transaction, with the owner rows and
@@ -607,22 +599,22 @@ router.patch(
           memberId,
           req.userId,
         );
-        if (!target) return { refused: MEMBER_NOT_FOUND };
+        if (!target) return { refused: memberNotFound };
 
         // Granting the owner role is owner-only — an admin must not self-escalate.
         if (grantsOwnerWithoutPermission(body.role, requesterIsOwner)) {
-          return { refused: forbidden('Only an owner can grant the owner role') };
+          return { refused: notPermitted('Only an owner can grant the owner role') };
         }
 
         // Demoting an owner is owner-only too (0137 T3 (c)).
         if (changesOwnerWithoutPermission(target.role, requesterIsOwner)) {
-          return { refused: forbidden("Only an owner can change an owner's role") };
+          return { refused: notPermitted("Only an owner can change an owner's role") };
         }
 
         // Never demote the tenant's last active owner (would leave it with no
         // owner). Only the one active owner demoting themselves gets here.
         if (demotesLastOwner(target, body.role, activeOwners)) {
-          return { refused: badRequest('Cannot demote the last owner') };
+          return { refused: refusedChange('last_owner', 'Cannot demote the last owner') };
         }
 
         const [updated] = await db.update(schema.tenantMember)
@@ -634,11 +626,11 @@ router.patch(
             )
           )
           .returning();
-        return updated ? { updated } : { refused: MEMBER_NOT_FOUND };
+        return updated ? { updated } : { refused: memberNotFound };
       });
 
       if (outcome.refused) {
-        res.status(outcome.refused.status).json(outcome.refused.body);
+        writeRefusal(res, outcome.refused.status, outcome.refused.said);
         return;
       }
       const updatedMember = outcome.updated;
@@ -651,12 +643,9 @@ router.patch(
       });
     } catch (error) {
       if (error instanceof z.ZodError && refusedOverRole(error, req.body)) {
-        res.status(400).json(OWNER_OR_ADMIN_ONLY);
+        writeRefusal(res, 400, OWNER_OR_ADMIN_ONLY);
       } else if (error instanceof z.ZodError) {
-        res.status(400).json({
-          error: 'Validation error',
-          details: error.issues,
-        });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'update_failed', 'updating this member', error);
       }
@@ -682,10 +671,7 @@ router.delete(
       const tenantId = req.tenantId;
       
       if (!tenantId || !memberId || Array.isArray(memberId)) {
-        return res.status(400).json({
-          error: 'Bad Request',
-          message: 'Tenant ID and member ID required',
-        });
+        return void writeRefusal(res, 400, MEMBER_ID_REQUIRED);
       }
 
       // The guards, the removal and its record in ONE transaction, with the
@@ -699,24 +685,24 @@ router.delete(
           memberId,
           req.userId,
         );
-        if (!target) return MEMBER_NOT_FOUND;
+        if (!target) return memberNotFound;
 
         // Prevent removing yourself — compare the member's USER id (not its row id,
         // which is what :memberId is) to the authenticated user's id.
         if (isSelfRemoval(req.userId, target.userId)) {
-          return badRequest('Cannot remove yourself from the tenant');
+          return refusedChange('self_removal', 'Cannot remove yourself from the tenant');
         }
 
         // Removing an owner is owner-only (0137 T3 (c)).
         if (changesOwnerWithoutPermission(target.role, requesterIsOwner)) {
-          return forbidden('Only an owner can remove an owner');
+          return notPermitted('Only an owner can remove an owner');
         }
 
         // Prevent removing the last active owner. No request reaches this
         // today: the caller is an active owner other than the target, so two
         // are left. It stays in case either guard above ever changes.
         if (removesLastOwner(target, activeOwners)) {
-          return badRequest('Cannot remove the last owner');
+          return refusedChange('last_owner', 'Cannot remove the last owner');
         }
 
         // The detail names the subject, which is what the record is for, and
@@ -738,7 +724,7 @@ router.delete(
             role: schema.tenantMember.role,
             status: schema.tenantMember.status,
           });
-        if (!gone) return MEMBER_NOT_FOUND;
+        if (!gone) return memberNotFound;
         await new PgLedger(db).recordAuditEvent(tenantId as TenantId, {
           actor: req.userId ?? 'unknown',
           action: MEMBER_REMOVED_ACTION,
@@ -755,7 +741,7 @@ router.delete(
       });
 
       if (refused) {
-        res.status(refused.status).json(refused.body);
+        writeRefusal(res, refused.status, refused.said);
         return;
       }
       res.status(204).send();

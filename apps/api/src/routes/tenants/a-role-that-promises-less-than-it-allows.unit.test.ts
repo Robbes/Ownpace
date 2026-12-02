@@ -144,7 +144,12 @@ describe('nobody is invited below admin', () => {
       .post(`/api/tenants/${TENANT}/members`)
       .send({ email: 'not an address', role: 'admin' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation error');
+    // A validation's refusal in the one shape (workplan 0182 T3): a code, the
+    // issues' sentences as `message`, and the issues as `details`.
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.message).toBe(
+      (res.body.details as Array<{ message: string }>).map((d) => d.message).join(' '),
+    );
   });
 
   it('a bad address AND a role below admin are named together, in one answer', async () => {
@@ -154,7 +159,7 @@ describe('nobody is invited below admin', () => {
       .post(`/api/tenants/${TENANT}/members`)
       .send({ email: 'not an address', role: 'viewer' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation error');
+    expect(res.body.error).toBe('invalid_body');
     const paths = (res.body.details as Array<{ path: unknown[] }>).map((d) => d.path[0]).sort();
     expect(paths).toEqual(['email', 'role']);
     expect(await rowsFor('not an address')).toEqual([]);
@@ -166,7 +171,7 @@ describe('nobody is invited below admin', () => {
   ])('%s is told the role is wrong, not about the alpha', async (_what, body) => {
     const res = await request(app).post(`/api/tenants/${TENANT}/members`).send(body);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation error');
+    expect(res.body.error).toBe('invalid_body');
     expect(res.body.details[0].path).toEqual(['role']);
     expect(await rowsFor('norole@acme.test')).toEqual([]);
   });
@@ -185,6 +190,7 @@ describe('nobody is invited below admin', () => {
       .post(`/api/tenants/${TENANT}/members`)
       .send({ email: 'escalate@acme.test', role: 'owner' });
     expect(res.status).toBe(403);
+    expect(res.body).toEqual({ error: 'not_permitted', message: 'Only an owner can grant the owner role' });
     expect(await rowsFor('escalate@acme.test')).toEqual([]);
   });
 });
@@ -206,7 +212,8 @@ describe('nobody is moved below admin', () => {
     const res = await request(app).patch(`/api/tenants/${TENANT}/members/${id}`).send({});
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation error');
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.details[0].path).toEqual(['role']);
     expect(await rowsFor('colleague@acme.test')).toEqual([{ role: 'admin', status: 'active' }]);
   });
 

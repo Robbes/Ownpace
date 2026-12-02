@@ -1081,7 +1081,7 @@ paths:
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '405':
-          description: '`method_not_allowed`, with the reason and the path that does work.'
+          description: '`tenant_creation_unavailable`, with the reason and the path that does work.'
           headers:
             Allow:
               schema: { type: string }
@@ -1344,7 +1344,7 @@ paths:
         '400':
           description: |
             Not a phone number (`not_a_phone_number`), or not `{ phone }`
-            (`invalid_body`). `message` and `reason` carry the sentence.
+            (`invalid_body`). `message` carries the sentence.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1381,9 +1381,9 @@ paths:
         During the alpha the role is `owner` or `admin` (workplan 0137 T7);
         any other role, sent as a string in an otherwise valid body, answers
         `400` with `error: owner_or_admin_only`. A body with no role, or with
-        something else wrong as well, answers the usual `Validation error`
-        with every issue in `details`. Only an owner may invite somebody as
-        owner (`403` for an admin).
+        something else wrong as well, answers `invalid_body` with every issue
+        in `details` and their sentences in `message`. Only an owner may invite
+        somebody as owner (`403` `not_permitted` for an admin).
 
         The invited address is mailed after the row commits (workplan 0156
         T3): who invited them to which organisation, where to sign in and
@@ -1410,7 +1410,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: An invited or active row for this address already exists.
+          description: |
+            An invited or active row for this address already exists:
+            `already_invited` or `already_member`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1488,8 +1490,8 @@ paths:
       description: |
         Owner/admin only. Only an owner may make somebody an owner or change
         an owner's role, an invitation as owner included; an admin gets `403`
-        (workplan 0137 T3). The last active owner cannot be demoted (`400`,
-        `Cannot demote the last owner`). Only active owners count: an
+        (workplan 0137 T3). The last active owner cannot be demoted (`400`
+        `last_owner`). Only active owners count: an
         invitation as owner, or a declined one, is not a second owner. The
         count and the change are one transaction with the owner rows locked,
         so two owners demoting each other at once cannot both succeed.
@@ -1497,7 +1499,7 @@ paths:
         During the alpha the new role is `owner` or `admin` (workplan 0137
         T7); any other role sent as a string answers `400` with
         `error: owner_or_admin_only`, and a body with no role answers
-        `Validation error`. A row that already holds `member` or `viewer`
+        `invalid_body`. A row that already holds `member` or `viewer`
         keeps it until it is changed.
       requestBody:
         required: true
@@ -1516,7 +1518,8 @@ paths:
         '400':
           description: |
             Refused: this change would leave the tenant without an active owner
-            (`Cannot demote the last owner`), or the body is not valid.
+            (`last_owner`), or the body is not valid (`invalid_body`,
+            `owner_or_admin_only`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1524,7 +1527,7 @@ paths:
         '403':
           description: |
             Not an owner or admin, or an admin granting the owner role or
-            changing an owner's role.
+            changing an owner's role (`not_permitted`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1543,14 +1546,14 @@ paths:
         '204': { description: Removed. }
         '400':
           description: |
-            Refused: `Cannot remove yourself from the tenant`, or
-            `Cannot remove the last owner`.
+            Refused: `self_removal` (*Cannot remove yourself from the
+            tenant*), or `last_owner` (*Cannot remove the last owner*).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: Not an owner or admin, or an admin removing an owner.
+          description: Not an owner or admin, or an admin removing an owner (`not_permitted`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1586,12 +1589,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: No open invitation of this page to send again.
+          description: No open invitation of this page to send again (`no_open_invitation`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '429':
-          description: Mailed less than ten minutes ago; `Retry-After` says when it may be sent.
+          description: |
+            Mailed less than ten minutes ago (`too_soon`); `Retry-After` and
+            `retryAfterSeconds` say when it may be sent.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

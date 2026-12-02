@@ -237,7 +237,7 @@ describe('inviting', () => {
 
   it("renders the server's refusal verbatim when the invite fails", async () => {
     memberInvite.mockRejectedValue({
-      response: { data: { error: 'Validation error', message: 'Failed to invite member' } },
+      response: { data: { error: 'invalid_body', message: 'Failed to invite member' } },
     });
     renderScreen();
     await screen.findByText('collega@acme.nl');
@@ -297,7 +297,7 @@ describe('an open invitation, mailed again (0156 T3)', () => {
 describe('changing a role', () => {
   it("renders the server's guard verbatim — the last-owner rule is the server's finding", async () => {
     memberUpdateRole.mockRejectedValue({
-      response: { data: { error: 'Bad Request', message: 'Cannot demote the last owner' } },
+      response: { data: { error: 'last_owner', message: 'Cannot demote the last owner' } },
     });
     renderScreen();
     await screen.findByText('collega@acme.nl');

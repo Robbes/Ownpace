@@ -22,9 +22,9 @@
  *     UUID: each answers 404 with `{ error, message }`, and no handler runs
  *     (no database is configured here, so a handler that ran would answer
  *     500, which is what each of them answered before). The migrations'
- *     routers answer it in the one shape (workplan 0182 T3), under the code
- *     the same door answers a row it does not find with: one answer each,
- *     held exactly here.
+ *     routers, and the organisation's own and its members', answer it in the
+ *     one shape (workplan 0182 T3), under the code the same door answers a
+ *     row it does not find with: one answer each, held exactly here.
  *     The one query id that reached the database the same way,
  *     `GET /api/permissions/report?mappingId=`, answers the same, as the
  *     description's 404 for a migration that is not there.
@@ -72,7 +72,6 @@ const A_UUID = '0e260000-e29b-41d4-a716-4466554400aa';
 const NAMED: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string]> = [
   ['get', (id) => `/api/connections/${id}/folders`],
   ['get', (id) => `/api/billing/invoices/${id}`],
-  ['get', (id) => `/api/tenants/${A_UUID}/members/${id}`],
   ['post', (id) => `/api/decisions/${id}/dismiss`],
 ];
 
@@ -102,6 +101,20 @@ const MIGRATIONS: ReadonlyArray<readonly ['get' | 'post' | 'delete', (id: string
   ['get', (id) => `/api/migrations/${id}/destination-space`, NO_SUCH_MIGRATION],
 ];
 
+/**
+ * The organisation's own doors and its members' (workplan 0182 T3, group 4),
+ * and the one answer each gives an id that is no UUID: the code the same
+ * door answers a row it does not find with, in the id reader's own sentence.
+ */
+const OWN_CODES: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string, object]> = [
+  ['get', (id) => `/api/tenants/${id}`, { error: 'organisation_not_found', message: NOT_FOUND }],
+  ['put', (id) => `/api/tenants/${id}/contact`, { error: 'organisation_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/tenants/${id}/members`, { error: 'organisation_not_found', message: NOT_FOUND }],
+  ['get', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+  ['patch', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+  ['delete', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+];
+
 describe('an id that is no UUID is a row that is not there (1, 2)', () => {
   for (const [method, path] of NAMED) {
     it(`${method.toUpperCase()} ${path(':id')} answers 404 in the Error shape`, async () => {
@@ -119,6 +132,19 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
   }
 
   for (const [method, path, answer] of MIGRATIONS) {
+    it(`${method.toUpperCase()} ${path(':id')} answers 404 in the one shape, under the code its door answers (0182 T3)`, async () => {
+      const res = await request(app)[method](path(NO_UUID)).send({});
+      expect(res.status).toBe(404);
+      expect(res.body).toEqual(answer);
+    });
+
+    it(`${method.toUpperCase()} ${path(':id')} lets a UUID through to its handler`, async () => {
+      const res = await request(app)[method](path(A_UUID)).send({});
+      expect(res.status).not.toBe(404);
+    });
+  }
+
+  for (const [method, path, answer] of OWN_CODES) {
     it(`${method.toUpperCase()} ${path(':id')} answers 404 in the one shape, under the code its door answers (0182 T3)`, async () => {
       const res = await request(app)[method](path(NO_UUID)).send({});
       expect(res.status).toBe(404);

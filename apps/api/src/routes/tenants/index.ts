@@ -7,13 +7,15 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, requireTenantMatch, getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import membersRoutes from './members.ts';
 import { serverFault } from '../../server-fault.ts';
+import { refuseInvalid } from '../../refuse-invalid.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import { closeAccount, reopenAccount } from '../../close-account.ts';
 import { isCloseWindow, CLOSE_WINDOWS_DAYS, OrganisationClosedAlready } from '@openmig/managed';
 import { backupRetentionDaysFromEnv, erasureScopeText } from '@openmig/shared';
@@ -28,7 +30,22 @@ import {
   withTenantContactPhone,
 } from '@openmig/shared';
 
-const router = idsThatAreNoUuid(Router());
+// An organisation id that is no UUID is refused under the code an organisation
+// that is not there is (`organisation_not_found`), in the check's own sentence
+// (workplan 0182 T3); the members' doors under it too.
+const router = idsThatAreNoUuid(Router(), {
+  answers: {
+    tenantId: (res: Response) => writeRefusal(res, 404, { error: 'organisation_not_found', message: NOT_FOUND }),
+  },
+});
+
+/**
+ * The refusals the doors here say alike, in the one shape (workplan 0182 T3):
+ * no organisation on the request, as `authenticate` resolved none; and the
+ * caller's organisation not there to read or write.
+ */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' } as const;
+const TENANT_NOT_FOUND = { error: 'organisation_not_found', message: 'Tenant not found' } as const;
 
 // Global pool - created once and reused
 // In production, this should be a singleton or dependency-injected
@@ -85,10 +102,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
     
@@ -127,8 +141,9 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
  */
 router.post('/', authenticate, (_req: AuthenticatedRequest, res: Response) => {
   res.set('Allow', 'GET, HEAD');
-  res.status(405).json({
-    error: 'method_not_allowed',
+  // A code that names what is refused: the status's own name is no code (0182 T3).
+  writeRefusal(res, 405, {
+    error: 'tenant_creation_unavailable',
     message:
       'Tenant creation is not available through the tenant-scoped API. Provision ' +
       'tenants via the onboarding/seed flow (a privileged, non-tenant-scoped path).',
@@ -145,19 +160,13 @@ router.get('/:tenantId', authenticate, requireTenantMatch(), async (req: Authent
     const { tenantId } = req.params;
 
     if (!tenantId || Array.isArray(tenantId)) {
-      res.status(400).json({
-        error: 'Bad request',
-        message: 'Tenant ID is required',
-      });
+      writeRefusal(res, 400, { error: 'tenant_id_required', message: 'Tenant ID is required' });
       return;
     }
 
     // Check that the authenticated user has a tenant context
     if (!req.tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
 
@@ -168,20 +177,9 @@ router.get('/:tenantId', authenticate, requireTenantMatch(), async (req: Authent
       return await db.select().from(schema.tenant).where(eq(schema.tenant.id, tenantId));
     });
 
-    if (tenants.length === 0) {
-      res.status(404).json({
-        error: 'Not found',
-        message: 'Tenant not found',
-      });
-      return;
-    }
-
     const tenant = tenants[0];
     if (!tenant) {
-      res.status(404).json({
-        error: 'Not found',
-        message: 'Tenant not found',
-      });
+      writeRefusal(res, 404, TENANT_NOT_FOUND);
       return;
     }
     
@@ -212,10 +210,7 @@ router.put(
       const body = UpdateTenantSchema.parse(req.body);
       
       if (!req.tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
 
@@ -243,10 +238,7 @@ router.put(
       });
 
       if (!updatedTenant) {
-        res.status(404).json({
-          error: 'Not found',
-          message: 'Tenant not found',
-        });
+        writeRefusal(res, 404, TENANT_NOT_FOUND);
         return;
       }
 
@@ -259,10 +251,7 @@ router.put(
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({
-          error: 'Validation error',
-          details: error.issues,
-        });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'update_failed', 'updating this tenant', error);
       }
@@ -296,26 +285,18 @@ router.put(
     try {
       const parsed = ContactSchema.safeParse(req.body);
       if (!parsed.success) {
-        const reason = 'Send { phone }: a phone number, or null to show none.';
-        res.status(400).json({ error: 'invalid_body', message: reason, reason });
+        writeRefusal(res, 400, { error: 'invalid_body', message: 'Send { phone }: a phone number, or null to show none.' });
         return;
       }
       const verdict = contactPhoneFrom(parsed.data.phone);
       if (!verdict.ok) {
-        // Both shapes this API answers in, so every screen shows the sentence.
-        res.status(400).json({
-          error: 'not_a_phone_number',
-          message: verdict.reason,
-          reason: verdict.reason,
-        });
+        // The sentence once, as `message`, which every screen reads (0182 T3).
+        writeRefusal(res, 400, { error: 'not_a_phone_number', message: verdict.reason });
         return;
       }
 
       if (!req.tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       const tenantId = req.tenantId;
@@ -336,7 +317,7 @@ router.put(
       });
 
       if (!updated) {
-        res.status(404).json({ error: 'Not found', message: 'Tenant not found' });
+        writeRefusal(res, 404, TENANT_NOT_FOUND);
         return;
       }
       // What was STORED, read back through the reader the grant page uses.
@@ -372,10 +353,7 @@ router.put(
       const prefs = NotificationPrefsSchema.parse(req.body);
 
       if (!req.tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       const tenantId = req.tenantId;
@@ -396,7 +374,7 @@ router.put(
       });
 
       if (!updated) {
-        res.status(404).json({ error: 'Not found', message: 'Tenant not found' });
+        writeRefusal(res, 404, TENANT_NOT_FOUND);
         return;
       }
 
@@ -409,7 +387,7 @@ router.put(
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({ error: 'Validation error', details: error.issues });
+        refuseInvalid(res, 'invalid_body', error.issues);
       } else {
         serverFault(res, 'notifications_failed', 'updating your notification preferences', error);
       }
@@ -442,13 +420,13 @@ router.put(
  * without standing up Postgres to read one JSON object.
  */
 export function deleteTenantRefusal(): {
-  error: string;
-  reason: string;
-  neverTouched: string;
+  readonly error: 'use_close';
+  readonly message: string;
+  readonly neverTouched: string;
 } {
   return {
     error: 'use_close',
-    reason:
+    message:
       'Deleting a tenant outright is no longer available: it destroyed invoices that must be ' +
       'kept for tax purposes, and left no window in which to undo a mistake. Close the ' +
       'account instead — POST /api/tenants/:tenantId/close with windowDays of 0, 7, 30 or 90. ' +
@@ -470,7 +448,8 @@ router.delete(
   requireTenantMatch(),
   requireRole('owner'),
   (_req: AuthenticatedRequest, res: Response) => {
-    res.status(410).json(deleteTenantRefusal());
+    const { neverTouched, ...said } = deleteTenantRefusal();
+    writeRefusal(res, 410, said, { neverTouched });
   },
 );
 
@@ -491,21 +470,22 @@ router.post(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       if (!req.tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       const windowDays = (req.body as { windowDays?: unknown } | undefined)?.windowDays;
       if (!isCloseWindow(windowDays)) {
-        res.status(400).json({
-          error: 'bad_window',
-          reason:
-            `windowDays must be one of ${CLOSE_WINDOWS_DAYS.join(', ')} — days before erasure. ` +
-            '0 erases as soon as the purge next runs, and cannot be undone.',
-          allowed: CLOSE_WINDOWS_DAYS,
-        });
+        writeRefusal(
+          res,
+          400,
+          {
+            error: 'bad_window',
+            message:
+              `windowDays must be one of ${CLOSE_WINDOWS_DAYS.join(', ')} — days before erasure. ` +
+              '0 erases as soon as the purge next runs, and cannot be undone.',
+          },
+          { allowed: CLOSE_WINDOWS_DAYS },
+        );
         return;
       }
 
@@ -530,9 +510,9 @@ router.post(
       // Close answers (0006 §X, RSK-01 F11): a second close wrote a second
       // erasure request beside the first.
       if (error instanceof OrganisationClosedAlready) {
-        res.status(409).json({
+        writeRefusal(res, 409, {
           error: 'not_open',
-          reason:
+          message:
             'It is closed already: its window stands until a reopen undoes it. ' +
             'For another window, reopen it while its window is open, then close it again.',
         });
@@ -567,10 +547,7 @@ router.post(
   async (req: AuthenticatedRequest, res: Response) => {
     try {
       if (!req.tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       // In the organisation's own context, as the close: the tenant UPDATE
@@ -587,7 +564,7 @@ router.post(
       // something no longer possible and needs to be told which.
       const message = error instanceof Error ? error.message : String(error);
       if (/window has already passed|not closed/.test(message)) {
-        res.status(409).json({ error: 'cannot_reopen', reason: message });
+        writeRefusal(res, 409, { error: 'cannot_reopen', message });
         return;
       }
       serverFault(res, 'reopen_failed', 'reopening this account', error);

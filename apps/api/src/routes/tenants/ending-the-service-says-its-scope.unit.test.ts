@@ -24,7 +24,8 @@ describe('the refusal that redirects to close', () => {
 
   it('still says where to go instead (rule 9)', () => {
     expect(body.error).toBe('use_close');
-    expect(body.reason).toContain('/close');
+    // The sentence is `message` (workplan 0182 T3).
+    expect(body.message).toContain('/close');
   });
 
   it('also says what erasure will never touch', () => {
