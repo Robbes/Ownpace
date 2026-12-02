@@ -1,6 +1,7 @@
-# PgBouncer as edoburu/pgbouncer builds it, with seven of Alpine's packages at
+# PgBouncer as edoburu/pgbouncer builds it, with ten of Alpine's packages at
 # the versions that carry their fixes, until upstream's image carries them
-# (workplan 0119, 2026-11-13, for alpha.8; OpenSSL's two since 2026-12-01).
+# (workplan 0119, 2026-11-13, for alpha.8; OpenSSL's two since 2026-12-01,
+# BusyBox's three since 2026-12-02).
 #
 # WHY. managed.yml's pgbouncer ran `edoburu/pgbouncer:v1.26.1-p0` as pulled.
 # The image scan of main on 2026-11-13 (Security Scan run 43492635512, Trivy,
@@ -26,6 +27,10 @@
 # 3.5 release, that evening. This file takes 3.5.10-r0, under the three-day
 # floor's exception for a security fix (docs/security-fix-fast-path.md,
 # switch 2).
+# On 2026-12-02 the image scan (Security Scan run 46872284145) read three
+# more: busybox, busybox-binsh and ssl_client 1.37.0-r31, one high each,
+# CVE-2026-140044, fixed in 1.37.0-r32, which this file takes under the same
+# exception.
 #
 # WHAT LOADS THEM, read on 2026-11-13 from the layers of both platform images
 # (linux/arm64 3e89f389…, linux/amd64 a26a00a5…, each blob checked against its
@@ -47,23 +52,28 @@
 # So these are almost certainly out of anybody's reach here, as the Postgres
 # image's were (#1880). They go all the same: a finding nobody can reach
 # still hides the next one that somebody can, and the scan counts 79.
+# busybox, busybox-binsh and ssl_client (added 2026-12-02) are the image's
+# shell and its tools, and busybox wget's helper for TLS. The image scan names
+# CVE-2026-140044 in them and the version that fixes it, and nothing more, so
+# this file claims no reach for it either way: they go because the scan
+# reads it.
 #
 # WHAT IT IS. Upstream's image as it is, and two RUNs. The first, as root,
-# takes the seven from Alpine's own repository, the base's
+# takes the ten from Alpine's own repository, the base's
 # /etc/apk/repositories, which apk checks against the index Alpine signs with
 # the keys in the base, at the exact versions it names: never a floor, so a
 # later day cannot build anything else under the same name. zlib is 1.4-r0,
 # not the 1.3.2-r1 the scan names as the first fix: Alpine's 3.24 moved to
 # 1.4 on 2026-11-06 (aports 3.24-stable, bdf501c8), and keeps only the newest
 # build of a package in a stable branch. The RUN fails loudly
-#   - before it installs, when the base's copy of any of the seven is no older
+#   - before it installs, when the base's copy of any of the ten is no older
 #     than the version named here. Upstream's image carries that fix then:
 #     THE WAY OUT, below;
 #   - when apk cannot install those exact versions, with a message of its own
 #     after apk's. Either the machine cannot reach Alpine's mirror
 #     (dl-cdn.alpinelinux.org), and the same command goes through once it
 #     can, or the mirror no longer serves those versions: THE RISK, below;
-#   - after it installs, unless exactly those seven packages changed, to
+#   - after it installs, unless exactly those ten packages changed, to
 #     exactly those versions, and nothing else was installed, upgraded or
 #     removed.
 # Then the user is upstream's again, `postgres` (uid 70), as the image's
@@ -98,12 +108,16 @@
 # database); x86_64's index served it at 16:39 UTC and 3.5.10-r0 in its place
 # by 18:41 UTC, and aarch64's served neither of the two at 16:40, 17:40 or
 # 18:41 UTC. This file takes 3.5.10-r0, as the Postgres builds do, and the
-# builds in images.yml prove the mirror serves it for both platforms.
+# builds in images.yml prove the mirror serves it for both platforms. On
+# 2026-12-02, busybox, busybox-binsh and ssl_client: the image scan names
+# 1.37.0-r32 as the fix (Trivy's, from Alpine's security database). Alpine's
+# index was not read; the builds in images.yml, on both platforms, prove
+# what its mirror serves.
 #
 # THE RISK, taken as #1880 took it for the databases. A build reaches Alpine's
 # mirror as well as Docker Hub, once per machine and name (THE NAME, below).
 # And Alpine keeps only its newest build of a package: the day it moves one
-# of the seven again, a machine without this name cannot build it, and `up`
+# of the ten again, a machine without this name cannot build it, and `up`
 # stops at the build with the RUN's message. A machine that has the name is
 # not touched, so neither stack shows it. It shows first where the image is
 # built afresh: the weekly image scan's pgbouncer leg (security-scan.yml,
@@ -131,11 +145,11 @@
 # Either pull request fails here until this file is read again: when the new
 # base carries a package at the version named, the first RUN says so by
 # name. Take that package out of the RUN, its three lists and the two
-# messages that name the seven, and out of the guard in the same change:
+# messages that name the ten, and out of the guard in the same change:
 # scripts/a-rebuild-upstream-has-not-made.unit.test.ts holds the RUN to its
 # own list, PINS, and until that loses the package too its failures ask for
 # the package back; then they name its cases that still mention it. Once the
-# lists are empty, upstream's image carries all seven, and the whole build
+# lists are empty, upstream's image carries all ten, and the whole build
 # goes: managed.yml's pgbouncer runs `edoburu/pgbouncer:<tag>@<digest>`
 # again, without `build:` and `pull_policy:`, and this file, its job in
 # images.yml, its Dependabot entry and its guard are deleted.
@@ -162,12 +176,14 @@ SHELL ["/bin/ash", "-o", "pipefail", "-c"]
 # Root for the one RUN that needs it: apk replaces files root owns.
 USER root
 
-# libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3,
-# musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0, exactly,
-# from Alpine's signed repository, and nothing else (WHAT IT IS, above).
+# busybox 1.37.0-r32, busybox-binsh 1.37.0-r32, libcrypto3 3.5.10-r0, libpq
+# 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3,
+# postgresql18-client 18.7-r0, ssl_client 1.37.0-r32 and zlib 1.4-r0,
+# exactly, from Alpine's signed repository, and nothing else (WHAT IT IS,
+# above).
 RUN set -eu; \
     installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed | sort; }; \
-    for pin in libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 zlib=1.4-r0; do \
+    for pin in busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 ssl_client=1.37.0-r32 zlib=1.4-r0; do \
       name="${pin%%=*}"; fixed="${pin#*=}"; \
       have="$(installed | awk -F= -v name="$name" '$1 == name { print $2 }')"; \
       if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
@@ -176,16 +192,16 @@ RUN set -eu; \
       fi; \
     done; \
     installed > /tmp/apk-before; \
-    apk add --no-cache libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 zlib=1.4-r0 || { \
-      echo "Alpine's libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0 and zlib 1.4-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's pooler image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/pgbouncer/Dockerfile names (its header, THE RISK)." >&2; \
+    apk add --no-cache busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 ssl_client=1.37.0-r32 zlib=1.4-r0 || { \
+      echo "Alpine's busybox 1.37.0-r32, busybox-binsh 1.37.0-r32, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r32 and zlib 1.4-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's pooler image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/pgbouncer/Dockerfile names (its header, THE RISK)." >&2; \
       exit 1; \
     }; \
     installed > /tmp/apk-after; \
     added="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was)' /tmp/apk-before /tmp/apk-after)"; \
     gone="$(awk 'NR == FNR { now[$0] = 1; next } !($0 in now) { sub(/=.*/, ""); print }' /tmp/apk-after /tmp/apk-before)"; \
     rm /tmp/apk-before /tmp/apk-after; \
-    if [ "$added" != "$(printf 'libcrypto3=3.5.10-r0\nlibpq=18.7-r0\nlibssl3=3.5.10-r0\nmusl-utils=1.2.6-r3\nmusl=1.2.6-r3\npostgresql18-client=18.7-r0\nzlib=1.4-r0')" ] || [ "$gone" != "$(printf 'libcrypto3\nlibpq\nlibssl3\nmusl-utils\nmusl\npostgresql18-client\nzlib')" ]; then \
-      echo "The install changed more than libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client and zlib, or took other versions of them. Installed: $(printf '%s' "$added" | tr '\n' ' '). Replaced or removed: $(printf '%s' "$gone" | tr '\n' ' ')." >&2; \
+    if [ "$added" != "$(printf 'busybox-binsh=1.37.0-r32\nbusybox=1.37.0-r32\nlibcrypto3=3.5.10-r0\nlibpq=18.7-r0\nlibssl3=3.5.10-r0\nmusl-utils=1.2.6-r3\nmusl=1.2.6-r3\npostgresql18-client=18.7-r0\nssl_client=1.37.0-r32\nzlib=1.4-r0')" ] || [ "$gone" != "$(printf 'busybox-binsh\nbusybox\nlibcrypto3\nlibpq\nlibssl3\nmusl-utils\nmusl\npostgresql18-client\nssl_client\nzlib')" ]; then \
+      echo "The install changed more than busybox, busybox-binsh, libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client, ssl_client and zlib, or took other versions of them. Installed: $(printf '%s' "$added" | tr '\n' ' '). Replaced or removed: $(printf '%s' "$gone" | tr '\n' ' ')." >&2; \
       exit 1; \
     fi
 

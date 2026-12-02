@@ -376,6 +376,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `packages/ledger/src/a-scope-that-failed-on-our-side.unit.test.ts` the scope's tag; both failed
   on the old code.
 
+### Security
+
+- **BusyBox's CVE-2026-140044 leaves the images built here: the databases, the pooler, the web
+  image and GoAccess take Alpine's BusyBox 1.37.0-r32** (workplan 0119; the image scan of
+  2026-12-02, Security Scan run 46872284145, read it at one high in each of busybox,
+  busybox-binsh and ssl_client 1.37.0-r31 in each of those images; GoAccess carries no
+  ssl_client). The fix is 1.37.0-r32, which the images take from Alpine's signed repository,
+  under the three-day floor's exception for a security fix (`docs/security-fix-fast-path.md`,
+  switch 2): no waiver was needed.
+  - Both Postgres builds take the three at exactly 1.37.0-r32, in a RUN of their own that refuses
+    a base carrying any but 1.37.0-r31, under a new name,
+    `localhost/postgres:18.7-alpine-b1608f492988`, which each machine builds at its next `up`,
+    restarting its databases once.
+  - The pooler's build takes them with its seven packages, ten now, at exactly 1.37.0-r32, as
+    `localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The web image's build takes the three at 1.37.0-r32 or later, over the 1.37.0-r31 of its
+    base, and refuses a base that carries the fix. It names a floor, as for OpenSSL: live builds
+    the image at every deploy, and Alpine's mirror keeps only a package's newest build.
+  - GoAccess's build takes busybox and busybox-binsh at 1.37.0-r32 or later, first in its run
+    stage, while apk is still there, and refuses a base that carries the fix. Its name,
+    `localhost/goaccess:1.12`, stays; the first visit count after a deploy builds it.
+  - The site's nginx (`deploy/compose/www.yml`) still runs 1.37.0-r31: it is upstream's image as
+    pulled, and upstream had not rebuilt the tag on 2026-12-02, so its pin waits for that rebuild.
+
 ## [0.2.0-alpha.27] - 2026-12-01
 
 The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an
