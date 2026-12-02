@@ -21,7 +21,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, rmdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, rmSync, rmdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +43,7 @@ import {
   pgVersionOf,
   pgliteLayout,
   readVerified,
+  renameSoon,
   type CarryOverSummary,
   type PgliteLayout,
 } from './pglite-directory.ts';
@@ -155,37 +156,6 @@ function removeWorkArea(layout: PgliteLayout, log: Logger): void {
   }
 }
 
-/** The codes Windows answers a rename with while another program holds a file of it open a moment. */
-const HELD_ON_WINDOWS = new Set(['EPERM', 'EBUSY', 'EACCES']);
-
-/**
- * A rename, tried again for a few seconds on Windows, where a virus scanner, an indexer or a backup
- * holds a file open for a moment and the rename is refused meanwhile. Elsewhere it is one rename.
- * Exported for its test.
- */
-export async function renameSoon(
-  from: string,
-  to: string,
-  how: {
-    readonly rename?: (from: string, to: string) => void;
-    readonly sleep?: (ms: number) => Promise<void>;
-    readonly platform?: NodeJS.Platform;
-  } = {},
-): Promise<void> {
-  const rename = how.rename ?? renameSync;
-  const sleep = how.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
-  const platform = how.platform ?? process.platform;
-  for (let wait = 50; ; wait *= 2) {
-    try {
-      rename(from, to);
-      return;
-    } catch (err) {
-      if (platform !== 'win32' || !HELD_ON_WINDOWS.has(codeOf(err) ?? '') || wait > 3200) throw err;
-      await sleep(wait);
-    }
-  }
-}
-
 /** Why a rename in the data root was refused, and what to do about it, where the appliance runs. */
 function renameHint(): string {
   return process.platform === 'win32'
@@ -264,11 +234,23 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
   const usable = !existsSync(layout.dir) || isEmptyDirectory(layout.dir);
   if (kept.length > 0 && checked !== null && usable) {
     // Stopped between the two renames: the 18 directory is kept already, the checked one waits.
-    if (existsSync(layout.dir)) rmdirSync(layout.dir);
-    await renameSoon(checked.attempt.newCluster, layout.dir);
+    const keptPath = kept[kept.length - 1]!;
+    try {
+      if (existsSync(layout.dir)) rmdirSync(layout.dir);
+      await renameSoon(checked.attempt.newCluster, layout.dir);
+    } catch (err) {
+      throw new PgliteNotReady(
+        `A carry-over stopped between its two renames: the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} ` +
+          `directory is kept as ${keptPath}, and the checked PostgreSQL ${PGLITE_POSTGRES_MAJOR} database waits ` +
+          `at ${checked.attempt.newCluster}, but it could not be moved into ${layout.dir} ` +
+          `(${(err as Error).message}): ${renameHint()}. Then start this release's appliance again: it ` +
+          `finishes the move first. Do not start the release before this one until then: it would find no ` +
+          `database in ${layout.dir}, make a new, empty one there, and begin the migration anew.`,
+        { cause: err },
+      );
+    }
     flushDirectory(layout.root);
     removeWorkArea(layout, log);
-    const keptPath = kept[kept.length - 1]!;
     log.warn(`[pglite] a carry-over stopped inside its swap; the checked PostgreSQL ${PGLITE_POSTGRES_MAJOR} directory is now ${layout.dir}`);
     return { carriedOver: { ...checked.summary, kept: keptPath }, kept: keptNow() };
   }
@@ -371,8 +353,11 @@ async function carryOverNow(
     );
   }
 
-  // The swap: two renames in one data root. Before the first, the original is as it was.
+  // The swap: two renames in one data root. Before the first, the original is as it was. The work
+  // area's own entry goes to the disk first: a rename the disk had before it would leave the kept
+  // directory, and no checked database beside it.
   const kept = join(layout.root, keptName(layout, now()));
+  flushDirectory(layout.root);
   try {
     await renameSoon(layout.dir, kept);
   } catch (err) {

@@ -188,6 +188,37 @@ function codeOf(err: unknown): string | undefined {
   return (err as { code?: string } | null)?.code;
 }
 
+/** The codes Windows answers a rename with while another program holds a file of it open a moment. */
+const HELD_ON_WINDOWS = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/**
+ * A rename, tried again for a few seconds on Windows, where a virus scanner, an indexer or a backup
+ * holds a file open for a moment and the rename is refused meanwhile. Elsewhere it is one rename.
+ * Its own module's, so that a test sees the start call it.
+ */
+export async function renameSoon(
+  from: string,
+  to: string,
+  how: {
+    readonly rename?: (from: string, to: string) => void;
+    readonly sleep?: (ms: number) => Promise<void>;
+    readonly platform?: NodeJS.Platform;
+  } = {},
+): Promise<void> {
+  const rename = how.rename ?? renameSync;
+  const sleep = how.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const platform = how.platform ?? process.platform;
+  for (let wait = 50; ; wait *= 2) {
+    try {
+      rename(from, to);
+      return;
+    } catch (err) {
+      if (platform !== 'win32' || !HELD_ON_WINDOWS.has(codeOf(err) ?? '') || wait > 3200) throw err;
+      await sleep(wait);
+    }
+  }
+}
+
 /**
  * The PostgreSQL major a cluster directory was made by, from the `PG_VERSION`
  * file every one has at its root; null when there is no cluster there.

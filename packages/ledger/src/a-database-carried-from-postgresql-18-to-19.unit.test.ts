@@ -54,9 +54,10 @@ import {
   pgVersionOf,
   pgliteLayout,
   readVerified,
+  renameSoon,
 } from './pglite-directory.ts';
 import { holdPgliteLock } from './pglite-lock.ts';
-import { PgliteNotReady, moveCommand, readyPgliteDirectory, removeCommand, renameSoon } from './pglite-ready.ts';
+import { PgliteNotReady, moveCommand, readyPgliteDirectory, removeCommand } from './pglite-ready.ts';
 import { carryOver, whyItFailed } from './pglite-carry-over.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations', import.meta.url));
