@@ -42,7 +42,14 @@ export function linkRefusal(err: unknown, locale: Locale, t: (key: StringKey) =>
   const data: unknown = err.response.data;
   if (data && typeof data === 'object') {
     const d = data as { message?: unknown; messageNl?: unknown; reason?: unknown; reasonNl?: unknown };
-    if (nonEmpty(d.message)) return locale === 'nl' && nonEmpty(d.messageNl) ? d.messageNl : d.message;
+    if (nonEmpty(d.message)) {
+      if (locale !== 'nl') return d.message;
+      if (nonEmpty(d.messageNl)) return d.messageNl;
+      // Or its Dutch is `reasonNl`, beside a `reason` that is the same
+      // sentence: the API's rate limit answers its 429 so, and `/api/grant`
+      // and `/api/view` sit behind it (workplan 0182 T2, as `serverMessage`).
+      return d.reason === d.message && nonEmpty(d.reasonNl) ? d.reasonNl : d.message;
+    }
     if (nonEmpty(d.reason)) return locale === 'nl' && nonEmpty(d.reasonNl) ? d.reasonNl : d.reason;
   }
   // An answer with no sentence in it: a proxy's page, or a body that names

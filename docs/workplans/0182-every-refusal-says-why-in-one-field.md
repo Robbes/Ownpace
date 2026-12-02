@@ -22,7 +22,7 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §2. |
 | T1 One writer for a refusal, and a guard that every refusal goes through it | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `writeRefusal` (`apps/api/src/write-refusal.ts`); the guard lists today's 571 in 47 files by file and count, the list only shrinking. |
 | T2 The web's one reader reads both Dutch fields | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `serverMessage` says `reasonNl`: the rate limit's 429 reaches a Dutch reader in Dutch (§2.4). |
-| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1). |
+| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer: today an unmatched `/api/*` gets Express's HTML 404 (`apps/api/src/index.ts`). |
 | T4 The appliance's refusals | builder | 🕓 alpha.28 | M. |
 | T5 The description: one `Error`, its siblings, and Schemathesis | builder | 🕓 alpha.28, with T3's last | S. |
 | T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🕓 alpha.28 | S to M. 0006 §Y's leftover. |
@@ -30,12 +30,13 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
 
 **2026-12-01: T1 and T2 built, in #2291, for alpha.28.** `writeRefusal`
-(`apps/api/src/write-refusal.ts`) writes the one shape and refuses a sentence or a status's name as
-the code, an empty sentence, a 500 and the old fields. `every-refusal-goes-through-the-writer.unit.test.ts`
-lists the 571 refusals written in place in 47 files, as §2.1 counted them, and the four consent
-pages that answer from 400 up another way, each list held at or under where it started.
-`serverMessage` says `reasonNl` beside `reason`, so the rate limit's 429 reaches a Dutch reader in
-Dutch. It merges after alpha.27's tag.
+(`apps/api/src/write-refusal.ts`) writes the one shape and refuses a code that is no code or the
+answered status's own name, an empty sentence, a 500 and the old fields.
+`every-refusal-goes-through-the-writer.unit.test.ts` lists the 566 refusals written in place in 45
+files (§2.1's 571, less five answers that are no refusals, named) and 23 answered another way, each
+list's total held to a ceiling that T3 lowers. `serverMessage` and the link pages' `linkRefusal`
+say `reasonNl` beside `reason`, so the rate limit's 429 reaches a Dutch reader in Dutch. It merges
+after alpha.27's tag.
 
 ## 1. In short
 

@@ -60,18 +60,37 @@ export type DoorFields = Readonly<Record<string, unknown>> & {
   readonly [K in (typeof NOT_A_DOORS_FIELD)[number]]?: never;
 };
 
+/**
+ * A code, as far as its type can tell: lowercase, with no space, dash or dot
+ * (D2). A code computed at run time is a `string`, and is checked when it runs.
+ */
+type CodeOf<C extends string> = string extends C
+  ? C
+  : C extends Lowercase<C>
+    ? C extends `${string}${' ' | '-' | '.'}${string}`
+      ? never
+      : C
+    : never;
+
+/** No field but a refusal's own: a door's own go in `fields`. */
+type OnlyARefusalsOwn<S> = { readonly [K in Exclude<keyof S, keyof Refusal>]: never };
+
 /** A code: lowercase letters, digits and underscores, starting with a letter (D2). */
 const CODE = /^[a-z][a-z0-9_]*$/;
 
 /**
- * Every status's name as a code would spell it (`not_found`, `too_many_requests`):
- * no code, since the status already says it (D2).
+ * A status's name as a code would spell it: `Not Found`, `not_found`. The
+ * answered status's own is no code, since the status already says it (D2);
+ * another status's name is a code like any other (a 409 that answers
+ * `not_found` when the link it would withdraw is gone).
  */
-const A_STATUS_NAME = new Set(
-  Object.values(STATUS_CODES).flatMap((name) =>
-    name ? [name.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word !== '').join('_')] : [],
-  ),
-);
+function asCode(name: string): string {
+  return name
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word !== '')
+    .join('_');
+}
 
 /**
  * Answer a refusal: `status`, from 400 up and not 500, with `{ error,
@@ -81,7 +100,12 @@ const A_STATUS_NAME = new Set(
  * that says a job could not be queued, a 503); a 500 is a fault, said with a
  * reference by `serverFault`.
  */
-export function writeRefusal(res: Response, status: number, said: Refusal, fields?: DoorFields): void {
+export function writeRefusal<const S extends Refusal>(
+  res: Response,
+  status: number,
+  said: S & OnlyARefusalsOwn<S> & { readonly error: CodeOf<S['error']> },
+  fields?: DoorFields,
+): void {
   if (!Number.isInteger(status) || status < 400 || status > 599) {
     throw new RangeError(`writeRefusal: status ${status} is no refusal's; a refusal answers from 400 to 599`);
   }
@@ -93,9 +117,10 @@ export function writeRefusal(res: Response, status: number, said: Refusal, field
       `writeRefusal: error ${JSON.stringify(said.error)} is no code; a code is lowercase letters, digits and underscores`,
     );
   }
-  if (A_STATUS_NAME.has(said.error)) {
+  const name = STATUS_CODES[status];
+  if (name !== undefined && said.error === asCode(name)) {
     throw new TypeError(
-      `writeRefusal: error ${said.error} is a status's name, which the status already says; the code says what was refused`,
+      `writeRefusal: error ${said.error} is ${status}'s own name, which the status already says; the code says what was refused`,
     );
   }
   if (typeof said.message !== 'string' || said.message.trim() === '') {

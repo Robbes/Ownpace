@@ -72,15 +72,43 @@ describe('writeRefusal: what it will not write', () => {
     }
     return '(nothing thrown)';
   };
-  const res = {} as Response;
+  /**
+   * A response that says so when it is reached: a call that throws anything
+   * else threw before it answered, which is what these cases hold.
+   */
+  const ANSWERED = 'ANSWERED: the writer reached the response';
+  const res = {
+    status: () => {
+      throw new Error(ANSWERED);
+    },
+  } as unknown as Response;
 
   it('a code that is a sentence or a status name (D2)', () => {
     for (const code of ['Not found', 'Unauthorized', 'Validation error', 'too-many', 'TooMany', '', '1st', 'a b']) {
       expect(thrown(() => writeRefusal(res, 400, { error: code, message: 'x' }))).toMatch(/code/);
     }
-    for (const code of ['not_found', 'unauthorized', 'bad_request', 'forbidden', 'conflict', 'too_many_requests', 'bad_gateway']) {
-      expect(thrown(() => writeRefusal(res, 409, { error: code, message: 'x' }))).toMatch(/status's name/);
+  });
+
+  it("the answered status's own name as its code, and only that one (D2)", () => {
+    const named: ReadonlyArray<readonly [number, string]> = [
+      [400, 'bad_request'],
+      [401, 'unauthorized'],
+      [403, 'forbidden'],
+      [404, 'not_found'],
+      [409, 'conflict'],
+      [429, 'too_many_requests'],
+      [502, 'bad_gateway'],
+    ];
+    for (const [status, code] of named) {
+      expect(thrown(() => writeRefusal(res, status, { error: code, message: 'x' }))).toMatch(
+        new RegExp(`error ${code} is ${status}'s own name`),
+      );
     }
+    // Another status's name is a code like any other: a grant link's 409
+    // answers `not_found` when the link it would withdraw is gone
+    // (`routes/view.ts`, `withdraw-grant.ts`).
+    expect(thrown(() => writeRefusal(res, 409, { error: 'not_found', message: 'x' }))).toBe(ANSWERED);
+    expect(thrown(() => writeRefusal(res, 404, { error: 'conflict', message: 'x' }))).toBe(ANSWERED);
   });
 
   it('no sentence for the person (D1), or a Dutch that is none', () => {
@@ -97,9 +125,15 @@ describe('writeRefusal: what it will not write', () => {
 
   it('a status that is no refusal, and a 500, which is a fault with a reference (`serverFault`)', () => {
     for (const status of [200, 204, 301, 399, 600, 404.5]) {
-      expect(thrown(() => writeRefusal(res, status, { error: 'x', message: 'x' }))).toMatch(/status/);
+      expect(thrown(() => writeRefusal(res, status, { error: 'x', message: 'x' }))).toBe(
+        `writeRefusal: status ${status} is no refusal's; a refusal answers from 400 to 599`,
+      );
     }
-    expect(thrown(() => writeRefusal(res, 500, { error: 'x', message: 'x' }))).toMatch(/serverFault/);
+    expect(thrown(() => writeRefusal(res, 500, { error: 'x', message: 'x' }))).toBe(
+      'writeRefusal: a 500 is a fault on our side, said with a reference by serverFault',
+    );
+    // And a refusal in the shape reaches the response.
+    expect(thrown(() => writeRefusal(res, 409, { error: 'x', message: 'x' }))).toBe(ANSWERED);
   });
 
   it("a door's field named as one of the refusal's own, or as the old ones", () => {
@@ -115,7 +149,16 @@ describe('writeRefusal: what it will not write', () => {
     const old: Refusal = { error: 'x', message: 'x', reason: 'x' };
     // @ts-expect-error — nor beside it, as a door's own field.
     const fields = () => writeRefusal(res, 409, r, { reasonNl: 'x' });
-    expect([old, fields].length).toBe(2);
+    const withDetails = { error: 'invalid', message: 'x', details: [] };
+    // @ts-expect-error — a door's own field handed in with the refusal's, not in `fields`.
+    const stray = () => writeRefusal(res, 400, withDetails);
+    // @ts-expect-error — a sentence written as the code (D2).
+    const sentence = () => writeRefusal(res, 404, { error: 'Not found', message: 'x' });
+    // @ts-expect-error — a code with a dash (D2).
+    const dashed = () => writeRefusal(res, 429, { error: 'too-many', message: 'x' });
+    // A code computed at run time is checked when it runs.
+    const computed = (code: string) => () => writeRefusal(res, 409, { error: code, message: 'x' });
+    expect([old, fields, stray, sentence, dashed, computed].length).toBe(6);
   });
 });
 

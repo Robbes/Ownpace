@@ -1,0 +1,65 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * A LINK HOLDER READS A REFUSAL IN THE PAGE'S LANGUAGE (workplan 0145 T6;
+ * 0182 T2, the review of #2291).
+ *
+ * The grant and view pages say every refusal through `linkRefusal`, and
+ * `/api/grant` and `/api/view` sit behind the API's rate limit, which answers
+ * its 429 with `message`, and with `reason` and its Dutch, `reasonNl`, beside
+ * it, and no `messageNl` (`apps/api/src/api-rate-limit.ts`). The reader took
+ * `message` and its `messageNl` only, so a Dutch link holder read the limit
+ * in English. It reads the Dutch of the sentence it shows, as `serverMessage`
+ * does, and never the Dutch of another one.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { AxiosError, AxiosHeaders } from 'axios';
+import { linkRefusal } from './link-refusal.ts';
+import type { StringKey } from '../i18n/strings.ts';
+
+const config = { headers: new AxiosHeaders() };
+const refused = (status: number, data: unknown) =>
+  new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST', config, {}, {
+    status,
+    statusText: '',
+    headers: {},
+    config,
+    data,
+  });
+/** The page's own words stand in as their key. */
+const t = (key: StringKey) => `<${key}>`;
+
+const EN =
+  'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
+const NL =
+  'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
+/** What the limiter answers: `{ error, message: en, ...reasonPair(API_TOO_MANY_REQUESTS) }`. */
+const TOO_MANY = { error: 'Too many requests', message: EN, reason: EN, reasonNl: NL };
+
+describe('linkRefusal: the Dutch of the sentence it shows', () => {
+  it('nl: the rate limit is said in Dutch', () => {
+    expect(linkRefusal(refused(429, TOO_MANY), 'nl', t)).toBe(NL);
+  });
+  it('en: the rate limit is said in English', () => {
+    expect(linkRefusal(refused(429, TOO_MANY), 'en', t)).toBe(EN);
+  });
+  it('nl: `messageNl` first, where both Dutch fields are there', () => {
+    expect(linkRefusal(refused(409, { ...TOO_MANY, messageNl: 'De zin.' }), 'nl', t)).toBe('De zin.');
+  });
+  it('nl: a `reasonNl` of another sentence than `message` is not said for it', () => {
+    const two = { message: 'The first sentence.', reason: 'Another sentence.', reasonNl: 'Een andere zin.' };
+    expect(linkRefusal(refused(409, two), 'nl', t)).toBe(two.message);
+  });
+  it('nl: a refusal that says why in `reason` alone, in its `reasonNl`', () => {
+    expect(linkRefusal(refused(410, { reason: 'Gone.', reasonNl: 'Weg.' }), 'nl', t)).toBe('Weg.');
+  });
+  it('nl, with no Dutch: the English as served', () => {
+    expect(linkRefusal(refused(429, { ...TOO_MANY, reasonNl: '' }), 'nl', t)).toBe(EN);
+  });
+  it("a failure with no sentence is the page's own", () => {
+    expect(linkRefusal(refused(502, '<html>Bad gateway</html>'), 'nl', t)).toBe('<link.unreadable>');
+    expect(linkRefusal(new AxiosError('Network Error', 'ERR_NETWORK', config), 'nl', t)).toBe('<link.unreachable>');
+    expect(linkRefusal(new Error('not a request'), 'nl', t)).toBe('<link.unreadable>');
+  });
+});
