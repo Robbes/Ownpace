@@ -50,7 +50,9 @@ export function fromOurDatabase(thrown: unknown): unknown {
       // A value that cannot take a property: wrapped below, kept as the cause.
     }
   }
-  const wrapped = new Error(thrown instanceof Error ? thrown.message : String(thrown), { cause: thrown });
+  const wrapped = new Error(thrown instanceof Error ? thrown.message : String(thrown));
+  // Set as `new Error(text, { cause })` would; the web's compiler target has no ErrorOptions.
+  Object.defineProperty(wrapped, 'cause', { value: thrown, enumerable: false, writable: true, configurable: true });
   Object.defineProperty(wrapped, OUR_DATABASE, { value: true, enumerable: false, configurable: true });
   return wrapped;
 }
