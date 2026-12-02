@@ -21,6 +21,8 @@ const seen = vi.hoisted(() => ({
   readCopy: '',
   /** A code the swap's renames are refused with, as Windows refuses one while a file is held open. */
   refuseRenames: null as string | null,
+  /** The second look at the directory finds a file changed, as a process writing it meanwhile would. */
+  changeTheDirectory: false,
 }));
 
 vi.mock('./pglite-directory.ts', async (importOriginal) => {
@@ -29,8 +31,11 @@ vi.mock('./pglite-directory.ts', async (importOriginal) => {
   return {
     ...real,
     fileSnapshot: (dir: string) => {
-      seen.calls.push(`fileSnapshot ${dir}, ${fs.existsSync(seen.readCopy) ? 'after' : 'before'} the copy`);
-      return real.fileSnapshot(dir);
+      const after = fs.existsSync(seen.readCopy);
+      seen.calls.push(`fileSnapshot ${dir}, ${after ? 'after' : 'before'} the copy`);
+      const snapshot = real.fileSnapshot(dir);
+      if (after && seen.changeTheDirectory) snapshot.set('base/5/2619', '8192 written meanwhile');
+      return snapshot;
     },
     flushTree: (...args: Parameters<typeof real.flushTree>) => {
       seen.calls.push(`flushTree ${args[0]}`);
@@ -117,6 +122,30 @@ describe('a carry-over on the disk, in order', () => {
       `flushDirectory ${work}`,
     ]);
   }, 120_000);
+
+  it('stops at a copy the directory changed under, before it opens either engine or writes anything', async () => {
+    const root = freshRoot();
+    const from = join(root, 'pglite');
+    mkdirSync(join(from, 'base', '5'), { recursive: true });
+    writeFileSync(join(from, 'PG_VERSION'), '18\n');
+    writeFileSync(join(from, 'base', '5', '2619'), 'x'.repeat(8192));
+    const work = pgliteLayout(from).work;
+    const attempt = attemptAt(join(work, 'attempt-20261202T090000Z-0000000b'));
+    mkdirSync(attempt.dir, { recursive: true });
+    seen.readCopy = attempt.readCopy;
+    seen.calls.length = 0;
+    seen.changeTheDirectory = true;
+    try {
+      await expect(
+        carryOver({ from, readCopy: attempt.readCopy, to: attempt.newCluster, verified: attempt.verified }),
+      ).rejects.toThrow(/changed while it was copied \(base\/5\/2619/);
+    } finally {
+      seen.changeTheDirectory = false;
+    }
+    expect(seen.calls).toEqual([`fileSnapshot ${from}, before the copy`, `fileSnapshot ${from}, after the copy`]);
+    expect(existsSync(attempt.newCluster)).toBe(false);
+    expect(existsSync(attempt.verified)).toBe(false);
+  });
 
   it('flushes the data root before, between and after the swap\'s two renames, each tried again where Windows refuses one', async () => {
     const root = freshRoot();
