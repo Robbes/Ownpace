@@ -2,7 +2,66 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-01 (update this block at the end of every session)
+## Status — 2026-12-02 (update this block at the end of every session)
+
+**2026-12-02: `v0.2.0-alpha.27` is released, its nights waived (T2, T4); live skips it.** Read
+from GitHub on 2026-12-02. Times are UTC.
+
+- **C is `3f027f48`**, the squash of #2290, merged on 2026-12-01 at 23:01:42. The waiver (#2287,
+  `5966e881`, 2026-12-01 20:53) merged before it, so nothing merged after C before the tag. On C,
+  all green: CI run 46765770201 (its jobs 23:01:44 to 23:34:50, `ci-complete` included), Security
+  Scan run 46765769630, Images run 46765769788, Semgrep run 46765769952, Dockerfile lint run
+  46765769700, CodeQL run 46765769923 and the workflow audit, run 46765770053.
+- **In the counted nights' place**, waived for alpha.27 (*"I waive nights and waiting for both
+  alphas"*, #2287), dispatched on `main` at C: `windows-payload.yml` run 46765796722 (win-x64, its
+  smoke on Windows included, 23:01:54 to 23:02:51); E2E (managed), run 46765800754 (23:01:55 to
+  23:08:53); then E2E (self-hosted) on Postgres, run 46766978169 (23:09:14 to 23:18:12), and on
+  PGlite, run 46768491340 (23:18:33 to 23:27:13), one at a time, each in one attempt.
+- **The image scans ran before the tag**: Security Scan run 46765788415, dispatched on C with
+  `image_scans`, 23:02:41 to 23:04:58, green, 19 images scanned. It was dispatched while C's own
+  Images run (to 23:05:57) was still building; C changed nothing the images hold (#2289 is a plan,
+  #2290 the E2E's own files), so the images it read hold what C's do. So did the scan of the
+  running API (0178): Schemathesis run 46765792701, dispatched on C, 23:01:52 to 23:04:58, green.
+- **Release.** The owner ran it from their own account on 2026-12-02: first a preflight, Release
+  run 46869952905 (`mode` `preflight`, 11:18:49 to 11:19:46), green. Then Release run 46870252860
+  (`mode` `release`), with `waive_nights` set to the owner's words, in one attempt. Its own
+  preflight passed (11:20:41 to 11:21:24): the managed chain's 70 migrations and the ledger's 73
+  unchanged, so both upgrade gates ran their mechanics from alpha.26 and no migration. It waited at
+  its approve job until the owner approved in the `release` environment (the job ran 11:23:55 to
+  11:23:58); then the gate scan of C (run 46870865185, 11:24:00 to 11:25:52) and the tag (11:26:11)
+  succeeded. The publish job's Security Scan on the tag, run 46871236043 (11:26:35 to 11:27:56),
+  made the release with its body and SBOM; the images, run 46871550056 (11:28:30 to 11:30:59), and
+  the Windows zip, run 46871548244 (11:28:29 to 11:30:20), both on the tag, were green; and verify
+  passed, the run ending at 11:31:59.
+- **What the release carries, uploaded by `github-actions[bot]`:** `bom.json` (924,464 bytes, with
+  the release at 11:27:45), `ownpace-appliance-win-x64-v0.2.0-alpha.27.zip` (50,233,133 bytes,
+  11:30:15) and each image's own SBOM for both platforms: eight files
+  `ownpace-{api,selfhost,web,worker}-0.2.0-alpha.27.linux-*.spdx.json` (11:30:53 to 11:30:54).
+  Verify, which reads them, passed.
+- **The tag.** `v0.2.0-alpha.27` is tag object `4b57095d…` on `3f027f48`, made by
+  `github-actions[bot]` at 11:26:11. Its message has the lines *Release run:
+  https://github.com/Robbes/Ownpace/actions/runs/46870252860*, *Proved by: CI run #6926, Security
+  Scan run #7123 on main, windows-payload run #85; gate scan
+  https://github.com/Robbes/Ownpace/actions/runs/46870865185* and the owner's waiver line, which
+  ends *in their words: "waived"*.
+- **After the tag**, Security Scan run 46872284145, dispatched on `main` with `image_scans`
+  (11:32:53 to 11:34:50), read the release's own images with the rest: 19 images, none past its end
+  of life. The api, worker and appliance images, `edge` and `release` alike, have no critical or
+  high finding. In production, no critical finding; of the high ones, the identity provider's 1 and
+  gatus's 5 wait on an upstream release (0178), the site's nginx keeps OpenSSL's 2 until upstream
+  rebuilds it, and one is new that day: CVE-2026-140044, in BusyBox 1.37.0-r31, in every Alpine
+  image, the web image (`edge` and `release`), the site's nginx, the database's, the pooler's, the
+  visits count's and the appliance's database image. BusyBox 1.37.0-r32 fixes it, and the images
+  built here take it on `main` for alpha.28 (0119).
+- **The freeze ended with the tag.** The first merge after it is #2291 (`a700ee7e`, 11:35),
+  alpha.28's.
+- **Live skips alpha.27:** on 2026-12-02, after the release, the owner asked *"Can i skip
+  deployment of alpha 27 and go with 28 or later?"* and decided *"Ok, skip 27 on live"*, so live
+  goes from alpha.26 straight to alpha.28 or a later alpha, as it went from alpha.23 to alpha.25
+  past alpha.24, and the deploy from alpha.26 that the fold's entry below describes is not made.
+- **Next: alpha.28** carries plan 0182, one field for a refusal's sentence across the API, which
+  the owner put in the next alpha on 2026-12-01 (*"2 not yet, in next alpha"*), and plan 0181's
+  move of the appliance's database to PGlite 0.6 (PostgreSQL 19).
 
 **2026-12-01: alpha.27 parked again, for the PGlite gates and the plan for one error field (T2).**
 The owner wrote on 2026-12-01, of plan 0181's first two tasks and the plan for one error field:
