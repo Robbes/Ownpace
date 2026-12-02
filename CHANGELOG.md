@@ -34,7 +34,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (`/api/people/:personId/links`). `error` is a code, `message` the sentence and `messageNl` its
   Dutch, in the register of the person whose link it answers, and a door's own fields stay beside
   them (`limit`, `until`, `live`, `field`, `faces`, `tries`, a validation's `details`). Every
-  `reasonNl` these routes answered is a `messageNl` now, with the same Dutch; a refusal that said
+  `reasonNl` these routes refused with is a `messageNl` now, with the same Dutch; a refusal that said
   its sentence as `reason`, or as both `message` and `reason`, says it once, as `message`. A card
   that cannot be asked keeps saying why in its own `notReady`, which is no refusal (0182 D7). Codes
   renamed where a program might have matched them: a button for a provider the API has no door for,
