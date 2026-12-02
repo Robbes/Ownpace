@@ -225,6 +225,10 @@ describe('serverMessage — a fault on our side', () => {
     expect(serverMessage(answered(500, { error: 'x', message: 'Something else went wrong.' }))).toBe(
       'Something else went wrong.',
     );
+    // A 500 that quotes a reference in a sentence other than `serverFault`'s is not ours to reword.
+    expect(serverMessage(answered(500, { error: 'x', message: 'Oops. Reference 0a0b0c0d; see the log.' }))).toBe(
+      'Oops. Reference 0a0b0c0d; see the log.',
+    );
     expect(serverMessage(answered(409, { error: 'x', message: 'Busy. Reference 1a2b3c4d.' }))).toBe(
       'Busy. Reference 1a2b3c4d.',
     );
@@ -242,8 +246,10 @@ describe('serverMessage — a fault on our side', () => {
     expect(referenceIn(new Error('Reference 1a2b3c4d'))).toBeUndefined();
   });
 
-  it("says the appliance's fault as every fault of ours, from its `message` (0182 T7)", () => {
-    // The appliance's catch, in the one shape: it said its sentence as `error`.
+  it("says the appliance's fault in the appliance's own sentence, from its `message` (0182 T7)", () => {
+    // The appliance's catch, in the one shape: it said its sentence as `error`. Its owner runs it, so
+    // its sentence sends them to its log, not to us (the owner, 2026-12-02, "a"): it is said as served,
+    // in either language, and its reference is still found for a problem report.
     const appliance = {
       error: 'unhandled',
       message:
@@ -251,9 +257,10 @@ describe('serverMessage — a fault on our side', () => {
         'input caused. Reference 5e6f7a8b: its log has the detail under it.',
     };
     publishLocale('en');
-    expect(serverMessage(answered(500, appliance))).toBe(
-      'Something went wrong on our side, not something your input caused. Try again in a moment. Reference 5e6f7a8b: mention it when you contact us.',
-    );
+    expect(serverMessage(answered(500, appliance))).toBe(appliance.message);
+    publishLocale('nl');
+    expect(serverMessage(answered(500, appliance))).toBe(appliance.message);
+    expect(referenceIn(answered(500, appliance))).toBe('5e6f7a8b');
     // The sentence in `error`, as the appliance answered it until T7, is no sentence of the fault.
     expect(referenceIn(answered(500, { error: appliance.message }))).toBeUndefined();
   });

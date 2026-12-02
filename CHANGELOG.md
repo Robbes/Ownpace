@@ -398,8 +398,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     (`faultBody`, `@openmig/shared`). A request it failed on said its sentence with a reference
     as `error`, and says it as `message`, under the API's catch's code, `unhandled`; an apply
     press's `removed_not_recorded` said its sentence as `reason`, and says it as `message`. The
-    web says the first as it says every fault of ours, in the reader's language with the
-    reference. Statuses and sentences do not change. **Code renamed** where a program might have
+    web shows the first as the appliance says it, pointing its owner to its log with the
+    reference (the owner, 2026-12-02), and keeps its own words, in the reader's language, for the
+    API's fault sentence alone. Statuses and sentences do not change. **Code renamed** where a program might have
     matched it: the appliance's fault, whose `error` was its sentence → `unhandled`.
   - **The web reads the one shape and nothing else.** `serverMessage`, `refusalWords`,
     `linkRefusal`, the Delete-all panel and the permissions download read `message` and

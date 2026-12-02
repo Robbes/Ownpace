@@ -16,7 +16,9 @@ the API's catch's code, where it said it as `error`, and an apply press's
 `removed_not_recorded` as `message`, where it said `reason`, through a 500 case of the
 appliance's writer (`writeFault`) on rules now shared with the API's (`faultBody`). Both guards
 are at their target: the API's lists no refusal written in place, and the appliance's names each
-fault call and no exemption that says an old field. No new words, in either language. T8: the
+fault call and no exemption that says an old field. The web shows the appliance's fault in its own sentence, which sends its owner to its log, and
+says `answer.fault` for the API's fault sentence alone (the owner, 2026-12-02, in their words
+*"a"*). No new words, in either language. T8: the
 CHANGELOG says which fields went and what to read instead; ADR-0049's operative rule, the i18n
 boundary, the runbook's apply section and the description's one prose line say `message`. What
 is no refusal keeps its fields (D7). Left: nothing of 0182; E2E on all three lanes runs on the

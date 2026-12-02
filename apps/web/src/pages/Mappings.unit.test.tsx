@@ -138,7 +138,7 @@ describe('Migrations — a failed read is never an empty list (hard rule 9)', ()
     listMock.mockRejectedValue(
       axios500(
         'Something went wrong listing your migrations — this is a fault on our side, not ' +
-          'something your input caused. Reference 1a2b3c4d; quoting it finds the detail in the server log.',
+          'something your input caused. Reference 1a2b3c4d: mention it when you contact us.',
       ),
     );
 
@@ -762,7 +762,7 @@ describe('Migrations — Delete takes two presses, and says what it does (0037 T
         error: 'delete_failed',
         message:
           'Something went wrong deleting this migration — this is a fault on our side, not ' +
-          'something your input caused. Reference 1a2b3c4d; quoting it finds the detail in the server log.',
+          'something your input caused. Reference 1a2b3c4d: mention it when you contact us.',
       }),
     );
 

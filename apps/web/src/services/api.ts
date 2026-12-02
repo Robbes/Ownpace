@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { z } from 'zod';
-import { NOT_A_MEMBER, issuePathForLog } from '@openmig/shared';
+import { NOT_A_MEMBER, issuePathForLog, referenceInFaultOnOurSide } from '@openmig/shared';
 import { activeLocale, tActive } from '../i18n/active-locale.ts';
 import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -156,18 +156,21 @@ apiClient.interceptors.response.use(
  * falls back to the transport message only when there is no body to show.
  * When nothing of ours answered at all (no network, a timeout, a gateway's
  * 502, 503 or 504), the sentence is ours, in the reader's language
- * (`answer.unreachable`). So is a fault on our side (a 500 whose sentence
- * carries a reference, `serverFault`): its sentence is English only, and the
- * page around it is in the reader's language, so it is said in theirs
- * (`answer.fault`), with the reference kept so it can be quoted to us.
+ * (`answer.unreachable`). So is a fault on our side (a 500 whose sentence is
+ * `serverFault`'s, `faultOnOurSide` in `@openmig/shared`): its sentence is
+ * English only, and the page around it is in the reader's language, so it is
+ * said in theirs (`answer.fault`), with the reference kept so it can be quoted
+ * to us. The appliance's fault is said as it answered it: its owner runs it,
+ * and its sentence sends them to its log, not to us (the owner, 2026-12-02).
  */
 export function serverMessage(err: unknown): string {
   if (axios.isAxiosError(err)) {
     const data: unknown = err.response?.data;
-    // `serverFault`'s answer, and only its: a 500 whose sentence carries a
-    // reference. A 502 that carries one (a report not delivered) has its own
-    // sentence to say, and says it.
-    const reference = err.response?.status === 500 ? referenceIn(err) : undefined;
+    // `serverFault`'s answer, and only its: a 500 whose sentence is
+    // `faultOnOurSide`'s. A 502 that carries a reference (a report not
+    // delivered) has its own sentence to say, and says it; so has the
+    // appliance's fault, whose sentence points its owner to its log (0182 T7).
+    const reference = err.response?.status === 500 ? referenceInOurFault(data) : undefined;
     if (reference) return tActive('answer.fault', { reference });
     if (data && typeof data === 'object') {
       // The one shape every refusal answers, on both editions (workplan 0182):
@@ -196,6 +199,13 @@ export function serverMessage(err: unknown): string {
     return tActive('answer.unreadable', { reference: referenceFor(unreadable) });
   }
   return err instanceof Error ? err.message : String(err);
+}
+
+/** The reference in a body whose `message` is `serverFault`'s sentence, or undefined. */
+function referenceInOurFault(data: unknown): string | undefined {
+  if (!data || typeof data !== 'object') return undefined;
+  const { message } = data as { message?: unknown };
+  return typeof message === 'string' ? referenceInFaultOnOurSide(message) : undefined;
 }
 
 /**
