@@ -24,7 +24,11 @@ describe('passwordLimit', () => {
     expect((await request(app).put('/x')).status).toBe(200);
     const third = await request(app).put('/x');
     expect(third.status).toBe(429);
-    expect(third.body).toEqual({ error: 'too_many_tests' });
+    // A code and a sentence of ours (workplan 0182 T3); the page words it itself.
+    expect(third.body).toEqual({
+      error: 'too_many_tests',
+      message: 'Too many passwords were tested from one place in the last hour. Try again later.',
+    });
     expect(Number(third.headers['retry-after'])).toBeGreaterThan(0);
     expect(reached).toBe(2);
   });

@@ -30,7 +30,7 @@ process.env.GRANT_PASSWORD_TESTS_PER_HOUR = '1000';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
-import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import { expiryFromDays, issueMappingLink, pgliteDriver, runMigrations, withTenant } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
@@ -86,6 +86,22 @@ vi.mock('@openmig/core', async (importOriginal) => {
 
 const { default: grantRoutes } = await import('./grant.ts');
 const { accountRef } = await import('./migrations/person-grant-subject.ts');
+const { ALREADY_CONNECTED, NOTHING_LEFT_TO_GRANT } = await import('./migrations/person-grant-ending.ts');
+
+/**
+ * What the route says where it answered a code alone until workplan 0182 T3:
+ * a sentence of ours in English, for a program. The page words each itself.
+ */
+const SAID = {
+  json_only: 'Send the password as JSON (application/json).',
+  body_too_large: 'The body is larger than the 4 KiB this route reads.',
+  refused_login: 'The server did not accept this password. Check it and try again.',
+  unreachable: 'The server could not be reached. This is not your password. Try again in a few minutes.',
+  face_missing: 'Your password works, but the server gives no access to some of what this link copies.',
+  card_locked: 'Too many tries on this link. Ask the person who sent you the link for a new one.',
+} as const;
+/** The body's own refusals (§5.3 step 2), by code. */
+const BODY_CODES = ['body_not_an_object', 'unknown_key', 'ref_missing', 'values_missing', 'values_not_the_fields'];
 
 const app = express();
 app.use(express.json());
@@ -133,9 +149,12 @@ describe('the body (§5.3 step 2)', () => {
       .type('form')
       .send(`ref=${ICLOUD_REF}&password=${ANNAS_ICLOUD}`);
     expect(form.status).toBe(415);
+    // A code and a sentence of ours, in the one shape (workplan 0182 T3).
+    expect(form.body).toEqual({ error: 'json_only', message: SAID.json_only });
 
     const big = await put(token, { ref: ICLOUD_REF, values: { password: 'x'.repeat(5000) } });
     expect(big.status).toBe(413);
+    expect(big.body).toEqual({ error: 'body_too_large', message: SAID.body_too_large });
 
     for (const body of [
       { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD }, extra: 1 },
@@ -148,10 +167,18 @@ describe('the body (§5.3 step 2)', () => {
       const res = await put(token, body);
       expect(res.status, JSON.stringify(Object.keys(body))).toBe(400);
       expect(JSON.stringify(res.body)).not.toContain(ANNAS_ICLOUD);
+      expect(BODY_CODES).toContain(res.body.error);
+      expect(Object.keys(res.body).sort()).toEqual(['error', 'message']);
+      expect(res.body.message).toMatch(/^Send .+\.$/);
     }
     const unknown = await put(token, { ref: 'not-a-card-ref', values: { password: ANNAS_ICLOUD } });
     expect(unknown.status).toBe(409);
-    expect(unknown.body.error).toBe('not_this_account');
+    // The route's one sentence for this code, as its store says it too.
+    expect(unknown.body).toEqual({
+      error: 'not_this_account',
+      message: NOTHING_LEFT_TO_GRANT.en,
+      messageNl: NOTHING_LEFT_TO_GRANT.nl,
+    });
     // Nothing was tried for any of them.
     expect(server.logins).toHaveLength(0);
   });
@@ -159,6 +186,20 @@ describe('the body (§5.3 step 2)', () => {
   it('answers 404 for a link that is not a person’s grant link', async () => {
     const res = await put('p.not-a-link.at-all', { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } });
     expect([401, 404]).toContain(res.status);
+    // A migration's own link has no password page (§13): as if no door were
+    // here, in the code and sentence of an address with nothing at it.
+    const own = await withTenant(driver, R.tenant, (db) =>
+      issueMappingLink(db, {
+        tenantId: R.tenant,
+        mappingId: R.icloudToSoverin,
+        purpose: 'grant',
+        createdBy: 'pat',
+        expiresAt: expiryFromDays(7),
+      }),
+    );
+    const theirs = await put(own.token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } });
+    expect(theirs.status).toBe(404);
+    expect(theirs.body).toEqual({ error: 'route_not_found', message: 'There is nothing at this address.' });
     expect(server.logins).toHaveLength(0);
   });
 });
@@ -170,13 +211,14 @@ describe('five tries, then locked (§5.5; D4, D5)', () => {
     for (const left of [4, 3, 2, 1, 0]) {
       const res = await put(token, { ref: ICLOUD_REF, values: { password: 'placeholder-wrong' } });
       expect(res.status).toBe(422);
-      expect(res.body).toEqual({ error: 'refused_login', tries: { left, locked: left === 0 } });
+      expect(res.body).toEqual({ error: 'refused_login', message: SAID.refused_login, tries: { left, locked: left === 0 } });
     }
     expect(server.logins).toHaveLength(5);
 
     const sixth = await put(token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } });
     expect(sixth.status).toBe(423);
-    expect(sixth.body).toEqual({ error: 'locked' });
+    // `card_locked`: a code is never its status's own name (423 Locked).
+    expect(sixth.body).toEqual({ error: 'card_locked', message: SAID.card_locked });
     expect(server.logins).toHaveLength(5);
 
     const [row] = await q('SELECT refused, locked_at FROM person_link_try WHERE link_id = $1', [id]);
@@ -215,7 +257,7 @@ describe('five tries, then locked (§5.5; D4, D5)', () => {
     server.answer = () => UNREACHABLE;
     const down = await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } });
     expect(down.status).toBe(422);
-    expect(down.body).toEqual({ error: 'unreachable', tries: { left: 5, locked: false } });
+    expect(down.body).toEqual({ error: 'unreachable', message: SAID.unreachable, tries: { left: 5, locked: false } });
 
     // The login works, and the mail face says no: face_missing, no try.
     server.answer = () => CONNECTED;
@@ -226,7 +268,12 @@ describe('five tries, then locked (§5.5; D4, D5)', () => {
     } as AccountQualification;
     const face = await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } });
     expect(face.status).toBe(422);
-    expect(face.body).toEqual({ error: 'face_missing', faces: ['email'], tries: { left: 5, locked: false } });
+    expect(face.body).toEqual({
+      error: 'face_missing',
+      message: SAID.face_missing,
+      faces: ['email'],
+      tries: { left: 5, locked: false },
+    });
 
     const [row] = await q('SELECT refused, locked_at FROM person_link_try WHERE link_id = $1', [id]);
     expect([row!.refused, row!.locked_at]).toEqual([0, null]);
@@ -320,7 +367,11 @@ describe('replay, revocation and whose account (§7.2, §7.5, D1, D3)', () => {
     expect((await put(token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } })).status).toBe(200);
     const replay = await put(token, { ref: ICLOUD_REF, values: { password: ANNAS_ICLOUD } });
     expect(replay.status).toBe(409);
-    expect(replay.body).toEqual({ error: 'already_connected' });
+    expect(replay.body).toEqual({
+      error: 'already_connected',
+      message: ALREADY_CONNECTED.en,
+      messageNl: ALREADY_CONNECTED.nl,
+    });
     expect(server.logins).toHaveLength(1);
   });
 
@@ -333,6 +384,8 @@ describe('replay, revocation and whose account (§7.2, §7.5, D1, D3)', () => {
     const res = await put(token, { ref: SOVERIN_REF, values: { password: ANNAS_SOVERIN } });
     expect(res.status).toBe(401);
     expect(res.body.error).toBe('link_spent');
+    expect(res.body.messageNl).toMatch(/^Deze link kan niet meer worden gebruikt\./);
+    expect(res.body).not.toHaveProperty('reason');
     const [c] = await q('SELECT secret_ref FROM connection WHERE id = $1', [R.soverin]);
     expect(c!.secret_ref).toBeNull();
     expect(await q('SELECT 1 FROM person_granted_connection WHERE connection_id = $1', [R.soverin])).toHaveLength(0);
@@ -365,7 +418,7 @@ describe('replay, revocation and whose account (§7.2, §7.5, D1, D3)', () => {
       });
       expect(res.status).toBe(409);
       expect(res.body.error).toBe('server_not_a_name');
-      expect(res.body.reasonNl).toEqual(expect.any(String));
+      expect(res.body.messageNl).toEqual(expect.any(String));
       expect(server.logins).toHaveLength(0);
     } finally {
       await q(

@@ -563,17 +563,17 @@ describe('the link pages’ wire (0145 T6)', () => {
     });
   }
 
-  // Which Dutch half each link refusal carries: the link check's own answers
-  // are `message`, a migration's are `reason`.
+  // Which Dutch half each link refusal carries: `messageNl`, the link check's
+  // own answers and a migration's alike since workplan 0182 T3.
   const PAIRED: ReadonlyArray<{ path: string; method: 'get' | 'post'; status: string; half: string }> = [
     { path: '/api/grant/{link}', method: 'get', status: '401', half: 'messageNl' },
-    { path: '/api/grant/{link}', method: 'get', status: '409', half: 'reasonNl' },
+    { path: '/api/grant/{link}', method: 'get', status: '409', half: 'messageNl' },
     { path: '/api/grant/{link}', method: 'get', status: '503', half: 'messageNl' },
     { path: '/api/grant/{link}/{provider}/authorize', method: 'post', status: '401', half: 'messageNl' },
-    { path: '/api/grant/{link}/{provider}/authorize', method: 'post', status: '409', half: 'reasonNl' },
+    { path: '/api/grant/{link}/{provider}/authorize', method: 'post', status: '409', half: 'messageNl' },
     { path: '/api/grant/{link}/{provider}/authorize', method: 'post', status: '503', half: 'messageNl' },
     { path: '/api/view/{link}', method: 'get', status: '401', half: 'messageNl' },
-    { path: '/api/view/{link}', method: 'get', status: '409', half: 'reasonNl' },
+    { path: '/api/view/{link}', method: 'get', status: '409', half: 'messageNl' },
     { path: '/api/view/{link}', method: 'get', status: '503', half: 'messageNl' },
     // Not a link's: a share the new system refused, said in our words (0136 T3).
     { path: '/api/migrations/{mappingId}/sharing/{grantId}/decision', method: 'post', status: '409', half: 'reasonNl' },

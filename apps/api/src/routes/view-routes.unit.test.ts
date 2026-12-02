@@ -358,8 +358,8 @@ describe('a migration that no longer exists', () => {
       const res = await request(app).get(`/api/view/${link.token}`);
       expect(res.status).toBe(409);
       expect(res.body.error).toBe('not_found');
-      expect(res.body.reason).toBe(MIGRATION_GONE.en);
-      expect(res.body.reasonNl).toBe(MIGRATION_GONE.nl);
+      expect(res.body.message).toBe(MIGRATION_GONE.en);
+      expect(res.body.messageNl).toBe(MIGRATION_GONE.nl);
     } finally {
       await withClient(async (q) => {
         await q('DELETE FROM mapping_link WHERE mapping_id = $1', [GONE]);

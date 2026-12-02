@@ -69,7 +69,7 @@ import { HttpTokenRevoker } from '@openmig/connectors';
 import {
   MIGRATION_GONE,
   PERSON_PAGE_GONE,
-  reasonPair,
+  messagePair,
   viewGrantFor,
   type MigrationView,
   type TokenRevoker,
@@ -78,6 +78,7 @@ import { readLinkAddressChanges } from '@openmig/managed';
 import { authenticateGrantLink, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { PersonLinkRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { registerOfPerson } from '../person-register.ts';
 import { answerAddressChangeThroughLink } from './link-address-changes.ts';
 import { withdrawGrant } from './withdraw-grant.ts';
@@ -142,7 +143,7 @@ router.get(
         // said in their register where the person is still there to have one (T7).
         if (!view) {
           const register = await registerOfPerson(pool(), tenantId, personId);
-          return void res.status(409).json({ error: 'not_found', ...reasonPair(PERSON_PAGE_GONE, register) });
+          return void writeRefusal(res, 409, { error: 'not_found', ...messagePair(PERSON_PAGE_GONE, register) });
         }
         return void res.json(view);
       }
@@ -191,7 +192,7 @@ router.get(
       if (!read) {
         // In both languages (workplan 0145 T6): the page shows the half it
         // is in, in the same line as a refused link.
-        return void res.status(409).json({ error: 'not_found', ...reasonPair(MIGRATION_GONE) });
+        return void writeRefusal(res, 409, { error: 'not_found', ...messagePair(MIGRATION_GONE) });
       }
 
       const { mapping, progress, stopped } = read;
@@ -259,10 +260,10 @@ router.post(
       if (req.personLink) {
         const parsed = PersonWithdrawalSchema.safeParse(req.body ?? {});
         if (!parsed.success) {
-          return void res.status(400).json({
+          return void writeRefusal(res, 400, {
             error: 'invalid_body',
-            reason: 'Send { account } or { destination } as this page read it.',
-            reasonNl: 'Stuur { account } of { destination } zoals deze pagina het las.',
+            message: 'Send { account } or { destination } as this page read it.',
+            messageNl: 'Stuur { account } of { destination } zoals deze pagina het las.',
           });
         }
         const { tenantId, personId, linkId } = req.personLink;
@@ -270,7 +271,7 @@ router.post(
           // A destination's password (0174 §4.3): removed here, nothing to revoke at the provider.
           const removed = await withdrawPersonDestination(pool(), { tenantId, personId, linkId }, parsed.data.destination);
           if (!removed.ok) {
-            return void res.status(409).json(withdrawalRefusalBody(removed, await registerOfPerson(pool(), tenantId, personId)));
+            return void writeRefusal(res, 409, withdrawalRefusalBody(removed, await registerOfPerson(pool(), tenantId, personId)));
           }
           return void res.json(removed.withdrawal);
         }
@@ -281,14 +282,14 @@ router.post(
           tokenRevoker(),
         );
         if (!result.ok) {
-          return void res.status(409).json(withdrawalRefusalBody(result, await registerOfPerson(pool(), tenantId, personId)));
+          return void writeRefusal(res, 409, withdrawalRefusalBody(result, await registerOfPerson(pool(), tenantId, personId)));
         }
         return void res.json(result.withdrawal);
       }
       const { tenantId, mappingId, linkId } = req.mappingLink!;
       const result = await withdrawGrant(pool(), { tenantId, mappingId, linkId }, tokenRevoker());
       if (!result.ok) {
-        return void res.status(409).json({ error: result.code, ...reasonPair(result.reason) });
+        return void writeRefusal(res, 409, { error: result.code, ...messagePair(result.reason) });
       }
       res.json(result.withdrawal);
     } catch (error) {

@@ -7,9 +7,9 @@
  * adds a person with an `imap` source on the demo Stalwart and a `nextcloud`
  * destination on the demo Nextcloud, both saved for them without a password;
  * opens their grant link; types five wrong passwords and a sixth that must be
- * answered `locked` without a login (the try row and Stalwart's own log both
- * say five); connects both on a new link; and looks for every password it
- * typed in the API's and the worker's log, the audit rows and the try rows.
+ * answered `card_locked` without a login (the try row and Stalwart's own log
+ * both say five); connects both on a new link; and looks for every password
+ * it typed in the API's and the worker's log, the audit rows and the try rows.
  *
  * No pull request runs the gate (T9 is the owner's), so a section that cannot
  * pass, or one that passes whatever the stack does, would merge green. These
@@ -88,7 +88,14 @@ const PAGE = {
   kind: 'person',
   accounts: [card('source', 'imap', SOURCE_REF, 'stalwart'), card('target', 'nextcloud', TARGET_REF, 'nextcloud')],
 };
-const refused = (left: number): Answer => [422, { error: 'refused_login', tries: { left, locked: left === 0 } }];
+const refused = (left: number): Answer => [
+  422,
+  {
+    error: 'refused_login',
+    message: 'The server did not accept this password. Check it and try again.',
+    tries: { left, locked: left === 0 },
+  },
+];
 const STALWART_FIVE = Array.from({ length: 5 }, (_, i) => `2026-11-25T00:00:0${i}Z INFO Authentication failed (auth.failed) accountName = "source@dev.local"`).join('\n');
 
 /** The whole section passing, as a stack built by T1 to T6 answers it. */
@@ -121,7 +128,11 @@ function passing(over: Api = {}): Api {
     [`GET /api/grant/${T1}`]: [200, PAGE],
     [`GET /api/grant/${T2}`]: [[200, PAGE], [401, { error: 'link_spent' }]],
     [`PUT /api/grant/${T1}/password wrong`]: [refused(4), refused(3), refused(2), refused(1), refused(0)],
-    [`PUT /api/grant/${T1}/password source`]: [423, { error: 'locked' }],
+    // `card_locked` since workplan 0182 T3: `locked` was its status's own name (423 Locked).
+    [`PUT /api/grant/${T1}/password source`]: [
+      423,
+      { error: 'card_locked', message: 'Too many tries on this link. Ask the person who sent you the link for a new one.' },
+    ],
     [`PUT /api/grant/${T2}/password source`]: [200, { connected: true, faces: ['email'], linkSpent: false }],
     [`PUT /api/grant/${T2}/password target`]: [200, { connected: true, faces: ['calendar'], linkSpent: true }],
     [`DELETE /api/migrations/${MAIL}`]: [200, {}],
@@ -283,7 +294,7 @@ describe('the gate types a person’s own passwords on their grant link', () => 
       'both of the person\'s migrations wait for them before any password',
       'the page shows two password cards, the source\'s on stalwart before the destination\'s on nextcloud, five tries each',
       'a wrong password refused by stalwart: 0 tries left',
-      'the sixth, the right password, answered locked',
+      'the sixth, the right password, answered card_locked',
       'the try row: five refused, locked',
       'stalwart\'s own log: five failed logins, not six',
       'the right passwords connected both, and the link is spent',

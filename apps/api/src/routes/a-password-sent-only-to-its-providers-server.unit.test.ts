@@ -231,8 +231,8 @@ describe('a host inside a private network is refused, nothing tried, nothing cou
       const res = await request(app).put(`/api/grant/${token}/password`).send({ ref, values });
       expect(res.status).toBe(409);
       expect(res.body.error).toBe('server_not_public');
-      expect(res.body.reason).toContain('private network');
-      expect(res.body.reasonNl).toContain('afgeschermd netwerk');
+      expect(res.body.message).toContain('private network');
+      expect(res.body.messageNl).toContain('afgeschermd netwerk');
       expect(JSON.stringify(res.body)).not.toContain('127.0.0.1');
     } finally {
       off();

@@ -55,10 +55,12 @@
  *
  * The page chooses its language, and nothing here does. What will be read goes
  * out as data-type codes, which the page words from its own dictionary, and
- * every refusal carries its Dutch beside its English (`reason`, `reasonNl`),
- * from the pairs in `@openmig/shared`. The authorize call names the page's
- * language, and it is recorded on the pending consent so the ending after
- * Google is in it too.
+ * every refusal carries its Dutch beside its English (`message`, `messageNl`,
+ * in the one shape every refusal answers since workplan 0182 T3), from the
+ * pairs in `@openmig/shared`. A card that cannot be asked says why in its own
+ * `notReady`, which is no refusal and keeps `reason` and `reasonNl` (0182 D7).
+ * The authorize call names the page's language, and it is recorded on the
+ * pending consent so the ending after Google is in it too.
  *
  * ## The owner's secret never leaves the server
  *
@@ -100,6 +102,7 @@ import {
   googleDeploymentClient,
   languageOf,
   localeOf,
+  messagePair,
   microsoftDeploymentClient,
   microsoftTenant,
   notReady as notReadyBecause,
@@ -119,6 +122,7 @@ import { passwordLimit, passwordLimiter, passwordThroughLink } from './grant-pas
 import { serverAgainstAddress } from './grant-server-domain.ts';
 import type { MappingLinkRequest, PersonLinkRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import {
   rawIpCallbackRefusal,
   unreachableCallbackRefusal,
@@ -394,7 +398,7 @@ async function answerForAPerson(res: Response, link: PersonLink): Promise<void> 
   const voice = await withTenantDb(link.tenantId, pool(), (db) => readPersonVoice(db, link.tenantId, link.personId));
   const register = registerOf(voice);
   const subject = await readPersonSubject(link);
-  if (!subject) return void res.status(409).json({ error: 'not_ready', ...reasonPair(NOTHING_TO_GRANT, register) });
+  if (!subject) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(NOTHING_TO_GRANT, register) });
   const { sent, checkedCompany, addressChanges } = await withTenantDb(link.tenantId, pool(), async (db) => ({
     // Who sent it (workplan 0176 §7, T3): the member's address, as before,
     // and the name and own number the page shows of them.
@@ -495,7 +499,7 @@ async function authorizeForAPerson(
   // pending consent keeps it, so the ending after the sign-in says it too.
   const register = await registerOfPerson(pool(), link.tenantId, link.personId);
   const subject = await readPersonSubject(link);
-  if (!subject) return void res.status(409).json({ error: 'not_ready', ...reasonPair(NOTHING_TO_GRANT, register) });
+  if (!subject) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(NOTHING_TO_GRANT, register) });
   // A destination's sign-in (Cirrux Drive, workplan 0174 §4.4, T5): its own
   // beginning, the card named by its ref.
   if ((GRANT_PROVIDERS[provider]?.targetKinds.size ?? 0) > 0) {
@@ -513,38 +517,38 @@ async function authorizeForAPerson(
             sameNamedAccount(provider, a.account, asked),
         )
       : undefined;
-  if (!account) return void res.status(409).json({ error: 'not_this_account', ...reasonPair(NOT_THIS_ACCOUNT, register) });
+  if (!account) return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOT_THIS_ACCOUNT, register) });
   if (account.granted && !asksAgainFor(link, account)) {
-    return void res.status(409).json({ error: 'already_granted', ...reasonPair(ALREADY_GRANTED, register) });
+    return void writeRefusal(res, 409, { error: 'already_granted', ...messagePair(ALREADY_GRANTED, register) });
   }
   if (!account.ask.ok) {
-    return void res.status(409).json({ error: 'not_ready', ...reasonPair(account.ask.reason, register) });
+    return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(account.ask.reason, register) });
   }
   // A sign-in source, found above; the type learns it here.
   if (account.ask.way !== 'sign-in') {
-    return void res.status(409).json({ error: 'not_this_account', ...reasonPair(NOT_THIS_ACCOUNT, register) });
+    return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOT_THIS_ACCOUNT, register) });
   }
 
   // WHOSE client, as decided, the values read only now.
   const client = linkClient(provider, account.ask.client, account.ask.connectionSecretRef);
   if (!client) {
-    return void res.status(409).json({
+    return void writeRefusal(res, 409, {
       error: 'not_ready',
       // A person's link says the account, never a migration (workplan 0176 D1, §21.3).
-      ...reasonPair(accountNotReady(forTheLinkHolder(provider).client_not_configured), register),
+      ...messagePair(accountNotReady(forTheLinkHolder(provider).client_not_configured), register),
     });
   }
 
   const redirectUri = callbackFor(req, provider);
   const ipRefusal = rawIpCallbackRefusal(redirectUri);
   if (ipRefusal) {
-    return void res.status(409).json({ error: 'raw_ip_callback', ...reasonPair(cannotSignInYetOnAPersonsLink(provider, ipRefusal), register) });
+    return void writeRefusal(res, 409, { error: 'raw_ip_callback', ...messagePair(cannotSignInYetOnAPersonsLink(provider, ipRefusal), register) });
   }
   const unreachable = unreachableCallbackRefusal(redirectUri, process.env.WEB_URL);
   if (unreachable) {
-    return void res.status(409).json({
+    return void writeRefusal(res, 409, {
       error: 'unreachable_callback',
-      ...reasonPair(cannotSignInYetOnAPersonsLink(provider, unreachable), register),
+      ...messagePair(cannotSignInYetOnAPersonsLink(provider, unreachable), register),
     });
   }
 
@@ -569,7 +573,7 @@ async function authorizeForAPerson(
     locale,
   });
   const begin = GRANT_PROVIDERS[provider]?.consentUrl;
-  if (!begin) return void res.status(409).json({ error: 'not_this_provider', ...reasonPair(NOT_THIS_PROVIDER, register) });
+  if (!begin) return void writeRefusal(res, 409, { error: 'not_this_provider', ...messagePair(NOT_THIS_PROVIDER, register) });
   res.json({
     url: begin({
       account: account.account,
@@ -605,30 +609,30 @@ async function authorizeTargetForAPerson(
     typeof ref === 'string'
       ? subject.accounts.find((a) => a.ref === ref && a.role === 'target' && a.way === 'sign-in' && a.provider === provider)
       : undefined;
-  if (!account) return void res.status(409).json({ error: 'not_this_account', ...reasonPair(NOT_THIS_ACCOUNT, register) });
+  if (!account) return void writeRefusal(res, 409, { error: 'not_this_account', ...messagePair(NOT_THIS_ACCOUNT, register) });
   if (account.granted && !asksAgainFor(link, account)) {
-    return void res.status(409).json({ error: 'already_granted', ...reasonPair(ALREADY_GRANTED, register) });
+    return void writeRefusal(res, 409, { error: 'already_granted', ...messagePair(ALREADY_GRANTED, register) });
   }
-  if (!account.ask.ok) return void res.status(409).json({ error: 'not_ready', ...reasonPair(account.ask.reason, register) });
+  if (!account.ask.ok) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(account.ask.reason, register) });
   const client = provider === 'cirrux' ? cirruxDeploymentClient() : null;
   const begin = GRANT_PROVIDERS[provider]?.consentUrl;
   const connectionId = account.ask.way === 'sign-in' ? account.ask.connectionId : undefined;
   if (!client || !begin || !connectionId) {
-    return void res.status(409).json({
+    return void writeRefusal(res, 409, {
       error: 'not_ready',
-      ...reasonPair(accountNotReady(FOR_THE_LINK_HOLDER.client_not_configured), register),
+      ...messagePair(accountNotReady(FOR_THE_LINK_HOLDER.client_not_configured), register),
     });
   }
   const redirectUri = callbackFor(req, provider);
   const ipRefusal = rawIpCallbackRefusal(redirectUri);
   if (ipRefusal) {
-    return void res.status(409).json({ error: 'raw_ip_callback', ...reasonPair(cannotSignInYetOnAPersonsLink(provider, ipRefusal), register) });
+    return void writeRefusal(res, 409, { error: 'raw_ip_callback', ...messagePair(cannotSignInYetOnAPersonsLink(provider, ipRefusal), register) });
   }
   const unreachable = unreachableCallbackRefusal(redirectUri, process.env.WEB_URL);
   if (unreachable) {
-    return void res.status(409).json({
+    return void writeRefusal(res, 409, {
       error: 'unreachable_callback',
-      ...reasonPair(cannotSignInYetOnAPersonsLink(provider, unreachable), register),
+      ...messagePair(cannotSignInYetOnAPersonsLink(provider, unreachable), register),
     });
   }
   const locale = localeOf((req.body as { locale?: unknown } | undefined)?.locale);
@@ -685,7 +689,7 @@ router.get(
       // asked to grant it anything, and the page says why in its language.
       if (await refusedAsClosed(res, tenantId, pool())) return;
       const loaded = await loadSubject(tenantId, mappingId);
-      if (!loaded.ok) return void res.status(409).json({ error: 'not_ready', ...reasonPair(loaded.reason) });
+      if (!loaded.ok) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(loaded.reason) });
       const { askedBy, checkedCompany } = await withTenantDb(tenantId, pool(), async (db) => ({
         askedBy: await readAskedBy(db, tenantId, linkId),
         checkedCompany: await readCheckedCompany(db, tenantId),
@@ -747,9 +751,10 @@ router.post(
   linkAuth,
   async (req: MappingLinkRequest, res: Response) => {
     const provider = req.params.provider;
-    // An address this router has no door at: as if it did not exist.
+    // An address this router has no door at: as if it did not exist, in the
+    // code and sentence of an address with nothing at it (workplan 0182 T3).
     if (!isGrantProviderId(provider) || GRANT_PROVIDERS[provider]?.consentUrl === undefined) {
-      return void res.status(404).json({ error: 'not_found' });
+      return void writeRefusal(res, 404, { error: 'route_not_found', message: 'There is nothing at this address.' });
     }
     try {
       const person = (req as PersonLinkRequest).personLink;
@@ -759,9 +764,9 @@ router.post(
       // be allowed to use what it granted.
       if (await refusedAsClosed(res, tenantId, pool())) return;
       const loaded = await loadSubject(tenantId, mappingId);
-      if (!loaded.ok) return void res.status(409).json({ error: 'not_ready', ...reasonPair(loaded.reason) });
+      if (!loaded.ok) return void writeRefusal(res, 409, { error: 'not_ready', ...messagePair(loaded.reason) });
       if (loaded.subject.provider !== provider) {
-        return void res.status(409).json({ error: 'not_this_provider', ...reasonPair(NOT_THIS_PROVIDER) });
+        return void writeRefusal(res, 409, { error: 'not_this_provider', ...messagePair(NOT_THIS_PROVIDER) });
       }
 
       const redirectUri = callbackFor(req, provider);
@@ -770,9 +775,9 @@ router.post(
         // 0089 T6's refusal, reached by a person who cannot act on it — so it
         // is wrapped rather than repeated raw. The detail stays, because the
         // owner will need it when this gets forwarded to them.
-        return void res.status(409).json({
+        return void writeRefusal(res, 409, {
           error: 'raw_ip_callback',
-          ...reasonPair(cannotSignInYet(ipRefusal)),
+          ...messagePair(cannotSignInYet(ipRefusal)),
         });
       }
       // The same wrapping for the loopback split (2026-09-01). The migrator can
@@ -781,9 +786,9 @@ router.post(
       // addressed to the person who can fix it.
       const unreachable = unreachableCallbackRefusal(redirectUri, process.env.WEB_URL);
       if (unreachable) {
-        return void res.status(409).json({
+        return void writeRefusal(res, 409, {
           error: 'unreachable_callback',
-          ...reasonPair(cannotSignInYet(unreachable)),
+          ...messagePair(cannotSignInYet(unreachable)),
         });
       }
 
