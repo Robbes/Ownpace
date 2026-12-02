@@ -66,6 +66,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it, `messageNl`, or the rate limit's `reasonNl` beside the same sentence (0182 §2.4). The managed
   smoke reads a sharing press's `message`. Statuses do not change, and neither do 500s, nor the
   pages a consent's callback answers a browser with.
+- **The connections, the problem reports and the reports of an unreadable answer refuse in the
+  one shape** (workplan 0182 T3, group 5a, #2299). Every refusal `apps/api/src/routes/connections.ts`
+  (`/api/connections`: the list, the add door, a Test, the folders, a rotation and a delete),
+  `problem-reports.ts` (`/api/problem-reports` and its preview) and `unreadable-answers.ts`
+  (`/api/unreadable-answers`) write themselves, and the connections' id reader's, now goes through
+  `writeRefusal`. The doors in front of them (sign-in, the closed organisation, the texts not
+  accepted, the limit on tests) answer as they did, and move with the last group. `error` is always
+  a code, `message` the sentence each said before as `reason`, or as `message` beside the status's
+  name, and `messageNl` its Dutch where the server has it: a rotation refused for an account the
+  person connected themselves keeps its Dutch so. A door's own fields stay beside them, unchanged:
+  `fields`, `migrations` and `used`, and `field`. Codes renamed where a program might have matched
+  them: the connections' `not_found` → `connection_not_found`, for an id that is no UUID too, and
+  `Unauthorized` → `not_signed_in`; every other code stays. A Test's and a folder listing's
+  `{ ok: false, reason }`, and a rotation's `notResumed`, are no refusals and stay as they are. The
+  managed smoke reads `archive_on_server`'s `message`. Statuses do not change, and neither do 500s.
 
 ### Fixed
 
