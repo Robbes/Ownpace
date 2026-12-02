@@ -63,7 +63,7 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import {
   authenticateSubject,
@@ -73,8 +73,14 @@ import {
 } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 
-const router = idsThatAreNoUuid(Router());
+// An organisation id that is no UUID names no invitation: refused under the
+// code an invitation that is not there is (`invitation_not_found`), in the
+// check's own sentence (workplan 0182 T3).
+const router = idsThatAreNoUuid(Router(), {
+  answers: { tenantId: (res: Response) => writeRefusal(res, 404, { error: 'invitation_not_found', message: NOT_FOUND }) },
+});
 
 /**
  * The `:tenantId` from the path, or null if it is not one id.
@@ -102,12 +108,12 @@ const answer = (
     try {
       const userId = req.userId;
       if (!userId) {
-        res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+        writeRefusal(res, 401, { error: 'not_signed_in', message: 'No subject on this request' });
         return;
       }
       const tenantId = pathTenantId(req);
       if (!tenantId) {
-        res.status(400).json({ error: 'Bad request', message: 'Name exactly one organisation.' });
+        writeRefusal(res, 400, { error: 'tenant_id_required', message: 'Name exactly one organisation.' });
         return;
       }
 
@@ -115,8 +121,8 @@ const answer = (
       if (outcome === 'notFound') {
         // Invisible and absent are the same answer, deliberately — see the
         // header. It is also honest: to this caller, the row is not there.
-        res.status(404).json({
-          error: 'Not Found',
+        writeRefusal(res, 404, {
+          error: 'invitation_not_found',
           message: 'No open invitation for you at that organisation.',
         });
         return;

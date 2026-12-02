@@ -540,7 +540,11 @@ describe('with the switch on while a text is still a draft, nobody is asked', ()
 
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(res.body.error).toBe('acceptance_not_asked');
+    expect(res.body.message).toBeTruthy();
     expect(res.body.messageNl).toBeTruthy();
+    // Said once, as `message` and `messageNl` (workplan 0182 T3).
+    expect(res.body).not.toHaveProperty('reason');
+    expect(res.body).not.toHaveProperty('reasonNl');
     expect(
       await count('SELECT count(*) AS n FROM legal_acceptance WHERE tenant_id = $1 AND subject = $2', [
         TENANT,

@@ -180,7 +180,8 @@ describe('POST /api/people with myself', () => {
     const res = await request(app).post('/api/people').send({ displayName: 'Carla', myself: 'yes' });
 
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('Validation error');
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.message).toBe('myself is true or false.');
     expect(await owner(`SELECT count(*)::int AS n FROM person`)).toEqual(before);
   });
 

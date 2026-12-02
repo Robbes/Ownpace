@@ -498,7 +498,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No open invitation for this caller there — or one they cannot see.
+          description: |
+            No open invitation for this caller there — or one they cannot see
+            (`invitation_not_found`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -548,7 +550,9 @@ paths:
                 required: [received, message]
         '400': { $ref: '#/components/responses/BadRequest' }
         '429':
-          description: More requests than expected from one place. Carries `Retry-After`.
+          description: |
+            More requests than expected from one place
+            (`too_many_access_requests`). Carries `Retry-After`.
           headers:
             Retry-After:
               schema: { type: integer }
@@ -634,14 +638,17 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such request — or one this caller cannot see. The same answer on purpose.
+          description: |
+            No such request — or one this caller cannot see
+            (`access_request_not_found`). The same answer on purpose.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
-            Already decided: deciding twice would create a second organisation
-            or lose the first. Or the address already owns one (`confirmWith`).
+            Already decided (`already_decided`): deciding twice would create a
+            second organisation or lose the first. Or the address already owns
+            one (`already_an_owner`, with `organisations` and `confirmWith`).
             Never for the owner's own number (workplan 0177 D17): the owner
             keeps count, and a grant past it is written like any other.
           content:
@@ -685,12 +692,12 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such request — or one this caller cannot see.
+          description: No such request — or one this caller cannot see (`access_request_not_found`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Already decided.
+          description: Already decided (`already_decided`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7254,7 +7261,9 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: This decision does not exist, or it is answered already. Nothing was written.
+          description: |
+            This decision does not exist, or it is answered already
+            (`not_pending`). Nothing was written.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -8005,7 +8014,7 @@ paths:
               schema: { type: string }
         '400':
           description: |
-            `Bad Request`: no mailbox to inventory. Neither `mailbox` nor
+            `missing_mailbox`: no mailbox to inventory. Neither `mailbox` nor
             `mappingId` names one: both absent, or blank once trimmed. Refused
             before anything is read, and not counted against the member's
             test limit.
@@ -8015,7 +8024,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: |
-            `Not found`: the migration named by `mappingId` was deleted while
+            `migration_not_found`: the migration named by `mappingId` was deleted while
             its report was being made, after its mailbox was read (workplan
             0162). Nothing of its account is read.
             Or `mappingId` is no UUID, so it names no migration: answered
@@ -8025,13 +8034,14 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
-            `Conflict`: the migration named records no mailbox to inventory.
+            `address_unstated`: the migration named records no mailbox to inventory.
             Or `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and the report, which reads its accounts with
             their stored access, is not made. Or a test (workplan 0162), with
-            `message` and its Dutch, `messageNl`: `code: test_migration`, the
-            source gave a share of a test migration without saying what it is
-            on; `code: test_organisation`, a report that names no migration,
+            `message` and its Dutch, `messageNl`, and the code again as `code`:
+            `test_migration`, the source gave a share of a test migration
+            without saying what it is on; `test_organisation`, a report that
+            names no migration,
             asked in a test organisation, which is read per migration
             (`mappingId`): one marked as a test (workplan 0162 T1), also while
             it holds no migration, or one whose migrations carry a marker.
@@ -9773,9 +9783,9 @@ paths:
                   held: { type: boolean }
                   since: { type: string, format: date-time }
                   message: { type: string }
-        '400': { description: message was given and is not a string. }
+        '400': { description: '`invalid_body`: message was given and is not a string.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: Not an operator — an absence rather than a refusal. }
+        '404': { description: '`hold_not_found`: not an operator — an absence rather than a refusal.' }
     delete:
       tags: [Platform]
       summary: Lift the hold
@@ -9795,7 +9805,7 @@ paths:
                 properties:
                   held: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: No hold is open, or the caller is not an operator. }
+        '404': { description: '`hold_not_found`: no hold is open, or the caller is not an operator.' }
 
   /api/platform-pause/history:
     get:
@@ -11442,15 +11452,13 @@ components:
       description: |
         An acceptance offered while this deployment asks nobody: its switch is
         off, or a text is still a draft (workplan 0139 T3). Nothing was
-        written. `message` and `reason` carry one English sentence,
-        `messageNl` and `reasonNl` its Dutch.
+        written. `message` carries one English sentence, and `messageNl` its
+        Dutch.
       properties:
         error: { type: string, enum: [acceptance_not_asked] }
         message: { type: string }
         messageNl: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
-      required: [error, message, messageNl, reason, reasonNl]
+      required: [error, message, messageNl]
 
     VersionNotCurrent:
       type: object
@@ -11463,8 +11471,6 @@ components:
         error: { type: string, enum: [version_not_current] }
         message: { type: string }
         messageNl: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
         stale:
           type: array
           items: { $ref: '#/components/schemas/LegalDocument' }
@@ -11475,7 +11481,7 @@ components:
             privacy: { type: string }
             terms: { type: string }
           required: [alpha, privacy, terms]
-      required: [error, message, messageNl, reason, reasonNl, stale, current]
+      required: [error, message, messageNl, stale, current]
 
     Invitation:
       type: object

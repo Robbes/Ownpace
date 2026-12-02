@@ -258,7 +258,7 @@ describe('a pending decision', () => {
     fetchDecisions.mockResolvedValue({ decisions: [PENDING] });
     dismissDecision.mockRejectedValue({
       response: {
-        data: { message: 'This decision does not exist or has already been answered.' },
+        data: { error: 'not_pending', message: 'This decision does not exist or has already been answered.' },
       },
     });
     renderScreen();

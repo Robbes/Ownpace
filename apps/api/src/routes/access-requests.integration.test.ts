@@ -118,6 +118,7 @@ describe('POST /api/access-requests', () => {
     ]) {
       const res = await request.post('/api/access-requests').send(body);
       expect(res.status, `should have refused ${JSON.stringify(body).slice(0, 60)}`).toBe(400);
+      expect(res.body.error).toBe('invalid_body');
     }
     expect(await rows()).toEqual([]);
   });

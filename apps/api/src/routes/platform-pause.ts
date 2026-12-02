@@ -41,6 +41,7 @@ import {
 import { authenticateSubject, getDbPool } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 
 const router = idsThatAreNoUuid(Router());
 
@@ -52,7 +53,7 @@ function pool(): Pool | LedgerDriver {
 }
 
 const noSubject = (res: Response): void => {
-  res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+  writeRefusal(res, 401, { error: 'not_signed_in', message: 'No subject on this request' });
 };
 
 /**
@@ -110,10 +111,7 @@ router.post('/', authenticateSubject, async (req: AuthenticatedRequest, res: Res
     if (!userId) return noSubject(res);
     const body = (req.body ?? {}) as { message?: unknown };
     if (body.message !== undefined && typeof body.message !== 'string') {
-      res.status(400).json({
-        error: 'Bad request',
-        message: 'message must be a string when it is given',
-      });
+      writeRefusal(res, 400, { error: 'invalid_body', message: 'message must be a string when it is given' });
       return;
     }
     const started = await withSubject(pool(), userId, async (db) =>
@@ -125,7 +123,8 @@ router.post('/', authenticateSubject, async (req: AuthenticatedRequest, res: Res
     if (!started) {
       // Not an operator. The same answer the support views give: no rows, so
       // nothing to report — and no hint that there was anything to be refused.
-      res.status(404).json({ error: 'Not found', message: 'No such resource' });
+      // Under the code a lift with no hold open gets, for the same reason.
+      writeRefusal(res, 404, { error: 'hold_not_found', message: 'No such resource' });
       return;
     }
     res.status(201).json({
@@ -149,7 +148,7 @@ router.delete('/', authenticateSubject, async (req: AuthenticatedRequest, res: R
     if (!ended) {
       // Nothing open, or not an operator — the same answer on purpose (see
       // endPlatformPause).
-      res.status(404).json({ error: 'Not found', message: 'No hold is open' });
+      writeRefusal(res, 404, { error: 'hold_not_found', message: 'No hold is open' });
       return;
     }
     res.json({ held: false });

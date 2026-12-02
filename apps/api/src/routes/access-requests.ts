@@ -41,7 +41,7 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Request, Response } from 'express';
 import { Pool } from 'pg';
 import { z } from 'zod';
@@ -62,9 +62,25 @@ import {
   type TellOutcome,
 } from '../access-notify.ts';
 import { serverFault } from '../server-fault.ts';
+import { refuseInvalid } from '../refuse-invalid.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { createKnockLimiter, knockLimitFromEnv, type KnockLimiter } from '../knock-limit.ts';
 
-const router = idsThatAreNoUuid(Router());
+// A request id that is no UUID is refused under the code a request that is not
+// there is (`access_request_not_found`), in the check's own sentence (workplan
+// 0182 T3).
+const router = idsThatAreNoUuid(Router(), {
+  answers: { id: (res: Response) => writeRefusal(res, 404, { error: 'access_request_not_found', message: NOT_FOUND }) },
+});
+
+/**
+ * The operator's doors' refusals, in the one shape (workplan 0182 T3): no
+ * subject on the request; a path that names no request; and a request the
+ * subject's view does not hold, absent or not theirs to see alike.
+ */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'No subject on this request' } as const;
+const REQUEST_ID_REQUIRED = { error: 'request_id_required', message: 'Name exactly one request id.' } as const;
+const NO_SUCH_REQUEST = { error: 'access_request_not_found', message: 'No such access request.' } as const;
 
 let _dbPool: Pool | null = null;
 function getSharedPool(): Pool {
@@ -166,8 +182,8 @@ router.post('/', async (req: Request, res: Response) => {
     if (!limiter().take(callerKey(req))) {
       const retryAfter = limiter().retryAfterSeconds(callerKey(req));
       res.set('Retry-After', String(retryAfter));
-      res.status(429).json({
-        error: 'Too many requests',
+      writeRefusal(res, 429, {
+        error: 'too_many_access_requests',
         message:
           'That is more requests than we expected from one place. Try again later, or write ' +
           'to us directly — nothing is lost.',
@@ -179,7 +195,7 @@ router.post('/', async (req: Request, res: Response) => {
     if (!parsed.success) {
       // The field-level detail is the asker's own form coming back to them, so
       // it is safe and it is what makes the form usable.
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
     const body = parsed.data;
@@ -375,14 +391,14 @@ router.get('/', authenticateSubject, async (req: AuthenticatedRequest, res: Resp
   try {
     const userId = req.userId;
     if (!userId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
 
     const asked = req.query.state;
     if (asked !== undefined && !isRequestState(asked)) {
-      res.status(400).json({
-        error: 'Bad request',
+      writeRefusal(res, 400, {
+        error: 'invalid_query',
         message: `state must be one of ${REQUEST_STATES.join(', ')} — not ${JSON.stringify(asked)}.`,
       });
       return;
@@ -517,17 +533,17 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
   try {
     const userId = req.userId;
     if (!userId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
     const id = pathId(req);
     if (!id) {
-      res.status(400).json({ error: 'Bad request', message: 'Name exactly one request id.' });
+      writeRefusal(res, 400, REQUEST_ID_REQUIRED);
       return;
     }
     const parsed = DecisionSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
 
@@ -631,26 +647,32 @@ router.post('/:id/grant', authenticateSubject, async (req: AuthenticatedRequest,
       // 409, and it names them: an operator deciding whether this is a double
       // press or a genuine second organisation needs to know WHICH ones already
       // exist, and a bare "already owns one" sends them to go and look.
-      res.status(409).json({
-        error: 'Conflict',
-        message:
-          `That address already owns ${outcome.organisations.length === 1 ? 'an organisation' : 'organisations'}: ` +
-          `${outcome.organisations.join(', ')}. Granting again creates another one, with them as owner of both.`,
-        organisations: outcome.organisations,
-        // What to send to mean it anyway. Named in the body so the client does
-        // not have to carry a copy of this route's vocabulary.
-        confirmWith: 'alsoCreateSecondOrganisation',
-      });
+      writeRefusal(
+        res,
+        409,
+        {
+          error: 'already_an_owner',
+          message:
+            `That address already owns ${outcome.organisations.length === 1 ? 'an organisation' : 'organisations'}: ` +
+            `${outcome.organisations.join(', ')}. Granting again creates another one, with them as owner of both.`,
+        },
+        {
+          organisations: outcome.organisations,
+          // What to send to mean it anyway. Named in the body so the client does
+          // not have to carry a copy of this route's vocabulary.
+          confirmWith: 'alsoCreateSecondOrganisation',
+        },
+      );
       return;
     }
 
     if (outcome.kind === 'notFound') {
-      res.status(404).json({ error: 'Not Found', message: 'No such access request.' });
+      writeRefusal(res, 404, NO_SUCH_REQUEST);
       return;
     }
     if (outcome.kind === 'decided') {
-      res.status(409).json({
-        error: 'Conflict',
+      writeRefusal(res, 409, {
+        error: 'already_decided',
         message:
           `That request was already ${outcome.state}. Deciding it twice would ` +
           'either create a second organisation or lose the first.',
@@ -721,17 +743,17 @@ router.post('/:id/decline', authenticateSubject, async (req: AuthenticatedReques
   try {
     const userId = req.userId;
     if (!userId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
     const id = pathId(req);
     if (!id) {
-      res.status(400).json({ error: 'Bad request', message: 'Name exactly one request id.' });
+      writeRefusal(res, 400, REQUEST_ID_REQUIRED);
       return;
     }
     const parsed = DeclineSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
 
@@ -771,14 +793,11 @@ router.post('/:id/decline', authenticateSubject, async (req: AuthenticatedReques
     });
 
     if (outcome.kind === 'notFound') {
-      res.status(404).json({ error: 'Not Found', message: 'No such access request.' });
+      writeRefusal(res, 404, NO_SUCH_REQUEST);
       return;
     }
     if (outcome.kind === 'decided') {
-      res.status(409).json({
-        error: 'Conflict',
-        message: `That request was already ${outcome.state}.`,
-      });
+      writeRefusal(res, 409, { error: 'already_decided', message: `That request was already ${outcome.state}.` });
       return;
     }
 

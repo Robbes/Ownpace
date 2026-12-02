@@ -233,6 +233,9 @@ describe('a request that fills the trap', () => {
     // The answer depends on what a person could have typed, never on the trap.
     const res = await knock({ email: 'not-an-address', [TRAP]: BAIT });
     expect(res.status).toBe(400);
+    // A validation's refusal in the one shape (workplan 0182 T3).
+    expect(res.body.error).toBe('invalid_body');
+    expect(res.body.details[0].path).toEqual(['email']);
     expect(await stored()).toEqual([]);
   });
 });
@@ -266,6 +269,12 @@ describe('the rate limit runs before the trap', () => {
     // trap is throttled like anybody else.
     const person = await knock({ email: 'person@example.test' }, caller);
     expect(person.status).toBe(429);
+    expect(person.body).toEqual({
+      error: 'too_many_access_requests',
+      message:
+        'That is more requests than we expected from one place. Try again later, or write ' +
+        'to us directly — nothing is lost.',
+    });
     const bot = await knock({ email: 'bot-3@example.test', [TRAP]: BAIT }, caller);
     expect(bot.status, 'a trapped request past the limit was answered as received').toBe(429);
     expect(Number(bot.headers['retry-after'])).toBeGreaterThan(0);

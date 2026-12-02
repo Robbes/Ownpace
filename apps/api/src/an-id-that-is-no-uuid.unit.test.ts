@@ -72,7 +72,6 @@ const A_UUID = '0e260000-e29b-41d4-a716-4466554400aa';
 const NAMED: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string]> = [
   ['get', (id) => `/api/connections/${id}/folders`],
   ['get', (id) => `/api/billing/invoices/${id}`],
-  ['post', (id) => `/api/decisions/${id}/dismiss`],
 ];
 
 /** A migration that is not there, as every router of `/api/migrations` answers it (0182 T3). */
@@ -102,9 +101,12 @@ const MIGRATIONS: ReadonlyArray<readonly ['get' | 'post' | 'delete', (id: string
 ];
 
 /**
- * The organisation's own doors and its members' (workplan 0182 T3, group 4),
- * and the one answer each gives an id that is no UUID: the code the same
- * door answers a row it does not find with, in the id reader's own sentence.
+ * The organisation's own doors and its members', the decision queue, the
+ * access queue and the invitations (workplan 0182 T3, group 4), and the one
+ * answer each gives an id that is no UUID: the code the same door answers a
+ * row it does not find with, in the id reader's own sentence. A decision the
+ * queue does not hold is the 409 `not_pending`, which says it may have been
+ * answered already; one whose id names nothing is `decision_not_found`.
  */
 const OWN_CODES: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'delete', (id: string) => string, object]> = [
   ['get', (id) => `/api/tenants/${id}`, { error: 'organisation_not_found', message: NOT_FOUND }],
@@ -113,6 +115,12 @@ const OWN_CODES: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch' | 'del
   ['get', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
   ['patch', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
   ['delete', (id) => `/api/tenants/${A_UUID}/members/${id}`, { error: 'member_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/decisions/${id}/dismiss`, { error: 'decision_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/decisions/${id}/resolve`, { error: 'decision_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/access-requests/${id}/grant`, { error: 'access_request_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/access-requests/${id}/decline`, { error: 'access_request_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/invitations/${id}/accept`, { error: 'invitation_not_found', message: NOT_FOUND }],
+  ['post', (id) => `/api/invitations/${id}/decline`, { error: 'invitation_not_found', message: NOT_FOUND }],
 ];
 
 describe('an id that is no UUID is a row that is not there (1, 2)', () => {
@@ -160,7 +168,7 @@ describe('an id that is no UUID is a row that is not there (1, 2)', () => {
   it('answers a query id that is no UUID as the description answers a migration that is not there: GET /api/permissions/report?mappingId=', async () => {
     const res = await request(app).get(`/api/permissions/report?mappingId=${NO_UUID}`);
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'Not found', message: NOT_FOUND });
+    expect(res.body).toEqual({ error: 'migration_not_found', message: NOT_FOUND });
   });
 
   it('reads a UUID as Postgres writes one, in either case, and nothing else', () => {
