@@ -652,7 +652,7 @@ console.log(jwt.sign({sub:process.env.SUB,email:process.env.SUB+'@smoke.local',t
 # that secret meet an RS256 key set and the provider's own library says exactly
 # what it thinks of them:
 #
-#   401 {"error":"Unauthorized","message":"Token verification failed:
+#   401 {"error":"invalid_token","message":"Token verification failed:
 #        Unsupported \"alg\" value for a JSON Web Key Set"}
 #
 # So the gate signs in for real, the way a browser does — authorization request,
