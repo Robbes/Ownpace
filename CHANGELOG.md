@@ -329,6 +329,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `packages/ledger/src/a-scope-that-failed-on-our-side.unit.test.ts` the scope's tag; both failed
   on the old code.
 
+### Security
+
+- **The image scan runs every day, a release is refused over a fixable high in an image it ships,
+  and a pull request that changes an image has it scanned** (workplan 0119; the owner, 2026-12-02:
+  *"Scan 1: a, Scan 2: a"*, Scan 2 being these three). On 2026-12-02 code scanning held 19 open
+  alerts from the image scan, each with a fixed version, and nothing would have kept a release from
+  shipping them: the scan was report only, ran on Mondays, never read a pull request's image, and
+  put no limit on waiting for upstream.
+  - **Every day.** Security Scan's schedule runs at 06:00 UTC every day instead of on Mondays: the
+    repository scan, the image scans and the end-of-life issues, as before. Every run on `main`
+    stays report only, so a CVE published overnight never turns `main` red.
+  - **A release is refused.** Release's preflight gains `image-scan-clear` (docs/release.md §1). The
+    newest image scan on `main` at exactly C, begun after C's Images run published `:edge`, may
+    leave no critical or high finding with a fixed version in an image of a production tier or the
+    shipped tier, unless `scripts/image-scan-accepted.json` accepts it. Not a test-only image's, and
+    not the newest release's own images, which this release replaces. A finding with no fixed
+    version blocks nothing. The list holds one entry per finding, with the owner's reason, the day
+    decided and a last day at most 30 days later; the day after, the entry is a refusal of its own.
+    It holds one entry: Zitadel's `golang.org/x/net` finding, the owner's standing decision to wait
+    for Zitadel's release. The scan's summary now opens with what a release from its commit would
+    refuse, image by image, and its run keeps that as the artifact `image-gate` for the preflight.
+  - **A pull request's image.** A pull request that changes an image's pin line, a build context of
+    an image built here, or an app's Dockerfile has that image scanned by Security Scan, which fails
+    on a finding a release would refuse and names it. Nothing of it goes to code scanning. Its one
+    check, `image-gate`, stops a merge once the owner adds it to the ruleset that holds `main`'s
+    required checks.
+  - `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the list, the rule, the report and the
+    pull request's jobs; `a-release-preflight-that-said-yes-too-soon` holds the preflight's check.
+    Nothing deployed changes.
+
 ## [0.2.0-alpha.27] - 2026-12-01
 
 The edges alpha.26 left open after the outside, read-only check of 2026-12-01 close: closing an

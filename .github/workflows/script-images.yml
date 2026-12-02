@@ -3,13 +3,16 @@
 #
 # deploy/compose/site-visits.sh, live's daily duty `visits`, builds GoAccess
 # from deploy/compose/goaccess/Dockerfile at the start of every run, because
-# upstream's image is on an Alpine past its end of life. Nothing else in CI
-# builds that Dockerfile: images.yml builds the apps' three images, and the
-# weekly image scan (security-scan.yml) builds it only on its schedule or a
-# dispatch. So a pull request that moves its Alpine pin (Dependabot's, which
-# has an entry of its own in .github/dependabot.yml) or edits it would be
-# green on everything, and the first build would be the daily duty's on live,
-# from the tag that carried it. Here it is built on the pull request itself.
+# upstream's image is on an Alpine past its end of life. Until 2026-12-02
+# nothing else in CI built that Dockerfile on a pull request: images.yml builds
+# the apps' images, and the image scan (security-scan.yml) built it only on
+# its schedule or a dispatch. So a pull request that moved its Alpine pin
+# (Dependabot's, which has an entry of its own in .github/dependabot.yml) or
+# edited it would be green on everything, and the first build would be the
+# daily duty's on live, from the tag that carried it. Here it is built on the
+# pull request itself; and since 2026-12-02 Security Scan also builds it there
+# and scans it (its job pr-image-scan, the owner's "Scan 2: a"), failing on a
+# finding a release would refuse.
 #
 # Natively on GitHub's arm64 runner (free on a public repository; ci.yml's
 # integration tests use it), for the platform the machine that counts runs,

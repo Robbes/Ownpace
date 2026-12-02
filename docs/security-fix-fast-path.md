@@ -1,7 +1,7 @@
 # A security fix that must go out today
 
 Several deliberate waits stand between a published fix and live. Each one has a reason, and the
-owner can waive each of them. This page puts the four switches and the fast path on one page.
+owner can waive each of them. This page puts the five switches and the fast path on one page.
 The typical case is a security fix in an npm package, or in a container image (Nextcloud's,
 which carries PHP, for example).
 
@@ -13,7 +13,7 @@ Rules for the whole page:
 - **The owner gives the waivers.** An agent may ask for one, but never assumes it, and never
   dispatches anything in the owner's name.
 
-## The four switches
+## The five switches
 
 ### 1. npm packages: pnpm's minimum release age
 
@@ -52,7 +52,9 @@ Rules for the whole page:
   new digest from the registry yourself, and never copy it from the issue alone.
 - **The security-fix exception.** If the move clears a finding that the image scan reads on the
   current pin, it is taken under the floor's exception for a security fix. Name the finding and
-  the scan run. MinIO on 2026-10-31 is the model: 0119's Status entry of that day, *Why the
+  the scan run. Since 2026-12-02 the pull request that moves an image has it scanned by Security
+  Scan itself (its check `image-gate`), which fails while the image still holds a finding a release
+  would refuse (switch 5). MinIO on 2026-10-31 is the model: 0119's Status entry of that day, *Why the
   exception*. A move that only keeps a pin current is not the exception. It needs the owner's
   waiver.
 - **The owner says:** *"I waive the three-day floor for `<image>` `<version>`: it fixes
@@ -98,6 +100,27 @@ Rules for the whole page:
 - **What it does not waive.** Everything else in Release refuses as before: CI on C, Security
   Scan, the fold, the gate scan, the approval (release.md §2, *What it does not waive*).
 
+### 5. A finding nothing of ours can fix: the release's image gate
+
+- **What waits.** Release's preflight refuses a tag while an image the release ships has a critical
+  or high finding with a fixed version (`image-scan-clear`, [release.md](./release.md) §1; the
+  owner's *"Scan 2: a"* of 2026-12-02, workplan 0119). It reads the newest image scan on `main` at
+  C. A pull request that changes an image fails the same way, on its check `image-gate`.
+- **Why a fix cannot always come first.** A fixed version can exist upstream and still be out of
+  our reach: inside another project's binary (Zitadel's `golang.org/x/net`), or in an image
+  upstream has not rebuilt. Moving the pin or rebuilding the image is the way out wherever it
+  exists; switch 2 then covers its three days.
+- **The waiver.** One entry per finding in `scripts/image-scan-accepted.json`: the image as the scan
+  names it, the CVE or advisory id, the package, the owner's reason, the day it was decided,
+  `"by": "the owner"`, and its last day, at most 30 days later. It holds through that day; the day
+  after, the finding blocks again and the entry is a refusal of its own. Extending it is another
+  decision, in new words. `scripts/a-fixable-high-nobody-handled.unit.test.ts` refuses an entry
+  of any other shape.
+- **The owner says:** *"Accept `<CVE>` in `<package>` of `<image>` until `<day>`: `<why>`."*
+- **Recorded in:** the entry itself, in a pull request of its own that merges before the fold
+  (the preflight reads the list at C), and a dated Status entry in workplan 0119 that quotes the
+  owner.
+
 ## The fast path, in order
 
 1. **The pull request.** The fix and its records go in **one** pull request:
@@ -134,6 +157,9 @@ Rules for the whole page:
    - **The fold.** It merges last, and its squash is C. The freeze starts there.
    - **The version bump.**
    - **The Windows payload run on C.**
+   - **The image scan of C:** Security Scan dispatched on `main` at C with `image_scans` on, once
+     C's Images run is green; its summary's first section says whether a release would be refused
+     (switch 5).
    - **Under waived nights,** E2E (managed) plus E2E (self-hosted) on Postgres and on PGlite,
      dispatched on `main` at C, one at a time (workplan 0146, Status, the alpha.18 fold of 2026-11-23).
    - **Release.** The owner dispatches it, `mode=preflight` first and then `mode=release` with

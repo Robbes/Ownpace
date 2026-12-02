@@ -224,6 +224,21 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     expect(readAccepted(list(entry()), { today: TODAY })).toEqual({ entries: [entry()], problems: [] });
     expect(readAccepted(list(), { today: TODAY })).toEqual({ entries: [], problems: [] });
   });
+
+  it('takes an npm package named with its scope, whose "@" is no address, and still refuses a backtick in one', () => {
+    const scoped = entry({ image: 'ownpace-api-edge', id: 'GHSA-xxxx-xxxx-xxxx', package: '@fastify/busboy' });
+    expect(readAccepted(list({ ...scoped, id: 'CVE-2026-90001' }), { today: TODAY }).problems).toEqual([]);
+    expect(readAccepted(list({ ...scoped, id: 'CVE-2026-90001', package: '`busboy`' }), { today: TODAY }).problems.join('\n')).toMatch(/package " busboy " is not one plain line/);
+  });
+
+  it('names the entry it refuses by its place, image and id, in one sentence', () => {
+    expect(readAccepted(list(entry({ image: 'nextcloud' })), { today: TODAY }).problems).toEqual([
+      'entry 1 (nextcloud CVE-2026-78661): nextcloud is test-only: its findings never block a release',
+    ]);
+    expect(readAccepted(list(entry({ by: 'a reviewer' })), { today: TODAY }).problems).toEqual([
+      'entry 1 (zitadel CVE-2026-78661) is decided by "a reviewer", and only the owner decides',
+    ]);
+  });
 });
 
 // --------------------------------------------------------------- the rule --

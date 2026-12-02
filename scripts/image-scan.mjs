@@ -972,6 +972,8 @@ function dayOf(text) {
 const ADVISORY_ID = /^(?:CVE-\d{4}-\d{4,}|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|GO-\d{4}-\d{4,}|[A-Z][A-Z0-9]{1,15}-[A-Za-z0-9][A-Za-z0-9:._-]{2,60})$/;
 /** What a field printed into a summary, an annotation and a log line may not hold. */
 const UNPRINTABLE = /[`@\p{Cc}\p{Cf}\u2028\u2029]/u;
+/** A package's name may hold an "@": npm's scoped packages are named so (`@fastify/busboy`). */
+const UNPRINTABLE_NAME = /[`\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /**
  * The accept list's text, read: the entries that hold up, and what is wrong
@@ -995,7 +997,7 @@ export function readAccepted(text, { today = utcDay() } = {}) {
   const entries = [];
   const seen = new Set();
   doc.accepted.forEach((e, i) => {
-    const said = (why) => problems.push(`entry ${i + 1} (${e?.image ?? '?'} ${e?.id ?? '?'}) ${why}`);
+    const said = (why) => problems.push(`entry ${i + 1} (${plain(e?.image ?? '?')} ${plain(e?.id ?? '?')})${why.startsWith(':') ? '' : ' '}${why}`);
     const before = problems.length;
     if (!e || typeof e !== 'object' || Array.isArray(e)) {
       said('is not an object');
@@ -1011,7 +1013,7 @@ export function readAccepted(text, { today = utcDay() } = {}) {
     else if (tier === 'test-only') said(`: ${e.image} is test-only: its findings never block a release`);
     else if (!gatesRelease({ name: e.image, tier })) said(`: ${e.image} is the newest release's own image, which a release replaces and never reads`);
     if (!ADVISORY_ID.test(e.id)) said(`: id "${e.id}" is not a CVE or advisory id`);
-    if (/[\r\n]/.test(e.package) || UNPRINTABLE.test(e.package) || e.package.length > 200) said(`: package "${plain(e.package)}" is not one plain line`);
+    if (/[\r\n]/.test(e.package) || UNPRINTABLE_NAME.test(e.package) || e.package.length > 200) said(`: package "${plain(e.package)}" is not one plain line`);
     if (/[\r\n\u2028\u2029]/.test(e.reason)) said(': its reason is not one line');
     else if (UNPRINTABLE.test(e.reason)) said(': its reason holds a backtick, an "@" or a control character');
     else if (e.reason.trim().length < 20) said(`: its reason says too little (${e.reason.trim().length} characters): say why the owner accepts it`);
