@@ -37,6 +37,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { PGlite } from '@electric-sql/pglite';
 import { PGlite as PGlite18 } from 'pglite-postgres18';
 import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
 
@@ -679,4 +680,51 @@ describe('what the carry-over reads, and what it says', () => {
     const differ = 'the two databases do not agree, so nothing was swapped: public.item: 3000 rows became 2999';
     expect(whyItFailed(new Error(differ))).toBe(differ);
   });
+});
+
+describe('what the carry-over carries beside the rows', () => {
+  it('carries a membership of the user it runs as, a role\'s limits and settings, and a sequence not yet called', async () => {
+    const root = freshRoot();
+    const from = join(root, 'pglite');
+    const db = new PGlite18(from);
+    await db.waitReady;
+    await db.exec(`
+      CREATE ROLE reader NOLOGIN CONNECTION LIMIT 3 VALID UNTIL '2030-01-01 00:00:00+00';
+      ALTER ROLE reader SET search_path TO "$user", public, "Odd ""schema""";
+      ALTER ROLE reader SET statement_timeout TO '5s';
+      GRANT reader TO CURRENT_USER WITH INHERIT FALSE;
+      CREATE SEQUENCE waits;
+      SELECT setval('waits', 42, false);
+      CREATE SEQUENCE ran;
+      SELECT setval('ran', 7, true);
+    `);
+    await db.close();
+    const input = { from, readCopy: join(root, 'read'), to: join(root, 'new'), verified: join(root, 'verified.json') };
+    await carryOver(input);
+
+    const neu = new PGlite(input.to);
+    try {
+      await neu.waitReady;
+      expect((await neu.query(`SELECT last_value::text AS v, is_called AS c FROM waits`)).rows).toEqual([{ v: '42', c: false }]);
+      expect((await neu.query(`SELECT last_value::text AS v, is_called AS c FROM ran`)).rows).toEqual([{ v: '7', c: true }]);
+      const role = (
+        await neu.query<{ limit: number; until: string; config: string[] }>(
+          `SELECT rolconnlimit AS limit, rolvaliduntil AT TIME ZONE 'UTC' AS until, rolconfig AS config FROM pg_roles WHERE rolname = 'reader'`,
+        )
+      ).rows[0]!;
+      expect(role.limit).toBe(3);
+      expect(String(role.until)).toMatch(/2030/);
+      expect(role.config).toEqual(['search_path="$user", public, "Odd ""schema"""', 'statement_timeout=5s']);
+      const member = (
+        await neu.query(
+          `SELECT a.inherit_option AS inherit FROM pg_auth_members a
+             JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
+            WHERE r.rolname = 'reader' AND m.rolname = current_user`,
+        )
+      ).rows;
+      expect(member).toEqual([{ inherit: false }]);
+    } finally {
+      await neu.close();
+    }
+  }, 120_000);
 });

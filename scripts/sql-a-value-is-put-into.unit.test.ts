@@ -65,9 +65,9 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     reason: 'SET LOCAL ROLE, which takes no parameter; the role name goes through assertRoleName (driver.ts), a plain identifier or a throw.',
   },
   'packages/ledger/src/pglite-carry-over.ts': {
-    spots: 10,
+    spots: 13,
     reason:
-      'The carry-over copies the appliance’s own PostgreSQL 18 database to 19 (0181 §3.2); COPY takes no parameter. Table, column and key names come from that database’s catalog through quote_ident, a key’s type through format_type, a role through doubled quotes. A chunk’s bounds are its own key values through quoteLiteral, which doubles every quote (standard_conforming_strings is on in both engines); the chunk size is checked a whole number first. A CHECK parsed again is the database’s own pg_get_constraintdef, on an empty temporary table, in a transaction rolled back.',
+      'The carry-over copies the appliance’s own PostgreSQL 18 database to 19 (0181 §3.2); COPY takes no parameter. Table, column, key and sequence names come from that database’s catalog through quote_ident, a key’s type through format_type, a role and a setting’s name through doubled quotes. A chunk’s bounds are its own key values through quoteLiteral, which doubles every quote (standard_conforming_strings is on in both engines); the chunk size is checked a whole number first. A role’s settings are its own stored values through quoteLiteral, a list setting element by element, as pg_dumpall writes them; a membership’s options are TRUE or FALSE, chosen by the code. A CHECK parsed again is the database’s own pg_get_constraintdef, on an empty temporary table, in a transaction rolled back.',
   },
   'packages/ledger/src/migrate.ts': {
     spots: 4,

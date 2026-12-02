@@ -75,6 +75,47 @@ describe('the check before the swap', () => {
     await expect(checkTheTwoAgree(old, neu)).rejects.toThrow(/constraint thing_n_check on thing differs/);
   });
 
+  it('refuses a sequence that stands elsewhere, called or not', async () => {
+    // pg_sequences says NULL for a sequence not called: set back to 42 and not called reads the
+    // same there as a new one, and the next value would be 1 instead of 42.
+    const { old, neu } = await both('CREATE SEQUENCE s');
+    await old.exec("CREATE SEQUENCE s; SELECT setval('s', 42, false)");
+    await expect(checkTheTwoAgree(old, neu)).rejects.toThrow(/sequence public\.s stands elsewhere/);
+    await neu.exec("SELECT setval('s', 42, true)");
+    await expect(checkTheTwoAgree(old, neu)).rejects.toThrow(/sequence public\.s stands elsewhere/);
+    await neu.exec("SELECT setval('s', 42, false)");
+    await expect(checkTheTwoAgree(old, neu)).resolves.toEqual([]);
+  });
+
+  it('refuses a column whose default, type or length changed', async () => {
+    for (const differ of [
+      "ALTER TABLE thing ALTER COLUMN note SET DEFAULT 'x'",
+      'ALTER TABLE thing ALTER COLUMN note TYPE varchar(40)',
+      'ALTER TABLE thing ALTER COLUMN note SET NOT NULL',
+    ]) {
+      const { old, neu } = await both(differ);
+      await expect(checkTheTwoAgree(old, neu), differ).rejects.toThrow(/columns differ/);
+    }
+  });
+
+  it('refuses a role whose limits, expiry or settings differ', async () => {
+    for (const differ of [
+      'ALTER ROLE app_user CONNECTION LIMIT 3',
+      "ALTER ROLE app_user VALID UNTIL '2030-01-01 00:00:00+00'",
+      "ALTER ROLE app_user SET search_path TO app, public",
+      'ALTER ROLE app_user REPLICATION',
+    ]) {
+      const { old, neu } = await both(differ);
+      await expect(checkTheTwoAgree(old, neu), differ).rejects.toThrow(/roles differ/);
+    }
+  });
+
+  it('refuses a membership whose options differ', async () => {
+    const { old, neu } = await both('CREATE ROLE member NOLOGIN; GRANT app_user TO member WITH INHERIT FALSE');
+    await old.exec('CREATE ROLE member NOLOGIN; GRANT app_user TO member');
+    await expect(checkTheTwoAgree(old, neu)).rejects.toThrow(/memberships differ/);
+  });
+
   it('refuses a role that is missing', async () => {
     const { old, neu } = await both(`CREATE ROLE someone_else NOLOGIN`);
     await expect(checkTheTwoAgree(old, neu)).rejects.toThrow(/roles differ/);

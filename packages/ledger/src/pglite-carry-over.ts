@@ -99,7 +99,64 @@ async function tablesOf(db: Engine): Promise<TableShape[]> {
   return rows.map((r) => ({ name: r.name, columns: r.columns ?? '', key: r.key ?? [] }));
 }
 
-/** Roles beyond PostgreSQL's own and the superuser PGlite runs as: `pg_dump` leaves them out. */
+const quoteIdent = (name: string): string => `"${name.replace(/"/g, '""')}"`;
+
+/**
+ * The settings PostgreSQL keeps as lists (`GUC_LIST_QUOTE`): stored as `"$user", public`, and set
+ * again element by element, each quoted, as `pg_dumpall` writes them.
+ */
+const LIST_SETTINGS = new Set([
+  'search_path',
+  'temp_tablespaces',
+  'session_preload_libraries',
+  'shared_preload_libraries',
+  'local_preload_libraries',
+  'unix_socket_directories',
+]);
+
+/** A list setting's stored value, split as PostgreSQL splits it: at commas, double quotes kept together and taken off. */
+function listElements(value: string): string[] {
+  const out: string[] = [];
+  let i = 0;
+  while (i < value.length) {
+    while (value[i] === ' ') i += 1;
+    let element = '';
+    if (value[i] === '"') {
+      i += 1;
+      for (; i < value.length; i += 1) {
+        if (value[i] === '"') {
+          if (value[i + 1] === '"') {
+            element += '"';
+            i += 1;
+          } else break;
+        } else element += value[i];
+      }
+      i += 1;
+      while (i < value.length && value[i] !== ',') i += 1;
+    } else {
+      while (i < value.length && value[i] !== ',') element += value[i++];
+      element = element.trim();
+    }
+    out.push(element);
+    i += 1;
+  }
+  return out;
+}
+
+/** One stored role setting (`name=value`) as the clause that sets it again. */
+function settingClause(entry: string): string {
+  const at = entry.indexOf('=');
+  const name = entry.slice(0, at);
+  const value = entry.slice(at + 1);
+  const to = LIST_SETTINGS.has(name) ? listElements(value).map(quoteLiteral).join(', ') : quoteLiteral(value);
+  return `SET ${quoteIdent(name)} TO ${to}`;
+}
+
+/**
+ * Roles beyond PostgreSQL's own and the superuser PGlite runs as: `pg_dump` leaves them out. With
+ * every attribute the check compares, their settings, and every membership, the ones of the user
+ * the carry-over runs as included.
+ */
 async function copyRoles(from: Engine, to: Engine): Promise<string[]> {
   const roles = (
     await from.query<{
@@ -109,9 +166,16 @@ async function copyRoles(from: Engine, to: Engine): Promise<string[]> {
       rolcreatedb: boolean;
       rolcreaterole: boolean;
       rolbypassrls: boolean;
+      rolreplication: boolean;
+      rolconnlimit: number;
+      rolvaliduntil: string | null;
       rolpassword: string | null;
-    }>(`SELECT rolname, rolcanlogin, rolinherit, rolcreatedb, rolcreaterole, rolbypassrls, rolpassword
-          FROM pg_authid WHERE rolname !~ '^pg_' AND rolname <> current_user ORDER BY 1`)
+      rolconfig: string[] | null;
+    }>(`SELECT a.rolname, a.rolcanlogin, a.rolinherit, a.rolcreatedb, a.rolcreaterole, a.rolbypassrls,
+               a.rolreplication, a.rolconnlimit, a.rolvaliduntil::text AS rolvaliduntil, a.rolpassword,
+               r.rolconfig
+          FROM pg_authid a JOIN pg_roles r ON r.oid = a.oid
+         WHERE a.rolname !~ '^pg_' AND a.rolname <> current_user ORDER BY 1`)
   ).rows;
   for (const r of roles) {
     const exists = (await to.query(`SELECT 1 FROM pg_roles WHERE rolname = $1`, [r.rolname])).rows.length > 0;
@@ -121,25 +185,31 @@ async function copyRoles(from: Engine, to: Engine): Promise<string[]> {
       r.rolcreatedb ? 'CREATEDB' : 'NOCREATEDB',
       r.rolcreaterole ? 'CREATEROLE' : 'NOCREATEROLE',
       r.rolbypassrls ? 'BYPASSRLS' : 'NOBYPASSRLS',
+      r.rolreplication ? 'REPLICATION' : 'NOREPLICATION',
+      `CONNECTION LIMIT ${Number(r.rolconnlimit)}`,
+      ...(r.rolvaliduntil === null ? [] : [`VALID UNTIL ${quoteLiteral(r.rolvaliduntil)}`]),
       // The stored hash, as it is: PGlite takes no connection, so it is never used, and the
       // check compares it.
       r.rolpassword === null ? 'PASSWORD NULL' : `PASSWORD ${quoteLiteral(r.rolpassword)}`,
     ].join(' ');
-    const role = `"${r.rolname.replace(/"/g, '""')}"`;
-    await to.exec(`${exists ? 'ALTER' : 'CREATE'} ROLE ${role} ${attributes}`);
+    await to.exec(`${exists ? 'ALTER' : 'CREATE'} ROLE ${quoteIdent(r.rolname)} ${attributes}`);
+    for (const entry of r.rolconfig ?? []) await to.exec(`ALTER ROLE ${quoteIdent(r.rolname)} ${settingClause(entry)}`);
   }
   const memberships = (
-    await from.query<{ role: string; member: string; admin: boolean }>(`
-      SELECT r.rolname AS role, m.rolname AS member, a.admin_option AS admin
+    await from.query<{ role: string; member: string; admin: boolean; inherit: boolean; set: boolean }>(`
+      SELECT r.rolname AS role, m.rolname AS member, a.admin_option AS admin,
+             a.inherit_option AS inherit, a.set_option AS set
         FROM pg_auth_members a
         JOIN pg_roles r ON r.oid = a.roleid
         JOIN pg_roles m ON m.oid = a.member
-       WHERE r.rolname !~ '^pg_' AND m.rolname !~ '^pg_' AND m.rolname <> current_user
+       WHERE r.rolname !~ '^pg_' AND m.rolname !~ '^pg_'
        ORDER BY 1, 2`)
   ).rows;
   for (const g of memberships) {
-    const q = (n: string) => `"${n.replace(/"/g, '""')}"`;
-    await to.exec(`GRANT ${q(g.role)} TO ${q(g.member)}${g.admin ? ' WITH ADMIN OPTION' : ''}`);
+    await to.exec(
+      `GRANT ${quoteIdent(g.role)} TO ${quoteIdent(g.member)} ` +
+        `WITH ADMIN ${g.admin ? 'TRUE' : 'FALSE'}, INHERIT ${g.inherit ? 'TRUE' : 'FALSE'}, SET ${g.set ? 'TRUE' : 'FALSE'}`,
+    );
   }
   return roles.map((r) => r.rolname);
 }
@@ -204,30 +274,58 @@ async function moveRows(from: Engine, to: Engine, tables: readonly TableShape[],
   return moved;
 }
 
+/** Every sequence outside PostgreSQL's own schemas, schema-qualified and quoted, in a stable order. */
+async function sequencesOf(db: Engine): Promise<string[]> {
+  return (
+    await db.query<{ name: string }>(`
+      SELECT quote_ident(n.nspname) || '.' || quote_ident(c.relname) AS name
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+       WHERE c.relkind = 'S' AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+       ORDER BY 1`)
+  ).rows.map((r) => r.name);
+}
+
+/**
+ * Where a sequence stands: its last value and whether it was called. `pg_sequences` says NULL for
+ * one not called, so a `setval(…, false)` there reads as a new one: the sequence itself is asked.
+ */
+async function sequenceState(db: Engine, name: string): Promise<{ last: string; called: boolean }> {
+  const r = (await db.query<{ last: string; called: boolean }>(`SELECT last_value::text AS last, is_called AS called FROM ${name}`)).rows[0]!;
+  return { last: r.last, called: r.called };
+}
+
 /** Each sequence where the old engine has it: `pg_dump` sets them in its data section, which this does not run. */
 async function moveSequences(from: Engine, to: Engine): Promise<number> {
-  const seqs = (
-    await from.query<{ name: string; last_value: string | null }>(
-      `SELECT quote_ident(schemaname) || '.' || quote_ident(sequencename) AS name, last_value::text AS last_value FROM pg_sequences`,
-    )
-  ).rows;
-  for (const s of seqs) {
-    // A sequence never called has no last value, as a new one has none.
-    if (s.last_value !== null) await to.query(`SELECT setval($1::regclass, $2::bigint, true)`, [s.name, s.last_value]);
+  const seqs = await sequencesOf(from);
+  for (const name of seqs) {
+    const s = await sequenceState(from, name);
+    await to.query(`SELECT setval($1::regclass, $2::bigint, $3::boolean)`, [name, s.last, s.called]);
   }
   return seqs.length;
 }
 
 /** The queries the check asks both engines, and compares as rows. */
 const BESIDE: Record<string, string> = {
-  roles: `SELECT rolname, rolcanlogin, rolinherit, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolpassword
-            FROM pg_authid WHERE rolname !~ '^pg_' ORDER BY 1`,
-  memberships: `SELECT r.rolname, m.rolname, a.admin_option FROM pg_auth_members a
+  roles: `SELECT a.rolname, a.rolcanlogin, a.rolinherit, a.rolsuper, a.rolcreatedb, a.rolcreaterole, a.rolbypassrls,
+                 a.rolreplication, a.rolconnlimit, a.rolvaliduntil::text, a.rolpassword, r.rolconfig::text
+            FROM pg_authid a JOIN pg_roles r ON r.oid = a.oid WHERE a.rolname !~ '^pg_' ORDER BY 1`,
+  memberships: `SELECT r.rolname, m.rolname, a.admin_option, a.inherit_option, a.set_option FROM pg_auth_members a
                   JOIN pg_roles r ON r.oid = a.roleid JOIN pg_roles m ON m.oid = a.member
                  WHERE r.rolname !~ '^pg_' AND m.rolname !~ '^pg_' ORDER BY 1, 2`,
   extensions: `SELECT extname FROM pg_extension ORDER BY 1`,
-  sequences: `SELECT schemaname, sequencename, last_value::text, start_value::text, increment_by::text,
-                     min_value::text, max_value::text, cycle FROM pg_sequences ORDER BY 1, 2`,
+  // Where each one stands is asked of the sequence itself, below.
+  sequences: `SELECT schemaname, sequencename, data_type::text, start_value::text, increment_by::text,
+                     min_value::text, max_value::text, cache_size::text, cycle FROM pg_sequences ORDER BY 1, 2`,
+  // Every column of every table and view, in order: its type with its length or precision, NOT
+  // NULL, identity, generated, and its default. Dropped columns leave gaps the dump closes, so
+  // their numbers are not compared, only their order.
+  columns: `SELECT a.attrelid::regclass::text, a.attname, format_type(a.atttypid, a.atttypmod), a.attnotnull,
+                   a.attidentity, a.attgenerated, pg_get_expr(d.adbin, d.adrelid), a.attcollation::regcollation::text
+              FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
+              LEFT JOIN pg_attrdef d ON d.adrelid = a.attrelid AND d.adnum = a.attnum
+             WHERE c.relkind IN ('r', 'p', 'v', 'm', 'f') AND a.attnum > 0 AND NOT a.attisdropped
+               AND n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'
+             ORDER BY 1, a.attnum`,
   policies: `SELECT schemaname, tablename, policyname, permissive, roles::text, cmd, qual, with_check
                FROM pg_policies ORDER BY 1, 2, 3`,
   indexes: `SELECT schemaname, tablename, indexname, indexdef FROM pg_indexes
@@ -345,6 +443,14 @@ async function check(from: Engine, to: Engine, tables: readonly TableShape[]): P
     if (a !== b) differ.push(`${what} differ`);
   }
 
+  const newSequences = new Set(await sequencesOf(to));
+  for (const name of await sequencesOf(from)) {
+    if (!newSequences.has(name)) continue; // said above, with the sequences
+    const a = await sequenceState(from, name);
+    const b = await sequenceState(to, name);
+    if (a.last !== b.last || a.called !== b.called) differ.push(`sequence ${name} stands elsewhere`);
+  }
+
   const oldCons = (await from.query<{ tbl: string; name: string; kind: string; def: string }>(CONSTRAINTS)).rows;
   const newCons = new Map(
     (await to.query<{ tbl: string; name: string; kind: string; def: string }>(CONSTRAINTS)).rows.map((c) => [`${c.tbl} ${c.name}`, c]),
@@ -436,10 +542,10 @@ export async function carryOver(input: CarryOverInput, say: Say = () => {}): Pro
     say('checking that the two agree: every row, and everything beside the rows');
     const t1 = performance.now();
     const sameButPrinted = await check(old.db, neu.db, tables);
-    const migrations = (await neu.db.query<{ n: number }>(
-      `SELECT CASE WHEN to_regclass('public.schema_migrations') IS NULL THEN 0
-                   ELSE (SELECT count(*)::int FROM schema_migrations) END AS n`,
-    )).rows[0]!.n;
+    // Asked apart: PostgreSQL plans a subquery on a table that is not there, whichever branch runs.
+    const ledger = (await neu.db.query<{ t: string | null }>(`SELECT to_regclass('public.schema_migrations')::text AS t`)).rows[0]!.t;
+    const migrations =
+      ledger === null ? 0 : (await neu.db.query<{ n: number }>(`SELECT count(*)::int AS n FROM schema_migrations`)).rows[0]!.n;
     const checkSeconds = (performance.now() - t1) / 1000;
 
     const toVersion = neu.version;
