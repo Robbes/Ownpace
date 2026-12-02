@@ -185,9 +185,10 @@ export function serverMessage(err: unknown): string {
         // Dutch reader; everything else is shown as the server said it.
         if (dutch && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
         // Or its Dutch is `reasonNl`, beside a `reason` that is the same
-        // sentence: the API's rate limit answers its 429 so, and a Dutch
-        // reader read it in English (workplan 0182 T2). A `reasonNl` of
-        // another sentence is not said for this one.
+        // sentence: the API's rate limit answered its 429 so until 0182 T3's
+        // last group, and a Dutch reader read it in English (0182 T2). No
+        // door answers it now; T7 drops it. A `reasonNl` of another sentence
+        // is not said for this one.
         if (dutch && d.reason === d.message && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
         return d.message;
       }

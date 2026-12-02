@@ -23,6 +23,7 @@
 
 import type { Response } from 'express';
 import { createKnockLimiter, type KnockLimitConfig, type KnockLimiter } from './knock-limit.ts';
+import { writeRefusal } from './write-refusal.ts';
 
 /** Sixty tests an hour, per member, across the five doors. */
 export const PROBE_TEST_LIMIT: KnockLimitConfig = { windowMs: 60 * 60 * 1000, max: 60 };
@@ -45,9 +46,10 @@ export function refusedOverTestLimit(
   const key = `${who.tenantId ?? ''}:${who.userId ?? ''}`;
   if (limiter.take(key)) return false;
   res.set('Retry-After', String(limiter.retryAfterSeconds(key)));
-  res.status(429).json({
+  // Its sentence as `message`, where it said it as `reason` (0182 T3).
+  writeRefusal(res, 429, {
     error: 'too_many_tests',
-    reason: 'You have tested a lot of connections in the last hour. Wait a little, then test again.',
+    message: 'You have tested a lot of connections in the last hour. Wait a little, then test again.',
   });
   return true;
 }

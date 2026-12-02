@@ -164,7 +164,11 @@ describe('a person pressing Test by hand never meets it; a script does', () => {
     for (let i = 0; i < PROBE_TEST_LIMIT.max; i++) expect((await test()).status, `test ${i + 1}`).toBe(200);
     const refused = await test();
     expect(refused.status).toBe(429);
-    expect(refused.body.error).toBe('too_many_tests');
+    // In the one shape: the sentence it said as `reason` is `message` (0182 T3).
+    expect(refused.body).toEqual({
+      error: 'too_many_tests',
+      message: 'You have tested a lot of connections in the last hour. Wait a little, then test again.',
+    });
     expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
     expect(vi.mocked(probe.probeTargetConnection)).toHaveBeenCalledTimes(PROBE_TEST_LIMIT.max);
   });

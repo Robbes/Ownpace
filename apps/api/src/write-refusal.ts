@@ -35,6 +35,7 @@
 
 import { STATUS_CODES } from 'node:http';
 import type { Response } from 'express';
+import type { Answerable } from './types/api.ts';
 
 /** What a refusal says, in the shape every refusal answers (0182 §3). */
 export interface Refusal {
@@ -121,9 +122,13 @@ function checkedCodeAndSentence(writer: string, status: number, said: { readonly
  * `status` is a refusal's or a 5xx of ours with a sentence of ours (a 502
  * that says a job could not be queued, a 503); a 500 is a fault, said by
  * `server-fault.ts` through `writeFault`.
+ *
+ * `res` is a route's `Response`, or what a press answers into when nobody
+ * pressed it over HTTP (`Answerable`: the live pass check's recorder, a
+ * stored rotation's): the writer calls only `status(…).json(…)`.
  */
 export function writeRefusal<const S extends Refusal>(
-  res: Response,
+  res: Answerable,
   status: number,
   said: S & OnlyARefusalsOwn<S> & { readonly error: CodeOf<S['error']> },
   fields?: DoorFields,

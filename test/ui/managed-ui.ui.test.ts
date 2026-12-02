@@ -1762,8 +1762,6 @@ describe('signed in by somebody who has not accepted the texts yet', () => {
         error: 'conditions_not_accepted',
         message: REFUSAL,
         messageNl: REFUSAL,
-        reason: REFUSAL,
-        reasonNl: REFUSAL,
         documents: documents(false).map(({ document, version }) => ({ document, version })),
       },
     });

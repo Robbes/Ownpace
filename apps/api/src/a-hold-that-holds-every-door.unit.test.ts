@@ -257,7 +257,8 @@ describe('the sweep: nothing in apps/api/src enqueues except through the one fun
   it('the function reads the hold before it hands back the enqueue', () => {
     const text = code(join(SRC, THE_FUNCTION_FILE));
     const readAt = text.indexOf('readOpenPause(');
-    const refuseAt = text.indexOf('status(409)');
+    // The hold's refusal, through the writer (0182 T3).
+    const refuseAt = text.indexOf("writeRefusal(res, 409, { error: 'platform_held'");
     const enqueueAt = text.search(ENQUEUE_CALL);
     expect(readAt).toBeGreaterThan(-1);
     expect(refuseAt).toBeGreaterThan(readAt);
@@ -442,11 +443,9 @@ describe('while a hold is open, every door answers 409 with the hold’s sentenc
     const res = await press(door);
 
     expect(res.status, JSON.stringify(res.body)).toBe(409);
-    expect(res.body.error).toBe('platform_held');
-    // Word for word: the operator wrote it for the people reading it.
-    expect(res.body.message).toBe(SENTENCE);
-    expect(res.body.reason).toBe(SENTENCE);
-    expect(typeof res.body.since).toBe('string');
+    // Word for word: the operator wrote it for the people reading it, as
+    // `message` alone (0182 T3), with when the hold began beside it.
+    expect(res.body).toEqual({ error: 'platform_held', message: SENTENCE, since: expect.any(String) });
     expect(enqueued, 'a held door enqueued a task').toEqual([]);
     if (door.wrote) {
       expect(await door.wrote(), 'a held door wrote before it was refused').toBe(before);
@@ -464,7 +463,7 @@ describe('a hold with no sentence', () => {
     expect(res.body.error).toBe('platform_held');
     expect(res.body.message).toMatch(/paused copying/);
     expect(res.body.message).toMatch(/Nothing was started/);
-    expect(res.body.reason).toBe(res.body.message);
+    expect(res.body).not.toHaveProperty('reason');
     expect(enqueued).toEqual([]);
   });
 });
@@ -488,7 +487,7 @@ const refusalSchema = (door: Door) => responseSchema(door, '409');
 describe('the checker the spec cases use', () => {
   // Its own proof, so a checker that answers "valid" to everything cannot
   // pass the cases below.
-  const held = { error: 'platform_held', message: SENTENCE, reason: SENTENCE, since: '2026-09-27T09:00:00Z' };
+  const held = { error: 'platform_held', message: SENTENCE, since: '2026-09-27T09:00:00Z' };
   it('keeps oneOf to exactly one branch, which the first spec at /start and /sync broke', () => {
     const both = { oneOf: [{ $ref: '#/components/schemas/Error' }, { $ref: '#/components/schemas/PlatformHeld' }] };
     expect(satisfies(both, held)).toBe(false);

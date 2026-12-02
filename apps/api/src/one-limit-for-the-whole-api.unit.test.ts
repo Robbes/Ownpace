@@ -15,8 +15,10 @@
  *  - in `index.ts`, the limiter comes before every `/api` route and router, so
  *    a router added above it later turns this red, and the check is shown
  *    refusing one before it is trusted on the real file;
- *  - a burst over the limit is answered 429, with `Retry-After` and the same
- *    `{ error, message, reason, reasonNl }` the gift door answers its 429 with;
+ *  - a burst over the limit is answered 429, with `Retry-After`, in the one
+ *    shape every refusal answers: `rate_limited`, the sentence and its Dutch
+ *    (`message` and `messageNl`, which were `reason` and `reasonNl` beside an
+ *    English `message` until 0182 T3's last group);
  *  - `/api/ready` is never limited, so a status page that polls it is never
  *    told the service is down because it asked too often;
  *  - two addresses do not share a budget;
@@ -138,10 +140,9 @@ describe('a burst over the limit', () => {
     expect(wait).toBeGreaterThanOrEqual(1);
     expect(wait).toBeLessThanOrEqual(60);
     expect(refused.body).toEqual({
-      error: 'Too many requests',
+      error: 'rate_limited',
       message: API_TOO_MANY_REQUESTS.en,
-      reason: API_TOO_MANY_REQUESTS.en,
-      reasonNl: API_TOO_MANY_REQUESTS.nl,
+      messageNl: API_TOO_MANY_REQUESTS.nl,
     });
   });
 });

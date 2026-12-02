@@ -10005,7 +10005,7 @@ components:
         More requests from one address in a minute than the API takes from
         anybody (workplan 0178 T6): 1,200 unless `API_MAX_REQUESTS_PER_MINUTE`
         says otherwise. Any operation under `/api` but `/api/ready` may answer
-        it. `Retry-After` says when to try again; `reason` and `reasonNl` say
+        it. `Retry-After` says when to try again; `message` and `messageNl` say
         it to a person in English and Dutch.
       headers:
         Retry-After:
@@ -10690,13 +10690,15 @@ components:
 
     TooManyRequests:
       type: object
-      description: The whole API's request limit, refused (workplan 0178 T6).
+      description: |
+        The whole API's request limit, refused (workplan 0178 T6): `rate_limited`,
+        the sentence and its Dutch (workplan 0182 T3; `error` said
+        `Too many requests`, the status's own name, and the Dutch was `reasonNl`).
       properties:
-        error: { type: string, const: Too many requests }
+        error: { type: string, const: rate_limited }
         message: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
-      required: [error, message, reason, reasonNl]
+        messageNl: { type: string }
+      required: [error, message, messageNl]
 
     Error:
       type: object
@@ -10772,18 +10774,15 @@ components:
       description: |
         A door that would start work, re-arm it, or use the access an
         organisation gave, for an organisation that was closed (workplan 0085
-        T2). `message` and `reason` carry one English sentence that names the
-        day of the close and the day its data is removed from the service;
-        `messageNl` and `reasonNl` carry the same in Dutch, for a page read in
-        that language. Nothing was started, written or probed. Reading, the
-        reopen and the erasure stay open, and after a reopen the same press
-        goes through.
+        T2). `message` carries one English sentence that names the day of the
+        close and the day its data is removed from the service; `messageNl`
+        carries the same in Dutch, for a page read in that language. Nothing
+        was started, written or probed. Reading, the reopen and the erasure
+        stay open, and after a reopen the same press goes through.
       properties:
         error: { type: string, enum: [account_closed] }
         message: { type: string }
         messageNl: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
         closedAt:
           type: [string, 'null']
           format: date-time
@@ -10792,7 +10791,7 @@ components:
           type: [string, 'null']
           format: date-time
           description: When its data is removed from the service; null when the close's own row could not say.
-      required: [error, message, reason, closedAt, purgeAfter]
+      required: [error, message, messageNl, closedAt, purgeAfter]
 
     SenderOnAPage:
       type: object
@@ -11233,15 +11232,14 @@ components:
       type: object
       description: |
         A door that enqueues a task, while an operator hold is open. `message`
-        and `reason` carry the same sentence: the operator's own words,
-        verbatim, or a default when they typed none. Nothing was started and
-        nothing was written; press again once the hold is lifted.
+        carries the operator's own words, verbatim, or a default when they
+        typed none. Nothing was started and nothing was written; press again
+        once the hold is lifted.
       properties:
         error: { type: string, enum: [platform_held] }
         message: { type: string }
-        reason: { type: string }
         since: { type: string, format: date-time, description: When the hold began. }
-      required: [error, message, reason, since]
+      required: [error, message, since]
 
     ConnectionDeleted:
       type: object
@@ -11484,17 +11482,15 @@ components:
         A door that would store a credential, or issue the grant link through
         which a family member gives one, pressed by somebody who has not
         accepted the current version of each text in this organisation, while
-        the deployment asks (workplan 0139 T3). `message` and `reason` carry
-        one English sentence, `messageNl` and `reasonNl` its Dutch, and
-        `documents` names each text still to accept with its current version.
-        Nothing was stored or probed. Once the texts are accepted
-        (`POST /api/me/acceptance`), the same press goes through.
+        the deployment asks (workplan 0139 T3). `message` carries one English
+        sentence and `messageNl` its Dutch, and `documents` names each text
+        still to accept with its current version. Nothing was stored or
+        probed. Once the texts are accepted (`POST /api/me/acceptance`), the
+        same press goes through.
       properties:
         error: { type: string, enum: [conditions_not_accepted] }
         message: { type: string }
         messageNl: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
         documents:
           type: array
           items:
@@ -11503,7 +11499,7 @@ components:
               document: { $ref: '#/components/schemas/LegalDocument' }
               version: { type: string }
             required: [document, version]
-      required: [error, message, messageNl, reason, reasonNl, documents]
+      required: [error, message, messageNl, documents]
 
     AcceptanceNotAsked:
       type: object
