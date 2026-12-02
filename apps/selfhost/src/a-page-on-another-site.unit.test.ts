@@ -72,11 +72,26 @@ describe('a write sent by a page on another site', () => {
     const refused = await post(`/mappings/${MAPPING}/start`, 'cross-site');
 
     expect(refused.status).toBe(403);
-    expect(((await refused.json()) as { error: string }).error).toMatch(/another website/);
+    // In the one shape (workplan 0182 T4): a code, and the sentence that was
+    // `error`, with what was its hint after it.
+    expect(await refused.json()).toEqual({
+      error: 'cross_site_write',
+      message:
+        "Refused: this request was sent by a page on another website. Use the appliance's own screens, at its " +
+        'own address. A script or curl is not affected.',
+    });
     // The migration was never started: finishing it is still refused as one.
     const finish = await post(`/mappings/${MAPPING}/finish?force=true`, 'same-origin');
     expect(finish.status).toBe(409);
-    expect(((await finish.json()) as { code: string }).code).toBe('paused');
+    // Finish's refusal in the one shape, as the API says it (`finish_refused`,
+    // its `code` beside it): the sentence, then what was its hint.
+    expect(await finish.json()).toEqual({
+      error: 'finish_refused',
+      message:
+        "Cannot finish a migration that was never started (it is 'paused'). Start it first — or remove the " +
+        'migration if it should not run at all.',
+      code: 'paused',
+    });
   });
 
   it('is refused on the routes that need no id at all', async () => {

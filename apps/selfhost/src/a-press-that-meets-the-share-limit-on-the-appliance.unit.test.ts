@@ -191,7 +191,8 @@ describe("a press that meets the target's limit on new shares, on the appliance 
       const one = await post(booted.base, `${SHARES[0]}/decision`, { action: 'apply' });
       expect(one).toEqual({
         status: 409,
-        body: { error: 'target_limited', reason: LIMIT(240).en, reasonNl: LIMIT(240).nl },
+        // The refusal in the one shape, its Dutch as `messageNl` (workplan 0182 T4).
+        body: { error: 'target_limited', message: LIMIT(240).en, messageNl: LIMIT(240).nl },
       });
       expect(reached).toEqual(['0']);
 

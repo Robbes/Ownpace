@@ -116,7 +116,9 @@ describe('the appliance’s press for the table it was shown', () => {
     const res = await ask('/mappings/no-such-mapping/address-changes/apply', { digest: addressTablePressDigest([ANA]) });
     expect(res.status).toBe(404);
     // It carried a code and no sentence; managed's says one in both languages.
-    expect(res.json).toMatchObject({
+    // Under the API's code for the same refusal (workplan 0182 T4).
+    expect(res.json).toEqual({
+      error: 'migration_not_found',
       message: NO_SUCH_MIGRATION_HERE.en,
       messageNl: NO_SUCH_MIGRATION_HERE.nl,
     });

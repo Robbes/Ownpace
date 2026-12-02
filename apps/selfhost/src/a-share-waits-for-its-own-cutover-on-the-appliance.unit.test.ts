@@ -157,11 +157,14 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       const calendar = await apply(booted.base, CALENDAR_SHARE);
       expect(calendar.status).toBe(409);
       expect(calendar.body.error).toBe('target_refused');
+      // In the one shape (workplan 0182 T4): the target's refusal as `message`.
+      expect(calendar.body.message).toEqual(expect.any(String));
+      expect(calendar.body).not.toHaveProperty('reason');
 
       const file = await apply(booted.base, FILE_SHARE);
       expect(file).toEqual({
         status: 409,
-        body: { error: 'not_cut_over', reason: notCutOverReason(['drive_item']) },
+        body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) },
       });
 
       const press = await post(booted.base, 'apply-all', {});
@@ -172,7 +175,7 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       ]);
 
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
-      expect(folder).toEqual({ status: 409, body: { error: 'not_cut_over', reason: notCutOverReason(['drive_item']) } });
+      expect(folder).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) } });
     } finally {
       await booted.handle.stop();
     }

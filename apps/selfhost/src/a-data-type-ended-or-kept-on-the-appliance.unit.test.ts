@@ -165,10 +165,19 @@ describe('a data type ended or kept on the appliance', () => {
       expect(kept.lines.some((l) => l.includes(`scheduled ${MAPPING}`))).toBe(true);
       expect(await migrationStatus(booted.base)).toBe('continuous');
 
-      // The rest is answered in words, and what is not there is not.
-      expect((await press(booted.base, 'end', 'contact')).body).toMatchObject({ error: 'end_refused', refused: 'not_a_path' });
-      expect((await press(booted.base, 'end', 'photos')).status).toBe(400);
-      expect((await press(booted.base, 'end', 'calendar', { mapping: '0128e300-e29b-41d4-a716-446655440099' })).status).toBe(404);
+      // The rest is answered in words, and what is not there is not: in the
+      // one shape, the door's own `refused` beside it (workplan 0182 T4).
+      expect((await press(booted.base, 'end', 'contact')).body).toEqual({
+        error: 'end_refused',
+        message: 'This migration does not carry contact.',
+        refused: 'not_a_path',
+      });
+      const photos = await press(booted.base, 'end', 'photos');
+      expect(photos.status).toBe(400);
+      expect(photos.body).toEqual({ error: 'invalid_domain', message: expect.stringMatching(/^Name one data type: email, /) });
+      const nowhere = await press(booted.base, 'end', 'calendar', { mapping: '0128e300-e29b-41d4-a716-446655440099' });
+      expect(nowhere.status).toBe(404);
+      expect(nowhere.body).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
     } finally {
       await booted.handle.stop();
     }
@@ -187,7 +196,15 @@ describe('a data type ended or kept on the appliance', () => {
     try {
       const refused = await press(booted.base, 'end', 'calendar');
       expect(refused.status).toBe(409);
-      expect(refused.body).toMatchObject({ error: 'end_refused', refused: 'unresolved_failures', count: 1, forceable: true });
+      expect(refused.body).toEqual({
+        error: 'end_refused',
+        message:
+          '1 item(s) of calendar could not be migrated and are awaiting a decision. Resolve them first (retry each ' +
+          'item, or accept it to leave it behind), or end it anyway, which leaves them unmigrated, knowingly.',
+        refused: 'unresolved_failures',
+        count: 1,
+        forceable: true,
+      });
       expect((await press(booted.base, 'end', 'calendar', { force: true })).body).toMatchObject({
         changed: true,
         to: 'done',

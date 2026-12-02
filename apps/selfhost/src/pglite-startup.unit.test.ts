@@ -225,6 +225,8 @@ describe('the green light', () => {
       method: 'POST',
     });
     expect(res.status).toBe(404);
+    // Under the API's code for the same refusal (workplan 0182 T4).
+    expect(await res.json()).toEqual({ error: 'migration_not_found', message: 'Unknown mapping.' });
   });
 });
 

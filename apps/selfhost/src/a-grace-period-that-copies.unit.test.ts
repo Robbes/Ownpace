@@ -175,9 +175,15 @@ describe('a migration in cutover, on the appliance', () => {
       expect(booted.scheduledAtStartup).toBe(false);
       const run = await fetch(`${booted.base}/mappings/${MAPPING}/run`, { method: 'POST' });
       expect(run.status).toBe(409);
-      const body = (await run.json()) as { error: string; hint: string };
-      expect(body.error).toContain("'cutover'");
-      expect(body.hint).toContain('until its grace period ends');
+      // In the one shape (workplan 0182 T4): a code, and the sentence with
+      // what was its hint after it.
+      expect(await run.json()).toEqual({
+        error: 'not_running',
+        message:
+          "Mapping is 'cutover', which does not run passes. A mapping in cutover syncs from execute until its " +
+          'grace period ends, if it was running when the cutover was executed, and this one does not now; a ' +
+          'continuous one keeps going.',
+      });
     } finally {
       await booted.handle.stop();
     }

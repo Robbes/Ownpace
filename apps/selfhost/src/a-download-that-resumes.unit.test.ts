@@ -167,7 +167,10 @@ describe('GET /audit-export', () => {
     for (const [query, field] of cases) {
       const got = await page(query);
       expect(got.status, query).toBe(400);
-      expect((JSON.parse(got.text) as { field: string }).field, query).toBe(field);
+      // The API's code for the same refusal, `field` beside it (workplan 0182 T4).
+      const said = JSON.parse(got.text) as Record<string, unknown>;
+      expect(said, query).toMatchObject({ error: 'invalid_query', field });
+      expect(Object.keys(said).sort(), query).toEqual(['error', 'field', 'message']);
     }
     // The largest page there is, and the smallest.
     expect((await page('?limit=10000')).status).toBe(200);

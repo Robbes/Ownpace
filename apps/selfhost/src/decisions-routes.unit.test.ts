@@ -88,7 +88,11 @@ describe('GET /permissions/report (workplan 0029)', () => {
   it('refuses without a mailbox, and says how to ask', async () => {
     const res = await fetch(`${base}/permissions/report`);
     expect(res.status).toBe(400);
-    expect(((await res.json()) as { reason: string }).reason).toContain('mailbox=');
+    // In the one shape (workplan 0182 T4): the sentence as `message`.
+    expect(await res.json()).toEqual({
+      error: 'missing_mailbox',
+      message: 'GET /permissions/report?mailbox=someone@example.com (or ?mappingId=… to resolve it from a migration)',
+    });
   });
 
   it('serves a report whose blind spots are stated, not omitted', async () => {
@@ -141,8 +145,11 @@ describe('answering', () => {
       body: JSON.stringify({ resolution: { action: 'x' } }),
     });
     expect(res.status).toBe(409);
-    const body = (await res.json()) as { message: string };
-    expect(body.message).toBe('This decision does not exist or has already been answered.');
+    // The API's code for the same refusal, where the status's name was (workplan 0182 T4).
+    expect(await res.json()).toEqual({
+      error: 'not_pending',
+      message: 'This decision does not exist or has already been answered.',
+    });
   });
 
   it('dismiss carries the same contract, with no body needed', async () => {
@@ -150,6 +157,7 @@ describe('answering', () => {
       method: 'POST',
     });
     expect(res.status).toBe(409);
+    expect(((await res.json()) as { error: string }).error).toBe('not_pending');
   });
 
   it('resolve without a resolution is a 400 that says what to send', async () => {
@@ -159,9 +167,10 @@ describe('answering', () => {
       body: JSON.stringify({}),
     });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string; reason: string };
-    expect(body.error).toBe('missing_resolution');
-    expect(body.reason).toContain('resolution');
+    expect(await res.json()).toEqual({
+      error: 'missing_resolution',
+      message: 'resolve carries the answer: POST { "resolution": { ... } }',
+    });
   });
 
   it('malformed JSON is a 400 with the parse error verbatim, not a hang', async () => {
@@ -171,7 +180,10 @@ describe('answering', () => {
       body: '{not json',
     });
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string };
+    const body = (await res.json()) as Record<string, unknown>;
     expect(body.error).toBe('invalid_json');
+    // The parse error as it was said, now as `message` (workplan 0182 T4).
+    expect(Object.keys(body)).toEqual(['error', 'message']);
+    expect(body.message).toMatch(/JSON/);
   });
 });

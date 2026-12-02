@@ -158,7 +158,8 @@ describe('each data type’s shares carried by hand, announced once, at its own 
     const early = await whileBooted(cfg, dataDir, (base) => announce(base));
     expect(early).toEqual({
       status: 409,
-      body: { error: 'not_cut_over', reason: notCutOverToAnnounceReason(['calendar', 'drive_item']) },
+      // In the one shape (workplan 0182 T4): the sentence as `message`.
+      body: { error: 'not_cut_over', message: notCutOverToAnnounceReason(['calendar', 'drive_item']) },
     });
     expect(SENT).toEqual([]);
 

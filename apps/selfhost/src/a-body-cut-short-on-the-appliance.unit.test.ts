@@ -113,11 +113,17 @@ describe('a body that is not JSON', () => {
   it('is still each door’s own 400, word for word', async () => {
     const preset = await put(PRESET, '{not json');
     expect(preset.status).toBe(400);
-    expect(await preset.json()).toEqual({ error: 'Bad Request', message: "action must be 'auto' or 'ask'." });
+    // In the one shape (workplan 0182 T4): the sentence as it was, under a code.
+    expect(await preset.json()).toEqual({ error: 'invalid_body', message: "action must be 'auto' or 'ask'." });
 
     const lane = await put(LANE, '{not json');
     expect(lane.status).toBe(400);
-    expect(((await lane.json()) as { error: string }).error).toBe('invalid_request');
+    expect(await lane.json()).toEqual({
+      error: 'invalid_request',
+      message:
+        'This door takes a status and nothing else: send {"status": "continuous"} to keep copying after the ' +
+        'cutover. The rest of a mapping is its file. Nothing was changed.',
+    });
   });
 });
 

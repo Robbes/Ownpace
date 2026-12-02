@@ -1,0 +1,79 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * THE APPLIANCE'S ONE WRITER FOR A REFUSAL (workplan 0182 T4).
+ *
+ * The appliance said why in `message` in some refusals, in `reason` in others,
+ * in a `hint` or nowhere, and `error` held a code in some and a sentence in
+ * others (0182 §2.2). The owner decided that the appliance answers in the
+ * managed API's shape, in alpha.28, with the API (D6 (a), 2026-12-01): one
+ * web reads both editions.
+ *
+ * - **`error`** is always a code a program matches, never a sentence and never
+ *   the status's own name.
+ * - **`message`** is the sentence for the person who pressed, and
+ *   **`messageNl`** its Dutch, where the appliance has it.
+ * - **A door's own fields** stay beside them (`refused`, `retryAfterMs`,
+ *   `digest`, `field`, `code` and the rest).
+ *
+ * The shape's rules and the body are `refusalBody` in `@openmig/shared`, which
+ * the API's `writeRefusal` answers too, so the two editions cannot come to
+ * answer two shapes; this writer puts the body on a Node response, as
+ * `sendJson` (`index.ts`) puts an answer that is no refusal. That no refusal
+ * is written anywhere else is held by
+ * `every-refusal-goes-through-the-writer.unit.test.ts`.
+ *
+ * A 500 is no refusal: the appliance answers a fault on its side with a
+ * reference, in the request handler's catch (`index.ts`; workplan 0168), and
+ * keeps that shape until the API's faults move (0182 T3, group 5b).
+ *
+ * A call that breaks the shape throws before anything is answered: a mistake
+ * in our code, which the route's tests find, and which the request handler's
+ * catch answers as a fault with a reference rather than a refusal in the
+ * wrong shape.
+ */
+
+import { STATUS_CODES, type ServerResponse } from 'node:http';
+import { refusalBody, type DoorFields, type Refusal, type RefusalSaid, type RefusalWriter } from '@openmig/shared';
+
+/** This writer, as a call that breaks the shape is told: a 500 is the catch's. */
+const THIS_WRITER: RefusalWriter = {
+  name: 'writeRefusal',
+  faults: "the request handler's catch (index.ts)",
+  statusName: (status) => STATUS_CODES[status],
+};
+
+/**
+ * Answer a refusal: `status`, from 400 up and not 500, as JSON, with
+ * `{ error, message, messageNl? }` and the door's own fields beside them. A
+ * header set before it (`Retry-After`, `connection`) goes with it.
+ */
+export function writeRefusal<const S extends Refusal>(
+  res: ServerResponse,
+  status: number,
+  said: RefusalSaid<S>,
+  fields?: DoorFields,
+): void {
+  // Built first: a call that breaks the shape throws before the response is touched.
+  const body = refusalBody(THIS_WRITER, status, said, fields);
+  res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+/**
+ * A sentence that `error` held, said as `message` says one: with a full stop
+ * where it ends in no mark (0182 §3: where `error` held the only sentence, it
+ * becomes `message`, as a full sentence saying the same).
+ */
+export function fullStop(sentence: string): string {
+  return /[.!?]$/.test(sentence) ? sentence : `${sentence}.`;
+}
+
+/**
+ * A sentence, then what to do instead: a `hint` folded into `message` (0182
+ * §3), as the API says Finish's refusal (`sentenceThenHint`,
+ * `apps/api/src/routes/migrations/operating-routes.ts`).
+ */
+export function sentenceThenHint(sentence: string, hint: string): string {
+  return `${fullStop(sentence)} ${hint}`;
+}
