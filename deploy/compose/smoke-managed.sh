@@ -7719,7 +7719,8 @@ if [ -n "$GC_GRANTED" ]; then
         fail_at "the owner's Start did not say the person had stopped it"
       fi
       read -r code body <<<"$(gc_stop "$view" "$ref")"
-      nl="$(jq -r '.reasonNl // empty' <<<"$body" 2>/dev/null)"
+      # Its Dutch is `messageNl`, the one shape of a refusal (workplan 0182 T3).
+      nl="$(jq -r '.messageNl // empty' <<<"$body" 2>/dev/null)"
       if [ "$code" = "409" ] && [[ "$nl" == "Je toestemming"* ]]; then
         echo "a second stop is refused, in the je twin of its sentence"
       else
