@@ -31,11 +31,19 @@
  * verification run, an apply receipt, a cutover's ledger. The erasure reaches
  * those. `app_event` holds the reference and the category for the operator's
  * log page (0129 T1), and no text: it has no column for any.
+ *
+ * Except a fault of our own on a row a person reads back: a verification run
+ * and an apply receipt keep our sentence and its reference instead
+ * ({@link whatTheRowKeeps}, workplan 0182 T6), and the text is on the
+ * container's output under that reference alone.
  */
 
 import { PassAbortError, failureSideOf } from '@openmig/core';
 import {
   classifyFailure,
+  faultOnOurSide,
+  isCredentialRefusal,
+  isFromOurDatabase,
   log,
   newReference,
   recordAppEvent,
@@ -143,29 +151,159 @@ export async function planeErrorFor(
 ): Promise<Error> {
   if (typeof error === 'object' && error !== null && made.has(error)) return error as Error;
 
-  let said: AlreadyRecorded;
-  if (recorded) {
-    said = recorded;
-  } else {
-    const verdict = isVerdict(error);
-    const category = classifyFailure(messageOf(error), failureSideOf(error), statedFailureCategoryOf(error));
-    said = { doing: where.task, reference: newReference(), category };
-    // A task's own verdict is an answer; everything else went wrong.
-    const level = verdict ? 'warn' : 'error';
-    // The words, where the operator can read them and the plane cannot keep
-    // them: the container's output. With the error itself, for its stack.
-    log[level](`[${where.task}] failed [ref ${said.reference}]:`, error);
-    await recordAppEvent({
-      level,
-      event: `task.${where.task}.failed`,
-      reference: said.reference,
-      ...(where.tenantId !== undefined ? { tenantId: where.tenantId } : {}),
-      ...(where.mappingId !== undefined ? { mappingId: where.mappingId } : {}),
-      category: said.category,
-    });
-  }
-
+  const said = recorded ?? (await recordTaskFailure(error, where));
   return planeErrorOf([...failedBefore, { error, recorded: said }]);
+}
+
+/**
+ * A task's failure said where the operator reads it, under one new reference:
+ * its full text on the container's output, and a `task.<id>.failed` event on
+ * the operator's log page (0129 T1), with the category and no text. What
+ * {@link planeErrorFor} records for a failure no caller recorded; its own, for
+ * a run that tells a person the reference itself ({@link whatTheRowKeeps}),
+ * and then fails with it, so the plane's error carries the same one.
+ *
+ * Never rejects, and the event is written before it resolves.
+ */
+export async function recordTaskFailure(error: unknown, where: RunWhere): Promise<AlreadyRecorded> {
+  const verdict = isVerdict(error);
+  const category = classifyFailure(messageOf(error), failureSideOf(error), statedFailureCategoryOf(error));
+  const said: AlreadyRecorded = { doing: where.task, reference: newReference(), category };
+  // A task's own verdict is an answer; everything else went wrong.
+  const level = verdict ? 'warn' : 'error';
+  // The words, where the operator can read them and the plane cannot keep
+  // them: the container's output. With the error itself, for its stack.
+  log[level](`[${where.task}] failed [ref ${said.reference}]:`, error);
+  await recordAppEvent({
+    level,
+    event: `task.${where.task}.failed`,
+    reference: said.reference,
+    ...(where.tenantId !== undefined ? { tenantId: where.tenantId } : {}),
+    ...(where.mappingId !== undefined ? { mappingId: where.mappingId } : {}),
+    category: said.category,
+  });
+  return said;
+}
+
+/** How far along a `cause` chain a database's error is looked for: as far as a side is (`failureSideOf`). */
+const CAUSE_DEPTH = 8;
+
+/** A database's own error: a SQLSTATE and a severity, as node-postgres's `DatabaseError` and PGlite's carry them. */
+function isADatabaseError(value: object): boolean {
+  const { code, severity } = value as { code?: unknown; severity?: unknown };
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) && typeof severity === 'string';
+}
+
+/** Drizzle's error for a query of ours that failed (`DrizzleQueryError`): its message is the query and its parameters. */
+function isAFailedQuery(value: object): boolean {
+  return (
+    value instanceof Error &&
+    value.message.startsWith('Failed query: ') &&
+    typeof (value as { query?: unknown }).query === 'string'
+  );
+}
+
+/**
+ * Node's codes for a value it would not take that somebody may have typed: an
+ * address that is not a URL, a character a header cannot carry, a port that is
+ * not one. A TLS setting or certificate it would not take is `ERR_TLS_*`.
+ */
+const A_VALUE_SOMEBODY_TYPED: ReadonlySet<string> = new Set([
+  'ERR_INVALID_URL',
+  'ERR_INVALID_CHAR',
+  'ERR_SOCKET_BAD_PORT',
+]);
+
+/**
+ * An error in our own code, by the language's own classes: a `TypeError`, a
+ * `ReferenceError` or a `RangeError`.
+ *
+ * - **Ours with no code**, the language's own (`Cannot read properties of
+ *   undefined`) and undici's refusals of what our code handed fetch (a URL
+ *   that carries credentials, a header value it will not send): what our code
+ *   hands on is ours to have checked.
+ * - **Ours with a code of Node's for an argument our code passed**:
+ *   `ERR_INVALID_ARG_TYPE`, `ERR_INVALID_ARG_VALUE` and the rest.
+ * - **Not one with a cause**: fetch says a network that did not reach as a
+ *   `TypeError`, `fetch failed`, with the socket's error as its cause.
+ * - **Not one whose code says Node would not take a value somebody may have
+ *   typed** ({@link A_VALUE_SOMEBODY_TYPED}, `ERR_TLS_*`): said as before, for
+ *   the person to correct.
+ */
+function isAnErrorInOurCode(error: unknown): boolean {
+  if (!(error instanceof TypeError || error instanceof ReferenceError || error instanceof RangeError)) return false;
+  if (error.cause !== undefined) return false;
+  const code: unknown = (error as { code?: unknown }).code;
+  return typeof code !== 'string' || !(A_VALUE_SOMEBODY_TYPED.has(code) || code.startsWith('ERR_TLS_'));
+}
+
+/**
+ * Whether a run's failure is a fault of our own, told by what threw it and
+ * never by its words (workplan 0182 T6):
+ *
+ * - **our database**: an error that carries a SQLSTATE and a severity, here or
+ *   along its `cause` chain; or one the tenant scope tagged as our database
+ *   failing to give a connection or to take the scope's own statements
+ *   (`isFromOurDatabase`, `inTenantScope` in `packages/ledger/src/db.ts`),
+ *   whose words are a socket's and say nothing of whose it is;
+ * - **a query of ours**: Drizzle's error for one that failed, the query and its
+ *   parameters in its message, whatever is under it;
+ * - **our code**: a `TypeError`, `ReferenceError` or `RangeError` of our own
+ *   ({@link isAnErrorInOurCode}).
+ *
+ * Never a refusal, whatever its cause: an error that states its category or
+ * its side, which only a refusal does, nor a refusal written for the person
+ * (`CredentialRefusalError`: a closed organisation, a sign-in withdrawn).
+ * Anything else is not known to be ours, and is said as before.
+ */
+export function isAFaultOfOurs(error: unknown): boolean {
+  if (statedFailureCategoryOf(error) !== undefined || failureSideOf(error) !== undefined) return false;
+  if (isCredentialRefusal(error)) return false;
+  if (isFromOurDatabase(error)) return true;
+  if (isAnErrorInOurCode(error)) return true;
+  let current: unknown = error;
+  for (let depth = 0; depth < CAUSE_DEPTH && typeof current === 'object' && current !== null; depth += 1) {
+    if (isADatabaseError(current) || isAFailedQuery(current)) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/**
+ * WHAT A FAILED RUN KEEPS ON THE ROW A PERSON READS BACK (workplan 0182 T6,
+ * the owner's D5 (a); 0006 §Y left it for alpha.28).
+ *
+ * Two runs land their failure on a row the API serves: the owner's Finish
+ * check on its `verification_run` (`run-verification.ts`, read by the Check
+ * page) and a removal on its `apply_receipt` (`apply-one-item.ts`, read by the
+ * receipt the page polls). The API says both through its failure rule (0136
+ * T3, `failure-answer.ts`), which reads a stored text by the words a refusal
+ * is written in, and says the rest as stored. So the row keeps:
+ *
+ * - **a refusal as before**, for that rule to say: a target's words, one of
+ *   ours written for the person (a closed organisation), a network that did
+ *   not reach (said without its address), a value somebody typed that Node
+ *   would not take;
+ * - **a fault of ours** ({@link isAFaultOfOurs}) as the sentence every fault
+ *   on our side is said in (`faultOnOurSide`), with a new reference. The error
+ *   goes to the container's output and the operator's log page under that
+ *   reference ({@link recordTaskFailure}), and the caller fails its run with
+ *   `planeErrorFor(error, where, recorded)`, so one reference finds all three.
+ *   What a database says names a role, a table, a host or a port, and a failed
+ *   query's error is the query and its parameters: none of it is the person's
+ *   to read, and the rule would have said it as stored.
+ *
+ * `doing` is what the run was doing, as the sentence says it: `'running the
+ * scan'`.
+ */
+export async function whatTheRowKeeps(
+  error: unknown,
+  where: RunWhere,
+  doing: string,
+): Promise<{ readonly text: string; readonly recorded?: AlreadyRecorded }> {
+  if (!isAFaultOfOurs(error)) return { text: error instanceof Error ? error.message : String(error) };
+  const recorded = await recordTaskFailure(error, where);
+  return { text: faultOnOurSide(doing, recorded.reference), recorded };
 }
 
 /**
