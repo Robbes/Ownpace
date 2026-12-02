@@ -83,9 +83,10 @@ const MOST_LINKS = 40;
 
 /**
  * The directory as the file system has it. A link at its name (a symlink, a Windows junction) is
- * read itself, not followed through, and its target resolved against the link's own directory, a
- * link to a link in turn: so a link whose target is missing, as it is between the two renames of
- * a carry-over's swap, still names the same place. Then the directories above it are followed.
+ * read itself, not followed through, and its target resolved against the real directory the link
+ * is in, a link to a link in turn: so a link whose target is missing, as it is between the two
+ * renames of a carry-over's swap, still names the same place, and a relative one inside a linked
+ * directory names what the kernel would. Then the directories above it are followed.
  * Everything beside the database (the room measured, the copy, the work area, the kept directory,
  * the lock and both renames) is beside the real directory and on its volume, and the link goes on
  * naming the database after the swap. A directory not made yet keeps its name.
@@ -101,8 +102,10 @@ export function realDirectory(path: string): string {
       throw err;
     }
     if (!st.isSymbolicLink()) break;
-    // Windows answers a junction's target in its long form.
-    at = resolve(dirname(at), readlinkSync(at).replace(/^\\\\\?\\/, ''));
+    // A relative target is read from where the link really is, as the kernel reads it: its `..`
+    // leaves the directory the link is in, not the name that led to it. That directory is there,
+    // since the link in it is. Windows answers a junction's target in its long form.
+    at = resolve(realpathSync.native(dirname(at)), readlinkSync(at).replace(/^\\\\\?\\/, ''));
   }
   try {
     return join(realpathSync.native(dirname(at)), basename(at));

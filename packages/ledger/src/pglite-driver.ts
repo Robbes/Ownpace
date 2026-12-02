@@ -82,6 +82,7 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { resolve } from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
 import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { drizzle as drizzlePglite } from 'drizzle-orm/pglite';
@@ -250,14 +251,18 @@ export function pgliteDriver(options: PgliteDriverOptions = {}): PgliteLedgerDri
         const extensions = { pgcrypto: (engine?.pgcrypto ?? pgcrypto) as typeof pgcrypto };
         // The real directory, not a link to it: PGlite mounts the name by what `lstat` says of it,
         // and a link there is no directory, so its first read fails.
-        const db = options.dataDir
-          ? new (engine?.PGlite ?? PGlite)(realDirectory(options.dataDir), { extensions })
+        const dir = options.dataDir === undefined ? undefined : realDirectory(options.dataDir);
+        const db = dir
+          ? new (engine?.PGlite ?? PGlite)(dir, { extensions })
           : engine
             ? new engine.PGlite({ extensions })
             : await openInMemory();
         await db.waitReady;
 
-        log.info(`[pglite] ready (${options.dataDir ?? 'in-memory'})`);
+        // The directory opened, and the name it was given where that is a link to it.
+        const opened =
+          dir === undefined ? 'in-memory' : dir === resolve(options.dataDir!) ? dir : `${dir}, named by ${options.dataDir}`;
+        log.info(`[pglite] ready (${opened})`);
         return db;
       })();
     }

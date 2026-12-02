@@ -632,6 +632,30 @@ describe('an unwritable data directory fails as an unwritable data directory', (
       rmSync(dir, { recursive: true, force: true });
     }
   }, 90_000);
+
+  it('follows a relative link inside a linked directory where the kernel does, from where the link really is', async () => {
+    // `home/ownpace` is a link to `mnt/data/ownpace`, and in it `pglite` is a link to `../db/pglite`:
+    // the kernel reads that `..` from `mnt/data`. Read from the link's name it is `home/db/pglite`,
+    // whose directory is not there: the write check refused, or, where it was, the start made an
+    // empty database in it.
+    if (process.platform === 'win32') return;
+    const dir = mkdtempSync(join(tmpdir(), 'openmig-relink-'));
+    const data = join(dir, 'mnt', 'data');
+    mkdirSync(join(data, 'ownpace'), { recursive: true });
+    mkdirSync(join(data, 'db'));
+    mkdirSync(join(dir, 'home'));
+    symlinkSync(join(data, 'ownpace'), join(dir, 'home', 'ownpace'));
+    symlinkSync(join('..', 'db', 'pglite'), join(data, 'ownpace', 'pglite'));
+    try {
+      const { out } = await runPayload({ PORT: '18439', SELFHOST_PGLITE_DIR: join(dir, 'home', 'ownpace', 'pglite') }, 40_000);
+      expect(out).not.toContain('cannot write its database directory');
+      expect(out).toContain('listening on');
+      expect(readFileSync(join(data, 'db', 'pglite', 'PG_VERSION'), 'utf-8').trim()).toBe('19');
+      expect(existsSync(join(dir, 'home', 'db'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 90_000);
 });
 
 describe('the Postgres path survived bundling too', () => {

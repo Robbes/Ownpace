@@ -870,12 +870,13 @@ directory aside, rename the kept one back to `pglite`, and start the release you
 came from. In the helper container *Backup* uses, where the state volume is
 `/data`, one command at a time: the first lists the kept directory's name, to
 put in place of `YYYYMMDDTHHMMSSZ` in the last, which you can run again if a
-name was mistyped.
+name was mistyped. The listing's `*` is in quotes, so the container's shell
+expands it, not yours.
 
 ```sh
 docker compose $COMPOSE stop app
 docker run --rm -v ownpace-selfhost_appdata:/data alpine \
-  ls -d /data/pglite.postgresql-18-*
+  sh -c 'ls -d /data/pglite.postgresql-18-*'
 docker run --rm -v ownpace-selfhost_appdata:/data alpine \
   mv /data/pglite /data/pglite.postgresql-19-aside
 docker run --rm -v ownpace-selfhost_appdata:/data alpine \

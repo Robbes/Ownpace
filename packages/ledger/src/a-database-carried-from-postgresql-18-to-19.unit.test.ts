@@ -15,7 +15,7 @@
  * process, in chunks small enough to cross many.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import {
   appendFileSync,
@@ -41,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { PGlite } from '@electric-sql/pglite';
 import { PGlite as PGlite18 } from 'pglite-postgres18';
 import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
+import { log as sharedLog } from '@openmig/shared';
 
 import type { LedgerConnection, LedgerDriver } from './driver.ts';
 import { runMigrations, listMigrationVersions } from './migrate.ts';
@@ -488,6 +489,43 @@ describe('what else a start can find where the database should be', () => {
     }
   });
 
+  it('gives every command for the helper container with its glob in quotes, for the container\'s shell', () => {
+    // `docker run … alpine ls -d /data/pglite.postgresql-18-*` hands the `*` to the host's shell: bash
+    // passes it on unexpanded, and the container's `ls` says no such file, which in a failed upgrade
+    // reads as "the kept directory is gone"; zsh, macOS's shell, refuses to run it at all.
+    const docs = ['selfhost-quickstart.md', 'windows-appliance-runbook.md', 'selfhost-ending-the-service.md'];
+    const unquoted: string[] = [];
+    let commands = 0;
+    for (const doc of docs) {
+      const lines = readFileSync(fileURLToPath(new URL(`../../../docs/${doc}`, import.meta.url)), 'utf8').split('\n');
+      let language: string | null = null; // the open block's, or null outside one
+      let block: string[] = [];
+      for (const line of lines) {
+        const fence = /^\s*```(\S*)/.exec(line);
+        if (fence === null) {
+          if (language !== null) block.push(line);
+          continue;
+        }
+        if (language === null) {
+          language = fence[1]!;
+          block = [];
+          continue;
+        }
+        if (['', 'sh', 'bash', 'shell'].includes(language)) {
+          for (const command of block.join('\n').replace(/\\\n\s*/g, ' ').split('\n')) {
+            const bare = command.replace(/'[^']*'/g, "''").replace(/"[^"]*"/g, '""').replace(/#.*$/, '');
+            if (!/\bdocker\b/.test(bare)) continue;
+            commands += 1;
+            if (bare.includes('*')) unquoted.push(`${doc}: ${command.trim()}`);
+          }
+        }
+        language = null;
+      }
+    }
+    expect(commands, 'the docs\' docker commands were read').toBeGreaterThan(5);
+    expect(unquoted).toEqual([]);
+  });
+
   it('leaves a new install to PGlite, making nothing itself', async () => {
     const root = freshRoot();
     const dir = join(root, 'pglite');
@@ -671,6 +709,44 @@ describe('what the carry-over reads, and what it says', () => {
     }
     expect(pgVersionOf(real)).toBe('19');
     expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  }, 60_000);
+
+  it('finds the database a relative link inside a linked directory names, where the kernel finds it', async () => {
+    // `home/ownpace` is a link to `mnt/data/ownpace`, and in it `pglite` is a link to `../pglite-big`.
+    // The kernel reads that `..` from where the link really is: `mnt/data/pglite-big`, which holds
+    // the ledger. Read from the link's name, it is `home/pglite-big`, where there is none, and the
+    // appliance made a new, empty one there and started on it.
+    if (process.platform === 'win32') return;
+    const root = freshRoot();
+    const data = join(root, 'mnt', 'data');
+    const real = join(data, 'pglite-big');
+    mkdirSync(join(data, 'ownpace'), { recursive: true });
+    mkdirSync(join(root, 'home'));
+    symlinkSync(join(data, 'ownpace'), join(root, 'home', 'ownpace'));
+    symlinkSync(join('..', 'pglite-big'), join(data, 'ownpace', 'pglite'));
+    const ledger = new PGlite(real);
+    await ledger.exec(`CREATE TABLE kept_here (id int PRIMARY KEY); INSERT INTO kept_here VALUES (1);`);
+    await ledger.close();
+    const link = join(root, 'home', 'ownpace', 'pglite');
+
+    expect(pgliteLayout(link).dir).toBe(realpathSync(real));
+    expect(await readyPgliteDirectory({ dir: link, log: quiet })).toEqual({ kept: [] });
+    expect(existsSync(join(root, 'home', 'pglite-big')), 'nothing made beside the name').toBe(false);
+    const said = vi.spyOn(sharedLog, 'info');
+    const made = await createPgliteDb({ dataDir: link });
+    try {
+      const conn = await made.driver.acquire();
+      try {
+        expect((await conn.query<{ n: number }>('SELECT count(*)::int AS n FROM kept_here')).rows).toEqual([{ n: 1 }]);
+      } finally {
+        conn.release();
+      }
+      // The ready line names the directory opened, and the name it was given.
+      expect(said.mock.calls.map((c) => String(c[0]))).toContain(`[pglite] ready (${realpathSync(real)}, named by ${link})`);
+    } finally {
+      said.mockRestore();
+      await made.close();
+    }
   }, 60_000);
 
   it('finishes the move through a link whose target a stop between the swap\'s renames left missing', async () => {
