@@ -11573,12 +11573,14 @@ components:
       description: |
         A refusal the reader of a page reads, in both languages (ADR-0024):
         `gift_refused`, `already_in`, or `too_many_tries` past the door's
-        limit (`Too many requests` before alpha.28).
+        limit (`Too many requests` before alpha.28). A 429 can also be the
+        whole API's limit (`TooManyRequests`), which says its Dutch as
+        `reasonNl`, so `messageNl` is there where the server has it.
       properties:
         error: { type: string }
         message: { type: string }
-        messageNl: { type: string, description: '`message` in Dutch.' }
-      required: [error, message, messageNl]
+        messageNl: { type: string, description: '`message` in Dutch, where the server has it.' }
+      required: [error, message]
 
     GiftFull:
       type: object
