@@ -15,7 +15,11 @@
  *  - the requester pair rides in from the environment, both-or-neither,
  *    with half a pair refusing loudly instead of silently downgrading;
  *  - the DATABASE forbids editing evidence: UPDATE and DELETE as the
- *    request path fail on the grant, not on good intentions.
+ *    request path fail on the grant, not on good intentions;
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, and
+ *    its sentence as `message`, where the 409s and the 503 said it as
+ *    `reason`. Half a requester pair is a 500 of configuration, which stays
+ *    as it was: the writer takes no 500.
  *
  * UUID family 5f5f0000-…, unused elsewhere in the repo.
  */
@@ -136,7 +140,10 @@ describe('POST /api/billing/party/check-vat', () => {
     );
     const res = await request(app).post('/api/billing/party/check-vat');
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('nothing_to_check');
+    expect(res.body).toEqual({
+      error: 'nothing_to_check',
+      message: 'Only a business with a stored VAT number can be checked against VIES — save the invoice details first.',
+    });
     expect(checkVatMock).not.toHaveBeenCalled();
     expect(await consultationCount(TENANT_A)).toBe(0);
   });
@@ -197,8 +204,7 @@ describe('POST /api/billing/party/check-vat', () => {
 
     const res = await request(app).post('/api/billing/party/check-vat');
     expect(res.status).toBe(503);
-    expect(res.body.error).toBe('vies_unavailable');
-    expect(res.body.reason).toContain('MS_UNAVAILABLE');
+    expect(res.body).toEqual({ error: 'vies_unavailable', message: 'VIES reported MS_UNAVAILABLE — ask again later.' });
     expect(await consultationCount(TENANT_A)).toBe(0);
   });
 
@@ -207,8 +213,11 @@ describe('POST /api/billing/party/check-vat', () => {
     await seedBusinessParty('GB123456789', 'GB');
     const res = await request(app).post('/api/billing/party/check-vat');
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('vat_not_checkable');
-    expect(res.body.reason).toContain('GB');
+    expect(res.body).toEqual({
+      error: 'vat_not_checkable',
+      message:
+        'VIES answers for EU member states (and XI for Northern Ireland); GB is not one, so this number cannot be checked there.',
+    });
     expect(checkVatMock).not.toHaveBeenCalled();
   });
 
@@ -220,7 +229,10 @@ describe('POST /api/billing/party/check-vat', () => {
     });
     const res = await request(app).post('/api/billing/party/check-vat');
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('vat_not_checkable');
+    expect(res.body).toEqual({
+      error: 'vat_not_checkable',
+      message: 'VIES refused the number as malformed (INVALID_INPUT) — retrying cannot change that.',
+    });
     expect(await consultationCount(TENANT_A)).toBe(0);
   });
 

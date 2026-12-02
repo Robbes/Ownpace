@@ -23,12 +23,18 @@
  * without our metadata already was: nothing to record, and Mollie stops
  * retrying. A payment it does know is read as before.
  *
+ * Every refusal here is in the one shape (workplan 0182 T3): `error`, a code,
+ * and `message`, a sentence, with the statuses as they were, since Mollie
+ * reads those. A post with no id is `payment_id_required`, where `error` said
+ * `Missing payment ID`; the address check's 404 in production is
+ * `route_not_found`, where it said `Not found` and nothing else.
+ *
  * The order of the cases matters: the first runs with no key, before the
  * service's singleton exists; the rest run with a key that no request ever
  * uses, because `processWebhook` is replaced for each of them.
  */
 
-import { describe, it, expect, vi, beforeAll, beforeEach, afterAll } from 'vitest';
+import { describe, it, expect, vi, beforeAll, beforeEach, afterAll, afterEach } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import { MollieApiError } from '@mollie/api-client';
@@ -64,8 +70,10 @@ describe('the Mollie webhook on a service where payments are not set up', () => 
     for (const id of ['tr_WDqYK6vllg', 'seed:demo-owner-a', undefined]) {
       const res = await post(id);
       expect(res.status, String(id)).toBe(404);
-      expect(res.body.error, String(id)).toBe('payments_not_set_up');
-      expect(typeof res.body.message, String(id)).toBe('string');
+      expect(res.body, String(id)).toEqual({
+        error: 'payments_not_set_up',
+        message: 'Payments are not set up on this service.',
+      });
       expect(log.error).not.toHaveBeenCalled();
     }
   });
@@ -100,16 +108,14 @@ describe('the Mollie webhook on a service with a Mollie key', () => {
   ])('refuses %s, 400 not_a_payment_id, and never asks Mollie', async (_what, id) => {
     const res = await post(id);
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('not_a_payment_id');
-    expect(typeof res.body.message).toBe('string');
+    expect(res.body).toEqual({ error: 'not_a_payment_id', message: 'This is not a Mollie payment id.' });
     expect(asked).not.toHaveBeenCalled();
   });
 
-  it('refuses a post with no id, 400, in the refusal shape the description gives', async () => {
+  it('refuses a post with no id, 400 payment_id_required, in the one shape (0182 T3)', async () => {
     const res = await post(undefined);
     expect(res.status).toBe(400);
-    expect(typeof res.body.error).toBe('string');
-    expect(typeof res.body.message).toBe('string');
+    expect(res.body).toEqual({ error: 'payment_id_required', message: 'Mollie posts the payment id as `id`.' });
     expect(asked).not.toHaveBeenCalled();
   });
 
@@ -134,6 +140,28 @@ describe('the Mollie webhook on a service with a Mollie key', () => {
     const res = await post('tr_WDqYK6vllg');
     expect(res.status).toBe(500);
     expect(res.body.error).toBe('webhook_failed');
+  });
+});
+
+describe('the check of the webhook’s address, GET /api/billing/webhooks/mollie/test', () => {
+  const nodeEnvBefore = process.env.NODE_ENV;
+  afterEach(() => {
+    if (nodeEnvBefore === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = nodeEnvBefore;
+  });
+
+  it('answers 404 route_not_found in production, in the one shape (0182 T3)', async () => {
+    process.env.NODE_ENV = 'production';
+    const res = await request(app).get('/api/billing/webhooks/mollie/test');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'route_not_found', message: 'This route is not found.' });
+  });
+
+  it('says the webhook is configured, outside production', async () => {
+    process.env.NODE_ENV = 'development';
+    const res = await request(app).get('/api/billing/webhooks/mollie/test');
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe('Webhook endpoint is configured correctly');
   });
 });
 

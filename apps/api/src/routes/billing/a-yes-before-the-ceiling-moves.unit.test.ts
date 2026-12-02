@@ -8,7 +8,9 @@
  * and take the customer's yes to one of the two ways on, over a real database
  * with every migration applied, so the table's own refusals are exercised:
  * the yes is append-only, Free is never a row, and the meter is never
- * rewound by a top-up.
+ * rewound by a top-up. Each refusal says why in the one shape (workplan 0182
+ * T3): its code, its sentence as `message`, no longer with `reason` beside
+ * it, and the ceiling as it stands now beside them where the offer is why.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
@@ -23,6 +25,7 @@ const OTHER = '5f5e0000-e29b-41d4-a716-446655441902';
 const free = MANAGED_TIERS.find((t) => t.id === 'free')!;
 const small = MANAGED_TIERS.find((t) => t.id === 'small')!;
 const medium = MANAGED_TIERS.find((t) => t.id === 'medium')!;
+const large = MANAGED_TIERS.find((t) => t.id === 'large')!;
 /** A tier's monthly in whole euros: what a move up is agreed at, and a top-up costs once. */
 const eur = (t: (typeof MANAGED_TIERS)[number]) => t.monthlyCents / 100;
 
@@ -57,6 +60,11 @@ async function owner(sql: string, params: unknown[] = []) {
     await conn.release();
   }
 }
+
+/** What a yes refused for an offer that changed says. */
+const OFFER_CHANGED = 'What is offered has changed since the page was shown. Look at the new offer before saying yes.';
+/** What a top-up refused on Free says. */
+const NO_TOP_UP_ON_FREE = 'Free has no top-up: from Free the way on is moving up.';
 
 /** Set the meter, in decimal GB. */
 async function moved(gb: number, id = TENANT) {
@@ -190,7 +198,7 @@ describe('POST /api/billing/ceiling/yes', () => {
       .post('/api/billing/ceiling/yes')
       .send({ choice: 'move_up', tierId: 'small', priceEur: eur(small) + 1 });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('offer_changed');
+    expect(res.body).toEqual({ error: 'offer_changed', message: OFFER_CHANGED, ceiling: expect.any(Object) });
     expect(res.body.ceiling.moveUp.monthlyEur).toBe(eur(small));
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
   });
@@ -198,19 +206,37 @@ describe('POST /api/billing/ceiling/yes', () => {
   it('refuses a top-up on Free', async () => {
     const res = await request(app).post('/api/billing/ceiling/yes').send({ choice: 'top_up', tierId: 'free', priceEur: 0 });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('no_top_up_on_free');
+    expect(res.body).toEqual({ error: 'no_top_up_on_free', message: NO_TOP_UP_ON_FREE, ceiling: expect.any(Object) });
+  });
+
+  it('refuses a move up past Large, the last plan, and says to talk to us', async () => {
+    await owner(
+      `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
+       VALUES ($1, 'tier', 'large', $2, $3, 'earlier')`,
+      [TENANT, large.dataGb, eur(large)],
+    );
+    const res = await request(app)
+      .post('/api/billing/ceiling/yes')
+      .send({ choice: 'move_up', tierId: 'large', priceEur: eur(large) });
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({
+      error: 'talk_to_us',
+      message: 'There is no tier past this one. Talk to us.',
+      ceiling: expect.objectContaining({ moveUp: null }),
+    });
+    expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 1 });
   });
 
   it('refuses a move up or a band of Extra large, and keeps nothing (the owner, 2026-11-24: four plans)', async () => {
     await moved(240);
     // On Free the offer is a move up to Small, and Free has no band to buy.
-    for (const [choice, error] of [
-      ['move_up', 'offer_changed'],
-      ['top_up', 'no_top_up_on_free'],
+    for (const [choice, error, message] of [
+      ['move_up', 'offer_changed', OFFER_CHANGED],
+      ['top_up', 'no_top_up_on_free', NO_TOP_UP_ON_FREE],
     ] as const) {
       const res = await request(app).post('/api/billing/ceiling/yes').send({ choice, tierId: 'xl', priceEur: 80 });
       expect(res.status, choice).toBe(409);
-      expect(res.body.error, choice).toBe(error);
+      expect(res.body, choice).toEqual({ error, message, ceiling: expect.any(Object) });
       expect(res.body.ceiling.moveUp.tierId).toBe('small');
     }
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
@@ -222,8 +248,20 @@ describe('POST /api/billing/ceiling/yes', () => {
       .post('/api/billing/ceiling/yes')
       .send({ choice: 'move_up', tierId: 'small', priceEur: eur(small) });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('nothing_charged_during_the_alpha');
+    expect(res.body).toEqual({
+      error: 'nothing_charged_during_the_alpha',
+      message: 'Nothing is charged during the Alpha, so there is nothing to agree to yet.',
+    });
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
+  });
+
+  it('wants the way on, the tier and the price', async () => {
+    const res = await request(app).post('/api/billing/ceiling/yes').send({ choice: 'sideways', tierId: 'small' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'invalid_yes',
+      message: 'Say which way on (move_up or top_up), the tier and the price you were shown.',
+    });
   });
 
   it('takes one yes for two presses of the same offer', async () => {

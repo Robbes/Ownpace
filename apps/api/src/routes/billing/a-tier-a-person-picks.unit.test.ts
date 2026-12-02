@@ -16,7 +16,9 @@
  *  - nothing is taken during the alpha, and only an owner or admin picks;
  *  - another organisation's picks are not this one's;
  *  - Extra large is offered to nobody and a pick of it is refused, at its old
- *    price or any other (the owner decided on 2026-11-24: four plans).
+ *    price or any other (the owner decided on 2026-11-24: four plans);
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, and
+ *    its sentence as `message`, no longer with `reason` beside it.
  *
  * UUID family 01576100-…, unused elsewhere in the repo.
  */
@@ -92,6 +94,9 @@ const yeses = async () =>
   ).rows;
 const pickOf = (tierId: string, priceEur: number) => request(app).post('/api/billing/pick').send({ tierId, priceEur });
 
+/** What a pick refused with what is offered now says. */
+const PICK_CHANGED = 'What may be picked has changed since the page was shown. Look at the tiers again before picking.';
+
 beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
   await runMigrations({ driver, logger: () => {} });
@@ -135,7 +140,7 @@ describe('picking a tier, outside the alpha', () => {
     for (const priceEur of [80, 40, 0]) {
       const res = await pickOf('xl', priceEur);
       expect(res.status, `€${priceEur}`).toBe(409);
-      expect(res.body.error).toBe('offer_changed');
+      expect(res.body).toEqual({ error: 'offer_changed', message: PICK_CHANGED, pick: expect.any(Object) });
       expect(res.body.pick.raise.map((t: { id: string }) => t.id)).toEqual(['small', 'medium', 'large']);
     }
     expect(await picks()).toEqual([]);
@@ -168,7 +173,7 @@ describe('picking a tier, outside the alpha', () => {
   it('refuses a second press of the same offer, with what is offered now, and writes nothing', async () => {
     const res = await pickOf('small', 5);
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('offer_changed');
+    expect(res.body).toEqual({ error: 'offer_changed', message: PICK_CHANGED, pick: expect.any(Object) });
     expect(res.body.pick.raise).toEqual(['medium', 'large'].map(named));
     expect(await picks()).toHaveLength(1);
   });
@@ -176,7 +181,7 @@ describe('picking a tier, outside the alpha', () => {
   it('refuses a price that is not the monthly shown, and writes nothing', async () => {
     const res = await pickOf('medium', 5);
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('offer_changed');
+    expect(res.body).toEqual({ error: 'offer_changed', message: PICK_CHANGED, pick: expect.any(Object) });
     expect(await picks()).toHaveLength(1);
     expect(await yeses()).toHaveLength(1);
   });
@@ -216,7 +221,10 @@ describe('who may pick, and when', () => {
     tenant = OTHER;
     const res = await pickOf('small', 5);
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('nothing_charged_during_the_alpha');
+    expect(res.body).toEqual({
+      error: 'nothing_charged_during_the_alpha',
+      message: 'Nothing is charged during the Alpha, so there is nothing to agree to yet.',
+    });
     expect(await picks(OTHER)).toEqual([]);
     expect((await request(app).get('/api/billing/pick')).body.holds).toBe(false);
   });
@@ -231,6 +239,6 @@ describe('who may pick, and when', () => {
   it('answers 400 to a body that does not say the tier and the price', async () => {
     const res = await request(app).post('/api/billing/pick').send({ tierId: 'small' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('invalid_pick');
+    expect(res.body).toEqual({ error: 'invalid_pick', message: 'Say the tier you pick and the monthly price you were shown.' });
   });
 });

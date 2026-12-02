@@ -8689,7 +8689,7 @@ paths:
                 type: object
                 properties:
                   error: { type: string, enum: [nothing_to_check, vat_not_checkable] }
-                  reason: { type: string }
+                  message: { type: string }
         '503':
           description: |
             VIES could not answer **now** (its member-state backends are
@@ -8701,7 +8701,7 @@ paths:
                 type: object
                 properties:
                   error: { type: string, enum: [vies_unavailable] }
-                  reason: { type: string }
+                  message: { type: string }
 
   /api/billing/invoices:
     get:
@@ -8874,7 +8874,7 @@ paths:
       responses:
         '200': { description: Acknowledged. }
         '400':
-          description: '`Missing payment ID`, or `not_a_payment_id`: an id that is not of the form Mollie writes.'
+          description: '`payment_id_required` (no `id` posted), or `not_a_payment_id`: an id that is not of the form Mollie writes.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

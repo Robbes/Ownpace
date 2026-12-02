@@ -18,6 +18,10 @@
  * `not_a_payment_id`, before Mollie is asked anything; and a payment Mollie
  * does not know is acknowledged, as one without our metadata is.
  * `a-webhook-that-asks-only-about-a-payment.unit.test.ts` holds it.
+ *
+ * Its refusals answer a machine, Mollie, which reads their statuses and not
+ * their words: through the one writer all the same, with a code and a
+ * sentence (workplan 0182 T3), and with the statuses as they were.
  */
 
 import { Router } from 'express';
@@ -30,6 +34,7 @@ import { getMollieService, mollieIsSetUp, type MolliePayment } from '../../servi
 import { getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import { log } from '@openmig/shared';
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 
 const router = idsThatAreNoUuid(Router());
 
@@ -80,16 +85,16 @@ router.post('/mollie', async (req: Request, res: Response) => {
     // Without a key there is no payment to ask about, so no post is ours:
     // a refusal, not a fault of ours.
     if (!mollieIsSetUp()) {
-      res.status(404).json({ error: 'payments_not_set_up', message: 'Payments are not set up on this service.' });
+      writeRefusal(res, 404, { error: 'payments_not_set_up', message: 'Payments are not set up on this service.' });
       return;
     }
     const paymentId = req.body?.id;
     if (!paymentId || typeof paymentId !== 'string') {
-      res.status(400).json({ error: 'Missing payment ID', message: 'Mollie posts the payment id as `id`.' });
+      writeRefusal(res, 400, { error: 'payment_id_required', message: 'Mollie posts the payment id as `id`.' });
       return;
     }
     if (!MOLLIE_PAYMENT_ID.test(paymentId)) {
-      res.status(400).json({ error: 'not_a_payment_id', message: 'This is not a Mollie payment id.' });
+      writeRefusal(res, 400, { error: 'not_a_payment_id', message: 'This is not a Mollie payment id.' });
       return;
     }
 
@@ -176,7 +181,7 @@ router.post('/mollie', async (req: Request, res: Response) => {
  */
 router.get('/mollie/test', (req: Request, res: Response) => {
   if (process.env.NODE_ENV === 'production') {
-    res.status(404).json({ error: 'Not found' });
+    writeRefusal(res, 404, { error: 'route_not_found', message: 'This route is not found.' });
     return;
   }
   res.json({
