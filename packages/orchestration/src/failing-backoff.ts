@@ -48,10 +48,12 @@
  * decision was to respect the split. A daily ceiling that resumes tomorrow, a
  * rate limit that clears in minutes and a network blip are all EXPECTED to
  * recover on the normal cadence — slowing those would delay exactly the
- * recovery the cadence exists for. Only the ones that need somebody to act
- * (`auth_expired`, `source_refused`, `target_refused`, `format_refused`,
- * `internal_address`, `unknown`, and our own refusals) are worth asking about
- * less. That list is not maintained here —
+ * recovery the cadence exists for. So is a fault of ours, once we have put it
+ * right: nothing the person does clears it, and the owner chose the normal
+ * pace for it (2026-12-02, workplan 0182 T10). Only the ones that need
+ * somebody to act (`auth_expired`, `source_refused`, `target_refused`,
+ * `format_refused`, `internal_address`, `unknown`, and our own refusals) are
+ * worth asking about less. That list is not maintained here —
  * it is the complement of the set below, so the two refusals added on
  * 2026-09-17 landed on the needs-a-person side with no edit to this file.
  * Correctly: somebody has to re-enable downloading on the file, or pick an
@@ -67,7 +69,8 @@
 import type { FailureCategory } from '@openmig/shared';
 
 /**
- * The causes that clear WITHOUT anybody doing anything.
+ * The causes that clear WITHOUT the person doing anything: by themselves, or,
+ * for a fault of ours, once we have put it right.
  *
  * Derived from what each category means rather than from a hand-kept list of
  * the others: a category not named here is one whose remedy is a person, and
@@ -83,6 +86,11 @@ export const SELF_HEALING_CATEGORIES: ReadonlySet<FailureCategory> = new Set([
   'quota_exceeded',
   // The network did not reach. Transient by definition.
   'network',
+  // A fault of ours: our own database, or a run's fault we keep as a sentence
+  // of ours (workplan 0182 T10). Nothing the person does clears it, and the
+  // migration carries on at once when we have put it right; the owner chose
+  // the normal pace for it, as for a rate limit (their 3 (a), 2026-12-02).
+  'fault_on_our_side',
 ]);
 
 /**

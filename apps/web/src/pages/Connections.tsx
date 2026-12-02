@@ -81,6 +81,9 @@ import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx
  *  - `too_large` is this service's own limit (0143 T4): a file larger than a
  *    pass may carry, refused before a byte was read. Neither account is in
  *    question there either.
+ *  - `fault_on_our_side` is a fault of ours (0182 T10): our own database
+ *    failed, and the remedy says so and offers *Send it to us*. No account is
+ *    in question, so testing one would be the wrong errand.
  */
 const ASK_TEST: ReadonlySet<FailureCategory> = new Set<FailureCategory>([
   'auth_expired',

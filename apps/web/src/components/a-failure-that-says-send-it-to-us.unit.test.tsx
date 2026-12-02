@@ -12,6 +12,8 @@
  *  - the link, on the progress strip, carrying the strip's reference;
  *  - following it fills the form in;
  *  - a failed item's line (no reference) links with its category only;
+ *  - a fault of ours links the same way, since its remedy ends *"if it stays,
+ *    send it to us with the reference"* (workplan 0182 T10, 2026-12-02);
  *  - no link for a failure somebody can act on themselves, when the service
  *    takes no reports, or on the appliance, which has no form.
  */
@@ -21,6 +23,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { FAILURE_CATEGORIES } from '@openmig/shared';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import LiveProgress, { type LiveProgressRow } from './LiveProgress.tsx';
@@ -96,6 +99,20 @@ describe('the progress strip', () => {
     expect(screen.getByText(EN['report.page'].replace('{page}', '/mappings/acme'))).toBeInTheDocument();
   });
 
+  /**
+   * A FAULT OF OURS (workplan 0182 T10; the owner's words of 2026-12-02). Its
+   * remedy ends *"if it stays, send it to us with the reference"*, so the
+   * strip links the form with the reference, as it does for `unknown`.
+   */
+  it('links a fault of ours to the form, with its reference, as its remedy says', async () => {
+    at('/mappings/acme', <LiveProgress domains={[{ ...FAILED, lastErrorCategory: 'fault_on_our_side' }]} />);
+
+    expect(await screen.findByRole('link', { name: EN['failure.sendItToUs'] })).toHaveAttribute(
+      'href',
+      '/report?from=%2Fmappings%2Facme&category=fault_on_our_side&reference=0a1b2c3d&dataType=contact',
+    );
+  });
+
   it('offers nothing for a failure the person can act on themselves', async () => {
     at('/mappings/acme', <LiveProgress domains={[{ ...FAILED, lastErrorCategory: 'auth_expired' }]} />);
 
@@ -105,23 +122,28 @@ describe('the progress strip', () => {
 });
 
 describe("a failed item's line", () => {
-  it('offers nothing for any category but unknown: each of the others has its own way out', async () => {
+  it('offers the form for unknown and a fault of ours alone: each of the others has its own way out', async () => {
     // The item, group and Connections lines pass whatever category they have,
     // so the component is the only thing standing between a customer with an
-    // expired connection and a form they do not need.
-    // Beside an `unknown` one, so the check below runs once the service has
-    // answered, and not before the link could have appeared.
+    // expired connection and a form they do not need. Every category is
+    // drawn, so the check below runs once the service has answered, and not
+    // before a link could have appeared. A fault of ours joined `unknown` on
+    // 2026-12-02 (workplan 0182 T10): the fault is ours to put right, and its
+    // remedy asks to be told if it stays.
     at(
       '/mappings/acme',
       <>
-        <SendItToUs category="auth_expired" />
-        <SendItToUs category="unknown" />
+        {FAILURE_CATEGORIES.map((category) => (
+          <SendItToUs key={category} category={category} />
+        ))}
       </>,
     );
 
     const links = await screen.findAllByRole('link', { name: EN['failure.sendItToUs'] });
-    expect(links).toHaveLength(1);
-    expect(links[0]).toHaveAttribute('href', expect.stringContaining('category=unknown'));
+    expect(links.map((link) => new URLSearchParams(link.getAttribute('href')!.split('?')[1]).get('category'))).toEqual([
+      'fault_on_our_side',
+      'unknown',
+    ]);
   });
 
   it('links with its category, and no reference it does not have', async () => {

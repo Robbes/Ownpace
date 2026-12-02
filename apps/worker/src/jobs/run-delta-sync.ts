@@ -20,6 +20,7 @@ import {
   runFileSync,
   runTaskSync,
   type FileSyncDeps,
+  categoryOfWhatThrew,
   failureSideOf,
   itemsHandled,
   passCounts,
@@ -58,7 +59,6 @@ import {
   domainDeadline,
   domainFailedEvent,
   recordAppEvent,
-  statedFailureCategoryOf,
 } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 
@@ -1195,8 +1195,9 @@ export const runDeltaSyncRun = leavesAReference(
             message: errorMessage,
             side: failureSideOf(error),
             // The category the throw site stated, which wins over the message
-            // (workplan 0160): the same one `markFailed` stores below.
-            stated: statedFailureCategoryOf(error),
+            // (workplan 0160), or our own database's fault, told by what threw
+            // it (0182 T10): the same one `markFailed` stores below.
+            stated: categoryOfWhatThrew(error),
           });
           log.error(`Domain ${domain} sync failed [ref ${failed.reference}]:`, errorMessage);
           // Record the failure verbatim in the run log (hard rule 9) before
@@ -1227,7 +1228,7 @@ export const runDeltaSyncRun = leavesAReference(
                 errorMessage,
                 failureSideOf(error),
                 failed.reference,
-                statedFailureCategoryOf(error),
+                categoryOfWhatThrew(error),
               );
             });
           } catch (statusErr) {

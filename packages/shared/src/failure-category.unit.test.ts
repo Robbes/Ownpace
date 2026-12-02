@@ -244,6 +244,15 @@ describe('the vocabulary itself', () => {
     //   internal_address  THIS SERVICE declined to connect. Nobody was asked,
     //                     and the remedy is the account's address.
     //
+    // The eleven became twelve on 2026-12-02, on the owner's words for it
+    // ("approved", workplan 0182 T10), when our own database refusing our own
+    // role was filed `auth_expired` and its remedy sent the reader to
+    // reconnect an account that was fine:
+    //
+    //   fault_on_our_side  THIS SERVICE failed: our own database, or a run's
+    //                      fault of ours. No account is in question, and it
+    //                      carries on once we have put it right.
+    //
     // ORDER IS PART OF THE PIN. The refusals sit together and in the order a
     // reader meets them, which is the order the item travels: did we even ask
     // for it, did the source hand it over, did the destination take it, did the
@@ -255,6 +264,7 @@ describe('the vocabulary itself', () => {
       'policy_refused',
       'too_large',
       'internal_address',
+      'fault_on_our_side',
       'source_refused',
       'target_refused',
       'format_refused',
@@ -304,7 +314,8 @@ describe('the vocabulary itself', () => {
         // thing that can produce this answer is the statement itself.
         .concat(classifyFailure('a Google Form has no file to copy', 'source', 'policy_refused'))
         .concat(classifyFailure('a file larger than one pass may carry', 'source', 'too_large'))
-        .concat(classifyFailure('an address we would not connect to', 'target', 'internal_address')),
+        .concat(classifyFailure('an address we would not connect to', 'target', 'internal_address'))
+        .concat(classifyFailure('our own database could not answer', undefined, 'fault_on_our_side')),
     );
     for (const c of FAILURE_CATEGORIES) {
       if (c === 'unknown') continue;
@@ -351,5 +362,32 @@ describe("Google's rate-limit reasons read as a rate limit (workplan 0143 T10)",
     expect(classifyFailure('Drive API 403 for https://www.googleapis.com/drive/v3/files: dailyLimitExceeded — Daily Limit Exceeded')).toBe(
       'quota_exceeded',
     );
+  });
+});
+
+/**
+ * A FAULT OF OURS IS FILED AS OURS (workplan 0182 T10; the owner, 2026-12-02).
+ *
+ * Our own database refusing our own role says *password authentication
+ * failed*, and the words read `auth_expired`, whose remedy sends the reader to
+ * reconnect an account that is fine. The words cannot tell it from a target
+ * that refused a login, so the category is stated by what threw it (the
+ * filers: `categoryOfWhatThrew` in `@openmig/core`, `isAFaultOfOurs` in the
+ * worker), and the statement wins, whatever side is named.
+ */
+describe('a fault of ours is stated, never read off its words (0182 T10)', () => {
+  const OUR_ROLE_REFUSED = 'password authentication failed for user "ledger_writer"';
+
+  it('reads auth_expired by its words alone: why it has to be stated', () => {
+    expect(classifyFailure(OUR_ROLE_REFUSED)).toBe('auth_expired');
+  });
+
+  it('is fault_on_our_side once stated, with or without a side', () => {
+    expect(classifyFailure(OUR_ROLE_REFUSED, undefined, 'fault_on_our_side')).toBe('fault_on_our_side');
+    expect(classifyFailure(OUR_ROLE_REFUSED, 'target', 'fault_on_our_side')).toBe('fault_on_our_side');
+  });
+
+  it('leaves a target’s expired grant auth_expired', () => {
+    expect(classifyFailure('POST /token answered 400: invalid_grant', 'target')).toBe('auth_expired');
   });
 });

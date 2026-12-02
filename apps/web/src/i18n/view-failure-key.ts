@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * The same eleven failure categories, in the migrated person's words (0122 T4).
+ * The same twelve failure categories, in the migrated person's words (0122 T4).
  *
  * ## Why this is not `FAILURE_KEY`
  *
@@ -18,8 +18,9 @@
  * starts with the wrong question.
  *
  * So these say the same FACT and point at the right person. Exhaustive by type,
- * like the map they are not, so a tenth category cannot reach this page with
- * nothing to say.
+ * like the map they are not, so a thirteenth category cannot reach this page
+ * with nothing to say. A fault of ours (`fault_on_our_side`, 2026-12-02) asks
+ * nothing of anybody this reader knows: the fault is ours to put right.
  *
  * The two refusals added on 2026-09-17 are the clearest case this file has for
  * existing. `failure.sourceRefused` tells an operator to look at the SOURCE
@@ -38,6 +39,7 @@ export const VIEW_FAILURE_KEY: Record<FailureCategory, StringKey> = {
   policy_refused: 'view.failure.policyRefused',
   too_large: 'view.failure.tooLarge',
   internal_address: 'view.failure.internalAddress',
+  fault_on_our_side: 'view.failure.faultOnOurSide',
   source_refused: 'view.failure.sourceRefused',
   target_refused: 'view.failure.targetRefused',
   format_refused: 'view.failure.formatRefused',

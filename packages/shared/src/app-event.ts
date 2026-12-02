@@ -101,7 +101,9 @@ export function newAppEvent(event: Omit<AppEvent, 'reference'>): AppEvent {
  * `stated` is the category the throw site named (`statedFailureCategoryOf`),
  * which wins over the message, as it does for an item (workplan 0160: a
  * Cirrux account whose Drive was disconnected is refused with `auth_expired`
- * in a sentence of ours that no matcher reads as one).
+ * in a sentence of ours that no matcher reads as one). The two catches hand it
+ * on through `categoryOfWhatThrew` (`@openmig/core`), which also states
+ * `fault_on_our_side` for our own database's fault (workplan 0182 T10).
  */
 export function domainFailedEvent(args: {
   readonly tenantId: string;

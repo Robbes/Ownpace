@@ -49,11 +49,18 @@ describe('the side a pass tagged reaches markFailed', () => {
  * account whose Drive was disconnected read `unknown` on the Accounts row
  * instead of naming *Connect Cirrux Drive*. Both catches hand it on, to the
  * status row and to the operator's event alike.
+ *
+ * AND OUR OWN DATABASE'S FAULT, TOLD BY WHAT THREW IT (workplan 0182 T10; the
+ * owner's words of 2026-12-02). Our database refusing our own role reads
+ * `auth_expired` by its words, so each catch asks `categoryOfWhatThrew`, which
+ * hands on what the throw site stated, or `fault_on_our_side` for our own
+ * database failing (`a-pass-our-own-database-failed.unit.test.ts` drives the
+ * first catch).
  */
-const MARK_FAILED_WITH_STATED = /markFailed\([\s\S]{0,300}?statedFailureCategoryOf\((err|error)\)/;
-const EVENT_WITH_STATED = /domainFailedEvent\(\{[\s\S]{0,500}?stated: statedFailureCategoryOf\((err|error)\)/;
+const MARK_FAILED_WITH_STATED = /markFailed\([\s\S]{0,300}?categoryOfWhatThrew\((err|error)\)/;
+const EVENT_WITH_STATED = /domainFailedEvent\(\{[\s\S]{0,500}?stated: categoryOfWhatThrew\((err|error)\)/;
 
-describe('the category a throw site stated reaches markFailed and the event', () => {
+describe('the category a throw site stated, or our own database’s fault, reaches markFailed and the event', () => {
   it.each([
     ['the appliance and CLI path (orchestration.runOneDomain)', orchestration],
     ['the managed worker (run-delta-sync)', worker],

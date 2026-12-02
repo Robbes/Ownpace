@@ -15,6 +15,12 @@
  * its path; its report said only `/connections`. The form checks these too,
  * and sends them among the browser's facts, which the server checks again.
  *
+ * Offered for a fault of ours too (`fault_on_our_side`, workplan 0182 T10; the
+ * owner's words of 2026-12-02), whose remedy ends *"if it stays, send it to us
+ * with the reference"*. Every other category has its own way out, and the
+ * lines that draw this pass whatever category they have, so this is the one
+ * place that decides ({@link OFFERED_FOR}).
+ *
  * Offered only where a report can reach somebody: on the managed service, when
  * it takes reports (the same question, and the same cached answer, as the
  * link beside Sign out). The appliance has no report form.
@@ -32,6 +38,9 @@ import { useT } from '../i18n/index.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { fetchReportingAvailable } from '../services/problem-report-service.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
+
+/** The categories whose remedy is to send it to us: the one nobody classified, and a fault of ours. */
+const OFFERED_FOR: ReadonlySet<FailureCategory> = new Set<FailureCategory>(['unknown', 'fault_on_our_side']);
 
 /** What a failure line knows of its failure beyond its category, each when it has it. */
 export interface FailureLine {
@@ -81,6 +90,6 @@ const Offered: React.FC<Props> = ({ category, reference, dataType, side, migrati
 export const SendItToUs: React.FC<Props> = (props) => {
   const inRouter = useInRouterContext();
   const queries = React.useContext(QueryClientContext);
-  if (props.category !== 'unknown' || isSelfHost() || !inRouter || !queries) return null;
+  if (!OFFERED_FOR.has(props.category) || isSelfHost() || !inRouter || !queries) return null;
   return <Offered {...props} />;
 };

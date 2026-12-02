@@ -2429,7 +2429,7 @@ paths:
                                   migration's connections.
                               category:
                                 type: string
-                                enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, source_refused, target_refused, format_refused, network, unknown]
+                                enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
                               domains:
                                 type: array
                                 description: The domains this category stands on.
@@ -9664,7 +9664,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, source_refused, target_refused, format_refused, network, unknown]
+            enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
         - name: reference
           in: query
           schema: { type: string, pattern: '^[0-9a-fA-F]{8}$' }
@@ -10206,9 +10206,10 @@ components:
           # refusals split by `failed_side` below, which the pass records at
           # the closure that threw rather than reading it out of the prose.
           # `policy_refused` made nine, `too_large` ten on 2026-09-27
-          # (workplan 0143 T4), and `internal_address` eleven on 2026-11-24
-          # (workplan 0136); the assertion said so each time.
-          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, source_refused, target_refused, format_refused, network, unknown]
+          # (workplan 0143 T4), `internal_address` eleven on 2026-11-24
+          # (workplan 0136), and `fault_on_our_side` twelve on 2026-12-02
+          # (workplan 0182 T10); the assertion said so each time.
+          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
         failed_side:
           type: string
           nullable: true
@@ -11821,7 +11822,7 @@ components:
         domain: { $ref: '#/components/schemas/Domain' }
         category:
           type: string
-          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, source_refused, target_refused, format_refused, network, unknown]
+          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
           description: |
             The failure KIND, which is the product's own grouping vocabulary and
             the one the Failures screen prints per row. Matched exactly, and

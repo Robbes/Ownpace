@@ -9,6 +9,7 @@
  */
 
 import { sided, failureSideOf } from './failure-side.ts';
+import { categoryOfWhatThrew } from './our-database-fault.ts';
 import {
   mapWithConcurrency,
   MAX_ITEM_ATTEMPTS,
@@ -2910,7 +2911,12 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // one today, and it is why `policy_refused` can be told from
         // `source_refused` at all — the prose is ours, so no regex over it is
         // better than the branch that wrote it.
-        const itemCategory = statedFailureCategoryOf(err);
+        //
+        // OR OUR OWN DATABASE'S FAULT, told by what threw it (workplan 0182
+        // T10): a ledger write of ours that our database refused reads
+        // `auth_expired` by its words, when it refused our own role, and is
+        // filed `fault_on_our_side` instead (`categoryOfWhatThrew`).
+        const itemCategory = categoryOfWhatThrew(err);
 
         // `recordFailure`, not `recordIfAbsent`: the attempt COUNT is what
         // eventually stops the retrying and hands the item to a person, and

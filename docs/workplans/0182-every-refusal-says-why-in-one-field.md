@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02: T10 built, for alpha.28** (#2309, after #2303): a fault of ours is filed under a
+twelfth category, `fault_on_our_side`, stated by what threw it and never read off its words: our
+own database failing, as `isOurDatabaseFailing` tells it (a pass's status row and event in both
+editions, an item's row, the check's own fault), and what a run keeps as a sentence of ours
+(`isAFaultOfOurs`, T6), on the operator's log page. Our own database refusing our role (28P01) is
+no longer `auth_expired`; a target's expired grant still is. The owner decided the same day, in
+their words: *"1. 'een van beide accounts' suggests two accounts. Maybe one has more, so change
+into 'een van uw accounts' (take care of the je and u). Further: approved 2. Approved 3. a 4.
+a"*. What each number meant, as it was put to them:
+
+1. `failure.faultOnOurSide`, the remedy on the progress page. As approved, the English following
+   the same reasoning, since *either* says two as well: *"Something went wrong on our side, not
+   at any of your accounts, so there is nothing for you to change. It carries on once we have put
+   it right; if it stays, send it to us with the reference."* With *u*: *"Er ging bij ons iets
+   mis, niet bij een van uw accounts, dus u hoeft niets te veranderen. Het gaat verder zodra wij
+   het hebben hersteld; blijft het zo, stuur het dan naar ons met de referentie."* With *je*: *"Er
+   ging bij ons iets mis, niet bij een van je accounts, dus je hoeft niets te veranderen. Het gaat
+   verder zodra wij het hebben hersteld; blijft het zo, stuur het dan naar ons met de
+   referentie."* No page says the *je* form yet: the progress page is the member's, which says
+   *u*, and the informal layer holds only what a person's own pages say.
+2. `view.failure.faultOnOurSide`, the line for someone who only follows a migration: *"Something
+   went wrong on our side, not at any of your accounts. It carries on once it is put right."*
+   With *u*: *"Er ging bij ons iets mis, niet bij uw accounts. Het gaat verder zodra het is
+   hersteld."* With *je*: *"Er ging bij ons iets mis, niet bij je accounts. Het gaat verder zodra
+   het is hersteld."*
+3. Retrying: (a) at the normal pace, self-healing, as a rate limit; (b) slower and slower, as for
+   something only the person can fix. **(a)**: `fault_on_our_side` is in
+   `SELF_HEALING_CATEGORIES`, and a reconnect does not press *Sync now* for it.
+4. The Check page (T9, #2303): (a) keep the existing `answer.fault` sentence; (b) a new sentence
+   naming the data type. **(a)**: T9 stands as built, and #2303 needs no change.
+
 **2026-12-02: T9 built, for alpha.28** (#2303): a data type the check could not measure
 because our own database failed is said in the sentence every fault on our side is said in,
 with a reference, as `FAULT_ON_OUR_SIDE_<type>`, told by `isOurDatabaseFailing`, the rule T6's
@@ -42,7 +73,7 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
 | T9 A scan's data type that could not be read quotes our own database's error | builder | ✅ Done 2026-12-02 in #2303, for alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. A data type our own database failed on is `FAULT_ON_OUR_SIDE_<type>`, said in our sentence with a reference the log and the operator's log page carry, told by `isOurDatabaseFailing`, the rule T6's catch-alls ask too; held by `a-data-type-that-failed-on-our-side.unit.test.ts` and, on a real ledger, `a-scan-whose-own-database-timed-out.integration.test.ts`. |
-| T10 The operator's category for a fault of ours | builder | ⏳ alpha.28, waits for the owner's words | S. T6's follow-up under D5 (a), found in #2292's review. The category on the operator's log page is still read off the error's words (`classifyFailure`), so our own database refusing our role (28P01) is filed `auth_expired`, whose remedy is *Reconnect*. A category of its own is a twelfth `FailureCategory`: every screen that says a category words it, in English and Dutch (`failure.*`, `view.failure.*`), and it falls on one side of the backoff. Both are the owner's, asked in #2303. |
+| T10 The operator's category for a fault of ours | builder | ✅ Done 2026-12-02 in #2309, for alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. A twelfth `FailureCategory`, `fault_on_our_side`, stated by what threw it (`categoryOfWhatThrew` in `@openmig/core`, `isAFaultOfOurs` in the worker): our own database refusing our role (28P01) is no longer filed `auth_expired`, whose remedy is *Reconnect*; a target's expired grant still is. Its two sentences are the owner's (Status, 2026-12-02), and it keeps the migration's cadence; held by `a-fault-of-ours-filed-as-ours.unit.test.ts`, `a-pass-our-own-database-failed.unit.test.ts` and `a-fault-of-ours-on-the-operators-log.unit.test.ts`. |
 
 **2026-12-01: T1 and T2 built, in #2291, for alpha.28.** `writeRefusal`
 (`apps/api/src/write-refusal.ts`) writes the one shape and refuses a code that is no code or the

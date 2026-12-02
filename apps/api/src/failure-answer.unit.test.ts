@@ -373,6 +373,26 @@ describe('which failures the rule reaches', () => {
     }
   });
 
+  /**
+   * A FAULT OF OURS (workplan 0182 T10) is not one of the refusals read as
+   * stored: its text is our own database's error or our code's, a socket's
+   * words among them, and the rule says a socket's error without the address
+   * it tried, whichever hosts were typed.
+   */
+  it('a fault of ours: by the rule, so the address our database was asked at reaches nobody', () => {
+    const socket = 'connect ECONNREFUSED 192.0.2.10:6432';
+    for (const sourceTyped of [true, false]) {
+      const said = failureAnswers({ sourceTyped });
+      for (const answer of [
+        said.item({ ...item('fault_on_our_side'), lastError: socket }).lastError,
+        said.status({ ...status(undefined, 'fault_on_our_side'), lastError: socket }).lastError,
+      ]) {
+        expect(answer).toMatch(/^Nothing answered at that address/);
+        expect(answer).not.toContain('192.0.2.10');
+      }
+    }
+  });
+
   it('nothing but the text, and nothing on a row without one', () => {
     const said = failureAnswers({ sourceTyped: true });
     const { lastError: _a, ...rest } = said.item(item('target_refused'));
