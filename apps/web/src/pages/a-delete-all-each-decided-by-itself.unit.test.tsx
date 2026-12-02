@@ -830,7 +830,8 @@ describe('a fault is not a refusal', () => {
  * *not known*, and the run stops, as the next press would meet the same.
  */
 describe('a press the server started nothing for', () => {
-  const notQueued = { error: 'Could not queue the removal', message: 'connect ECONNREFUSED' } as { error: string };
+  // As the managed route answers it since 0182 T3: a code, and the sentence as `message`.
+  const notQueued = { error: 'removal_not_queued', message: 'connect ECONNREFUSED' };
   it.each([
     [
       'the operator’s hold',
@@ -848,7 +849,7 @@ describe('a press the server started nothing for', () => {
       'a removal that could not be queued',
       new DecisionRefusedError(notQueued, 502),
       'deletions.refused.notQueued',
-      'connect ECONNREFUSED (Could not queue the removal, HTTP 502)',
+      'connect ECONNREFUSED (removal_not_queued, HTTP 502)',
     ],
   ] as const)('%s is not deleted, with the server’s words, and nothing after it is ordered', async (_what, error, key, technical) => {
     fetchDeletions.mockResolvedValue(

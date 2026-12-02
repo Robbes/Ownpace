@@ -65,7 +65,7 @@ type Db = ConstructorParameters<typeof PgPathLifecycleStore>[0];
  * A start that would hold more slots than the agreed tier runs, refused
  * (workplan 0109 T6). Thrown inside the door's transaction, so nothing of the
  * start is kept; the routes answer it with 409 `paths_need_a_yes`
- * (`pathsNeedAYesBody`).
+ * (`pathsNeedAYesFields` beside it).
  */
 export class PathsNeedAYes extends Error {
   readonly past: PathsPastTheTier;
@@ -77,13 +77,15 @@ export class PathsNeedAYes extends Error {
   }
 }
 
-/** The 409 a route answers a `PathsNeedAYes` with: the sentence, the numbers, and the tier that runs them. */
-export function pathsNeedAYesBody(error: PathsNeedAYes) {
+/**
+ * The door's own fields of the 409 a route answers a `PathsNeedAYes` with:
+ * the numbers, and the tier that runs them. The refusal itself is
+ * `paths_need_a_yes` with the error's sentence, through the one writer
+ * (workplan 0182 T3).
+ */
+export function pathsNeedAYesFields(error: PathsNeedAYes) {
   const { tier, paths, after, needs } = error.past;
   return {
-    error: 'paths_need_a_yes',
-    message: error.message,
-    reason: error.message,
     tier: { id: tier.id, name: tier.name, paths: tier.paths },
     // How many may run at the same time: the tier's, or the operator's room past it (0180 T4).
     paths,

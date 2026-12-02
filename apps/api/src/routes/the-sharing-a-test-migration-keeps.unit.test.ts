@@ -390,10 +390,11 @@ describe('the sharing rescan of a test migration', () => {
     const res = await rescan(TEST_TENANT, TEST);
 
     expect(res.status).toBe(409);
+    // In the one shape (0182 T3): the code names the state, the sentence and its Dutch once each.
     expect(res.body).toEqual({
-      error: 'Conflict',
-      reason: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
-      reasonNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
+      error: 'test_migration',
+      message: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
+      messageNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
       code: 'test_migration',
     });
     // What the last rescan saved, and nothing of this one.

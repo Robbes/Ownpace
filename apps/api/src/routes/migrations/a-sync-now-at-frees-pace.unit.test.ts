@@ -171,3 +171,20 @@ describe('Sync now where the pace does not hold', () => {
     expect((await press(PAID)).status).toBe(202);
   });
 });
+
+describe('Sync now on a paused migration', () => {
+  it('is refused under the code of the state it is in, with the sentence it always said (0182 T3)', async () => {
+    await sql(`UPDATE mailbox_mapping SET status = 'paused' WHERE id = $1`, [MAPPING[PAID]]);
+    try {
+      const paused = await press(PAID);
+      expect(paused.status).toBe(409);
+      expect(paused.body).toEqual({
+        error: 'paused',
+        message: 'Mapping is paused — review the discovery counts and start it first (POST /start).',
+      });
+      expect(enqueued).toEqual([]);
+    } finally {
+      await sql(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [MAPPING[PAID]]);
+    }
+  });
+});

@@ -575,8 +575,9 @@ describe('the link pages’ wire (0145 T6)', () => {
     { path: '/api/view/{link}', method: 'get', status: '401', half: 'messageNl' },
     { path: '/api/view/{link}', method: 'get', status: '409', half: 'reasonNl' },
     { path: '/api/view/{link}', method: 'get', status: '503', half: 'messageNl' },
-    // Not a link's: a share the new system refused, said in our words (0136 T3).
-    { path: '/api/migrations/{mappingId}/sharing/{grantId}/decision', method: 'post', status: '409', half: 'reasonNl' },
+    // Not a link's: a share the new system refused, said in our words (0136 T3),
+    // in the one shape since 0182 T3.
+    { path: '/api/migrations/{mappingId}/sharing/{grantId}/decision', method: 'post', status: '409', half: 'messageNl' },
     // Not a refusal: what answering a decision did, in both languages (0159 §6 item 12).
     { path: '/api/decisions/{decisionId}/resolve', method: 'post', status: '200', half: 'effectNl' },
     { path: '/api/decisions/{decisionId}/dismiss', method: 'post', status: '200', half: 'effectNl' },

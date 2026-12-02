@@ -225,8 +225,8 @@ describe('the press that ran out of shares (E2E (managed) #277, 2026-10-25)', ()
       helper,
       'a refused row must be printed with where it is, its code and its whole reason',
     ).toMatch(/\.refused\[\] \| "[^"\n]*\\\(\.on\)[^"\n]*\\\(\.code\)[^"\n]*\\\(\.reason\)"/);
-    expect(helper, 'with no refused array, the reason must still be printed').toMatch(
-      /else "[^"\n]*\\\(\.reason \/\/ \.error \/\/ /,
+    expect(helper, "with no refused array, the press's own sentence (`message`, 0182 T3) must still be printed").toMatch(
+      /else "[^"\n]*\\\(\.message \/\/ \.error \/\/ /,
     );
     expect(
       helper,
@@ -306,6 +306,10 @@ describe('the press that ran out of shares (E2E (managed) #277, 2026-10-25)', ()
     expect(smoke.slice(settle, settle + 600), 'a refused skip must fail the run').toMatch(
       /else[\s\S]*fail_at/,
     );
+    expect(
+      smoke.slice(settle, settle + 600),
+      "a refused skip must say the route's sentence (`message`, 0182 T3), not only its code",
+    ).toMatch(/jq -r '\.message \/\/ /);
     expect(
       smoke.slice(settle - 300, settle),
       'the skip reason is written to the audit trail for good, so it must hold for every\n' +

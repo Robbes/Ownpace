@@ -25,6 +25,47 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   helper in another file, or `next(err)`. `messagePair` (`@openmig/shared`) puts a sentence and
   its Dutch on the wire as `message` and `messageNl`, as `reasonPair` does for `reason`. Nothing
   the API answers changes yet.
+- **The migrations' routes refuse in the one shape** (workplan 0182 T3, group 1, #2294). Every
+  refusal the routes in `apps/api/src/routes/migrations/` write themselves (`/api/migrations` itself
+  and its doors in `index.ts`; the queues, sharing, Finish, verify, apply and confirm doors in
+  `operating-routes.ts`; the Google, Dropbox, Microsoft and Cirrux consents' doors; a migration's
+  links; Finish's two checks; *Sync now*; and the destination's space), and their id reader's, now
+  goes through `writeRefusal`, and a validation's through `refuseInvalid`. The doors in front of
+  them (sign-in, roles, the body reader) answer as they did, and move with the last group. `error`
+  is always a code, `message` the sentence, `messageNl` its Dutch where the server has it, and a
+  door's own fields (`fields`, `details`, `refused`, `tier`, `existingMappingId`,
+  `startsWhenGranted`, `grantees`, `code`, `personId`, `retryAfterMs`, `nextPassAt` and the others)
+  beside them, unchanged. A refusal that said its sentence as `reason`, or as both `message` and
+  `reason`, says it once, as `message`, and its `reasonNl` became `messageNl`; a `hint`, which named
+  what to do instead, now ends `message`. Codes renamed where a program might have matched them:
+  `Not found` → `migration_not_found` (a link's → `link_not_found`; for an id that is no UUID, the
+  code its door answers a row it does not find with: `migration_not_found`, `link_not_found` or
+  `share_not_found`), `Unauthorized` → `not_signed_in`, `Validation error` → `invalid_body` (the
+  issues stay as `details`, and `message` sums them up), `mappingId is required` →
+  `mapping_id_required`, `hash is required` → `hash_required`, `linkId is required` →
+  `link_id_required`, Start's `Conflict` past the cutover → `after_cutover`, *Sync now*'s `Conflict`
+  on a paused migration → `paused`, the create door's refusal of a reused account it cannot use
+  (`Validation error`) → `invalid_connection`, the sharing rescan's two `Conflict`s →
+  `address_unstated` (the appliance's code for the same fact) and `test_migration`, the apply
+  presses' and a sharing decision's `not_found` under a 404 → `item_not_found` and
+  `share_not_found`, and the sentences that were codes:
+  `no confirmed, open disappearance under that natural key` → `deletion_not_found`,
+  `no open move under that natural key` → `move_not_found`,
+  `no unresolved failure under that natural key` → `failure_not_found`, `unknown action '…'` and
+  `unknown action` → `unknown_action`, `unknown domain '…'` → `unknown_domain`,
+  `unknown category '…'` → `unknown_category`,
+  `a group decision has to say WHICH failures it is for` → `match_required`,
+  `this migration's failure text is not shown, so it cannot be matched` → `failure_text_not_shown`,
+  Finish's sentence → `finish_refused` (its `code` stays), and the three 502s
+  `Could not start the scan` → `scan_not_started`, `Could not queue the removal` →
+  `removal_not_queued`, `Could not start the confirmation` → `confirmation_not_started`. The MX
+  check's pace (`mx_check_paced`), which said no sentence, now says the Finish page's own English:
+  *Checked a moment ago; try again in a few seconds.* The web reads a refused queue or sharing press
+  through one reader, `refusalWords`: `message` first, the appliance's `reason` and `hint` after it
+  until the appliance moves too (0182 T4), and on the sharing page the Dutch the server sent with
+  it, `messageNl`, or the rate limit's `reasonNl` beside the same sentence (0182 §2.4). The managed
+  smoke reads a sharing press's `message`. Statuses do not change, and neither do 500s, nor the
+  pages a consent's callback answers a browser with.
 
 ### Fixed
 

@@ -6347,8 +6347,9 @@ if [ -n "$BALANCE_TAG" ]; then
   # 2026-10-25). Each reason ends with the target's status and a Reference,
   # and the status is what says why. The first six lines of the JSON stopped
   # short of it, so a 429 read like any other refusal. With nothing refused it
-  # prints the reason or the count, never the body: an applied row carries the
-  # source's share verbatim, token and address included, and this log is public.
+  # prints the press's own sentence (`message`, workplan 0182 T3) or the count,
+  # never the body: an applied row carries the source's share verbatim, token
+  # and address included, and this log is public.
   # A press now stops at the target's 429 and lists the rows from there in
   # `waitingForLimit`, apart from the refused, with one sentence in `limit`
   # (workplan 0104, Status of 2026-10-25); those are printed after the refused.
@@ -6356,7 +6357,7 @@ if [ -n "$BALANCE_TAG" ]; then
     [ -n "$1" ] || { echo "    (the press answered with no body)"; return; }
     jq -r 'if (.refused | type) == "array" and (.refused | length) > 0
       then .refused[] | "    \(.on)  \(.code)  \(.reason)"
-      else "    \(.reason // .error // "no row refused, \(.applied | length) applied")" end' <<<"$1" 2>/dev/null \
+      else "    \(.message // .error // "no row refused, \(.applied | length) applied")" end' <<<"$1" 2>/dev/null \
       || printf '    %s\n' "${1:0:300}"
     jq -r 'select((.waitingForLimit | type) == "array" and (.waitingForLimit | length) > 0)
       | "    \(.waitingForLimit | length) row(s) not tried, waiting for the limit on new shares:",
@@ -6495,7 +6496,7 @@ if [ -n "$BALANCE_TAG" ]; then
         fail_at
       elif ! grep -q "$folder_addr" <<<"$ungated_body"; then
         echo "the refusal did not NAME the grantee it is waiting on:"
-        jq -r '.reason // .' <<<"$ungated_body" 2>/dev/null | awk 'NR<=4 {print "    " $0}'
+        jq -r '.message // .' <<<"$ungated_body" 2>/dev/null | awk 'NR<=4 {print "    " $0}'
         echo "  \"some address is unconfirmed\" is not something anybody can act on."
         fail_at
       else
@@ -6717,7 +6718,7 @@ else
       gate_settled=$((gate_settled + 1))
       echo "  skipped  ${grant_on}  (${grant_id})"
     else
-      echo "  REFUSED  ${grant_on}  (${grant_id}): HTTP ${skip_out##*$'\n'} $(jq -r '.reason // .error // empty' <<<"${skip_out%$'\n'*}" 2>/dev/null)"
+      echo "  REFUSED  ${grant_on}  (${grant_id}): HTTP ${skip_out##*$'\n'} $(jq -r '.message // .reason // .error // empty' <<<"${skip_out%$'\n'*}" 2>/dev/null)"
       fail_at "the decision route refused to skip share row ${grant_id}"
     fi
   done <<<"$gate_rows"

@@ -21,6 +21,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import { closedOrganisation } from '../../closed-organisation.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import type { AuthenticatedRequest } from '../../types/api.ts';
 import { EXCHANGE_FOR_A_PERSONS_LINK, EXCHANGE_FOR_THE_LINK_HOLDER, NOTHING_CAME_BACK, NOT_KEPT, inLocale, localeOf, log, resolveGoogleClient, stoppedAtGoogle, type Bilingual, withoutTrailing } from '@openmig/shared';
 import {
@@ -123,9 +124,9 @@ function webOrigin(): string | undefined {
 router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: Response) => {
   const parsed = AuthorizeSchema.safeParse(req.body);
   if (!parsed.success) {
-    return void res.status(400).json({
+    return void writeRefusal(res, 400, {
       error: 'invalid_body',
-      reason:
+      message:
         'Send { sourceType } and, unless this deployment has its own Google client ' +
         'configured, { clientId, clientSecret } as well — which source you are connecting ' +
         'decides the one scope asked for.',
@@ -143,7 +144,7 @@ router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: 
    */
   const client = resolveGoogleClient(parsed.data);
   if (!client.ok) {
-    return void res.status(400).json({ error: client.error, reason: client.reason });
+    return void writeRefusal(res, 400, { error: client.error, message: client.reason });
   }
   const { clientId, clientSecret } = client;
 
@@ -156,7 +157,7 @@ router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: 
   if ('domains' in parsed.data) {
     const consent = googleAccountConsent(parsed.data.domains);
     if (isRefusal(consent)) {
-      return void res.status(400).json({ error: consent.error, reason: consent.reason });
+      return void writeRefusal(res, 400, { error: consent.error, message: consent.reason });
     }
     scope = consent.scope;
     asked = consent.domains;
@@ -171,7 +172,7 @@ router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: 
   // would have said so.
   const ipRefusal = rawIpCallbackRefusal(redirectUri);
   if (ipRefusal) {
-    return void res.status(400).json({ error: 'raw_ip_callback', reason: ipRefusal });
+    return void writeRefusal(res, 400, { error: 'raw_ip_callback', message: ipRefusal });
   }
   // AND THE CASE THE RAW-IP REFUSAL CANNOT SEE (2026-09-01): loopback is a
   // legitimate SHAPE and the wrong address for a deployment served at a real
@@ -179,7 +180,7 @@ router.post('/google/authorize', authenticate, (req: AuthenticatedRequest, res: 
   // string nowhere on screen. Refused here, with that string in the sentence.
   const unreachable = unreachableCallbackRefusal(redirectUri, process.env.WEB_URL);
   if (unreachable) {
-    return void res.status(400).json({ error: 'unreachable_callback', reason: unreachable });
+    return void writeRefusal(res, 400, { error: 'unreachable_callback', message: unreachable });
   }
   // The language the page was in, so the ending is in it too (workplan 0145
   // T6): recorded on the pending consent, never sent through the redirect.

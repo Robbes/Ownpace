@@ -61,15 +61,14 @@ function idsOf(argv: readonly string[]): { readonly tenantId: string; readonly m
 }
 
 /**
- * The refusal's code, for the shell to say: `not_found`, `paused` (the one
- * refusal whose `error` is the generic `Conflict`), or the code the door
- * answered with when it is one (`platform_held`, `account_closed`,
- * `grant_withdrawn`, `free_pace`). Anything else is `refused`.
+ * The refusal's code, for the shell to say: `not_found` for a 404, or the code
+ * the door answered with (`paused`, `platform_held`, `account_closed`,
+ * `grant_withdrawn`, `free_pace`), since every refusal's `error` is one
+ * (workplan 0182). Anything else is `refused`.
  */
 function refusalCode(status: number, body: unknown): string {
   if (status === 404) return 'not_found';
   const error = typeof body === 'object' && body !== null ? (body as { error?: unknown }).error : undefined;
-  if (status === 409 && error === 'Conflict') return 'paused';
   return typeof error === 'string' && /^[a-z_]+$/.test(error) ? error : 'refused';
 }
 

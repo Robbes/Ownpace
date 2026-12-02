@@ -39,10 +39,10 @@ const {
 } = vi.hoisted(() => {
     class DecisionRefusedError extends Error {
       constructor(
-        readonly refusal: { error: string; reason?: string; hint?: string },
+        readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
         readonly httpStatus: number,
       ) {
-        super(refusal.reason ?? refusal.error);
+        super(refusal.message ?? refusal.reason ?? refusal.error);
         this.name = 'DecisionRefusedError';
       }
     }
@@ -484,6 +484,25 @@ describe('the apply button itself', () => {
 
     expect(await screen.findByText('A gate this page does not know yet.')).toBeInTheDocument();
   });
+
+  it("says a managed refusal in its sentence, `message`, and never as its bare code (0182 T3)", async () => {
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'h7' })] }));
+    applyDeletion.mockRejectedValue(
+      new DecisionRefusedError(
+        { error: 'item_not_found', message: "No migrated item under that natural key in any of this mapping's enabled domains." },
+        404,
+      ),
+    );
+    renderScreen();
+
+    fireEvent.click(await screen.findByText('Delete it here too'));
+    fireEvent.click(screen.getByText('Confirm delete'));
+
+    expect(
+      await screen.findByText("No migrated item under that natural key in any of this mapping's enabled domains."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('item_not_found')).not.toBeInTheDocument();
+  });
 });
 
 describe('the managed receipt lifecycle (workplan 0019 T2)', () => {
@@ -612,6 +631,20 @@ describe('keep', () => {
     fireEvent.click(await screen.findByText('Keep our copy'));
     await waitFor(() => expect(keepDeletion).toHaveBeenCalledWith('acme-mail', 'h3'));
     expect(await screen.findByText('Acknowledged. The target keeps its copy.')).toBeInTheDocument();
+  });
+
+  it("says a refused keep in its sentence, `message`, and never as its bare code (0182 T3)", async () => {
+    const gone =
+      'No confirmed, open disappearance under that natural key. It may have reappeared on the source, already ' +
+      'been acknowledged, or — for an inferred deletion — not yet been missing for enough consecutive scans.';
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'h8' })] }));
+    keepDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'deletion_not_found', message: gone }, 404));
+    renderScreen();
+
+    fireEvent.click(await screen.findByText('Keep our copy'));
+
+    expect(await screen.findByText(gone)).toBeInTheDocument();
+    expect(screen.queryByText('deletion_not_found')).not.toBeInTheDocument();
   });
 });
 

@@ -179,7 +179,12 @@ describe('Finish', () => {
     const res = await request(app).post(`/api/migrations/${TEST}/finish`).send({});
 
     expect(res.status).toBe(409);
-    expect(res.body).toEqual({ error: A_TEST_IS_NOT_FINISHED.en, hint: 'Nothing was changed.', code: 'test_migration' });
+    // In the one shape (0182 T3): a code where the sentence was, and the hint ending the sentence.
+    expect(res.body).toEqual({
+      error: 'finish_refused',
+      message: `${A_TEST_IS_NOT_FINISHED.en} Nothing was changed.`,
+      code: 'test_migration',
+    });
     expect(await rowsOf(TEST)).toEqual({ status: 'active', paths: ['active'] });
   });
 
@@ -212,13 +217,12 @@ describe('ending or keeping one data type', () => {
       const res = await request(app).post(`/api/migrations/${TEST}/domains/email/${ending}`).send({});
 
       expect(res.status).toBe(409);
+      // In the one shape (0182 T3): the sentence and its Dutch once each.
       expect(res.body).toEqual({
         error: `${ending}_refused`,
         refused: 'test_migration',
         message: A_TEST_IS_NOT_FINISHED.en,
         messageNl: A_TEST_IS_NOT_FINISHED.nl,
-        reason: A_TEST_IS_NOT_FINISHED.en,
-        reasonNl: A_TEST_IS_NOT_FINISHED.nl,
       });
       expect(await rowsOf(TEST)).toEqual({ status: 'active', paths: ['active'] });
     },
@@ -253,10 +257,10 @@ describe("the cutover's preparation", () => {
     const res = await request(app).post(`/api/migrations/${TEST}/cutover`).send({});
 
     expect(res.status).toBe(409);
+    // In the one shape (0182 T3): what the hint said is the sentence's end.
     expect(res.body).toEqual({
       error: 'cutover_refused',
-      message: A_TEST_IS_NOT_SWITCHED_OVER.en,
-      hint: 'Nothing was changed.',
+      message: `${A_TEST_IS_NOT_SWITCHED_OVER.en} Nothing was changed.`,
       code: 'test_migration',
     });
     expect(triggered).toEqual([]);

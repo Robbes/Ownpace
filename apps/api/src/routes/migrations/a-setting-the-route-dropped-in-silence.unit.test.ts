@@ -97,8 +97,9 @@ describe('the route honours the rule rather than restating it', () => {
     expect(SOURCE).toMatch(/refusalsFor\(proposedRevisions\(body\), copiedAnything/);
     expect(SOURCE).toMatch(/revision_refused/);
     // 409, not 400: the body is well-formed and the request is understood.
-    // What refuses it is the state of the migration it names.
-    expect(SOURCE).toMatch(/status\(409\)[\s\S]{0,200}revision_refused/);
+    // What refuses it is the state of the migration it names. Through the one
+    // writer (0182 T3).
+    expect(SOURCE).toMatch(/writeRefusal\(\s*res,\s*409,[\s\S]{0,200}revision_refused/);
   });
 
   it('returns before it writes, so a refused patch changes nothing', () => {

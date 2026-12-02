@@ -512,8 +512,9 @@ describe('every answer is in both languages (N7; the review, finding 9)', () => 
         .post(`/api/migrations/${id}/address-changes/apply`)
         .send({ digest: '0'.repeat(64) });
       expect(res.status).toBe(404);
+      // In the one shape (0182 T3): the migrations' routes answer it with its code.
       expect(res.body).toEqual({
-        error: 'Not found',
+        error: 'migration_not_found',
         message: 'There is no such migration here.',
         messageNl: 'Deze migratie bestaat hier niet.',
       });

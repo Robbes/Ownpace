@@ -2187,8 +2187,8 @@ paths:
             `account_closed` or `conditions_not_accepted`; or
             `connected_by_the_person`, when a person connected this account
             themselves through their grant link, whose Drive is theirs to
-            change with a new link (workplan 0174 §4.3, D6), with `reason`
-            and `reasonNl`. Nothing was begun.
+            change with a new link (workplan 0174 §4.3, D6), with `message`
+            and `messageNl`. Nothing was begun.
 
   /api/migrations/cirrux/callback:
     get:
@@ -2641,11 +2641,12 @@ paths:
                       The migrations pressed for whose press did not start a pass,
                       with what *Sync now* answered: `error` is the refusal's code
                       as the button's door writes it (`platform_held`,
-                      `free_pace`, `grant_withdrawn`, `account_closed`, `Conflict`
-                      for a paused migration, `Not found` for one deleted
-                      meanwhile) and `reason` its English sentence; `press_failed`
-                      with a reference when the press itself failed. The rotation
-                      stands either way. Absent and empty as for `resumed`.
+                      `free_pace`, `grant_withdrawn`, `account_closed`, `paused`
+                      for a paused migration, `migration_not_found` for one
+                      deleted meanwhile) and `reason` its English sentence;
+                      `press_failed` with a reference when the press itself
+                      failed. The rotation stands either way. Absent and empty as
+                      for `resumed`.
                     items:
                       type: object
                       required: [mappingId, error, reason]
@@ -3016,7 +3017,7 @@ paths:
             (workplan 0136 T5): an export archive at a path on this service's own
             machine — for a new connection, or in a reused one's override —
             refused before anything is stored. That refusal also carries
-            `fields: [path]` and `reason`, the same sentence as `message`.
+            `fields: [path]` beside its `message`.
             An archive whose `sourceConfig.where` is `target` (workplan 0148
             T9) is read from a folder of the destination's own files, so a
             destination that cannot serve it is refused at `targetType`: JMAP,
@@ -3299,7 +3300,6 @@ paths:
                       error: { type: string, enum: [revision_refused, lifecycle_refused, duplicate_mapping] }
                       message: { type: string }
                       messageNl: { type: string, description: 'The same sentence in Dutch, on a test_migration or recent_only refusal.' }
-                      hint: { type: string }
                       code:
                         type: string
                         enum: [own_door, after_cutover, finished, before_cutover, unknown, test_migration, recent_only]
@@ -3380,11 +3380,11 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Nothing was changed. `Conflict`: the migration is past cutover.
+            Nothing was changed. `after_cutover`: the migration is past cutover.
             `grant_withdrawn` or `awaiting_grant`: nobody's grant lets a pass
-            read the account, with `reason` saying whose. An `awaiting_grant`
+            read the account, with `message` saying whose. An `awaiting_grant`
             for a migration that has never run, whose person's move was ever
-            started, also carries `startsWhenGranted: true`, and its `reason`
+            started, also carries `startsWhenGranted: true`, and its `message`
             says it starts by itself once that person has connected (ADR-0035's
             amendment, start when granted). `platform_held`: an operator hold
             is open (`PlatformHeld`). `account_closed`: the organisation was
@@ -3453,7 +3453,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `kind_refused`, with a `reason` that says what to do instead: the
+            `kind_refused`, with a `message` that says what to do instead: the
             data type is already there, one side cannot carry it, the last Test
             measured that it cannot, or the migration is past cutover. Or
             `account_closed` (`AccountClosed`): the organisation was closed
@@ -3509,7 +3509,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `stop_refused`, with `refused` the stable part and a `reason` that
+            `stop_refused`, with `refused` the stable part and a `message` that
             says what to do instead: `not_running` (the migration is paused,
             in its cutover or finished), `not_a_path` (the migration does not
             carry this data type), `not_stoppable` (the data type is past its
@@ -3550,7 +3550,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `resume_refused`, with `refused` and a `reason`: `not_running`,
+            `resume_refused`, with `refused` and a `message`: `not_running`,
             `not_a_path` or `not_stoppable`, as for a stop. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. A stop is not refused
@@ -3615,15 +3615,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `end_refused`, with `refused` the stable part and a `reason`:
+            `end_refused`, with `refused` the stable part and a `message`:
             `not_running` (the migration or the data type is paused or never
             started; `status` names it), `not_a_path` (the migration does not
             carry this data type), `unresolved_failures` (`count` of its
             own failures waiting on a decision; `forceable` true), or
             `test_migration` (a test migration is never finished, workplan
             0162 T3: delete it when the test is over). That last one is said
-            in both languages: `message` and `reason` in English, `messageNl`
-            and `reasonNl` in Dutch.
+            in both languages: `message` in English, `messageNl` in Dutch.
 
   /api/migrations/{mappingId}/domains/{domain}/keep:
     parameters:
@@ -3673,7 +3672,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `keep_refused`, with `refused` and a `reason`: `not_running`,
+            `keep_refused`, with `refused` and a `message`: `not_running`,
             `not_a_path`, `stopped` (resume it first, or end it), or
             `test_migration` (a test migration is never finished, workplan
             0162 T3; in both languages, as End says it). Or
@@ -3733,11 +3732,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Nothing was enqueued. The migration is paused (review discovery and
-            start it first), its grant was withdrawn (`grant_withdrawn`), or an
-            operator hold is open (`platform_held`, `PlatformHeld`), or the
-            organisation was closed (`account_closed`, `AccountClosed`, workplan
-            0085 T2). `anyOf`, not `oneOf`: those two bodies are an `Error` too.
+            Nothing was enqueued. The migration is paused (`paused`: review
+            discovery and start it first), its grant was withdrawn
+            (`grant_withdrawn`), or an operator hold is open (`platform_held`,
+            `PlatformHeld`), or the organisation was closed (`account_closed`,
+            `AccountClosed`, workplan 0085 T2). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
 
             On Free, outside the alpha, a press within a day of the migration's
             last pass is refused with `free_pace`, its `message` in English and
@@ -3871,7 +3871,7 @@ paths:
                   - type: object
                     required: [error, message, messageNl]
                     properties:
-                      error: { type: string, enum: ['Not found'] }
+                      error: { type: string, enum: [migration_not_found] }
                       message: { type: string }
                       messageNl: { type: string }
                   - $ref: '#/components/schemas/Error'
@@ -4004,7 +4004,6 @@ paths:
                       error: { type: string, enum: [cutover_refused] }
                       message: { type: string }
                       messageNl: { type: string, description: 'The same sentence in Dutch, on a recent_only refusal.' }
-                      hint: { type: string }
                       code: { type: string, enum: [under_way, closed, cut_over_by_data_type, whole_under_way, not_a_path, test_migration, recent_only] }
                       state: { type: string, enum: [CUTOVER_IN_PROGRESS, GRACE_PERIOD, COMPLETED] }
                   - { $ref: '#/components/schemas/PlatformHeld' }
@@ -4174,10 +4173,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [error, reason]
+                required: [error, message]
                 properties:
                   error: { type: string, enum: [links_are_per_person] }
-                  reason: { type: string }
+                  message: { type: string }
                   personId: { type: string, format: uuid }
     get:
       tags: [Grant links]
@@ -5437,6 +5436,9 @@ paths:
         And the item's data type is not past its cutover: after it the old
         system no longer decides what exists, and the press is refused as
         `after_cutover` (2026-10-05), on the request and again by the job.
+        An item no data type of the migration holds is refused 404
+        `item_not_found` (the gates' `not_found`, under a code that is not
+        the status's own name, workplan 0182 T3).
 
         Enqueues; poll `/receipt` for the outcome. `refused` is a legitimate
         terminal state, not a failure.
@@ -5470,7 +5472,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The removal could not be queued. Its receipt is landed `failed`,
+            `removal_not_queued`: the removal could not be queued. Its receipt is landed `failed`,
             and the answer's `message` and the receipt's `error` say the same
             sentence: a fault on our side with the reference the log keeps the
             error under, or the job queue's own sentence when it could not be
@@ -5886,7 +5888,7 @@ paths:
                   - type: object
                     properties:
                       error: { type: string }
-                      reason: { type: string }
+                      message: { type: string }
                       grantees: { type: array, items: { type: string } }
   /api/migrations/{mappingId}/sharing/rescan:
     post:
@@ -5917,13 +5919,13 @@ paths:
             Nothing is written.
         '409':
           description: |
-            The mapping records no mailbox to inventory. Or `account_closed`
+            `address_unstated`: the mapping records no mailbox to inventory. Or `account_closed`
             (`AccountClosed`): the organisation was closed (workplan 0085 T2),
-            and its accounts are not read. Or `code: test_migration`: a test
-            migration (workplan 0162) keeps only the shares on things whose
-            own name carries its marker, and the source gave a share without
-            saying what it is on, so nothing was saved. Its `reason` comes
-            with its Dutch, `reasonNl`.
+            and its accounts are not read. Or `test_migration` (with `code:
+            test_migration`): a test migration (workplan 0162) keeps only the
+            shares on things whose own name carries its marker, and the source
+            gave a share without saying what it is on, so nothing was saved.
+            Its `message` comes with its Dutch, `messageNl`.
           content:
             application/json:
               schema:
@@ -5961,17 +5963,17 @@ paths:
       responses:
         '200':
           description: The settled row.
-        '400': { description: Unknown action. }
+        '400': { description: '`unknown_action`: an action this queue does not have.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: Unknown mapping or row. }
+        '404': { description: 'Unknown mapping (`migration_not_found`) or row (`share_not_found`).' }
         '409':
           description: |
-            The refusal, with its reason verbatim. `target_refused` is said in
-            our words, in English as `reason` and in Dutch as `reasonNl`, each
+            The refusal, with its sentence verbatim as `message`. `target_refused` is said in
+            our words, in English as `message` and in Dutch as `messageNl`, each
             ending with the reference the target's words are logged under
             (workplan 0136 T3). `target_limited` is no refusal: the target's
             limit on new shares was met (a 429), the row stays open, and
-            `reason` and `reasonNl` say when to apply it again (workplan 0104
+            `message` and `messageNl` say when to apply it again (workplan 0104
             T5). Or `account_closed`
             (`AccountClosed`): `apply`, for an organisation that was closed
             (workplan 0085 T2). Ticking a row off by hand, or skipping it, is
@@ -6121,7 +6123,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            As a deletion's: the removal could not be queued, its receipt is
+            As a deletion's: `removal_not_queued`, the removal could not be queued, its receipt is
             landed `failed`, and the answer and the receipt say the same
             sentence, never the error's own words (workplan 0006 §Y).
           content:
@@ -6318,7 +6320,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The pass could not be enqueued; nothing was written, so nothing is
+            `confirmation_not_started`: the pass could not be enqueued; nothing was written, so nothing is
             left claiming to run. `message` is a fault on our side with the
             reference the log keeps the error under, or the job queue's own
             sentence when it could not be reached; never the error's own words
@@ -6572,7 +6574,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The scan could not be enqueued. The run row is landed `failed`,
+            `scan_not_started`: the scan could not be enqueued. The run row is landed `failed`,
             and the answer's `message` and the report's `error` say the same
             sentence: a fault on our side with the reference the log keeps the
             error under, or the job queue's own sentence when it could not be
@@ -6684,7 +6686,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429':
-          description: Checked less than ten seconds ago; `Retry-After` says when to ask again.
+          description: '`mx_check_paced`: checked less than ten seconds ago; `Retry-After` says when to ask again, and `retryAfterMs` how long in milliseconds.'
 
   /api/migrations/{mappingId}/finish:
     parameters:
@@ -6720,7 +6722,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Refused, with a stable `code`: `unresolved_failures` (decisions
+            `finish_refused`, with a stable `code`: `unresolved_failures` (decisions
             are still outstanding; `force` goes over them), `paused` (never
             started), or `test_migration` (a test migration is never
             finished, workplan 0162 T3: delete it when the test is over;
@@ -10635,7 +10637,7 @@ components:
         read, a text with a NUL character, an id that is no UUID) have this
         shape too.
       properties:
-        error: { type: string, examples: ['Conflict'] }
+        error: { type: string, examples: ['paused'] }
         message:
           type: string
           examples: ['Mapping is paused — review the discovery counts and start it first (POST /start).']
