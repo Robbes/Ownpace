@@ -3035,7 +3035,7 @@ docker run --rm --pull never --network none localhost/goaccess:1.12 --version
 ```
 
 The second line should print `GoAccess - 1.12.`. The image built here is
-scanned every week (*Nothing phones home* says what it sends: nothing).
+scanned every day (*Nothing phones home* says what it sends: nothing).
 
 **The first run on the machine is Docker's own test.** Upstream's image's
 GoAccess, and GoAccess built from the commit the Dockerfile fetches with its
@@ -4648,7 +4648,7 @@ nightly gate (each database restarts once), live at the next `deploy-live.sh` of
 a tag that carries it, and the OTA site only when somebody runs `docker compose
 -f deploy/compose/www.yml up -d` in `~/ownpace-managed`, since nothing else
 recreates it. The pin watch's summary issue says when a newer tag is listed, and
-the weekly image scan counts the findings a rebuild under the same tag would
+the daily image scan counts the findings a rebuild under the same tag would
 fix.
 
 > **Nextcloud's pin moves one way on the OTA stack.** Its image upgrades the
@@ -4770,7 +4770,8 @@ the user gosu dropped to, it never does. What that means for you:
   change what is built, so the same guard refuses a parser directive, a COPY,
   ADD or `--mount`, and a `build:` with args or a target. The integration
   tests start the same FROM. The pin watch reports a newer tag of the FROM,
-  and the weekly image scan builds the Dockerfile and scans what it built.
+  and the daily image scan builds the Dockerfile and scans what it built, as
+  Security Scan does on the pull request that changes it.
   Before it merges, read the new minor's release notes for REINDEX advice
   against the indexes the database holds: 18.7's named none of its.
 
@@ -4829,8 +4830,8 @@ entrypoint and its healthcheck are as they were.
   the image is not touched, and live and the OTA stack share one Docker
   daemon, so the name the OTA stack built is there for live's deploy of the
   same Dockerfile. So neither stack is where it shows first. That is where the
-  image is built afresh: the weekly image scan's `pgbouncer` leg (Mondays at
-  06:00 UTC, on `main`), which then has nothing to scan, leaves no report and
+  image is built afresh: the daily image scan's `pgbouncer` leg (06:00 UTC, on
+  `main`), which then has nothing to scan, leaves no report and
   fails its run, and `build (pgbouncer, amd64)` and `build (pgbouncer, arm64)`
   on a pull request that touches `deploy/`. The remedy is a pull request that
   moves the version the Dockerfile names, or takes the build out.

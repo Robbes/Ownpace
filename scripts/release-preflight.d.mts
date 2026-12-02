@@ -8,6 +8,7 @@
 import type { Alert, Client, Line } from './release-github.mjs';
 import type { Run, Waiver } from './release-nights.mjs';
 import type { Decision } from './release-cut-tag.mjs';
+import type { AcceptEntry, GateDocument } from './image-scan.mjs';
 
 export type { Alert, Line } from './release-github.mjs';
 
@@ -30,6 +31,28 @@ export declare function ciGreen(
   commit: string,
 ): Line;
 export declare function scanGreenOnMain(run: Partial<Run> | null, commit: string): Line;
+/** The image scan's report job in security-scan.yml, by the name it runs under. */
+export declare const IMAGE_REPORT_JOB: string;
+type RunLike = Partial<Run> & { id?: number; run_number?: number; event?: string; created_at?: string; run_started_at?: string; updated_at?: string };
+type JobLike = { name: string; status?: string; conclusion: string | null };
+/** What the image gate reads of the record: the newest image scan on main at C, its report job, C's Images run, and the gate document, or why there is none. */
+export interface ImageScanRecord {
+  run: RunLike | null;
+  report: JobLike | null;
+  images: RunLike | null;
+  doc: GateDocument | null;
+  docError: string | null;
+}
+/** The image gate (the owner's "Scan 2: a", 2026-12-02): nothing a release would refuse in an image scan of C. */
+export declare function imageScanClear(options: ImageScanRecord & {
+  commit: string;
+  accepted: { entries: AcceptEntry[]; problems: string[] };
+  /** The day of the preflight, `YYYY-MM-DD` (UTC). */
+  today: string;
+}): Line[];
+export declare function readImageScan(client: Client, commit: string): Promise<ImageScanRecord>;
+/** One file out of a zip's bytes, by `unzip`. */
+export declare function unzipOne(bytes: Uint8Array, name: string): string;
 /** The Windows job of windows-payload.yml, by the name it runs under. */
 export declare const WINDOWS_SMOKE_JOB: RegExp;
 /** A dispatched windows-payload run on C whose smoke job passed. */

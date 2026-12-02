@@ -55,7 +55,7 @@
  *                      site-visits.sh builds against upstream's git tags,
  *                      the Trivy the Security
  *                      Scan installs from its GitHub release and checks by
- *                      its sha256 (2026-11-04), both copies together, the
+ *                      its sha256 (2026-11-04), every copy together, the
  *                      osv-scanner it installs the same way, beside it, to
  *                      read the lockfile (2026-11-20), the gitleaks
  *                      ci.yml's `gitleaks` job installs the same way, from
@@ -437,15 +437,19 @@ export const STALWART_CLI_NOTE =
  * (`skip-setup-trivy: true`). Upstream tags every release in git.
  */
 export const TRIVY_WORKFLOW = '.github/workflows/security-scan.yml';
-/** The jobs of TRIVY_WORKFLOW that run Trivy, each with its own copy of the step. */
-export const TRIVY_JOBS = ['security-scan', 'image-scan'];
+/**
+ * The jobs of TRIVY_WORKFLOW that run Trivy, each with its own copy of the
+ * step: the repository scan, the image scan's legs, and since 2026-12-02 the
+ * legs that scan an image a pull request changes (the owner's "Scan 2: a").
+ */
+export const TRIVY_JOBS = ['security-scan', 'image-scan', 'pr-image-scan'];
 export const TRIVY_HOST = 'https://github.com/aquasecurity/trivy/releases/download/';
 export const TRIVY_UPSTREAM = 'https://github.com/aquasecurity/trivy';
 /** Each architecture's sum, by the name the release gives its archive. */
 export const TRIVY_ARCHES = { AMD64: '64bit', ARM64: 'ARM64' };
-/** Said beside the Trivy row when it is behind: the values move together, in both copies, with every `version:`. */
+/** Said beside the Trivy row when it is behind: the values move together, in every copy, with every `version:`. */
 export const TRIVY_NOTE =
-  "move INSTALL_TRIVY_VERSION and both INSTALL_TRIVY_SHA256_* together in both copies of security-scan.yml's install step (it says where each sum is read), and `version:` on every trivy-action step, once the release is three days old";
+  "move INSTALL_TRIVY_VERSION and both INSTALL_TRIVY_SHA256_* together in every copy of security-scan.yml's install step (it says where each sum is read), and `version:` on every trivy-action step, once the release is three days old";
 
 /**
  * The osv-scanner the Security Scan reads the lockfile with (workplan 0163 T2,
@@ -1812,7 +1816,7 @@ export async function routineRows(repo, net) {
   }]);
 
   // Trivy: the binary the Security Scan runs, from its GitHub release by its
-  // sha256 (2026-11-04), both copies together, against upstream's git tags.
+  // sha256 (2026-11-04), every copy together, against upstream's git tags.
   jobs.push(['Trivy', TRIVY_WORKFLOW, async () => {
     const workflow = need(repo, TRIVY_WORKFLOW);
     const pins = TRIVY_JOBS.map((job) => trivyPin(workflow, job));

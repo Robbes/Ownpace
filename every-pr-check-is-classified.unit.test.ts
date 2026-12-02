@@ -63,6 +63,15 @@ const REQUIRED_OUTSIDE_CI = new Set([
   // shows on a pull request without stopping its merge. docs/testing.md's
   // required-checks paragraph says so.
   'Semgrep',
+  // security-scan.yml's image-gate (the owner's "Scan 2: a" of 2026-12-02,
+  // workplan 0119): a pull request that changes an image fails on a finding a
+  // release would refuse. One job of one name, `if: always()` on every pull
+  // request, and the workflow has no `paths:` filter, so it is reported on
+  // every pull request: green when nothing changed. The INTENT again: the
+  // owner adds `image-gate` to the ruleset once the change that made it has
+  // merged (their "6. Yes" of 2026-12-02), and until then a red one shows
+  // without stopping the merge.
+  'image-gate',
 ]);
 
 /**
@@ -204,8 +213,8 @@ const NOT_REQUIRABLE = new Map([
   // security-scan.yml's image jobs (0146 T8, scan half). Their `if:` runs them on
   // schedule and workflow_dispatch only, so a pull request reports them skipped,
   // the matrix job under its unexpanded name. The scan is report-only by design:
-  // a finding never blocks a merge, and the weekly run is where a missing report
-  // fails.
+  // a finding never blocks a merge there, and the daily run is where a missing
+  // report fails. A pull request's own image is gated by image-gate, above.
   ...['Images the stacks run', 'Image scan (${{ matrix.name }})', 'Image scan report'].map(
     (name): [string, string] => [
       name,
@@ -213,6 +222,19 @@ const NOT_REQUIRABLE = new Map([
         'skipped; the image scan is report-only and never gates a merge (0146 T8).',
     ],
   ),
+  // The two jobs image-gate aggregates (2026-12-02): it fails when either does
+  // not end as it should, so it carries their verdict under one name.
+  [
+    'Images this pull request changes',
+    "its verdict is image-gate's, which fails whenever this list does not succeed; required as well, it " +
+      'would only repeat that, under a second name the ruleset would have to keep in step.',
+  ],
+  [
+    'Image scan of a changed image (${{ matrix.name }})',
+    'a matrix job: a pull request that changes no image reports it skipped under its unexpanded name, and ' +
+      "one that changes images reports one leg per image, under names nobody knows before the pull request. " +
+      "image-gate carries their verdict under one name.",
+  ],
 ]);
 
 interface Job {

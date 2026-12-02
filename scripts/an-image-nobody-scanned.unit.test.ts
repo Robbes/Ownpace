@@ -14,12 +14,15 @@
  * that runs.
  *
  * `.github/workflows/security-scan.yml` now scans every image the stacks run
- * once a week and on dispatch, on GitHub-hosted runners, with the list from
+ * every day (once a week until 2026-12-02) and on dispatch, on GitHub-hosted
+ * runners, with the list from
  * `scripts/image-scan.mjs`, which reads the compose files with the pin watch's
  * own reader (`readImages` in `scripts/idp-pin-watch.mjs`). It is REPORT
  * ONLY: findings go to code scanning and fail nothing. What fails the run is a
  * report that is missing, because a scan that did not happen reads exactly
- * like a week with nothing found (`a-scan-that-skipped-itself`).
+ * like a day with nothing found (`a-scan-that-skipped-itself`). What blocks a
+ * release is read from it by Release's preflight, never by the run itself
+ * (`a-fixable-high-nobody-handled`).
  *
  * Three facts that are easy to get wrong, each held below:
  *
@@ -60,8 +63,8 @@
  * closes on the first scan on main that reads the supported base. Only a run
  * on main keeps the issues (`ISSUES_REF`): a review found that the dispatch
  * this change asked for, on its own branch, would have closed #1675 before
- * the merge, while main and live still ran 3.20, and Monday's scan on main
- * would then have opened it again under a new number. And a pull request
+ * the merge, while main and live still ran 3.20, and the next scheduled scan
+ * on main would then have opened it again under a new number. And a pull request
  * that changes such a Dockerfile builds it
  * (`.github/workflows/script-images.yml`), with Dependabot's move of its base
  * in a pull request of its own: grouped with the apps' images, a new Alpine
@@ -534,6 +537,12 @@ describe('what a report says', () => {
         { target: 'debian 12.11', pkg: 'an unnamed package', installed: '', severity: 'HIGH', ids: ['CVE-0-2'], fix: '3.4' },
       ],
       withoutFix: [{ target: 'debian 12.11', pkg: 'an unnamed package', installed: '', severity: 'HIGH', ids: ['CVE-0-1'] }],
+      // What a release reads (2026-12-02, a-fixable-high-nobody-handled): each critical and high
+      // with a fixed version, one by one, worst first.
+      findings: [
+        { id: 'CVE-0-0', pkg: 'zlib1g', installed: '1.1', fix: '1.2', severity: 'CRITICAL', target: 'debian 12.11' },
+        { id: 'CVE-0-2', pkg: 'an unnamed package', installed: '', fix: '3.4', severity: 'HIGH', target: 'debian 12.11' },
+      ],
     });
   });
 
@@ -1202,18 +1211,26 @@ describe(`${WORKFLOW_FILE}: the image scan`, () => {
   const report = workflow.jobs['image-scan-report'];
 
   it('has the three jobs, after the existing one, which keeps its name and its first place', () => {
-    expect(Object.keys(workflow.jobs)).toEqual(['security-scan', 'image-list', 'image-scan', 'image-scan-report']);
+    // And after them, since 2026-12-02, the three that scan an image a pull request changes
+    // (the owner's "Scan 2: a"), held by a-fixable-high-nobody-handled.
+    expect(Object.keys(workflow.jobs).slice(0, 4)).toEqual(['security-scan', 'image-list', 'image-scan', 'image-scan-report']);
+    expect(Object.keys(workflow.jobs).slice(4)).toEqual(['pr-image-list', 'pr-image-scan', 'image-gate']);
     expect(workflow.jobs['security-scan']!.name).toBe('security-scan');
   });
 
-  it('runs only on the weekly schedule and on dispatch, so pull requests and the required check are untouched', () => {
+  it('runs only on the daily schedule and on dispatch, so pull requests and the required check are untouched', () => {
     // Whole conditions, not a part of one: `github.event_name == 'pull_request' || <this>`
     // contains it too, and would run the build leg on this repository's pull requests.
     expect(list?.if).toBe(SCHEDULE_OR_DISPATCH);
     expect(scan?.if).toBe(SCHEDULE_OR_DISPATCH);
     expect(report?.if).toBe(`always() && (${SCHEDULE_OR_DISPATCH}) && needs.image-list.result == 'success'`);
-    const on = (parseYaml(WORKFLOW) as { on: { workflow_dispatch: { inputs: Record<string, unknown> } } }).on;
+    const on = (parseYaml(WORKFLOW) as { on: { schedule: Array<{ cron: string }>; workflow_dispatch: { inputs: Record<string, unknown> } } }).on;
     expect(on.workflow_dispatch.inputs.image_scans).toMatchObject({ type: 'boolean', default: true });
+    // Every day at 06:00 UTC since 2026-12-02 (the owner's "Scan 2: a", workplan 0119), not on
+    // Mondays alone: a CVE published on a Tuesday was read six days later. One schedule, so the
+    // repository scan and the end-of-life issues run daily with the image scans, as they ran
+    // weekly with them.
+    expect(on.schedule).toEqual([{ cron: '0 6 * * *' }]);
   });
 
   it('runs on a GitHub-hosted runner, never on the machine whose images it scans', () => {
@@ -1413,7 +1430,8 @@ describe(`${WORKFLOW_FILE}: the image scan`, () => {
 
   it('the report job reads every report, keeps the issues (from main only, in the script), and fails on a missing one', () => {
     const run = report!.steps.find((s) => s.run?.includes('image-scan.mjs report'))!;
-    expect(run.run?.trim()).toBe('node scripts/image-scan.mjs report image-reports --issue');
+    // And writes what Release's preflight reads (2026-12-02, a-fixable-high-nobody-handled).
+    expect(run.run?.trim()).toBe('node scripts/image-scan.mjs report image-reports --issue --gate image-gate.json');
     expect(run.if).toBe('always()');
     expect(run.env).toMatchObject({
       GH_TOKEN: '${{ github.token }}',
