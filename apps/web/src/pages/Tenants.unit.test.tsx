@@ -18,7 +18,7 @@
  * `a-role-that-promises-less-than-it-allows.unit.test.tsx`.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -84,6 +84,7 @@ vi.mock('../stores/auth-store', () => ({
 
 import Tenants from './Tenants.tsx';
 import { STRINGS } from '../i18n/strings.ts';
+import { LocaleProvider } from '../i18n/index.tsx';
 
 const MEMBERS = [
   {
@@ -581,5 +582,58 @@ describe("the organisation's phone number", () => {
     renderScreen();
     expect(await screen.findByText('None given.')).toBeInTheDocument();
     expect(screen.queryByText('Call IT, they know about this')).not.toBeInTheDocument();
+  });
+});
+
+/**
+ * A REFUSED INVITATION, IN THE READER'S LANGUAGE (workplan 0182 T3). The
+ * members' doors refuse a body their schema does not take through
+ * `refuseInvalid`: its sentence is the schema's English summed up for a
+ * program, beside the issues as `details`. The page said its own line for that
+ * refusal before it carried a sentence, in the reader's language, and still
+ * does; a refusal written for the person keeps its sentence.
+ */
+describe('a refused invitation, in the reader’s language', () => {
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
+  async function invite(locale: 'en' | 'nl') {
+    window.localStorage.setItem('ownpace.locale', locale);
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <LocaleProvider>
+        <QueryClientProvider client={qc}>
+          <Tenants />
+        </QueryClientProvider>
+      </LocaleProvider>,
+    );
+    await screen.findByText('collega@acme.nl');
+    await userEvent.type(screen.getByLabelText(STRINGS[locale]['tenants.invite.email']), 'dubbel@acme.nl');
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(STRINGS[locale]['tenants.invite.submit']) }));
+  }
+
+  it.each(['en', 'nl'] as const)('a validation’s refusal says the page’s own line, in %s', async (locale) => {
+    memberInvite.mockRejectedValue({
+      response: {
+        status: 400,
+        data: {
+          error: 'invalid_body',
+          message: 'Invalid email address',
+          details: [{ code: 'invalid_format', path: ['email'], message: 'Invalid email address' }],
+        },
+      },
+    });
+    await invite(locale);
+
+    expect(await screen.findByText(STRINGS[locale]['common.requestFailed'])).toBeInTheDocument();
+    expect(screen.queryByText('Invalid email address')).not.toBeInTheDocument();
+  });
+
+  it.each(['en', 'nl'] as const)('a refusal written for the person keeps its sentence, in %s', async (locale) => {
+    const said =
+      'dubbel@acme.nl already has an open invitation (as admin). Use Send again on that row, or remove it first if you want a new one.';
+    memberInvite.mockRejectedValue({ response: { status: 409, data: { error: 'already_invited', message: said } } });
+    await invite(locale);
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
   });
 });

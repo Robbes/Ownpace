@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { refusalSentence, refusalWords } from './refusal-words.ts';
+import { refusalSentence, refusalWords, sentenceForThePerson } from './refusal-words.ts';
 
 /** The API's rate limit, in its own words (`api-rate-limit.ts`, held there by `api.unit.test.ts`). */
 const TOO_MANY_EN =
@@ -101,5 +101,41 @@ describe('the sentence a body says', () => {
   it('takes no Dutch that is not a sentence', () => {
     expect(refusalSentence({ message: SHARE_EN, messageNl: '' })).toEqual({ en: SHARE_EN });
     expect(refusalSentence({ message: SHARE_EN, messageNl: 7 })).toEqual({ en: SHARE_EN });
+  });
+});
+
+/**
+ * WHAT A SCREEN THAT READS A REFUSAL ITSELF SAYS (workplan 0182 T3): the
+ * refusal's sentence, where it was written for the person who pressed; never
+ * a validation's, whose sentence is the schema's own English summed up for a
+ * program (`refuseInvalid`, its issues as `details`). The Team and Attention
+ * pages said their own line for those before they carried a sentence, in the
+ * reader's language, and still do.
+ */
+describe('the sentence a screen says for a refused press, or none for its own line', () => {
+  it("is the refusal's sentence, in Dutch where the server sent it", () => {
+    const written = { error: 'already_invited', message: 'pat@example.org already has an open invitation (as admin).' };
+    expect(sentenceForThePerson(written, 'en')).toBe(written.message);
+    expect(sentenceForThePerson(written, 'nl')).toBe(written.message);
+    const both = { error: 'address_unstated', message: SHARE_EN, messageNl: SHARE_NL };
+    expect(sentenceForThePerson(both, 'nl')).toBe(SHARE_NL);
+    expect(sentenceForThePerson(both, 'en')).toBe(SHARE_EN);
+    expect(sentenceForThePerson(TOO_MANY, 'nl')).toBe(TOO_MANY_NL);
+  });
+
+  it("is none for a validation's refusal, whose sentence is the schema's English: the screen says its own line", () => {
+    const invalid = {
+      error: 'invalid_body',
+      message: 'Invalid email address',
+      details: [{ code: 'invalid_format', path: ['email'], message: 'Invalid email address' }],
+    };
+    expect(sentenceForThePerson(invalid, 'en')).toBeUndefined();
+    expect(sentenceForThePerson(invalid, 'nl')).toBeUndefined();
+  });
+
+  it('is none where the body says no `message`, as these screens read it: no body, a code alone, a `reason` alone', () => {
+    for (const body of [undefined, null, 'text', {}, { error: 'invalid_json' }, { error: 'invalid_json', reason: 'Unexpected token } in JSON' }]) {
+      expect(sentenceForThePerson(body, 'en'), JSON.stringify(body)).toBeUndefined();
+    }
   });
 });
