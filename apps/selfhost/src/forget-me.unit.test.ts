@@ -289,6 +289,23 @@ describe('after the data is wiped: the tokens in the environment are still withd
     expect(code).toBe(2);
   });
 
+  it('withdraws them where the data root itself is gone, as after `down -v`: nothing can write there', async () => {
+    // The lock is made beside the database: with its directory gone there is nowhere to make it,
+    // and nothing that could hold it either. This is the wiped-first case forget-me is for.
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    const gone = join(dir, 'gone', 'state', 'pglite');
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', gone);
+    const code = await run();
+    expect(createPgliteDb).not.toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toContain(`There is no database in ${gone} (SELFHOST_PGLITE_DIR)`);
+    expect(out).not.toMatch(/Nothing has been withdrawn/);
+    expect(code).toBe(2);
+    expect(existsSync(join(dir, 'gone')), 'nothing made where it was gone').toBe(false);
+  });
+
   it('refuses, withdrawing nothing, when a PGlite database is there and will not open', async () => {
     // Not what a wipe leaves: the data is there, in a form this PGlite cannot
     // read (another version, a damaged or locked directory).

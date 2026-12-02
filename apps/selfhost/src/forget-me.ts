@@ -173,6 +173,15 @@ function nothingRead(why: string, close: () => Promise<void> = () => Promise.res
   return { tenants: [], conn: null, notRead: why, done: close };
 }
 
+/** No database, no kept 18 directory and no carry-over's work area: nothing of one at all. */
+function nothingOfADatabase(layout: ReturnType<typeof pgliteLayout>): boolean {
+  try {
+    return pgVersionOf(layout.dir) === null && keptDirectories(layout).length === 0 && !existsSync(layout.work);
+  } catch {
+    return false; // what cannot be read is not nothing
+  }
+}
+
 function thereButNotRead(why: string): TheData {
   return { tenants: [], conn: null, notRead: why, stillThere: true, done: () => Promise.resolve() };
 }
@@ -191,12 +200,23 @@ async function readTheData(): Promise<TheData> {
   if (process.env.SELFHOST_PERSISTENCE === 'pglite') {
     const dataDir = process.env.SELFHOST_PGLITE_DIR ?? '/data/pglite';
     const layout = pgliteLayout(dataDir);
+    const noDatabase = `There is no database in ${dataDir} (SELFHOST_PGLITE_DIR).`;
+    // The data root itself gone (`down -v`, a data root deleted): nothing can be writing there, and
+    // the lock has nowhere to be made. The wiped-first case this command is for.
+    if (!existsSync(layout.root)) return nothingRead(noDatabase);
     // Two processes writing one PGlite database damage it, and at its first start on PostgreSQL
     // 19 the appliance moves its directory: nothing here is looked at while it runs.
     let lock: PgliteLock;
     try {
       lock = await holdPgliteLock(layout.lock, { holder: 'forget-me' });
     } catch (err) {
+      const code = codeOf(err);
+      if (code === 'ENOENT') return nothingRead(noDatabase); // gone between the look and the lock
+      // A data root nobody may write in (a read-only volume) cannot be written by the appliance
+      // either: with nothing of a database in it, there is nothing to read.
+      if ((code === 'EACCES' || code === 'EPERM' || code === 'EROFS') && nothingOfADatabase(layout)) {
+        return nothingRead(noDatabase);
+      }
       throw new Error(`${messageOf(err)} Nothing has been withdrawn.`, { cause: err });
     }
     // Opening PGlite on a directory with no database in it makes one there, so
