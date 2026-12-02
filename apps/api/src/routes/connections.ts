@@ -101,6 +101,7 @@ import {
 } from './migrations/index.ts';
 import { pressSyncNow } from './migrations/sync-now.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { loggableError } from '@openmig/shared';
 import { probeAnswers } from '../probe-answer.ts';
 import { refusedOverTestLimit } from '../probe-limit.ts';
@@ -119,9 +120,18 @@ import {
 } from './account-for-a-person.ts';
 import { DOOR_BUDGET_MS, connectionsPool, qualifyAndRemember } from './qualify-and-remember.ts';
 
+/**
+ * A connection this organisation does not have, or an id that names none, in
+ * the one shape every refusal answers (workplan 0182 T3).
+ */
+const NO_SUCH_CONNECTION = { error: 'connection_not_found', message: 'No such connection.' } as const;
+
+/** A signed-in request with no organisation on it, as the migrations' routes say it too (0182 T3). */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found' } as const;
+
 const router = idsThatAreNoUuid(Router(), {
   // A malformed id is a connection that is not there, in this router's words.
-  answers: { id: (res) => void res.status(404).json({ error: 'not_found', reason: 'No such connection.' }) },
+  answers: { id: (res) => writeRefusal(res, 404, NO_SUCH_CONNECTION) },
 });
 
 const pool = connectionsPool;
@@ -322,7 +332,7 @@ const MAPPING_USES_THIS_MAILBOX = or(
 router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const tenantId = req.tenantId;
     const rows = await withTenantDb(tenantId, pool(), async (db) => {
@@ -461,22 +471,24 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
  * field (Dropbox's is labelled *App key* / *App-sleutel*). The owner met it
  * as `Still needed: clientId.` beside a form with no such box.
  *
- * `fields` is the fix and `reason` is the fallback. Per the prose boundary
+ * `fields` is the fix and `message` is the fallback. Per the prose boundary
  * (docs/i18n-prose-boundary.md, class 2) a stable machine handle is what the
  * client localizes against — it already holds the label for every key through
  * `credentialFieldsFor`, so it renders the same sentence the wizard shows, in
- * the operator's own language. The English `reason` stays for API consumers
- * that have no dictionary, which is the one audience the old string served.
+ * the operator's own language. The English `message` stays for API consumers
+ * that have no dictionary, which is the one audience the old string served:
+ * the sentence of the one shape every refusal answers (workplan 0182 T3),
+ * with `fields` beside it as the door's own.
  */
 export function missingFieldsRefusal(missing: string[]): {
   error: string;
   fields: string[];
-  reason: string;
+  message: string;
 } {
   return {
     error: 'missing_fields',
     fields: missing,
-    reason: `Still needed: ${missing.join(', ')}.`,
+    message: `Still needed: ${missing.join(', ')}.`,
   };
 }
 
@@ -488,18 +500,20 @@ export function missingFieldsRefusal(missing: string[]): {
  * PATH and a zod SENTENCE, in English, in front of an operator reading Dutch,
  * naming the storage key rather than the label above the box. `fields` gives
  * the client the same handle it already uses for the missing-field case, so
- * one localizer covers both; `reason` keeps the zod detail for callers with no
- * dictionary, because "which value and why" is genuinely in there.
+ * one localizer covers both; `message` keeps the zod detail for callers with no
+ * dictionary, because "which value and why" is genuinely in there. Said as
+ * `missingFieldsRefusal` is, not through `refuseInvalid`: its sentence names
+ * each value's path, and the fields are the door's handle, not zod's issues.
  */
 function invalidValuesRefusal(error: z.ZodError): {
   error: string;
   fields: string[];
-  reason: string;
+  message: string;
 } {
   return {
     error: 'invalid_values',
     fields: [...new Set(error.issues.map((i) => String(i.path[0] ?? '')).filter(Boolean))],
-    reason: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' '),
+    message: error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(' '),
   };
 }
 
@@ -555,23 +569,20 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
   const startedAt = Date.now();
   try {
     if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const tenantId = req.tenantId;
     const parsed = AddSchema.safeParse(req.body);
     if (!parsed.success) {
-      return void res.status(400).json({
-        error: 'invalid_body',
-        reason: 'Send { role, type, displayName, values }.',
-      });
+      return void writeRefusal(res, 400, { error: 'invalid_body', message: 'Send { role, type, displayName, values }.' });
     }
     const { role, type, displayName, values, forPerson } = parsed.data;
 
     const fields = credentialFieldsFor(role, type);
     if (fields.length === 0) {
-      return void res.status(400).json({
+      return void writeRefusal(res, 400, {
         error: 'unknown_type',
-        reason: `'${type}' is not a ${role} this product connects to.`,
+        message: `'${type}' is not a ${role} this product connects to.`,
       });
     }
     // FOR A PERSON (0174 §8.2): a password kind, with no secret, refused
@@ -579,14 +590,23 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     const kindOfType = role === 'source' ? sourceKindFor(type as never) : type;
     if (forPerson !== undefined) {
       const refused = forPersonRefusal(role, kindOfType, fields, values);
-      if (refused) return void res.status(refused.status).json(refused.body);
+      // In the one shape (0182 T3): its sentence as `message`, the fields at fault beside it.
+      if (refused) {
+        return void writeRefusal(
+          res,
+          refused.status,
+          { error: refused.body.error, message: refused.body.reason },
+          refused.body.fields ? { fields: refused.body.fields } : undefined,
+        );
+      }
     }
     const missing =
       forPerson === undefined
         ? fields.filter((f) => f.required && !values[f.key]?.trim()).map((f) => f.key)
         : missingForPerson(role, kindOfType, fields, values);
     if (missing.length > 0) {
-      return void res.status(400).json(missingFieldsRefusal(missing));
+      const refused = missingFieldsRefusal(missing);
+      return void writeRefusal(res, 400, { error: refused.error, message: refused.message }, { fields: refused.fields });
     }
     // WHICH export, checked by name before the shape (0116 T1). The shared
     // parser behind `sourceConnectionConfig` throws on an export it does not
@@ -595,13 +615,17 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     // the list — because the wrong reader does not fail, it finds none of its
     // landmarks and reports an archive containing nothing.
     if (role === 'source' && type === 'archive' && !isArchiveProvider(values.provider)) {
-      return void res.status(400).json({
-        error: 'invalid_values',
-        fields: ['provider'],
-        reason:
-          `provider: '${values.provider}' is not an export this product reads. ` +
-          `Choose ${ARCHIVE_PROVIDERS.join(' or ')}.`,
-      });
+      return void writeRefusal(
+        res,
+        400,
+        {
+          error: 'invalid_values',
+          message:
+            `provider: '${values.provider}' is not an export this product reads. ` +
+            `Choose ${ARCHIVE_PROVIDERS.join(' or ')}.`,
+        },
+        { fields: ['provider'] },
+      );
     }
 
     // Through the SAME zod object the create route validates, so a value this
@@ -615,9 +639,8 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     const configShape = configShapeFor(role, fields);
     const checked = configShape.safeParse(shaped);
     if (!checked.success) {
-      return void res.status(400).json({
-        ...invalidValuesRefusal(checked.error),
-      });
+      const refused = invalidValuesRefusal(checked.error);
+      return void writeRefusal(res, 400, { error: refused.error, message: refused.message }, { fields: refused.fields });
     }
     // Half a Google client pair is refused here as at the create door
     // (ADR-0041): with the deployment carrying a client, the run path would
@@ -627,14 +650,14 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     if (role === 'source' && isGoogleGrantKind(sourceKindFor(type as never))) {
       const halfPair = halfGoogleClientPairProblem(values);
       if (halfPair) {
-        return void res.status(400).json({ error: 'half_client_pair', reason: halfPair });
+        return void writeRefusal(res, 400, { error: 'half_client_pair', message: halfPair });
       }
     }
     // And half a Dropbox app (2026-09-02: Connect with Dropbox), the same way.
     if (role === 'source' && sourceKindFor(type as never) === 'dropbox') {
       const halfPair = halfDropboxClientPairProblem(values);
       if (halfPair) {
-        return void res.status(400).json({ error: 'half_client_pair', reason: halfPair });
+        return void writeRefusal(res, 400, { error: 'half_client_pair', message: halfPair });
       }
     }
     // And half a mail login (workplan 0161 T1): the mailbox's address without
@@ -644,7 +667,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     if (role === 'target' && forPerson === undefined) {
       const halfLogin = halfMailLogin(type, values);
       if (halfLogin) {
-        return void res.status(400).json({ ...missingFieldsRefusal([halfLogin]), reason: halfMailLoginRefusal(halfLogin) });
+        return void writeRefusal(res, 400, { error: 'missing_fields', message: halfMailLoginRefusal(halfLogin) }, { fields: [halfLogin] });
       }
     }
 
@@ -666,7 +689,9 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     // would store, before the probe below opens it and the qualifier walks it
     // inside this process. See `archive-on-the-server.ts`.
     const onServer = archiveOnServerRefusal(kind, config);
-    if (onServer) return void res.status(400).json(onServer);
+    if (onServer) {
+      return void writeRefusal(res, 400, { error: onServer.error, message: onServer.reason }, { fields: onServer.fields });
+    }
     // A target's record through the one builder every door uses (0161 T1).
     const creds =
       role === 'source'
@@ -701,7 +726,12 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
           })
           .returning({ id: schema.connection.id });
       });
-      if (saved === null) return void res.status(PERSON_NOT_FOUND.status).json(PERSON_NOT_FOUND.body);
+      if (saved === null) {
+        return void writeRefusal(res, PERSON_NOT_FOUND.status, {
+          error: PERSON_NOT_FOUND.body.error,
+          message: PERSON_NOT_FOUND.body.reason,
+        });
+      }
       return void res.status(201).json({ id: saved[0]!.id, forPerson: true });
     }
 
@@ -767,11 +797,11 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
   const startedAt = Date.now();
   try {
     if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const tenantId = req.tenantId;
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    if (!id) return void res.status(400).json({ error: 'invalid_path', reason: 'id is required' });
+    if (!id) return void writeRefusal(res, 400, { error: 'invalid_path', message: 'id is required' });
 
     const found = await withTenantDb(tenantId, pool(), (db) =>
       db
@@ -781,7 +811,7 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
     );
     const row = found[0];
     if (!row) {
-      return void res.status(404).json({ error: 'not_found', reason: 'No such connection.' });
+      return void writeRefusal(res, 404, NO_SUCH_CONNECTION);
     }
     // A Test uses the stored access, and records what it found (0085 T2):
     // refused for a closed organisation before either.
@@ -800,7 +830,7 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
           .set({ status: 'error', updatedAt: new Date() })
           .where(and(eq(schema.connection.id, id), eq(schema.connection.tenantId, tenantId))),
       );
-      return void res.status(409).json(onServer);
+      return void writeRefusal(res, 409, { error: onServer.error, message: onServer.reason }, { fields: onServer.fields });
     }
 
     // A SIGN-IN ACCOUNT SAVED FOR A PERSON (0174 §8.2; found on the test
@@ -944,11 +974,11 @@ export interface FolderToStartFrom {
 router.get('/:id/folders', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const tenantId = req.tenantId;
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    if (!id) return void res.status(400).json({ error: 'invalid_path', reason: 'id is required' });
+    if (!id) return void writeRefusal(res, 400, { error: 'invalid_path', message: 'id is required' });
 
     const found = await withTenantDb(tenantId, pool(), (db) =>
       db
@@ -958,16 +988,16 @@ router.get('/:id/folders', authenticate, async (req: AuthenticatedRequest, res: 
     );
     const row = found[0];
     if (!row) {
-      return void res.status(404).json({ error: 'not_found', reason: 'No such connection.' });
+      return void writeRefusal(res, 404, NO_SUCH_CONNECTION);
     }
     const browse =
       row.role === 'source' && Object.prototype.hasOwnProperty.call(FOLDER_BROWSE_OF_KIND, row.kind)
         ? FOLDER_BROWSE_OF_KIND[row.kind]
         : undefined;
     if (browse === undefined) {
-      return void res.status(400).json({
+      return void writeRefusal(res, 400, {
         error: 'no_folders',
-        reason:
+        message:
           row.role === 'source' && row.kind === 'box'
             ? "Box's folders are not listed here: type the folder's number, from its address in Box."
             : 'This account has no folders to list here: a migration from it reads the whole account.',
@@ -1308,15 +1338,15 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
   const startedAt = Date.now();
   try {
     if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const tenantId = req.tenantId;
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    if (!id) return void res.status(400).json({ error: 'invalid_path', reason: 'id is required' });
+    if (!id) return void writeRefusal(res, 400, { error: 'invalid_path', message: 'id is required' });
 
     const parsed = z.object({ values: z.record(z.string(), z.string()) }).safeParse(req.body);
     if (!parsed.success) {
-      return void res.status(400).json({ error: 'invalid_body', reason: 'Send { values }.' });
+      return void writeRefusal(res, 400, { error: 'invalid_body', message: 'Send { values }.' });
     }
 
     // Read with whether a person connected it themselves, in one transaction.
@@ -1329,7 +1359,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     });
     const row = found[0];
     if (!row) {
-      return void res.status(404).json({ error: 'not_found', reason: 'No such connection.' });
+      return void writeRefusal(res, 404, NO_SUCH_CONNECTION);
     }
     // A PASSWORD A PERSON TYPED IS NOT REPLACED HERE (workplan 0174 §4.3,
     // D6). They connected this account themselves through their grant link;
@@ -1338,13 +1368,15 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // only until the first rotation. The remedy is a new grant link.
     const theirs = row.connectedBy;
     if (theirs) {
-      return void res.status(409).json({ error: 'connected_by_the_person', reason: theirs.en, reasonNl: theirs.nl });
+      return void writeRefusal(res, 409, { error: 'connected_by_the_person', message: theirs.en, messageNl: theirs.nl });
     }
     // Rotating probes the STORED config before anything is replaced, so a
     // stored archive on this machine's disk is refused here as at the test
     // door (0136 T5).
     const onServer = archiveOnServerRefusal(row.kind, row.config as Record<string, unknown> | null);
-    if (onServer) return void res.status(409).json(onServer);
+    if (onServer) {
+      return void writeRefusal(res, 409, { error: onServer.error, message: onServer.reason }, { fields: onServer.fields });
+    }
 
     // By wizard type, not by kind — the descriptor is keyed the wizard's way.
     const type = wizardTypeForConnectionKind(row.kind);
@@ -1353,7 +1385,8 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
       ? fields.filter((f) => f.required && !parsed.data.values[f.key]?.trim()).map((f) => f.key)
       : [];
     if (missing.length > 0) {
-      return void res.status(400).json(missingFieldsRefusal(missing));
+      const refused = missingFieldsRefusal(missing);
+      return void writeRefusal(res, 400, { error: refused.error, message: refused.message }, { fields: refused.fields });
     }
 
     const values = parsed.data.values;
@@ -1365,9 +1398,8 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     const configShape = configShapeFor(row.role, fields);
     const checked = configShape.safeParse(shaped);
     if (!checked.success) {
-      return void res.status(400).json({
-        ...invalidValuesRefusal(checked.error),
-      });
+      const refused = invalidValuesRefusal(checked.error);
+      return void writeRefusal(res, 400, { error: refused.error, message: refused.message }, { fields: refused.fields });
     }
     // Rotation REPLACES the stored credential (see below), so half a pair sent
     // here would be stored as half a pair and completed with the deployment's
@@ -1376,13 +1408,13 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     if (row.role === 'source' && isGoogleGrantKind(row.kind)) {
       const halfPair = halfGoogleClientPairProblem(values);
       if (halfPair) {
-        return void res.status(400).json({ error: 'half_client_pair', reason: halfPair });
+        return void writeRefusal(res, 400, { error: 'half_client_pair', message: halfPair });
       }
     }
     if (row.role === 'source' && row.kind === 'dropbox') {
       const halfPair = halfDropboxClientPairProblem(values);
       if (halfPair) {
-        return void res.status(400).json({ error: 'half_client_pair', reason: halfPair });
+        return void writeRefusal(res, 400, { error: 'half_client_pair', message: halfPair });
       }
     }
     // Half a mail login, refused as at the add door (workplan 0161 T1). Both
@@ -1390,7 +1422,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     if (row.role === 'target') {
       const halfLogin = halfMailLogin(row.kind, values);
       if (halfLogin) {
-        return void res.status(400).json({ ...missingFieldsRefusal([halfLogin]), reason: halfMailLoginRefusal(halfLogin) });
+        return void writeRefusal(res, 400, { error: 'missing_fields', message: halfMailLoginRefusal(halfLogin) }, { fields: [halfLogin] });
       }
     }
 
@@ -1417,11 +1449,12 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // here (alpha.27): one stored before in none of the three forms is not
     // carried into the new credential, and the person is asked for it.
     if (kept !== undefined && !isMicrosoftTenant(kept)) {
-      return void res.status(400).json({
-        error: 'invalid_values',
-        fields: ['tenantId'],
-        reason: `tenantId: ${MICROSOFT_TENANT_FORMS}`,
-      });
+      return void writeRefusal(
+        res,
+        400,
+        { error: 'invalid_values', message: `tenantId: ${MICROSOFT_TENANT_FORMS}` },
+        { fields: ['tenantId'] },
+      );
     }
     const half = (kept === undefined ? checked.data : { ...checked.data, tenantId: kept }) as never;
     // A ROTATION KEEPS THE MAILBOX'S LOGIN (workplan 0161 T1). For a kind that
@@ -1490,7 +1523,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
       return record;
     });
     if (!stored) {
-      return void res.status(404).json({ error: 'not_found', reason: 'No such connection.' });
+      return void writeRefusal(res, 404, NO_SUCH_CONNECTION);
     }
 
     // The migrations this connection was failing carry on now, rather than at
@@ -1554,11 +1587,11 @@ export const CONNECTION_DELETED_ACTION = 'connection.deleted';
 router.delete('/:id', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   try {
     if (!req.tenantId) {
-      return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const tenantId = req.tenantId;
     const id = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    if (!id) return void res.status(400).json({ error: 'invalid_path', reason: 'id is required' });
+    if (!id) return void writeRefusal(res, 400, { error: 'invalid_path', message: 'id is required' });
 
     const outcome = await withTenantDb(tenantId, pool(), async (db) => {
       const found = await db
@@ -1628,7 +1661,7 @@ router.delete('/:id', authenticate, async (req: AuthenticatedRequest, res: Respo
     });
 
     if (outcome.status === 404) {
-      return void res.status(404).json({ error: 'not_found', reason: 'No such connection.' });
+      return void writeRefusal(res, 404, NO_SUCH_CONNECTION);
     }
     if (outcome.status === 409) {
       // The refusal has to answer three questions, because the owner testing
@@ -1648,18 +1681,22 @@ router.delete('/:id', authenticate, async (req: AuthenticatedRequest, res: Respo
       // The names stay a list rather than a sentence for the same reason the
       // missing-field keys do — a list can be counted, ordered and localized;
       // a sentence can only be printed.
-      return void res.status(409).json({
-        error: 'in_use',
-        migrations: outcome.names,
-        used: outcome.used,
-        // The English fallback for API consumers with no dictionary — the one
-        // audience the old string genuinely served.
-        reason:
-          `This connection is still used by ${named}. Deleting it would also delete ` +
-          `everything those migrations have recorded, so remove ${
-            outcome.names.length === 1 ? 'that migration' : 'those migrations'
-          } under Migrations first.`,
-      });
+      return void writeRefusal(
+        res,
+        409,
+        {
+          error: 'in_use',
+          // The English fallback for API consumers with no dictionary — the one
+          // audience the old string genuinely served. The sentence of the one
+          // shape (workplan 0182 T3); the finding stays beside it as data.
+          message:
+            `This connection is still used by ${named}. Deleting it would also delete ` +
+            `everything those migrations have recorded, so remove ${
+              outcome.names.length === 1 ? 'that migration' : 'those migrations'
+            } under Migrations first.`,
+        },
+        { migrations: outcome.names, used: outcome.used },
+      );
     }
     /**
      * The grant behind the row (2026-09-20). Until now this route deleted our

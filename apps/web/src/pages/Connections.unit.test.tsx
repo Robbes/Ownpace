@@ -793,7 +793,8 @@ describe('replacing credentials', () => {
     // what a person can act on, and they already exist in both locales.
     list.mockResolvedValue([conn({ kind: 'dropbox' })]);
     rotate.mockRejectedValue(
-      axios400({ error: 'missing_fields', fields: ['clientId'], reason: 'Still needed: clientId.' }),
+      // As the API answers it since 0182 T3: the sentence as `message`, the keys beside it.
+      axios400({ error: 'missing_fields', message: 'Still needed: clientId.', fields: ['clientId'] }),
     );
     renderPage();
 
@@ -814,8 +815,8 @@ describe('replacing credentials', () => {
     rotate.mockRejectedValue(
       axios400({
         error: 'invalid_values',
+        message: 'port: Invalid input: expected number, received NaN',
         fields: ['port'],
-        reason: 'port: Invalid input: expected number, received NaN',
       }),
     );
     renderPage();
@@ -867,11 +868,12 @@ describe('deleting a connection', () => {
     // migrations are the finding and render verbatim; the sentence is ours.
     list.mockResolvedValue([conn({ usedByMigrations: 3 })]);
     remove.mockRejectedValue(
+      // As the API answers it since 0182 T3: the sentence as `message`, the finding beside it.
       axios409({
         error: 'in_use',
+        message: 'This connection is still used by “Acme mail”, “Acme files”.',
         migrations: ['Acme mail', 'Acme files'],
         used: 3,
-        reason: 'This connection is still used by “Acme mail”, “Acme files”.',
       }),
     );
     renderPage();
@@ -895,9 +897,9 @@ describe('deleting a connection', () => {
     remove.mockRejectedValue(
       axios409({
         error: 'in_use',
+        message: 'This connection is still used by 1 mailbox.',
         migrations: [],
         used: 1,
-        reason: 'This connection is still used by 1 mailbox.',
       }),
     );
     renderPage();

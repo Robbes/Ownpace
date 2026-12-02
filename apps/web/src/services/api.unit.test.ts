@@ -62,6 +62,9 @@ describe('onUnauthorized (401 handler)', () => {
  * delete, rendered as the bare code `in_use`. The owner met it on a phone as
  * "Request failed with status code 409", which is the OTHER half of the same
  * bug: the screen was reading `err.message` and never calling this at all.
+ * The connections routes say why in `message` since workplan 0182 T3; a
+ * refusal that still says it in `reason` is read by the fallback below until
+ * 0182 T7 drops it.
  */
 describe('serverMessage', () => {
   const axiosErr = (data: unknown) =>
@@ -76,7 +79,7 @@ describe('serverMessage', () => {
     );
   });
 
-  it('reads `reason`, which the connections routes use', () => {
+  it('reads `reason`, which the connections routes used until 0182 T3', () => {
     expect(
       serverMessage(axiosErr({ error: 'in_use', reason: 'Still used by “Acme mail”.' })),
     ).toBe('Still used by “Acme mail”.');
@@ -216,10 +219,11 @@ describe('serverMessage — a fault on our side', () => {
     expect(serverMessage(answered(409, { error: 'x', message: 'Busy. Reference 1a2b3c4d.' }))).toBe(
       'Busy. Reference 1a2b3c4d.',
     );
-    // A report that could not be delivered says what became of what was written.
+    // A report that could not be delivered says what became of what was written,
+    // as `message` since 0182 T3.
     const notDelivered =
       'Your report could not be delivered just now. What you wrote is still in the form: try again in a moment. Reference 0a1b2c3d.';
-    expect(serverMessage(answered(502, { error: 'report_not_delivered', reason: notDelivered }))).toBe(notDelivered);
+    expect(serverMessage(answered(502, { error: 'report_not_delivered', message: notDelivered }))).toBe(notDelivered);
   });
 
   it('finds the reference in `reason` or `message`', () => {

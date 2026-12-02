@@ -32,6 +32,7 @@ import { buildIdentity } from '@openmig/core';
 import {
   MAX_DESCRIPTION,
   MAX_SCREENSHOT_BYTES,
+  PROBLEM_REPORT_BODY_LIMIT,
   imageTypeOf,
   isRefusal,
   parseProblemReport,
@@ -311,7 +312,8 @@ describe('the route', () => {
   it('refuses to send when it is not, 404: there is nowhere here to send it', async () => {
     const res = await request(app({ env: {} })).post('/api/problem-reports').send({ description: 'x', page: '/' });
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('reporting_unavailable');
+    // In the one shape (0182 T3): the code, and its sentence as `message`.
+    expect(res.body).toEqual({ error: 'reporting_unavailable', message: 'Reporting a problem is not set up on this service.' });
   });
 
   it('delivers a report as a ticket, and answers its number and nothing else', async () => {
@@ -362,7 +364,7 @@ describe('the route', () => {
       .post('/api/problem-reports')
       .send({ description: '', page: '/' });
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: 'invalid_report', field: 'description' });
+    expect(res.body).toEqual({ error: 'invalid_report', message: 'Say what happened.', field: 'description' });
   });
 
   it('refuses a sign-in with no address, since a reply could not reach it', async () => {
@@ -371,7 +373,10 @@ describe('the route', () => {
       .set('x-test-email', 'none')
       .send({ description: 'x', page: '/' });
     expect(res.status).toBe(400);
-    expect(res.body.error).toBe('no_reply_address');
+    expect(res.body).toEqual({
+      error: 'no_reply_address',
+      message: 'Your sign-in carries no email address, so a reply could not reach you.',
+    });
   });
 
   it('allows five reports an hour per person, and says when to try again', async () => {
@@ -383,6 +388,10 @@ describe('the route', () => {
     const sixth = await request(a).post('/api/problem-reports').send({ description: 'x', page: '/' });
     expect(sixth.status).toBe(429);
     expect(Number(sixth.headers['retry-after'])).toBeGreaterThan(0);
+    expect(sixth.body).toEqual({
+      error: 'too_many_reports',
+      message: 'You have sent several reports in the last hour. Please wait a little before sending another.',
+    });
     // Somebody else is not held up by it.
     const other = await request(a).post('/api/problem-reports').set('x-test-user', 'user-2').send({ description: 'x', page: '/' });
     expect(other.status).toBe(201);
@@ -397,7 +406,12 @@ describe('the route', () => {
     expect(res.status).toBe(502);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ level: 'error', event: 'report.not-delivered', tenantId: TENANT });
-    expect(res.body.reason).toContain(`Reference ${events[0]!.reference}`);
+    expect(res.body).toEqual({
+      error: 'report_not_delivered',
+      message:
+        'Your report could not be delivered just now. What you wrote is still in the form: ' +
+        `try again in a moment. Reference ${events[0]!.reference}.`,
+    });
   });
 });
 
@@ -439,7 +453,10 @@ describe('the body, read last', () => {
       .post('/api/problem-reports')
       .send({ description: 'x', page: '/', screenshot: { data: nine } });
     expect(res.status).toBe(413);
-    expect(res.body).toMatchObject({ error: 'report_too_large' });
+    expect(res.body).toEqual({
+      error: 'report_too_large',
+      message: `The report is larger than this service takes (${PROBLEM_REPORT_BODY_LIMIT}): choose a smaller screenshot.`,
+    });
     expect(events).toEqual([]);
   });
 
@@ -449,7 +466,7 @@ describe('the body, read last', () => {
       .set('content-type', 'application/json')
       .send('{"description": "x", "page": ');
     expect(res.status).toBe(400);
-    expect(res.body).toMatchObject({ error: 'invalid_report' });
+    expect(res.body).toEqual({ error: 'invalid_report', message: 'The report did not arrive as JSON this service reads.' });
     expect(events).toEqual([]);
   });
 
@@ -467,7 +484,7 @@ describe('the body, read last', () => {
       .set(header, value)
       .send(JSON.stringify({ description: 'x', page: '/' }));
     expect(res.status).toBe(status);
-    expect(res.body).toMatchObject({ error: 'invalid_report' });
+    expect(res.body).toEqual({ error: 'invalid_report', message: 'The report did not arrive as JSON this service reads.' });
     expect(events).toEqual([]);
   });
 
