@@ -10,12 +10,14 @@
     "./db": "./src/db.ts"
   },
   "dependencies": {
-    "@electric-sql/pglite": "^0.5.17",
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-tools": "0.5.1",
     "@openmig/core": "workspace:*",
     "@openmig/shared": "workspace:*",
     "@types/pg": "catalog:",
     "drizzle-orm": "catalog:",
-    "pg": "catalog:"
+    "pg": "catalog:",
+    "pglite-postgres18": "npm:@electric-sql/pglite@0.5.17"
   },
   "devDependencies": {
     "@openmig/managed": "workspace:*",

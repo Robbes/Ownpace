@@ -917,3 +917,51 @@ them. CI's Windows runner for Phases 1 and 2 and the upgrade in place
 (*In CI*, under each) starts `.\node.exe start.mjs`, and for the upgrade a
 short script with each payload's own `node.exe`, and none of the `.ps1`
 files. What the table does not list is still a prediction.
+
+## Upgrading to 0.2.0-alpha.28: the database moves to PostgreSQL 19
+
+0.2.0-alpha.28's PGlite is PostgreSQL 19; every earlier release wrote a
+PostgreSQL 18 directory, at `C:\ProgramData\OpenMigrate\pglite` when installed
+with `install-task.ps1`. At the first start of the new release, before it opens
+the database, the appliance carries the directory over by itself, checks the two
+agree row for row, and only then swaps them: the old one is kept beside the new
+one as `pglite.postgresql-18-<date and time>` (workplan 0181; the quickstart's
+*Upgrades* says the steps and the way back).
+
+- **Back up first:** stop the task and copy the `pglite` directory, as for any
+  upgrade.
+- **Room:** it needs free space beside the directory of twice its size plus
+  256 MB, and refuses before writing anything without it.
+- **Time:** about a minute per million items, and the check half as long again.
+  The task's lines in the data root's `logs` folder say what it is doing.
+- **If it cannot,** the task stops; its lines say what failed and that nothing
+  was changed. Start it again, or go back to the release before.
+- **The way back after the swap:** stop the task as for an upgrade (above,
+  waiting for the process to end), move the new `pglite` aside, rename the kept
+  directory to `pglite`, and install the payload of the release before:
+
+  ```powershell
+  Get-ChildItem 'C:\ProgramData\OpenMigrate' -Filter 'pglite.postgresql-18-*'
+  Rename-Item 'C:\ProgramData\OpenMigrate\pglite' 'pglite.postgresql-19-aside'
+  Rename-Item 'C:\ProgramData\OpenMigrate\pglite.postgresql-18-YYYYMMDDTHHMMSSZ' 'pglite'
+  ```
+
+  The first line lists the kept directory's name, for the last.
+
+  Do not start the release before while a start of this one has refused
+  between the swap's two renames (it says so): it would find no database and
+  make a new, empty one. Start this release again instead, which finishes the
+  move. A rename a virus scanner or a backup holds up is tried again for some
+  seconds before the start refuses.
+- **The lock:** from this release the task holds `pglite.lock` beside the
+  directory while it runs. One left by `Stop-Process -Force` or a reboot is
+  taken over by itself: at once when the process it names has ended; when
+  another process has that id since, once the lock has been untouched since
+  Windows started, or for a minute, and stays so for 20 s more. When nothing
+  else runs on the database you may delete it yourself.
+- **Once the new release runs as it should,** remove the kept directory:
+
+  ```powershell
+  Remove-Item -Recurse -Force 'C:\ProgramData\OpenMigrate\pglite.postgresql-18-YYYYMMDDTHHMMSSZ'
+  ```
+

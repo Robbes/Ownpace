@@ -23,6 +23,7 @@
 
 import { createServer, type Server, type ServerResponse, type IncomingMessage } from 'node:http';
 import { fileURLToPath } from 'node:url';
+import { holdPgliteLock, keptLine, pgliteLayout, readyPgliteDirectory, type PgliteLock, type ReadyPglite } from '@openmig/ledger';
 import { runMigrations, appEventSinkOn, createPgDb, createPgliteDb, pgDriver, PgMigrationStatusStore, PgDiscoveryStore, PgDecisionStore, PgPolicyPresetStore, PgGroupDefStore, PgLedger, PgCursorStore, RunStore, withTenant, pruneRunEvents, pruneRuns, pruneAppEvents, retentionDaysFromEnv, runRetentionDaysFromEnv, readOperatorLog, auditExportOn, deploymentKeyFor, readAuditExport, readPathPhases, readShareGate, applyMappingStatusChange, pathsFromTheMapping, recordScope, stopOrResumePath, pathStopRefusalReason, readPathStopFacts, pathStopChoices, endOrKeepPath, pathEndingRefusalReason, pathEndingChoices, readGraceEnds, readGraceEndedWithoutAChoice, readFirstCopyFacts, applyNewAddressesHere, readAddressChangesForReport, runAsHolder, type PathEnding } from '@openmig/ledger';
 // Import the in-process scheduler by its own subpath, so self-host never loads
 // managed code — hard rule 5. The managed runner, pg-boss's, has a subpath of
@@ -361,6 +362,13 @@ export interface SelfhostOptions {
   readonly persistence?: 'postgres' | 'pglite';
   /** Where PGlite keeps its data. Ignored unless `persistence` is `pglite`. */
   readonly pgliteDataDir?: string;
+  /**
+   * The program that carries a PostgreSQL 18 directory over to 19 (workplan
+   * 0181): `carry-over.mjs` beside the bundle, which `start.mjs` passes, as it
+   * passes the migrations; from the repository, the ledger's module. Ignored
+   * unless `persistence` is `pglite`.
+   */
+  readonly pgliteCarryOverScript?: string;
   readonly configDir?: string;
   readonly port?: number;
   readonly host?: string;
@@ -436,9 +444,43 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   //    with. That matters for PGlite specifically: it is one connection, and
   //    the baseline is a pg_dump whose preamble sets `row_security = off`. The
   //    driver re-asserts it per acquire for exactly that reason.
+  //    On PGlite, two things come first (workplan 0181 §3): the database's own
+  //    lock, held until `stop()`, because PGlite lets a second process open a
+  //    directory another holds and both then write to it; and a directory made
+  //    by PostgreSQL 18 carried over to 19, which this build's PGlite opens.
+  let pgliteLock: PgliteLock | undefined;
+  let pgliteReady: ReadyPglite | undefined;
+  if (persistence === 'pglite') {
+    pgliteLock = await holdPgliteLock(pgliteLayout(pgliteDataDir).lock, { holder: 'the appliance' });
+    try {
+      pgliteReady = await readyPgliteDirectory({
+        dir: pgliteDataDir,
+        ...(options.pgliteCarryOverScript ? { carryOverScript: options.pgliteCarryOverScript } : {}),
+      });
+    } catch (err) {
+      pgliteLock.release();
+      throw err;
+    }
+  }
   const persistenceBackend =
     persistence === 'pglite'
-      ? await createPgliteDb({ dataDir: pgliteDataDir, role: SERVING_ROLE })
+      ? await (async () => {
+          const lock = pgliteLock!;
+          const made = await createPgliteDb({ dataDir: pgliteDataDir, role: SERVING_ROLE }).catch((err: unknown) => {
+            lock.release();
+            throw err;
+          });
+          return {
+            ...made,
+            close: async () => {
+              try {
+                await made.close();
+              } finally {
+                lock.release();
+              }
+            },
+          };
+        })()
       : (() => {
           const pgDb = createPgDb(databaseUrl!);
           return {
@@ -459,6 +501,15 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   // Errors and warnings to the log page (0129 T1), in the appliance's own
   // database and nowhere else (0129 D5).
   setAppEventSink(appEventSinkOn(persistenceBackend.driver));
+  // A carry-over this start made, once, on the log page; a kept 18 directory at every start.
+  if (pgliteReady?.carriedOver) {
+    const c = pgliteReady.carriedOver;
+    log.warn(
+      `[selfhost] this start carried the database over from PostgreSQL ${c.fromVersion} to ${c.toVersion}, ` +
+        `${c.rows} rows checked equal; the PostgreSQL 18 directory is kept at ${c.kept}, the way back to the release before`,
+    );
+  }
+  for (const kept of pgliteReady?.kept ?? []) log.info(keptLine(kept));
   // Each audit event also as one JSON line on this process's output, for a
   // collector the owner points at it (0129 T4, D5): nothing is sent anywhere.
   setAuditExportSink(auditExportOn(persistenceBackend.driver, APPLIANCE_RESOURCE));

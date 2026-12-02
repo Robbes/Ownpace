@@ -105,6 +105,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import type { PgliteEngine } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -147,16 +148,21 @@ afterAll(() => {
 
 // PGlite for the `psql` stub, a separate node process. Resolved from the
 // ledger package, where the dependency is declared.
+// PostgreSQL 18, as live and the OTA stack run it: these rehearse SQL that runs there, so they
+// stay on the old engine while the appliance's PGlite moves to 19 (workplan 0181 D5 (c);
+// held by scripts/the-old-engine-only-carries-over.unit.test.ts).
 const requireFromLedger = createRequire(join(REPO_ROOT, 'packages', 'ledger', 'package.json'));
-const PGLITE_CJS = requireFromLedger.resolve('@electric-sql/pglite');
-const PGCRYPTO_CJS = requireFromLedger.resolve('@electric-sql/pglite/contrib/pgcrypto');
+const PGLITE_CJS = requireFromLedger.resolve('pglite-postgres18');
+const PGCRYPTO_CJS = requireFromLedger.resolve('pglite-postgres18/contrib/pgcrypto');
 interface PgliteLike {
   exec(sql: string): Promise<unknown>;
   close(): Promise<void>;
 }
 type PgliteCtor = new (dir: string, opts: unknown) => PgliteLike;
-const { PGlite } = requireFromLedger('@electric-sql/pglite') as { PGlite: PgliteCtor };
-const { pgcrypto } = requireFromLedger('@electric-sql/pglite/contrib/pgcrypto') as { pgcrypto: unknown };
+const { PGlite } = requireFromLedger('pglite-postgres18') as { PGlite: PgliteCtor };
+const { pgcrypto } = requireFromLedger('pglite-postgres18/contrib/pgcrypto') as { pgcrypto: unknown };
+/** The same engine for the ledger's own driver, which migrates the rehearsal's database. */
+const POSTGRESQL_18 = { PGlite, pgcrypto } as unknown as PgliteEngine;
 
 // ---------------------------------------------------------------------------
 // The stubs
@@ -823,7 +829,7 @@ describe('delete, the proof read from a database with both chains applied', () =
 
   beforeAll(async () => {
     dataDir = join(tempDir('copy-before-update-db-'), 'pg');
-    const driver = pgliteDriver({ dataDir });
+    const driver = pgliteDriver({ dataDir, engine: POSTGRESQL_18 });
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await driver.end();
@@ -1135,7 +1141,7 @@ describe("delete-if-proven: the box checks' delete, never looser than delete, re
 
   beforeAll(async () => {
     dataDir = join(tempDir('delete-if-proven-db-'), 'pg');
-    const driver = pgliteDriver({ dataDir });
+    const driver = pgliteDriver({ dataDir, engine: POSTGRESQL_18 });
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await driver.end();
@@ -1677,7 +1683,7 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
 
   beforeAll(async () => {
     copyDb = join(tempDir('since-the-copy-'), 'pg');
-    const driver = pgliteDriver({ dataDir: copyDb });
+    const driver = pgliteDriver({ dataDir: copyDb, engine: POSTGRESQL_18 });
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await driver.end();
@@ -1888,7 +1894,7 @@ describe('since: what was erased, closed, reopened or deleted after the copy, wr
       const { r, sql } = since();
       expect(r.status, r.out).toBe(0);
       const other = join(tempDir('since-other-'), 'pg');
-      const driver = pgliteDriver({ dataDir: other });
+      const driver = pgliteDriver({ dataDir: other, engine: POSTGRESQL_18 });
       await runMigrations({ driver, logger: () => {} });
       await runManagedMigrations({ driver, logger: () => {} });
       await driver.end();

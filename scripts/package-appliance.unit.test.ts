@@ -34,11 +34,13 @@ import { nodeRuntimeVersion, shaFor, verifySha256 } from './package-appliance.mj
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -180,6 +182,11 @@ describe('the staged payload', () => {
       'ui/index.html',
       // Whole, not bundled — its WASM is loaded relative to its own location.
       'node_modules/@electric-sql/pglite/package.json',
+      // The carry-over of a PostgreSQL 18 database (0181): its program, the old engine under
+      // its own name, and the dump tool, both whole for the same reason as PGlite.
+      'carry-over.mjs',
+      'node_modules/pglite-postgres18/package.json',
+      'node_modules/@electric-sql/pglite-tools/package.json',
       // The operator scripts. Without these, Phase 3 of the Windows runbook
       // tells somebody to fetch four files out of a source checkout — on a
       // machine the product promises needs nothing installed.
@@ -206,7 +213,7 @@ describe('the staged payload', () => {
     // reader of the user's environment is `pg`'s pgpass, which reads $HOME,
     // and the image sets HOME. A dependency that starts calling it fails here
     // rather than at a self-hoster's start.
-    for (const file of ['appliance.mjs', 'start.mjs']) {
+    for (const file of ['appliance.mjs', 'start.mjs', 'carry-over.mjs']) {
       const text = readFileSync(join(payload, file), 'utf-8');
       expect(text.match(/\buserInfo\s*\(/g), `${file} calls os.userInfo()`).toBeNull();
     }
@@ -452,6 +459,69 @@ describe('the staged payload, running', () => {
   }, 180_000);
 });
 
+describe('a PostgreSQL 18 database, carried over by the payload at its first start (0181 T2)', () => {
+  // Made as an older appliance made it: PGlite 0.5.17, from the payload's own copy of it, the
+  // staged chain applied one transaction per file, as the runner applies it, and some items.
+  const BUILD_18 = `
+    import { readFileSync, readdirSync } from 'node:fs';
+    import { join } from 'node:path';
+    import { PGlite } from 'pglite-postgres18';
+    import { pgcrypto } from 'pglite-postgres18/contrib/pgcrypto';
+    const [dir, migrations] = process.argv.slice(1);
+    const db = new PGlite(dir, { extensions: { pgcrypto } });
+    await db.waitReady;
+    await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
+    for (const f of readdirSync(migrations).filter((n) => n.endsWith('.sql')).sort()) {
+      await db.exec('BEGIN');
+      await db.exec(readFileSync(join(migrations, f), 'utf8'));
+      await db.query('INSERT INTO schema_migrations (version) VALUES ($1)', [f]);
+      await db.exec('COMMIT');
+    }
+    await db.exec("INSERT INTO tenant (id, name) VALUES ('11111111-1111-4111-8111-111111111111', 'selfhost')");
+    await db.exec("INSERT INTO app_event (tenant_id, level, event, reference) SELECT '11111111-1111-4111-8111-111111111111', 'warn', 'selfhost.pass_failed', substr(md5(g::text), 1, 8) FROM generate_series(1, 250) g");
+    await db.close();
+    console.log('built');
+  `;
+
+  it('reads the old database with its own engine, carries it over, and serves on PostgreSQL 19', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'openmig-carry-'));
+    const dir = join(root, 'pglite');
+    try {
+      execFileSync(process.execPath, ['--input-type=module', '-e', BUILD_18, dir, join(payload, 'migrations')], {
+        cwd: payload,
+        stdio: ['ignore', 'pipe', 'inherit'],
+      });
+      expect(readFileSync(join(dir, 'PG_VERSION'), 'utf-8').trim()).toBe('18');
+
+      log = '';
+      const proc = spawn(process.execPath, ['start.mjs'], {
+        cwd: payload,
+        env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', PORT: '18437', SELFHOST_PGLITE_DIR: dir },
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      proc.stdout?.on('data', (b) => (log += b));
+      proc.stderr?.on('data', (b) => (log += b));
+      child = proc;
+      await waitForHealth('http://127.0.0.1:18437/healthz', 150_000);
+      await waitForLog('schema up to date');
+      expect(log).toMatch(/made by PostgreSQL 18; carrying it over to 19/);
+      expect(log).toMatch(/carried over from PostgreSQL 18\.\d+ to 19\.\d+/);
+      expect(log).toContain('schema up to date');
+      expect(log).not.toContain('applying 0001_baseline.sql');
+      expect(await stop(proc)).toBe(0);
+
+      expect(readFileSync(join(dir, 'PG_VERSION'), 'utf-8').trim()).toBe('19');
+      const kept = readdirSync(root).filter((n) => n.startsWith('pglite.postgresql-18-'));
+      expect(kept).toHaveLength(1);
+      expect(readFileSync(join(root, kept[0]!, 'PG_VERSION'), 'utf-8').trim()).toBe('18');
+      // Let go at the clean stop: the next start, or forget-me, may open it.
+      expect(existsSync(join(root, 'pglite.lock'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 240_000);
+});
+
 describe('an unwritable data directory fails as an unwritable data directory', () => {
   /**
    * The failure an INSTALLED payload hits and the one in `dist/appliance` never
@@ -539,6 +609,53 @@ describe('an unwritable data directory fails as an unwritable data directory', (
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it('reads a link at the directory\'s name itself, and makes nothing through it before the start looks', async () => {
+    // A link whose target is missing is what a carry-over's swap leaves between its two renames
+    // (0181 §3.3). A `mkdir` through it fails, and the refusal sent the operator to another, empty
+    // directory. Here it names a directory not made yet, a new install: the start makes it, and
+    // serves.
+    if (process.platform === 'win32') return; // a symlink needs rights there
+    const dir = mkdtempSync(join(tmpdir(), 'openmig-link-'));
+    const target = join(dir, 'big', 'pglite');
+    mkdirSync(join(dir, 'big'));
+    mkdirSync(join(dir, 'conf'));
+    const link = join(dir, 'conf', 'pglite');
+    symlinkSync(target, link);
+    try {
+      const { out } = await runPayload({ PORT: '18438', SELFHOST_PGLITE_DIR: link }, 40_000);
+      expect(out).not.toContain('cannot write its database directory');
+      expect(out).toContain('listening on');
+      expect(readFileSync(join(target, 'PG_VERSION'), 'utf-8').trim()).toBe('19');
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 90_000);
+
+  it('follows a relative link inside a linked directory where the kernel does, from where the link really is', async () => {
+    // `home/ownpace` is a link to `mnt/data/ownpace`, and in it `pglite` is a link to `../db/pglite`:
+    // the kernel reads that `..` from `mnt/data`. Read from the link's name it is `home/db/pglite`,
+    // whose directory is not there: the write check refused, or, where it was, the start made an
+    // empty database in it.
+    if (process.platform === 'win32') return;
+    const dir = mkdtempSync(join(tmpdir(), 'openmig-relink-'));
+    const data = join(dir, 'mnt', 'data');
+    mkdirSync(join(data, 'ownpace'), { recursive: true });
+    mkdirSync(join(data, 'db'));
+    mkdirSync(join(dir, 'home'));
+    symlinkSync(join(data, 'ownpace'), join(dir, 'home', 'ownpace'));
+    symlinkSync(join('..', 'db', 'pglite'), join(data, 'ownpace', 'pglite'));
+    try {
+      const { out } = await runPayload({ PORT: '18439', SELFHOST_PGLITE_DIR: join(dir, 'home', 'ownpace', 'pglite') }, 40_000);
+      expect(out).not.toContain('cannot write its database directory');
+      expect(out).toContain('listening on');
+      expect(readFileSync(join(data, 'db', 'pglite', 'PG_VERSION'), 'utf-8').trim()).toBe('19');
+      expect(existsSync(join(dir, 'home', 'db'))).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 90_000);
 });
 
 describe('the Postgres path survived bundling too', () => {
