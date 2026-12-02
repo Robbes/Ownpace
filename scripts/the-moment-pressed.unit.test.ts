@@ -225,8 +225,8 @@ describe('the press that ran out of shares (E2E (managed) #277, 2026-10-25)', ()
       helper,
       'a refused row must be printed with where it is, its code and its whole reason',
     ).toMatch(/\.refused\[\] \| "[^"\n]*\\\(\.on\)[^"\n]*\\\(\.code\)[^"\n]*\\\(\.reason\)"/);
-    expect(helper, 'with no refused array, the reason must still be printed').toMatch(
-      /else "[^"\n]*\\\(\.reason \/\/ \.error \/\/ /,
+    expect(helper, "with no refused array, the press's own sentence (`message`, 0182 T3) must still be printed").toMatch(
+      /else "[^"\n]*\\\(\.message \/\/ \.error \/\/ /,
     );
     expect(
       helper,

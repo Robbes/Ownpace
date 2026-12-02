@@ -5434,6 +5434,9 @@ paths:
         And the item's data type is not past its cutover: after it the old
         system no longer decides what exists, and the press is refused as
         `after_cutover` (2026-10-05), on the request and again by the job.
+        An item no data type of the migration holds is refused 404
+        `item_not_found` (the gates' `not_found`, under a code that is not
+        the status's own name, workplan 0182 T3).
 
         Enqueues; poll `/receipt` for the outcome. `refused` is a legitimate
         terminal state, not a failure.
@@ -5467,7 +5470,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The removal could not be queued. Its receipt is landed `failed`,
+            `removal_not_queued`: the removal could not be queued. Its receipt is landed `failed`,
             and the answer's `message` and the receipt's `error` say the same
             sentence: a fault on our side with the reference the log keeps the
             error under, or the job queue's own sentence when it could not be
@@ -5883,7 +5886,7 @@ paths:
                   - type: object
                     properties:
                       error: { type: string }
-                      reason: { type: string }
+                      message: { type: string }
                       grantees: { type: array, items: { type: string } }
   /api/migrations/{mappingId}/sharing/rescan:
     post:
@@ -5914,13 +5917,13 @@ paths:
             Nothing is written.
         '409':
           description: |
-            The mapping records no mailbox to inventory. Or `account_closed`
+            `address_unstated`: the mapping records no mailbox to inventory. Or `account_closed`
             (`AccountClosed`): the organisation was closed (workplan 0085 T2),
-            and its accounts are not read. Or `code: test_migration`: a test
-            migration (workplan 0162) keeps only the shares on things whose
-            own name carries its marker, and the source gave a share without
-            saying what it is on, so nothing was saved. Its `reason` comes
-            with its Dutch, `reasonNl`.
+            and its accounts are not read. Or `test_migration` (with `code:
+            test_migration`): a test migration (workplan 0162) keeps only the
+            shares on things whose own name carries its marker, and the source
+            gave a share without saying what it is on, so nothing was saved.
+            Its `message` comes with its Dutch, `messageNl`.
           content:
             application/json:
               schema:
@@ -5958,17 +5961,17 @@ paths:
       responses:
         '200':
           description: The settled row.
-        '400': { description: Unknown action. }
+        '400': { description: '`unknown_action`: an action this queue does not have.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: Unknown mapping or row. }
+        '404': { description: 'Unknown mapping (`migration_not_found`) or row (`share_not_found`).' }
         '409':
           description: |
-            The refusal, with its reason verbatim. `target_refused` is said in
-            our words, in English as `reason` and in Dutch as `reasonNl`, each
+            The refusal, with its sentence verbatim as `message`. `target_refused` is said in
+            our words, in English as `message` and in Dutch as `messageNl`, each
             ending with the reference the target's words are logged under
             (workplan 0136 T3). `target_limited` is no refusal: the target's
             limit on new shares was met (a 429), the row stays open, and
-            `reason` and `reasonNl` say when to apply it again (workplan 0104
+            `message` and `messageNl` say when to apply it again (workplan 0104
             T5). Or `account_closed`
             (`AccountClosed`): `apply`, for an organisation that was closed
             (workplan 0085 T2). Ticking a row off by hand, or skipping it, is
@@ -6118,7 +6121,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            As a deletion's: the removal could not be queued, its receipt is
+            As a deletion's: `removal_not_queued`, the removal could not be queued, its receipt is
             landed `failed`, and the answer and the receipt say the same
             sentence, never the error's own words (workplan 0006 §Y).
           content:
@@ -6315,7 +6318,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The pass could not be enqueued; nothing was written, so nothing is
+            `confirmation_not_started`: the pass could not be enqueued; nothing was written, so nothing is
             left claiming to run. `message` is a fault on our side with the
             reference the log keeps the error under, or the job queue's own
             sentence when it could not be reached; never the error's own words
@@ -6569,7 +6572,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The scan could not be enqueued. The run row is landed `failed`,
+            `scan_not_started`: the scan could not be enqueued. The run row is landed `failed`,
             and the answer's `message` and the report's `error` say the same
             sentence: a fault on our side with the reference the log keeps the
             error under, or the job queue's own sentence when it could not be
@@ -6717,7 +6720,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Refused, with a stable `code`: `unresolved_failures` (decisions
+            `finish_refused`, with a stable `code`: `unresolved_failures` (decisions
             are still outstanding; `force` goes over them), `paused` (never
             started), or `test_migration` (a test migration is never
             finished, workplan 0162 T3: delete it when the test is over;

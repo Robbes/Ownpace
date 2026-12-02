@@ -36,9 +36,12 @@ vi.mock('axios', async (importOriginal) => {
 });
 
 import {
+  DecisionRefusedError,
   decideFailureGroup,
   fetchGroupRunbook,
   fetchPermissionReport,
+  keepDeletion,
+  refusalWords,
   requestFinalPass,
 } from './operating-service.ts';
 
@@ -168,5 +171,45 @@ describe('requestFinalPass on managed asks for the final pass', () => {
   it('posts a delta sync marked final, and says it was queued', async () => {
     expect(await requestFinalPass('m-1')).toBe('queued');
     expect(postMock).toHaveBeenCalledWith(expect.stringMatching(/m-1\/sync$/), { type: 'delta', final: true });
+  });
+});
+
+/**
+ * A REFUSAL'S WORDS, IN EITHER EDITION'S SHAPE (workplan 0182 T3).
+ *
+ * The managed API answers a refusal of these routes as `{ error, message }`,
+ * with `messageNl` where it has the Dutch; the appliance answers `reason` or
+ * `hint` beside its `error` until it moves too (0182 T4). One reader takes
+ * either, the sentence first, so a managed refusal is never shown as its bare
+ * code.
+ */
+describe('a refusal on these routes, in its words', () => {
+  it('reads `message`, the one shape the managed API answers', () => {
+    expect(refusalWords({ error: 'deletion_not_found', message: 'No confirmed, open disappearance under that natural key.' })).toBe(
+      'No confirmed, open disappearance under that natural key.',
+    );
+  });
+
+  it("still reads the appliance's `reason`, then its `hint`, then the code", () => {
+    expect(refusalWords({ error: 'not_ours', reason: 'It was there before this migration ran.' })).toBe(
+      'It was there before this migration ran.',
+    );
+    expect(refusalWords({ error: 'no open move under that natural key', hint: 'It may have been moved back.' })).toBe(
+      'It may have been moved back.',
+    );
+    expect(refusalWords({ error: 'already_settled' })).toBe('already_settled');
+  });
+
+  it('throws a refused press as DecisionRefusedError, its message the sentence', async () => {
+    postMock.mockReset();
+    postMock.mockRejectedValue({
+      response: { status: 404, data: { error: 'deletion_not_found', message: 'No confirmed, open disappearance under that natural key.' } },
+    });
+
+    const thrown = await keepDeletion('m-1', 'h-1').catch((e: unknown) => e);
+
+    expect(thrown).toBeInstanceOf(DecisionRefusedError);
+    expect((thrown as DecisionRefusedError).message).toBe('No confirmed, open disappearance under that natural key.');
+    expect((thrown as DecisionRefusedError).httpStatus).toBe(404);
   });
 });

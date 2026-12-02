@@ -276,7 +276,7 @@ const Moves: React.FC<{
             state: 'refused',
             text:
               err instanceof DecisionRefusedError
-                ? (err.refusal.reason ?? err.refusal.hint ?? err.refusal.error)
+                ? (err.refusal.message ?? err.refusal.reason ?? err.refusal.hint ?? err.refusal.error)
                 : err instanceof Error
                   ? serverMessage(err)
                   : t('common.requestFailed'),

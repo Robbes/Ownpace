@@ -142,11 +142,12 @@ export function QueueScreen<T extends QueueEnvelope>({
         })
         .catch((err: unknown) => {
           if (err instanceof DecisionRefusedError) {
-            // The server's own words. See DecisionRefusedError.
+            // The server's own words. See DecisionRefusedError: `message` on
+            // managed (workplan 0182 T3), `reason` or `hint` on the appliance.
             const { refusal } = err;
             setOutcomeIn(mappingId, hash, {
               state: 'refused',
-              text: refusal.reason ?? refusal.hint ?? refusal.error,
+              text: refusal.message ?? refusal.reason ?? refusal.hint ?? refusal.error,
             });
             return;
           }

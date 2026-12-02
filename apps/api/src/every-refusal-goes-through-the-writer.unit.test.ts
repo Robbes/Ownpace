@@ -132,7 +132,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'routes/migrations/google-oauth-routes.ts': 5,
   'routes/migrations/link-routes.ts': 7,
   'routes/migrations/microsoft-oauth-routes.ts': 4,
-  'routes/migrations/operating-routes.ts': 35,
   'routes/migrations/sync-now.ts': 4,
   'routes/people.ts': 8,
   'routes/permissions.ts': 7,
@@ -171,7 +170,7 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  * refusals to the writer, and never raised: raising one is the edit the
  * review refuses.
  */
-const CEILING = { inPlace: 468, anotherWay: 23 } as const;
+const CEILING = { inPlace: 433, anotherWay: 23 } as const;
 
 /** Where the ceilings started, on 2026-12-01: a ceiling may never pass these. */
 const AT_THE_START = { inPlace: 566, anotherWay: 23 } as const;

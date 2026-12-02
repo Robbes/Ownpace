@@ -239,7 +239,8 @@ export const FailureGroupPanel: React.FC<{
           const { refusal } = err;
           setOutcome({
             on,
-            result: { state: 'refused', text: refusal.reason ?? refusal.hint ?? refusal.error },
+            // `message` on managed (workplan 0182 T3), `reason` or `hint` on the appliance.
+            result: { state: 'refused', text: refusal.message ?? refusal.reason ?? refusal.hint ?? refusal.error },
           });
           return;
         }

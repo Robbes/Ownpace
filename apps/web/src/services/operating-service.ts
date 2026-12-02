@@ -394,6 +394,16 @@ export async function dismissDriftDecision(decisionId: string): Promise<ClosedDr
  * failed" would strip exactly the explanation that tells an operator why the
  * product declined to delete their data.
  */
+/**
+ * What a refusal on these routes says, as served: `message`, the sentence the
+ * managed API answers since workplan 0182 T3; else the appliance's `reason`,
+ * then its `hint`, which it answers until it moves too (0182 T4); else the
+ * code. One reader, so no screen shows a managed refusal as its bare code.
+ */
+export function refusalWords(refusal: DecisionRefused): string {
+  return refusal.message ?? refusal.reason ?? refusal.hint ?? refusal.error;
+}
+
 export class DecisionRefusedError extends Error {
   readonly refusal: DecisionRefused;
   readonly httpStatus: number;
@@ -401,7 +411,7 @@ export class DecisionRefusedError extends Error {
     refusal: DecisionRefused,
     httpStatus: number,
   ) {
-    super(refusal.reason ?? refusal.hint ?? refusal.error);
+    super(refusalWords(refusal));
     this.refusal = refusal;
     this.httpStatus = httpStatus;
     this.name = 'DecisionRefusedError';

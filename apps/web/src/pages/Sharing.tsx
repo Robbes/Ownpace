@@ -728,13 +728,16 @@ const Sharing: React.FC = () => {
   /**
    * What a refused press says. The server's refusal as served; its Dutch half
    * to a Dutch reader where it sent one, as it does for a share the new
-   * system refused on managed (workplan 0136 T3, `reasonNl`).
+   * system refused on managed (workplan 0136 T3). The managed API says it as
+   * `message` and `messageNl` (workplan 0182 T3), the appliance as `reason`
+   * and `reasonNl` until it moves too.
    */
   const refusalText = (err: unknown): string => {
     if (err instanceof DecisionRefusedError) {
-      const { reason, reasonNl, hint, error: code } = err.refusal;
-      if (locale === 'nl' && reasonNl) return reasonNl;
-      return reason ?? hint ?? code;
+      const { message, messageNl, reason, reasonNl, hint, error: code } = err.refusal;
+      const dutch = message !== undefined ? messageNl : reasonNl;
+      if (locale === 'nl' && dutch) return dutch;
+      return message ?? reason ?? hint ?? code;
     }
     return err instanceof Error ? serverMessage(err) : t('common.requestFailed');
   };
@@ -864,14 +867,25 @@ const Sharing: React.FC = () => {
       // page's own failure line.
       .catch((err: unknown) => {
         const answer = (
-          err as { response?: { status?: unknown; data?: { reason?: unknown; reasonNl?: unknown } } }
+          err as {
+            response?: {
+              status?: unknown;
+              data?: { message?: unknown; messageNl?: unknown; reason?: unknown; reasonNl?: unknown };
+            };
+          }
         )?.response;
         const status = typeof answer?.status === 'number' ? answer.status : 0;
         const said = answer?.data;
-        if (status >= 400 && status < 500 && typeof said?.reason === 'string' && said.reason !== '') {
+        // The managed API's sentence and its Dutch, `message` and `messageNl`
+        // (workplan 0182 T3); the appliance's, `reason` and `reasonNl`.
+        const [en, nl] =
+          typeof said?.message === 'string' && said.message !== ''
+            ? [said.message, said.messageNl]
+            : [said?.reason, said?.reasonNl];
+        if (status >= 400 && status < 500 && typeof en === 'string' && en !== '') {
           setBlindSpotLists({
-            en: [said.reason],
-            ...(typeof said.reasonNl === 'string' && said.reasonNl !== '' ? { nl: [said.reasonNl] } : {}),
+            en: [en],
+            ...(typeof nl === 'string' && nl !== '' ? { nl: [nl] } : {}),
           });
           return;
         }

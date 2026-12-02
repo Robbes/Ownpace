@@ -159,7 +159,8 @@ describe('each data type’s shares carried by hand, announced once, at its own 
   it('nothing cut over: refused, naming both data types; nothing is sent', async () => {
     const early = await announce();
     expect(early.status).toBe(409);
-    expect(early.body).toEqual({ error: 'not_cut_over', reason: notCutOverToAnnounceReason(['calendar', 'drive_item']) });
+    // In the one shape (0182 T3): the sentence as `message`.
+    expect(early.body).toEqual({ error: 'not_cut_over', message: notCutOverToAnnounceReason(['calendar', 'drive_item']) });
     expect(SENT).toEqual([]);
   });
 

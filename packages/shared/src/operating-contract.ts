@@ -869,12 +869,18 @@ export interface DecisionAccepted {
 /**
  * A decision that was refused, or had nothing to act on.
  *
- * Both fields carry text meant for a person. `reason` comes from
- * `applyDeletion`'s refusal codes and explains a gate; `hint` explains an
- * absence — the two are different and a UI shows them differently.
+ * The managed API says why in `message`, and its Dutch as `messageNl` where it
+ * has one, beside a code in `error` (workplan 0182 T3). The appliance still
+ * says it in `reason` or `hint` until it moves too (0182 T4): `reason` comes
+ * from `applyDeletion`'s refusal codes and explains a gate; `hint` explains an
+ * absence. A page reads `message` first, then those.
  */
 export interface DecisionRefused {
   readonly error: string;
+  /** The sentence, as the managed API says it (0182 T3). */
+  readonly message?: string;
+  /** `message` in Dutch, where the server has it. */
+  readonly messageNl?: string;
   readonly reason?: string;
   /**
    * `reason` in Dutch, where the server wrote the refusal in both languages:

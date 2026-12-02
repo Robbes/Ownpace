@@ -69,7 +69,7 @@ export const ApplyDeletionsPanel: React.FC<{ mappingId: string }> = ({ mappingId
       .catch((err: unknown) => {
         setChangeError(
           err instanceof DecisionRefusedError
-            ? (err.refusal.reason ?? err.refusal.hint ?? err.refusal.error)
+            ? (err.refusal.message ?? err.refusal.reason ?? err.refusal.hint ?? err.refusal.error)
             : err instanceof Error
               ? serverMessage(err)
               : t('common.requestFailed'),

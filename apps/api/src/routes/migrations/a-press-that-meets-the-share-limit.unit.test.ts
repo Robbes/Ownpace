@@ -217,15 +217,17 @@ describe("a press that meets the target's limit on new shares (0104, 2026-10-25)
     const res = await request(app).post(`/api/migrations/${MAPPING}/sharing/${ALONE[0]}/decision`).send({ action: 'apply' });
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('target_limited');
-    isTheLimitSentence(res.body.reason, res.body.reasonNl, 120);
-    expect(res.body.reason).toContain('apply again in about 2 minutes');
-    expect(res.body.reasonNl).toContain('over ongeveer 2 minuten opnieuw toepassen');
+    // In the one shape (0182 T3): the sentence and its Dutch as `message` and `messageNl`.
+    expect(res.body).not.toHaveProperty('reason');
+    isTheLimitSentence(res.body.message, res.body.messageNl, 120);
+    expect(res.body.message).toContain('apply again in about 2 minutes');
+    expect(res.body.messageNl).toContain('over ongeveer 2 minuten opnieuw toepassen');
     // The user attempt met the limit; the share by mail was not asked for.
     expect(reached).toEqual(['0']);
     expect(await states([ALONE[0]!])).toEqual(['open']);
     // Nothing was refused, so the operator's log page does not say so: it
     // records the limit, under the reference the sentence ends with.
-    const ref = /Reference ([0-9a-f]{8})\.$/.exec(String(res.body.reason))?.[1];
+    const ref = /Reference ([0-9a-f]{8})\.$/.exec(String(res.body.message))?.[1];
     await vi.waitFor(() => expect(recorded).toHaveLength(1));
     expect(recorded[0]).toMatchObject({ event: 'share.limited', level: 'warn', reference: ref });
   });

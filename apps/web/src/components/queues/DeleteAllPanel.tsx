@@ -62,8 +62,9 @@
  * buttons back.
  *
  * A REFUSAL IS A GATE'S, OR IT IS NOT A REFUSAL. A 403 or 404 with a code
- * the destructive path refuses with (`APPLY_REFUSAL_CODES`), or the 500
- * `removed_not_recorded`, is a gate's answer. A 409 hold or closed account,
+ * the destructive path refuses with (`APPLY_REFUSAL_CODES`, and the managed
+ * route's `item_not_found`, its `not_found` in the one shape of workplan 0182
+ * T3), or the 500 `removed_not_recorded`, is a gate's answer. A 409 hold or closed account,
  * and the 502 that could not queue the removal, started nothing: the row is
  * not deleted, and the run stops, as the next press would meet the same.
  * Anything else (a fault, a code no gate refuses with) is a press that did
@@ -110,8 +111,16 @@ export const RECEIPT_DEADLINE_MS = 5 * 60_000;
 /** A confirming click this soon after the confirmation opened is the end of a double click, not a decision. */
 export { CONFIRM_GUARD_MS };
 
-/** The managed route's 502 when the removal's job could not be queued: its `error` field, as served. */
-const NOT_QUEUED = 'Could not queue the removal';
+/** The managed route's 502 when the removal's job could not be queued: its code, as served (0182 T3). */
+const NOT_QUEUED = 'removal_not_queued';
+
+/**
+ * The managed route's 404 for an item no data type of the migration holds:
+ * the gates' `not_found`, which the one shape cannot answer under a 404, the
+ * status's own name (workplan 0182 T3). The appliance, and a receipt, still
+ * say `not_found`.
+ */
+const ITEM_NOT_FOUND = 'item_not_found';
 
 /** A 409 that started nothing (`enqueueUnlessHeld`): the operator's hold, or the organisation's close. */
 const NOTHING_STARTED_409: ReadonlySet<string> = new Set(['platform_held', 'account_closed']);
@@ -161,7 +170,7 @@ interface Armed {
   readonly at: number;
 }
 
-const KNOWN_REFUSALS: ReadonlySet<string> = new Set(APPLY_REFUSAL_CODES);
+const KNOWN_REFUSALS: ReadonlySet<string> = new Set([...APPLY_REFUSAL_CODES, ITEM_NOT_FOUND]);
 
 /**
  * Refusals that mean a row's evidence was withdrawn during the run: it had
@@ -184,6 +193,7 @@ const ALREADY_REMOVED: ReadonlySet<string> = new Set(['already_applied']);
 const REFUSED: Readonly<Record<string, StringKey>> = {
   target_cannot_remove: 'deletions.refused.targetCannotRemove',
   not_found: 'deletions.refused.notFound',
+  [ITEM_NOT_FOUND]: 'deletions.refused.notFound',
   not_confirmed: 'deletions.refused.notConfirmed',
   weak_evidence: 'deletions.refused.weakEvidence',
   not_ours: 'deletions.refused.notOurs',
@@ -216,10 +226,13 @@ export function deletionRefusalKey(code: string): StringKey | undefined {
 const isTerminal = (r: ApplyReceipt): boolean =>
   r.state === 'applied' || r.state === 'refused' || r.state === 'failed';
 
-/** The words a refusal's body carries, as served: `reason`, else `hint`, else `message`. */
+/**
+ * The words a refusal's body carries, as served: `message`, the managed API's
+ * sentence (workplan 0182 T3), else the appliance's `reason`, else its `hint`.
+ */
 function wordsOf(err: DecisionRefusedError): string | undefined {
-  const said = err.refusal as { reason?: string; hint?: string; message?: unknown };
-  return said.reason ?? said.hint ?? (typeof said.message === 'string' ? said.message : undefined);
+  const said = err.refusal as { message?: unknown; reason?: string; hint?: string };
+  return (typeof said.message === 'string' ? said.message : undefined) ?? said.reason ?? said.hint;
 }
 
 /** A refused press as served: its words, its `error` and its status. */
