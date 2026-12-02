@@ -34,11 +34,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (`/api/people/:personId/links`). `error` is a code, `message` the sentence and `messageNl` its
   Dutch, in the register of the person whose link it answers, and a door's own fields stay beside
   them (`limit`, `until`, `live`, `field`, `faces`, `tries`, a validation's `details`). Every
-  `reasonNl` these routes refused with is a `messageNl` now, with the same Dutch; a refusal that said
-  its sentence as `reason`, or as both `message` and `reason`, says it once, as `message`. A card
-  that cannot be asked keeps saying why in its own `notReady`, which is no refusal (0182 D7). Codes
-  renamed where a program might have matched them: a button for a provider the API has no door for,
-  and the password door for a migration's own link, `not_found` → `route_not_found` ("There is
+  `reasonNl` these routes refused with is a `messageNl` now, with the same Dutch; a refusal that
+  said its sentence as `reason`, or as both `message` and `reason`, says it once, as `message`. A
+  card that cannot be asked keeps saying why in its own `notReady`, which is no refusal (0182 D7).
+  Codes renamed where a program might have matched them: a button for a provider the API has no door
+  for, and the password door for a migration's own link, `not_found` → `route_not_found` ("There is
   nothing at this address."); a card with no tries left, `locked` → `card_locked`, as a code is
   never its status's own name (423 Locked); on the gift doors `Unauthorized` → `not_signed_in`,
   `Bad request` → `no_organisation`, `Validation error` → `invalid_body`, `Not Found` →
@@ -54,9 +54,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   reads these refusals by one rule, `refusalSentence` in `link-refusal.ts`, which `linkRefusal`, the
   password card and the code door share, so a Dutch link holder reads each moved refusal in Dutch,
   and the rate limit's `reasonNl` still; `refusalSaid` is gone. The password card says the codes it
-  always worded itself in the reader's language, and never the English beside them. The managed
-  smoke and the grant link's integration tests read `card_locked`. Group 3 moves 77 refusals written
-  in place and 4 answered another way, so the guard's ceilings on this branch are 489 and 19.
+  always worded itself in the reader's language, and never the English beside them; and every link
+  page, the code door's among them, says a validation's refusal (its issues as `details`, its
+  sentence the schema's English) and `route_not_found` in its own words, as it did when they carried
+  no sentence. The managed smoke reads `card_locked` and a person's second stop's `messageNl`, as
+  its gate's guards now hold, and the grant link's integration tests read `card_locked`. Group 3
+  moves 77 refusals written in place and 4 answered another way, so the guard's ceilings on this
+  branch are 489 and 19.
 
 ### Fixed
 
