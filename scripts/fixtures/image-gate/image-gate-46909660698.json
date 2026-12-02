@@ -1,0 +1,404 @@
+{
+  "schema": 1,
+  "commit": "d617103c8111eb66486fbdc36e04c3e02c4a2f58",
+  "ref": "refs/heads/claude/ownpace-public-readiness-y7orc6-a28-image-gate",
+  "run": "46909660698",
+  "at": "2026-12-02T15:08:18.518Z",
+  "images": [
+    {
+      "name": "zitadel",
+      "tier": "production-public",
+      "ref": "ghcr.io/zitadel/zitadel:v4.20.6",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-78661",
+          "pkg": "golang.org/x/net",
+          "installed": "v0.61.0",
+          "fix": "0.62.0",
+          "severity": "HIGH",
+          "target": "app/zitadel"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "gatus",
+      "tier": "production-public",
+      "ref": "ghcr.io/twin/gatus:v5.38.0",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-46603",
+          "pkg": "golang.org/x/image",
+          "installed": "v0.40.0",
+          "fix": "0.45.0",
+          "severity": "HIGH",
+          "target": "gatus"
+        },
+        {
+          "id": "CVE-2026-63209",
+          "pkg": "github.com/klauspost/compress",
+          "installed": "v1.18.6",
+          "fix": "1.18.7",
+          "severity": "HIGH",
+          "target": "gatus"
+        },
+        {
+          "id": "CVE-2026-78661",
+          "pkg": "golang.org/x/net",
+          "installed": "v0.58.0",
+          "fix": "0.62.0",
+          "severity": "HIGH",
+          "target": "gatus"
+        },
+        {
+          "id": "CVE-2026-78669",
+          "pkg": "golang.org/x/net",
+          "installed": "v0.58.0",
+          "fix": "0.60.0",
+          "severity": "HIGH",
+          "target": "gatus"
+        },
+        {
+          "id": "CVE-2026-116587",
+          "pkg": "github.com/go-jose/go-jose/v4",
+          "installed": "v4.1.4",
+          "fix": "4.1.6",
+          "severity": "HIGH",
+          "target": "gatus"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "nginx",
+      "tier": "production-public",
+      "ref": "nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-107494",
+          "pkg": "libcrypto3",
+          "installed": "3.5.9-r1",
+          "fix": "3.5.10-r0",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-107494",
+          "pkg": "libssl3",
+          "installed": "3.5.9-r1",
+          "fix": "3.5.10-r0",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-124709",
+          "pkg": "libcrypto3",
+          "installed": "3.5.9-r1",
+          "fix": "3.5.9-r2",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-124709",
+          "pkg": "libssl3",
+          "installed": "3.5.9-r1",
+          "fix": "3.5.9-r2",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox-binsh",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "ssl_client",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-api-edge",
+      "tier": "production-public",
+      "ref": "ghcr.io/robbes/ownpace-api:edge",
+      "gates": true,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-api-release",
+      "tier": "production-public",
+      "ref": "ghcr.io/robbes/ownpace-api:0.2.0-alpha.27",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-web-edge",
+      "tier": "production-public",
+      "ref": "ghcr.io/robbes/ownpace-web:edge",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox-binsh",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "ssl_client",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-web-release",
+      "tier": "production-public",
+      "ref": "ghcr.io/robbes/ownpace-web:0.2.0-alpha.27",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "postgres-managed",
+      "tier": "production-internal",
+      "ref": "localhost/postgres:18.7-alpine-71bb631e36a1",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox-binsh",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "ssl_client",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "pgbouncer",
+      "tier": "production-internal",
+      "ref": "localhost/pgbouncer:v1.26.1-p0-05dc80ac838e",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.2"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox-binsh",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.2"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "ssl_client",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.2"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "busybox",
+      "tier": "production-internal",
+      "ref": "busybox:1.38",
+      "gates": true,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "goaccess",
+      "tier": "production-internal",
+      "ref": "localhost/goaccess:1.12",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox-binsh",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-worker-edge",
+      "tier": "production-internal",
+      "ref": "ghcr.io/robbes/ownpace-worker:edge",
+      "gates": true,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-worker-release",
+      "tier": "production-internal",
+      "ref": "ghcr.io/robbes/ownpace-worker:0.2.0-alpha.27",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "postgres-selfhost",
+      "tier": "shipped",
+      "ref": "localhost/postgres:18.7-alpine-71bb631e36a1",
+      "gates": true,
+      "report": true,
+      "findings": [
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "busybox-binsh",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        },
+        {
+          "id": "CVE-2026-140044",
+          "pkg": "ssl_client",
+          "installed": "1.37.0-r31",
+          "fix": "1.37.0-r32",
+          "severity": "HIGH",
+          "target": "alpine 3.24.4"
+        }
+      ],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-selfhost-edge",
+      "tier": "shipped",
+      "ref": "ghcr.io/robbes/ownpace-selfhost:edge",
+      "gates": true,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "ownpace-selfhost-release",
+      "tier": "shipped",
+      "ref": "ghcr.io/robbes/ownpace-selfhost:0.2.0-alpha.27",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "mailpit",
+      "tier": "test-only",
+      "ref": "axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    },
+    {
+      "name": "nextcloud",
+      "tier": "test-only",
+      "ref": "nextcloud:35.0.3-apache@sha256:2567f3c36f59f21ba8e7f6f788cbfc96324a8306b0f19f71be8878ddbf31c38f",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 195
+    },
+    {
+      "name": "stalwart",
+      "tier": "test-only",
+      "ref": "stalwartlabs/stalwart:v1.2.2-alpine@sha256:d3ce3f1b3952efe54d9dd9494075d5e8069dcdb6d5ab20eefe98ba0323186d71",
+      "gates": false,
+      "report": true,
+      "findings": [],
+      "noFix": 0
+    }
+  ]
+}

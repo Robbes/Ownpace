@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { z } from 'zod';
-import { issuePathForLog } from '@openmig/shared';
+import { NOT_A_MEMBER, issuePathForLog } from '@openmig/shared';
 import { activeLocale, tActive } from '../i18n/active-locale.ts';
 import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -104,9 +104,12 @@ apiClient.interceptors.response.use(
     // A DEAD membership is a dead session (release-readiness, 2026-08-10): a
     // valid token whose subject has no active tenant_member row 403s on every
     // route forever — the UI used to stay "logged in" rendering a wall of red
-    // reads. Only the membership gate's own sentence triggers this; a
+    // reads. Only the membership gate's own refusal triggers this, known by
+    // its code, `not_a_member`, where it was known by its sentence until
+    // workplan 0182 T3 (a reworded sentence would have broken it); a
     // role-refusal 403 (e.g. a member opening Billing) passes through to the
-    // screen that knows how to say it.
+    // screen that knows how to say it, and so does an invitation not answered
+    // yet (`invitation_unanswered`), which has a button to press.
     //
     // EXCEPT FOR A PLATFORM OPERATOR, WHOSE SESSION IS FINE.
     //
@@ -129,7 +132,7 @@ apiClient.interceptors.response.use(
     // they can actually use is decided by `platform_operator` server-side.
     if (
       error.response?.status === 403 &&
-      error.response?.data?.message === 'No active membership for this tenant' &&
+      error.response?.data?.error === NOT_A_MEMBER &&
       !useAuthStore.getState().operator
     ) {
       onUnauthorized();
@@ -182,9 +185,10 @@ export function serverMessage(err: unknown): string {
         // Dutch reader; everything else is shown as the server said it.
         if (dutch && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
         // Or its Dutch is `reasonNl`, beside a `reason` that is the same
-        // sentence: the API's rate limit answers its 429 so, and a Dutch
-        // reader read it in English (workplan 0182 T2). A `reasonNl` of
-        // another sentence is not said for this one.
+        // sentence: the API's rate limit answered its 429 so until 0182 T3's
+        // last group, and a Dutch reader read it in English (0182 T2). No
+        // door answers it now; T7 drops it. A `reasonNl` of another sentence
+        // is not said for this one.
         if (dutch && d.reason === d.message && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
         return d.message;
       }
@@ -229,14 +233,15 @@ export function serverMessage(err: unknown): string {
 
 /**
  * The reference a fault on our side carries in its sentence (`serverFault`:
- * "Reference 0a1b2c3d: mention it when you contact us."), or undefined.
+ * "Reference 0a1b2c3d: mention it when you contact us."), or undefined. The
+ * sentence is `message`, as every refusal's is (workplan 0182 T3); a fault
+ * said it as `reason` before.
  */
 export function referenceIn(err: unknown): string | undefined {
   const data: unknown = axios.isAxiosError(err) ? err.response?.data : undefined;
   if (!data || typeof data !== 'object') return undefined;
-  const d = data as { reason?: unknown; message?: unknown };
-  const sentence = [d.reason, d.message].find((v): v is string => typeof v === 'string');
-  return sentence ? /\bReference ([0-9a-f]{8})\b/.exec(sentence)?.[1] : undefined;
+  const { message } = data as { message?: unknown };
+  return typeof message === 'string' ? /\bReference ([0-9a-f]{8})\b/.exec(message)?.[1] : undefined;
 }
 
 /**

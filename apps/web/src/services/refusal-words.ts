@@ -4,9 +4,10 @@
  * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3).
  *
  * The managed API says why in `message`, and in Dutch in `messageNl` (0182
- * T3). The API's rate limit says its English as `message` and as `reason`,
- * and its Dutch only as `reasonNl` (0182 §2.4). The appliance says why in
- * `reason` and `reasonNl`, or in `hint`, until it moves too (0182 T4).
+ * T3), its rate limit too since T3's last group: it said its English as
+ * `message` and as `reason`, and its Dutch only as `reasonNl` (0182 §2.4), a
+ * pair still read until T7. The appliance says why in `reason` and
+ * `reasonNl`, or in `hint`, until it moves too (0182 T4).
  *
  * The screens that read a refused press themselves read it here, with the
  * rule `serverMessage` (`api.ts`) keeps for every other refusal: `message`
@@ -46,8 +47,9 @@ export function refusalSentence(body: unknown): RefusalSentence | undefined {
   const message = said(b.message);
   if (message !== undefined) {
     // Its Dutch is `messageNl`; or `reasonNl`, beside a `reason` that is the
-    // same sentence, as the rate limit answers its 429. A `reasonNl` of
-    // another sentence is not said for this one.
+    // same sentence, as the rate limit answered its 429 until 0182 T3's last
+    // group (T7 drops it). A `reasonNl` of another sentence is not said for
+    // this one.
     return sentence(message, said(b.messageNl) ?? (b.reason === message ? said(b.reasonNl) : undefined));
   }
   const reason = said(b.reason);

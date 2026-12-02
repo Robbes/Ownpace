@@ -16,8 +16,9 @@
  * replaced.
  *
  * Every enqueue now goes through `enqueueUnlessHeld`. It reads the open hold.
- * While one is open it answers 409 with the hold's sentence and hands back
- * nothing, and the door returns having written and enqueued nothing.
+ * While one is open it answers 409 `platform_held` with the hold's sentence
+ * as `message` and when it began as `since`, and hands back nothing, and the
+ * door returns having written and enqueued nothing.
  * Otherwise it hands back the enqueue, which holds the only pg-boss enqueue
  * in `apps/api/src` (0167 T6; the runner `job-runner.ts` reads).
  * `a-hold-that-holds-every-door.unit.test.ts` sweeps the source for any other.
@@ -93,10 +94,11 @@ import { readOpenPause, readOrganisationClosure } from '@openmig/managed';
 import type { EnqueueOptions } from '@openmig/scheduler/pg-boss';
 import { log } from '@openmig/shared';
 import { withTenantDb } from './middleware/auth.ts';
-import { accountClosedAnswer } from './closed-organisation.ts';
+import { accountClosedAnswer, refuseAsClosed } from './closed-organisation.ts';
 import { jobRunner, pgBossProducer } from './job-runner.ts';
 import { faultSentence } from './server-fault.ts';
 import type { Answerable } from './types/api.ts';
+import { writeRefusal } from './write-refusal.ts';
 
 /** What a door asks of the enqueue besides the task and its payload, by the names the doors were written with (Trigger.dev's, until alpha.18). */
 export interface EnqueueAsked {
@@ -148,17 +150,14 @@ export async function enqueueUnlessHeld(
 ): Promise<Enqueue | null> {
   const { closure, hold } = await whatStopsAStart(tenantId, source);
   if (closure) {
-    res.status(409).json(accountClosedAnswer(closure));
+    refuseAsClosed(res, accountClosedAnswer(closure));
     return null;
   }
   if (hold) {
-    const sentence = hold.message ?? HELD_DEFAULT;
-    res.status(409).json({
-      error: 'platform_held',
-      message: sentence,
-      reason: sentence,
-      since: hold.startedAt,
-    });
+    // The operator's sentence once, as `message` (workplan 0182 T3), where
+    // `reason` said it a second time; never an empty one.
+    const sentence = hold.message?.trim() ? hold.message : HELD_DEFAULT;
+    writeRefusal(res, 409, { error: 'platform_held', message: sentence }, { since: hold.startedAt });
     return null;
   }
   return enqueue;

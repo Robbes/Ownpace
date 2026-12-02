@@ -280,8 +280,11 @@ describe('POST /api/billing/party/check-vat', () => {
 
     const res = await request(app).post('/api/billing/party/check-vat');
     expect(res.status).toBe(500);
-    expect(res.body.error).toBe('vies_requester_misconfigured');
-    expect(res.body.message).toContain('VIES_REQUESTER_VAT_NUMBER');
+    // In the one shape, through the fault path, its sentence the fix (0182 T3).
+    expect(res.body).toEqual({
+      error: 'vies_requester_misconfigured',
+      message: expect.stringContaining('VIES_REQUESTER_VAT_NUMBER'),
+    });
     expect(checkVatMock).not.toHaveBeenCalled();
     expect(await consultationCount(TENANT_A)).toBe(0);
   });

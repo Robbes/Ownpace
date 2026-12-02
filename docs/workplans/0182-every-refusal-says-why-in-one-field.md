@@ -52,6 +52,21 @@ side' sentence with a reference replaces the raw text, the error goes to the log
   - For an account a person granted, the sentence is not withheld: it names nobody's files.
   - No new words.
 
+**2026-12-02: T3 done and T5 built, for alpha.28** (#2302, then #2305). Groups 1 to 5a landed
+together in #2302. Group 5b moves the last refusals the API wrote in place:
+
+- the doors every request passes;
+- `serverFault`'s 500, which becomes the writer's 500 case (`writeFault`, taken only by
+  `server-fault.ts`), with the three configuration 500s beside it;
+- the id reader's own default, and an `/api` catch-all.
+
+The membership refusal has a code, `not_a_member`, which the web now signs a dead session out
+by. A refused token says its code's sentence, *Invalid token* or *Token expired*, whichever
+verifier refused it; the verifier's own words, which the issuer's refusals said, are in the
+API's log (§3). The writer's guard lists no refusal written in place, its ceiling 0. T5 gives the
+description one `Error`. Left: T4 (the appliance), T7 and T8 (the old fields dropped, and the
+docs), and T10, which waits for the owner; T9 is built (#2303, below).
+
 **2026-12-02: T9 built, for alpha.28** (#2303): a data type the check could not measure
 because our own database failed is said in the sentence every fault on our side is said in,
 with a reference, as `FAULT_ON_OUR_SIDE_<type>`, told by `isOurDatabaseFailing`, the rule T6's
@@ -83,9 +98,9 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §2. |
 | T1 One writer for a refusal, and a guard that every refusal goes through it | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `writeRefusal` (`apps/api/src/write-refusal.ts`); the guard lists today's 571 in 47 files by file and count, the list only shrinking. |
 | T2 The web's one reader reads both Dutch fields | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `serverMessage` says `reasonNl`: the rate limit's 429 reaches a Dutch reader in Dutch (§2.4). |
-| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer: today an unmatched `/api/*` gets Express's HTML 404 (`apps/api/src/index.ts`). Group 1 (migrations) in #2294. Group 2 (billing) in #2295. Group 3 (the link holders' pages) in #2297. Group 4 (tenants, members, support and the smaller routes) in #2298. Group 5a (connections, the problem reports and the reports of an unreadable answer) in #2299. The five, each reviewed in its own pull request, land together in #2302, so CI and E2E (managed) run once on their combined state. Left for group 5b: the doors every request passes, `serverFault`'s own shape, the `/api` catch-all and the description's `Error` (T5). |
+| T3 The API's refusals moved to the writer, route group by route group | builder | ✅ Done 2026-12-02 in #2302 and #2305, for alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer, where an unmatched `/api/*` got Express's HTML 404 (`apps/api/src/index.ts`). Group 1 (migrations) in #2294. Group 2 (billing) in #2295. Group 3 (the link holders' pages) in #2297. Group 4 (tenants, members, support and the smaller routes) in #2298. Group 5a (connections, the problem reports and the reports of an unreadable answer) in #2299. The five, each reviewed in its own pull request, land together in #2302, so CI and E2E (managed) run once on their combined state. Group 5b in #2305: the doors every request passes, `serverFault`'s 500 as the writer's 500 case (`writeFault`, which only `server-fault.ts` takes) with the configuration 500s, the `/api` catch-all, the id reader's own default (`id_not_found`, which no route relies on) and the membership refusal by its code (`not_a_member`); a refused token in its code's sentence, the verifier's words in the log; the guard lists no refusal written in place, its ceiling 0. |
 | T4 The appliance's refusals | builder | 🕓 alpha.28 | M. |
-| T5 The description: one `Error`, its siblings, and Schemathesis | builder | 🕓 alpha.28, with T3's last | S. |
+| T5 The description: one `Error`, its siblings, and Schemathesis | builder | ✅ Done 2026-12-02 in #2305, for alpha.28 | S. `Error` requires `error`, a code, and `message`, with `messageNl`, `details` and a door's own fields beside them; its siblings carry the same pair, and no refusal is described with `reason`, `reasonNl` or `hint`. `openapi-spec.unit.test.ts` walks every answer from 400 up; Schemathesis's nightly run reads every refusal against it. |
 | T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | ✅ Done 2026-12-02 in #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |

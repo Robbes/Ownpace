@@ -526,7 +526,7 @@ describe('one heading on every state', () => {
   });
 
   it('when the list could not be read: Accounts, over the reason', async () => {
-    list.mockRejectedValue(axiosStatus(500, 'Error', { error: 'list_failed', reason: 'The accounts could not be read.' }));
+    list.mockRejectedValue(axiosStatus(500, 'Error', { error: 'list_failed', message: 'The accounts could not be read.' }));
     renderPage();
     expect(await screen.findByText(/The accounts could not be read/)).toBeInTheDocument();
     expect(h1s()).toEqual(['Accounts']);

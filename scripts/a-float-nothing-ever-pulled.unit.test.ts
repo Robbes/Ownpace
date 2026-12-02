@@ -22,7 +22,7 @@
  * takes it from a release tag, and `up` pulls a digest the machine does not
  * have. Dependabot reads no compose file in `deploy/compose`: the weekly pin
  * watch (`scripts/idp-pin-watch.mjs`) says when a newer tag is listed, and the
- * weekly image scan (`scripts/image-scan.mjs`) counts the findings a newer
+ * daily image scan (`scripts/image-scan.mjs`) counts the findings a newer
  * package fixes, which is when a rebuild under the same tag is worth its new
  * digest. Dependabot moves the FROM lines of `apps/web/Dockerfile`, and of
  * `deploy/compose/postgres/Dockerfile` (0146 T15), tag and digest. This holds

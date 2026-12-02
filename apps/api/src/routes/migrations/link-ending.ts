@@ -58,7 +58,7 @@ export interface LinkEndingProvider {
 
 /** The effects the ending needs, injected. */
 export interface LinkEndingEffects {
-  readonly closedOrganisation: (tenantId: string) => Promise<{ reason: string; reasonNl: string } | null>;
+  readonly closedOrganisation: (tenantId: string) => Promise<{ message: string; messageNl: string } | null>;
   readonly finish: (code: string, redirectUri: string, client: GrantClient) => Promise<GrantFinish>;
   readonly storeGrantedToken: (target: GrantTarget, granted: GrantedAccess) => Promise<GrantStoreResult>;
   readonly storePersonGrant: (target: PersonGrantTarget, granted: GrantedAccess) => Promise<PersonGrantStoreResult>;
@@ -112,7 +112,7 @@ export async function decideLinkEnding(
     log.error('[api] reading whether a grant link’s organisation was closed failed:', error);
     return { status: 500, ok: false, reason: NOT_KEPT, link: 'unused' };
   }
-  if (closed) return { status: 409, ok: false, reason: { en: closed.reason, nl: closed.reasonNl }, link: 'unused' };
+  if (closed) return { status: 409, ok: false, reason: { en: closed.message, nl: closed.messageNl }, link: 'unused' };
 
   const client: GrantClient = {
     clientId: whose,

@@ -40,6 +40,7 @@
 import type { NextFunction, Request, RequestHandler, Response } from 'express';
 import { log } from '@openmig/shared';
 import { loggableUrl } from './access-log.ts';
+import { writeRefusal } from './write-refusal.ts';
 
 /**
  * THE LARGEST BODY THE API'S OWN PARSERS READ (EX-06, an outside, read-only
@@ -106,7 +107,8 @@ export function readingTheBody(parser: RequestHandler): RequestHandler {
       // and nothing of the text is echoed. A raw body (a Buffer) is not
       // walked: there a zero byte is ordinary.
       if (holdsANul(req.body) || holdsANul(req.query)) {
-        res.status(400).json({ error: 'Bad request', message: A_TEXT_WITH_A_NUL });
+        // A code where `error` said `Bad request`, the status's name (0182 T3).
+        writeRefusal(res, 400, { error: 'nul_in_text', message: A_TEXT_WITH_A_NUL });
         return;
       }
       next();
@@ -188,7 +190,7 @@ export function unreadableBody(err: unknown, req: Request, res: Response, next: 
   // in it as `:link`, as the access log does.
   const path = loggableUrl(`${req.baseUrl ?? ''}${req.path ?? ''}` || undefined);
   log.info(`[api] ${req.method} ${path}: a body the parser could not read (${refusal.type}), answered ${refusal.status}`);
-  res.status(refusal.status).json({ error: refusal.error, message: refusal.message });
+  writeRefusal(res, refusal.status, { error: refusal.error, message: refusal.message });
 }
 
 /** Said for a text with a NUL byte, which nothing here can store (`readingTheBody`). */

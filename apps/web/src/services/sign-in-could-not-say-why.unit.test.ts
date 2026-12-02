@@ -24,6 +24,12 @@
  * sentence the API sent. Swallowing it turns every one of them into the same
  * flash, which is how a bring-up loses an afternoon.
  *
+ * Since workplan 0182 the API's sentence is its code's own, *Invalid token* or
+ * *Token expired*: `message` is never an error's own text (0182 §3), and which
+ * check refused the token is in the API's log, `[auth] refused a token
+ * (invalid_token): …`. The screen still says what the API sent, rather than
+ * flash, and that is what this file holds.
+ *
  * THE REDIRECT IS RIGHT EVERYWHERE ELSE, and this does not weaken it. A 401 on
  * an ordinary screen means the session died under somebody who was using it,
  * and sending them to the login page is the correct answer — the third case
@@ -91,7 +97,7 @@ describe('a sign-in that fails can say why', () => {
   });
 
   it('does not navigate away while the callback is still exchanging', async () => {
-    respondWith(401, { error: 'Unauthorized', message: 'Token verification failed' });
+    respondWith(401, { error: 'invalid_token', message: 'Invalid token' });
 
     await expect(fetchMe('a-freshly-exchanged-token')).rejects.toThrow();
 
@@ -104,14 +110,14 @@ describe('a sign-in that fails can say why', () => {
   });
 
   it('leaves the reason reachable, rather than clearing it on the way out', async () => {
-    respondWith(401, { error: 'Unauthorized', message: 'Token verification failed' });
+    respondWith(401, { error: 'invalid_token', message: 'Invalid token' });
 
     // The rejection must still carry the API's own sentence — that is the whole
     // value of not redirecting.
     await fetchMe('a-freshly-exchanged-token').then(
       () => expect.unreachable('a 401 must reject'),
       (err: { response?: { data?: { message?: string } } }) => {
-        expect(err.response?.data?.message).toBe('Token verification failed');
+        expect(err.response?.data?.message).toBe('Invalid token');
       },
     );
   });

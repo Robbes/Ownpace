@@ -6,8 +6,10 @@
  * A refusal said why in `message` in 330 answers and in `reason` in 180, and
  * `error` held a code in some and a sentence or a status's name in others
  * (0182 §2). The owner decided one shape on 2026-12-01 (*"0182: all
- * advised"*), and one function writes it: `writeRefusal` (`write-refusal.ts`),
- * as `serverFault` writes every fault.
+ * advised"*), and one function writes it: `writeRefusal` (`write-refusal.ts`).
+ * A fault answers the same shape through the writer's 500 case, `writeFault`,
+ * which only `server-fault.ts` takes (`serverFault`, and `configurationFault`
+ * for a 500 whose sentence is the fix).
  *
  * This counts what is still written some other way. TypeScript's own parser
  * reads every shipped source under `apps/api/src` (tests and their helpers
@@ -16,17 +18,18 @@
  * is counted in one of two forms:
  *
  * - **Written in place:** `.status(N).json(…)` or `.status(N).send(…)`, what
- *   0182 §2 counted (571 in 47 files on `main` at `723eca74`), less the six
- *   answers below that are no refusals. Each moves to the writer with its
- *   route group (0182 T3).
+ *   0182 §2 counted (571 in 47 files on `main` at `723eca74`), less the
+ *   answers that are no refusals. Each moved to the writer with its route
+ *   group (0182 T3), the doors every request passes last: none is written in
+ *   place any more, and one that is fails here.
  * - **Answered another way:** a `res.status(N)` not followed at once by
  *   `.json` or `.send` (through `.set(…)` or `.end()`, returned, or a
  *   statement of its own), `.sendStatus(N)`, `res.writeHead(N, …)`,
  *   `res.statusCode = N`, and each call of a helper in the same file that
  *   answers with the status or the refusal its caller hands it (a caller that
- *   hands it a number below 400 is no refusal). On 2026-12-01 most of these
- *   are the four consent callbacks' pages, which answer the browser that
- *   followed a provider's consent with HTML.
+ *   hands it a number below 400 is no refusal). What is left are the four
+ *   consent callbacks' pages, which answer the browser that followed a
+ *   provider's consent with HTML, not a program with a refusal.
  *
  * **What it does not see:** a helper of a helper (a function that hands a
  * status on to a local helper is counted where it hands it, not where it is
@@ -37,8 +40,8 @@
  *
  * **Answers that are no refusals** are named below (`NOT_REFUSALS`), each
  * with a marker its source holds verbatim and the reason, as
- * `every-500-carries-a-reference.unit.test.ts` names its two 500s. Each must
- * still match exactly one answer.
+ * `every-500-carries-a-reference.unit.test.ts` names its 500s without a
+ * reference. Each must still match exactly one answer.
  *
  * **The lists and their ceilings.** Both lists are held, file by file, to
  * what the sources write, and their totals to a ceiling (`CEILING`). A pull
@@ -68,33 +71,6 @@ const THE_WRITER = 'write-refusal.ts';
  */
 const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; why: string }> = [
   {
-    file: 'server-fault.ts',
-    marker: 'res.status(500).json({ error: code, reason: faultSentence(res, code, doing, error) })',
-    why:
-      "serverFault's own 500: the one writer of a fault, with a reference (0079). It becomes the " +
-      "writer's 500 case when faults answer the one shape too (0182 §3).",
-  },
-  {
-    file: 'middleware/auth.ts',
-    marker: "error: 'Server Configuration Error',",
-    why:
-      'A configuration 500 whose sentence is the fix, the variable the operator has to set ' +
-      '(every-500-carries-a-reference.unit.test.ts).',
-  },
-  {
-    file: 'routes/billing/index.ts',
-    marker: "error: 'Configuration error',",
-    why: "The same: the payment provider's key is not configured (every-500-carries-a-reference.unit.test.ts).",
-  },
-  {
-    file: 'routes/billing/index.ts',
-    marker: "error: 'vies_requester_misconfigured'",
-    why:
-      'The same: half a VIES requester pair, and the sentence names the two variables to set together ' +
-      '(every-500-carries-a-reference.unit.test.ts). Named by 0182 T3, group 2: a reclassification of an ' +
-      'answer counted from the start, not a refusal moved.',
-  },
-  {
     file: 'routes/address-changes.ts',
     marker: 'res.status(outcome.status).json(outcome.row)',
     why: 'A row written: a 200 or a 201, the status the transaction computed.',
@@ -107,28 +83,31 @@ const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; why: string }>
 ];
 
 /**
- * Today's refusals written in place, by file, relative to `apps/api/src`.
- * Lower a count as a route group moves to `writeRefusal` (0182 T3), and
- * `CEILING.inPlace` with it.
+ * The answers 0182 §2.1 counted that are faults, which `NOT_REFUSALS` named
+ * until 0182 T3's last group (5b) moved them to the writer's 500 case
+ * (`writeFault`), which only `server-fault.ts` takes: `serverFault`'s own 500,
+ * and the three configuration 500s whose sentence is the fix
+ * (`configurationFault`, each named in `every-500-carries-a-reference`). They
+ * are no refusal written anywhere now; they are kept here for the count.
  */
-const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
-  'an-id-that-is-no-uuid.ts': 1,
-  'api-rate-limit.ts': 1,
-  'closed-organisation.ts': 1,
-  'conditions-not-accepted.ts': 1,
-  'enqueue-unless-held.ts': 2,
-  'middleware/auth.ts': 17,
-  'probe-limit.ts': 1,
-  'undecodable-path.ts': 1,
-  'unreadable-body.ts': 2,
-};
+const FAULTS_ONCE_NAMED = 4;
+
+/** The writer's 500 case, and the one file that may take it. */
+const THE_FAULT_PATH = { name: 'writeFault', takenIn: 'server-fault.ts' } as const;
 
 /**
- * Today's answers from 400 up written another way, by file: the four consent
+ * Refusals written in place, by file, relative to `apps/api/src`: none since
+ * 0182 T3's last group moved the doors every request passes (2026-12-02), and
+ * its ceiling is held at 0 below. A refusal is said through `writeRefusal`.
+ */
+const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {};
+
+/**
+ * Answers from 400 up written another way, by file: the four consent
  * callbacks' pages and their calls, which answer the browser that followed a
- * provider's consent with HTML (0175, 0080), and the calls of the helpers
- * that refuse with what their caller hands them. Lower a count as they move,
- * and `CEILING.anotherWay` with it.
+ * provider's consent with HTML (0175, 0080). They stay pages: the person a
+ * provider sends back reads a page, and no program reads it as a refusal.
+ * Lower a count if one moves, and `CEILING.anotherWay` with it.
  */
 const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
   'routes/migrations/cirrux-oauth-routes.ts': 4,
@@ -142,7 +121,7 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  * refusals to the writer, and never raised: raising one is the edit the
  * review refuses.
  */
-const CEILING = { inPlace: 27, anotherWay: 13 } as const;
+const CEILING = { inPlace: 0, anotherWay: 13 } as const;
 
 /**
  * Where the ceilings started, on 2026-12-01: a ceiling may never pass these.
@@ -385,12 +364,15 @@ describe('every refusal goes through the one writer (0182 T1)', () => {
 
   it('holds each list to its ceiling, and each ceiling under where it started', () => {
     expect([sum(WRITTEN_IN_PLACE), sum(ANSWERED_ANOTHER_WAY)]).toEqual([CEILING.inPlace, CEILING.anotherWay]);
+    // 0182 T3 is done: no refusal is written in place, and none may be again.
+    expect(CEILING.inPlace).toBe(0);
     expect(CEILING.inPlace).toBeLessThanOrEqual(AT_THE_START.inPlace);
     expect(CEILING.anotherWay).toBeLessThanOrEqual(AT_THE_START.anotherWay);
     expect([...Object.values(WRITTEN_IN_PLACE), ...Object.values(ANSWERED_ANOTHER_WAY)].every((n) => n > 0)).toBe(true);
     // Where they started, against 0182 §2.1: 571 written in place, less the
-    // six answers that are no refusals.
-    expect(AT_THE_START.inPlace + NOT_REFUSALS.length).toBe(571);
+    // six answers that were no refusals, four of them faults since moved to
+    // the writer's 500 case.
+    expect(AT_THE_START.inPlace + NOT_REFUSALS.length + FAULTS_ONCE_NAMED).toBe(571);
   });
 
   it('names each answer that is no refusal by a marker that still matches exactly one', () => {
@@ -401,10 +383,35 @@ describe('every refusal goes through the one writer (0182 T1)', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('has the writer write the one refusal it is for', () => {
+  it('has the writer write the refusal and the fault it is for, and nothing else', () => {
     const text = readFileSync(join(SRC, THE_WRITER), 'utf8');
-    expect(answeredIn(THE_WRITER, text)).toEqual({ inPlace: [expect.any(Number)], anotherWay: [] });
+    expect(answeredIn(THE_WRITER, text)).toEqual({ inPlace: [expect.any(Number), expect.any(Number)], anotherWay: [] });
     expect(text).toMatch(/export function writeRefusal</);
+    expect(text).toMatch(/export function writeFault</);
+  });
+
+  it('has only server-fault.ts take the fault path, which writes a 500 (0182 §3)', () => {
+    // `serverFault` with a reference, and `configurationFault` with the
+    // sentence that is the fix: a 500 is never a refusal a route writes.
+    const takers = shippedFiles().flatMap((file) => {
+      const rel = relative(SRC, file);
+      if (rel === THE_WRITER) return [];
+      const source = ts.createSourceFile(rel, readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+      const found: string[] = [];
+      const visit = (node: ts.Node): void => {
+        if (ts.isImportSpecifier(node) && (node.propertyName ?? node.name).text === THE_FAULT_PATH.name) {
+          found.push(`${rel}: imports it`);
+        }
+        if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) && node.expression.text === THE_FAULT_PATH.name) {
+          found.push(`${rel}: calls it`);
+        }
+        ts.forEachChild(node, visit);
+      };
+      visit(source);
+      return found;
+    });
+    const at = THE_FAULT_PATH.takenIn;
+    expect(takers).toEqual([`${at}: imports it`, `${at}: calls it`, `${at}: calls it`]);
   });
 
   it('counts what it says it counts', () => {

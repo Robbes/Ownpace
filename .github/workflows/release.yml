@@ -125,6 +125,8 @@ jobs:
     timeout-minutes: 45
     permissions:
       contents: read
+      # The runs of C it reads, and since 2026-12-02 the artifact the image
+      # scan's report job keeps (`image-gate`), which the image gate reads.
       actions: read
       # Read only, to read the open code-scanning alerts it reports, grouped
       # by tool and category (scripts/release-preflight.mjs).
@@ -185,7 +187,12 @@ jobs:
 
       # The tag, the API contract's version, the changelog folded, CI and the
       # scan on main for C, a windows-payload run on C whose smoke passed
-      # (since 2026-11-02), the nights, and the notes.
+      # (since 2026-11-02), the nights, and the notes. And the image gate
+      # (since 2026-12-02, the owner's "Scan 2: a"): the newest image scan on
+      # main at C, begun after C's Images run published :edge, leaves no
+      # critical or high finding with a fixed version in an image C ships
+      # that C's scripts/image-scan-accepted.json does not accept to today
+      # (`image-scan-clear`; unpacked with the runner's unzip).
       - name: What the candidate says, and what the record says about it
         id: check
         if: steps.resolve.outputs.candidate == 'true' && inputs.mode != 'verify'

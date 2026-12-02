@@ -10,7 +10,7 @@
 
 import type { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
-import { jwtVerify, createRemoteJWKSet, decodeJwt } from 'jose';
+import { jwtVerify, createRemoteJWKSet, decodeJwt, errors as joseErrors } from 'jose';
 import type { AuthenticatedRequest, MappingLinkRequest, PersonLinkRequest } from '../types/api.ts';
 import { Pool } from 'pg';
 import { eq, and, sql } from 'drizzle-orm';
@@ -25,8 +25,43 @@ import {
 } from '@openmig/ledger';
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
 import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
-import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, log, withoutTrailing } from '@openmig/shared';
-import { serverFault } from '../server-fault.ts';
+import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, NOT_A_MEMBER, log, withoutTrailing } from '@openmig/shared';
+import { configurationFault, serverFault } from '../server-fault.ts';
+import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts';
+
+/**
+ * The refusals of the doors every signed-in request passes, in the one shape
+ * (workplan 0182 T3, its last group): `error` a code, `message` the sentence
+ * each already said. Each said a status's name in `error` before
+ * (`Unauthorized`, `Forbidden`, `Bad Request`), or a sentence (`Tenant
+ * required`).
+ */
+
+/** No bearer token: `not_signed_in`, every group's code for a request nobody signed in. */
+const NO_BEARER = { error: 'not_signed_in', message: 'Missing or invalid Authorization header' } as const;
+
+/** A route reached with nobody, or no organisation, on the request. */
+const NOT_AUTHENTICATED = { error: 'not_signed_in', message: 'Authentication required' } as const;
+
+/**
+ * A token refused, past its time or for any other reason, whichever verifier
+ * read it: the local one (`jsonwebtoken`) or the issuer's (`jose`). The
+ * sentence is the code's own, never the verifier's text (0182 §3): the
+ * issuer's refusals said jose's words behind `Token verification failed: `
+ * until 0182 T3's last group, and the log keeps them now
+ * (`respondToAuthError`).
+ */
+const TOKEN_EXPIRED = { error: 'token_expired', message: 'Token expired' } as const;
+const INVALID_TOKEN = { error: 'invalid_token', message: 'Invalid token' } as const;
+
+/**
+ * Whoever asked is no member of this organisation: `not_a_member`, the code
+ * the people routes answer for the same fact. The web signs a session out by
+ * this code (`apps/web/src/services/api.ts`), where it compared the sentence
+ * (0182 §2.4); `scripts/a-sentence-two-files-must-agree-on.unit.test.ts`
+ * holds the two sides to the one constant, said at both of its sites.
+ */
+const NO_MEMBERSHIP = { error: NOT_A_MEMBER, message: 'No active membership for this tenant' } as const;
 
 export interface JwtPayload {
   sub: string;
@@ -297,7 +332,7 @@ const NO_VERIFIER =
  * Thrown when verification is not configured: neither JWT_SECRET nor
  * JWT_ISSUER outside NODE_ENV `development` and `test`, or JWT_ISSUER without
  * JWT_AUDIENCE anywhere. Its message names the setting, and is the 500's
- * whole answer.
+ * sentence, under `auth_not_configured` (`configurationFault`).
  */
 class AuthNotConfiguredError extends Error {
   constructor(message = NO_VERIFIER) {
@@ -958,7 +993,7 @@ export async function resolveTenant(
   requested: string | undefined,
 ): Promise<
   | { tenantId: string }
-  | { refusal: { status: number; body: Record<string, unknown> } }
+  | { refusal: { status: number; said: Refusal; fields?: DoorFields } }
 > {
   const asked = requested?.trim();
   if (asked) return { tenantId: asked.toLowerCase() };
@@ -968,27 +1003,21 @@ export async function resolveTenant(
   if (memberships.length === 1) return { tenantId: memberships[0]!.tenantId };
 
   if (memberships.length === 0) {
-    return {
-      refusal: {
-        status: 403,
-        body: {
-          error: 'Forbidden',
-          message: 'No active membership for this tenant',
-        },
-      },
-    };
+    return { refusal: { status: 403, said: NO_MEMBERSHIP } };
   }
 
   return {
     refusal: {
       status: 400,
-      body: {
-        error: 'Tenant required',
+      said: {
+        error: 'tenant_required',
         message:
           `This account belongs to ${memberships.length} organisations. Name one in the ` +
           `${TENANT_HEADER} header.`,
-        tenants: memberships.map((m) => ({ tenantId: m.tenantId, role: m.role })),
       },
+      // The choices, beside the refusal: a client that has to ask which
+      // organisation needs to know what the options are.
+      fields: { tenants: memberships.map((m) => ({ tenantId: m.tenantId, role: m.role })) },
     },
   };
 }
@@ -1154,10 +1183,7 @@ export async function authenticate(
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Missing or invalid Authorization header',
-      });
+      writeRefusal(res, 401, NO_BEARER);
       return;
     }
 
@@ -1194,8 +1220,10 @@ export async function authenticate(
     if ('refusal' in resolved && resolved.refusal.status === 403) {
       const waiting = await pendingInvitations(payload.sub, payload.email, payload.email_verified);
       if (waiting.length > 0) {
-        res.status(403).json({
-          error: 'Forbidden',
+        // Its own code: no dead session, which the web signs out on
+        // `not_a_member`, but somebody with a button to press.
+        writeRefusal(res, 403, {
+          error: 'invitation_unanswered',
           message:
             waiting.length === 1
               ? `You have an invitation to ${waiting[0]!.name} that has not been answered yet. ` +
@@ -1208,7 +1236,7 @@ export async function authenticate(
     }
 
     if ('refusal' in resolved) {
-      res.status(resolved.refusal.status).json(resolved.refusal.body);
+      writeRefusal(res, resolved.refusal.status, resolved.refusal.said, resolved.refusal.fields);
       return;
     }
     const tenantId = resolved.tenantId;
@@ -1216,10 +1244,7 @@ export async function authenticate(
     if (mode !== 'dev') {
       const membership = await membershipLookup(tenantId, payload.sub);
       if (!membership) {
-        res.status(403).json({
-          error: 'Forbidden',
-          message: 'No active membership for this tenant',
-        });
+        writeRefusal(res, 403, NO_MEMBERSHIP);
         return;
       }
       role = membership.role;
@@ -1253,30 +1278,29 @@ export async function authenticate(
  */
 function respondToAuthError(res: Response, error: unknown): void {
   if (error instanceof AuthNotConfiguredError) {
-    res.status(500).json({
-      error: 'Server Configuration Error',
-      message: error.message,
-    });
+    // Our configuration, said as the setting that fixes it (workplan 0182 T3).
+    configurationFault(res, 'auth_not_configured', error.message);
   } else if (error instanceof jwt.TokenExpiredError) {
     // Must be checked BEFORE JsonWebTokenError — TokenExpiredError extends it.
-    res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Token expired',
-    });
+    writeRefusal(res, 401, TOKEN_EXPIRED);
   } else if (error instanceof jwt.JsonWebTokenError) {
-    res.status(401).json({
-      error: 'Unauthorized',
-      message: 'Invalid token',
-    });
+    writeRefusal(res, 401, INVALID_TOKEN);
   } else if (error instanceof Error) {
     // Handle jose errors and other verification failures
     if (error.message.includes('Token verification failed') || 
         error.message.includes('Invalid token') ||
         error.message.includes('Missing required claims')) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: error.message,
-      });
+      // The issuer's token past its time is the same refusal as the local
+      // one's, so a program reads one code to sign in again; and each says
+      // the code's own sentence, as the local verifier's does, never this
+      // error's text (0182 §3). That text is which check refused the token,
+      // and a refused sign-in has several causes an operator can fix (an
+      // issuer that moved, an audience, a claim the token lacks), told apart
+      // by it: it goes to the log. An expired token is nobody's fault, and
+      // its code says why.
+      const expired = error.cause instanceof joseErrors.JWTExpired;
+      if (!expired) log.warn(`[auth] refused a token (invalid_token): ${error.message}`);
+      writeRefusal(res, 401, expired ? TOKEN_EXPIRED : INVALID_TOKEN);
     } else {
       serverFault(res, 'auth_failed', 'verifying your session', error);
     }
@@ -1317,10 +1341,7 @@ export async function authenticateSubject(
   try {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Missing or invalid Authorization header',
-      });
+      writeRefusal(res, 401, NO_BEARER);
       return;
     }
 
@@ -1385,9 +1406,7 @@ export function authenticateMappingLink(
     // page shows the one in its own language: the reader of a link has no
     // account, so no setting of theirs could choose it here.
     const refuse = () =>
-      void res
-        .status(401)
-        .json({ error: 'link_unusable', message: LINK_REFUSAL.en, messageNl: LINK_REFUSAL.nl });
+      writeRefusal(res, 401, { error: 'link_unusable', message: LINK_REFUSAL.en, messageNl: LINK_REFUSAL.nl });
 
     const token = req.params.link;
     if (typeof token !== 'string' || token.length === 0) return refuse();
@@ -1400,7 +1419,7 @@ export function authenticateMappingLink(
       // not be reported as a bad link — that would send somebody chasing a
       // fresh link for an outage (hard rule 9).
       log.error('[mapping-link] verification failed', error);
-      return void res.status(503).json({
+      return writeRefusal(res, 503, {
         error: 'link_check_unavailable',
         message: LINK_CHECK_UNAVAILABLE.en,
         messageNl: LINK_CHECK_UNAVAILABLE.nl,
@@ -1448,16 +1467,14 @@ export function authenticateGrantLink(
       verdict = await verifyPersonLink(pool, token, { purpose });
     } catch (error) {
       log.error('[person-link] verification failed', error);
-      return void res.status(503).json({
+      return writeRefusal(res, 503, {
         error: 'link_check_unavailable',
         message: LINK_CHECK_UNAVAILABLE.en,
         messageNl: LINK_CHECK_UNAVAILABLE.nl,
       });
     }
     if (!verdict.ok) {
-      return void res
-        .status(401)
-        .json({ error: 'link_unusable', message: LINK_REFUSAL.en, messageNl: LINK_REFUSAL.nl });
+      return writeRefusal(res, 401, { error: 'link_unusable', message: LINK_REFUSAL.en, messageNl: LINK_REFUSAL.nl });
     }
     (req as PersonLinkRequest).personLink = {
       linkId: verdict.link.id,
@@ -1546,18 +1563,13 @@ export function requireRole(...allowedRoles: string[]) {
     const authenticatedReq = req as AuthenticatedRequest;
 
     if (!authenticatedReq.userId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Authentication required',
-      });
+      writeRefusal(res, 401, NOT_AUTHENTICATED);
       return;
     }
 
     if (!allowedRoles.includes(authenticatedReq.userRole || '')) {
-      res.status(403).json({
-        error: 'Forbidden',
-        message: 'Insufficient permissions',
-      });
+      // `not_permitted`, the code the owner-only refusals answer (0182 T3).
+      writeRefusal(res, 403, { error: 'not_permitted', message: 'Insufficient permissions' });
       return;
     }
 
@@ -1576,20 +1588,18 @@ export function requireTenantMatch(paramName: string = 'tenantId') {
     const authenticatedReq = req as AuthenticatedRequest;
 
     if (!authenticatedReq.tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Authentication required',
-      });
+      writeRefusal(res, 401, NOT_AUTHENTICATED);
       return;
     }
 
     const pathTenantId = req.params[paramName];
 
     if (!pathTenantId) {
-      res.status(400).json({
-        error: 'Bad Request',
-        message: `Missing ${paramName} parameter`,
-      });
+      // `tenant_id_required` for the one name any door hands it (0182 T3):
+      // the parameter's name in a code's spelling.
+      // A code computed at run time, which the writer checks when it runs.
+      const code: string = `${paramName.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}_required`;
+      writeRefusal(res, 400, { error: code, message: `Missing ${paramName} parameter` });
       return;
     }
 
@@ -1597,10 +1607,8 @@ export function requireTenantMatch(paramName: string = 'tenantId') {
     // way, so an id typed in capitals names the same organisation it does in
     // the database.
     if (typeof pathTenantId !== 'string' || authenticatedReq.tenantId !== pathTenantId.toLowerCase()) {
-      res.status(403).json({
-        error: 'Forbidden',
-        message: 'Access denied to this tenant',
-      });
+      // The path names an organisation, and not the one this request acts on.
+      writeRefusal(res, 403, { error: 'another_organisation', message: 'Access denied to this tenant' });
       return;
     }
 

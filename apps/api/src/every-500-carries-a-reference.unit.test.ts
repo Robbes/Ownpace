@@ -24,6 +24,15 @@
  * in "something went wrong on our side" would destroy the only actionable words
  * they carry. They are named here so that adding a fourth is a deliberate edit
  * to this file rather than a silent drift back.
+ *
+ * ONE PATH FOR A 500 SINCE WORKPLAN 0182 T3 (its last group, 5b). A fault
+ * answers the shape a refusal does, `error` a code and `message` its sentence,
+ * through the writer's 500 case (`writeFault` in `write-refusal.ts`), which
+ * only `server-fault.ts` calls (`every-refusal-goes-through-the-writer` holds
+ * that): `serverFault`, with a reference, and `configurationFault`, with the
+ * sentence that is the fix and none. So a `status(500)` anywhere else is a
+ * hand-rolled 500, whatever its file, and every `configurationFault` call is
+ * one of the three below, by its marker.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -42,27 +51,32 @@ const SRC = join(__dirname);
 const DELIBERATE: ReadonlyArray<{ file: string; marker: string; why: string }> = [
   {
     file: 'middleware/auth.ts',
-    marker: "error: 'Server Configuration Error',",
+    marker: "configurationFault(res, 'auth_not_configured', error.message)",
     why:
       "AuthNotConfiguredError's message names the environment variable the operator " +
-      'has to set. That sentence is the fix, and a reference id replaces it with nothing.',
+      'has to set. That sentence is the fix, and a reference id replaces it with nothing. ' +
+      "Its `error` said 'Server Configuration Error' until 0182 T3.",
   },
   {
     file: 'routes/billing/index.ts',
-    marker: "error: 'Configuration error',",
+    marker: "configurationFault(res, 'payments_not_set_up', 'Mollie API key not configured')",
     why:
       '"Mollie API key not configured" is the same shape: an operator-facing ' +
-      'configuration answer, not a bug to be looked up in a log.',
+      "configuration answer, not a bug to be looked up in a log. Its `error` said 'Configuration error' " +
+      "until 0182 T3; the code is the webhook's for the same fact.",
   },
   {
     file: 'routes/billing/index.ts',
-    marker: "error: 'vies_requester_misconfigured'",
+    marker: "configurationFault(res, 'vies_requester_misconfigured', error.message)",
     why:
       'Half a VIES requester pair (VIES_REQUESTER_MEMBER_STATE and VIES_REQUESTER_VAT_NUMBER, ' +
       'set together or not at all): the message names both variables, the same shape again. ' +
       'Covered by its file until 0182 T3 named it.',
   },
 ];
+
+/** The writer, whose 500 case is the one line here that writes a 500 itself. */
+const THE_FAULT_PATH = 'write-refusal.ts';
 
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -85,7 +99,7 @@ function sourceFiles(dir: string): string[] {
 function five_hundreds(): Array<{ file: string; line: number; text: string }> {
   const found: Array<{ file: string; line: number; text: string }> = [];
   for (const full of sourceFiles(SRC)) {
-    if (relative(SRC, full) === 'server-fault.ts') continue;
+    if (relative(SRC, full) === THE_FAULT_PATH) continue;
     const lines = readFileSync(full, 'utf8').split('\n');
     lines.forEach((text, i) => {
       if (text.includes('status(500)')) {
@@ -97,12 +111,20 @@ function five_hundreds(): Array<{ file: string; line: number; text: string }> {
 }
 
 describe('every 500 carries a reference', () => {
-  it('has no hand-rolled 500 outside serverFault and the named exceptions', () => {
-    const allowedFiles = new Set(DELIBERATE.map((d) => d.file));
-    const stray = five_hundreds().filter((f) => !allowedFiles.has(f.file));
+  it('has no hand-rolled 500 outside the fault path, in any file', () => {
+    // `server-fault.ts` and the three files below write none themselves any
+    // more: each 500 is said through the writer's 500 case (0182 T3).
+    const stray = five_hundreds();
     // Named, not counted: a bare count tells the next person nothing about
     // which route stopped being diagnosable.
     expect(stray.map((f) => `${f.file}:${f.line} ${f.text}`)).toEqual([]);
+  });
+
+  it('writes the one 500 of the fault path, and only there', () => {
+    const lines = readFileSync(join(SRC, THE_FAULT_PATH), 'utf8')
+      .split('\n')
+      .filter((text) => text.includes('status(500)'));
+    expect(lines.map((t) => t.trim())).toEqual(['res.status(500).json({ error: said.error, message: said.message });']);
   });
 
   it('still contains each deliberate exception, worded as it was decided', () => {
@@ -110,6 +132,22 @@ describe('every 500 carries a reference', () => {
       const source = readFileSync(join(SRC, file), 'utf8');
       expect(source, `${file} no longer contains the allow-listed 500 (${why})`).toContain(marker);
     }
+  });
+
+  it('names every 500 said without a reference: each configurationFault call is one of them', () => {
+    // A fourth is a deliberate edit here, as before 0182 T3, when the three
+    // were found by their own `status(500)`.
+    const calls = sourceFiles(SRC)
+      .filter((full) => relative(SRC, full) !== 'server-fault.ts')
+      .flatMap((full) => {
+        const lines = readFileSync(full, 'utf8').split('\n');
+        return lines.flatMap((text, i) =>
+          text.includes('configurationFault(') ? [`${relative(SRC, full)}: ${text.trim()} (line ${i + 1})`] : [],
+        );
+      });
+    const named = calls.filter((call) => DELIBERATE.some((d) => call.startsWith(`${d.file}: `) && call.includes(d.marker)));
+    expect(calls.filter((call) => !named.includes(call)), 'a 500 without a reference that nobody named').toEqual([]);
+    expect(named).toHaveLength(DELIBERATE.length);
   });
 
   it('gives each operating queue its own code, not one shared operating_failed', () => {

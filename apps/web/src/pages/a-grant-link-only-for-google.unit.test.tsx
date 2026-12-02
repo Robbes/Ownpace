@@ -204,7 +204,7 @@ const fault = (reference: string): AxiosError => {
     config: { headers: new AxiosHeaders() },
     data: {
       error: 'list_failed',
-      reason: `Something went wrong listing the people you are moving — this is a fault on our side, not something your input caused. Reference ${reference}: mention it when you contact us.`,
+      message: `Something went wrong listing the people you are moving — this is a fault on our side, not something your input caused. Reference ${reference}: mention it when you contact us.`,
     },
   };
   return err;

@@ -226,7 +226,9 @@ describe('a closed organisation takes nobody in', () => {
     expect(alone.body.invitations).toEqual([]);
     const refused = await request.get('/api/connections').set('Authorization', bearer);
     expect(refused.status).toBe(403);
-    expect(refused.body.message).toBe('No active membership for this tenant');
+    // The membership gate's code, which the web signs a dead session out by
+    // (workplan 0182 T3).
+    expect(refused.body).toEqual({ error: 'not_a_member', message: 'No active membership for this tenant' });
     const intoClosed = await request.post(`/api/invitations/${CLOSED}/accept`).set('Authorization', bearer).send({});
     expect(intoClosed.status).toBe(404);
 
@@ -238,6 +240,14 @@ describe('a closed organisation takes nobody in', () => {
     const offered = await request.get('/api/me').set('Authorization', bearer);
     expect(offered.status).toBe(200);
     expect(offered.body.invitations).toEqual([expect.objectContaining({ tenantId: OPEN, name: 'Open', role: 'admin' })]);
+    // And a route that needs an organisation names the one invitation it
+    // would honour, under a code of its own: no dead session, the button.
+    const waiting = await request.get('/api/connections').set('Authorization', bearer);
+    expect(waiting.status).toBe(403);
+    expect(waiting.body).toEqual({
+      error: 'invitation_unanswered',
+      message: 'You have an invitation to Open that has not been answered yet. Accept it and this will work.',
+    });
 
     const intoErasing = await request.post(`/api/invitations/${ERASING}/accept`).set('Authorization', bearer).send({});
     expect(intoErasing.status).toBe(404);

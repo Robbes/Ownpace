@@ -64,9 +64,9 @@ export function rememberFault(err: unknown, now: number = Date.now()): void {
   const { status, data } = response as { status?: unknown; data?: unknown };
   if (typeof status !== 'number' || status < 500) return;
   if (typeof data !== 'object' || data === null) return;
-  const { error, reason, message } = data as { error?: unknown; reason?: unknown; message?: unknown };
-  const said = typeof reason === 'string' ? reason : typeof message === 'string' ? message : '';
-  const reference = REFERENCE_IN_SENTENCE.exec(said)?.[1];
+  // The sentence is `message`, as every refusal's is (workplan 0182 T3).
+  const { error, message } = data as { error?: unknown; message?: unknown };
+  const reference = typeof message === 'string' ? REFERENCE_IN_SENTENCE.exec(message)?.[1] : undefined;
   if (!reference || !APP_EVENT_REFERENCE.test(reference)) return;
   const code = typeof error === 'string' && CODE.test(error) ? error : 'unknown';
   keep(reference, code, now);

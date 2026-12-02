@@ -44,11 +44,12 @@
  *
  * ## The answer
  *
- * 409 `conditions_not_accepted`, in the shape the close's answers with:
- * `message` and `reason` carry one English sentence, `messageNl` and `reasonNl`
- * its Dutch, and `documents` names each text still to accept with its current
- * version. A read that fails is not "accepted" (hard rule 9): the error goes to
- * the door's own catch, which answers 500.
+ * 409 `conditions_not_accepted`, in the one shape every refusal answers,
+ * through the writer (workplan 0182 T3): `message` carries one English
+ * sentence and `messageNl` its Dutch, where `reason` and `reasonNl` said both
+ * a second time, and `documents`, beside them, names each text still to
+ * accept with its current version. A read that fails is not "accepted" (hard
+ * rule 9): the error goes to the door's own catch, which answers 500.
  */
 
 import type { Response } from 'express';
@@ -65,6 +66,7 @@ import {
 } from '@openmig/managed';
 import { withTenantDb } from './middleware/auth.ts';
 import { alphaFrom } from './access-notify.ts';
+import { writeRefusal } from './write-refusal.ts';
 
 /** A door refused because the current texts are not accepted yet. */
 export const CONDITIONS_NOT_ACCEPTED = 'conditions_not_accepted';
@@ -123,9 +125,7 @@ export interface ConditionsNotAcceptedAnswer {
   readonly error: typeof CONDITIONS_NOT_ACCEPTED;
   readonly message: string;
   readonly messageNl: string;
-  readonly reason: string;
-  readonly reasonNl: string;
-  /** Each text still to accept, at its current version. */
+  /** Each text still to accept, at its current version, beside the refusal. */
   readonly documents: ReadonlyArray<{ readonly document: LegalDocument; readonly version: string }>;
 }
 
@@ -134,8 +134,6 @@ export function conditionsNotAcceptedAnswer(state: AcceptanceState): ConditionsN
     error: CONDITIONS_NOT_ACCEPTED,
     message: REFUSAL_EN,
     messageNl: REFUSAL_NL,
-    reason: REFUSAL_EN,
-    reasonNl: REFUSAL_NL,
     documents: state.documents.filter((d) => !d.accepted).map(({ document, version }) => ({ document, version })),
   };
 }
@@ -166,6 +164,7 @@ export async function refusedUntilAccepted(
   // No subject is nobody who accepted anything: refused, never waved through.
   const state = await acceptanceOf(tenantId, subject ?? '', source);
   if (!state.due) return false;
-  res.status(409).json(conditionsNotAcceptedAnswer(state));
+  const { error, message, messageNl, documents } = conditionsNotAcceptedAnswer(state);
+  writeRefusal(res, 409, { error, message, messageNl }, { documents });
   return true;
 }
