@@ -856,7 +856,7 @@ describe("a link's report, on a service with mail and no Zammad", () => {
       expect((await doors[i % doors.length]!()).status).toBe(201);
     }
     expect(sent).toHaveLength(50);
-    for (const [i, door] of doors.entries()) {
+    for (const door of doors) {
       const res = await door();
       expect(res.status).toBe(429);
       // The signed-in form and both link doors say it as `message` since
