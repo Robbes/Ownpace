@@ -103,7 +103,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'closed-organisation.ts': 1,
   'conditions-not-accepted.ts': 1,
   'enqueue-unless-held.ts': 2,
-  'middleware/auth.ts': 17,
   'probe-limit.ts': 1,
   'undecodable-path.ts': 1,
   'unreadable-body.ts': 2,
@@ -128,7 +127,7 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  * refusals to the writer, and never raised: raising one is the edit the
  * review refuses.
  */
-const CEILING = { inPlace: 27, anotherWay: 13 } as const;
+const CEILING = { inPlace: 10, anotherWay: 13 } as const;
 
 /**
  * Where the ceilings started, on 2026-12-01: a ceiling may never pass these.

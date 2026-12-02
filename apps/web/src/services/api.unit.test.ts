@@ -522,7 +522,11 @@ describe('the membership 403, and who it is really about', () => {
         }),
       );
 
-  const MEMBERSHIP_403 = { status: 403, body: { message: 'No active membership for this tenant' } };
+  /** The membership gate's refusal, as the API answers it (workplan 0182 T3). */
+  const MEMBERSHIP_403 = {
+    status: 403,
+    body: { error: 'not_a_member', message: 'No active membership for this tenant' },
+  };
 
   let original: AxiosAdapter | undefined;
 
@@ -563,6 +567,30 @@ describe('the membership 403, and who it is really about', () => {
     });
   });
 
+  it('knows the refusal by its code, not its words: a reworded sentence still signs out', async () => {
+    // The web compared the sentence, character for character, and a reword
+    // on the API's side left a dead session "logged in" (0182 §2.4). The
+    // code is what a program matches.
+    signedInAs(false);
+    const state = await ask(403, { error: 'not_a_member', message: 'Your membership of this organisation has ended.' });
+    expect(state.isAuthenticated).toBe(false);
+  });
+
+  it('reads no sentence for it: the old words without the code are a 403 like any other', async () => {
+    signedInAs(false);
+    const state = await ask(403, { message: 'No active membership for this tenant' });
+    expect(state.isAuthenticated).toBe(true);
+  });
+
+  it('leaves an invitation not answered yet to the screen: the person has a button to press, not a dead session', async () => {
+    signedInAs(false);
+    const state = await ask(403, {
+      error: 'invitation_unanswered',
+      message: 'You have an invitation to Acme that has not been answered yet. Accept it and this will work.',
+    });
+    expect(state.isAuthenticated).toBe(true);
+  });
+
   it('leaves a platform operator signed in — their session was never the problem', async () => {
     signedInAs(true);
     const state = await ask(MEMBERSHIP_403.status, MEMBERSHIP_403.body);
@@ -590,7 +618,7 @@ describe('the membership 403, and who it is really about', () => {
     // A different 403 — a member opening Billing — never signed anybody out
     // and still must not, for either kind of caller.
     signedInAs(false);
-    const state = await ask(403, { message: 'Owner or admin only' });
+    const state = await ask(403, { error: 'not_permitted', message: 'Insufficient permissions' });
     expect(state.isAuthenticated).toBe(true);
   });
 });

@@ -228,7 +228,7 @@ const Layout: React.FC = () => {
    * It offered them Dashboard, Mappings, Connections, Setup, Decisions and
    * Tenants — every one tenant-scoped — and each one's first request answered
    *
-   *     403 { message: 'No active membership for this tenant' }
+   *     403 { error: 'not_a_member', message: 'No active membership for this tenant' }
    *
    * which `api.ts` reads as a dead session and signs them out. Reported from
    * the OTA instance on 2026-08-31: "I see the full menu, and if I click on any

@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
 import { z } from 'zod';
-import { issuePathForLog } from '@openmig/shared';
+import { NOT_A_MEMBER, issuePathForLog } from '@openmig/shared';
 import { activeLocale, tActive } from '../i18n/active-locale.ts';
 import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -104,9 +104,12 @@ apiClient.interceptors.response.use(
     // A DEAD membership is a dead session (release-readiness, 2026-08-10): a
     // valid token whose subject has no active tenant_member row 403s on every
     // route forever — the UI used to stay "logged in" rendering a wall of red
-    // reads. Only the membership gate's own sentence triggers this; a
+    // reads. Only the membership gate's own refusal triggers this, known by
+    // its code, `not_a_member`, where it was known by its sentence until
+    // workplan 0182 T3 (a reworded sentence would have broken it); a
     // role-refusal 403 (e.g. a member opening Billing) passes through to the
-    // screen that knows how to say it.
+    // screen that knows how to say it, and so does an invitation not answered
+    // yet (`invitation_unanswered`), which has a button to press.
     //
     // EXCEPT FOR A PLATFORM OPERATOR, WHOSE SESSION IS FINE.
     //
@@ -129,7 +132,7 @@ apiClient.interceptors.response.use(
     // they can actually use is decided by `platform_operator` server-side.
     if (
       error.response?.status === 403 &&
-      error.response?.data?.message === 'No active membership for this tenant' &&
+      error.response?.data?.error === NOT_A_MEMBER &&
       !useAuthStore.getState().operator
     ) {
       onUnauthorized();

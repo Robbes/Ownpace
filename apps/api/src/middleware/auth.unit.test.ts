@@ -195,10 +195,12 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
     // The forgery case. An attacker with their own RSA key mints a token whose
     // claims are perfectly well-formed; only the signature betrays it.
     const forged = await sign(attackerKeys.privateKey);
-    const { status, passed } = await run(forged);
+    const { status, passed, body } = await run(forged);
 
     expect(status).toBe(401);
     expect(passed).toBe(false);
+    // In the one shape (workplan 0182 T3): a code, and the sentence it said.
+    expect(body).toEqual({ error: 'invalid_token', message: expect.stringMatching(/^Token verification failed: /) });
   });
 
   it('REJECTS an unsigned token (alg: none)', async () => {
@@ -260,9 +262,13 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
   it('REJECTS an expired token', async () => {
     const expired = await sign(issuerKeys.privateKey, claims(), { expiresIn: '-1m' });
 
-    const { status, passed } = await run(expired);
+    const { status, passed, body } = await run(expired);
     expect(status).toBe(401);
     expect(passed).toBe(false);
+    // The code a program reads to sign in again, as the self-host path's
+    // expired token answers it (workplan 0182 T3); the sentence is the one
+    // it said.
+    expect(body).toEqual({ error: 'token_expired', message: expect.stringMatching(/^Token verification failed: .*"exp"/) });
   });
 
   it('REJECTS a token missing a required claim', async () => {
@@ -279,9 +285,10 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
     const { email: _dropped, ...withoutEmail } = claims();
     const incomplete = await sign(issuerKeys.privateKey, withoutEmail);
 
-    const { status, passed } = await run(incomplete);
+    const { status, passed, body } = await run(incomplete);
     expect(status).toBe(401);
     expect(passed).toBe(false);
+    expect(body).toEqual({ error: 'invalid_token', message: expect.stringMatching(/^Token verification failed: .*"email"/) });
   });
 
   it('ACCEPTS a token with no tenantId, and resolves the tenant from membership', async () => {
@@ -337,6 +344,8 @@ describe('authenticate — managed JWKS path with no audience configured (workpl
 
     expect(passed, "a token the issuer minted for another project opened this API").toBe(false);
     expect(status).toBe(500);
+    // In the one shape, its sentence the fix (workplan 0182 T3).
+    expect(body).toEqual({ error: 'auth_not_configured', message: expect.stringMatching(/^JWT_ISSUER is set and JWT_AUDIENCE is empty/) });
     expect(JSON.stringify(body)).toContain('JWT_AUDIENCE');
     expect(JSON.stringify(body)).toContain("sign-in project's id");
     // Refused on our own configuration, before discovery: the issuer's
@@ -365,10 +374,11 @@ describe('authenticate — managed path, tenant isolation', () => {
     // belong to the tenant it names.
     __setMembershipLookupForTests(async () => null);
 
-    const { status, passed } = await run(await sign(issuerKeys.privateKey));
+    const { status, passed, body } = await run(await sign(issuerKeys.privateKey));
 
     expect(status).toBe(403);
     expect(passed).toBe(false);
+    expect(body).toEqual({ error: 'not_a_member', message: 'No active membership for this tenant' });
   });
 
   it('takes the role from the membership row, never from the token', async () => {

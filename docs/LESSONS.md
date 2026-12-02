@@ -375,10 +375,6 @@ reading a file drops off its entry by itself.
 
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
 
-### `apps/api/src/middleware/auth-verify.unit.test.ts`
-
-- [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
-
 ### `apps/api/src/middleware/auth.ts`
 
 - [a-bill-of-materials-that-read-one-package-json](../scripts/a-bill-of-materials-that-read-one-package-json.unit.test.ts) — A BILL OF MATERIALS THAT READ ONE PACKAGE.JSON: alpha.18's `bom.json` lacked 56 production packages the apps import, and nothing said so (workplan 0006 §Q).
@@ -3036,6 +3032,10 @@ reading a file drops off its entry by itself.
 
 - [a-pass-that-outlives-its-runner](../scripts/a-pass-that-outlives-its-runner.unit.test.ts) — A PASS MUST STOP ITSELF BEFORE ITS RUNNER STOPS IT (2026-09-08).
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
+
+### `packages/shared/src/people.ts`
+
+- [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 
 ### `packages/shared/src/ports.ts`
 
@@ -6174,10 +6174,10 @@ A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 
 Reads:
 
-- `apps/api/src/middleware/auth-verify.unit.test.ts`
 - `apps/api/src/middleware/auth.ts`
 - `apps/api/src/routes/ready.ts`
 - `apps/web/src/services/api.ts`
+- `packages/shared/src/people.ts`
 - `scripts/status-page.unit.test.ts`
 
 ### [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts)
