@@ -194,6 +194,7 @@ function Report({ mappingId, r }: { mappingId: string; r: VerificationResult }):
     return t(known.key, {
       type: t(DOMAIN_KEY[d.dataType]).toLocaleLowerCase(locale),
       ...(known.n === undefined ? {} : { n: number(known.n) }),
+      ...(known.reference === undefined ? {} : { reference: known.reference }),
     });
   };
   // Names the table's box below. The appliance draws one report per migration,

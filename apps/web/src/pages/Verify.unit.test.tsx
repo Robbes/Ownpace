@@ -602,6 +602,88 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
     // The two about the old account's own count (the owner, 2026-11-24).
     expect(core).toContain('id: `NEVER_COPIED_${dataType}`');
     expect(core).toContain('id: `SOURCE_COUNT_OWN_RECORD_${dataType}`');
+    // A data type our own database failed on (workplan 0182 T9).
+    expect(core).toContain("export const FAULT_ON_OUR_SIDE = 'FAULT_ON_OUR_SIDE';");
+    expect(core).toMatch(/'NOT_VERIFIABLE',[^;]*FAULT_ON_OUR_SIDE,\s*\);/);
+  });
+});
+
+/**
+ * A FAULT ON OUR SIDE IN WHAT THE CHECK FOUND (workplan 0182 T9, the owner's
+ * D5 (a)).
+ *
+ * A data type our own database failed on while the check measured it was
+ * found as `TARGET_UNREAD_<type>`, and this screen said what that id says: the
+ * new system did not answer, look at its account. Neither was true. The check
+ * now writes `FAULT_ON_OUR_SIDE_<type>`, with the sentence every fault on our
+ * side is said in and its reference, which is English only. So the screen
+ * says it as it says any fault of ours (`serverMessage`): `answer.fault`, in
+ * the reader's language, the reference kept so it can be quoted to us; the
+ * server's sentence stays in the fold.
+ */
+describe('a fault on our side in what the check found (workplan 0182 T9)', () => {
+  const OURS =
+    'Something went wrong checking the mail — this is a fault on our side, not something your input caused. ' +
+    'Reference 1a2b3c4d: mention it when you contact us.';
+  const ADVICE =
+    'Cannot verify mail: something went wrong on our side, not at either account (reference 1a2b3c4d). Verify again.';
+  const FOUND: VerificationResult = {
+    ...RESULT,
+    overallStatus: 'FAIL',
+    canProceedToCutover: false,
+    mail: {
+      ...(domainFor('mail') as object),
+      status: 'NOT_VERIFIABLE',
+      issues: [{ id: 'FAULT_ON_OUR_SIDE_mail', severity: 'ERROR', message: OURS }],
+    } as never,
+    recommendations: [ADVICE],
+  };
+
+  async function renderIn(locale: 'en' | 'nl') {
+    window.localStorage.setItem('ownpace.locale', locale);
+    fetched.mockResolvedValue({
+      state: 'done',
+      startedAt: '2026-12-02T12:00:00Z',
+      finishedAt: '2026-12-02T12:03:00Z',
+      report: { 'mapping-1': FOUND },
+    });
+    render(
+      <LocaleProvider>
+        <MemoryRouter><Verify /></MemoryRouter>
+      </LocaleProvider>,
+    );
+    await screen.findByRole('link', { name: 'mapping-1' });
+  }
+
+  /** Outside the closed fold: what somebody reads without opening anything. */
+  const shown = (text: string | RegExp) =>
+    screen.queryAllByText(text).filter((el) => el.closest('details') === null);
+
+  it.each(['en', 'nl'] as const)('says it as a fault of ours, with its reference, in %s', async (locale) => {
+    await renderIn(locale);
+    expect(shown(STRINGS[locale]['answer.fault'].replace('{reference}', '1a2b3c4d'))).toHaveLength(1);
+    // Never the target's sentence: there is nothing to look at on its account.
+    const targets = STRINGS[locale]['verify.issue.targetUnread'].split('{type}')[0]!;
+    expect(shown(new RegExp(targets.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')))).toEqual([]);
+    // The server's own sentence and advice, for whoever quotes them: only in the fold.
+    const fold = screen.getByText(STRINGS[locale]['verify.technical']).closest('details')!;
+    expect(within(fold).getByText(/FAULT_ON_OUR_SIDE_mail/)).toBeInTheDocument();
+    for (const text of [OURS, ADVICE]) {
+      expect(shown(text)).toEqual([]);
+      expect(within(fold).getByText(new RegExp(text.replace(/[.*+?^$()|[\]\\{}]/g, '\\$&')))).toBeInTheDocument();
+    }
+  });
+
+  it('keeps the server’s sentence for one that carries no reference', async () => {
+    const withoutOne = 'Something went wrong checking the mail — this is a fault on our side.';
+    FOUND.mail.issues[0] = { id: 'FAULT_ON_OUR_SIDE_mail', severity: 'ERROR', message: withoutOne };
+    try {
+      await renderIn('nl');
+      // Nothing found is dropped: with no reference to keep, the server's words.
+      expect(shown(withoutOne)).toHaveLength(1);
+    } finally {
+      FOUND.mail.issues[0] = { id: 'FAULT_ON_OUR_SIDE_mail', severity: 'ERROR', message: OURS };
+    }
   });
 });
 

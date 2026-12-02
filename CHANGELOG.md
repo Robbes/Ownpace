@@ -329,6 +329,35 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `packages/ledger/src/a-scope-that-failed-on-our-side.unit.test.ts` the scope's tag; both failed
   on the old code.
 
+- **A data type the check could not measure because our own database failed says a sentence of
+  ours, not the target's** (workplan 0182 T9, the owner's D5 (a); found in T6's review). The
+  check measures each data type on its own, and one whose measurement threw was reported
+  NOT_VERIFIABLE with the error quoted, as a target that could not be read: *"…the target could
+  not be read for this domain: <error>"*, advised *"the new system did not answer for it … Put
+  that right"*. Most of what that measurement reads is our own ledger (what was recorded, what
+  was left behind, the samples, the hashes each listing is matched against, the sizes, the address
+  table, the window the old account's own count covers, and the organisation's own row), so a
+  statement of ours past its timeout put `Failed query: select …`, the query and its parameters,
+  on the report, and the Check page told the person the new system did not answer and to look at
+  its account; while the old account's own count was read, it was said as that count being
+  unreadable. Our own database failing, told by what threw it as the worker's catch-alls tell it
+  (the rule is one function now, `isOurDatabaseFailing` in `@openmig/shared`, which both ask), is
+  reported for its own data type, still NOT_VERIFIABLE and still holding the cutover, in the
+  sentence every fault on our side is said in, *"Something went wrong checking the mail — this is
+  a fault on our side, …"*, with a reference: the error goes to the log under it, and the
+  operator's log page records `verification.<type>.failed` under it. The finding's id is
+  `FAULT_ON_OUR_SIDE_<type>`, where it was `TARGET_UNREAD_<type>`, or `NOT_VERIFIABLE_<type>` for
+  the old account's count; a program matching ids sees the new one. Its advice says the fault was
+  on our side, gives the reference, and says to verify again: the operator's `verify` prints the
+  advice, and a failed cutover keeps it as its reason. The Check page says it as it says every
+  fault of ours, in the reader's language (`answer.fault`), the reference kept; the server's
+  sentence stays under *Technical details*. A target that refuses, and an old account whose own
+  count could not be read, are said as before, word for word. Both editions.
+  `packages/core/src/a-data-type-that-failed-on-our-side.unit.test.ts` holds each read and each
+  way our database fails, and
+  `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` a real statement
+  timeout on a real ledger; both failed on the old code.
+
 ### Security
 
 - **BusyBox's CVE-2026-140044 leaves the images built here: the databases, the pooler, the web
