@@ -20,8 +20,9 @@
  * that died is told from one that runs:
  *
  * - a lock left before this machine last started has no holder: on Linux, its
- *   boot id is another (and a touch well after now is from before a clock set
- *   back at the start); elsewhere, it was last touched before the start;
+ *   boot id is another, and once it stays untouched it is taken over, also when
+ *   its last touch lies after now (a clock set back at the start); elsewhere, it
+ *   was last touched before the start;
  * - on this host, in the same process id namespace, by asking whether the
  *   process it names still runs. On Linux, whether that process started when
  *   the holder did: if so, it is the holder, and holds the lock however long
@@ -153,6 +154,8 @@ export interface HoldPgliteLockOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   readonly refreshMs?: number;
   readonly staleMs?: number;
+  /** For tests: this process's id namespace as it reads it, or undefined where it cannot. */
+  readonly pidNamespace?: () => string | undefined;
 }
 
 /** A lock another process holds: the start does not go on. */
@@ -216,9 +219,11 @@ function runs(pid: number): boolean {
  *
  * - Another start of this machine, by its boot id: no holder on this kernel is from then. A fresh
  *   touch is waited for: another kernel with this hostname, a virtual machine say, whose process
- *   ids mean nothing here. A touch more than two refreshes after now is from before a clock set
- *   back at the start.
- * - From another process id namespace: the same, its age decides.
+ *   ids mean nothing here. One further from now either way (left before the start, or touched
+ *   after now by a clock set back at the start) is taken over once it stays untouched: that other
+ *   kernel's clock may be well off this one's.
+ * - From another process id namespace, or naming one where this process cannot read its own: its
+ *   age decides.
  * - Otherwise the process it names. One that does not run held nothing. On Linux, one that runs is
  *   the holder if it started when the holder did, whatever the lock's age; if it started at
  *   another time it took the id since.
@@ -228,18 +233,26 @@ function runs(pid: number): boolean {
  *   lock makes a live holder's `since` look older than the start, while its touches stay current.
  *   Taken over by age, a lock is first seen to stay untouched (`stale-if-quiet`).
  */
-function judgeOnThisHost(note: LockNote, age: number, staleMs: number, refreshMs: number): Verdict {
+function judgeOnThisHost(
+  note: LockNote,
+  age: number,
+  staleMs: number,
+  refreshMs: number,
+  ns: string | undefined,
+): Verdict {
   const fresh = age <= 2 * refreshMs;
   const boot = bootId();
   const comparableBoot = note.boot !== undefined && boot !== undefined;
   // Fresh either side of now: a file's time has a finer grain than this clock's milliseconds, and
-  // another kernel's clock may run a little ahead.
-  if (comparableBoot && note.boot !== boot) return Math.abs(age) <= 2 * refreshMs ? 'wait' : 'stale';
-  const ns = pidNamespace();
-  if (note.pidns !== undefined && ns !== undefined && note.pidns !== ns) return age > staleMs ? 'stale-if-quiet' : 'wait';
+  // another kernel's clock may run a little ahead. Further either way, it is watched first: another
+  // kernel that shares the directory, its clock well off this one's, touches it still.
+  if (comparableBoot && note.boot !== boot) return Math.abs(age) <= 2 * refreshMs ? 'wait' : 'stale-if-quiet';
+  // A note that names a namespace this process is not in, or cannot read its own beside: the
+  // process under its id here, or none, says nothing of its holder.
+  if (note.pidns !== undefined && note.pidns !== ns) return age > staleMs ? 'stale-if-quiet' : 'wait';
   // A note with this process's own id was written by an earlier process that had it.
   if (note.pid === process.pid || !runs(note.pid)) return 'stale';
-  if (note.start !== undefined && comparableBoot && note.pidns !== undefined && ownStart() !== undefined) {
+  if (note.start !== undefined && comparableBoot && ns !== undefined && note.pidns === ns && ownStart() !== undefined) {
     const theirs = processStat(note.pid);
     if (theirs !== undefined) {
       if (theirs.state === 'Z' || theirs.state === 'X') return 'stale'; // ended, not yet reaped
@@ -364,7 +377,7 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
     if (fd !== undefined) {
       try {
         const boot = bootId();
-        const pidns = pidNamespace();
+        const pidns = (options.pidNamespace ?? pidNamespace)();
         const start = ownStart();
         const note: LockNote = {
           pid: process.pid,
@@ -391,7 +404,7 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
     if (note === 'unreadable') {
       verdict = age > staleMs ? 'stale-if-quiet' : 'wait';
     } else if (note.host === hostname()) {
-      verdict = judgeOnThisHost(note, age, staleMs, refreshMs);
+      verdict = judgeOnThisHost(note, age, staleMs, refreshMs, (options.pidNamespace ?? pidNamespace)());
     } else {
       verdict = age > staleMs ? 'stale-if-quiet' : 'wait';
     }

@@ -253,14 +253,47 @@ describe('the appliance\'s lock on its PGlite database', () => {
     expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('just-now');
   });
 
-  it('takes over at once a lock from another boot whose last touch lies in the future (Linux)', async () => {
+  it('keeps a live lock from another boot whose clock runs well ahead of this one (Linux)', async () => {
+    // Another kernel that shares the directory under this hostname, its clock half a minute ahead:
+    // its touches go on, so its lock is held, however far its time is from this clock's.
+    if (thisBootAndNamespace().boot === undefined) return;
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'ahead-and-alive', boot: '00000000-0000-4000-8000-000000000000' }));
+    const ahead = (): void => {
+      const at = new Date(Date.now() + 30_000);
+      utimesSync(path, at, at);
+    };
+    ahead();
+    const touching = setInterval(ahead, 30);
+    try {
+      await expect(holdPgliteLock(path, { refreshMs: 50, waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+      expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('ahead-and-alive');
+    } finally {
+      clearInterval(touching);
+    }
+  });
+
+  it('judges by its age a lock that names a process id namespace this process cannot read (Linux)', async () => {
+    // Its holder may be in another container: the process under its id here, or none, says
+    // nothing of it. Where this process's own namespace cannot be read, no id is compared.
+    if (!existsSync('/proc/self/stat')) return;
+    const path = lockPath();
+    const ours = thisBootAndNamespace();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'unseen', start: '1', ...ours }));
+    await expect(holdPgliteLock(path, { waitMs: 0, pidNamespace: () => undefined })).rejects.toThrow(PgliteLockHeld);
+    writeFileSync(path, JSON.stringify({ pid: 4_194_000, host: hostname(), since: new Date().toISOString(), token: 'unseen', ...ours }));
+    await expect(holdPgliteLock(path, { waitMs: 0, pidNamespace: () => undefined })).rejects.toThrow(PgliteLockHeld);
+    expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('unseen');
+  });
+
+  it('takes over a lock from another boot whose last touch lies well in the future, once it stays untouched (Linux)', async () => {
     // A clock set back at the start makes a lock from before it look touched just now, or later.
     if (thisBootAndNamespace().boot === undefined) return;
     const path = lockPath();
     writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'ahead', boot: '00000000-0000-4000-8000-000000000000' }));
     const later = new Date(Date.now() + 3_600_000);
     utimesSync(path, later, later);
-    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    const taken = await holdPgliteLock(path, { waitMs: 0, refreshMs: 50 });
     expect(JSON.parse(readFileSync(path, 'utf8')).token).not.toBe('ahead');
     taken.release();
   });
@@ -277,7 +310,7 @@ describe('the appliance\'s lock on its PGlite database', () => {
     taken.release();
   });
 
-  it('takes over at once a lock from an earlier start of this machine by its boot id, and waits for a fresh one', async () => {
+  it('takes over a lock from an earlier start of this machine by its boot id once it stays untouched, and waits for a fresh one', async () => {
     const ours = (() => {
       try {
         return readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim();
@@ -293,10 +326,10 @@ describe('the appliance\'s lock on its PGlite database', () => {
     const started = Date.now();
     await expect(holdPgliteLock(path, { waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
     expect(Date.now() - started).toBeGreaterThanOrEqual(250);
-    // Untouched for longer than two refreshes: from before this start, taken at once.
+    // Untouched for longer than two refreshes: from before this start, taken once it stays so.
     const old = new Date(Date.now() - 30_000);
     utimesSync(path, old, old);
-    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 86_400_000 * 365 });
+    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 86_400_000 * 365, refreshMs: 50 });
     taken.release();
   });
 
