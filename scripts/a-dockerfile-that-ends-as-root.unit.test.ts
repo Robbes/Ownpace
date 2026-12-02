@@ -139,6 +139,7 @@ export const KNOWN = [
   'apps/web/Dockerfile',
   'apps/worker/Dockerfile',
   'deploy/compose/goaccess/Dockerfile',
+  'deploy/compose/nginx/Dockerfile',
   'deploy/compose/pgbouncer/Dockerfile',
   'deploy/compose/postgres/Dockerfile',
   'deploy/selfhost/postgres/Dockerfile',

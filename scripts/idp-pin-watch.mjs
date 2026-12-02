@@ -115,7 +115,10 @@
  * registry: a rebuild under the same tag is the image scan's to report
  * (`image-scan.mjs`). The one row that compares a digest is www.yml's nginx,
  * held to apps/web/Dockerfile's FROM by tag and digest, so a digest-only move
- * of the web image's base by Dependabot lists www.yml too.
+ * of the web image's base by Dependabot lists www.yml too. Since 2026-12-02
+ * www.yml's nginx is a build here (deploy/compose/nginx, workplan 0119), and
+ * the row reads its Dockerfile's FROM, which Dependabot moves in an entry of
+ * its own.
  *
  * Each own-issue row keeps one issue open while it is behind: opened, brought
  * up to date (with a comment when its newest moved, since an edit notifies
@@ -1643,13 +1646,18 @@ export async function routineRows(repo, net) {
   // and www.yml's nginx, which follows the web image.
   // An image built here (`localhost/postgres`, 2026-10-26) is compared by its
   // Dockerfile's FROM: its own tag is this repository's, and no registry lists it.
+  // www.yml's nginx is one since 2026-12-02 (deploy/compose/nginx, workplan 0119).
   const images = new Map();
+  let siteBuild = null;
   for (const file of COMPOSE_FILES) {
     for (const line of readImages(need(repo, file))) {
       const built = builtImage(repo, file, line);
       const image = built ? { ...built.base, line: line.line } : line;
       if (image.repo in COMPARED_ELSEWHERE) continue;
-      if (file === 'deploy/compose/www.yml' && image.repo === 'nginx') continue;
+      if (file === 'deploy/compose/www.yml' && image.repo === 'nginx') {
+        if (built) siteBuild = built.dockerfile;
+        continue;
+      }
       const key = `${image.repo}:${image.tag}`;
       if (!images.has(key)) images.set(key, { ...image, where: [] });
       if (built) images.get(key).dockerfile = built.dockerfile;
@@ -1696,14 +1704,18 @@ export async function routineRows(repo, net) {
     return { pin: pin.join(' / '), newest: own[0].tag, state: stray.length ? 'behind' : 'current' };
   }]);
 
-  // nginx: www.yml runs the line the web image runs, and Dependabot moves the web image.
-  jobs.push(['nginx in www.yml', 'deploy/compose/www.yml, apps/web/Dockerfile', async () => {
-    const www = readImages(need(repo, 'deploy/compose/www.yml')).filter((i) => i.repo === 'nginx');
+  // nginx: www.yml runs the line the web image runs, and Dependabot moves the web image. Since 2026-12-02 the
+  // site's nginx is a build here (deploy/compose/nginx, workplan 0119), compared by its Dockerfile's FROM, which
+  // Dependabot moves too, in an entry of its own: a row behind then says so, as for any image built here.
+  const www = 'deploy/compose/www.yml';
+  jobs.push(['nginx in www.yml', [...(siteBuild ? [siteBuild] : []), www, 'apps/web/Dockerfile'].join(', '), async () => {
+    const site = readImages(need(repo, www)).map((i) => builtImage(repo, www, i)?.base ?? i).filter((i) => i.repo === 'nginx');
     const from = /^FROM\s+(nginx:\S+)/m.exec(need(repo, 'apps/web/Dockerfile'))?.[1];
-    if (www.length !== 1 || !from) throw new Error('www.yml or apps/web/Dockerfile names no single nginx');
-    const pin = refText(www[0]);
+    if (site.length !== 1 || !from) throw new Error('www.yml or apps/web/Dockerfile names no single nginx');
+    const pin = refText(site[0]);
     const newest = refText(parseRef(from));
-    return { pin, newest, state: pin === newest ? 'current' : 'behind' };
+    const state = pin === newest ? 'current' : 'behind';
+    return { pin, newest, state, ...(state === 'behind' && siteBuild ? { notes: [builtNote(siteBuild)] } : {}) };
   }]);
 
   // Stalwart: a test fixture, never on live, but its copies drift together.

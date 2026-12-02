@@ -421,7 +421,15 @@ export const NO_SWITCH: Readonly<Record<string, Row>> = {
       "no telemetry at v5.38.0, and its page loads nothing from another host; its requests are gatus.yaml's probes, which " +
       'ask our own services and public pages of the providers it watches, and carry nothing about anyone',
   },
-  'deploy/compose/www.yml:www': { readAt: 'nginx', why: NONE('nginx') },
+  'deploy/compose/www.yml:www': {
+    readAt: 'build',
+    why: `${NONE('nginx')}; built here since 2026-12-02 from upstream's image, with five Alpine packages moved to the versions that carry their fixes and nothing added that runs`,
+    holds: (svc, entry) => {
+      const { from, problems } = builtFrom(svc, entry);
+      if (from !== undefined && repositoryOf(from) !== 'nginx') problems.push(`built FROM ${from}, not nginx: read what it sends by default`);
+      return problems;
+    },
+  },
   'deploy/compose/dev.yml:postgres': BUILT_POSTGRES,
   'deploy/selfhost/compose.yml:postgres': BUILT_POSTGRES,
   'deploy/selfhost/compose.yml:app': {

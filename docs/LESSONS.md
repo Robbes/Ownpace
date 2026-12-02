@@ -54,6 +54,7 @@ reading a file drops off its entry by itself.
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
 - [a-workflow-zizmor-would-flag](../scripts/a-workflow-zizmor-would-flag.unit.test.ts) — A WORKFLOW ZIZMOR WOULD FLAG (a read-only check of the repository, 2026-11-20: GEN-26, by zizmor 1.30.1's rules; workplan 0119).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
+- [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 
 ### `.github/workflows/ci.yml`
 
@@ -174,6 +175,7 @@ reading a file drops off its entry by itself.
 - [a-workflow-zizmor-would-flag](../scripts/a-workflow-zizmor-would-flag.unit.test.ts) — A WORKFLOW ZIZMOR WOULD FLAG (a read-only check of the repository, 2026-11-20: GEN-26, by zizmor 1.30.1's rules; workplan 0119).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
+- [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 - [ui-build-output](../scripts/ui-build-output.unit.test.ts) — The operating UI is BUILT, and what comes out of the build is a styled page.
 
 ### `.github/workflows/migration-locks.yml`
@@ -685,10 +687,12 @@ reading a file drops off its entry by itself.
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-healthcheck-that-asked-the-wrong-address](../scripts/a-healthcheck-that-asked-the-wrong-address.unit.test.ts) — A HEALTHCHECK THAT ASKED THE WRONG ADDRESS.
+- [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [an-error-log-that-kept-the-link](../scripts/an-error-log-that-kept-the-link.unit.test.ts) — AN ERROR LOG THAT KEPT THE LINK, on the web image's nginx (workplan 0108).
+- [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
 - [the-end-of-the-alpha-names-every-switch](../scripts/the-end-of-the-alpha-names-every-switch.unit.test.ts) — THE END OF THE ALPHA NAMES EVERY SWITCH (docs/ending-the-alpha.md).
 - [the-issuer-the-bundle-never-learned](../scripts/the-issuer-the-bundle-never-learned.unit.test.ts) — THE ISSUER THE BUNDLE NEVER LEARNED.
@@ -1538,6 +1542,7 @@ reading a file drops off its entry by itself.
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
+- [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 - [an-organisation-a-stranger-could-found](../scripts/an-organisation-a-stranger-could-found.unit.test.ts) — AN ORGANISATION A STRANGER COULD FOUND (workplan 0135 T1).
 - [bootstrap-managed](../scripts/bootstrap-managed.unit.test.ts) — The scripts a managed bring-up cannot get wrong, tested.
 - [demo-hosts-persisted](../scripts/demo-hosts-persisted.unit.test.ts) — THE DEMO'S ADMITTED HOSTS, PERSISTED (workplan 0160, T2b, 2026-11-24).
@@ -1584,6 +1589,13 @@ reading a file drops off its entry by itself.
 ### `deploy/compose/nextcloud-to-postgres.sh`
 
 - [a-demo-nextcloud-on-the-stacks-postgres](../scripts/a-demo-nextcloud-on-the-stacks-postgres.unit.test.ts) — A DEMO NEXTCLOUD ON THE STACK'S POSTGRES (workplan 0150; the owner, 2026-09-29: "ok, we'll move to postgres", and of the follow-up: "You take that aswell").
+
+### `deploy/compose/nginx/Dockerfile`
+
+- [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
+- [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
+- [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
+- [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 
 ### `deploy/compose/operator.sh`
 
@@ -1916,6 +1928,7 @@ reading a file drops off its entry by itself.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
+- [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 - [exposure-check](../scripts/exposure-check.unit.test.ts) — THE EXPOSURE CHECK ON THE MACHINE (workplan 0132 T3 (b)).
 - [identity-in-the-gate](../scripts/identity-in-the-gate.unit.test.ts) — The identity provider is actually part of the managed gate (workplan 0099).
 - [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
@@ -2289,6 +2302,7 @@ reading a file drops off its entry by itself.
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts) — A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
+- [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 
 ### `docs/windows-appliance-runbook.md`
 
@@ -4607,6 +4621,7 @@ Reads:
 - `apps/web/Dockerfile`
 - `apps/worker/Dockerfile`
 - `deploy/compose/goaccess/Dockerfile`
+- `deploy/compose/nginx/Dockerfile`
 - `deploy/compose/pgbouncer/Dockerfile`
 - `deploy/compose/postgres/Dockerfile`
 - `deploy/selfhost/postgres/Dockerfile`
@@ -5538,10 +5553,12 @@ Reads:
 - `.github/workflows/semgrep.yml`
 - `.github/workflows/zizmor.yml`
 - `AGENTS.md`
+- `apps/web/Dockerfile`
 - `deploy/compose/dev.yml`
 - `deploy/compose/dump-idp.sh`
 - `deploy/compose/goaccess/Dockerfile`
 - `deploy/compose/managed.yml`
+- `deploy/compose/nginx/Dockerfile`
 - `deploy/compose/pgbouncer/Dockerfile`
 - `deploy/compose/postgres/Dockerfile`
 - `deploy/compose/site-visits.sh`
@@ -7019,6 +7036,7 @@ Reads:
 - `.github/workflows/security-scan.yml`
 - `apps/api/Dockerfile`
 - `apps/selfhost/Dockerfile`
+- `apps/web/Dockerfile`
 - `apps/worker/Dockerfile`
 - `deploy/compose/db-roles.sh`
 - `deploy/compose/dev.yml`
@@ -7111,9 +7129,23 @@ Reads:
 - `apps/web/Dockerfile`
 - `apps/web/README.md`
 - `apps/web/nginx.conf.template`
+- `deploy/compose/nginx/Dockerfile`
 - `deploy/compose/www-nginx.conf`
 - `deploy/compose/www.yml`
 - `docs/incident-runbook.md`
+
+### [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts)
+
+AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
+
+Reads:
+
+- `.github/dependabot.yml`
+- `.github/workflows/images.yml`
+- `deploy/compose/managed.yml`
+- `deploy/compose/nginx/Dockerfile`
+- `deploy/compose/www.yml`
+- `docs/testing.md`
 
 ### [an-organisation-a-stranger-could-found](../scripts/an-organisation-a-stranger-could-found.unit.test.ts)
 

@@ -18,8 +18,9 @@
 # this, and keeps an issue open while one is behind. This file moves cosign-installer, and the
 # cosign it installs only while no step names one.
 # The ones of those this file sees too are the databases' build, whose pin is the FROM of
-# deploy/compose/postgres/Dockerfile (its entry below), and the pooler's since 2026-11-13, the FROM
-# of deploy/compose/pgbouncer/Dockerfile (its entry below). The appliance's PostgreSQL is a build
+# deploy/compose/postgres/Dockerfile (its entry below), the pooler's since 2026-11-13, the FROM
+# of deploy/compose/pgbouncer/Dockerfile (its entry below), and the website's nginx since
+# 2026-12-02, the FROM of deploy/compose/nginx/Dockerfile (its entry below). The appliance's PostgreSQL is a build
 # too since 0146 T15b, and its pin, the FROM of deploy/selfhost/postgres/Dockerfile, is this
 # file's alone (its entry below): the pin watch reads neither deploy/selfhost/compose.yml nor
 # that Dockerfile (in deploy/selfhost it reads only setup-stalwart.sh's Stalwart pin).
@@ -276,6 +277,37 @@ updates:
         update-types: ["version-update:semver-major"]
     commit-message:
       prefix: chore(pgbouncer)
+
+  # The website's nginx (deploy/compose/nginx/Dockerfile, workplan 0119,
+  # 2026-12-02, for alpha.28): upstream's nginx at the digest the web image's
+  # runtime stage pins, with five Alpine packages at the versions that carry
+  # their fixes, which www.yml builds as `localhost/nginx:<tag>-<12 hex>`, the
+  # hex being the hash of the Dockerfile's instructions. This pull request is
+  # the way out of that build: upstream's rebuild of the tag, a new digest, or
+  # a newer nginx. It fails on purpose until the file is read again. The build
+  # stops where the new base already carries one of the five, and says which:
+  # take it out of the RUN and out of PINS in
+  # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, which otherwise
+  # asks for it back, and the whole build out once the RUN names none. A
+  # changed instruction moves the name, and that guard fails until www.yml's
+  # image line moves too; the failure prints the `sed`. Push both to the pull
+  # request's branch; its checks build it (images.yml, `build (nginx, …)`). An
+  # entry of its own, so that pull request holds no other image back. The web
+  # image's nginx is the same tag and digest, and moves in the apps' entry
+  # above, in a pull request of its own; the pin watch says when the two
+  # differ.
+  - package-ecosystem: docker
+    cooldown:
+      default-days: 3
+    directory: "/deploy/compose/nginx"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Etc/UTC
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: chore(www)
 
   # The self-host stack's images (workplan 0119 T1). Dependabot's compose fetcher
   # reads only the files directly in a directory whose names match
