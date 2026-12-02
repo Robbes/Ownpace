@@ -333,7 +333,7 @@ describe('which images it scans', () => {
     for (const gone of ['trigger.dev', 'supervisor', 'docker-socket-proxy', 'caddy', 'redis']) {
       expect(images.find((i) => i.name === gone), `${gone} is listed again`).toBeUndefined();
     }
-    // The pooler built here with five Alpine packages at the versions that
+    // The pooler built here with Alpine packages at the versions that
     // carry their fixes (2026-11-13, for alpha.8) keeps the name, and so the
     // category and the issue, that `edoburu/pgbouncer` had.
     const pooler = images.find((i) => i.name === 'pgbouncer');

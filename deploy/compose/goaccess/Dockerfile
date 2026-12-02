@@ -6,7 +6,7 @@
 # v0.76.1's table), and upstream's Dockerfile at `master` still says
 # `FROM alpine:3.20` in both stages (read on 2026-10-25). Alpine's own package
 # is GoAccess 1.10.2 on 3.24, and 1.12 only on edge. So this is upstream's own
-# Dockerfile at the tag v1.12, with six changes and no other:
+# Dockerfile at the tag v1.12, with seven changes and no other:
 #
 #   1. Both stages start from a supported Alpine, by exact tag and the digest
 #      of its index. The pin taken on 2026-10-25 was 3.24.3 (amd64 and arm64
@@ -46,13 +46,26 @@
 #      and libssl3 all the same, for apk (apk-tools and libapk link them) and
 #      for busybox's ssl_client, and the image scan read both at
 #      CVE-2026-124709 on 2026-12-01 (Security Scan run 46677513045). So the
-#      run stage ends, after its one `apk add`, by removing apk-tools,
+#      run stage ends, after its `apk add`s, by removing apk-tools,
 #      libcrypto3 and libssl3, and with them what only they needed (libapk,
 #      ssl_client, zlib and the CA bundle); the build fails if the package
 #      database still lists any of them or is gone, if a file of OpenSSL's
 #      libraries is left, or if the binary loads one. Nothing can install a
 #      package in the image after that, and nothing needs to: a change is a
 #      new build from this file.
+#   7. BusyBox 1.37.0-r32 or later (since 2026-12-02, workplan 0119). The
+#      run stage's Alpine carries busybox and busybox-binsh 1.37.0-r31, which
+#      the image scan reads at one high each, CVE-2026-140044 (Security Scan
+#      run 46872284145; the base's ssl_client goes with change 6). The fix
+#      is 1.37.0-r32, which the run stage's first RUN takes from Alpine's
+#      signed repository, under the three-day floor's exception for a
+#      security fix (docs/security-fix-fast-path.md, switch 2). It names a
+#      floor, not an exact version: site-visits.sh builds this file at every
+#      run, and Alpine's mirror keeps only a package's newest build. Before
+#      the add both must be older than 1.37.0-r32, and after it both must be
+#      1.37.0-r32 or later. A base that carries the fix (a new Alpine pin,
+#      which Dependabot offers) stops the build at that RUN, and THE WAY OUT
+#      is to delete that RUN, its comment and this item.
 #
 # The configure flags, the compiler, the volume, the port, the entrypoint and
 # the command are upstream's, so GoAccess behaves as the 1.12 the script was
@@ -101,6 +114,21 @@ RUN ldd /dist/usr/bin/goaccess && echo "Dependencies checked"
 
 # Runtime stage
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+# Not upstream's: BusyBox 1.37.0-r32 or later (the header's change 7), first
+# in the stage and as root, while apk is still here. It reads apk's own
+# database before the add and after it.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    for pkg in busybox busybox-binsh; do \
+      was="$(installed "$pkg")"; \
+      if [ -z "$was" ] || [ "$(apk version -t "$was" 1.37.0-r32)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 1.37.0-r32: the base carries the fix, so this RUN goes (this file's header, change 7)" >&2; exit 1; fi; \
+    done; \
+    apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32'; \
+    for pkg in busybox busybox-binsh; do \
+      now="$(installed "$pkg")"; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r32)" = '<' ]; then echo "$pkg is '$now' after the add, older than 1.37.0-r32" >&2; exit 1; fi; \
+      echo "$pkg $now"; \
+    done
 RUN apk add --no-cache \
     libintl \
     libmaxminddb-libs \

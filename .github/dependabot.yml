@@ -238,7 +238,7 @@ updates:
       prefix: chore(postgres)
 
   # The pooler (deploy/compose/pgbouncer/Dockerfile, workplan 0119, 2026-11-13,
-  # for alpha.8): edoburu's PgBouncer image with five Alpine packages at the
+  # for alpha.8): edoburu's PgBouncer image with Alpine packages at the
   # versions that carry their fixes, which managed.yml builds as
   # `localhost/pgbouncer:<tag>-<12 hex>`, the hex being the hash of the
   # Dockerfile's instructions. This pull request is one of the two ways out of

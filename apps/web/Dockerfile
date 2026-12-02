@@ -130,6 +130,31 @@ RUN set -eu; \
       if [ -z "$now" ] || [ "$(apk version -t "$now" 3.5.9-r2)" = '<' ]; then echo "$pkg is '$now' after the add, older than 3.5.9-r2" >&2; exit 1; fi; \
       echo "$pkg $now"; \
     done
+# BUSYBOX 1.37.0-r32 OR LATER, WITH ALPINE'S FIX FOR CVE-2026-140044
+# (workplan 0119, 2026-12-02). The base above carries busybox, busybox-binsh
+# and ssl_client 1.37.0-r31, which the image scan reads at one high each
+# (Security Scan run 46872284145). Upstream had not rebuilt the tag that day,
+# so this RUN takes the fix from Alpine's signed repository, under the
+# three-day floor's exception for a security fix
+# (docs/security-fix-fast-path.md, switch 2). A floor, not an exact version,
+# and before anything that changes from one build to the next, for the
+# reasons the OpenSSL RUN above gives. It reads apk's own database:
+#   - before, all three must be older than 1.37.0-r32. A base that carries
+#     the fix (upstream's rebuild of the tag, or a newer nginx) stops the
+#     build here, and THE WAY OUT is to delete this RUN and this comment;
+#   - after, all three must be 1.37.0-r32 or later.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    for pkg in busybox busybox-binsh ssl_client; do \
+      was="$(installed "$pkg")"; \
+      if [ -z "$was" ] || [ "$(apk version -t "$was" 1.37.0-r32)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 1.37.0-r32: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
+    done; \
+    apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'; \
+    for pkg in busybox busybox-binsh ssl_client; do \
+      now="$(installed "$pkg")"; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r32)" = '<' ]; then echo "$pkg is '$now' after the add, older than 1.37.0-r32" >&2; exit 1; fi; \
+      echo "$pkg $now"; \
+    done
 ENV API_UPSTREAM=api:3001
 # THE SIGN-IN HOST, FOR THE APP'S POLICY (workplan 0158). nginx.conf.template
 # names it in the policy's connect-src, so the page may fetch the issuer's

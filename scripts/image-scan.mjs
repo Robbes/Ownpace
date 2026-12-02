@@ -31,7 +31,7 @@
  *               the appliance's since T15b, deploy/selfhost/postgres;
  *               Trigger.dev's five builds, its webapp, supervisor, socket
  *               proxy, TLS front and Redis, until alpha.18 removed them;
- *               the pooler, edoburu's image with five Alpine
+ *               the pooler, edoburu's image with Alpine
  *               packages at the versions that carry their fixes, since
  *               2026-11-13, deploy/compose/pgbouncer, under the name
  *               `pgbouncer` the pulled image had), so its leg builds that

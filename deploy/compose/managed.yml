@@ -108,9 +108,9 @@ name: ownpace-managed
 # builds every service in its scope that has a `build:`, dependencies included, so
 # bootstrap-managed.sh builds `api web` by name and runs `up` without it.
 # pgbouncer runs a local build too since 2026-11-13 (workplan 0119, for alpha.8): edoburu's image
-# at its pinned digest with five Alpine packages at the versions that carry their fixes (libpq,
-# postgresql18-client, musl, musl-utils and zlib: 79 high findings on 2026-11-13, in a base
-# upstream had not rebuilt), whose pin is the FROM of deploy/compose/pgbouncer/Dockerfile by tag
+# at its pinned digest with Alpine packages at the versions that carry their fixes (five on
+# 2026-11-13, libpq, postgresql18-client, musl, musl-utils and zlib: 79 high findings in a base
+# upstream had not rebuilt; OpenSSL's two since 2026-12-01 and BusyBox's three since 2026-12-02), whose pin is the FROM of deploy/compose/pgbouncer/Dockerfile by tag
 # and digest, which Dependabot reads (its own entry). Its name ends in the hash of that file's
 # instructions, and a pull request that changes them fails a-rebuild-upstream-has-not-made until
 # the name moves with it. `up` builds it where it is missing, from Docker Hub and Alpine's
@@ -171,7 +171,7 @@ services:
     # registry serves this name, so `docker compose pull` passes it by rather
     # than failing on it, and `up` builds it when it is missing without first
     # asking whatever answers on this host's port 443 for it.
-    image: localhost/postgres:18.7-alpine-71bb631e36a1
+    image: localhost/postgres:18.7-alpine-b1608f492988
     build: ./postgres
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-db
@@ -264,7 +264,7 @@ services:
   # then, so a re-push is a pull request, never a silent change.
   #
   # BUILT HERE SINCE 2026-11-13 (workplan 0119, for alpha.8): that image, with
-  # five Alpine packages at the versions that carry their fixes, because
+  # Alpine packages at the versions that carry their fixes, because
   # upstream had not rebuilt it: deploy/compose/pgbouncer/Dockerfile says
   # which, why nothing here could reach them, what the build risks, and when
   # the build goes again. PgBouncer itself, its user (postgres, uid 70), its
@@ -272,7 +272,7 @@ services:
   # `up` that finds no image of this name; `never`, as for the databases: no
   # registry serves this name.
   pgbouncer:
-    image: localhost/pgbouncer:v1.26.1-p0-05dc80ac838e
+    image: localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74
     build: ./pgbouncer
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-pgbouncer
