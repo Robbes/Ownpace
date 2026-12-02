@@ -11,8 +11,21 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import type { DiscoveryRecord, ItemFailure, MigrationStatus, RunEventReport } from '@openmig/shared';
-import { failureAnswers, failureInOurWords, sourceNamesItsHost } from './failure-answer.ts';
+import { faultOnOurSide } from '@openmig/shared';
+import type {
+  DiscoveryRecord,
+  ItemFailure,
+  MigrationStatus,
+  RunEventReport,
+  VerificationRunReport,
+  VerifyResponse,
+} from '@openmig/shared';
+import {
+  failureAnswers,
+  failureInOurWords,
+  sourceNamesItsHost,
+  verificationInOurWords,
+} from './failure-answer.ts';
 
 const MARKER = 'an-internal-admin-page-7f3a';
 const HTML = `<html><head><title>${MARKER}</title></head><body>${MARKER}</body></html>`;
@@ -205,6 +218,45 @@ describe('what reads as it was stored', () => {
     ['the queue placeholder', '(no error recorded)'],
   ])('%s', (_what, stored) => {
     expect(failureInOurWords(stored)).toBe(stored);
+  });
+});
+
+/**
+ * A FAULT ON OUR SIDE ON THE CHECK PAGE (workplan 0182 T9). A data type our
+ * own database failed on is found as `FAULT_ON_OUR_SIDE_<type>`, in the
+ * sentence every fault on our side is said in, with its reference, and the
+ * check's advice for it. Both are ours and carry nothing a server sent, so
+ * the rule says them as written: the reference must reach the screen whole.
+ */
+describe('a fault on our side, as the check writes it', () => {
+  const OURS = faultOnOurSide('checking the mail', '1a2b3c4d');
+  const ADVICE =
+    'Cannot verify mail: something went wrong on our side, not at either account (reference 1a2b3c4d). ' +
+    'Verify again.';
+
+  it('reads as written', () => {
+    expect(failureInOurWords(OURS)).toBe(OURS);
+    expect(failureInOurWords(ADVICE)).toBe(ADVICE);
+  });
+
+  it('on the Check page, the finding and its advice', () => {
+    const run = {
+      state: 'done',
+      startedAt: '2026-12-02T12:00:00Z',
+      finishedAt: '2026-12-02T12:03:00Z',
+      report: {
+        'mapping-1': {
+          mail: {
+            dataType: 'mail',
+            status: 'NOT_VERIFIABLE',
+            issues: [{ id: 'FAULT_ON_OUR_SIDE_mail', severity: 'ERROR', message: OURS }],
+          },
+          recommendations: [ADVICE],
+        },
+      } as unknown as VerifyResponse,
+    } as VerificationRunReport;
+
+    expect(verificationInOurWords(run)).toEqual(run);
   });
 });
 
