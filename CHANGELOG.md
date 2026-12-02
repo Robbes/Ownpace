@@ -31,7 +31,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `packages/ledger/src/a-database-carried-from-postgresql-18-to-19.unit.test.ts` carries an
   appliance's real 18 directory over in its own process, `two-databases-that-do-not-agree-are-not-swapped.unit.test.ts`
   holds the check, `a-database-two-processes-never-open.unit.test.ts` the lock, and the payload's
-  test starts the staged appliance on an 18 directory.
+  test starts the staged appliance on an 18 directory. A lock whose holder died is taken over, and
+  only while it is still that lock: two starts that find it at once do not both take it. The
+  release's bill of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
+  carries over; `scripts/sbom-complete.mjs` names a package installed under an alias by the package
+  it is, as `bom.json` does.
 
 ## [0.2.0-alpha.27] - 2026-12-01
 

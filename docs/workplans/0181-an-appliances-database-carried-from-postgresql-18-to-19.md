@@ -4,7 +4,7 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
-**2026-12-02, T2, T3, T6 and T7 built for alpha.28, on a branch; not merged.** One pull request,
+**2026-12-02, T2, T3, T6 and T7 built for alpha.28, in #2293; not merged.** One pull request,
 as §7.1 says, from `main` at alpha.27's C (`3f027f48`), merged after alpha.27's tag. **T2** is
 `packages/ledger/src/pglite-ready.ts` (§3.1, §3.3), `pglite-carry-over.ts` and its process
 `pglite-carry-over-child.ts` (§3.2, T1's chunked way), `pglite-lock.ts` (step 1's lock) and
@@ -14,7 +14,9 @@ four things settled in the building:
   `verified.json` mark, so the database directory itself never holds a mark.
 - **The lock** is a file beside the database, `<dir>.lock`, made by exclusive create. Its holder
   touches it every 10 s. It is stale when its process is gone (this host) or after 60 s untouched
-  (another host, a container say).
+  (another host, a container say). A stale lock is taken over only while it is still the one
+  judged: two starts can judge one crashed holder's lock at once, so the file moved aside is read
+  again, and a lock the other start made meanwhile is put back.
 - **The check** compares rights by what they allow (`aclexplode`, with the owner's default where
   none is written). A CHECK printed differently is parsed again by the new engine and printed
   again: T1's `mailbox_mapping_test_marker_check` passes, a different grouping does not.
@@ -23,10 +25,17 @@ four things settled in the building:
 
 **T3**: PGlite 0.6.1 (#2262's change), the driver's header, ADR-0028's rule, Dependabot's
 comment. **T7**: the quickstart's *Backup* and *Upgrades*, the Windows runbook, `docs/release.md`,
-`upgrade-drill.sh`'s header, the changelog. Owed before it merges:
-- PostgreSQL 19's release notes, read against our SQL (below, when read);
+`upgrade-drill.sh`'s header, the changelog. Three guards CI runs asked for more, all done in the
+same pull request: the carry-over's process answers on stdout, not through `console`; its SQL with
+names and key values in it (COPY takes no parameter) is listed in `sql-a-value-is-put-into` with
+what makes each place safe, its chunk size checked a whole number first; and the SBOM check names
+the old engine, installed under its alias, by the package it is.
+
+Owed before it merges:
+- **PostgreSQL 19's release notes, read against our SQL. Not read yet**; the reading is owed
+  before #2293 merges, and anything it changes is done in #2293.
 - E2E (self-hosted) on PGlite, whose T4 gate upgrades alpha.27's appliance in place;
-- E2E on Postgres, and CI.
+- E2E on Postgres; CI green on the head; an independent review.
 
 T5 waits for the owner's answer to D6 (b); T8 for D4.
 
@@ -60,12 +69,12 @@ before T5.
 |---|---|---|---|
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
 | T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes go to T2. |
-| T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02, not merged (alpha.28) | M to L. §3. PostgreSQL 19's release notes read against our SQL before it merges. |
-| T3 PGlite 0.6.1 itself | builder | 🔄 Built with T2, one pull request | S. Takes #2262's change. |
+| T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02 in #2293, not merged (alpha.28) | M to L. §3. PostgreSQL 19's release notes read against our SQL before it merges: not read yet. |
+| T3 PGlite 0.6.1 itself | builder | 🔄 Built with T2 in #2293 | S. Takes #2262's change. |
 | T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01 in #2290 (alpha.27) | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
 | T5 Windows: an in-place upgrade from the previous release | builder | 🕓 alpha.28, first | M. A phase of `windows-payload.yml`. |
-| T6 The tests' engine | builder | 🔄 Built with T2: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
-| T7 Docs and the release notes | builder | 🔄 Built with T2 | S. |
+| T6 The tests' engine | builder | 🔄 Built with T2 in #2293: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
+| T7 Docs and the release notes | builder | 🔄 Built with T2 in #2293 | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
 
 ## 1. In short
