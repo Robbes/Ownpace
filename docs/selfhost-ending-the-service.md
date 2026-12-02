@@ -121,6 +121,17 @@ machine. A directory with no database in it reads as a wiped appliance:
 `forget-me` says there is no database there, makes none, and ends WITHOUT THE
 DATA, the same as a wrong `DATABASE_URL` below.
 
+From 0.2.0-alpha.28, whose PGlite is PostgreSQL 19, `forget-me` takes the
+database's lock before it looks, so it refuses while the appliance runs. A
+PostgreSQL 18 directory, which the appliance of this release carries over at
+its first start, it does not read: it withdraws the Google tokens in its own
+environment, ends NOT DONE, and says the way on: the `forget-me` of the
+release before (0.2.0-alpha.27 or older, from a checkout of its tag), which
+reads that database, or one start of this release's appliance and `forget-me`
+again. Beside a missing database, a kept `pglite.postgresql-18-…` directory or
+a `pglite.carry-over` work area means that move stopped half way: the same
+ending, and one start of this release's appliance finishes it.
+
 A wrong `DATABASE_URL` looks exactly like an already-wiped appliance — neither
 has an organisation in it for `forget-me` to read — so its WITHOUT THE DATA
 ending names that possibility too. If you see it and you have **not** deleted

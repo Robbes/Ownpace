@@ -23,8 +23,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   begins anew. It runs in a process of its own, so the two engines never sit in the server's
   memory. The appliance and `forget-me` now hold a lock on the PGlite database while they have it
   open, because PGlite lets a second process open a directory another holds and both then damage
-  it; `forget-me` refuses while the appliance runs on the database, and on a PostgreSQL 18
-  directory asks for one start of the appliance first. The appliance on the bundled PostgreSQL
+  it; `forget-me` refuses while the appliance runs on the database, and beside a PostgreSQL 18
+  directory withdraws what its own environment holds, ends NOT DONE and says the way on: the
+  release before's `forget-me`, or one start of the appliance first. The appliance on the bundled PostgreSQL
   server, live and the OTA stack are not affected. The tests that rehearse live's SQL stay on
   PostgreSQL 18, as live runs it (D5 (c)); the rest of the unit tier runs on 19. ADR-0028 gains the
   rule: a PGlite release that moves PostgreSQL's major carries a directory over at start.
@@ -41,7 +42,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   another host. The refusal says the lock may be deleted when nothing else runs on the database. The
   release's bill of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
   carries over; `scripts/sbom-complete.mjs` names a package installed under an alias by the package
-  it is, as `bom.json` does.
+  it is, as `bom.json` does. An independent review of the pull request found more, all fixed in it:
+  the new cluster, and the mark that it was checked, are flushed to the disk before the swap, and a
+  mark cut short reads as not checked; each carry-over writes in a directory of its own, so the
+  process of a start stopped mid-way never writes where the next one does; a checked database is
+  never removed unasked, and an 18 database the release before made between the swap's two renames
+  is refused rather than carried over in its place; a data directory that is a link is carried over
+  where it is; a copy taken while the directory changed is refused; a failure is said without any
+  value of the ledger; the check compares, and the carry-over carries, where each sequence stands,
+  every column's type and default, and every role's attributes, settings and memberships; on
+  Windows a rename held up by another program is tried again; and the refusals give the command to
+  run, for the image in the quickstart's helper container.
 
 ## [0.2.0-alpha.27] - 2026-12-01
 

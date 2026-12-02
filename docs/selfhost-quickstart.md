@@ -867,12 +867,30 @@ directory as before.
 
 **The way back after the swap:** stop the appliance, move the new `pglite`
 directory aside, rename the kept one back to `pglite`, and start the release you
-came from. What the ledger recorded after the carry-over is lost, and that
+came from. In the helper container *Backup* uses, where the state volume is
+`/data`:
+
+```sh
+docker compose $COMPOSE stop app
+docker run --rm -v ownpace-selfhost_appdata:/data alpine sh -c \
+  'mv /data/pglite /data/pglite.postgresql-19-aside &&
+   mv /data/pglite.postgresql-18-YYYYMMDDTHHMMSSZ /data/pglite'
+# Then set SELFHOST_IMAGE back to the release you came from, check out its
+# tag, and start it:
+docker compose $COMPOSE up -d app
+```
+
+What the ledger recorded after the carry-over is lost, and that
 release's next pass may copy those items again, so going forward (a fix in a
 newer release) is better unless the new database is unusable. The backup
 (above) is the second way back: a backup of an 18 directory restores into
 0.2.0-alpha.28, which carries it over at its next start; a backup of a 19
 directory does not restore into an older release.
+
+When a start refuses over the carry-over (a kept directory with no database
+beside it, a checked database whose kept directory is gone, or a new database
+made between the swap's two renames), its message names what it found and
+gives the command to run, written for this helper container.
 
 **Once the new release runs as it should,** remove the kept directory. Every
 start names it in the log, with its size, until you do:

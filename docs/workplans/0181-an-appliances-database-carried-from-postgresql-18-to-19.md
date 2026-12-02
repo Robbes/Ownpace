@@ -4,6 +4,54 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02, #2293 reviewed independently at `3b7ab756`, and every finding fixed in it.** The
+data path held: the swap's order, the chunks, the row check, and every released schema from rc.1
+to alpha.27 carried over and passed; both E2E lanes passed on that head (the PGlite lane's gate
+carried over and kept the 18 directory). One blocking finding, one important and ten smaller,
+none of them larger than it looked, so none is left for later:
+- **The lock (blocking).** On the same machine it was judged only by whether the process it
+  names runs, never by its age: a lock left by `Stop-Process -Force` or a reboot, whose process
+  id another process had since, refused every start. It is now judged by its touch too:
+  untouched for 60 s it is taken over, for two refreshes (20 s) it is waited for rather than
+  refused, and one left before the machine last started is taken over at once (Linux: another
+  boot id; elsewhere: untouched for longer than the machine has run). That is read from the
+  touch, not from `since`: a clock set forward after the holder started (a machine without a
+  clock of its own, a virtual machine resumed) would make a live holder's `since` look older
+  than the start. The note records the boot id and the process id namespace, so a container
+  that shares the hostname is judged by its age alone, as one from another host. The holder
+  touches it from a worker thread, so a long statement no longer stops the touches. The refusal
+  says the file may be deleted when nothing else runs on the database.
+- **The flush (important).** PGlite never asks for one. The carry-over's process now flushes every
+  file and directory of the new cluster, then writes `verified.json` through a flushed file and a
+  rename and flushes its directory and the work area; the start flushes the data root after each
+  rename (directories on POSIX; on Windows the files, and NTFS journals the rename). A mark cut
+  short reads as not checked, and nothing is moved on it.
+- **The work area** now holds one `attempt-<when>-<random>` directory per carry-over, so the
+  process of a start stopped mid-way never writes where the next one does; a leftover the system
+  will not let go of is said and tried again at the next start.
+- **Never removed unasked:** a checked database with no kept 18 directory beside it is refused and
+  named, not removed with the work area; an 18 database the release before made between the
+  swap's two renames, beside a kept one and a checked one, is refused, not carried over in the
+  checked one's place. A kept directory is found in any case of its name on Windows and macOS.
+- **Smaller:** a data directory that is a link is followed first; the copy is checked against the
+  directory before and after (path, size, last write); the process's failure is said without
+  values (`errorWithoutValues`, 0168) and with its SQLSTATE; each sequence's `last_value` and
+  `is_called` are carried and compared (`pg_sequences` says NULL for one not called); the check
+  compares every column's type, length, NOT NULL, identity, generated, default and collation, and
+  every role's connection limit, replication, expiry and settings, which are carried too, as are
+  memberships with their INHERIT and SET options, the current user's included; on Windows a
+  rename is tried again for some six seconds while another program holds a file, with a Windows
+  hint, and the second rename's refusal warns not to start the release before until the move is
+  finished; the refusals give their commands where the operator runs them, for the image in the
+  quickstart's helper container; `forget-me` takes the lock before it looks, reads a kept
+  directory or a work area beside a missing database as a move to finish, and beside an 18
+  directory withdraws what its environment holds and ends NOT DONE with the way on.
+- **The docs** give the way back's commands, the helper container's on Docker and PowerShell's
+  on Windows, and `forget-me`'s new endings.
+
+Owed before it merges, from the list below: PostgreSQL 19's release notes, read against our SQL
+(not read yet), and both E2E lanes again on the new head.
+
 **2026-12-02, T2, T3, T6 and T7 built for alpha.28, in #2293; not merged.** One pull request,
 as §7.1 says, from `main` at alpha.27's C (`3f027f48`), merged after alpha.27's tag. **T2** is
 `packages/ledger/src/pglite-ready.ts` (§3.1, §3.3), `pglite-carry-over.ts` and its process
@@ -169,13 +217,18 @@ PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses th
    whole dump restored by `exec` is simpler, but its peak grows with the ledger, and at a million
    items the dump tool cannot even make it: it is more SQL than Node holds in one string.
 5. **Check before the swap.** For every table, the row count and a checksum of its rows in key
-   order are equal on both engines; so are the sequences' positions, the roles, the extensions,
-   the policies, and the migration ledger. Rights and constraints are compared by what they allow,
-   not as printed: T1 found two differences of form (§4.1). Then a marker file in the work
-   directory says it was verified. Any difference stops here, with the original untouched.
-6. **Swap.** Rename the 18 directory to its kept name, then the work directory to the
-   directory's name. Both renames stay inside the data root, on one volume; on Windows nothing
-   holds a handle by then, since the child process has ended.
+   order are equal on both engines; so are where each sequence stands (its last value and
+   whether it was called), every column (type, length, NOT NULL, identity, generated, default,
+   collation), the roles with all their attributes and settings, the memberships with their
+   options, the extensions, the policies, and the migration ledger. Rights and constraints are
+   compared by what they allow, not as printed: T1 found two differences of form (§4.1). Then
+   the new cluster is flushed to the disk, PGlite never asking for that, and a marker file in
+   the attempt's directory says it was verified, written through a flushed file and a rename.
+   Any difference stops here, with the original untouched.
+6. **Swap.** Rename the 18 directory to its kept name, then the new cluster to the
+   directory's name, flushing the data root after each. Both renames stay inside the data root,
+   on one volume; on Windows nothing of ours holds a handle by then, since the child process has
+   ended, and a rename another program holds up is tried again for some seconds.
 7. **Start as usual.** This build's migrations run on the carried-over database, as after any
    upgrade, and the downgrade guard and every other rule of the quickstart's *Upgrades* hold.
 
@@ -184,12 +237,18 @@ PostgreSQL 19 `pg_dump` reads the 18 engine (§4), as a server's upgrade uses th
 At each start the appliance reads what is there and goes on from it; a carry-over is never half
 resumed, only finished or begun again.
 
-| The directory | The work directory | The kept directory | At the next start |
+| The directory | A verified attempt | The kept directory | At the next start |
 |---|---|---|---|
-| `18` | any | any | The work directory is removed and the carry-over begins again, with a kept name of its own date. |
-| absent | verified | present | The second rename is done (a stop between the two renames), then the start goes on. |
-| absent | not verified, or absent | present | Refused: the kept directory is named and the operator is told how to put it back. A state the steps above never leave. |
-| `19` | present | any | The leftover work directory is removed, with a log line, and the start goes on. |
+| `18` | present | present | Refused: a stop between the two renames, and since then the release before made a new database in the directory. The operator says which to keep. |
+| `18` | otherwise | | The work area is removed and the carry-over begins again in an attempt of its own, with a kept name of its own date. |
+| absent | present | present | The second rename is done (a stop between the two renames), then the start goes on. |
+| absent | none | present | Refused: the kept directory is named and the operator is told how to put it back. A state the steps above never leave. |
+| absent | present | absent | Refused: the checked database is named and kept, never removed unasked. |
+| `19` | | | The leftover work area is removed, with a log line, and the start goes on. |
+
+A verified attempt is one whose mark reads whole and whose new cluster is there: a mark cut
+short reads as not verified. Each attempt has a directory of its own in the work area, so a
+start that follows a stopped one never writes where that one's process may still write.
 
 ### 3.4 What the operator sees
 

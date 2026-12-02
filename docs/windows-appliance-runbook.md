@@ -864,8 +864,20 @@ one as `pglite.postgresql-18-<date and time>` (workplan 0181; the quickstart's
   The task's lines in the data root's `logs` folder say what it is doing.
 - **If it cannot,** the task stops; its lines say what failed and that nothing
   was changed. Start it again, or go back to the release before.
-- **The way back after the swap:** stop the task, move the new `pglite` aside,
-  rename the kept directory to `pglite`, and run the release before.
+- **The way back after the swap:** stop the task as for an upgrade (above,
+  waiting for the process to end), move the new `pglite` aside, rename the kept
+  directory to `pglite`, and install the payload of the release before:
+
+  ```powershell
+  Rename-Item 'C:\ProgramData\OpenMigrate\pglite' 'pglite.postgresql-19-aside'
+  Rename-Item 'C:\ProgramData\OpenMigrate\pglite.postgresql-18-YYYYMMDDTHHMMSSZ' 'pglite'
+  ```
+
+  Do not start the release before while a start of this one has refused
+  between the swap's two renames (it says so): it would find no database and
+  make a new, empty one. Start this release again instead, which finishes the
+  move. A rename a virus scanner or a backup holds up is tried again for some
+  seconds before the start refuses.
 - **The lock:** from this release the task holds `pglite.lock` beside the
   directory while it runs. One left by `Stop-Process -Force` or a reboot is
   taken over by itself, at once after Windows started again, otherwise once it
