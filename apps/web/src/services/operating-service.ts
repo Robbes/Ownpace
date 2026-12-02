@@ -51,6 +51,7 @@ import { z } from 'zod';
 import { isSelfHost, mappingPath, operatingBaseUrl, queuePath, verifyPath } from './edition.ts';
 import { onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
+import { refusalWords } from './refusal-words.ts';
 import type { Locale } from '../i18n/strings.ts';
 import { EndingChoiceSchema, WindowSchema, type EndingChoiceView } from './mapping-service.ts';
 
@@ -392,7 +393,8 @@ export async function dismissDriftDecision(decisionId: string): Promise<ClosedDr
  * sense — they are the gates doing their job, and each carries text written to
  * be read by the person who just clicked. Losing that to a generic "request
  * failed" would strip exactly the explanation that tells an operator why the
- * product declined to delete their data.
+ * product declined to delete their data. Its message is the refusal's words,
+ * in English (`refusalWords`).
  */
 export class DecisionRefusedError extends Error {
   readonly refusal: DecisionRefused;
@@ -401,7 +403,7 @@ export class DecisionRefusedError extends Error {
     refusal: DecisionRefused,
     httpStatus: number,
   ) {
-    super(refusal.reason ?? refusal.hint ?? refusal.error);
+    super(refusalWords(refusal));
     this.refusal = refusal;
     this.httpStatus = httpStatus;
     this.name = 'DecisionRefusedError';

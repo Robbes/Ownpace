@@ -177,6 +177,19 @@ describe('checkVat — three outcomes, never two', () => {
     }
   });
 
+  it('a thrown fetch is a sentence of ours: the error goes back for the log, never into the reason (0182 §3)', async () => {
+    // What a fetch throws names where it tried, an address and a port: the
+    // server's log reads it, the person who pressed never does.
+    const thrown = new Error('connect ECONNREFUSED 203.0.113.7:443');
+    const impl = (async () => {
+      throw thrown;
+    }) as unknown as typeof fetch;
+    const outcome = await checkVat(NUMBER, null, impl);
+
+    expect(outcome).toEqual({ kind: 'unavailable', reason: 'VIES could not be reached — ask again later.', cause: thrown });
+    expect(JSON.stringify(outcome)).not.toContain('203.0.113.7');
+  });
+
   it('a valid flag that is not a boolean is no verdict either', async () => {
     // 'true' the string, from some proxy or future shape change, must not
     // become a stored yes.

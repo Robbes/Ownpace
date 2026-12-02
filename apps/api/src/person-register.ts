@@ -7,9 +7,10 @@
  * The member chooses, per person, Dutch with *u*, Dutch with *je*, or
  * English (`person.voice`, managed migration 0068). The pages read their own
  * words in that register; the server's sentences on a person's link, a
- * refusal's `reasonNl` and the ending after a sign-in, are said in it too
- * (`reasonPair(text, register)` in `@openmig/shared`). Unset is *u*, as
- * before. A migration's own link is for no person and has no register.
+ * refusal's `messageNl` and the ending after a sign-in, are said in it too
+ * (`messagePair(text, register)` in `@openmig/shared`, `reasonPair` for what
+ * still says `reasonNl`). Unset is *u*, as before. A migration's own link is
+ * for no person and has no register.
  */
 
 import type { Pool } from 'pg';

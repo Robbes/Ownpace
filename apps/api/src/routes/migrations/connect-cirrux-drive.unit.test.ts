@@ -202,7 +202,9 @@ describe('the authorize door', () => {
     const res = await authorize({ connectionId: CIRRUX });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('no_cirrux_client');
-    expect(res.body.reason).toContain('CIRRUX_OAUTH_CLIENT_ID');
+    // In the one shape (0182 T3): the sentence is `message`, said once.
+    expect(res.body.message).toContain('CIRRUX_OAUTH_CLIENT_ID');
+    expect(res.body).not.toHaveProperty('reason');
     expect(res.body).not.toHaveProperty('url');
   });
 
@@ -211,8 +213,11 @@ describe('the authorize door', () => {
       const res = await authorize({ connectionId });
       expect(res.status, connectionId).toBe(404);
       expect(res.body.error).toBe('not_a_cirrux_account');
+      expect(res.body.message).toMatch(/^No Cirrux destination with that id is on your Accounts page/);
     }
-    expect((await authorize({})).status).toBe(400);
+    const unread = await authorize({});
+    expect(unread.status).toBe(400);
+    expect(unread.body).toEqual({ error: 'invalid_body', message: 'Send { connectionId }: the Cirrux account to connect Drive on.' });
   });
 
   it('the URL: the deployment’s public client, the six scopes, the state and an S256 challenge, and no secret', async () => {
@@ -424,7 +429,9 @@ describe('a migration into the Drive', () => {
   it('is refused while the account stores no Drive grant, in the sentence that names the button', async () => {
     const res = await request(app).post('/api/migrations').send(files());
     expect(res.status, JSON.stringify(res.body)).toBe(400);
-    expect(JSON.stringify(res.body)).toContain('Connect Cirrux Drive');
+    // In the one shape (0182 T3): the reused account is what was refused, and the sentence names the button.
+    expect(res.body.error).toBe('invalid_connection');
+    expect(res.body.message).toContain('Connect Cirrux Drive');
     const [n] = await rows<{ n: string | number }>('SELECT count(*) AS n FROM mailbox_mapping WHERE tenant_id = $1', [TENANT]);
     expect(Number(n!.n)).toBe(0);
   });

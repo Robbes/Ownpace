@@ -176,6 +176,7 @@ describe('Decision Queue Routes', () => {
         .set('Authorization', `Bearer ${TOKEN_OWNER_A}`)
         .send({ resolution: { action: 'ignore' } });
       expect(second.status).toBe(409);
+      expect(second.body.error).toBe('not_pending');
       expect(second.body.message).toBe(
         'This decision does not exist or has already been answered.',
       );

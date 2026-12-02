@@ -205,7 +205,8 @@ describe('a sharing rescan that outlives its migration leaves no list behind', (
       'the rescan wrote a list for a migration deleted while it scanned; no delete will ever take it',
     ).toEqual([]);
     expect(res.status, res.text).toBe(404);
-    expect(res.body).toEqual({ error: 'Not found', message: 'Mapping not found' });
+    // In the one shape (0182 T3): the code, beside the sentence it always said.
+    expect(res.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
     // The other migrations are untouched.
     expect(await exists(KEPT)).toBe(true);
   });
@@ -222,7 +223,7 @@ describe('a sharing rescan that outlives its migration leaves no list behind', (
     expect(await exists(DELETED_BEFORE_THE_READ)).toBe(false);
     expect(await listOf(DELETED_BEFORE_THE_READ)).toEqual([]);
     expect(res.status, res.text).toBe(404);
-    expect(res.body).toEqual({ error: 'Not found', message: 'Mapping not found' });
+    expect(res.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
     expect(await exists(KEPT)).toBe(true);
   });
 

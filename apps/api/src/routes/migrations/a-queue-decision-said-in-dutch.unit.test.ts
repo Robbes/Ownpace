@@ -22,6 +22,8 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import {
+  DISCOVERY_DOMAINS,
+  FAILURE_CATEGORIES,
   MAX_ITEM_ATTEMPTS,
   QUEUE_EFFECTS,
   decisionEffectFields,
@@ -195,5 +197,83 @@ describe('each queue decision says what it did, in English as before and in Dutc
     // A group of one has its own line, so the Dutch says one item.
     const one = await press('failures', { action: 'accept', domain: 'calendar' });
     expect(one.body).toMatchObject({ matched: 1, ...decisionEffectFields(QUEUE_EFFECTS.failuresAcceptedOne) });
+  });
+});
+
+/**
+ * A DECISION REFUSED, IN THE ONE SHAPE (workplan 0182 T3). These refusals said
+ * their sentence in `error` and what to do instead in `hint`; now `error` is a
+ * code a program matches, and `message` says both.
+ */
+describe('a decision the queue refuses says why in one sentence, under a code', () => {
+  it('keeping a deletion that is not open', async () => {
+    const res = await press('deletions/nothing-here/keep');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: 'deletion_not_found',
+      message:
+        'No confirmed, open disappearance under that natural key. It may have reappeared on the source, ' +
+        'already been acknowledged, or — for an inferred deletion — not yet been missing for enough consecutive scans.',
+    });
+  });
+
+  it('keeping a move that is not open', async () => {
+    const res = await press('moves/nothing-here/keep');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: 'move_not_found',
+      message:
+        'No open move under that natural key. It may have been moved back on the source, or already been ' +
+        'decided: kept, or its old copy removed.',
+    });
+  });
+
+  it('an action a failed item does not have, and an item with no failure', async () => {
+    const unknown = await press('failures/left-behind/delete');
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({
+      error: 'unknown_action',
+      message: "Unknown action 'delete'. A failed item can be retried or accepted.",
+    });
+
+    const none = await press('failures/nothing-here/retry');
+    expect(none.status).toBe(404);
+    expect(none.body).toEqual({
+      error: 'failure_not_found',
+      message:
+        'No unresolved failure under that natural key. It may have succeeded on a later pass, or already been ' +
+        'retried or accepted.',
+    });
+  });
+
+  it('a group press that names an action, a data type or a category there is none of, or no group', async () => {
+    const action = await press('failures', { action: 'delete-them', domain: 'file' });
+    expect(action.status).toBe(400);
+    expect(action.body).toEqual({
+      error: 'unknown_action',
+      message: "Unknown action 'delete-them'. A group of failed items can be retried or accepted.",
+    });
+
+    const domain = await press('failures', { action: 'retry', domain: 'photos' });
+    expect(domain.status).toBe(400);
+    expect(domain.body).toEqual({
+      error: 'unknown_domain',
+      message: `Unknown domain 'photos'. One of ${DISCOVERY_DOMAINS.join(', ')}.`,
+    });
+
+    const category = await press('failures', { action: 'retry', category: 'nothing-like-it' });
+    expect(category.status).toBe(400);
+    expect(category.body).toEqual({
+      error: 'unknown_category',
+      message: `Unknown category 'nothing-like-it'. One of ${FAILURE_CATEGORIES.join(', ')}.`,
+    });
+
+    const all = await press('failures', { action: 'retry' });
+    expect(all.status).toBe(400);
+    expect(all.body.error).toBe('match_required');
+    expect(all.body.message).toMatch(
+      /^A group decision has to say WHICH failures it is for\. Send a domain, a category, an errorContains substring, or any combination\./,
+    );
+    expect(all.body).not.toHaveProperty('hint');
   });
 });

@@ -70,6 +70,7 @@ import { refusedAsClosed } from '../closed-organisation.ts';
 import { registerOfPerson } from '../person-register.ts';
 import type { PersonLinkRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { auditPseudonymKey } from '../audit-key.ts';
 import { GRANT_ACTOR } from './migrations/grant-ending.ts';
 import { WITHDRAWAL_ACTOR } from './withdraw-grant.ts';
@@ -131,8 +132,10 @@ const inTheirRegister = (text: Bilingual, register: Register | undefined): Bilin
   nl: inLocale(text, 'nl', register),
 });
 
+/** A refusal through the one writer (workplan 0182 T3): the shape it already had, and what it names beside it. */
 function refuse(res: Response, status: 400 | 404 | 409, refusal: AddressChangeRefusal): void {
-  res.status(status).json(refusal);
+  const { error, message, messageNl, ...names } = refusal;
+  writeRefusal(res, status, { error, message, messageNl }, names);
 }
 
 /**

@@ -184,7 +184,9 @@ describe('Start, past the agreed tier', () => {
       after: 7,
       needs: { id: 'medium', name: medium.name, paths: medium.paths },
     });
-    expect(res.body.reason).toContain('7 migrations at the same time');
+    // In the one shape (0182 T3): the sentence is `message`, and nothing says it twice.
+    expect(res.body.message).toContain('7 migrations at the same time');
+    expect(res.body).not.toHaveProperty('reason');
     // Rolled back whole: no slot, no status, no record of a change.
     expect(await paths()).toEqual([]);
     expect(await status()).toBe('paused');

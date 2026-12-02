@@ -309,13 +309,14 @@ describe('issuing a person’s grant link', () => {
     const bram = await issue(BRAM);
     expect(bram.status).toBe(409);
     expect(bram.body.error).toBe('nothing_to_grant');
-    expect(bram.body.reason).toMatch(/^None of Bram's migrations can be granted through a link\. /);
-    expect(bram.body.reason).toMatch(/Google/);
+    expect(bram.body.message).toMatch(/^None of Bram's migrations can be granted through a link\. /);
+    expect(bram.body.message).toMatch(/Google/);
+    expect(bram.body).not.toHaveProperty('reason');
     expect(documented('/api/people/{personId}/links', 'post', '409', bram.body)).toBe(true);
 
     const carl = await issue(CARL);
     expect(carl.status).toBe(409);
-    expect(carl.body.reason).toBe('Carl has no migrations yet. Add one before making a link.');
+    expect(carl.body.message).toBe('Carl has no migrations yet. Add one before making a link.');
     expect(await q('SELECT id FROM person_link')).toEqual([]);
   });
 
@@ -324,7 +325,11 @@ describe('issuing a person’s grant link', () => {
     expect(view.status, JSON.stringify(view.body)).toBe(201);
     expect(view.body.url).toMatch(/^https:\/\/app\.example\/view\/p\./);
     expect(view.body.expiryDays).toBe(90);
-    expect((await issue(ANNA, { expiryDays: 90 })).status).toBe(400);
+    const notOffered = await issue(ANNA, { expiryDays: 90 });
+    expect(notOffered.status).toBe(400);
+    // In the one shape (workplan 0182 T3): what to send, as `message`.
+    expect(notOffered.body.error).toBe('invalid_body');
+    expect(notOffered.body.message).toMatch(/^Send \{ purpose, expiryDays, voice \}\. The expiries offered, in days, are/);
     expect((await issue(ANNA, { purpose: 'view', expiryDays: 7 })).status).toBe(400);
     expect((await issue(ANNA, { expiryDays: 30 })).status).toBe(201);
   });
@@ -339,7 +344,10 @@ describe('issuing a person’s grant link', () => {
     const revoke = (id: string) => request(app).delete(`/api/people/${ANNA}/links/${id}`);
     expect((await revoke(issued.body.id)).body).toEqual({ revoked: true });
     expect((await revoke(issued.body.id)).body).toEqual({ revoked: false });
-    expect((await revoke(U('99'))).status).toBe(404);
+    const unknown = await revoke(U('99'));
+    expect(unknown.status).toBe(404);
+    expect(unknown.body).toEqual({ error: 'link_not_found', message: 'No such link for this person' });
+    expect((await revoke('not-an-id')).body).toEqual({ error: 'link_not_found', message: 'No such link for this person' });
     expect((await request(app).get(`/api/grant/${tokenIn(issued.body.url)}`)).status).toBe(401);
   });
 });

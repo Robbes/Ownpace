@@ -36,6 +36,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import { closedOrganisation } from '../../closed-organisation.ts';
+import { writeRefusal } from '../../write-refusal.ts';
 import { GRANT_PROVIDERS } from '../grant-providers.ts';
 import { storeGrantedToken } from './grant-ending.ts';
 import { mintPersonProgressLink, mintProgressLinkForMigration, storePersonGrant } from './person-grant-ending.ts';
@@ -98,9 +99,9 @@ function webOrigin(): string | undefined {
 router.post('/microsoft/authorize', authenticate, (req: AuthenticatedRequest, res: Response) => {
   const parsed = AuthorizeSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
-    return void res.status(400).json({
+    return void writeRefusal(res, 400, {
       error: 'invalid_body',
-      reason:
+      message:
         'Send { domains } naming at least one of ' +
         `${MICROSOFT_CONSENT_DOMAINS.join(', ')}, and either { clientId, clientSecret } as a ` +
         "pair or nothing at all to use this deployment's own app registration.",
@@ -108,16 +109,16 @@ router.post('/microsoft/authorize', authenticate, (req: AuthenticatedRequest, re
   }
   const client = resolveMicrosoftClient(parsed.data);
   if (!client.ok) {
-    return void res.status(400).json({ error: client.error, reason: client.reason });
+    return void writeRefusal(res, 400, { error: client.error, message: client.reason });
   }
   const redirectUri = callbackUri(req);
   const ipRefusal = rawIpCallbackRefusal(redirectUri);
   if (ipRefusal) {
-    return void res.status(400).json({ error: 'raw_ip_callback', reason: ipRefusal });
+    return void writeRefusal(res, 400, { error: 'raw_ip_callback', message: ipRefusal });
   }
   const unreachable = unreachableCallbackRefusal(redirectUri, process.env.WEB_URL);
   if (unreachable) {
-    return void res.status(400).json({ error: 'unreachable_callback', reason: unreachable });
+    return void writeRefusal(res, 400, { error: 'unreachable_callback', message: unreachable });
   }
   // `resolveMicrosoftClient` already decided WHOSE application this is and
   // answers with the directory that goes with it — a caller's own tenant when

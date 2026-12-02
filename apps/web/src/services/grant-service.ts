@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from '@openmig/shared';
 import type { Locale } from '../i18n/strings.ts';
 import { LINK_API_BASE, linkClient as client } from './link-client.ts';
+import { refusalSentences } from './link-refusal.ts';
 import { LinkAddressChangesField } from './link-address-service.ts';
 import { SenderSchema } from './sender-schema.ts';
 import { PageVoiceFields } from './page-voice.ts';
@@ -198,7 +199,7 @@ export type PasswordAnswer =
   | { readonly kind: 'unreachable' }
   | { readonly kind: 'face_missing'; readonly faces: ReadonlyArray<DiscoveryDomain> }
   | { readonly kind: 'locked' }
-  /** Any other refusal, with the server's sentence for the link when it sent one (`message`/`reason`, both languages). */
+  /** Any other refusal, with the server's sentence for the link when it sent one, in both languages (`refusalSentences`). */
   | { readonly kind: 'refusal'; readonly sentence: { readonly en: string; readonly nl: string } | null }
   /** No answer at all: the connection dropped, or it timed out. */
   | { readonly kind: 'no_answer' };
@@ -222,16 +223,36 @@ function facesOf(v: unknown): DiscoveryDomain[] {
 }
 
 /**
+ * The route's codes the page says in its own words (`link.unreadable`), in the
+ * reader's language, whatever sentence the server sends beside them: a body
+ * the page would never send, the caller's limit, and a migration's own link,
+ * which has no password page. Each was a code alone until workplan 0182 T3
+ * gave every refusal an English sentence, which a Dutch reader would read as
+ * English if this said it.
+ */
+const SAID_BY_THE_PAGE: ReadonlySet<string> = new Set([
+  'json_only',
+  'body_too_large',
+  'body_not_an_object',
+  'unknown_key',
+  'ref_missing',
+  'values_missing',
+  'values_not_the_fields',
+  'too_many_tests',
+  'route_not_found',
+]);
+
+/**
  * The answer's body, read exactly as the route answers (0174 §5.3, settled
  * on one branch with T3's route): `connected` and `faces` on success; 422
- * `{ error, tries: { left, locked }, faces? }`; 423 `{ error: 'locked' }`;
- * 409 `{ error: 'already_connected' }`, read as connected. Every other answer
- * is a refusal with the server's sentence when it sent one: the link refused
- * at the door (401, `message`/`messageNl`), revoked while the test ran (401
- * `link_spent`, `reason`/`reasonNl`), a server named by a number (409
- * `server_not_a_name`, `reason`/`reasonNl`); a body the route could not take
- * (400, 413, 415) carries no sentence, and the page says its own. Exported
- * for the tests.
+ * `{ error, message, tries: { left, locked }, faces? }`, worded by its
+ * category; 423 `card_locked`, read by its status; 409 `already_connected`,
+ * read as connected. A code in `SAID_BY_THE_PAGE` is the page's to say. Every
+ * other answer is a refusal with the server's sentence in both languages, by
+ * the one rule (`refusalSentences`): the link refused at the door (401), revoked
+ * while the test ran (401 `link_spent`), a server named by a number (409
+ * `server_not_a_name`), the API's own rate limit (429, its Dutch as
+ * `reasonNl`). Exported for the tests.
  */
 export function passwordAnswerOf(status: number, body: unknown): PasswordAnswer {
   const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
@@ -251,9 +272,11 @@ export function passwordAnswerOf(status: number, body: unknown): PasswordAnswer 
   }
   if (status === 422 && code === 'unreachable') return { kind: 'unreachable' };
   if (status === 422 && code === 'face_missing') return { kind: 'face_missing', faces: facesOf(b.faces) };
-  const en = nonEmpty(b.message) ? b.message : nonEmpty(b.reason) ? b.reason : null;
-  const nl = nonEmpty(b.messageNl) ? b.messageNl : nonEmpty(b.reasonNl) ? b.reasonNl : null;
-  return { kind: 'refusal', sentence: en === null ? null : { en, nl: nl ?? en } };
+  // A test that failed is the page's to word by its category, and one it has
+  // no words for is said as a page that went wrong, never in the server's
+  // English; so is each of the route's codes the page says itself.
+  if (status === 422 || SAID_BY_THE_PAGE.has(code)) return { kind: 'refusal', sentence: null };
+  return { kind: 'refusal', sentence: refusalSentences(b) };
 }
 
 /** How long a password test may take before the page says it got no answer: the route's own deadline and some. */

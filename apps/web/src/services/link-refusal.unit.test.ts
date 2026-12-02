@@ -15,7 +15,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { AxiosError, AxiosHeaders } from 'axios';
-import { linkRefusal } from './link-refusal.ts';
+import { linkRefusal, refusalSentence, refusalSentences } from './link-refusal.ts';
 import type { StringKey } from '../i18n/strings.ts';
 
 const config = { headers: new AxiosHeaders() };
@@ -61,5 +61,71 @@ describe('linkRefusal: the Dutch of the sentence it shows', () => {
     expect(linkRefusal(refused(502, '<html>Bad gateway</html>'), 'nl', t)).toBe('<link.unreadable>');
     expect(linkRefusal(new AxiosError('Network Error', 'ERR_NETWORK', config), 'nl', t)).toBe('<link.unreachable>');
     expect(linkRefusal(new Error('not a request'), 'nl', t)).toBe('<link.unreadable>');
+  });
+});
+
+/**
+ * WHAT A LINK PAGE SAYS IN ITS OWN WORDS, whatever English the server sends
+ * beside it (workplan 0182 T3): a validation's refusal, whose sentence is the
+ * schema's English summed up, and an address with nothing at it. Each carried
+ * no sentence before, and each is said as it was then, in the page's language.
+ */
+describe('linkRefusal: a page that went wrong, in the page’s own words', () => {
+  const INVALID = {
+    error: 'invalid_body',
+    message: 'Invalid email address',
+    details: [{ code: 'invalid_format', path: ['email'], message: 'Invalid email address' }],
+  };
+  const NOTHING = { error: 'route_not_found', message: 'There is nothing at this address.' };
+
+  it.each(['nl', 'en'] as const)('%s: a validation’s refusal is the page’s own sentence, never the schema’s English', (locale) => {
+    expect(linkRefusal(refused(400, INVALID), locale, t)).toBe('<link.unreadable>');
+  });
+
+  it.each(['nl', 'en'] as const)('%s: an address with nothing at it is the page’s own sentence', (locale) => {
+    expect(linkRefusal(refused(404, NOTHING), locale, t)).toBe('<link.unreadable>');
+  });
+
+  it('a refusal written for the person keeps its sentence, its code whatever it is (the progress page’s withdrawal)', () => {
+    const written = {
+      error: 'invalid_body',
+      message: 'Send { account } or { destination } as this page read it.',
+      messageNl: 'Stuur { account } of { destination } zoals deze pagina het las.',
+    };
+    expect(linkRefusal(refused(400, written), 'nl', t)).toBe(written.messageNl);
+    expect(linkRefusal(refused(400, written), 'en', t)).toBe(written.message);
+  });
+});
+
+/**
+ * THE ONE RULE, FOR EVERY READER OF A LINK'S REFUSAL (workplan 0182 T3). The
+ * grant and view pages, the password card and the code door read a refusal's
+ * body by it, whether an axios error carried the body or `fetch` did.
+ */
+describe('refusalSentence: the sentence of a refusal’s body, by the one rule', () => {
+  /** A refusal of the link pages in the one shape: `message` and `messageNl`. */
+  const MOVED = { error: 'not_ready', message: 'Not ready.', messageNl: 'Nog niet klaar.' };
+
+  it('reads a refusal in the one shape in each language', () => {
+    expect(refusalSentence(MOVED, 'en')).toBe('Not ready.');
+    expect(refusalSentence(MOVED, 'nl')).toBe('Nog niet klaar.');
+    expect(refusalSentences(MOVED)).toEqual({ en: 'Not ready.', nl: 'Nog niet klaar.' });
+  });
+
+  it('reads the rate limit, which says its Dutch as `reasonNl`, in Dutch', () => {
+    expect(refusalSentences(TOO_MANY)).toEqual({ en: EN, nl: NL });
+  });
+
+  it('says the English twice where the server has no Dutch, as `linkRefusal` does', () => {
+    expect(refusalSentences({ error: 'too_many_reports', message: 'Many reports.' })).toEqual({
+      en: 'Many reports.',
+      nl: 'Many reports.',
+    });
+  });
+
+  it('has nothing to say for a body with no sentence in it', () => {
+    expect(refusalSentence({ error: 'json_only' }, 'nl')).toBeNull();
+    expect(refusalSentences('<html>Bad gateway</html>')).toBeNull();
+    expect(refusalSentences(null)).toBeNull();
   });
 });

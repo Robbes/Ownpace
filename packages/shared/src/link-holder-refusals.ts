@@ -15,9 +15,9 @@
  * `credential-refusals.ts` follows: **the Dutch lives beside its English, in
  * this file, updated together or neither.** The web dictionary cannot hold
  * these, because the server writes them; the JSON answers carry both halves
- * (`reason` and `reasonNl`, or `message` and `messageNl`), and the page shows
- * the one in its language. The endings the API renders read the half the
- * authorize call asked for.
+ * (`message` and `messageNl`, the one shape of a refusal since workplan 0182
+ * T3), and the page shows the one in its language. The endings the API
+ * renders read the half the authorize call asked for.
  *
  * ## The frame is translated, the finding is not
  *
@@ -69,9 +69,11 @@ export function localeOf(raw: unknown): RefusalLocale {
 }
 
 /**
- * A pair as a JSON answer carries it: `reason` as before, and `reasonNl`
- * beside it, in the register of the person whose link it answers, when the
- * route knows it (0176 T7).
+ * A pair as a JSON answer carried it before workplan 0182: `reason`, and
+ * `reasonNl` beside it, in the register of the person whose link it answers,
+ * when the route knows it (0176 T7). Still written where an answer says
+ * `reason` (the API's rate limit, and a result an ending reads), until those
+ * move to `messagePair` too.
  */
 export function reasonPair(text: Bilingual, register?: Register): { readonly reason: string; readonly reasonNl: string } {
   return { reason: text.en, reasonNl: dutchFor(text, register) };

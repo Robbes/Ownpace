@@ -56,10 +56,12 @@ import {
   roomForACard,
   theGiftRule,
 } from '@openmig/managed';
-import { log, reasonPair } from '@openmig/shared';
+import { log, messagePair } from '@openmig/shared';
 import { authenticate, authenticateSubject, getDbPool } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { refuseInvalid } from '../refuse-invalid.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import {
   accessGrantedEvent,
   alphaFrom,
@@ -72,7 +74,12 @@ import {
 } from '../access-notify.ts';
 import { createKnockLimiter, type KnockLimiter } from '../knock-limit.ts';
 
-const router = idsThatAreNoUuid(Router());
+const router = idsThatAreNoUuid(Router(), {
+  // An id that is no UUID is a gift that is not there, said as the door it
+  // came to says one (workplan 0182 T3): the operator's own, under
+  // `/operator/`, and the giver's everywhere else.
+  answers: { id: (res) => giftNotFound(res, res.req.path.startsWith('/operator/') ? 'operator' : 'giver') },
+});
 
 type Pool = ReturnType<typeof getDbPool>;
 let _pool: Pool | null = null;
@@ -118,11 +125,25 @@ const theStage = (): { duringTheAlpha: boolean } => ({ duringTheAlpha: alphaFrom
 
 const subjectOf = (req: AuthenticatedRequest, res: Response): string | null => {
   if (!req.userId) {
-    res.status(401).json({ error: 'Unauthorized', message: 'No subject on this request' });
+    writeRefusal(res, 401, { error: 'not_signed_in', message: 'No subject on this request' });
     return null;
   }
   return req.userId;
 };
+
+/** A sign-in with no organisation of its own, on the giver's page: in both languages. */
+const noOrganisation = (res: Response): void =>
+  writeRefusal(res, 400, { error: 'no_organisation', ...messagePair(GIFT_NO_ORGANISATION) });
+
+/**
+ * No such gift (404 `gift_not_found`). The giver's in both languages, and
+ * *not yours* with it, as their page is read in either; the operator's own
+ * words, as their *Gifts* is English only and they may revoke any.
+ */
+function giftNotFound(res: Response, who: 'giver' | 'operator'): void {
+  if (who === 'giver') writeRefusal(res, 404, { error: 'gift_not_found', ...messagePair(GIFT_NOT_THEIRS) });
+  else writeRefusal(res, 404, { error: 'gift_not_found', message: 'No such gift.' });
+}
 
 const pathId = (req: Request): string | null => {
   const raw = req.params.id;
@@ -145,7 +166,7 @@ router.get('/mine', authenticate, async (req: AuthenticatedRequest, res: Respons
     if (!userId) return;
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(400).json({ error: 'Bad request', message: GIFT_NO_ORGANISATION.en, ...reasonPair(GIFT_NO_ORGANISATION) });
+      noOrganisation(res);
       return;
     }
     const { gifts, limit, held, room } = await withSubjectAndTenant(pool(), userId, tenantId, async (db) => ({
@@ -177,12 +198,12 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     if (!userId) return;
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(400).json({ error: 'Bad request', message: GIFT_NO_ORGANISATION.en, ...reasonPair(GIFT_NO_ORGANISATION) });
+      noOrganisation(res);
       return;
     }
     const parsed = MakeSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
     const outcome = await withSubjectAndTenant(pool(), userId, tenantId, (db) =>
@@ -190,18 +211,18 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     );
     if (outcome.kind === 'onlyAfterAlpha') {
       // D18 (0177 §20.7): the page says it too, with when they can.
-      res.status(409).json({ error: 'only_after_alpha', message: GIFT_ONLY_AFTER_ALPHA.en, ...reasonPair(GIFT_ONLY_AFTER_ALPHA) });
+      writeRefusal(res, 409, { error: 'only_after_alpha', ...messagePair(GIFT_ONLY_AFTER_ALPHA) });
       return;
     }
     if (outcome.kind === 'atLimit') {
       const said = giftAtLimit(outcome.limit);
-      res.status(409).json({ error: 'gift_limit', message: said.en, ...reasonPair(said), limit: outcome.limit });
+      writeRefusal(res, 409, { error: 'gift_limit', ...messagePair(said) }, { limit: outcome.limit });
       return;
     }
     if (outcome.kind === 'noRoom') {
       // The second ceiling (0177 §20.3, rule 1): a card on paper says the
       // person is let in at once, so none is made that the Alpha could not keep.
-      res.status(409).json({ error: 'no_room', message: GIFT_NO_ROOM.en, ...reasonPair(GIFT_NO_ROOM) });
+      writeRefusal(res, 409, { error: 'no_room', ...messagePair(GIFT_NO_ROOM) });
       return;
     }
     // By the gift's id, never its code: the code is shown once, here, to them.
@@ -219,7 +240,7 @@ router.post('/:id/revoke', authenticate, async (req: AuthenticatedRequest, res: 
     if (!userId) return;
     const id = pathId(req);
     if (!id) {
-      res.status(404).json({ error: 'Not Found', message: GIFT_NOT_THEIRS.en, ...reasonPair(GIFT_NOT_THEIRS) });
+      giftNotFound(res, 'giver');
       return;
     }
     const outcome = await withSubject(pool(), userId, (db) => revokeGift(db, id, userId));
@@ -241,21 +262,10 @@ function answerRevoke(
   who: 'giver' | 'operator' = 'giver',
 ): void {
   if (outcome === 'notFound') {
-    res
-      .status(404)
-      .json(
-        who === 'giver'
-          ? { error: 'Not Found', message: GIFT_NOT_THEIRS.en, ...reasonPair(GIFT_NOT_THEIRS) }
-          : { error: 'Not Found', message: 'No such gift.' },
-      );
+    giftNotFound(res, who);
   } else if (outcome === 'notUnused') {
-    res
-      .status(409)
-      .json(
-        who === 'giver'
-          ? { error: 'Conflict', message: GIFT_NOT_UNUSED.en, ...reasonPair(GIFT_NOT_UNUSED) }
-          : { error: 'Conflict', message: 'Only an unused gift can be revoked.' },
-      );
+    if (who === 'giver') writeRefusal(res, 409, { error: 'gift_not_unused', ...messagePair(GIFT_NOT_UNUSED) });
+    else writeRefusal(res, 409, { error: 'gift_not_unused', message: 'Only an unused gift can be revoked.' });
   } else {
     log.info(`[gift] gift ${id} revoked`);
     res.json({ revoked: true, id });
@@ -269,18 +279,18 @@ function tooManyTries(req: Request, res: Response): boolean {
   const caller = req.ip ?? 'unknown';
   if (limiter().take(caller)) return false;
   res.set('Retry-After', String(limiter().retryAfterSeconds(caller)));
-  res.status(429).json({ error: 'Too many requests', message: GIFT_TOO_MANY_TRIES.en, ...reasonPair(GIFT_TOO_MANY_TRIES) });
+  writeRefusal(res, 429, { error: 'too_many_tries', ...messagePair(GIFT_TOO_MANY_TRIES) });
   return true;
 }
 
 /** 410, as a spent grant link answers, and the same body for every cause. */
 const refuse = (res: Response): void => {
-  res.status(410).json({ error: 'gift_refused', ...reasonPair(GIFT_REFUSAL) });
+  writeRefusal(res, 410, { error: 'gift_refused', ...messagePair(GIFT_REFUSAL) });
 };
 
 /** 409: the Alpha has no room (0177 §20.3). The code is kept; the page says until when it works. */
 const full = (res: Response, until: Date): void => {
-  res.status(409).json({ error: 'full', ...reasonPair(GIFT_FULL), until: until.toISOString() });
+  writeRefusal(res, 409, { error: 'full', ...messagePair(GIFT_FULL) }, { until: until.toISOString() });
 };
 
 const CheckSchema = z.object({ code: z.string().max(64) });
@@ -297,7 +307,7 @@ router.post('/check', async (req: Request, res: Response) => {
     if (tooManyTries(req, res)) return;
     const parsed = CheckSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
     const outcome = await checkGift(pool(), parsed.data.code);
@@ -342,7 +352,7 @@ router.post('/redeem', async (req: Request, res: Response) => {
     if (tooManyTries(req, res)) return;
     const parsed = RedeemSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
     const body = parsed.data;
@@ -373,7 +383,7 @@ router.post('/redeem', async (req: Request, res: Response) => {
     }
     if (outcome.kind === 'alreadyIn') {
       log.info('[gift] a good code came with an address that already has access; nothing written, the code kept');
-      res.status(409).json({ error: 'already_in', ...reasonPair(GIFT_ALREADY_IN) });
+      writeRefusal(res, 409, { error: 'already_in', ...messagePair(GIFT_ALREADY_IN) });
       return;
     }
 
@@ -522,7 +532,7 @@ router.post('/operator/:id/revoke', authenticateSubject, async (req: Authenticat
     if (!userId) return;
     const id = pathId(req);
     if (!id) {
-      res.status(404).json({ error: 'Not Found', message: 'No such gift.' });
+      giftNotFound(res, 'operator');
       return;
     }
     answerRevoke(res, id, await withSubject(pool(), userId, (db) => revokeGift(db, id, userId)), 'operator');
@@ -558,7 +568,7 @@ router.put('/operator/rule', authenticateSubject, async (req: AuthenticatedReque
     if (!userId) return;
     const parsed = RuleSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
     const { giftsPerPerson, ownerCeiling, recommendationCeiling } = parsed.data;
@@ -574,7 +584,7 @@ router.put('/operator/rule', authenticateSubject, async (req: AuthenticatedReque
       ),
     );
     if (!changed || more.length > 0) {
-      res.status(404).json({ error: 'Not Found', message: 'No rule you may change.' });
+      writeRefusal(res, 404, { error: 'rule_not_found', message: 'No rule you may change.' });
       return;
     }
     const rule = {
@@ -612,7 +622,7 @@ router.put('/operator/allowance', authenticateSubject, async (req: Authenticated
     if (!userId) return;
     const parsed = AllowanceSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
-      res.status(400).json({ error: 'Validation error', details: parsed.error.issues });
+      refuseInvalid(res, 'invalid_body', parsed.error.issues);
       return;
     }
     const { email, gifts, note } = parsed.data;
@@ -639,7 +649,7 @@ router.put('/operator/allowance', authenticateSubject, async (req: Authenticated
       return subjects.length;
     });
     if (people === 0) {
-      res.status(404).json({ error: 'Not Found', message: 'No member who has signed in has that address.' });
+      writeRefusal(res, 404, { error: 'member_not_found', message: 'No member who has signed in has that address.' });
       return;
     }
     log.info(`[gift] an allowance ${gifts === null ? 'cleared' : `set to ${gifts}`} for ${people} subject(s)`);

@@ -120,15 +120,16 @@ describe('PUT /api/tenants/:id/contact', () => {
       .send({ phone: 'Call IT on 020 123 4567' });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('not_a_phone_number');
-    // Both shapes this API answers in, so every screen can show the sentence.
+    // The sentence once, as `message` (workplan 0182 T3): no `reason` beside it.
     expect(res.body.message).toMatch(/digits, spaces and \+/);
-    expect(res.body.reason).toBe(res.body.message);
+    expect(res.body).not.toHaveProperty('reason');
     expect(await storedSettings()).toEqual(OTHER_SETTINGS);
   });
 
   it('refuses a body that does not say { phone }', async () => {
     const res = await request(app).put(`/api/tenants/${TENANT}/contact`).send({ number: '0612345678' });
     expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_body', message: 'Send { phone }: a phone number, or null to show none.' });
     expect(await storedSettings()).toEqual(OTHER_SETTINGS);
   });
 

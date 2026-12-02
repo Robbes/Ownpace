@@ -27,7 +27,11 @@
  *    now answers as Mollie does: `redirectUrl` is the page the route asked
  *    for, and the checkout is apart from it;
  *  - a payment Mollie gives no checkout is refused with 502, in both
- *    languages, and the invoice records nothing of it.
+ *    languages, and the invoice records nothing of it;
+ *  - each refusal says why in the one shape (workplan 0182 T3): a code of
+ *    its own in `error`, where a 409 said `Conflict` and a 404 `Not found`
+ *    (`not_issued_yet`, `credit_note`, `credited_in_full`, `already_paid`,
+ *    `invoice_void`, `invoice_not_found`), and its sentence as `message`.
  *
  * UUID family 01110300-…, unused elsewhere in the repo.
  */
@@ -46,6 +50,10 @@ const CREDIT = '01110300-e29b-41d4-a716-446655440103';
 const CREDITED = '01110300-e29b-41d4-a716-446655440104';
 const PART = '01110300-e29b-41d4-a716-446655440105';
 const PART_CREDIT = '01110300-e29b-41d4-a716-446655440106';
+const PAID = '01110300-e29b-41d4-a716-446655440107';
+const VOID = '01110300-e29b-41d4-a716-446655440108';
+/** An invoice nobody has. */
+const UNKNOWN = '01110300-e29b-41d4-a716-446655440199';
 
 let driver: LedgerDriver;
 
@@ -122,11 +130,18 @@ beforeEach(async () => {
             ($2, $3, '2026-07-01', '2026-07-31', 'draft', '992', '0.21', '208', '1200', 'EUR', 'ownpace-pays-m-2026-07-medium', '{}')`,
     [CREDITED, PART, TENANT],
   );
+  await owner(
+    `INSERT INTO invoice (id, tenant_id, period_start, period_end, status, subtotal, tax_rate, tax_amount, total, currency, reference, metadata)
+     VALUES ($1, $3, '2026-06-01', '2026-06-30', 'draft', '992', '0.21', '208', '1200', 'EUR', 'ownpace-pays-m-2026-06-medium', '{}'),
+            ($2, $3, '2026-05-01', '2026-05-31', 'draft', '992', '0.21', '208', '1200', 'EUR', 'ownpace-pays-m-2026-05-medium', '{}')`,
+    [PAID, VOID, TENANT],
+  );
   // Issued the only way there is: Moneybird's number, id and date, with the step out of draft.
   for (const [id, number, mb] of [
     [ISSUED, '2026-0001', '555'],
     [CREDITED, '2026-0003', '557'],
     [PART, '2026-0004', '558'],
+    [PAID, '2026-0005', '559'],
   ]) {
     await owner(
       `UPDATE invoice SET status = 'sent', invoice_number = $2, invoice_date = '2026-09-01',
@@ -152,6 +167,9 @@ beforeEach(async () => {
       WHERE id = $1`,
     [CREDIT],
   );
+  // PAID is paid, as the webhook lands it; VOID was cancelled while a draft.
+  await owner(`UPDATE invoice SET status = 'paid', paid_at = now() WHERE id = $1`, [PAID]);
+  await owner(`UPDATE invoice SET status = 'void' WHERE id = $1`, [VOID]);
 });
 
 const row = async (id: string) =>
@@ -166,7 +184,10 @@ describe('POST /api/billing/invoices/:id/pay', () => {
     const res = await request(app).post(`/api/billing/invoices/${DRAFT}/pay`);
 
     expect(res.status).toBe(409);
-    expect(res.body.message).toContain('not been issued');
+    expect(res.body).toEqual({
+      error: 'not_issued_yet',
+      message: 'This invoice has not been issued yet, so there is nothing to pay.',
+    });
     expect(payments).toEqual([]);
     expect(await row(DRAFT)).toMatchObject({ status: 'draft', payment_id: null });
   });
@@ -215,7 +236,10 @@ describe('POST /api/billing/invoices/:id/pay', () => {
     const res = await request(app).post(`/api/billing/invoices/${CREDIT}/pay`);
 
     expect(res.status).toBe(409);
-    expect(res.body.message).toContain('credit note');
+    expect(res.body).toEqual({
+      error: 'credit_note',
+      message: 'This is a credit note: it is credited to you, and there is nothing to pay.',
+    });
     expect(payments).toEqual([]);
     expect(await row(CREDIT)).toMatchObject({ status: 'sent', payment_id: null });
   });
@@ -224,9 +248,32 @@ describe('POST /api/billing/invoices/:id/pay', () => {
     const res = await request(app).post(`/api/billing/invoices/${CREDITED}/pay`);
 
     expect(res.status).toBe(409);
-    expect(res.body.message).toContain('credited in full');
+    expect(res.body).toEqual({
+      error: 'credited_in_full',
+      message: 'This invoice is credited in full: there is nothing left to pay.',
+    });
     expect(payments).toEqual([]);
     expect(await row(CREDITED)).toMatchObject({ status: 'sent', payment_id: null });
+  });
+
+  it.each([
+    ['paid', PAID, 'already_paid'],
+    ['void', VOID, 'invoice_void'],
+  ])('refuses an invoice that is %s with 409, by a code of its own, and asks Mollie nothing (0182 T3)', async (status, id, error) => {
+    const res = await request(app).post(`/api/billing/invoices/${id}/pay`);
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error, message: `Invoice is ${status} and cannot be paid` });
+    expect(payments).toEqual([]);
+    expect(await row(id)).toMatchObject({ status, payment_id: null });
+  });
+
+  it('does not find an invoice the organisation does not have: 404 invoice_not_found, and asks Mollie nothing', async () => {
+    const res = await request(app).post(`/api/billing/invoices/${UNKNOWN}/pay`);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'invoice_not_found', message: 'Invoice not found' });
+    expect(payments).toEqual([]);
   });
 
   it('asks Mollie for the rest of an invoice credited in part, its credit note still a draft', async () => {

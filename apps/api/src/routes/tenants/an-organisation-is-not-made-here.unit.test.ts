@@ -40,7 +40,8 @@ describe('POST /api/tenants', () => {
     const res = await request(app).post('/api/tenants').send({ name: 'Another organisation' });
     expect(res.status).toBe(405);
     expect(res.headers.allow).toBe('GET, HEAD');
-    expect(res.body.error).toBe('method_not_allowed');
+    // A code that names what was refused, not the status's own name (workplan 0182 T3).
+    expect(res.body.error).toBe('tenant_creation_unavailable');
     expect(res.body.message).toMatch(/onboarding/);
   });
 });

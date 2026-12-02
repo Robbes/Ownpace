@@ -144,7 +144,8 @@ describe('a kept tenant meets the form a typed one does (alpha.27)', () => {
       .put('/api/connections/6f0c0178-0000-4000-8000-00000000c001/credentials')
       .send({ values: { username: 'anna@contoso.example', clientId: 'own-client-id', clientSecret: 'own-secret', refreshToken: 'a-new-token' } });
     expect(res.status).toBe(400);
-    expect(res.body).toEqual({ error: 'invalid_values', fields: ['tenantId'], reason: `tenantId: ${MICROSOFT_TENANT_FORMS}` });
+    // In the one shape (0182 T3): the sentence is `message`, the field beside it.
+    expect(res.body).toEqual({ error: 'invalid_values', message: `tenantId: ${MICROSOFT_TENANT_FORMS}`, fields: ['tenantId'] });
     expect(vi.mocked(probe.probeSourceConnection)).not.toHaveBeenCalled();
   });
 

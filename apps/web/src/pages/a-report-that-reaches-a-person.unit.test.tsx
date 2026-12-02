@@ -169,7 +169,8 @@ describe('Report a problem', () => {
     const said =
       'Your report could not be delivered just now. What you wrote is still in the form: ' +
       'try again in a moment. Reference 0a1b2c3d.';
-    postMock.mockRejectedValueOnce(refusal(502, { error: 'report_not_delivered', reason: said }));
+    // As the API answers it since 0182 T3: the sentence as `message`.
+    postMock.mockRejectedValueOnce(refusal(502, { error: 'report_not_delivered', message: said }));
     renderPage('/report?from=%2F');
     const description = await screen.findByLabelText(EN['report.description']);
     await userEvent.type(description, 'The Moves screen is empty');
@@ -249,7 +250,8 @@ describe('a report too large for a front on the way', () => {
   const NGINX_413 =
     '<html>\r\n<head><title>413 Request Entity Too Large</title></head>\r\n<body>\r\n' +
     '<center><h1>413 Request Entity Too Large</h1></center>\r\n<hr><center>nginx</center>\r\n</body>\r\n</html>\r\n';
-  const API_413 = { error: 'invalid_report', field: 'screenshot', reason: 'A screenshot may be at most 5 MB.' };
+  // As the API answers it since 0182 T3: the sentence as `message`, the field beside it.
+  const API_413 = { error: 'invalid_report', message: 'A screenshot may be at most 5 MB.', field: 'screenshot' };
   const fronts: ReadonlyArray<readonly [string, 'en' | 'nl', unknown]> = [
     ["the web image's nginx, in HTML", 'en', NGINX_413],
     ['a public ingress, in plain text', 'nl', 'Request Entity Too Large'],
@@ -275,7 +277,7 @@ describe('a report too large for a front on the way', () => {
       );
       // Not the transport's words, and not the front's own page or sentence.
       expect(document.body.textContent).not.toContain('413');
-      expect(document.body.textContent).not.toContain(API_413.reason);
+      expect(document.body.textContent).not.toContain(API_413.message);
       // What the person wrote stays, so they only choose a smaller picture.
       expect(description).toHaveValue('The Moves screen is empty');
     },

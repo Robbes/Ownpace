@@ -58,6 +58,7 @@ import { useT, useLocale, type StringKey } from '../i18n/index.tsx';
 import { STRINGS, type Locale } from '../i18n/strings.ts';
 import { fill, type TemplateVars } from '../i18n/fill.ts';
 import { serverMessage } from '../services/api.ts';
+import { linkRefusal } from '../services/link-refusal.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { isAlpha } from '../components/AlphaNote.tsx';
 import { supportAddress } from '../components/SupportLine.tsx';
@@ -66,7 +67,6 @@ import {
   cardRefused,
   listMyGifts,
   makeGift,
-  refusalSaid,
   revokeMyGift,
   withdrawalOutdated,
   type CardRefusal,
@@ -234,7 +234,7 @@ const Give: React.FC = () => {
   /** Why no card was made: the page's own sentence where it has one, else the server's, in the page's language. */
   const madeRefusal = (err: unknown): string => {
     const refused = cardRefused(err);
-    return refused ? t(CARD_REFUSED[refused]) : refusalSaid(err, locale, t);
+    return refused ? t(CARD_REFUSED[refused]) : linkRefusal(err, locale, t);
   };
 
   /**

@@ -98,7 +98,9 @@ describe('the refusals reach a status code', () => {
     const res = await authorize({ domains: ['calendar', 'email'] });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('not_on_this_account');
-    expect(res.body.reason).toContain('gmail');
+    // In the one shape (0182 T3): the sentence is `message`, said once.
+    expect(res.body.message).toContain('gmail');
+    expect(res.body).not.toHaveProperty('reason');
   });
 
   it('refuses rather than quietly asking for the calendar half', async () => {
@@ -149,6 +151,7 @@ describe('the single-purpose ask is untouched', () => {
     const res = await authorize({ sourceType: 'outlook' });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('invalid_body');
+    expect(res.body.message).toMatch(/^Send \{ sourceType \}/);
   });
 });
 
@@ -209,8 +212,8 @@ describe('the client this consent runs against', () => {
     const res = await bare({ sourceType: 'gmail' });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('no_google_client');
-    expect(res.body.reason).toContain('clientId');
-    expect(res.body.reason).toContain('GOOGLE_OAUTH_CLIENT_ID');
+    expect(res.body.message).toContain('clientId');
+    expect(res.body.message).toContain('GOOGLE_OAUTH_CLIENT_ID');
   });
 
   it('names the missing half of a HALF-configured deployment', async () => {
@@ -220,7 +223,7 @@ describe('the client this consent runs against', () => {
     configure(CONFIGURED_ID, undefined);
     const res = await bare({ sourceType: 'gmail' });
     expect(res.status).toBe(400);
-    expect(res.body.reason).toContain('GOOGLE_OAUTH_CLIENT_SECRET');
+    expect(res.body.message).toContain('GOOGLE_OAUTH_CLIENT_SECRET');
   });
 
   it('never puts the secret in the URL it answers with', async () => {
@@ -242,7 +245,7 @@ describe('the client this consent runs against', () => {
     const res = await bare({ sourceType: 'gmail', clientId: CLIENT.clientId });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('half_client_pair');
-    expect(res.body.reason).toContain('clientId was sent without clientSecret');
+    expect(res.body.message).toContain('clientId was sent without clientSecret');
     expect(JSON.stringify(res.body)).not.toContain('deployment-secret');
   });
 

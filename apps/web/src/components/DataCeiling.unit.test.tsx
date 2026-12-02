@@ -189,7 +189,7 @@ describe('the yes', () => {
       gbMoved: 2100,
       moveUp: { tierId: 'large', name: 'Large', paths: 50, monthlyEur: 40, ceilingGb: 7500 },
     };
-    sayYes.mockRejectedValue(refused({ error: 'offer_changed', reason: 'What is offered has changed.', ceiling: now }));
+    sayYes.mockRejectedValue(refused({ error: 'offer_changed', message: 'What is offered has changed.', ceiling: now }));
     renderCard();
     fireEvent.click(await screen.findByRole('button', { name: 'Move up to Medium' }));
     fireEvent.click(screen.getByRole('button', { name: 'Order with obligation to pay' }));

@@ -95,6 +95,8 @@ const BYTES_PER_GB = 1_000_000_000;
 /** The authenticated tenant id in the ledger's branded type, said once. */
 const asTenantId = (id: string): TenantId => id as never as TenantId;
 import { serverFault } from '../../server-fault.ts';
+import { writeRefusal } from '../../write-refusal.ts';
+import { refuseInvalid } from '../../refuse-invalid.ts';
 import {
   ISSUED_INVOICE_STATUSES,
   mergeUsageHistory,
@@ -118,6 +120,16 @@ const router = idsThatAreNoUuid(Router());
 // exists and every route says which kind it is.
 const requireBillingWrite = requireRole('owner', 'admin');
 const requireBillingRead = requireRole('owner', 'admin');
+
+/**
+ * Refusals more than one route answers, in the one shape (workplan 0182 T3):
+ * `error` a code, `message` the sentence they said before. `authenticate`
+ * names an organisation on every request it lets through, so `NOT_SIGNED_IN`
+ * answers only a request that reached a route without one.
+ */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID required' } as const;
+const INVOICE_ID_REQUIRED = { error: 'invoice_id_required', message: 'Invoice ID required' } as const;
+const INVOICE_NOT_FOUND = { error: 'invoice_not_found', message: 'Invoice not found' } as const;
 
 // Lazy pool initialization - created on first use, not at module load
 let _dbPool: ReturnType<typeof getDbPool> | null = null;
@@ -219,7 +231,7 @@ router.get('/usage', authenticate, requireBillingRead, async (req: Authenticated
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     
     // `toISOString` so this is the UTC month — the one
@@ -393,7 +405,7 @@ async function alphaGbOf(db: Parameters<typeof readCeiling>[0], tenantId: string
 router.get('/ceiling', authenticate, requireBillingRead, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const { ceiling, alphaGb } = await withTenantDb(tenantId, getSharedPool(), async (db) => ({
       ceiling: await readCeiling(db, asTenantId(tenantId)),
       alphaGb: await alphaGbOf(db, tenantId),
@@ -527,15 +539,15 @@ async function confirmOrder(req: AuthenticatedRequest, tenantId: string, order: 
 router.post('/ceiling/yes', authenticate, requireBillingWrite, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = YesSchema.safeParse(req.body);
     if (!parsed.success) {
-      const reason = 'Say which way on (move_up or top_up), the tier and the price you were shown.';
-      return void res.status(400).json({ error: 'invalid_yes', message: reason, reason });
+      const message = 'Say which way on (move_up or top_up), the tier and the price you were shown.';
+      return void writeRefusal(res, 400, { error: 'invalid_yes', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
-      const reason = 'Nothing is charged during the Alpha, so there is nothing to agree to yet.';
-      return void res.status(409).json({ error: 'nothing_charged_during_the_alpha', message: reason, reason });
+      const message = 'Nothing is charged during the Alpha, so there is nothing to agree to yet.';
+      return void writeRefusal(res, 409, { error: 'nothing_charged_during_the_alpha', message });
     }
     const outcome = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       // One yes at a time per organisation: two presses of the same offer
@@ -550,24 +562,22 @@ router.post('/ceiling/yes', authenticate, requireBillingWrite, async (req: Authe
       return { ceiling: await readCeiling(db, asTenantId(tenantId)), alphaGb, order } as const;
     });
     if ('detailsFirst' in outcome) {
-      return void res
-        .status(409)
-        .json({ error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST, reason: INVOICE_DETAILS_FIRST });
+      return void writeRefusal(res, 409, { error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST });
     }
     const holds = holdsAtCeiling(process.env.OWNPACE_STAGE);
-    if ('refused' in outcome) {
-      const reason =
+    if (outcome.refused !== undefined) {
+      const message =
         outcome.refused === 'offer_changed'
           ? 'What is offered has changed since the page was shown. Look at the new offer before saying yes.'
           : outcome.refused === 'no_top_up_on_free'
             ? 'Free has no top-up: from Free the way on is moving up.'
             : 'There is no tier past this one. Talk to us.';
-      return void res.status(409).json({
-        error: outcome.refused,
-        message: reason,
-        reason,
-        ceiling: ceilingBody(outcome.ceiling, holds, outcome.alphaGb),
-      });
+      return void writeRefusal(
+        res,
+        409,
+        { error: outcome.refused, message },
+        { ceiling: ceilingBody(outcome.ceiling, holds, outcome.alphaGb) },
+      );
     }
     await confirmOrder(req, tenantId, outcome.order);
     res.json(ceilingBody(outcome.ceiling, holds, outcome.alphaGb));
@@ -615,11 +625,11 @@ const StartingSchema = z
 router.get('/paths', authenticate, requireBillingRead, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const starting = StartingSchema.safeParse(req.query['starting']);
     if (!starting.success) {
-      const reason = 'Say which migrations Start would start: up to fifty ids, separated by commas.';
-      return void res.status(400).json({ error: 'invalid_starting', message: reason, reason });
+      const message = 'Say which migrations Start would start: up to fifty ids, separated by commas.';
+      return void writeRefusal(res, 400, { error: 'invalid_starting', message });
     }
     const forecast = await withTenantDb(tenantId, getSharedPool(), (db) =>
       readPathsForecast(db, asTenantId(tenantId), starting.data),
@@ -649,15 +659,15 @@ const PathsYesSchema = z.object({
 router.post('/paths/yes', authenticate, requireBillingWrite, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = PathsYesSchema.safeParse(req.body);
     if (!parsed.success) {
-      const reason = 'Say the tier and the price you were shown.';
-      return void res.status(400).json({ error: 'invalid_yes', message: reason, reason });
+      const message = 'Say the tier and the price you were shown.';
+      return void writeRefusal(res, 400, { error: 'invalid_yes', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
-      const reason = 'Nothing is charged during the Alpha, so there is nothing to agree to yet.';
-      return void res.status(409).json({ error: 'nothing_charged_during_the_alpha', message: reason, reason });
+      const message = 'Nothing is charged during the Alpha, so there is nothing to agree to yet.';
+      return void writeRefusal(res, 409, { error: 'nothing_charged_during_the_alpha', message });
     }
     const outcome = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       // The data ceiling's lock: one yes at a time per organisation, on either
@@ -671,16 +681,14 @@ router.post('/paths/yes', authenticate, requireBillingWrite, async (req: Authent
       return { tier: allowanceOf(await store.grants(asTenantId(tenantId))).tier, order } as const;
     });
     if ('detailsFirst' in outcome) {
-      return void res
-        .status(409)
-        .json({ error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST, reason: INVOICE_DETAILS_FIRST });
+      return void writeRefusal(res, 409, { error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST });
     }
-    if ('refused' in outcome) {
-      const reason =
+    if (outcome.refused !== undefined) {
+      const message =
         outcome.refused === 'offer_changed'
           ? 'The price has changed since the page was shown. Look at the new price before saying yes.'
           : 'Your organisation already runs that many at the same time. Start again to see where it stands.';
-      return void res.status(409).json({ error: outcome.refused, message: reason, reason });
+      return void writeRefusal(res, 409, { error: outcome.refused, message });
     }
     await confirmOrder(req, tenantId, outcome.order);
     res.json({ tier: pathsTier(outcome.tier) });
@@ -735,7 +743,7 @@ function pickBody(state: BilledNow, holds: boolean) {
 router.get('/pick', authenticate, requireBillingRead, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const state = await withTenantDb(tenantId, getSharedPool(), (db) =>
       readBilledNow(db, asTenantId(tenantId), new Date()),
     );
@@ -766,15 +774,15 @@ const PickSchema = z.object({
 router.post('/pick', authenticate, requireBillingWrite, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = PickSchema.safeParse(req.body);
     if (!parsed.success) {
-      const reason = 'Say the tier you pick and the monthly price you were shown.';
-      return void res.status(400).json({ error: 'invalid_pick', message: reason, reason });
+      const message = 'Say the tier you pick and the monthly price you were shown.';
+      return void writeRefusal(res, 400, { error: 'invalid_pick', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
-      const reason = 'Nothing is charged during the Alpha, so there is nothing to agree to yet.';
-      return void res.status(409).json({ error: 'nothing_charged_during_the_alpha', message: reason, reason });
+      const message = 'Nothing is charged during the Alpha, so there is nothing to agree to yet.';
+      return void writeRefusal(res, 409, { error: 'nothing_charged_during_the_alpha', message });
     }
     const outcome = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       // The yeses' lock: one pick or yes at a time per organisation, so two
@@ -797,16 +805,12 @@ router.post('/pick', authenticate, requireBillingWrite, async (req: Authenticate
       return { from: decision.from, state: await readBilledNow(db, asTenantId(tenantId), now), order } as const;
     });
     if ('detailsFirst' in outcome) {
-      return void res
-        .status(409)
-        .json({ error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST, reason: INVOICE_DETAILS_FIRST });
+      return void writeRefusal(res, 409, { error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST });
     }
     const holds = holdsAtCeiling(process.env.OWNPACE_STAGE);
-    if ('refused' in outcome) {
-      const reason = 'What may be picked has changed since the page was shown. Look at the tiers again before picking.';
-      return void res
-        .status(409)
-        .json({ error: outcome.refused, message: reason, reason, pick: pickBody(outcome.state, holds) });
+    if (outcome.refused !== undefined) {
+      const message = 'What may be picked has changed since the page was shown. Look at the tiers again before picking.';
+      return void writeRefusal(res, 409, { error: outcome.refused, message }, { pick: pickBody(outcome.state, holds) });
     }
     if (outcome.order) await confirmOrder(req, tenantId, outcome.order);
     res.json({ from: outcome.from, ...pickBody(outcome.state, holds) });
@@ -847,7 +851,7 @@ function yearBody(offer: YearOffer, holds: boolean) {
 router.get('/year', authenticate, requireBillingRead, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const offer = await withTenantDb(tenantId, getSharedPool(), (db) =>
       readYearOffer(db, asTenantId(tenantId), new Date()),
     );
@@ -888,15 +892,15 @@ async function localeOf(db: PgDatabase, tenantId: string): Promise<NotificationL
 router.post('/year', authenticate, requireBillingWrite, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = YearSchema.safeParse(req.body);
     if (!parsed.success) {
-      const reason = 'Say the tier, the price of the year you were shown, and how many years you saw.';
-      return void res.status(400).json({ error: 'invalid_year', message: reason, reason });
+      const message = 'Say the tier, the price of the year you were shown, and how many years you saw.';
+      return void writeRefusal(res, 400, { error: 'invalid_year', message });
     }
     if (!holdsAtCeiling(process.env.OWNPACE_STAGE)) {
-      const reason = 'Nothing is charged during the Alpha, so there is nothing to order yet.';
-      return void res.status(409).json({ error: 'nothing_charged_during_the_alpha', message: reason, reason });
+      const message = 'Nothing is charged during the Alpha, so there is nothing to order yet.';
+      return void writeRefusal(res, 409, { error: 'nothing_charged_during_the_alpha', message });
     }
     const outcome = await withTenantDb(tenantId, getSharedPool(), async (db) => {
       // The yeses' lock: one order at a time per organisation, so two presses order once.
@@ -942,16 +946,12 @@ router.post('/year', authenticate, requireBillingWrite, async (req: Authenticate
       } as const;
     });
     if ('detailsFirst' in outcome) {
-      return void res
-        .status(409)
-        .json({ error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST, reason: INVOICE_DETAILS_FIRST });
+      return void writeRefusal(res, 409, { error: 'invoice_details_first', message: INVOICE_DETAILS_FIRST });
     }
     const holds = holdsAtCeiling(process.env.OWNPACE_STAGE);
-    if ('refused' in outcome) {
-      const reason = 'What a year would be has changed since the page was shown. Look at it again before ordering.';
-      return void res
-        .status(409)
-        .json({ error: outcome.refused, message: reason, reason, year: yearBody(outcome.offer, holds) });
+    if (outcome.refused !== undefined) {
+      const message = 'What a year would be has changed since the page was shown. Look at it again before ordering.';
+      return void writeRefusal(res, 409, { error: outcome.refused, message }, { year: yearBody(outcome.offer, holds) });
     }
     // Invalidates nothing on failure: the order stands whatever the mail server does.
     await confirmYear(req, tenantId, outcome);
@@ -1053,7 +1053,7 @@ const WITHDRAWAL_CLOSED: Record<Extract<WithdrawalWindow, { kind: 'closed' }>['r
 router.get('/withdrawal', authenticate, requireBillingRead, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const now = new Date();
     const { window, party, yesAsksToBegin } = await withTenantDb(tenantId, getSharedPool(), async (db) => ({
       window: await readWithdrawalWindow(db, asTenantId(tenantId), now),
@@ -1088,11 +1088,11 @@ const WithdrawalSchema = z.object({
 router.post('/withdrawal', authenticate, requireBillingWrite, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
     const parsed = WithdrawalSchema.safeParse(req.body);
     if (!parsed.success) {
-      const reason = 'Say your name, and the email address the confirmation goes to.';
-      return void res.status(400).json({ error: 'invalid_withdrawal', message: reason, reason });
+      const message = 'Say your name, and the email address the confirmation goes to.';
+      return void writeRefusal(res, 400, { error: 'invalid_withdrawal', message });
     }
     const pool = getSharedPool();
     const [organisation] = await withTenantDb(tenantId, pool, (db) =>
@@ -1108,8 +1108,12 @@ router.post('/withdrawal', authenticate, requireBillingWrite, async (req: Authen
       ),
     );
     if (outcome.kind === 'closed') {
-      const reason = WITHDRAWAL_CLOSED[outcome.reason];
-      return void res.status(409).json({ error: 'withdrawal_closed', why: outcome.reason, message: reason, reason });
+      return void writeRefusal(
+        res,
+        409,
+        { error: 'withdrawal_closed', message: WITHDRAWAL_CLOSED[outcome.reason] },
+        { why: outcome.reason },
+      );
     }
     // After the commit, and never a throw: the withdrawal stands whatever the
     // mail server does, and the answer says what became of the mail.
@@ -1153,7 +1157,7 @@ router.get('/usage/history', authenticate, requireBillingRead, async (req: Authe
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
 
     /**
@@ -1289,7 +1293,7 @@ router.get('/party', authenticate, requireBillingRead, async (req: Authenticated
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
 
     // The one reading of "the number as stored, and the latest answer for it",
@@ -1327,7 +1331,7 @@ router.put('/party', authenticate, requireBillingWrite, async (req: Authenticate
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const body = BillingPartySchema.parse(req.body);
 
@@ -1360,10 +1364,7 @@ router.put('/party', authenticate, requireBillingWrite, async (req: Authenticate
     res.json({ party });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: 'Validation error',
-        details: error.issues,
-      });
+      refuseInvalid(res, 'invalid_body', error.issues);
     } else {
       serverFault(res, 'billing_party_write_failed', 'saving your invoice details', error);
     }
@@ -1398,7 +1399,7 @@ router.post('/party/check-vat', authenticate, requireBillingWrite, async (req: A
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     // Read the config BEFORE asking anything: a misconfigured requester must
     // fail loudly here, not silently strip every check of its consultation
@@ -1413,24 +1414,29 @@ router.post('/party/check-vat', authenticate, requireBillingWrite, async (req: A
     );
     const party = rows[0];
     if (!party || party.kind !== 'business' || !party.vatNumber) {
-      return res.status(409).json({
+      return void writeRefusal(res, 409, {
         error: 'nothing_to_check',
-        reason:
+        message:
           'Only a business with a stored VAT number can be checked against VIES — save the invoice details first.',
       });
     }
 
     const parsed = parseVatForVies(party.countryCode, party.vatNumber);
     if (!parsed.ok) {
-      return res.status(409).json({ error: 'vat_not_checkable', reason: parsed.reason });
+      return void writeRefusal(res, 409, { error: 'vat_not_checkable', message: parsed.reason });
     }
 
     const outcome = await checkVat({ memberState: parsed.memberState, number: parsed.number }, requester);
     if (outcome.kind === 'not_checkable') {
-      return res.status(409).json({ error: 'vat_not_checkable', reason: outcome.reason });
+      return void writeRefusal(res, 409, { error: 'vat_not_checkable', message: outcome.reason });
     }
     if (outcome.kind === 'unavailable') {
-      return res.status(503).json({ error: 'vies_unavailable', reason: outcome.reason });
+      // What a fetch threw names where it tried: the log's to read, never the
+      // answer's (workplan 0182 §3). The answer says the sentence of ours.
+      if (outcome.cause !== undefined) {
+        log.warn(`[billing] organisation ${tenantId}: VIES could not be reached`, { error: outcome.cause });
+      }
+      return void writeRefusal(res, 503, { error: 'vies_unavailable', message: outcome.reason });
     }
 
     const [consultation] = await withTenantDb(tenantId, getSharedPool(), async (db) =>
@@ -1470,7 +1476,7 @@ router.get('/invoices', authenticate, requireBillingRead, async (req: Authentica
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
 
     const invoices = await withTenantDb(tenantId, getSharedPool(), async (db) => {
@@ -1525,11 +1531,11 @@ router.get('/invoices/:invoiceId', authenticate, requireBillingRead, async (req:
   try {
     const invoiceId = req.params.invoiceId;
     if (!invoiceId || Array.isArray(invoiceId)) {
-      return res.status(400).json({ error: 'Bad Request', message: 'Invoice ID required' });
+      return void writeRefusal(res, 400, INVOICE_ID_REQUIRED);
     }
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
 
     const invoices = await withTenantDb(tenantId, getSharedPool(), async (db) => {
@@ -1563,10 +1569,7 @@ router.get('/invoices/:invoiceId', authenticate, requireBillingRead, async (req:
     });
 
     if (invoices.length === 0) {
-      res.status(404).json({
-        error: 'Not found',
-        message: 'Invoice not found',
-      });
+      writeRefusal(res, 404, INVOICE_NOT_FOUND);
       return;
     }
 
@@ -1589,10 +1592,10 @@ router.get('/invoices/:invoiceId/pdf', authenticate, requireBillingRead, async (
   try {
     const invoiceId = req.params.invoiceId;
     if (!invoiceId || Array.isArray(invoiceId)) {
-      return void res.status(400).json({ error: 'Bad Request', message: 'Invoice ID required' });
+      return void writeRefusal(res, 400, INVOICE_ID_REQUIRED);
     }
     const tenantId = req.tenantId;
-    if (!tenantId) return void res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+    if (!tenantId) return void writeRefusal(res, 401, NOT_SIGNED_IN);
 
     const rows = await withTenantDb(tenantId, getSharedPool(), async (db) =>
       db
@@ -1606,10 +1609,10 @@ router.get('/invoices/:invoiceId/pdf', authenticate, requireBillingRead, async (
         .where(and(eq(schema.invoice.id, invoiceId), eq(schema.invoice.tenantId, tenantId))),
     );
     const invoice = rows[0];
-    if (!invoice) return void res.status(404).json({ error: 'Not found', message: 'Invoice not found' });
+    if (!invoice) return void writeRefusal(res, 404, INVOICE_NOT_FOUND);
     if (!invoice.moneybirdId || !invoice.invoiceNumber || invoice.status === 'draft') {
-      const reason = 'This invoice is being prepared and has no document yet: it has one once it is numbered.';
-      return void res.status(409).json({ error: 'no_document_yet', message: reason, reason });
+      const message = 'This invoice is being prepared and has no document yet: it has one once it is numbered.';
+      return void writeRefusal(res, 409, { error: 'no_document_yet', message });
     }
 
     const books = moneybirdFromEnv(process.env);
@@ -1620,15 +1623,15 @@ router.get('/invoices/:invoiceId/pdf', authenticate, requireBillingRead, async (
         invoiceId,
         configured: books.kind,
       });
-      const reason = "The invoice's document cannot be fetched right now. Ask us for it, and name the invoice number.";
-      return void res.status(503).json({ error: 'document_unavailable', message: reason, reason });
+      const message = "The invoice's document cannot be fetched right now. Ask us for it, and name the invoice number.";
+      return void writeRefusal(res, 503, { error: 'document_unavailable', message });
     }
 
     const fetched = await downloadInvoicePdf(books.config, invoice.moneybirdId);
     if (fetched.kind !== 'pdf') {
       log.warn('[billing] invoice pdf: not fetched', { invoiceId, kind: fetched.kind, reason: fetched.reason });
-      const reason = "The invoice's document cannot be fetched right now. Try again in a minute.";
-      return void res.status(503).json({ error: 'document_unavailable', message: reason, reason });
+      const message = "The invoice's document cannot be fetched right now. Try again in a minute.";
+      return void writeRefusal(res, 503, { error: 'document_unavailable', message });
     }
     const filename = `Ownpace-invoice-${invoice.invoiceNumber.replace(/[^A-Za-z0-9._-]/g, '_')}.pdf`;
     res.setHeader('Content-Type', 'application/pdf');
@@ -1658,11 +1661,11 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
   try {
     const invoiceId = req.params.invoiceId;
     if (!invoiceId || Array.isArray(invoiceId)) {
-      return res.status(400).json({ error: 'Bad Request', message: 'Invoice ID required' });
+      return void writeRefusal(res, 400, INVOICE_ID_REQUIRED);
     }
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
 
     // Get invoice from database
@@ -1686,19 +1689,13 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
     });
 
     if (invoices.length === 0) {
-      res.status(404).json({
-        error: 'Not found',
-        message: 'Invoice not found',
-      });
+      writeRefusal(res, 404, INVOICE_NOT_FOUND);
       return;
     }
 
     const invoice = invoices[0];
     if (!invoice) {
-      res.status(404).json({
-        error: 'Not found',
-        message: 'Invoice not found',
-      });
+      writeRefusal(res, 404, INVOICE_NOT_FOUND);
       return;
     }
 
@@ -1708,8 +1705,8 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
     // but by then real money would already be moving — the order of these
     // two lines is the point.
     if (invoice.status === 'paid' || invoice.status === 'void') {
-      res.status(409).json({
-        error: 'Conflict',
+      writeRefusal(res, 409, {
+        error: invoice.status === 'paid' ? 'already_paid' : 'invoice_void',
         message: `Invoice is ${invoice.status} and cannot be paid`,
       });
       return;
@@ -1721,8 +1718,8 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
     // draft -> sent without the number anyway, after Mollie would have been
     // asked. So the refusal comes first.
     if (invoice.status === 'draft') {
-      res.status(409).json({
-        error: 'Conflict',
+      writeRefusal(res, 409, {
+        error: 'not_issued_yet',
         message: 'This invoice has not been issued yet, so there is nothing to pay.',
       });
       return;
@@ -1730,8 +1727,8 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
     // Nor a credit note (0111 slice 7a): it is money owed to the
     // organisation, never money it pays, and its total is negative.
     if (invoice.kind === 'credit_note') {
-      res.status(409).json({
-        error: 'Conflict',
+      writeRefusal(res, 409, {
+        error: 'credit_note',
         message: 'This is a credit note: it is credited to you, and there is nothing to pay.',
       });
       return;
@@ -1745,8 +1742,8 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
     );
     const due = Number(invoice.total) - credited;
     if (due <= 0) {
-      res.status(409).json({
-        error: 'Conflict',
+      writeRefusal(res, 409, {
+        error: 'credited_in_full',
         message: 'This invoice is credited in full: there is nothing left to pay.',
       });
       return;
@@ -1784,7 +1781,7 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
         paymentId: payment.id,
         status: payment.status,
       });
-      res.status(502).json({ error: 'no_checkout', message: NO_CHECKOUT.en, messageNl: NO_CHECKOUT.nl });
+      writeRefusal(res, 502, { error: 'no_checkout', message: NO_CHECKOUT.en, messageNl: NO_CHECKOUT.nl });
       return;
     }
 
@@ -1836,7 +1833,7 @@ router.get('/payment-methods', authenticate, requireBillingRead, async (req: Aut
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
 
     const paymentMethods = await withTenantDb(tenantId, getSharedPool(), async (db) => {
@@ -1875,7 +1872,7 @@ router.post('/payment-methods', authenticate, requireBillingWrite, async (req: A
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
     }
     const body = z.object({
       type: z.enum(['card', 'banktransfer', 'other']),
@@ -1905,10 +1902,7 @@ router.post('/payment-methods', authenticate, requireBillingWrite, async (req: A
     });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({
-        error: 'Validation error',
-        details: error.issues,
-      });
+      refuseInvalid(res, 'invalid_body', error.issues);
     } else {
       serverFault(res, 'payment_method_failed', 'adding this payment method', error);
     }
@@ -1928,11 +1922,11 @@ router.patch(
     try {
       const paymentMethodId = req.params.paymentMethodId;
       if (!paymentMethodId || Array.isArray(paymentMethodId)) {
-        return res.status(400).json({ error: 'Bad Request', message: 'Payment method ID required' });
+        return void writeRefusal(res, 400, { error: 'payment_method_id_required', message: 'Payment method ID required' });
       }
       const tenantId = req.tenantId;
       if (!tenantId) {
-        return res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID required' });
+        return void writeRefusal(res, 401, NOT_SIGNED_IN);
       }
 
       // First, unset all default payment methods for this tenant
@@ -1956,10 +1950,7 @@ router.patch(
       });
 
       if (!paymentMethod) {
-        res.status(404).json({
-          error: 'Not found',
-          message: 'Payment method not found',
-        });
+        writeRefusal(res, 404, { error: 'payment_method_not_found', message: 'Payment method not found' });
         return;
       }
 

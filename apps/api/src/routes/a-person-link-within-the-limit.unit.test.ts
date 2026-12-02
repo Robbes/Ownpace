@@ -145,7 +145,7 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
 
     expect(seventh.status).toBe(409);
     expect(seventh.body).toMatchObject({ error: 'grant_links_at_limit', live: 6, limit: 6 });
-    expect(seventh.body.reason).toBe(
+    expect(seventh.body.message).toBe(
       'This organisation has 6 grant links that can still be used, and may hold 6 at once: ' +
         'as many as its tier, Free, runs migrations at the same time. ' +
         'Revoke one that is no longer needed, or wait until one is used or expires.',
@@ -209,7 +209,7 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
     const thirteenth = await issue();
 
     expect(thirteenth.body).toMatchObject({ error: 'grant_links_at_limit', live: 12, limit: 12 });
-    expect(thirteenth.body.reason).toContain('as many as its tier, Medium, runs migrations at the same time');
+    expect(thirteenth.body.message).toContain('as many as its tier, Medium, runs migrations at the same time');
   });
 
   it("holds the operator's number while it stands, and the tier's again once its day has passed", async () => {
@@ -221,7 +221,7 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
     for (let n = 0; n < 8; n++) expect((await issue()).status).toBe(201);
     const ninth = await issue();
     expect(ninth.body).toMatchObject({ live: 8, limit: 8 });
-    expect(ninth.body.reason).toMatch(/: the number set for this organisation through \d{4}-\d{2}-\d{2}\. /);
+    expect(ninth.body.message).toMatch(/: the number set for this organisation through \d{4}-\d{2}-\d{2}\. /);
 
     await q(`UPDATE grant_link_allowance SET until = now() - interval '1 second' WHERE tenant_id = $1`, [TENANT]);
 
@@ -237,7 +237,7 @@ describe('as many live grant links as the tier runs migrations (0108 T8 (d))', (
     for (let n = 0; n < 9; n++) expect((await issue()).status).toBe(201);
     const tenth = await issue();
     expect(tenth.body).toMatchObject({ error: 'grant_links_at_limit', live: 9, limit: 9 });
-    expect(tenth.body.reason).toMatch(
+    expect(tenth.body.message).toMatch(
       /: as many as the room set for this organisation through \d{4}-\d{2}-\d{2} runs migrations at the same time\. /,
     );
 

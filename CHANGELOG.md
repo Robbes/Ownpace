@@ -55,6 +55,177 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   helper in another file, or `next(err)`. `messagePair` (`@openmig/shared`) puts a sentence and
   its Dutch on the wire as `message` and `messageNl`, as `reasonPair` does for `reason`. Nothing
   the API answers changes yet.
+- **The migrations' routes refuse in the one shape** (workplan 0182 T3, group 1; #2302, reviewed in #2294). Every
+  refusal the routes in `apps/api/src/routes/migrations/` write themselves (`/api/migrations` itself
+  and its doors in `index.ts`; the queues, sharing, Finish, verify, apply and confirm doors in
+  `operating-routes.ts`; the Google, Dropbox, Microsoft and Cirrux consents' doors; a migration's
+  links; Finish's two checks; *Sync now*; and the destination's space), and their id reader's, now
+  goes through `writeRefusal`, and a validation's through `refuseInvalid`. The doors in front of
+  them (sign-in, roles, the body reader) answer as they did, and move with the last group. `error`
+  is always a code, `message` the sentence, `messageNl` its Dutch where the server has it, and a
+  door's own fields (`fields`, `details`, `refused`, `tier`, `existingMappingId`,
+  `startsWhenGranted`, `grantees`, `code`, `personId`, `retryAfterMs`, `nextPassAt` and the others)
+  beside them, unchanged. A refusal that said its sentence as `reason`, or as both `message` and
+  `reason`, says it once, as `message`, and its `reasonNl` became `messageNl`; a `hint`, which named
+  what to do instead, now ends `message`. Codes renamed where a program might have matched them:
+  `Not found` → `migration_not_found` (a link's → `link_not_found`; for an id that is no UUID, the
+  code its door answers a row it does not find with: `migration_not_found`, `link_not_found` or
+  `share_not_found`), `Unauthorized` → `not_signed_in`, `Validation error` → `invalid_body` (the
+  issues stay as `details`, and `message` sums them up), `mappingId is required` →
+  `mapping_id_required`, `hash is required` → `hash_required`, `linkId is required` →
+  `link_id_required`, Start's `Conflict` past the cutover → `after_cutover`, *Sync now*'s `Conflict`
+  on a paused migration → `paused`, the create door's refusal of a reused account it cannot use
+  (`Validation error`) → `invalid_connection`, the sharing rescan's two `Conflict`s →
+  `address_unstated` (the appliance's code for the same fact) and `test_migration`, the apply
+  presses' and a sharing decision's `not_found` under a 404 → `item_not_found` and
+  `share_not_found`, and the sentences that were codes:
+  `no confirmed, open disappearance under that natural key` → `deletion_not_found`,
+  `no open move under that natural key` → `move_not_found`,
+  `no unresolved failure under that natural key` → `failure_not_found`, `unknown action '…'` and
+  `unknown action` → `unknown_action`, `unknown domain '…'` → `unknown_domain`,
+  `unknown category '…'` → `unknown_category`,
+  `a group decision has to say WHICH failures it is for` → `match_required`,
+  `this migration's failure text is not shown, so it cannot be matched` → `failure_text_not_shown`,
+  Finish's sentence → `finish_refused` (its `code` stays), and the three 502s
+  `Could not start the scan` → `scan_not_started`, `Could not queue the removal` →
+  `removal_not_queued`, `Could not start the confirmation` → `confirmation_not_started`. The MX
+  check's pace (`mx_check_paced`), which said no sentence, now says the Finish page's own English:
+  *Checked a moment ago; try again in a few seconds.* The web reads a refused queue or sharing press
+  through one reader, `refusalWords`: `message` first, the appliance's `reason` and `hint` after it
+  until the appliance moves too (0182 T4), and on the sharing page the Dutch the server sent with
+  it, `messageNl`, or the rate limit's `reasonNl` beside the same sentence (0182 §2.4). The managed
+  smoke reads a sharing press's `message`. Statuses do not change, and neither do 500s, nor the
+  pages a consent's callback answers a browser with.
+- **Tenants, members, support and the smaller routes refuse in the one shape** (workplan 0182 T3,
+  group 4; #2302, reviewed in #2298). Every refusal the operator's support routes (`/api/support`), the organisation's
+  own and its members' (`/api/tenants`), the access queue and the knock (`/api/access-requests`),
+  the decision queue, the people, the permission report, the setup checklist, `/api/me`, the
+  platform hold, the invitations, the address changes, the shared addresses and the attention list
+  write themselves now goes through `writeRefusal`, and a validation's through `refuseInvalid`: a
+  code in `error`, the sentence it always said in `message`, its Dutch in `messageNl` where the
+  server has it, and a door's own fields (`field`, `allowed`, `held`, `neverTouched`,
+  `retryAfterSeconds`, `organisations`, `confirmWith`, `personId`, `stale`, `current`, `code`, an
+  address change's `field`, `row` and `file`) beside them, unchanged. The doors in front of them
+  (sign-in, roles, the body reader) answer as they did, and move with the last group, among them the
+  membership refusal the web knows by its words (*No active membership for this tenant*,
+  `middleware/auth.ts`). A refusal that said its sentence as `reason`, or as `message` and `reason`
+  both, says it once, as `message`: the close's `bad_window` and `not_open`, the reopen's
+  `cannot_reopen`, the retired delete's `use_close`, the phone number's `not_a_phone_number` and
+  `invalid_body`, and the setup checklist's `invalid_path`, `invalid_body` and `unknown_step`. The
+  acceptance's `acceptance_not_asked` and `version_not_current`, which said their Dutch as
+  `messageNl` and `reasonNl` both, say it once, as `messageNl`. The organisation's reopen said the
+  text its refusal was thrown with, which names the organisation by its id; it says a sentence of
+  ours, *This organisation cannot be reopened: it is not closed, or the time to reopen it has
+  passed.*, and both reopens know that refusal by its type, `OrganisationNotReopenable`
+  (`@openmig/managed`), rather than by its words. Codes renamed where a program might have matched
+  them: `Unauthorized` → `not_signed_in`; `Validation error` → `invalid_body`, or `invalid_query`
+  for the decision queue's query (the issues stay as `details`, and `message` sums them up);
+  `Bad request` and `Bad Request` → `invalid_path` (a path id that is no uuid), `invalid_query` (a
+  cursor, a log filter, a page size or a request state, with `field` where it was named),
+  `query_too_short`, `member_id_required`, `tenant_id_required`, `request_id_required`,
+  `decision_id_required`, `category_required`, `invalid_body` (a body of the wrong shape),
+  `last_owner`, `self_removal` or `missing_mailbox` (the appliance's code for the same refusal);
+  `Not found` and `Not Found` → `organisation_not_found`, `migration_not_found`, `member_not_found`,
+  `credit_note_not_found`, `access_request_not_found`, `invitation_not_found` or `hold_not_found` (a
+  lift with no hold open), and for a hold asked for by somebody who is no operator, to whom that
+  door is not there, `route_not_found` with *There is nothing at this address.*; `Forbidden` →
+  `not_permitted`; `Conflict` → `already_given_back`, `late_refund`, `already_invited`,
+  `already_member`, `no_open_invitation`, `already_an_owner`, `already_decided`, `not_pending`,
+  `address_unstated` (the appliance's code for the same fact), `test_organisation` or
+  `test_migration` (each also still as `code`); `Too many requests` → `too_many_access_requests`;
+  and `method_not_allowed`, the 405's own name, → `tenant_creation_unavailable`. An id that is no
+  uuid is answered under the code its door answers a row it does not find with:
+  `organisation_not_found` for an organisation, `member_not_found`, `access_request_not_found`,
+  `invitation_not_found`, and `migration_not_found` for the permission report's `mappingId`. The
+  decision queue is the exception: it answers a well-formed id it does not hold open with the 409
+  `not_pending`, because it cannot tell an unknown decision from one answered already, and an id
+  that is no uuid keeps the id reader's 404, so it says `decision_not_found`, a code no other answer
+  of the queue says. The web reads these refusals through `serverMessage` and the readers it had,
+  which read `message` first, and matches the codes it already matched; the Team page and the
+  *Needs you* page, which read a refusal themselves, say a validation's refusal in their own words,
+  in the reader's language, as before it carried a sentence (`sentenceForThePerson`), since its
+  sentence is the schema's English. The web's tests send the codes the API sends. Statuses do not
+  change, and neither do 500s.
+
+- **Billing's refusals say why in one shape** (workplan 0182 T3, group 2; #2302, reviewed in #2295). Every refusal the billing
+  routes write themselves, `/api/billing`'s and Mollie's webhook's (`/api/billing/webhooks/mollie`),
+  goes through the one writer: `error` is a code, `message` the sentence, `messageNl` its Dutch
+  where the server has it, and a door's own fields beside them (`ceiling`, `pick`, `year`, a closed
+  withdrawal's `why`, a validation's `details`). The doors in front of the routes still answer as
+  they did, and move with the last group: `authenticate` and `requireRole` (an expired token is
+  still `Unauthorized`, "Token expired"), the 404 for an id that is no UUID, and the body readers in
+  front of the webhook. No refusal answers `reason` beside `message` any more, and the VAT check's
+  409s and 503, which said their sentence only as `reason`, say it as `message`. Where `error` held
+  a status's name or a sentence, it is a code now: `Unauthorized`, where a route found no
+  organisation on the request, is `not_signed_in`; `Bad Request` is `invoice_id_required` or
+  `payment_method_id_required`; `Not found` is `invoice_not_found` or `payment_method_not_found`,
+  and `route_not_found` for the webhook's address check in production; `Conflict`, paying an invoice
+  there is nothing to pay on, is `already_paid`, `invoice_void`, `not_issued_yet`, `credit_note` or
+  `credited_in_full`; `Validation error` is `invalid_body` (the invoice details and a payment
+  method), its issues summed up as `message` and kept as `details`; and the webhook's
+  `Missing payment ID` is `payment_id_required`. Every other code stays as it was
+  (`invoice_details_first`, `offer_changed`, `nothing_charged_during_the_alpha`, `vat_not_checkable`
+  and the rest), and so does every status: Mollie reads the webhook's. The address check's 404,
+  which said only `Not found`, says "There is nothing at this address." An unreachable VIES is
+  answered "VIES could not be reached — ask again later." where the 503 said what the fetch threw,
+  which named the address it tried: that error goes to the server's log now, never to the answer
+  (0182 §3). The billing pages say these refusals through `serverMessage`, as before. Billing leaves
+  the guard's list of refusals written in place, now 497: 68 moved, and the configuration 500 for
+  half a VIES requester pair is named beside the other two configuration 500s, in both guards, as an
+  answer that is no refusal (a reclassification, so the guard's starting count is 565).
+
+- **The link holders' pages refuse in the one shape** (workplan 0182 T3, group 3; #2302, reviewed in #2297). Every
+  refusal the routes a link holder meets write themselves now goes through `writeRefusal`, and a
+  validation's through `refuseInvalid`: a grant link's page, its button, its password card and its
+  new address (`/api/grant/:link…`), the progress page, its withdrawal and its new address
+  (`/api/view/:link…`), reporting a link (`…/:link/report`), the gift doors (`/api/gifts…`: the
+  giver's, the code door's and the operator's), and a person's own links
+  (`/api/people/:personId/links`). `error` is a code, `message` the sentence and `messageNl` its
+  Dutch, in the register of the person whose link it answers, and a door's own fields stay beside
+  them (`limit`, `until`, `live`, `field`, `faces`, `tries`, a validation's `details`). Every
+  `reasonNl` these routes refused with is a `messageNl` now, with the same Dutch; a refusal that
+  said its sentence as `reason`, or as both `message` and `reason`, says it once, as `message`. A
+  card that cannot be asked keeps saying why in its own `notReady`, which is no refusal (0182 D7).
+  Codes renamed where a program might have matched them: a button for a provider the API has no door
+  for, and the password door for a migration's own link, `not_found` → `route_not_found` ("There is
+  nothing at this address."); a card with no tries left, `locked` → `card_locked`, as a code is
+  never its status's own name (423 Locked); on the gift doors `Unauthorized` → `not_signed_in`,
+  `Bad request` → `no_organisation`, `Validation error` → `invalid_body`, `Not Found` →
+  `gift_not_found` (and for an id that is no UUID, in the giver's or the operator's words),
+  `rule_not_found` or `member_not_found`, `Conflict` → `gift_not_unused`, and `Too many requests` →
+  `too_many_tries`; on a person's links `Unauthorized` → `not_signed_in` and `Not found` →
+  `link_not_found`. Every other code stays (`not_ready`, `not_this_account`, `gift_refused`, `full`,
+  `too_many_reports`, the view's 409 `not_found` and the rest), and so does every status. The
+  password door's answers that were a code alone now carry an English sentence of ours as well
+  (`too_many_tests`, `json_only`, `body_too_large`, the body's five, `refused_login`, `unreachable`,
+  `face_missing`, `card_locked`), and its `already_connected` and `not_this_account` before a test
+  say the sentences, in both languages, that the same door already said for them after one. The web
+  reads these refusals by one rule, `refusalSentence` in `link-refusal.ts`, which `linkRefusal`, the
+  password card and the code door share, so a Dutch link holder reads each moved refusal in Dutch,
+  and the rate limit's `reasonNl` still; `refusalSaid` is gone. The password card says the codes it
+  always worded itself in the reader's language, and never the English beside them; and every link
+  page, the code door's among them, says a validation's refusal (its issues as `details`, its
+  sentence the schema's English) and `route_not_found` in its own words, as it did when they carried
+  no sentence. The managed smoke reads `card_locked` and a person's second stop's `messageNl`, as
+  its gate's guards now hold, and the grant link's integration tests read `card_locked`. Group 3
+  moves 77 refusals written in place and 4 answered another way, so the guard's ceilings on this
+  branch are 489 and 19.
+
+- **The connections, the problem reports and the reports of an unreadable answer refuse in the
+  one shape** (workplan 0182 T3, group 5a; #2302, reviewed in #2299). Every refusal `apps/api/src/routes/connections.ts`
+  (`/api/connections`: the list, the add door, a Test, the folders, a rotation and a delete),
+  `problem-reports.ts` (`/api/problem-reports` and its preview) and `unreadable-answers.ts`
+  (`/api/unreadable-answers`) write themselves, and the connections' id reader's, now goes through
+  `writeRefusal`. The doors in front of them (sign-in, the closed organisation, the texts not
+  accepted, the limit on tests) answer as they did, and move with the last group. `error` is always
+  a code, `message` the sentence each said before as `reason`, or as `message` beside the status's
+  name, and `messageNl` its Dutch where the server has it: a rotation refused for an account the
+  person connected themselves keeps its Dutch so. A door's own fields stay beside them, unchanged:
+  `fields`, `migrations` and `used`, and `field`. Codes renamed where a program might have matched
+  them: the connections' `not_found` → `connection_not_found`, for an id that is no UUID too, and
+  `Unauthorized` → `not_signed_in`; every other code stays. A Test's and a folder listing's
+  `{ ok: false, reason }`, and a rotation's `notResumed`, are no refusals and stay as they are. The
+  managed smoke reads `archive_on_server`'s `message`. Statuses do not change, and neither do 500s.
 
 ### Fixed
 

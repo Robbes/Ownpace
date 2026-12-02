@@ -65,6 +65,7 @@ import {
 import { migrationIdOnPage, reportFactsReader, type ReportFactsReader } from '../report-facts.ts';
 import { createZammadTicket, ZammadRefused } from '../services/zammad.ts';
 import { handedOnByABodyParser, readingTheBody } from '../unreadable-body.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import {
   reportChannel,
   sendReportMail,
@@ -75,6 +76,15 @@ import {
 
 /** Five reports an hour, per person. */
 export const PROBLEM_REPORT_LIMIT = { windowMs: 60 * 60 * 1000, max: 5 } as const;
+
+/**
+ * A service with no Zammad and no mail set up, in the one shape every refusal
+ * answers (workplan 0182 T3): an answer about this service, not a fault.
+ */
+const REPORTING_UNAVAILABLE = {
+  error: 'reporting_unavailable',
+  message: 'Reporting a problem is not set up on this service.',
+} as const;
 
 /**
  * Sixty previews an hour, per person: one each time the form is opened, far
@@ -210,24 +220,22 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
     if (!channel) {
       // Not set up is an answer about this service, not a fault: a 404, as for
       // a door it does not have, never a 5xx (workplan 0178).
-      res.status(404).json({
-        error: 'reporting_unavailable',
-        reason: 'Reporting a problem is not set up on this service.',
-      });
+      writeRefusal(res, 404, REPORTING_UNAVAILABLE);
       return;
     }
     const who = req.userId ?? req.userEmail ?? '';
     if (!previewLimiter.take(who)) {
       res.set('Retry-After', String(previewLimiter.retryAfterSeconds(who)));
-      res.status(429).json({
+      writeRefusal(res, 429, {
         error: 'too_many_previews',
-        reason: 'You have opened the report form many times in the last hour. Please wait a little.',
+        message: 'You have opened the report form many times in the last hour. Please wait a little.',
       });
       return;
     }
     const place = parseReportPlace(req.query);
     if (isRefusal(place)) {
-      res.status(place.status).json({ error: 'invalid_report', field: place.field, reason: place.reason });
+      // The field at fault beside the sentence, as the report's own refusal says it.
+      writeRefusal(res, place.status, { error: 'invalid_report', message: place.reason }, { field: place.field });
       return;
     }
     const tenant = req.tenantId ? { tenantId: req.tenantId } : {};
@@ -243,28 +251,25 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
     if (!channel) {
       // Not set up is an answer about this service, not a fault: a 404, as for
       // a door it does not have, never a 5xx (workplan 0178).
-      res.status(404).json({
-        error: 'reporting_unavailable',
-        reason: 'Reporting a problem is not set up on this service.',
-      });
+      writeRefusal(res, 404, REPORTING_UNAVAILABLE);
       return;
     }
     // The address a reply goes to. Without one, a ticket would be a report
     // nobody can answer.
     const email = req.userEmail?.trim();
     if (!email) {
-      res.status(400).json({
+      writeRefusal(res, 400, {
         error: 'no_reply_address',
-        reason: 'Your sign-in carries no email address, so a reply could not reach you.',
+        message: 'Your sign-in carries no email address, so a reply could not reach you.',
       });
       return;
     }
     const who = req.userId ?? email;
     if (!limiter.take(who)) {
       res.set('Retry-After', String(limiter.retryAfterSeconds(who)));
-      res.status(429).json({
+      writeRefusal(res, 429, {
         error: 'too_many_reports',
-        reason: 'You have sent several reports in the last hour. Please wait a little before sending another.',
+        message: 'You have sent several reports in the last hour. Please wait a little before sending another.',
       });
       return;
     }
@@ -284,7 +289,7 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
       const { channel, email } = decided;
       const parsed = parseProblemReport(req.body);
       if (isRefusal(parsed)) {
-        res.status(parsed.status).json({ error: 'invalid_report', field: parsed.field, reason: parsed.reason });
+        writeRefusal(res, parsed.status, { error: 'invalid_report', message: parsed.reason }, { field: parsed.field });
         return;
       }
       if (channel.kind === 'mail') {
@@ -297,9 +302,9 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
         const today = takeReportMail(deps.mailCap);
         if (!today.ok) {
           res.set('Retry-After', String(today.retryAfter));
-          res.status(429).json({
+          writeRefusal(res, 429, {
             error: 'too_many_reports',
-            reason: 'Many reports reached us today. Please try again tomorrow.',
+            message: 'Many reports reached us today. Please try again tomorrow.',
           });
           return;
         }
@@ -340,9 +345,10 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
           err instanceof ZammadRefused ? err.message : err,
         );
         void recordAppEvent(failed);
-        res.status(502).json({
+        // A 502 with a sentence of ours, and the reference the log page finds.
+        writeRefusal(res, 502, {
           error: 'report_not_delivered',
-          reason:
+          message:
             'Your report could not be delivered just now. What you wrote is still in the form: ' +
             `try again in a moment. Reference ${failed.reference}.`,
         });
@@ -373,14 +379,14 @@ export function problemReportRoutes(deps: ProblemReportDeps = {}): Router {
       status?: unknown;
     };
     if (type === 'entity.too.large') {
-      res.status(413).json({
+      writeRefusal(res, 413, {
         error: 'report_too_large',
-        reason: `The report is larger than this service takes (${PROBLEM_REPORT_BODY_LIMIT}): choose a smaller screenshot.`,
+        message: `The report is larger than this service takes (${PROBLEM_REPORT_BODY_LIMIT}): choose a smaller screenshot.`,
       });
       return;
     }
     if ((typeof type === 'string' || handedOnByABodyParser(err)) && typeof status === 'number' && status < 500) {
-      res.status(status).json({ error: 'invalid_report', reason: 'The report did not arrive as JSON this service reads.' });
+      writeRefusal(res, status, { error: 'invalid_report', message: 'The report did not arrive as JSON this service reads.' });
       return;
     }
     next(err);

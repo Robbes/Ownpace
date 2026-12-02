@@ -233,7 +233,9 @@ describe('a share refused on apply is said in our words (0136 T3)', () => {
           .send({ action: 'apply' });
         expect(res.status).toBe(409);
         expect(res.body.error).toBe('target_refused');
-        holds(c, res.body as { reason?: unknown; reasonNl?: unknown }, res.body);
+        // In the one shape (0182 T3): the sentence and its Dutch as `message` and `messageNl`.
+        expect(res.body).not.toHaveProperty('reason');
+        holds(c, { reason: res.body.message, reasonNl: res.body.messageNl }, res.body);
       });
     }
   });
@@ -276,5 +278,51 @@ describe('a share refused on apply is said in our words (0136 T3)', () => {
   it('the rows stay open: nothing was shared', async () => {
     const rows = await sql('SELECT state FROM share_grant WHERE mapping_id = $1', [MAPPING]);
     expect(rows.map((r) => r.state)).toEqual(['open', 'open', 'open']);
+  });
+});
+
+/**
+ * THE SHARING DOORS' OWN REFUSALS, IN THE ONE SHAPE (workplan 0182 T3): a
+ * press these doors cannot take is refused before anything is asked, under a
+ * code, with the sentence that says what to send instead as `message`.
+ */
+describe('a sharing press refused before anything is asked', () => {
+  const post = (path: string, body: object) => request(app).post(`/api/migrations/${MAPPING}/sharing/${path}`).send(body);
+
+  it('a decision this queue has not', async () => {
+    const res = await post(`${ONE_ROW}/decision`, { action: 'share-it-anyway' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'unknown_action',
+      message:
+        "Unknown action. A sharing row can be applied ('apply'), ticked off as done by hand ('done'), or skipped ('skip').",
+    });
+  });
+
+  it('a row this migration has not', async () => {
+    const res = await post('0136f5a0-e29b-41d4-a716-446655440049/decision', { action: 'skip' });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: 'share_not_found',
+      message: 'No sharing-queue row under that id for this migration.',
+    });
+  });
+
+  it('a folder press that names no folder, and an announcement with no note', async () => {
+    const folder = await post('apply-folder', { confirmed: {} });
+    expect(folder.status).toBe(400);
+    expect(folder.body).toEqual({
+      error: 'parent_key_required',
+      message: 'Name the container to apply, as `parentKey` — the id the sharing rows carry.',
+    });
+
+    const announce = await post('announce', { note: '   ' });
+    expect(announce.status).toBe(400);
+    expect(announce.body).toEqual({
+      error: 'note_required',
+      message:
+        'The announcement must say where things live now — write one or two sentences with the new location. ' +
+        'The product cannot know where a by-hand share landed.',
+    });
   });
 });

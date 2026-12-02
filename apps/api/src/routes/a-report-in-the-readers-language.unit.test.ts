@@ -117,7 +117,8 @@ describe('GET /api/permissions/report that names no mailbox', () => {
       const res = await request(app).get(`/api/permissions/report${query}`);
       expect(res.status).toBe(400);
       expect(res.body).toEqual({
-        error: 'Bad Request',
+        // The appliance's code for the same refusal (workplan 0182 T3).
+        error: 'missing_mailbox',
         message:
           'a mailbox is required: GET /api/permissions/report?mailbox=someone@example.com ' +
           '(or ?mappingId=… to resolve it from a migration)',

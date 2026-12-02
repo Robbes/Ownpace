@@ -63,7 +63,7 @@ describe('a page of the audit export', () => {
 
   it("a refusal's own sentence reaches the screen", async () => {
     const said = "A cursor is a line's Timestamp and its ownpace.audit.id, joined by a hyphen.";
-    apiClient.defaults.adapter = serving(400, JSON.stringify({ error: 'Bad request', field: 'after', message: said }), {});
+    apiClient.defaults.adapter = serving(400, JSON.stringify({ error: 'invalid_query', field: 'after', message: said }), {});
 
     const error = await readAuditExportPage('yesterday').catch((e: unknown) => e);
 

@@ -81,3 +81,32 @@ describe('GET /api/setup/source/dropbox', () => {
     expect(res.body.error).toBe('unknown_step');
   });
 });
+
+describe('a request the checklist cannot take, said once as message (workplan 0182 T3)', () => {
+  it('a side that is neither source nor target: 400 invalid_path', async () => {
+    const read = await request(app).get('/api/setup/sideways/dropbox');
+    expect(read.status).toBe(400);
+    expect(read.body).toEqual({ error: 'invalid_path', message: 'The path is /api/setup/{source|target}/{provider}.' });
+    const press = await request(app).put('/api/setup/sideways/dropbox/consent').send({ state: 'done' });
+    expect(press.status).toBe(400);
+    expect(press.body).toEqual({
+      error: 'invalid_path',
+      message: 'The path is /api/setup/{source|target}/{provider}/{stepKey}.',
+    });
+  });
+
+  it('a press with no state of the three: 400 invalid_body', async () => {
+    const res = await request(app).put('/api/setup/source/dropbox/consent').send({ state: 'maybe' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_body', message: "Send { state } — one of 'open', 'done' or 'skipped'." });
+  });
+
+  it('a step the provider does not have: 404 unknown_step, with the step it was asked', async () => {
+    const res = await request(app).put('/api/setup/source/dropbox/no_such_step').send({ state: 'done' });
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({
+      error: 'unknown_step',
+      message: "'no_such_step' is not a setup step for the source 'dropbox'.",
+    });
+  });
+});

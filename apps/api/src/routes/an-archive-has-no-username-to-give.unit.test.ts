@@ -140,7 +140,9 @@ describe('POST /api/connections — the add door', () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('invalid_values');
     expect(res.body.fields).toEqual(['provider']);
-    for (const p of ARCHIVE_PROVIDERS) expect(res.body.reason).toContain(p);
+    // In the one shape (0182 T3): the sentence is `message`.
+    for (const p of ARCHIVE_PROVIDERS) expect(res.body.message).toContain(p);
+    expect(res.body).not.toHaveProperty('reason');
   });
 });
 

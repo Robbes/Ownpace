@@ -358,8 +358,8 @@ describe('the access they gave, and taking it back (0108 T8 (c))', () => {
       config: { headers: new AxiosHeaders() },
       data: {
         error: 'nothing_granted',
-        reason: 'You already withdrew your permission, on 2026-09-24.',
-        reasonNl: 'U hebt uw toestemming op 2026-09-24 al ingetrokken.',
+        message: 'You already withdrew your permission, on 2026-09-24.',
+        messageNl: 'U hebt uw toestemming op 2026-09-24 al ingetrokken.',
       },
     };
     return refused;
@@ -529,7 +529,7 @@ describe('a person’s progress page', () => {
       statusText: '',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'changed', reason: 'It changed since this page was opened.', reasonNl: 'Het is gewijzigd.' },
+      data: { error: 'changed', message: 'It changed since this page was opened.', messageNl: 'Het is gewijzigd.' },
     };
     withdrawAccountMock.mockRejectedValue(refused);
     renderPage();
