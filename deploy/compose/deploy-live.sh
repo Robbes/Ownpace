@@ -59,7 +59,11 @@
 #     GIT_SHA=<commit> node site/build.mjs --public
 #   docker compose -p <project>-www -f deploy/compose/www.yml --env-file <live's .env> up -d --force-recreate
 #
-# in the checkout, now at the tag. Then it waits until the container is
+# in the checkout, now at the tag. That `up` first builds the image www.yml's
+# www names where this machine does not have it (a build of nginx with
+# Alpine's fixes since alpha.28, deploy/compose/nginx), and only then
+# recreates the container, so a build that fails leaves the running site as
+# it was. Then it waits until the container is
 # healthy, and asks it on loopback at WWW_PORT: `/` answers 200 without
 # `noindex`, has at least one request-access link and every one leads to
 # https://app.ownpace.eu, and robots.txt allows. So www.ownpace.eu serves the
@@ -1612,7 +1616,7 @@ site_up() {
   # Compose's words can name WWW_BIND's address (a bind that failed does).
   "${WWW_COMPOSE[@]}" up -d --force-recreate 2>&1 | own_address_redact "$ENV_FILE" || rc=$?
   if [ "$rc" -ne 0 ]; then
-    failures+=("the site: docker compose -p ${WWW_LIVE_PROJECT} -f deploy/compose/www.yml up -d --force-recreate failed (exit ${rc}, above). A WWW_PORT another container publishes is one reason: live's copy needs a port of its own.")
+    failures+=("the site: docker compose -p ${WWW_LIVE_PROJECT} -f deploy/compose/www.yml up -d --force-recreate failed (exit ${rc}, above). A WWW_PORT another container publishes is one reason: live's copy needs a port of its own. A build of the site's image that could not take its packages from Alpine's mirror is another, and leaves the running site as it was: deploy/compose/nginx/Dockerfile's message above says which, and what to do.")
     return 0
   fi
   if ! state="$(site_wait_healthy)"; then

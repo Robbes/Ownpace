@@ -369,7 +369,8 @@ address, and on an address only the OTA names resolve to, it fails.
 
 **The OTA site is recreated by hand, and only by hand.** No workflow runs
 `www.yml`, and the bring-up does not start the site (*The public site*, below).
-So a change to its publish, or to `WWW_BIND`, reaches the OTA site at the next
+So a change to its publish, or to `WWW_BIND`, or to its image (its build's
+name, below), reaches the OTA site at the next
 `docker compose -f deploy/compose/www.yml up -d` from an updated checkout, and
 not before. Until then `docker ps` shows the site's old publish, and its name
 keeps answering whatever `WWW_BIND` says. Live's copy, `ownpace-live-www`, is
@@ -2736,6 +2737,52 @@ told is.
 If you are ever unsure which environment a served `dist` was built for, read the
 host out of a *Request access* link in the page source.
 
+**`www` runs a build of nginx, until upstream rebuilds its image**, from
+`v0.2.0-alpha.28` (workplan 0119, 2026-12-02). `www.yml`'s `www` runs
+`localhost/nginx:<base tag>-<12 hex>`, which compose builds from
+`deploy/compose/nginx`: the `nginx:1.31.10-alpine-slim` digest the web image's
+runtime stage pins, with Alpine's busybox, busybox-binsh and ssl_client
+1.37.0-r32 and OpenSSL's libcrypto3 and libssl3 3.5.10-r0. As pulled, the image
+held seven high findings in those five (the image scan of 2026-12-02), none
+within reach here, and upstream had not rebuilt it. nginx itself, its user
+(root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
+capabilities, the ports and the healthcheck are as they were.
+
+- **The first `up` builds it, and the site restarts once.** `up` finds no
+  image of that name, builds it, pulling the base from Docker Hub where the
+  machine does not have it (the web image builds on the same digest) and the
+  five packages from Alpine's mirror (`dl-cdn.alpinelinux.org`), and only then
+  recreates the container, because its image changed: the OTA site at the next
+  `docker compose -f deploy/compose/www.yml up -d` from an updated checkout,
+  live's copy in `deploy-live.sh`'s site step, whose `up -d --force-recreate`
+  builds the name where the machine does not have it before it recreates the
+  container. Live and the OTA site share one Docker daemon, so the first of the
+  two builds it and the other finds the name and builds nothing, as long as
+  their Dockerfiles agree. `pull_policy: never`: no registry serves the name.
+  Nothing builds it again while the machine has it.
+- **When the build cannot take the packages.** Alpine keeps only its newest
+  build of a package. Once it moves one of the five again, a machine that does
+  not have the image cannot build it: `up` stops at the build, with the
+  Dockerfile's own message (*the mirror no longer serves those versions*),
+  before it touches the running container, which keeps serving. On live that
+  is the site step failing, so the deploy did not take (exit 3, the hold stays
+  on). It shows first where the image is built afresh: the image scan's
+  `nginx` leg, which then has nothing to scan and fails its run, and
+  `build (nginx, amd64)` and `build (nginx, arm64)` on a pull request that
+  touches `deploy/`. The remedy is a pull request that moves the versions the
+  Dockerfile names, which moves the name, or takes the build out.
+- **Moving it, and taking it out.** Upstream's rebuild, this tag under a new
+  digest or a newer nginx, is Dependabot's pull request (the directory's own
+  entry; the web image's base moves in the apps' entry, and the pin watch says
+  when the two differ). That build stops where the new base already carries
+  one of the five, and names it: take it out of the Dockerfile's RUN, and out
+  of `PINS` in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which
+  otherwise asks for it back. Once the RUN names none, `www` runs
+  `nginx:<tag>@<digest>` in `www.yml` again, and the Dockerfile, its job in
+  `images.yml`, its Dependabot entry and its guard go (the Dockerfile's
+  header, THE WAY OUT). Until then the guard prints the `sed` that moves
+  `www.yml`'s image line when an instruction changed.
+
 ### `www.ownpace.eu`: live's copy
 
 The commands above are the OTA site's (`www.ota.ownpace.eu`, the container
@@ -2828,7 +2875,9 @@ final.
    brings it up with
    `docker compose -p ownpace-live-www -f deploy/compose/www.yml --env-file deploy/compose/.env up -d --force-recreate`
    (a `WWW_PORT` another container publishes makes this `up` fail, and the
-   site's step stops there), waits until it is healthy, and asks it on
+   site's step stops there; so does a build of the site's image that cannot
+   take its packages, above, before the running container is touched),
+   waits until it is healthy, and asks it on
    loopback at `WWW_PORT`: `/` answers 200 without `noindex`, has at least one
    request-access link, and every one leads to `https://app.ownpace.eu`; and
    `robots.txt` allows. Then the exposure check runs, over the site too. **A
@@ -3120,7 +3169,7 @@ whose program needs a capability its service does not keep.
 | `gatus` | root | none | no | read: an image of one binary, writing only its own volume |
 | `mailpit` | root | none | yes, `/tmp` in memory | measured: a message in, and a restart |
 | `nextcloud` | root, then www-data | Docker's default | no | read: its entrypoint rsyncs and chowns as root and runs occ through `su`, a set not measured |
-| `www` (www.yml) | root, then nginx | CHOWN, NET_BIND_SERVICE, SETGID, SETUID | no | measured: the same nginx image as `web`, with `www-nginx.conf` |
+| `www` (www.yml) | root, then nginx | CHOWN, NET_BIND_SERVICE, SETGID, SETUID | no | measured: the nginx image `web` builds on, with `www-nginx.conf`; since 2026-12-02 a build of it here with five Alpine packages moved and upstream's user, entrypoint and command kept (`deploy/compose/nginx`), which `build (nginx, …)` starts with these four alone on a pull request |
 | `postgres` (appliance) | uid 70 | none | no | measured: the same image as `postgres` above; its rootless `chown` is a `run` with its own `--cap-add` |
 | `app` (appliance) | uid 10001 | none | no | measured (2026-11-06): distroless, with nothing to run but `/nodejs/bin/node`, as uid 10001 from its first process; on PGlite on a new volume and on one the image before it wrote, and on Postgres |
 

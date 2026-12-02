@@ -1178,17 +1178,41 @@ describe('the routine pins, in one summary issue', () => {
     await expect(routineRows(without, fakeNet(registry()))).rejects.toThrow(/deploy\/compose\/postgres\/Dockerfile, which is not in this checkout/);
   });
 
-  it('holds the copies together: www.yml with the web image, the scripts with the compose busybox, Stalwart with itself', async () => {
-    const www = REAL.read('deploy/compose/www.yml')!.replace(/image: nginx:\S+/, 'image: nginx:1.1-alpine');
+  it('holds the copies together: the site with the web image, the scripts with the compose busybox, Stalwart with itself', async () => {
+    // The site's nginx is built here since 2026-12-02 (workplan 0119): its pin is its Dockerfile's FROM, which
+    // Dependabot reads in an entry of its own, so a row behind says whose pull request moves it.
+    const site = 'deploy/compose/nginx/Dockerfile';
+    const older = `1.1-alpine-slim@sha256:${'0'.repeat(64)}`;
+    const dockerfile = REAL.read(site)!.replace(/^FROM nginx:\S+$/m, `FROM nginx:${older}`);
     const smoke = REAL.read('deploy/compose/smoke-managed.sh')!.replace(/busybox:[0-9][\w.-]*/, 'busybox:1.2');
     const fixture = REAL.read('deploy/selfhost/setup-stalwart.sh')!.replace(/stalwartlabs\/stalwart:v[\d.]+(?:-alpine)?/, `stalwartlabs/stalwart:${STALWART_IN_LINE}`);
-    const repo = withFiles({ 'deploy/compose/www.yml': www, 'deploy/compose/smoke-managed.sh': smoke, 'deploy/selfhost/setup-stalwart.sh': fixture });
+    const repo = withFiles({ [site]: dockerfile, 'deploy/compose/smoke-managed.sh': smoke, 'deploy/selfhost/setup-stalwart.sh': fixture });
     const { rows } = await routineRows(repo, fakeNet(registry()));
     const state = Object.fromEntries(rows.map((r) => [r.name, r.state]));
     expect(state['nginx in www.yml']).toBe('behind');
+    expect(rows.find((r) => r.name === 'nginx in www.yml')).toMatchObject({
+      pin: older,
+      where: `${site}, deploy/compose/www.yml, apps/web/Dockerfile`,
+      notes: [builtNote(site)],
+    });
     expect(state['busybox in the scripts']).toBe('behind');
     expect(state['stalwartlabs/stalwart']).toBe('behind');
     expect(rows.find((r) => r.name === 'stalwartlabs/stalwart')!.notes).toEqual(['the copies disagree', STALWART_RULE]);
+    // On the real files the two agree.
+    const real = (await routineRows(REAL, fakeNet(registry()))).rows.find((r) => r.name === 'nginx in www.yml');
+    expect(real).toMatchObject({ state: 'current', where: `${site}, deploy/compose/www.yml, apps/web/Dockerfile` });
+    // The way out of the build (the Dockerfile's header): www.yml runs upstream's image again, by the web image's
+    // FROM, and the row compares that line, with nothing to say about Dependabot, which reads no compose file there.
+    const web = /^FROM (nginx:\S+) AS runtime$/m.exec(REAL.read('apps/web/Dockerfile')!)![1]!;
+    const www = REAL.read('deploy/compose/www.yml')!;
+    const pulled = www.replace(/^(\s*image:\s*)localhost\/nginx:\S+\n\s*build: \.\/nginx\n\s*pull_policy: never\n/m, `$1${web}\n`);
+    expect(pulled, "www.yml's build lines were not found, so this case would prove nothing").not.toBe(www);
+    const back = (await routineRows(withFiles({ 'deploy/compose/www.yml': pulled }), fakeNet(registry()))).rows.find((r) => r.name === 'nginx in www.yml');
+    expect(back).toMatchObject({ state: 'current', where: 'deploy/compose/www.yml, apps/web/Dockerfile' });
+    const apart = pulled.replace(`image: ${web}`, 'image: nginx:1.1-alpine-slim');
+    const behind = (await routineRows(withFiles({ 'deploy/compose/www.yml': apart }), fakeNet(registry()))).rows.find((r) => r.name === 'nginx in www.yml');
+    expect(behind).toMatchObject({ state: 'behind', pin: '1.1-alpine-slim' });
+    expect(behind!.notes).toBeUndefined();
   });
 
   /** AGENTS.md: it moves "only on the owner's decision, recorded in ADR-0022". The issue says whose call. */

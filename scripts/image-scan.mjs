@@ -52,7 +52,11 @@
  *               release tag (what live runs: it builds the tag it deploys).
  *           The FROM bases of apps/*\/Dockerfile (node, distroless, nginx)
  *           are inside Ownpace's images and are not scanned twice.
- *           www.yml's nginx is, because the site runs it as it is.
+ *           www.yml's nginx was, while the site ran it as it ships; since
+ *           2026-12-02 it is a compose file's `localhost/nginx`, that nginx
+ *           with Alpine's BusyBox and OpenSSL fixes (deploy/compose/nginx,
+ *           workplan 0119), built by its leg under the name `nginx` the
+ *           pulled image had.
  *           Each carries its `tier` (`IMAGE_TIERS`, below), and a name with
  *           none fails the list.
  *   report  reads the report each scan wrote, one per image. A missing or
@@ -197,7 +201,8 @@ export const TIER_MEANS = {
  */
 export const IMAGE_TIERS = {
   // The site, www.ownpace.eu: www.yml, the name routed to WWW_PORT on WWW_BIND
-  // (www.yml's header); live's copy is deploy-live.sh's.
+  // (www.yml's header); live's copy is deploy-live.sh's. Built here since
+  // 2026-12-02 (deploy/compose/nginx), under the name the pulled image had.
   nginx: 'production-public',
   // Sign-in, id.ownpace.eu: routed to live's ZITADEL_PORT on ZITADEL_BIND
   // (managed-bring-up.md, the routes before the bring-up; stand-up-live.sh's

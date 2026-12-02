@@ -4,6 +4,86 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02: the owner's decision on the image scan's open findings, *"Scan 1: a, Scan 2: a"*;
+Scan 1, the website's nginx built here with Alpine's fixed BusyBox and OpenSSL, for alpha.28.**
+
+- **What the owner saw and asked.** On 2026-12-02 code scanning listed 19 open alerts, all
+  Trivy's, from the image scan (Security Scan's jobs after `image-list`; `scripts/image-scan.mjs`
+  holds the list, the tiers and the report): 11 of CVE-2026-140044, BusyBox, in the images built
+  here (the databases', the pooler's, GoAccess's and the web image), which #2301 fixes; 7 in
+  `nginx`, the image `www.yml` ran as it ships for the website: BusyBox's three packages (the
+  same CVE) and OpenSSL's two QUIC denial-of-service CVEs, CVE-2026-107494 and CVE-2026-124709,
+  in libcrypto3 and libssl3 each, none within reach there (the site serves plain HTTP on port 80
+  behind the front, with no QUIC, and nothing runs BusyBox's web server), and upstream had not
+  rebuilt the tag; and 1 in `zitadel`, `golang.org/x/net/html` inside Zitadel's own binary, which
+  only Zitadel can fix: the owner's standing decision is to wait for their release. The owner
+  asked whether CI misses something that detects these. The answer: CI detects them, these alerts
+  are its own, but the image scan is report only by design (a finding never fails a check or a
+  release), runs weekly (Mondays at 06:00 UTC) and by hand before and after each release, never
+  scans a pull request's image, and puts no time limit on waiting for upstream.
+- **The options, as they were put.**
+  - **Scan 1, the site's nginx, (a):** build `www` from the same pinned nginx plus Alpine's fixed
+    BusyBox and OpenSSL, as the web image already does. It clears the 7 now, for alpha.28.
+  - **Scan 2, prevention in CI, for alpha.28, (a), all three:** the image scan runs **daily**
+    instead of weekly; the **release check refuses a tag** while a production image has a high or
+    critical finding that has a fix available, unless it is on a short accept list, each entry with
+    a reason and an expiry date (Zitadel's would go there), so `main` never turns red from a newly
+    published CVE, but nothing ships with one nobody has handled; and a pull request that changes
+    a Dockerfile gets **its images scanned in CI**.
+- **The owner, 2026-12-02:** *"Scan 1: a, Scan 2: a"*. Each is a pull request of its own; Scan 1
+  is this entry's, below.
+- **Scan 1, what it builds.** On the branch `claude/ownpace-public-readiness-y7orc6-a28-www-nginx`,
+  from `main` at `db6d626a`. `deploy/compose/nginx/Dockerfile` is upstream's
+  `nginx:1.31.10-alpine-slim` at the digest the web image's runtime stage pins (`c293b287…`), and
+  one RUN, as the image's own user, root: it takes busybox, busybox-binsh and ssl_client 1.37.0-r32
+  and libcrypto3 and libssl3 3.5.10-r0, exactly, from Alpine's signed repository; it refuses a
+  base whose copy of any of the five is no older (upstream's rebuild, the way out), says what to do
+  when apk cannot take them, and refuses an install that moved anything else. 3.5.10-r0 is the
+  version the scan names for both OpenSSL CVEs (CVE-2026-124709 alone was fixed in 3.5.9-r2). It
+  sets no USER, SHELL, ENTRYPOINT, CMD, ENV or STOPSIGNAL, so `www` runs as it ran: nginx's master
+  as root, its workers as nginx, uid 101, with the four capabilities it keeps; `www-nginx.conf`,
+  the ports, the binds and the healthcheck do not change. `www.yml`'s `www` runs it as
+  `localhost/nginx:1.31.10-alpine-slim-15f319ce6ae4`, `build: ./nginx`, `pull_policy: never`; the
+  name keeps `nginx`, so the image scan reads the build under the name the pulled image had, and
+  the seven alerts close at its next scan of `main`.
+- **Exact versions, as the pooler's, not floors, as the web image's.** The web image names floors
+  because live builds it at every deploy, and Alpine's mirror keeps only a package's newest build.
+  The site's image is a compose file's `localhost/<name>` built where its name is missing and only
+  then, as the pooler's and the databases' are: its name, the hash of its instructions, must say
+  what is in it. The risk is theirs too: once the mirror moves one of the five, a machine without
+  the name cannot build it, and it shows first in the image scan's `nginx` leg and in
+  `build (nginx, …)`.
+- **Read for it.** Docker Hub at 14:10 UTC: the tag still named `c293b287…` (built 2026-11-23),
+  and no newer nginx of the variant was listed. The layers of both platform images (linux/arm64
+  `70006048…`, linux/amd64 `836c5af5…`, each blob checked against its digest, nothing run) carry
+  the same 21 packages, among them busybox, busybox-binsh and ssl_client 1.37.0-r31, libcrypto3
+  and libssl3 3.5.9-r1, apk-tools 3.0.9-r0 and musl 1.2.6-r3. Alpine's index was not read; #2301's
+  builds of 12:30 UTC took 1.37.0-r32 and 3.5.10-r0 on both platforms, and this branch's builds on
+  both platforms are what prove the mirror serves the versions this file names.
+- **Why the exception.** The move clears findings the image scan reads on the current pin (run
+  46872284145), so it is taken under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2), and no waiver was asked for.
+- **Around it.** `images.yml`'s `build (nginx, amd64)` and `build (nginx, arm64)` build the
+  directory under `www.yml`'s name on a pull request, hold the image's user, entrypoint, command,
+  stop signal, working directory, ports and environment to upstream's, start it as `www.yml` runs
+  `www` and ask it with `www.yml`'s healthcheck, read the five from its package database, process
+  1 as nginx and root, and its workers as uid 101. Dependabot reads `deploy/compose/nginx` in an
+  entry of its own; the pin watch's `nginx in www.yml` row compares that FROM with
+  `apps/web/Dockerfile`'s. `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts` holds the
+  Dockerfile, its RUN (run against a stand-in apk), the name and its `sed`, the job (run against a
+  stub docker that answers each check wrongly in turn) and the Dependabot entry; the image scan's,
+  the pin watch's, the slim variant's, the Dockerfile rules' and the phoning-home guards follow
+  the build. That the image ends as root is `a-dockerfile-that-ends-as-root`'s one exception for
+  this file, with its reason. No E2E: no suite and no workflow brings `www.yml` up.
+- **What a deploy does with it.** The site's first `up` after this builds the name and recreates
+  `www` once; a build failure stops `up` before it touches the running container. The OTA site
+  takes it at the next `docker compose -f deploy/compose/www.yml up -d` from an updated checkout,
+  which nothing runs but a person. Live's copy takes it at alpha.28's deploy, in `deploy-live.sh`'s
+  site step, whose `up -d --force-recreate` builds the name where the shared daemon does not have
+  it before it recreates the site, after the app's bring-up, inside the hold. The OTA site's `up`
+  from a `main` with this Dockerfile builds the same name first, so live's deploy then builds
+  nothing.
+
 **2026-12-02: alpha.27 is released and live skips it; both minimatch alerts are closed; a BusyBox
 finding is new.** `v0.2.0-alpha.27` was tagged on 2026-12-02 (0146's entry of the same day).
 
