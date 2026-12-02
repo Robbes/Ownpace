@@ -75,6 +75,7 @@ import { refuseInternalAddressesFromEnv } from '@openmig/shared/reachable-host';
 import { serverFault } from './server-fault.ts';
 import { API_BODY_LIMIT, readingTheBody, unreadableBody } from './unreadable-body.ts';
 import { undecodablePath } from './undecodable-path.ts';
+import { nothingAtThisAddress } from './nothing-at-this-address.ts';
 import { buildIdentity } from '@openmig/core';
 import { renderMetrics, METRICS_CONTENT_TYPE } from '@openmig/shared';
 import { runManagedMigrations } from '@openmig/managed';
@@ -353,6 +354,12 @@ app.use('/api/support', supportRoutes);
  * satisfy a naming instinct is how two halves of a thing drift apart.
  */
 app.use('/api/platform-pause', platformPauseRoutes);
+
+// An /api path no router above answered, in any method: 404 route_not_found,
+// through the writer, where Express answered an HTML page (workplan 0182 T3).
+// After every /api router, so it answers only what none of them did; paths
+// outside /api are answered as before (`nothing-at-this-address.ts`).
+app.use('/api', nothingAtThisAddress);
 
 // A body the parser could not read (not JSON, too large, a charset or an
 // encoding it does not read) is the caller's 400, 413 or 415, and nothing of

@@ -10,7 +10,7 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, getDbPool, withTenantDb } from '../../middleware/auth.ts';
@@ -94,7 +94,7 @@ const BYTES_PER_GB = 1_000_000_000;
 
 /** The authenticated tenant id in the ledger's branded type, said once. */
 const asTenantId = (id: string): TenantId => id as never as TenantId;
-import { serverFault } from '../../server-fault.ts';
+import { configurationFault, serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { refuseInvalid } from '../../refuse-invalid.ts';
 import {
@@ -104,7 +104,15 @@ import {
   type UsageHistoryRow,
 } from '../../services/usage-history.ts';
 
-const router = idsThatAreNoUuid(Router());
+// An invoice or a payment method named by an id that is no UUID is refused
+// under the code one that is not there is (`invoice_not_found`,
+// `payment_method_not_found`), in the check's own sentence (workplan 0182 T3).
+const router = idsThatAreNoUuid(Router(), {
+  answers: {
+    invoiceId: (res: Response) => writeRefusal(res, 404, { error: 'invoice_not_found', message: NOT_FOUND }),
+    paymentMethodId: (res: Response) => writeRefusal(res, 404, { error: 'payment_method_not_found', message: NOT_FOUND }),
+  },
+});
 
 // Role guards (0039 T1). Every write that moves money or changes how money
 // moves requires owner/admin, mirroring the Tenants routes' own pattern —
@@ -1460,7 +1468,7 @@ router.post('/party/check-vat', authenticate, requireBillingWrite, async (req: A
     if (error instanceof ViesRequesterConfigError) {
       // Configuration, not VIES: retrying cannot help, and the sentence names
       // the two variables to fix.
-      res.status(500).json({ error: 'vies_requester_misconfigured', message: error.message });
+      configurationFault(res, 'vies_requester_misconfigured', error.message);
     } else {
       serverFault(res, 'vat_check_failed', 'checking this VAT number', error);
     }
@@ -1814,10 +1822,8 @@ router.post('/invoices/:invoiceId/pay', authenticate, requireBillingWrite, async
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     
     if (errorMessage.includes('MOLLIE_API_KEY')) {
-      res.status(500).json({
-        error: 'Configuration error',
-        message: 'Mollie API key not configured',
-      });
+      // The webhook's code for the same fact: payments are not set up here.
+      configurationFault(res, 'payments_not_set_up', 'Mollie API key not configured');
     } else {
       serverFault(res, 'payment_failed', 'creating this payment', error);
     }

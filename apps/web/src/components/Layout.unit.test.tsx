@@ -409,7 +409,7 @@ describe('the Billing nav entry follows the billing-read guard (owner decision 2
  * Migrations, Connections, Setup guides, Decisions and Team. Each one's first
  * request answers
  *
- *     403 { message: 'No active membership for this tenant' }
+ *     403 { error: 'not_a_member', message: 'No active membership for this tenant' }
  *
  * which `api.ts` reads as a dead session and signs them out. Reported from the
  * OTA instance on 2026-08-31: "I see the full menu, and if I click on any menu
@@ -457,7 +457,7 @@ describe('somebody who is in no organisation (the operator)', () => {
     expect(
       linkNames().filter((n) => n === label),
       'the nav offers a tenant-scoped screen to somebody with no organisation.\n' +
-        'Its first request answers 403 "No active membership for this tenant",\n' +
+        'Its first request answers 403 not_a_member, "No active membership for this tenant",\n' +
         'which api.ts reads as a dead session — so the entry is not merely a\n' +
         'dead end, it signs the operator out.',
     ).toEqual([]);

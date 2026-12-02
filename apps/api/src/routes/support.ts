@@ -87,6 +87,7 @@ import {
   CLOSE_WINDOWS_DAYS,
   holdsMigrationsSaid,
   OrganisationClosedAlready,
+  OrganisationNotClosable,
   OrganisationNotReopenable,
 } from '@openmig/managed';
 import { cancelRun } from '../job-runner.ts';
@@ -556,9 +557,9 @@ router.post(
         });
       }
       // The purge took it between the read above and the close: a refusal,
-      // said as one, not a fault.
-      const message = error instanceof Error ? error.message : String(error);
-      if (/purge has already started/.test(message)) {
+      // said as one, not a fault. Known by its type, as the reopen's is
+      // (0182 T3), and no longer by the words it was thrown with.
+      if (error instanceof OrganisationNotClosable) {
         return void writeRefusal(res, 409, {
           error: 'not_open',
           message: 'Its erasure has begun, so there is nothing to close',

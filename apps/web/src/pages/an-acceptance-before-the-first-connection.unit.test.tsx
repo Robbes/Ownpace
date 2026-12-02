@@ -426,7 +426,7 @@ describe('when nothing is due', () => {
 
   it('asks nothing and waits for nothing on a bundle not built for the Alpha, even when /api/me fails', async () => {
     vi.stubEnv('VITE_OWNPACE_STAGE', '');
-    getMock.mockRejectedValue(refused(503, { error: 'me_failed', reason: 'down' }));
+    getMock.mockRejectedValue(refused(503, { error: 'me_failed', message: 'down' }));
     renderGate('en');
 
     expect(screen.getByText('screen:dashboard')).toBeInTheDocument();
@@ -472,7 +472,7 @@ describe('when the answer could not be read', () => {
     getMock.mockRejectedValue(
       refused(500, {
         error: 'me_failed',
-        reason:
+        message:
           'Something went wrong reading your account — this is a fault on our side, not something your input ' +
           'caused. Reference 0a1b2c3d; quoting it finds the detail in the server log.',
       }),
@@ -519,7 +519,7 @@ describe('when recording the acceptance fails', () => {
     postMock.mockRejectedValue(
       refused(500, {
         error: 'acceptance_failed',
-        reason:
+        message:
           'Something went wrong recording your acceptance — this is a fault on our side, not something your ' +
           'input caused. Reference 9f8e7d6c; quoting it finds the detail in the server log.',
       }),

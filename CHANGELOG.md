@@ -292,6 +292,53 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `Unauthorized` → `not_signed_in`; every other code stays. A Test's and a folder listing's
   `{ ok: false, reason }`, and a rotation's `notResumed`, are no refusals and stay as they are. The
   managed smoke reads `archive_on_server`'s `message`. Statuses do not change, and neither do 500s.
+- **The doors every request passes, a fault, and an address with nothing at it say why in the one
+  shape** (workplan 0182 T3, group 5b, and T5; #2305). The last refusals the API wrote in place
+  now go through `writeRefusal`: sign-in, the membership gate and the roles (`middleware/auth.ts`),
+  the platform hold and a closed organisation at every door that starts work, the texts not
+  accepted, the limit on tests, the whole API's request limit, and the readers of a body, a path and
+  an id. `error` is always a code, `message` the sentence each already said, `messageNl` its Dutch
+  where the server has it, and a door's own fields (`tenants`, `since`, `closedAt`, `purgeAfter`,
+  `documents`) stay beside them. The hold, a closed organisation and the texts said their sentence
+  twice, as `message` and `reason` (and their Dutch as `messageNl` and `reasonNl`), and say it once;
+  the limit on tests said it as `reason`, and the request limit its Dutch as `reasonNl`: both say
+  `message` and `messageNl` now.
+  - **A fault** (`serverFault`, a 500) answers `{ error, message }`, the sentence with its reference
+    in `message`, where it was `reason`; the log line and the reference are as they were. The three
+    500s whose sentence is the fix answer the same shape, under a code.
+  - **The membership refusal has a code**, `not_a_member`, which the web now signs a dead session out
+    by, where it compared the sentence *No active membership for this tenant*.
+  - **A refused token says its code's sentence**, *Invalid token* or *Token expired*, whichever
+    verifier refused it. The issuer's refusals said the verifier's own words behind `Token
+    verification failed: `, and a token without a claim it must carry said *Missing required claims
+    in token payload*; `message` is never an error's own text (0182 §3), so those words are in the
+    API's log now, `[auth] refused a token (invalid_token): …`, where whoever brings an issuer up
+    reads which check refused the token.
+  - **An `/api` path no route answers** is 404 `route_not_found`, *There is nothing at this
+    address.*, in every method, where Express answered an HTML page. Paths outside `/api` answer as
+    before.
+  - **Codes renamed** where a program might have matched them: `Unauthorized` → `not_signed_in` (no
+    bearer token, or nobody on the request), `token_expired` (*Token expired*, and the issuer's
+    expired token) and `invalid_token` (*Invalid token*, and a token the issuer does not verify);
+    `Forbidden` → `not_a_member` (no membership), `invitation_unanswered` (none, with an invitation
+    waiting), `not_permitted` (*Insufficient permissions*) and `another_organisation` (*Access
+    denied to this tenant*); `Bad Request` → `tenant_id_required`; `Tenant required` →
+    `tenant_required`; `Too many requests` → `rate_limited`; `Bad request` (a text with a NUL
+    character) → `nul_in_text`; `Server Configuration Error` → `auth_not_configured`;
+    `Configuration error` → `payments_not_set_up`; and an id that is no UUID's `Not found` →
+    the code its door answers a row it does not find with (`invoice_not_found`,
+    `payment_method_not_found` on billing's routes, the last to rely on the reader's own default,
+    which says `id_not_found`).
+  - **The description** (`apps/api/docs/openapi.yaml`) has one `Error`: `error`, a code, and
+    `message` required, `messageNl` and `details` beside them, and a door's own fields allowed; its
+    siblings carry the same pair, and no refusal is described with `reason`, `reasonNl` or `hint`.
+    Its `hint` line, whose comma cut the description short, is gone with `hint`.
+  - The support page's Close knows a purge begun since its read by its type
+    (`OrganisationNotClosable`), no longer by the words it was thrown with.
+
+  Statuses do not change, and neither do the sentences, but a refused token's. The writer's guard
+  lists no refusal written in place any more, and holds that only `server-fault.ts` takes the fault
+  path; the four consent callbacks still answer a browser with a page.
 
 ### Fixed
 

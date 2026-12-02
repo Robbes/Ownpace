@@ -261,11 +261,15 @@ describe('the spec and the routers agree', () => {
     //
     // index.ts is the truth about what is served, so it is read directly rather
     // than compared against a second hand-kept list. `app.use(express.json())`
-    // and friends are excluded by requiring a quoted path. So is the whole
-    // API's request limit (workplan 0178 T6), the one middleware mounted on a
-    // path, by its name: it serves no route, and its place before every router
-    // is held by `one-limit-for-the-whole-api.unit.test.ts`.
-    const mounted = [...read('src/index.ts').matchAll(/app\.use\(\s*'([^']+)'(?!,\s*apiRateLimit\()/gm)].map((m) =>
+    // and friends are excluded by requiring a quoted path. So are the two
+    // middlewares mounted on a path, by their names: the whole API's request
+    // limit (workplan 0178 T6), whose place before every router is held by
+    // `one-limit-for-the-whole-api.unit.test.ts`, and the answer for an /api
+    // path no router answers (workplan 0182 T3), held by
+    // `an-address-with-nothing-at-it.unit.test.ts`. Neither serves a route.
+    const mounted = [
+      ...read('src/index.ts').matchAll(/app\.use\(\s*'([^']+)'(?!,\s*(?:apiRateLimit\(|nothingAtThisAddress\)))/gm),
+    ].map((m) =>
       toSpecPath(m[1]!),
     );
     expect(mounted.length, 'index.ts should mount several routers').toBeGreaterThan(5);
@@ -651,6 +655,8 @@ describe('the answers the whole API gives before any door, on every door they re
     components: { parameters?: Record<string, Param>; schemas: Record<string, Schema> };
   };
   const ERROR = '#/components/schemas/Error';
+  /** A code, as the writer holds one (`write-refusal.ts`, 0182 D2). */
+  const CODE = '^[a-z][a-z0-9_]*$';
   const REFUSAL = '#/components/schemas/Refusal';
   const SHARED = ['BadRequest', 'Unauthorized', 'Forbidden', 'NotFound'].map((n) => `#/components/responses/${n}`);
   const byId = new Set<string>(UUID_PATH_PARAMS);
@@ -676,10 +682,68 @@ describe('the answers the whole API gives before any door, on every door they re
     return (s.anyOf ?? []).some((x) => x.$ref === ERROR);
   };
 
-  it('names the shape of every refusal as it is: `error`, then `message`, `reason`, `details` or `hint`', () => {
-    const e = doc.components.schemas.Error ?? {};
-    expect(e.required).toEqual(['error']);
-    expect((e.anyOf ?? []).map((x) => x.required)).toEqual([['message'], ['reason'], ['details'], ['hint']]);
+  it('names the shape of every refusal as it is: `error`, a code, and `message`, with `messageNl` and `details` (0182 T5)', () => {
+    const e = (doc.components.schemas.Error ?? {}) as Schema & { additionalProperties?: unknown; properties?: Record<string, { pattern?: string }> };
+    expect(e.required).toEqual(['error', 'message']);
+    expect(e.properties?.error?.pattern).toBe(CODE);
+    expect(Object.keys(e.properties ?? {}).sort()).toEqual(['details', 'error', 'message', 'messageNl']);
+    // One sentence field, not four ways to say why (`reason`, `hint` were two).
+    expect(e.anyOf).toBeUndefined();
+    // A door's own fields stand beside them.
+    expect(e.additionalProperties).not.toBe(false);
+  });
+
+  /**
+   * EVERY REFUSAL THE DESCRIPTION NAMES, IN THE ONE SHAPE (workplan 0182 T5):
+   * each schema an answer from 400 up describes, through `$ref`, `oneOf`,
+   * `anyOf` and `allOf`, requires `error`, a code (its pattern, or an enum
+   * or a const of codes), and `message`, and describes no `reason`,
+   * `reasonNl` or `hint` beside them, which no refusal answers any more. A
+   * door's own fields stay, inside which a `reason` is the door's own (the
+   * refused fields of a revision). The consents' callback pages answer HTML,
+   * and an answer that describes no body describes no shape.
+   */
+  it('holds every refusal schema to the pair: a code in `error`, the sentence in `message`, and no old field', () => {
+    type Node = Schema & {
+      allOf?: Node[];
+      oneOf?: Node[];
+      anyOf?: Node[];
+      properties?: Record<string, Node & { pattern?: string; enum?: unknown[]; const?: unknown }>;
+    };
+    const resolve = (ref: string): Node =>
+      ref.replace(/^#\//, '').split('/').reduce<unknown>((o, k) => (o as Record<string, unknown>)?.[k], doc) as Node;
+    const isCode = (v: unknown) => typeof v === 'string' && new RegExp(CODE).test(v);
+    const wrong = new Set<string>();
+    const walk = (node: Node | undefined, at: string, seen: Set<string>): void => {
+      if (!node) return;
+      if (node.$ref) {
+        if (seen.has(node.$ref)) return;
+        return walk(resolve(node.$ref), `${at} -> ${node.$ref.split('/').pop()}`, new Set([...seen, node.$ref]));
+      }
+      for (const branch of [...(node.allOf ?? []), ...(node.oneOf ?? []), ...(node.anyOf ?? [])]) walk(branch, at, seen);
+      const props = node.properties;
+      if (!props) return;
+      for (const old of ['reason', 'reasonNl', 'hint']) if (old in props) wrong.add(`${at}: describes ${old}`);
+      const error = props.error;
+      if (!error) return;
+      const coded =
+        error.pattern === CODE || (Array.isArray(error.enum) && error.enum.every(isCode)) || isCode(error.const);
+      if (!coded) wrong.add(`${at}: error is not held to a code`);
+      for (const field of ['error', 'message']) if (!(node.required ?? []).includes(field)) wrong.add(`${at}: ${field} not required`);
+    };
+    let refusals = 0;
+    for (const { at, op } of operations()) {
+      for (const [status, r] of Object.entries(op.responses ?? {})) {
+        if (!/^[45]/.test(status)) continue;
+        const resp = (r.$ref ? resolve(r.$ref) : r) as Resp;
+        const schema = resp.content?.['application/json']?.schema;
+        if (!schema) continue;
+        refusals += 1;
+        walk(schema, `${at} ${status}`, new Set());
+      }
+    }
+    expect(refusals).toBeGreaterThan(300);
+    expect([...wrong]).toEqual([]);
   });
 
   it('every door that takes a body names its 400: a body the API cannot read is refused before any door', () => {

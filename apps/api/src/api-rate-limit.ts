@@ -45,7 +45,8 @@
 
 import { rateLimit, type AugmentedRequest } from 'express-rate-limit';
 import type { Request, RequestHandler, Response } from 'express';
-import { reasonPair, type Bilingual } from '@openmig/shared';
+import { messagePair, type Bilingual } from '@openmig/shared';
+import { writeRefusal } from './write-refusal.ts';
 
 /** A fixed window, and how many requests one address may make in it. */
 export interface ApiRateLimitConfig {
@@ -125,11 +126,10 @@ export function apiRateLimit(config: ApiRateLimitConfig = DEFAULT_API_RATE_LIMIT
         ? Math.max(1, Math.ceil((resetTime.getTime() - Date.now()) / 1000))
         : Math.ceil(config.windowMs / 1000);
       res.set('Retry-After', String(seconds));
-      res.status(429).json({
-        error: 'Too many requests',
-        message: API_TOO_MANY_REQUESTS.en,
-        ...reasonPair(API_TOO_MANY_REQUESTS),
-      });
+      // In the one shape (workplan 0182 T3): a code where `error` said `Too
+      // many requests`, the status's own name, and the Dutch as `messageNl`,
+      // where it was `reasonNl` beside `reason`, the English said twice.
+      writeRefusal(res, 429, { error: 'rate_limited', ...messagePair(API_TOO_MANY_REQUESTS) });
     },
   });
 }
