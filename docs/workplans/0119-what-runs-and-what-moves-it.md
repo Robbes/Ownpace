@@ -45,6 +45,13 @@ security-fix exception, for CVE-2026-140044, for alpha.28.** On branch
   and the pooler in it; the web image's build takes the fix from Alpine's mirror; and the first
   daily visit count after the deploy builds GoAccess afresh. An appliance builds its new Postgres
   image at its next `up -d`, from Docker Hub and Alpine's mirror, and restarts its database once.
+- **Proved on this branch.** Security Scan run 46876913148, dispatched on it with `image_scans`
+  (2026-12-02 12:01–12:03 UTC), built `postgres-managed`, `postgres-selfhost`, `pgbouncer` and
+  `goaccess` from it on arm64 and read each at 0 critical and 0 high; CVE-2026-140044 went from 26
+  findings to 15. Images' builds of the two Postgres images, the pooler (on amd64 and arm64) and the
+  web image, and the GoAccess build, took 1.37.0-r32. The 15 left are the web image at `:edge` and
+  at alpha.27, which the scan reads from the registry until `main` builds it again, and the site's
+  nginx, Mailpit and Stalwart.
 
 **2026-12-02: alpha.27 is released and live skips it; both minimatch alerts are closed; a BusyBox
 finding is new.** `v0.2.0-alpha.27` was tagged on 2026-12-02 (0146's entry of the same day).
