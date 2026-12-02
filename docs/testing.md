@@ -364,6 +364,80 @@ Stalwart per file.
 
 Generally, **mailbox cleanup is preferred** unless you have a specific need for complete isolation.
 
+## Tests that failed on timing
+
+A test that fails once and passes on a re-run failed for a reason, and the reason is found before
+the test is changed: run it in a loop, under load, or with a delay injected where the cause is
+thought to be, and record what reproduced and how often. A test is never skipped, retried or
+loosened to get green. What it measures changes only when the old measurement was wrong, and the
+test says why.
+
+- **2026-12-02, `scripts/a-jobs-role-that-owns-only-its-queue.integration.test.ts`**
+  (integration-tests on arm64, once). Every test passed, and the run failed on an unhandled
+  *terminating connection due to administrator command*. The file dropped the database it copies
+  into `WITH (FORCE)` straight after stopping its last job runner, whose pool's `end()` had
+  resolved before the server let the connection go. FORCE ended that connection on its way out,
+  and the error reached the runner's own pool, which has no `'error'` listener. Reproduced in 6 of
+  40 runs under CPU load, and in 2 of 2 with that connection's server process held still
+  (SIGSTOP) until the drop. It drops the database without FORCE now: none of 40 runs under the
+  same load failed, and 2 of 2 held runs passed.
+- **2026-12-02, `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`, point 1**
+  (integration-tests on arm64, once). One run read as started 188 ms before the run before it on
+  the same key ended. The test compared pg-boss's `started_on` with `completed_on`, and pg-boss
+  writes each with `now()`, the start of the writing statement's transaction: a fetch is stamped
+  when it arrives, before it waits for its locks and takes the snapshot in which it finds the key
+  free. One that arrived before the other run's completion claimed its run after that completion
+  had committed, as the singleton index requires, and was stamped before it. Reproduced by
+  holding every fetch at its parse while one pass completed (a lock on the jobs schema's `queue`
+  table, which a fetch reads and a completion does not): in that run a fetch's `started_on` read
+  896 ms before the other run's `completed_on`, while the database's own order of the changes,
+  recorded by a trigger, had it claim the run after that completion. Points 1, 4 and 5 now
+  compare each pass's own start and end, read where it runs. Under the same hold the whole file
+  passes, and with the queue made to let two runs of one key overlap, the comparison fails.
+- **2026-12-02, the same run, E2's case *fires no schedule … while the worker is stopped***
+  (`expected 1 to be +0`). It followed from point 1, whose failed assertion skipped the stop of its
+  two workers: they went on firing the schema's schedules, and E2 counted what they sent as the
+  producer's. The held run above failed E2 the same way. Every case now stops what it started,
+  its runners and the worker processes it forked, in an `afterEach`; with point 1 made to fail,
+  E2 passes.
+- **2026-12-02, `packages/shared/src/runs-at-the-ends.unit.test.ts`, *in time that grows with
+  the text*** (unit-tests on a shared runner, once: `expected 90.29… to be less than 50`). The
+  case held one call on a 50,000 character run under 50 ms of wall clock, for work well under a
+  millisecond: the budget also measured whatever the machine did meanwhile. Not reproduced in 30
+  runs with the test's process given a small share of four busy cores; reproduced in 2 of 30
+  with its process stopped for 80 ms out of every 90, as a runner whose processor is taken away
+  stops it (82 ms both times). It now compares the time for a run of 500 characters with that
+  for one of 8,000, each the least of five tries, and holds the growth under 64 (16^1.5, between
+  the 16 of linear time and the 256 of quadratic): none of 30 runs failed under either load, the
+  growth read at most 12, and a scan that backtracks as the pattern does reads about 200 to 300.
+  With the functions put back to such a scan, the case fails (247).
+
+What they teach, for any test against a database or a clock:
+
+- **A `pg` pool's `end()` does not wait for the server.** It resolves once it has asked each
+  connection to close. A test drops a database of its own without `WITH (FORCE)`: Postgres then
+  waits up to five seconds for each connection to end by itself, and refuses when one was left
+  open, which names a leak instead of hiding it. A FATAL sent to a connection on its way out
+  becomes its pool's `'error'` event, and a pool with no listener throws it past every test.
+  These still drop with FORCE or end connections with `pg_terminate_backend`, and were not
+  examined for the same race: `apps/api/src/a-job-on-pg-boss.integration.test.ts`,
+  `apps/api/src/routes/address-changes.integration.test.ts`,
+  `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` and
+  `packages/ledger/src/two-presses-of-the-address-table-at-once.integration.test.ts` (FORCE), and
+  `apps/selfhost/src/an-apply-pressed-after-cutover.integration.test.ts`,
+  `apps/selfhost/src/selfhost-queues.integration.test.ts`,
+  `packages/ledger/src/a-stop-per-data-type.integration.test.ts`,
+  `packages/ledger/src/migrate.integration.test.ts` and
+  `packages/managed/src/migrate-upgrade.integration.test.ts` (`pg_terminate_backend`).
+- **A timestamp written with `now()` is when its transaction began,** not when the row changed. Two
+  such stamps do not order the changes they stand for; a test orders passes by what each pass reads
+  of itself, on one clock.
+- **A case stops what it started whether it passes or fails** (`afterEach`, or `try`/`finally`), so
+  a failure is reported once, where it happened.
+- **A wall-clock budget measures the machine as well as the code.** A test that holds a growth
+  rate compares two sizes on the same machine a moment apart, each at its least of several tries,
+  and shows that its measure tells the two rates apart.
+
 ## CI mapping (.github/workflows)
 - `ci.yml` — `detect-changes -> docs-hygiene + fixture-uuid-check + migration-lint + lint +
   unit-tests (parallel) -> integration-tests`;
