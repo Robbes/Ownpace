@@ -1,6 +1,6 @@
 # Running the self-host appliance on Windows — a runbook for the owner
 
-**Status:** Phases 1 to 3 have been run on Windows 11, and CI runs Phases 1 and 2; the installer (Phase 4) has not started.
+**Status:** Phases 1 to 3 have been run on Windows 11, and CI runs Phases 1 and 2 and an upgrade in place from the previous release; the installer (Phase 4) has not started.
 **Owns:** workplan [0015](./workplans/0015-native-windows-installer.md) T3.
 **Read first:** [ADR-0027](./adr/0027-windows-packaging-shell.md) — and its
 **second update**, which replaces the Windows Service with a scheduled task, [ADR-0019](./adr/0019-packaging-runtime-targets.md).
@@ -26,23 +26,29 @@ So the remaining unknown is the installer itself, plus whatever a clean VM says
 about a machine that has never had a developer toolchain on it. Everything
 above it has an evidence file behind it, not a prediction.
 
-**Phases 1 and 2 run in CI; the rest still need a Windows machine.** The check
+**Phases 1 and 2 run in CI, and an upgrade in place; the rest still need a
+Windows machine.** The check
 of each new zip is `smoke`, a job of `.github/workflows/windows-payload.yml`
 that runs on a GitHub-hosted `windows-2025` runner (Windows Server 2025, x64)
 after `build`, against the very upload `build` made, for win-x64. On a release
 tag the zip is attached by a `release` job that needs `smoke`, so a zip that
-failed it is never attached. What it runs is under each phase below (*In CI*).
+failed it is never attached. What it runs is under each phase below (*In CI*);
+after Phase 2 it upgrades the previous release's published payload to this
+one in place (Phase 2's *In CI: the upgrade in place*, workplan 0181 T5).
 Before a release, Release's preflight refuses the commit unless a dispatched
 run on that commit had `smoke` green (`docs/release.md` §1).
 
 **What a run on `windows-2025` stands in for.** It is Windows Server 2025,
 build 26100, the build Windows 11 24H2 shares (the runner image reports OS
 10.0.26100). A green `smoke` shows that this payload's `node.exe`, PGlite,
-migrations and UI run on that Windows build, under an administrator account.
-It does not show a Windows 11 client edition, a standard user, a zip
-downloaded in a browser and extracted in Explorer (Mark of the Web, which is
-what brings SmartScreen up), or an upgrade over a database an earlier
-release's payload made (the 2026-08-13 row of the table above). And it runs
+migrations and UI run on that Windows build, under an administrator account,
+and that it opens, as an upgrade in place, a database the previous release's
+payload wrote. It does not show a Windows 11 client edition, a standard user,
+a zip downloaded in a browser and extracted in Explorer (Mark of the Web,
+which is what brings SmartScreen up), or an upgrade over a real ledger, as on
+2026-08-13 in the table above: the runner has no sources, so the database
+holds the previous release's own rows for a mapping that never runs and the
+items the job writes beside them. And it runs
 the payload as `build` uploaded it, not the zip a tag attaches: `release`
 makes that zip afterwards on Linux, checks it against `SHA256SUMS.txt` there,
 and nothing extracts or starts the zip itself on Windows.
@@ -629,6 +635,71 @@ run `run-appliance.cmd`, and it cannot show the refusal under `C:\Program
 Files\`: the runner's account is an administrator, so that write succeeds, and
 as said above, a pass there says nothing.
 
+### In CI: the upgrade in place (workplan 0181 T5)
+
+After the two phases above, the same `smoke` job upgrades the previous
+release's payload to this one, on one data root, in two steps of its own. The
+owner decided on 2026-12-01 that this is the Windows gate (0181 D6 (a)). The
+by-hand run on a Windows appliance with real data (D6 (b)) is not owed: *"no
+one runs it yet"* (the owner, 2026-12-02).
+
+- **The release it starts from:** the newest that the releases API lists to
+  the job's read-only token, on any page of the list. It must be published, not above this build's
+  version (the root `package.json`'s), and not this build itself, so on a
+  release tag, and on the tagged commit, it is the one before. A release with
+  no `ownpace-appliance-win-x64-<tag>.zip` attached is passed over, and the
+  summary names it.
+- **Checked before anything from the zip runs, in this order:**
+  - The token is taken out of the step's environment, so nothing the step
+    starts inherits it.
+  - The zip's SHA-256 is held to the digest GitHub lists for the release's
+    asset, before the zip is unpacked. That digest is GitHub's hash of what
+    the release carries now, so it shows this is the zip the release carries,
+    not where that zip came from.
+  - The payload is held to its own `SHA256SUMS.txt` with `Get-FileHash`, as in
+    Phase 1.
+  - Its build stamp is held to the release's version and its tag's commit.
+  - Only then does its `node.exe --version` run.
+- **Rows its own engine wrote:** the release starts on `upgrade-data` under the
+  runner's temporary directory, laid out as `install-task.ps1` lays out
+  `C:\ProgramData\OpenMigrate` (`pglite`, `config`). `config` holds one mapping
+  file whose mapping is never started: a paused mapping copies nothing, so it
+  needs no source. The start applies the release's own migrations and makes its
+  own rows for the mapping. With the release stopped, a short script run by its
+  own `node.exe` from its own directory, so with its own PGlite, writes 1,000
+  items in five data types and six states beside those rows, and reads them
+  back. The release is started on them once more, and stopped as the job stops
+  it, by its own handle (`TerminateProcess`, as a scheduled task is stopped).
+- **This build, on the same data root:** its first line, its migrations on top
+  (`schema up to date` when the two carry the same ones), `/status` listing the
+  mapping and `/version` naming this build. On `/status`, this build's own
+  ledger code reports per data type what the previous release's reported.
+  Then this build's own `node.exe` and PGlite read the same items, per data
+  type and state, and every migration the release had. They are also compared
+  by a digest of every item: its id and every column it is written with,
+  among them a `bigint` and a `jsonb`. Each engine that reads the database is
+  held to the major version in the `PG_VERSION` of the directory it read.
+- **Which path ran,** in the step summary, read from `pglite\PG_VERSION` before
+  and after this build's start. The same version is the plain upgrade, and then
+  nothing named `pglite.postgresql-*` may be beside the database. A newer one
+  is the carry-over to PostgreSQL 19 that 0.2.0-alpha.28 makes at its first
+  start (0181 §3). Then exactly one `pglite.postgresql-<old>-<date and time>`
+  must be beside it, holding the old version, and this build's output must name
+  it. Then the way back, as the move's own section of this runbook says: the
+  new `pglite` renamed `pglite.postgresql-<new>-aside`, the kept directory
+  renamed `pglite`, the previous release started on it, and its engine reading
+  the same items and only its own migrations.
+
+It does not show an upgrade over a real ledger, the `robocopy` over an
+installed payload and the scheduled task's re-registration above (those stay
+by hand), or a clean stop. Once 0.2.0-alpha.28 is published, the release
+before is on PostgreSQL 19 too, so the carry-over and the way back are no
+longer tried here. A second leg from the last release on PostgreSQL 18 is a
+follow-up, with the Linux upgrade gate's own (0181 §7.1), for as long as the
+carry-over ships (D4). Its two steps are bounded at 4 and 13 minutes, the job
+at 40 and `build` at 6. With `release`, that stays inside the hour Release
+waits for the run. A run of the whole job takes about a minute.
+
 ---
 
 ## Phase 3 — start it on boot, with Task Scheduler
@@ -842,6 +913,7 @@ I wrote every command here by reading the code, before any of it had been run;
 the table at the top says what has been run since, and on what date. The
 `.ps1` files were written the same way, with no Windows in my environment. They
 are short and readable on purpose, so you can see what they do before running
-them. CI's Windows runner for Phases 1 and 2 (*In CI*, under each) starts
-`.\node.exe start.mjs` and none of the `.ps1` files. What the table does not
-list is still a prediction.
+them. CI's Windows runner for Phases 1 and 2 and the upgrade in place
+(*In CI*, under each) starts `.\node.exe start.mjs`, and for the upgrade a
+short script with each payload's own `node.exe`, and none of the `.ps1`
+files. What the table does not list is still a prediction.
