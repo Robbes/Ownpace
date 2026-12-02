@@ -54,6 +54,9 @@ describe('the call (0174 §5.3)', () => {
   });
 });
 
+/** The refused login's sentence, which the page never shows: it words the category itself. */
+const REFUSED_LOGIN = 'The server did not accept this password.';
+
 describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
   it.each([
     ['connected', 200, { connected: true, faces: ['email', 'calendar'] }, { kind: 'connected', faces: ['email', 'calendar'] }],
@@ -69,12 +72,18 @@ describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
       { connected: true, faces: ['email'], linkSpent: false, progressUrl: 'javascript:alert(1)' },
       { kind: 'connected', faces: ['email'] },
     ],
-    ['already connected, nothing tried', 409, { error: 'already_connected' }, { kind: 'connected', faces: [] }],
-    ['refused, three left', 422, { error: 'refused_login', tries: { left: 3, locked: false } }, { kind: 'refused_login', left: 3 }],
-    ['refused, the fifth', 422, { error: 'refused_login', tries: { left: 0, locked: true } }, { kind: 'locked' }],
-    ['unreachable', 422, { error: 'unreachable', tries: { left: 5, locked: false } }, { kind: 'unreachable' }],
-    ['a face refused', 422, { error: 'face_missing', faces: ['email', 'nonsense'] }, { kind: 'face_missing', faces: ['email'] }],
-    ['locked', 423, { error: 'locked' }, { kind: 'locked' }],
+    [
+      'already connected, nothing tried',
+      409,
+      { error: 'already_connected', message: 'This account is already connected.', messageNl: 'Dit account is al verbonden.' },
+      { kind: 'connected', faces: [] },
+    ],
+    ['refused, three left', 422, { error: 'refused_login', message: REFUSED_LOGIN, tries: { left: 3, locked: false } }, { kind: 'refused_login', left: 3 }],
+    ['refused, the fifth', 422, { error: 'refused_login', message: REFUSED_LOGIN, tries: { left: 0, locked: true } }, { kind: 'locked' }],
+    ['unreachable', 422, { error: 'unreachable', message: 'The server could not be reached. This is not a problem with your password. Try again in a few minutes.', tries: { left: 5, locked: false } }, { kind: 'unreachable' }],
+    ['a face refused', 422, { error: 'face_missing', message: 'Your password works.', faces: ['email', 'nonsense'] }, { kind: 'face_missing', faces: ['email'] }],
+    // `card_locked` since workplan 0182 T3 (`locked` was its status's own name): read by the status.
+    ['locked', 423, { error: 'card_locked', message: 'Too many tries on this link.' }, { kind: 'locked' }],
     [
       'revoked, with the sentence for the link',
       401,
@@ -84,18 +93,31 @@ describe('what the page reads from each answer (0174 §5.3, §5.7)', () => {
     [
       'revoked while the test ran (`link_spent`)',
       401,
-      { error: 'link_spent', reason: 'This link can no longer be used.', reasonNl: 'Deze link kan niet meer worden gebruikt.' },
+      { error: 'link_spent', message: 'This link can no longer be used.', messageNl: 'Deze link kan niet meer worden gebruikt.' },
       { kind: 'refusal', sentence: { en: 'This link can no longer be used.', nl: 'Deze link kan niet meer worden gebruikt.' } },
     ],
     [
       'a server named by a number (T3’s sentence)',
       409,
-      { error: 'server_not_a_name', reason: 'This link names its server by a number.', reasonNl: 'Deze link noemt de server met een nummer.' },
+      { error: 'server_not_a_name', message: 'This link names its server by a number.', messageNl: 'Deze link noemt de server met een nummer.' },
       { kind: 'refusal', sentence: { en: 'This link names its server by a number.', nl: 'Deze link noemt de server met een nummer.' } },
     ],
-    ['a body the route could not read (400)', 400, { error: 'values_not_the_fields' }, { kind: 'refusal', sentence: null }],
-    ['a body too large (413)', 413, { error: 'body_too_large' }, { kind: 'refusal', sentence: null }],
-    ['not JSON (415)', 415, { error: 'json_only' }, { kind: 'refusal', sentence: null }],
+    // The route's codes the page says itself, in the reader's language: each
+    // carries an English sentence for a program since workplan 0182 T3, and
+    // the page shows none of it to a Dutch reader, or to anybody.
+    ['a body the route could not read (400)', 400, { error: 'values_not_the_fields', message: 'Send exactly the fields.' }, { kind: 'refusal', sentence: null }],
+    ['a body too large (413)', 413, { error: 'body_too_large', message: 'The body is larger.' }, { kind: 'refusal', sentence: null }],
+    ['not JSON (415)', 415, { error: 'json_only', message: 'Send the password as JSON.' }, { kind: 'refusal', sentence: null }],
+    ['the caller’s limit (429)', 429, { error: 'too_many_tests', message: 'Too many passwords were tested.' }, { kind: 'refusal', sentence: null }],
+    ['a migration’s own link (404)', 404, { error: 'route_not_found', message: 'There is nothing at this address.' }, { kind: 'refusal', sentence: null }],
+    ['a category it has no words for', 422, { error: 'some_new_category', message: 'Something new.', tries: { left: 5, locked: false } }, { kind: 'refusal', sentence: null }],
+    // The API's own limit still says its Dutch as `reasonNl` (0182 T2): read so.
+    [
+      'the API’s rate limit',
+      429,
+      { error: 'Too many requests', message: 'That is more requests.', reason: 'That is more requests.', reasonNl: 'Dat waren meer verzoeken.' },
+      { kind: 'refusal', sentence: { en: 'That is more requests.', nl: 'Dat waren meer verzoeken.' } },
+    ],
     // The route answers exactly §5.3's bodies; the names T4 once tolerated are not read.
     ['no `category` for `error`', 422, { category: 'refused_login', tries: { left: 2, locked: false } }, { kind: 'refusal', sentence: null }],
   ] as const)('%s', (_, status, body, expected) => {

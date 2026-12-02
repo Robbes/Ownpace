@@ -53,6 +53,7 @@ import { personMigration } from '@openmig/managed/schema-managed';
 import { authenticateGrantLink, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { PersonLinkRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { createKnockLimiter, type KnockLimiter } from '../knock-limit.ts';
 import { isRefusal } from '../problem-report.ts';
 import {
@@ -215,32 +216,32 @@ export function linkReportRoutes(link: ReportedLink, deps: LinkReportDeps = {}):
     if (!channel) {
       // Not set up is an answer about this service, not a fault: a 404, as for
       // a door it does not have, never a 5xx (workplan 0178).
-      res.status(404).json({
+      writeRefusal(res, 404, {
         error: 'reporting_unavailable',
-        reason: 'Reporting a link is not set up on this service.',
+        message: 'Reporting a link is not set up on this service.',
       });
       return;
     }
     const parsed = parseLinkReport(req.body);
     if (isRefusal(parsed)) {
-      res.status(parsed.status).json({ error: 'invalid_report', field: parsed.field, reason: parsed.reason });
+      writeRefusal(res, parsed.status, { error: 'invalid_report', message: parsed.reason }, { field: parsed.field });
       return;
     }
     const person = req.personLink;
     const { linkId, tenantId } = person ?? req.mappingLink!;
     if (!perLink.take(linkId)) {
       res.set('Retry-After', String(perLink.retryAfterSeconds(linkId)));
-      res.status(429).json({
+      writeRefusal(res, 429, {
         error: 'too_many_reports',
-        reason: 'This link was reported several times today. Please wait before sending another.',
+        message: 'This link was reported several times today. Please wait before sending another.',
       });
       return;
     }
     if (!overall.take(EVERY_LINK)) {
       res.set('Retry-After', String(overall.retryAfterSeconds(EVERY_LINK)));
-      res.status(429).json({
+      writeRefusal(res, 429, {
         error: 'too_many_reports',
-        reason: 'Many reports reached us in the last hour. Please try again a little later.',
+        message: 'Many reports reached us in the last hour. Please try again a little later.',
       });
       return;
     }
@@ -258,9 +259,9 @@ export function linkReportRoutes(link: ReportedLink, deps: LinkReportDeps = {}):
     if (!facts) {
       // A link goes with its migration (ON DELETE CASCADE), and this one
       // verified a moment ago: the migration was deleted in between.
-      res.status(410).json({
+      writeRefusal(res, 410, {
         error: 'migration_gone',
-        reason: 'The migration this link belonged to no longer exists, so it can no longer read anything.',
+        message: 'The migration this link belonged to no longer exists, so it can no longer read anything.',
       });
       return;
     }
@@ -269,9 +270,9 @@ export function linkReportRoutes(link: ReportedLink, deps: LinkReportDeps = {}):
       const today = takeReportMail(deps.mailCap);
       if (!today.ok) {
         res.set('Retry-After', String(today.retryAfter));
-        res.status(429).json({
+        writeRefusal(res, 429, {
           error: 'too_many_reports',
-          reason: 'Many reports reached us today. Please try again tomorrow.',
+          message: 'Many reports reached us today. Please try again tomorrow.',
         });
         return;
       }
@@ -309,9 +310,9 @@ export function linkReportRoutes(link: ReportedLink, deps: LinkReportDeps = {}):
         err instanceof ZammadRefused ? err.message : err,
       );
       void recordAppEvent(failed);
-      res.status(502).json({
+      writeRefusal(res, 502, {
         error: 'report_not_delivered',
-        reason:
+        message:
           'Your report could not be delivered just now. What you wrote is still in the form: ' +
           `try again in a moment. Reference ${failed.reference}.`,
       });

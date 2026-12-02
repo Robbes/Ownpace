@@ -153,12 +153,18 @@ function nothingOpened(): void {
   expect(vi.mocked(factory.archiveReaderForLocation), 'a reader was asked for').not.toHaveBeenCalled();
 }
 
-/** The refusal, by its stable code and the two things its sentence must say. */
+/**
+ * The refusal, by its stable code and the two things its sentence must say,
+ * in the one shape every door answers it in (workplan 0182 T3): the sentence
+ * as `message`, and the field at fault beside it.
+ */
 function refused(res: request.Response, status: number): void {
   expect(res.status, JSON.stringify(res.body)).toBe(status);
   expect(res.body.error).toBe('archive_on_server');
-  expect(res.body.reason).toContain('cannot read a file on the server');
-  expect(res.body.reason).toMatch(/folder of the Nextcloud or WebDAV files the migration writes to/);
+  expect(res.body.message).toContain('cannot read a file on the server');
+  expect(res.body.message).toMatch(/folder of the Nextcloud or WebDAV files the migration writes to/);
+  expect(res.body.fields).toEqual(['path']);
+  expect(res.body).not.toHaveProperty('reason');
 }
 
 beforeEach(() => {
@@ -219,9 +225,8 @@ describe('POST /api/migrations — the create door', () => {
     ['with `where: "disk"` said out loud', { where: 'disk' }],
   ])('refuses a new archive connection %s, and stores nothing', async (_, over) => {
     const res = await request(app).post('/api/migrations').send(mapping(over));
+    // This door's documented 400 is the `Error` shape: the sentence is `message`.
     refused(res, 400);
-    // This door's documented 400 is the `Error` shape, which carries `message`.
-    expect(res.body.message).toBe(res.body.reason);
     nothingOpened();
     expect(vi.mocked(auth.withTenantDb), 'a refused migration was written').not.toHaveBeenCalled();
   });

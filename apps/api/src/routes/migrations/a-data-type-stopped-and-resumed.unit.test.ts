@@ -148,6 +148,8 @@ describe('POST /:mappingId/domains/:domain/stop and /resume', () => {
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({ error: 'stop_refused', refused: 'last_one_copying' });
     expect(res.body.message).toMatch(/end the migration instead/);
+    // In the one shape (0182 T3): the sentence once, as `message`.
+    expect(res.body).not.toHaveProperty('reason');
   });
 
   it('refuses while the migration is not running, in words', async () => {
@@ -163,7 +165,11 @@ describe('POST /:mappingId/domains/:domain/stop and /resume', () => {
     const invalid = await press('stop', 'photos');
     expect(invalid.status).toBe(400);
     expect(invalid.body.error).toBe('invalid_domain');
-    expect((await press('stop', 'email', GONE)).status).toBe(404);
+    expect(invalid.body.message).toMatch(/^Name one data type: /);
+    expect(invalid.body).not.toHaveProperty('reason');
+    const gone = await press('stop', 'email', GONE);
+    expect(gone.status).toBe(404);
+    expect(gone.body).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
   });
 
   it("raises the month's peak when a resume in the lane takes its slot back (D2 (c))", async () => {
@@ -196,5 +202,15 @@ describe('POST /:mappingId/domains/:domain/stop and /resume', () => {
     await press('stop', 'email');
     await press('resume', 'email');
     expect(await sql(`SELECT peak_paths FROM occupancy_peak WHERE tenant_id = $1`, [TENANT])).toEqual([]);
+  });
+});
+
+describe('Start on a migration after its cutover', () => {
+  it('is refused with the code of the state it is in, and the sentence it always said (0182 T3)', async () => {
+    await place('cutover');
+    const res = await request(app).post(`/api/migrations/${MAPPING}/start`).send({});
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'after_cutover', message: "Cannot start a mapping in 'cutover' state" });
+    expect(await sql(`SELECT status FROM mailbox_mapping WHERE id = $1`, [MAPPING])).toEqual([{ status: 'cutover' }]);
   });
 });

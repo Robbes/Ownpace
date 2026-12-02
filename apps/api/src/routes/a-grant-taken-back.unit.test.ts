@@ -244,7 +244,7 @@ describe('withdrawing', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('nothing_granted');
-    expect(res.body.reason).toContain(first!.toISOString().slice(0, 10));
+    expect(res.body.message).toContain(first!.toISOString().slice(0, 10));
     expect(googleCalls).toEqual([]);
     expect((await mappingRow(TWICE)).grant_withdrawn_at).toEqual(first);
     expect(await withdrawals(TWICE)).toHaveLength(1);
@@ -315,7 +315,7 @@ describe('a new grant', () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('nothing_granted');
-    expect(res.body.reason).toMatch(/^You already withdrew your permission, on \d{4}-\d{2}-\d{2}\./);
+    expect(res.body.message).toMatch(/^You already withdrew your permission, on \d{4}-\d{2}-\d{2}\./);
   });
 
   it('ends the withdrawal: the account may be read again, and the page offers to withdraw again', async () => {

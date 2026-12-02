@@ -390,10 +390,11 @@ describe('the sharing rescan of a test migration', () => {
     const res = await rescan(TEST_TENANT, TEST);
 
     expect(res.status).toBe(409);
+    // In the one shape (0182 T3): the code names the state, the sentence and its Dutch once each.
     expect(res.body).toEqual({
-      error: 'Conflict',
-      reason: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
-      reasonNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
+      error: 'test_migration',
+      message: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
+      messageNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
       code: 'test_migration',
     });
     // What the last rescan saved, and nothing of this one.
@@ -455,7 +456,7 @@ describe('the permission report of a test migration', () => {
 
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
-      error: 'Conflict',
+      error: 'test_migration',
       message: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.en,
       messageNl: A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING.nl,
       code: 'test_migration',
@@ -483,7 +484,7 @@ describe('the organisation-wide report, which names no migration', () => {
 
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
-      error: 'Conflict',
+      error: 'test_organisation',
       message: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.en,
       messageNl: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.nl,
       code: 'test_organisation',
@@ -555,7 +556,7 @@ describe('the organisation-wide report in an organisation marked as a test (T1)'
 
     expect(res.status).toBe(409);
     expect(res.body).toEqual({
-      error: 'Conflict',
+      error: 'test_organisation',
       message: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.en,
       messageNl: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.nl,
       code: 'test_organisation',
@@ -686,7 +687,7 @@ describe('a test migration deleted while a door answers', () => {
     const res = await reportOf(TEST_TENANT, GONE_MEANWHILE);
 
     expect(res.status).toBe(404);
-    expect(JSON.parse(res.body as string)).toEqual({ error: 'Not found', message: 'Mapping not found' });
+    expect(JSON.parse(res.body as string)).toEqual({ error: 'migration_not_found', message: 'Mapping not found' });
     expect(h.asked).toEqual([]);
   });
 });

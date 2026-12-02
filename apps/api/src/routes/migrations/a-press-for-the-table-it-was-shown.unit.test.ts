@@ -25,7 +25,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import type { LedgerDriver } from '@openmig/ledger';
-import { ADDRESS_TABLE_MOVED, addressKey, addressTablePressDigest } from '@openmig/shared';
+import { ADDRESS_TABLE_MOVED, NO_SUCH_MIGRATION_HERE, addressKey, addressTablePressDigest } from '@openmig/shared';
 
 // UUID family 0168d500-…, unused elsewhere in the repo.
 const P = '0168d500-e29b-41d4-a716-4466554400';
@@ -151,7 +151,14 @@ describe('a press for the table it was shown', () => {
   });
 
   it('answers 404 for another organisation’s migration, whatever it names', async () => {
-    expect((await press(OTHERS_MAPPING, { digest: addressTablePressDigest([ANA, BEN]) })).status).toBe(404);
+    const named = await press(OTHERS_MAPPING, { digest: addressTablePressDigest([ANA, BEN]) });
+    expect(named.status).toBe(404);
+    // In the one shape (0182 T3): the code, and the sentence in both languages.
+    expect(named.body).toEqual({
+      error: 'migration_not_found',
+      message: NO_SUCH_MIGRATION_HERE.en,
+      messageNl: NO_SUCH_MIGRATION_HERE.nl,
+    });
     expect((await press(OTHERS_MAPPING, { digest: 'a'.repeat(64) })).status).toBe(404);
   });
 });

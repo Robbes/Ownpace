@@ -114,6 +114,11 @@ describe('a gift keeps nothing about the person it is for', () => {
     ]) {
       const res = await request(app).post('/api/gifts').send({ locale: 'nl', ...extra });
       expect(res.status, JSON.stringify(extra)).toBe(400);
+      // A validation's refusal (workplan 0182 T3): its issues summed up, and
+      // none of what was typed said back.
+      expect(res.body.error).toBe('invalid_body');
+      expect(res.body.message).toMatch(/^Unrecognized key/);
+      for (const typed of Object.values(extra)) expect(JSON.stringify(res.body)).not.toContain(typed);
     }
     expect(await rows('SELECT 1 FROM gift')).toHaveLength(0);
   });

@@ -176,6 +176,8 @@ describe('who may press it', () => {
       const res = await disconnect({ connectionId });
       expect(res.status, connectionId).toBe(404);
       expect(res.body.error).toBe('not_a_cirrux_account');
+      // In the one shape (0182 T3): the sentence once, as `message`.
+      expect(res.body).not.toHaveProperty('reason');
     }
     // Their account kept its sign-in; ours was never named.
     expect((await storedCreds(THEIRS))[CIRRUX_DRIVE_GRANT_KEY]).toBe(GRANT);
@@ -188,7 +190,10 @@ describe('who may press it', () => {
     for (const body of [{}, { connectionId: 'not-a-uuid' }]) {
       const res = await disconnect(body);
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('invalid_body');
+      expect(res.body).toEqual({
+        error: 'invalid_body',
+        message: 'Send { connectionId }: the Cirrux account to disconnect Drive from.',
+      });
     }
   });
 
@@ -322,7 +327,8 @@ describe('a migration of files into the account, once disconnected', () => {
         syncConfig: { domains: ['file'] },
       });
     expect(res.status, JSON.stringify(res.body)).toBe(400);
-    expect(JSON.stringify(res.body)).toContain('Connect Cirrux Drive');
+    expect(res.body.error).toBe('invalid_connection');
+    expect(res.body.message).toContain('Connect Cirrux Drive');
     const [n] = await rows<{ n: string | number }>('SELECT count(*) AS n FROM mailbox_mapping WHERE tenant_id = $1', [TENANT]);
     expect(Number(n!.n)).toBe(0);
   });

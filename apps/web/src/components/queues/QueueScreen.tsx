@@ -27,6 +27,7 @@ import StateChip from '../StateChip.tsx';
 import AsOf from '../AsOf.tsx';
 import { useT } from '../../i18n/index.tsx';
 import { DecisionRefusedError } from '../../services/operating-service.ts';
+import { refusalWords } from '../../services/refusal-words.ts';
 import { Hint } from '../Hint.tsx';
 import { serverMessage } from '../../services/api.ts';
 
@@ -142,12 +143,9 @@ export function QueueScreen<T extends QueueEnvelope>({
         })
         .catch((err: unknown) => {
           if (err instanceof DecisionRefusedError) {
-            // The server's own words. See DecisionRefusedError.
-            const { refusal } = err;
-            setOutcomeIn(mappingId, hash, {
-              state: 'refused',
-              text: refusal.reason ?? refusal.hint ?? refusal.error,
-            });
+            // The server's own words (`refusalWords`): `message` on managed
+            // (workplan 0182 T3), `reason` or `hint` on the appliance.
+            setOutcomeIn(mappingId, hash, { state: 'refused', text: refusalWords(err.refusal) });
             return;
           }
           setOutcomeIn(mappingId, hash, {

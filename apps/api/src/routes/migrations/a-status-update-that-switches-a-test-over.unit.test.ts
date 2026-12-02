@@ -154,12 +154,15 @@ async function heldAt(id: string, state: 'cutover' | 'done'): Promise<void> {
 
 const put = (id: string, status: string) => request(app).put(`/api/migrations/${id}`).send({ status });
 
-/** The refusal, in both languages, for a move from `from` to `to`. */
+/**
+ * The refusal, in both languages, for a move from `from` to `to`: in the one
+ * shape (0182 T3), what the hint said ends the English sentence, and the
+ * Dutch is the Dutch the server has.
+ */
 const refusedFrom = (from: string, to: string) => ({
   error: 'lifecycle_refused',
-  message: A_TEST_IS_NOT_SWITCHED_OVER.en,
+  message: `${A_TEST_IS_NOT_SWITCHED_OVER.en} Nothing was changed.`,
   messageNl: A_TEST_IS_NOT_SWITCHED_OVER.nl,
-  hint: 'Nothing was changed.',
   code: 'test_migration',
   from,
   to,

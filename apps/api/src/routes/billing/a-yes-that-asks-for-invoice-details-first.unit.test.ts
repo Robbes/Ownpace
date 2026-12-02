@@ -11,7 +11,11 @@
  *  - the details given, with the address the invoice is e-mailed to, the same
  *    pick is taken, and the address is served back;
  *  - an invoice address that is not one is refused, by the route and by the
- *    column's check, and empty clears it.
+ *    column's check, and empty clears it;
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, and
+ *    its sentence as `message`, no longer with `reason` beside it; the
+ *    details' own refusal is `invalid_body`, where `error` said `Validation
+ *    error`, its issues summed up as `message` and kept as `details`.
  *
  * Over a real database with every migration applied. UUID family
  * 0111f000-…, unused elsewhere in the repo; the names are invented.
@@ -90,9 +94,11 @@ describe('without invoice details, no door a paid tier is agreed through takes t
   ])('%s: 409 invoice_details_first, and nothing recorded', async (_door, path, body) => {
     const res = await request(app).post(path).send(body);
     expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({
+    expect(res.body).toEqual({
       error: 'invoice_details_first',
-      reason: expect.stringContaining('Your invoice details come first'),
+      message:
+        'Your invoice details come first: the name and address an invoice is made out to. ' +
+        'Add them under Invoice details, then say yes again.',
     });
     expect(await recorded()).toEqual({ yeses: [], picks: [] });
   });
@@ -109,6 +115,11 @@ describe('the details given, with the address the invoice is e-mailed to', () =>
       .put('/api/billing/party')
       .send({ ...DETAILS, invoiceEmail: 'not an address' });
     expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: 'invalid_body',
+      message: 'invoiceEmail must be an e-mail address, or empty',
+      details: [expect.objectContaining({ path: ['invoiceEmail'] })],
+    });
   });
 
   it('stores the details and the address, and serves them back', async () => {

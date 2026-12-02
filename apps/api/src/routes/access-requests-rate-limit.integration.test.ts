@@ -77,6 +77,7 @@ describe('POST /api/access-requests — when somebody knocks too often', () => {
   it('says something a person can act on, not just a status code', async () => {
     const refused = await knock(4);
     expect(refused.status).toBe(429);
+    expect(refused.body.error).toBe('too_many_access_requests');
     expect(typeof refused.body.message).toBe('string');
     expect(refused.body.message.length).toBeGreaterThan(20);
   });

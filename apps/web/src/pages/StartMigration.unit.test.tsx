@@ -511,7 +511,8 @@ describe('Connect your accounts (screen 4)', () => {
       gone.response = {
         status: 404,
         statusText: '',
-        data: { error: 'not_found', reason: 'No such connection.' },
+        // As the API answers it since 0182 T3.
+        data: { error: 'connection_not_found', message: 'No such connection.' },
         headers: {},
         config: { headers: new AxiosHeaders() },
       };

@@ -462,7 +462,7 @@ export const billingApi = {
   },
 
   /** Ask VIES and store the answer (0111 T2). 200 either way — invalid is an
-   *  answer; 409/503 carry a `reason` sentence the card renders verbatim. */
+   *  answer; 409/503 carry a `message` sentence the card renders verbatim. */
   checkVat: async (): Promise<VatConsultation> => {
     const response = await apiClient.post('/billing/party/check-vat');
     return VatConsultationSchema.parse(response.data.consultation);
@@ -474,7 +474,7 @@ export const billingApi = {
     return CeilingSchema.parse(response.data);
   },
 
-  /** Say yes to the offer shown. A 409 carries a `reason` sentence and, when
+  /** Say yes to the offer shown. A 409 carries a `message` sentence and, when
    *  the offer changed, the ceiling as it stands now. Owner/admin. */
   sayYesToCeiling: async (yes: CeilingYes): Promise<Ceiling> => {
     const response = await apiClient.post('/billing/ceiling/yes', yes);
@@ -487,7 +487,7 @@ export const billingApi = {
     return PathsAtStartSchema.parse(response.data);
   },
 
-  /** Say yes, at *Start*, to the tier shown at the monthly shown. A 409 carries a `reason`. Owner/admin. */
+  /** Say yes, at *Start*, to the tier shown at the monthly shown. A 409 carries a `message`. Owner/admin. */
   sayYesToPaths: async (yes: { tierId: string; priceEur: number; beginNow?: true }): Promise<void> => {
     await apiClient.post('/billing/paths/yes', yes);
   },
@@ -522,7 +522,7 @@ export const billingApi = {
     return WithdrawalStateSchema.parse(response.data);
   },
 
-  /** Withdraw from the paid contract, with the name and address confirmed. A 409 carries a `reason`. Owner/admin. */
+  /** Withdraw from the paid contract, with the name and address confirmed. A 409 carries a `message`. Owner/admin. */
   withdraw: async (statement: { name: string; confirmTo: string }): Promise<Withdrawn> => {
     const response = await apiClient.post('/billing/withdrawal', statement);
     return WithdrawnSchema.parse(response.data);

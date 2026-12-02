@@ -674,8 +674,10 @@ describe('the preview is signed-in, for the reporter’s organisation, and limit
   });
 
   it('refuses a page or a reference that is not one, as the report does', async () => {
-    expect((await preview(app(), { page: 'https://elsewhere.example.invalid/' })).body).toMatchObject({
+    // In the one shape (0182 T3): the code, its sentence as `message`, the field beside them.
+    expect((await preview(app(), { page: 'https://elsewhere.example.invalid/' })).body).toEqual({
       error: 'invalid_report',
+      message: 'The page is a path on this site.',
       field: 'page',
     });
     expect((await preview(app(), { page: '/', reference: 'nope' })).body).toMatchObject({ field: 'reference' });
@@ -704,7 +706,7 @@ describe('the preview is signed-in, for the reporter’s organisation, and limit
   it('answers 404 on a service that takes no reports: an answer about the service, not a fault', async () => {
     const res = await preview(app({ env: {} }), { page: '/' });
     expect(res.status).toBe(404);
-    expect(res.body.error).toBe('reporting_unavailable');
+    expect(res.body).toEqual({ error: 'reporting_unavailable', message: 'Reporting a problem is not set up on this service.' });
   });
 
   it("answers a person's previews up to the hour's limit, and then 429 with Retry-After", async () => {
@@ -714,6 +716,10 @@ describe('the preview is signed-in, for the reporter’s organisation, and limit
     const third = await preview(a, { page: '/' });
     expect(third.status).toBe(429);
     expect(Number(third.headers['retry-after'])).toBeGreaterThan(0);
+    expect(third.body).toEqual({
+      error: 'too_many_previews',
+      message: 'You have opened the report form many times in the last hour. Please wait a little.',
+    });
     expect((await preview(a, { page: '/' }, { 'x-test-user': 'user-2' })).status).toBe(200);
     expect(PROBLEM_REPORT_PREVIEW_LIMIT.max).toBeGreaterThanOrEqual(30);
   });

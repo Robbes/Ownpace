@@ -272,7 +272,7 @@ describe('pressing the button', () => {
     authorizeMock.mockRejectedValue(
       refused(409, {
         error: 'not_ready',
-        reason: 'This migration is not ready to be connected — please tell the person who sent you the link.',
+        message: 'This migration is not ready to be connected — please tell the person who sent you the link.',
       }),
     );
     renderPage();

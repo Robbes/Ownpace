@@ -277,6 +277,8 @@ describe('inviting mails the invited person', () => {
     const res = await invite('dubbel@ownpace.test');
 
     expect(res.status).toBe(409);
+    // In the one shape (workplan 0182 T3): the state it names, and the sentence it said.
+    expect(res.body.error).toBe('already_invited');
     expect(SENT).toHaveLength(0);
   });
 
@@ -302,6 +304,7 @@ describe('inviting mails the invited person', () => {
   it('refuses to invite a member who is already in, in another case', async () => {
     const res = await invite('Rob@Example.TEST');
     expect(res.status).toBe(409);
+    expect(res.body.error).toBe('already_member');
     expect(res.body.message).toMatch(/^rob@example\.test is already a member/);
     expect(SENT).toHaveLength(0);
   });
@@ -324,6 +327,11 @@ describe('sending an open invitation again', () => {
 
     expect(res.status).toBe(429);
     expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    expect(res.body).toEqual({
+      error: 'too_soon',
+      message: expect.stringMatching(/^This invitation was emailed less than 10 minutes ago\./),
+      retryAfterSeconds: Number(res.headers['retry-after']),
+    });
     expect(SENT).toHaveLength(1);
   });
 
@@ -354,6 +362,7 @@ describe('sending an open invitation again', () => {
     for (const id of [declined!.id, requested!.id]) {
       const res = await request(app).post(`/api/tenants/${TENANT}/members/${id as string}/resend`);
       expect(res.status, String(id)).toBe(409);
+      expect(res.body.error, String(id)).toBe('no_open_invitation');
     }
     expect(SENT).toHaveLength(0);
   });

@@ -107,6 +107,7 @@ import {
 } from '@openmig/orchestration/account-qualification';
 import { davUrl } from '@openmig/orchestration/dav-endpoint';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { probeAnswers } from '../probe-answer.ts';
 import { refusedOverTestLimit } from '../probe-limit.ts';
 import { refusedAsClosed } from '../closed-organisation.ts';
@@ -160,7 +161,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found' });
+      writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found' });
       return;
     }
     // Either the address directly, or a mapping to resolve it from. The
@@ -180,7 +181,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // is not there, before the database is asked (workplan 0178, A1; the path
     // ids' answer, `an-id-that-is-no-uuid.ts`).
     if (mailbox === '' && mappingId !== '' && !isUuid(mappingId)) {
-      res.status(404).json({ error: 'Not found', message: NOT_FOUND });
+      writeRefusal(res, 404, { error: 'migration_not_found', message: NOT_FOUND });
       return;
     }
 
@@ -196,8 +197,10 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
           `[permissions] migration ${mappingId} records no source mailbox; ` +
             'ask for the report with ?mailbox=someone@example.com instead',
         );
-        res.status(409).json({
-          error: 'Conflict',
+        // Under the appliance's code for the same fact, as the sharing rescan's
+        // (workplan 0182 T3).
+        writeRefusal(res, 409, {
+          error: 'address_unstated',
           message:
             'This migration does not record which mailbox it reads, so its permissions could ' +
             'not be read. Please contact us.',
@@ -210,8 +213,9 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     }
 
     if (mailbox === '') {
-      res.status(400).json({
-        error: 'Bad Request',
+      // The appliance's code for the same refusal (workplan 0182 T3).
+      writeRefusal(res, 400, {
+        error: 'missing_mailbox',
         message:
           'a mailbox is required: GET /api/permissions/report?mailbox=someone@example.com ' +
           '(or ?mappingId=… to resolve it from a migration)',
@@ -237,12 +241,16 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // or one whose migrations carry it. Refused before anything is read, and
     // before the member's test limit counts it: nothing is connected to.
     if (!ofItsMigration && (await testsWithAMarker(tenantId))) {
-      res.status(409).json({
-        error: 'Conflict',
-        message: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.en,
-        messageNl: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.nl,
-        code: 'test_organisation',
-      });
+      writeRefusal(
+        res,
+        409,
+        {
+          error: 'test_organisation',
+          message: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.en,
+          messageNl: A_TEST_ORGANISATIONS_SHARING_IS_PER_MIGRATION.nl,
+        },
+        { code: 'test_organisation' },
+      );
       return;
     }
 
@@ -256,12 +264,12 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // A test migration whose old system gave a share without saying what it
     // is on: no report is made, as no list is saved (`InventoryScans.refused`).
     if (scans.refused) {
-      res.status(409).json({
-        error: 'Conflict',
-        message: scans.refused.en,
-        messageNl: scans.refused.nl,
-        code: 'test_migration',
-      });
+      writeRefusal(
+        res,
+        409,
+        { error: 'test_migration', message: scans.refused.en, messageNl: scans.refused.nl },
+        { code: 'test_migration' },
+      );
       return;
     }
 
@@ -299,7 +307,7 @@ router.get('/report', authenticate, async (req: AuthenticatedRequest, res: Respo
     // A migration deleted while its report was being made (workplan 0162):
     // answered as a migration that is not there, never as the organisation's.
     if (error instanceof MigrationGone) {
-      res.status(404).json({ error: 'Not found', message: 'Mapping not found' });
+      writeRefusal(res, 404, { error: 'migration_not_found', message: 'Mapping not found' });
       return;
     }
     serverFault(res, 'report_failed', 'rendering the permission report', error);

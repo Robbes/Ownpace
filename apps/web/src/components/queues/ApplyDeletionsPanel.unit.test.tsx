@@ -21,10 +21,10 @@ import { LocaleProvider } from '../../i18n/index.tsx';
 const { fetchApplyDeletionsFlag, setApplyDeletionsFlag, DecisionRefusedError } = vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; reason?: string; hint?: string },
+      readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.reason ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -137,6 +137,19 @@ describe('the automatic switch (managed)', () => {
     fireEvent.click(screen.getByText('Confirm: remove old copies unattended'));
 
     expect(await screen.findByText('Only an owner can change this.')).toBeInTheDocument();
+  });
+
+  it("shows a managed refusal in its sentence, `message`, and never as its bare code (0182 T3)", async () => {
+    const said = 'Send { "autoApplyRelocations": true | false } — nothing else is accepted.';
+    fetchApplyDeletionsFlag.mockResolvedValue(OFF);
+    setApplyDeletionsFlag.mockRejectedValue(new DecisionRefusedError({ error: 'invalid_body', message: said }, 400));
+    renderPanel();
+
+    fireEvent.click(await screen.findByText('Turn on automatic removal'));
+    fireEvent.click(screen.getByText('Confirm: remove old copies unattended'));
+
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(screen.queryByText('invalid_body')).not.toBeInTheDocument();
   });
 });
 

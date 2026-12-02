@@ -10,13 +10,14 @@
  * refusal, said by the server in both languages (`linkRefusal`), and two
  * answers are not a refusal of the code: the Alpha is full, and the address
  * already has access. Each keeps the code, and each is read here by the one
- * field that names it, `error`.
+ * field that names it, `error`. Every refusal of these routes says its
+ * sentence as `message` and its Dutch as `messageNl` since workplan 0182 T3,
+ * and is read by the link pages' one rule (`link-refusal.ts`).
  */
 
 import axios from 'axios';
 import apiClient from './api.ts';
-import { linkRefusal } from './link-refusal.ts';
-import type { Locale, StringKey } from '../i18n/strings.ts';
+import { refusalSentences } from './link-refusal.ts';
 
 export type GiftState = 'unused' | 'redeemed' | 'revoked' | 'expired';
 
@@ -108,8 +109,11 @@ export async function redeemCode(body: CodeToUse): Promise<LetIn> {
 /** A 409 that keeps the code: the Alpha is full, or the address already has access. */
 export interface KeptCode {
   readonly error: 'full' | 'already_in';
-  readonly reason: string;
-  readonly reasonNl?: string;
+  /**
+   * The server's sentence in both languages, read by the link pages' one
+   * rule, so the page says it again in the language the reader turns to.
+   */
+  readonly said: { readonly en: string; readonly nl: string };
   /** The code's last day, on `full`. */
   readonly until?: string;
 }
@@ -117,34 +121,12 @@ export interface KeptCode {
 /** The answer that keeps the code, or null for anything else (a refusal, a fault, a limit). */
 export function keptCode(err: unknown): KeptCode | null {
   if (!axios.isAxiosError(err) || err.response?.status !== 409) return null;
-  const body = err.response.data as Partial<KeptCode> | undefined;
-  if (body?.error !== 'full' && body?.error !== 'already_in') return null;
-  if (typeof body.reason !== 'string' || body.reason === '') return null;
-  return {
-    error: body.error,
-    reason: body.reason,
-    ...(typeof body.reasonNl === 'string' && body.reasonNl !== '' ? { reasonNl: body.reasonNl } : {}),
-    ...(typeof body.until === 'string' ? { until: body.until } : {}),
-  };
-}
-
-/**
- * A refusal from these routes, in the page's language. Their sentences come
- * in pairs, `reason` and `reasonNl` (`reasonPair` in `@openmig/shared`); a
- * 429 and the giver's `only_after_alpha` also carry the English as `message`,
- * which `linkRefusal` would read first and show in English on a Dutch page.
- * So the pair is read first, and the Dutch half shown under `nl` is always
- * the Dutch of the same sentence. Anything else is `linkRefusal`'s, which
- * says no answer and an unreadable one in the page's own words.
- */
-export function refusalSaid(err: unknown, locale: Locale, t: (key: StringKey) => string): string {
-  if (axios.isAxiosError(err)) {
-    const data = err.response?.data as { reason?: unknown; reasonNl?: unknown } | undefined;
-    if (data && typeof data.reason === 'string' && data.reason !== '') {
-      return locale === 'nl' && typeof data.reasonNl === 'string' && data.reasonNl !== '' ? data.reasonNl : data.reason;
-    }
-  }
-  return linkRefusal(err, locale, t);
+  const body: unknown = err.response.data;
+  const { error, until } = (body && typeof body === 'object' ? body : {}) as { error?: unknown; until?: unknown };
+  if (error !== 'full' && error !== 'already_in') return null;
+  const said = refusalSentences(body);
+  if (said === null) return null;
+  return { error, said, ...(typeof until === 'string' ? { until } : {}) };
 }
 
 /** Whether a failure is a refusal of the code itself (410), which the reader mends in its field. */
@@ -161,8 +143,9 @@ export type CardRefusal = 'gift_limit' | 'no_room' | 'only_after_alpha';
  * during it, a member let in by a recommendation (D18). The page loaded with
  * room and the answer changed before the press: a second tab, or the Alpha
  * filling up. The page says all three in its own words and language, as its
- * panel does when it knows before the press; the server's `reason` and
- * `reasonNl` say the same since alpha.22.
+ * panel does when it knows before the press; the server's `message` and
+ * `messageNl` say the same (since alpha.22, as `reason` and `reasonNl` until
+ * workplan 0182 T3).
  */
 export function cardRefused(err: unknown): CardRefusal | null {
   if (!axios.isAxiosError(err) || err.response?.status !== 409) return null;
@@ -172,9 +155,9 @@ export function cardRefused(err: unknown): CardRefusal | null {
 
 /**
  * A card the server would not withdraw because it is no longer unused, or no
- * longer there (409, 404): used at the door, expired, or withdrawn in another
- * tab while the page stood open. The server says it in English, with the old
- * name; the list, read again, says which in the page's words.
+ * longer there (409 `gift_not_unused`, 404 `gift_not_found`): used at the
+ * door, expired, or withdrawn in another tab while the page stood open. The
+ * list, read again, says which in the page's words.
  */
 export function withdrawalOutdated(err: unknown): boolean {
   return axios.isAxiosError(err) && (err.response?.status === 404 || err.response?.status === 409);

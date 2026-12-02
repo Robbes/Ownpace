@@ -539,8 +539,8 @@ describe('what the page may know before the button', () => {
     const { token } = await mintLink(NAMELESS);
     const get = await request(app).get(`/api/grant/${token}`);
     expect(get.status).toBe(409);
-    expect(get.body.reason).toMatch(/it does not name the Google account it reads/);
-    expect(get.body.reason).toMatch(/tell the person who sent you the link/);
+    expect(get.body.message).toMatch(/it does not name the Google account it reads/);
+    expect(get.body.message).toMatch(/tell the person who sent you the link/);
     // Nor a consent: no sign-in could ever be accepted for it.
     const post = await request(app).post(`/api/grant/${token}/google/authorize`).send({});
     expect(post.status).toBe(409);
@@ -550,8 +550,8 @@ describe('what the page may know before the button', () => {
     const { token } = await mintLink(NO_TARGET);
     const get = await request(app).get(`/api/grant/${token}`);
     expect(get.status).toBe(409);
-    expect(get.body.reason).toMatch(/it has no destination to copy to/);
-    expect(get.body.reason).toMatch(/tell the person who sent you the link/);
+    expect(get.body.message).toMatch(/it has no destination to copy to/);
+    expect(get.body.message).toMatch(/tell the person who sent you the link/);
     // And the button cannot start a consent the page would not describe.
     const post = await request(app).post(`/api/grant/${token}/google/authorize`).send({});
     expect(post.status).toBe(409);
@@ -571,7 +571,7 @@ describe('what the page may know before the button', () => {
     const { token } = await mintLink(UNCONFIGURED);
     const res = await request(app).get(`/api/grant/${token}`);
     expect(res.status).toBe(409);
-    expect(res.body.reason).toMatch(/tell the person who sent you the link/);
+    expect(res.body.message).toMatch(/tell the person who sent you the link/);
   });
 
   it('refuses every kind of bad link with the SAME sentence', async () => {
@@ -697,7 +697,7 @@ describe("the deployment's client, where the source stores none (0108 T6)", () =
       const { token } = await mintLink(UNCONFIGURED);
       const res = await request(app).get(`/api/grant/${token}`);
       expect(res.status).toBe(409);
-      expect(res.body.reason).toMatch(/may not ask for mail or files/);
+      expect(res.body.message).toMatch(/may not ask for mail or files/);
     });
   });
 
@@ -736,7 +736,7 @@ describe('a link for a Google ACCOUNT (0108 T7)', () => {
     const { token } = await mintLink(ACCOUNT);
     const res = await request(app).get(`/api/grant/${token}`);
     expect(res.status).toBe(409);
-    expect(res.body.reason).toMatch(/its Google application is not set up yet/);
+    expect(res.body.message).toMatch(/its Google application is not set up yet/);
   });
 });
 
@@ -1354,14 +1354,21 @@ describe('one language through the grant (0145 T6)', () => {
     const { token } = await mintLink(NAMELESS);
     const get = await request(app).get(`/api/grant/${token}`);
     expect(get.status).toBe(409);
-    expect(get.body.reason).toMatch(/it does not name the Google account it reads/);
-    expect(get.body.reasonNl).toBe(
+    expect(get.body.message).toMatch(/it does not name the Google account it reads/);
+    expect(get.body.messageNl).toBe(
       'Deze migratie is nog niet klaar om te verbinden: die noemt niet welk Google-account wordt ' +
         'gelezen. U kunt dat vanaf hier niet oplossen; laat het de persoon weten die u de link stuurde.',
     );
     const post = await request(app).post(`/api/grant/${token}/google/authorize`).send({ locale: 'nl' });
     expect(post.status).toBe(409);
-    expect(post.body.reasonNl).toBe(get.body.reasonNl);
+    expect(post.body.messageNl).toBe(get.body.messageNl);
+    // In the one shape (workplan 0182 T3): the code, the sentence and its
+    // Dutch, and no second field for either.
+    for (const res of [get, post]) {
+      expect(res.body.error).toBe('not_ready');
+      expect(res.body).not.toHaveProperty('reason');
+      expect(res.body).not.toHaveProperty('reasonNl');
+    }
   });
 
   it('a link that cannot be used answers in both languages', async () => {
@@ -1430,11 +1437,11 @@ describe('one language through the grant (0145 T6)', () => {
       const res = await request(app).post(`/api/grant/${token}/google/authorize`).send({ locale: 'nl' });
       expect(res.status).toBe(409);
       expect(res.body.error).toBe('raw_ip_callback');
-      expect(res.body.reasonNl.startsWith(DUTCH_FRAME)).toBe(true);
+      expect(res.body.messageNl.startsWith(DUTCH_FRAME)).toBe(true);
       const detail = rawIpCallbackRefusal('http://192.0.2.10:3001/api/migrations/google/callback')!;
       expect(detail).toContain('raw IP address');
-      expect(res.body.reason).toContain(detail);
-      expect(res.body.reasonNl).toContain(detail);
+      expect(res.body.message).toContain(detail);
+      expect(res.body.messageNl).toContain(detail);
     });
 
     it('a loopback address behind a public app', async () => {
@@ -1444,14 +1451,14 @@ describe('one language through the grant (0145 T6)', () => {
       const res = await request(app).post(`/api/grant/${token}/google/authorize`).send({ locale: 'nl' });
       expect(res.status).toBe(409);
       expect(res.body.error).toBe('unreachable_callback');
-      expect(res.body.reasonNl.startsWith(DUTCH_FRAME)).toBe(true);
+      expect(res.body.messageNl.startsWith(DUTCH_FRAME)).toBe(true);
       const detail = unreachableCallbackRefusal(
         'http://localhost:3001/api/migrations/google/callback',
         'https://app.example',
       )!;
       expect(detail).toContain('loopback address');
-      expect(res.body.reason).toContain(detail);
-      expect(res.body.reasonNl).toContain(detail);
+      expect(res.body.message).toContain(detail);
+      expect(res.body.messageNl).toContain(detail);
     });
   });
 

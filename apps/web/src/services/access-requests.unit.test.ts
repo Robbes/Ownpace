@@ -24,7 +24,7 @@ const REAL = {
   response: {
     status: 409,
     data: {
-      error: 'Conflict',
+      error: 'already_an_owner',
       message: 'That address already owns an organisation: De Vries. Granting again creates another one.',
       organisations: ['De Vries'],
       confirmWith: 'alsoCreateSecondOrganisation',
@@ -61,7 +61,7 @@ describe('everything it must NOT mistake for that', () => {
   it('refuses the OTHER 409 — already decided, which nothing can override', () => {
     expect(
       alreadyOwnsRefusal({
-        response: { status: 409, data: { error: 'Conflict', message: 'That request was already granted.' } },
+        response: { status: 409, data: { error: 'already_decided', message: 'That request was already granted.' } },
       }),
     ).toBeNull();
   });

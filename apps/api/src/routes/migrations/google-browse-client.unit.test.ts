@@ -45,7 +45,7 @@ describe('the two Google browse routes', () => {
       expect(body).toContain('resolveGoogleClient(parsed.data)');
       // The refusal is the resolver's own — error and sentence — never a
       // paraphrase here that could disagree with the consent route's.
-      expect(body).toContain('{ error: client.error, reason: client.reason }');
+      expect(body).toContain('{ error: client.error, message: client.reason }');
       // And the token stays the caller's: the deployment can never supply it.
       expect(body).toContain('refreshToken: parsed.data.refreshToken');
     });
@@ -68,7 +68,7 @@ describe("and Dropbox's browse, against its own application", () => {
     expect(body).toContain('DropboxBrowseSchema.safeParse');
     expect(body).toContain('resolveDropboxClient(parsed.data)');
     expect(body).not.toContain('resolveGoogleClient');
-    expect(body).toContain('{ error: client.error, reason: client.reason }');
+    expect(body).toContain('{ error: client.error, message: client.reason }');
     expect(body).toContain('refreshToken: parsed.data.refreshToken');
   });
 

@@ -82,6 +82,7 @@ import {
 import { authenticate, getDbPool, withTenantDb } from '../middleware/auth.ts';
 import type { AuthenticatedRequest } from '../types/api.ts';
 import { serverFault } from '../server-fault.ts';
+import { writeRefusal } from '../write-refusal.ts';
 import { auditPseudonymKey } from '../audit-key.ts';
 
 const router = idsThatAreNoUuid(Router());
@@ -121,12 +122,19 @@ const UpdateSchema = z
 /** The tenant, or the 401 the other routes answer without one. */
 function tenantOf(req: AuthenticatedRequest, res: Response): string | undefined {
   if (req.tenantId) return req.tenantId;
-  res.status(401).json({ error: 'Unauthorized', message: 'Tenant ID not found in authentication context' });
+  writeRefusal(res, 401, { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' });
   return undefined;
 }
 
+/**
+ * A refusal of the table's, through the one writer (workplan 0182 T3): its
+ * code, its sentence and its Dutch, and what it names beside them (`field`,
+ * `row`, `file`). `@openmig/shared` builds it in that shape already, for both
+ * editions.
+ */
 function refuse(res: Response, refusal: AddressChangeRefusal): void {
-  res.status(refusalStatus(refusal)).json(refusal);
+  const { error, message, messageNl, ...names } = refusal;
+  writeRefusal(res, refusalStatus(refusal), { error, message, messageNl }, names);
 }
 
 /**
@@ -136,7 +144,7 @@ function refuse(res: Response, refusal: AddressChangeRefusal): void {
  */
 function ownerOrAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   if (!req.userId) {
-    res.status(401).json({ error: 'Unauthorized', message: 'Authentication required' });
+    writeRefusal(res, 401, { error: 'not_signed_in', message: 'Authentication required' });
     return;
   }
   if (!manages(req)) return refuse(res, ownerOrAdminOnly());

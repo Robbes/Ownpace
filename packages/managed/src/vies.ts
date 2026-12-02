@@ -114,7 +114,18 @@ export type ViesOutcome =
       readonly traderName: string | null;
       readonly traderAddress: string | null;
     }
-  | { readonly kind: 'unavailable'; readonly reason: string }
+  | {
+      readonly kind: 'unavailable';
+      /** Why, as a person reads it: a sentence of ours, or VIES's own fault code. */
+      readonly reason: string;
+      /**
+       * What a fetch threw, when VIES could not be reached at all: for the
+       * caller's log, never for an answer. It names where it tried (an
+       * address, a port), and a refusal's sentence is never an error's own
+       * text (workplan 0182 §3).
+       */
+      readonly cause?: unknown;
+    }
   | { readonly kind: 'not_checkable'; readonly reason: string };
 
 /**
@@ -152,7 +163,9 @@ function disclosed(value: unknown): string | null {
 /**
  * Ask VIES. Never throws for anything VIES-shaped: outages, garbage and
  * unknown shapes all come back as `unavailable` with the reason, because the
- * caller's contract is the three-way union, not an exception to forget.
+ * caller's contract is the three-way union, not an exception to forget. A
+ * fetch that throws comes back with a sentence of ours as the reason and the
+ * error as `cause`, which the caller logs.
  */
 export async function checkVat(
   check: { readonly memberState: string; readonly number: string },
@@ -177,10 +190,7 @@ export async function checkVat(
       signal: AbortSignal.timeout(10_000),
     });
   } catch (error) {
-    return {
-      kind: 'unavailable',
-      reason: `VIES could not be reached: ${error instanceof Error ? error.message : String(error)}`,
-    };
+    return { kind: 'unavailable', reason: 'VIES could not be reached — ask again later.', cause: error };
   }
 
   if (!response.ok) {

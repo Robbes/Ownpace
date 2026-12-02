@@ -13,7 +13,7 @@
  *    that one choice; unset is today's page: no language, so the browser's,
  *    with *u*;
  *  - the server's own Dutch on a person's link is in that register: a
- *    refusal's `reasonNl`, and the ending after a sign-in.
+ *    refusal's `messageNl`, and the ending after a sign-in.
  *
  * PGlite as `app_user`, both chains. Google's token endpoint is the one thing
  * stubbed. The names are invented.
@@ -259,13 +259,13 @@ describe("the server's own Dutch on a person's link is in that register (T7, §1
     await q('DELETE FROM person_migration WHERE person_id = $1', [ANNA]);
     const je = await request(app).get(`/api/grant/${token}`);
     expect(je.status).toBe(409);
-    expect(je.body.reasonNl).toMatch(/\bje\b/);
-    expect(je.body.reasonNl).not.toMatch(/\b(u|uw)\b/i);
+    expect(je.body.messageNl).toMatch(/\bje\b/);
+    expect(je.body.messageNl).not.toMatch(/\b(u|uw)\b/i);
     // The voice is the person's, not the link's: chosen again, every link of theirs says it.
     await q(`UPDATE person SET voice = 'nl-u' WHERE id = $1`, [ANNA]);
     const u = await request(app).get(`/api/grant/${token}`);
-    expect(u.body.reasonNl).toMatch(/\bu\b/);
-    expect(u.body.reasonNl).not.toMatch(/\bje\b/i);
+    expect(u.body.messageNl).toMatch(/\bu\b/);
+    expect(u.body.messageNl).not.toMatch(/\bje\b/i);
   });
 
   it('and the progress page’s refusal of a stop, the same', async () => {
@@ -276,8 +276,8 @@ describe("the server's own Dutch on a person's link is in that register (T7, §1
     // An account the page never named: what it showed is not what is held.
     const stop = await request(app).post(`/api/view/${view}/withdraw`).send({ account: '0'.repeat(32) });
     expect(stop.status, JSON.stringify(stop.body)).toBe(409);
-    expect(stop.body.reasonNl).toMatch(/\bje\b/i);
-    expect(stop.body.reasonNl).not.toMatch(/\b(u|uw)\b/i);
+    expect(stop.body.messageNl).toMatch(/\bje\b/i);
+    expect(stop.body.messageNl).not.toMatch(/\b(u|uw)\b/i);
   });
 
   it('the ending after a sign-in, in Dutch, says je to a person whose pages say je', async () => {

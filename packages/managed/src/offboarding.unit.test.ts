@@ -32,6 +32,7 @@ import {
   CLOSE_WINDOWS_DAYS,
   isCloseWindow,
   OrganisationClosedAlready,
+  OrganisationNotReopenable,
 } from './offboarding.ts';
 import { statementsInTurn, type LedgerDriver, type StatementsInTurn } from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
@@ -314,8 +315,11 @@ describe('closing a tenant', () => {
     expect(rows[0]?.status).toBe('active');
 
     // An immediate close has no window, so there is nothing to come back to.
+    // Refused as its own kind, which each door says in its own words, as it
+    // says `OrganisationClosedAlready`: never this message, which names the id.
     await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW);
     await expect(reopenTenant(db, LEAVING, NOW)).rejects.toThrow(/window has already passed/);
+    await expect(reopenTenant(db, LEAVING, NOW)).rejects.toBeInstanceOf(OrganisationNotReopenable);
   });
 
   // 0006 §X: an outside, read-only check of 2026-12-01, RSK-01 F11. A reopen

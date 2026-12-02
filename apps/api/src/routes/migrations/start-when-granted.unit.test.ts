@@ -342,7 +342,7 @@ describe('Start on a migration that waits for its grant', () => {
       const res = await request(app).post(`/api/migrations/${DRAFT}/start`).send({});
       expect(res.status).toBe(409);
       expect(res.body).toMatchObject({ error: 'awaiting_grant', startsWhenGranted: true });
-      expect(res.body.reason).toMatch(
+      expect(res.body.message).toMatch(
         / It starts by itself once Anna has connected: another migration of theirs has been started\.$/,
       );
     }
@@ -354,6 +354,7 @@ describe('Start on a migration that waits for its grant', () => {
     expect(res.status).toBe(409);
     expect(res.body.error).toBe('awaiting_grant');
     expect(res.body.startsWhenGranted).toBeUndefined();
-    expect(res.body.reason).not.toMatch(/starts by itself/);
+    expect(res.body.message).not.toMatch(/starts by itself/);
+    expect(res.body).not.toHaveProperty('reason');
   });
 });

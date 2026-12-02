@@ -12,7 +12,7 @@
  */
 
 import { Router } from 'express';
-import { idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
+import { NOT_FOUND, idsThatAreNoUuid } from '../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { authenticate, requireRole, getDbPool, withTenantDb } from '../middleware/auth.ts';
@@ -29,8 +29,29 @@ import {
 } from '@openmig/shared';
 import { sharedAddressAnswer } from '@openmig/core';
 import { serverFault } from '../server-fault.ts';
+import { refuseInvalid } from '../refuse-invalid.ts';
+import { writeRefusal } from '../write-refusal.ts';
 
-const router = idsThatAreNoUuid(Router());
+// A decision id that is no UUID names no decision: `decision_not_found`, in the
+// check's own sentence (workplan 0182 T3). A well-formed one the queue does
+// not hold open is the 409 below, `not_pending`, since it may have been
+// answered already.
+const router = idsThatAreNoUuid(Router(), {
+  answers: { decisionId: (res: Response) => writeRefusal(res, 404, { error: 'decision_not_found', message: NOT_FOUND }) },
+});
+
+/**
+ * The queue's refusals, in the one shape (workplan 0182 T3): no organisation
+ * on the request; a path that names no decision; and a decision that is not
+ * open to answer, unknown or answered already, which the caller tells apart by
+ * reading the queue again.
+ */
+const NOT_SIGNED_IN = { error: 'not_signed_in', message: 'Tenant ID not found in authentication context' } as const;
+const DECISION_ID_REQUIRED = { error: 'decision_id_required', message: 'Decision ID required' } as const;
+const NOT_PENDING = {
+  error: 'not_pending',
+  message: 'This decision does not exist or has already been answered.',
+} as const;
 
 /** The two things a preset can say. Anything else is a 400, not a stored word. */
 const PresetSchema = z.object({ action: z.enum(['auto', 'ask']) });
@@ -62,10 +83,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
     const query = ListQuerySchema.parse(req.query);
@@ -81,7 +99,7 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
     res.json({ decisions });
   } catch (error) {
     if (error instanceof z.ZodError) {
-      res.status(400).json({ error: 'Validation error', details: error.issues });
+      refuseInvalid(res, 'invalid_query', error.issues);
       return;
     }
     serverFault(res, 'list_failed', 'listing the decisions', error);
@@ -103,14 +121,11 @@ router.post(
       const tenantId = req.tenantId;
       const { decisionId } = req.params;
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       if (!decisionId || Array.isArray(decisionId)) {
-        res.status(400).json({ error: 'Bad Request', message: 'Decision ID required' });
+        writeRefusal(res, 400, DECISION_ID_REQUIRED);
         return;
       }
       const body = ResolveSchema.parse(req.body);
@@ -155,10 +170,7 @@ router.post(
       });
 
       if (!resolved) {
-        res.status(409).json({
-          error: 'Conflict',
-          message: 'This decision does not exist or has already been answered.',
-        });
+        writeRefusal(res, 409, NOT_PENDING);
         return;
       }
       // What the answer did: the migration acts on a shared address's
@@ -167,7 +179,7 @@ router.post(
       res.json({ ...resolved, ...decisionEffectFields(decisionResolvedEffect(changedSomething)) });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({ error: 'Validation error', details: error.issues });
+        refuseInvalid(res, 'invalid_body', error.issues);
         return;
       }
       serverFault(res, 'resolve_failed', 'resolving this decision', error);
@@ -188,14 +200,11 @@ router.post(
       const tenantId = req.tenantId;
       const { decisionId } = req.params;
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       if (!decisionId || Array.isArray(decisionId)) {
-        res.status(400).json({ error: 'Bad Request', message: 'Decision ID required' });
+        writeRefusal(res, 400, DECISION_ID_REQUIRED);
         return;
       }
 
@@ -205,10 +214,7 @@ router.post(
       });
 
       if (!dismissed) {
-        res.status(409).json({
-          error: 'Conflict',
-          message: 'This decision does not exist or has already been answered.',
-        });
+        writeRefusal(res, 409, NOT_PENDING);
         return;
       }
       res.json({ ...dismissed, ...decisionEffectFields(DECISION_EFFECTS.dismissed) });
@@ -230,10 +236,7 @@ router.get('/presets', authenticate, async (req: AuthenticatedRequest, res: Resp
   try {
     const tenantId = req.tenantId;
     if (!tenantId) {
-      res.status(401).json({
-        error: 'Unauthorized',
-        message: 'Tenant ID not found in authentication context',
-      });
+      writeRefusal(res, 401, NOT_SIGNED_IN);
       return;
     }
     const presets = await withTenantDb(tenantId, getSharedPool(), async (db) =>
@@ -263,14 +266,11 @@ router.put(
       const tenantId = req.tenantId;
       const { category } = req.params;
       if (!tenantId) {
-        res.status(401).json({
-          error: 'Unauthorized',
-          message: 'Tenant ID not found in authentication context',
-        });
+        writeRefusal(res, 401, NOT_SIGNED_IN);
         return;
       }
       if (!category || Array.isArray(category)) {
-        res.status(400).json({ error: 'Bad Request', message: 'Category required' });
+        writeRefusal(res, 400, { error: 'category_required', message: 'Category required' });
         return;
       }
       const { action } = PresetSchema.parse(req.body);
@@ -281,7 +281,7 @@ router.put(
       res.json({ category, action });
     } catch (error) {
       if (error instanceof z.ZodError) {
-        res.status(400).json({ error: 'Validation error', details: error.issues });
+        refuseInvalid(res, 'invalid_body', error.issues);
         return;
       }
       serverFault(res, 'preset_failed', 'setting this policy preset', error);

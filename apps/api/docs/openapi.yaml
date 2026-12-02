@@ -498,7 +498,9 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No open invitation for this caller there — or one they cannot see.
+          description: |
+            No open invitation for this caller there — or one they cannot see
+            (`invitation_not_found`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -548,7 +550,9 @@ paths:
                 required: [received, message]
         '400': { $ref: '#/components/responses/BadRequest' }
         '429':
-          description: More requests than expected from one place. Carries `Retry-After`.
+          description: |
+            More requests than expected from one place
+            (`too_many_access_requests`). Carries `Retry-After`.
           headers:
             Retry-After:
               schema: { type: integer }
@@ -634,14 +638,17 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such request — or one this caller cannot see. The same answer on purpose.
+          description: |
+            No such request — or one this caller cannot see
+            (`access_request_not_found`). The same answer on purpose.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
-            Already decided: deciding twice would create a second organisation
-            or lose the first. Or the address already owns one (`confirmWith`).
+            Already decided (`already_decided`): deciding twice would create a
+            second organisation or lose the first. Or the address already owns
+            one (`already_an_owner`, with `organisations` and `confirmWith`).
             Never for the owner's own number (workplan 0177 D17): the owner
             keeps count, and a grant past it is written like any other.
           content:
@@ -685,12 +692,12 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such request — or one this caller cannot see.
+          description: No such request — or one this caller cannot see (`access_request_not_found`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Already decided.
+          description: Already decided (`already_decided`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -729,7 +736,7 @@ paths:
                   redeemAt: { type: string, nullable: true }
                 required: [gifts, limit, held, room, onlyAfterAlpha, redeemAt]
         '400':
-          description: No organisation to give from, said in English and Dutch (`reason`, `reasonNl`).
+          description: '`no_organisation`: no organisation to give from, said in English and Dutch (`message`, `messageNl`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -767,7 +774,7 @@ paths:
             number. `no_room`: the Alpha has no place for a new card.
             `only_after_alpha`: during the Alpha only the people the owner let
             in may recommend (workplan 0177 D18). Each said in English and
-            Dutch (`reason`, `reasonNl`). Nothing is made.
+            Dutch (`message`, `messageNl`). Nothing is made.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -785,12 +792,12 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such gift, or not the caller's, said in English and Dutch (`reason`, `reasonNl`).
+          description: '`gift_not_found`: no such gift, or not the caller''s, said in English and Dutch (`message`, `messageNl`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Only an unused gift can be revoked, said in English and Dutch (`reason`, `reasonNl`).
+          description: '`gift_not_unused`: only an unused gift can be revoked, said in English and Dutch (`message`, `messageNl`).'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -978,12 +985,12 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No such gift, or one this caller cannot see.
+          description: '`gift_not_found`: no such gift, or one this caller cannot see.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Only an unused gift can be revoked.
+          description: '`gift_not_unused`: only an unused gift can be revoked.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1023,7 +1030,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: Not an operator.
+          description: '`rule_not_found`: not an operator.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1051,7 +1058,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
-          description: No signed-in member has that address, or not an operator.
+          description: '`member_not_found`: no signed-in member has that address, or not an operator.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1081,7 +1088,7 @@ paths:
       responses:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '405':
-          description: '`method_not_allowed`, with the reason and the path that does work.'
+          description: '`tenant_creation_unavailable`, with the reason and the path that does work.'
           headers:
             Allow:
               schema: { type: string }
@@ -1344,7 +1351,7 @@ paths:
         '400':
           description: |
             Not a phone number (`not_a_phone_number`), or not `{ phone }`
-            (`invalid_body`). `message` and `reason` carry the sentence.
+            (`invalid_body`). `message` carries the sentence.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -1381,9 +1388,9 @@ paths:
         During the alpha the role is `owner` or `admin` (workplan 0137 T7);
         any other role, sent as a string in an otherwise valid body, answers
         `400` with `error: owner_or_admin_only`. A body with no role, or with
-        something else wrong as well, answers the usual `Validation error`
-        with every issue in `details`. Only an owner may invite somebody as
-        owner (`403` for an admin).
+        something else wrong as well, answers `invalid_body` with every issue
+        in `details` and their sentences in `message`. Only an owner may invite
+        somebody as owner (`403` `not_permitted` for an admin).
 
         The invited address is mailed after the row commits (workplan 0156
         T3): who invited them to which organisation, where to sign in and
@@ -1410,7 +1417,9 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: An invited or active row for this address already exists.
+          description: |
+            An invited or active row for this address already exists:
+            `already_invited` or `already_member`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1488,8 +1497,8 @@ paths:
       description: |
         Owner/admin only. Only an owner may make somebody an owner or change
         an owner's role, an invitation as owner included; an admin gets `403`
-        (workplan 0137 T3). The last active owner cannot be demoted (`400`,
-        `Cannot demote the last owner`). Only active owners count: an
+        (workplan 0137 T3). The last active owner cannot be demoted (`400`
+        `last_owner`). Only active owners count: an
         invitation as owner, or a declined one, is not a second owner. The
         count and the change are one transaction with the owner rows locked,
         so two owners demoting each other at once cannot both succeed.
@@ -1497,7 +1506,7 @@ paths:
         During the alpha the new role is `owner` or `admin` (workplan 0137
         T7); any other role sent as a string answers `400` with
         `error: owner_or_admin_only`, and a body with no role answers
-        `Validation error`. A row that already holds `member` or `viewer`
+        `invalid_body`. A row that already holds `member` or `viewer`
         keeps it until it is changed.
       requestBody:
         required: true
@@ -1516,7 +1525,8 @@ paths:
         '400':
           description: |
             Refused: this change would leave the tenant without an active owner
-            (`Cannot demote the last owner`), or the body is not valid.
+            (`last_owner`), or the body is not valid (`invalid_body`,
+            `owner_or_admin_only`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1524,7 +1534,7 @@ paths:
         '403':
           description: |
             Not an owner or admin, or an admin granting the owner role or
-            changing an owner's role.
+            changing an owner's role (`not_permitted`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1543,14 +1553,14 @@ paths:
         '204': { description: Removed. }
         '400':
           description: |
-            Refused: `Cannot remove yourself from the tenant`, or
-            `Cannot remove the last owner`.
+            Refused: `self_removal` (*Cannot remove yourself from the
+            tenant*), or `last_owner` (*Cannot remove the last owner*).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403':
-          description: Not an owner or admin, or an admin removing an owner.
+          description: Not an owner or admin, or an admin removing an owner (`not_permitted`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -1586,12 +1596,14 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: No open invitation of this page to send again.
+          description: No open invitation of this page to send again (`no_open_invitation`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '429':
-          description: Mailed less than ten minutes ago; `Retry-After` says when it may be sent.
+          description: |
+            Mailed less than ten minutes ago (`too_soon`); `Retry-After` and
+            `retryAfterSeconds` say when it may be sent.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2187,8 +2199,8 @@ paths:
             `account_closed` or `conditions_not_accepted`; or
             `connected_by_the_person`, when a person connected this account
             themselves through their grant link, whose Drive is theirs to
-            change with a new link (workplan 0174 §4.3, D6), with `reason`
-            and `reasonNl`. Nothing was begun.
+            change with a new link (workplan 0174 §4.3, D6), with `message`
+            and `messageNl`. Nothing was begun.
 
   /api/migrations/cirrux/callback:
     get:
@@ -2556,7 +2568,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No such connection for this tenant, or another delete of it went first. }
         '409':
-          description: Still in use; the reason names how many and which migrations. Nothing is revoked on a refusal — the connection stays, and must keep working.
+          description: |
+            `in_use`: still in use. `message` names the migrations that use it;
+            beside it, `migrations` lists their names and `used` counts the uses,
+            for a page to say it in its reader's language. Nothing is revoked on a
+            refusal — the connection stays, and must keep working.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -2641,11 +2657,12 @@ paths:
                       The migrations pressed for whose press did not start a pass,
                       with what *Sync now* answered: `error` is the refusal's code
                       as the button's door writes it (`platform_held`,
-                      `free_pace`, `grant_withdrawn`, `account_closed`, `Conflict`
-                      for a paused migration, `Not found` for one deleted
-                      meanwhile) and `reason` its English sentence; `press_failed`
-                      with a reference when the press itself failed. The rotation
-                      stands either way. Absent and empty as for `resumed`.
+                      `free_pace`, `grant_withdrawn`, `account_closed`, `paused`
+                      for a paused migration, `migration_not_found` for one
+                      deleted meanwhile) and `reason` its English sentence;
+                      `press_failed` with a reference when the press itself
+                      failed. The rotation stands either way. Absent and empty as
+                      for `resumed`.
                     items:
                       type: object
                       required: [mappingId, error, reason]
@@ -3016,7 +3033,7 @@ paths:
             (workplan 0136 T5): an export archive at a path on this service's own
             machine — for a new connection, or in a reused one's override —
             refused before anything is stored. That refusal also carries
-            `fields: [path]` and `reason`, the same sentence as `message`.
+            `fields: [path]` beside its `message`.
             An archive whose `sourceConfig.where` is `target` (workplan 0148
             T9) is read from a folder of the destination's own files, so a
             destination that cannot serve it is refused at `targetType`: JMAP,
@@ -3299,7 +3316,6 @@ paths:
                       error: { type: string, enum: [revision_refused, lifecycle_refused, duplicate_mapping] }
                       message: { type: string }
                       messageNl: { type: string, description: 'The same sentence in Dutch, on a test_migration or recent_only refusal.' }
-                      hint: { type: string }
                       code:
                         type: string
                         enum: [own_door, after_cutover, finished, before_cutover, unknown, test_migration, recent_only]
@@ -3380,11 +3396,11 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Nothing was changed. `Conflict`: the migration is past cutover.
+            Nothing was changed. `after_cutover`: the migration is past cutover.
             `grant_withdrawn` or `awaiting_grant`: nobody's grant lets a pass
-            read the account, with `reason` saying whose. An `awaiting_grant`
+            read the account, with `message` saying whose. An `awaiting_grant`
             for a migration that has never run, whose person's move was ever
-            started, also carries `startsWhenGranted: true`, and its `reason`
+            started, also carries `startsWhenGranted: true`, and its `message`
             says it starts by itself once that person has connected (ADR-0035's
             amendment, start when granted). `platform_held`: an operator hold
             is open (`PlatformHeld`). `account_closed`: the organisation was
@@ -3453,7 +3469,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `kind_refused`, with a `reason` that says what to do instead: the
+            `kind_refused`, with a `message` that says what to do instead: the
             data type is already there, one side cannot carry it, the last Test
             measured that it cannot, or the migration is past cutover. Or
             `account_closed` (`AccountClosed`): the organisation was closed
@@ -3509,7 +3525,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `stop_refused`, with `refused` the stable part and a `reason` that
+            `stop_refused`, with `refused` the stable part and a `message` that
             says what to do instead: `not_running` (the migration is paused,
             in its cutover or finished), `not_a_path` (the migration does not
             carry this data type), `not_stoppable` (the data type is past its
@@ -3550,7 +3566,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `resume_refused`, with `refused` and a `reason`: `not_running`,
+            `resume_refused`, with `refused` and a `message`: `not_running`,
             `not_a_path` or `not_stoppable`, as for a stop. Or
             `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and nothing was written. A stop is not refused
@@ -3615,15 +3631,14 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `end_refused`, with `refused` the stable part and a `reason`:
+            `end_refused`, with `refused` the stable part and a `message`:
             `not_running` (the migration or the data type is paused or never
             started; `status` names it), `not_a_path` (the migration does not
             carry this data type), `unresolved_failures` (`count` of its
             own failures waiting on a decision; `forceable` true), or
             `test_migration` (a test migration is never finished, workplan
             0162 T3: delete it when the test is over). That last one is said
-            in both languages: `message` and `reason` in English, `messageNl`
-            and `reasonNl` in Dutch.
+            in both languages: `message` in English, `messageNl` in Dutch.
 
   /api/migrations/{mappingId}/domains/{domain}/keep:
     parameters:
@@ -3673,7 +3688,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            `keep_refused`, with `refused` and a `reason`: `not_running`,
+            `keep_refused`, with `refused` and a `message`: `not_running`,
             `not_a_path`, `stopped` (resume it first, or end it), or
             `test_migration` (a test migration is never finished, workplan
             0162 T3; in both languages, as End says it). Or
@@ -3733,11 +3748,12 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Nothing was enqueued. The migration is paused (review discovery and
-            start it first), its grant was withdrawn (`grant_withdrawn`), or an
-            operator hold is open (`platform_held`, `PlatformHeld`), or the
-            organisation was closed (`account_closed`, `AccountClosed`, workplan
-            0085 T2). `anyOf`, not `oneOf`: those two bodies are an `Error` too.
+            Nothing was enqueued. The migration is paused (`paused`: review
+            discovery and start it first), its grant was withdrawn
+            (`grant_withdrawn`), or an operator hold is open (`platform_held`,
+            `PlatformHeld`), or the organisation was closed (`account_closed`,
+            `AccountClosed`, workplan 0085 T2). `anyOf`, not `oneOf`: those two
+            bodies are an `Error` too.
 
             On Free, outside the alpha, a press within a day of the migration's
             last pass is refused with `free_pace`, its `message` in English and
@@ -3871,7 +3887,7 @@ paths:
                   - type: object
                     required: [error, message, messageNl]
                     properties:
-                      error: { type: string, enum: ['Not found'] }
+                      error: { type: string, enum: [migration_not_found] }
                       message: { type: string }
                       messageNl: { type: string }
                   - $ref: '#/components/schemas/Error'
@@ -4004,7 +4020,6 @@ paths:
                       error: { type: string, enum: [cutover_refused] }
                       message: { type: string }
                       messageNl: { type: string, description: 'The same sentence in Dutch, on a recent_only refusal.' }
-                      hint: { type: string }
                       code: { type: string, enum: [under_way, closed, cut_over_by_data_type, whole_under_way, not_a_path, test_migration, recent_only] }
                       state: { type: string, enum: [CUTOVER_IN_PROGRESS, GRACE_PERIOD, COMPLETED] }
                   - { $ref: '#/components/schemas/PlatformHeld' }
@@ -4174,10 +4189,10 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [error, reason]
+                required: [error, message]
                 properties:
                   error: { type: string, enum: [links_are_per_person] }
-                  reason: { type: string }
+                  message: { type: string }
                   personId: { type: string, format: uuid }
     get:
       tags: [Grant links]
@@ -4363,7 +4378,7 @@ paths:
             account, it has no destination, it copies nothing, or its Google
             application is not configured or may not ask for mail or files. The
             sentence is written to be forwarded to whoever sent the link. The
-            body is `{error, reason, reasonNl}`: the sentence in English and
+            body is `{error, message, messageNl}`: the sentence in English and
             in Dutch (workplan 0145 T6). Or `account_closed` (`AccountClosed`):
             the organisation that sent the link was closed (workplan 0085 T2),
             with the same sentence in both languages.
@@ -4499,7 +4514,7 @@ paths:
             The migration cannot be connected, or this deployment's callback
             address is one Google will not redirect to: a raw IP
             (`raw_ip_callback`), or a loopback address behind a public app
-            (`unreachable_callback`). The body is `{error, reason, reasonNl}`,
+            (`unreachable_callback`). The body is `{error, message, messageNl}`,
             the sentence in English and in Dutch (workplan 0145 T6); for the
             two callback refusals, the operator's own sentence stays verbatim
             inside both. Or `account_closed` (`AccountClosed`): the
@@ -4511,6 +4526,13 @@ paths:
                 anyOf:
                   - { $ref: '#/components/schemas/Refusal' }
                   - { $ref: '#/components/schemas/AccountClosed' }
+        '404':
+          description: |
+            `route_not_found`: no sign-in at this provider is offered here:
+            "There is nothing at this address."
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '503':
           description: |
             The link could not be checked just now. The body is
@@ -4660,8 +4682,9 @@ paths:
 
         The password is never echoed, logged, audited or put in a URL. JSON
         only, at most 4 KiB; thirty tests an hour per caller
-        (`GRANT_PASSWORD_TESTS_PER_HOUR`). The answers are codes: the page
-        says them in the reader's language.
+        (`GRANT_PASSWORD_TESTS_PER_HOUR`). Each refusal is a code with a
+        sentence of ours (`message`), and its Dutch (`messageNl`) where the
+        server has it; the page says each code in the reader's language.
       security: []
       requestBody:
         required: true
@@ -4701,31 +4724,31 @@ paths:
           description: |
             The body: `body_not_an_object`, `unknown_key`, `ref_missing`,
             `values_missing`, or `values_not_the_fields` (a key missing or
-            added, or a value that is not a non-empty string). A body that
-            is not JSON is refused by the parser without an excerpt. Nothing
-            was tried.
+            added, or a value that is not a non-empty string), each with a
+            sentence in English. A body that is not JSON is refused by the
+            parser without an excerpt. Nothing was tried.
         '401':
           description: |
             The link was refused, as by `GET /api/grant/{link}`; or
             `link_spent`: it was revoked, expired or spent while the test ran,
-            and nothing was written (`reason`, `reasonNl`).
+            and nothing was written (`message`, `messageNl`).
         '404':
-          description: A migration's own link, which has no password page.
+          description: '`route_not_found`: a migration''s own link, which has no password page. "There is nothing at this address."'
         '409':
           description: |
             `not_this_account` (no password card has this ref), or
             `already_connected` (no test was made), or `server_not_a_name`
             (the owner named the server by an IP address; the password is
-            never sent to one, `reason`, `reasonNl`), or `server_not_public`
-            (a server the owner named resolves inside a private network, by
-            the probe's own rule; nothing was tried and no try counted,
-            `reason`, `reasonNl`), or `another_person`
-            (another person connected this destination themselves), or
+            never sent to one), or `server_not_public` (a server the owner
+            named resolves inside a private network, by the probe's own rule;
+            nothing was tried and no try counted), or `another_person`
+            (another person connected this destination themselves), each with
+            its sentence in English and Dutch (`message`, `messageNl`); or
             `account_closed` (the organisation was closed).
         '413':
-          description: '`body_too_large`: more than 4 KiB.'
+          description: '`body_too_large`: more than 4 KiB, with a sentence in English.'
         '415':
-          description: '`json_only`: anything but `application/json`.'
+          description: '`json_only`: anything but `application/json`, with a sentence in English.'
         '422':
           description: |
             The test failed, and nothing was stored. `error` is
@@ -4733,16 +4756,18 @@ paths:
             counted), `unreachable` (no answer, a certificate, a timeout, an
             address that is not a server of this kind: no try counted) or
             `face_missing` (the login worked and a needed data type was
-            refused, named in `faces`: no try counted). `tries` says what is
+            refused, named in `faces`: no try counted). `message` says the
+            category in a sentence of ours, in English; `tries` says what is
             left on this link. Never the server's own words.
           content:
             application/json:
               schema:
                 type: object
-                required: [error, tries]
+                required: [error, message, tries]
                 additionalProperties: false
                 properties:
                   error: { type: string, enum: [refused_login, unreachable, face_missing] }
+                  message: { type: string }
                   faces: { type: array, items: { type: string, enum: [email, calendar, contact, file, task] } }
                   tries:
                     type: object
@@ -4750,17 +4775,18 @@ paths:
                       left: { type: integer, minimum: 0, maximum: 5 }
                       locked: { type: boolean }
         '423':
-          description: '`locked`: five refused logins on this link for this card. No test was made; a new link from the owner starts again.'
+          description: '`card_locked` (`locked` before alpha.28, a code that was the status''s own name): five refused logins on this link for this card, with a sentence in English. No test was made; a new link from the owner starts again.'
           content:
             application/json:
               schema:
                 type: object
-                required: [error]
+                required: [error, message]
                 additionalProperties: false
                 properties:
-                  error: { type: string, enum: [locked] }
+                  error: { type: string, enum: [card_locked] }
+                  message: { type: string }
         '429':
-          description: '`too_many_tests`: the caller''s hourly limit, with `Retry-After`.'
+          description: '`too_many_tests`: the caller''s hourly limit, with `Retry-After` and a sentence in English.'
         '500':
           description: Ours; nothing the person did. Nothing was stored.
 
@@ -5011,7 +5037,7 @@ paths:
           description: |
             The link is good but the migration no longer exists. The sentence is
             written to be forwarded to whoever sent the link. The body is
-            `{error, reason, reasonNl}`, in English and in Dutch.
+            `{error, message, messageNl}`, in English and in Dutch.
         '503':
           description: |
             The link could not be checked just now. Ours, not the caller's.
@@ -5120,7 +5146,7 @@ paths:
                       provider: { type: string, description: "The destination's kind, for the sentence that names the provider." }
                       drive: { type: boolean, description: 'A Cirrux Drive sign-in was removed with the password.' }
         '400':
-          description: A person's link with neither `account` nor `destination`, both, or a ref no page could have read. Nothing was changed.
+          description: '`invalid_body`: a person''s link with neither `account` nor `destination`, both, or a ref no page could have read, said in English and Dutch (`messageNl`). Nothing was changed.'
         '401':
           description: The link is not a live progress link. Nothing was changed.
         '409':
@@ -5128,8 +5154,8 @@ paths:
             Nothing to take back (`nothing_granted`: never granted through a
             link, or already withdrawn, with the day), the migration no longer
             exists (`not_found`), or a new grant landed while this one was being
-            withdrawn (`changed`; nothing was deleted, press again). `reason` is
-            written for the person holding the link, and `reasonNl` says it in
+            withdrawn (`changed`; nothing was deleted, press again). `message` is
+            written for the person holding the link, and `messageNl` says it in
             Dutch, for a migration's link too since the owner's decisions of
             2026-11-26.
         '500':
@@ -5437,6 +5463,9 @@ paths:
         And the item's data type is not past its cutover: after it the old
         system no longer decides what exists, and the press is refused as
         `after_cutover` (2026-10-05), on the request and again by the job.
+        An item no data type of the migration holds is refused 404
+        `item_not_found` (the gates' `not_found`, under a code that is not
+        the status's own name, workplan 0182 T3).
 
         Enqueues; poll `/receipt` for the outcome. `refused` is a legitimate
         terminal state, not a failure.
@@ -5470,7 +5499,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The removal could not be queued. Its receipt is landed `failed`,
+            `removal_not_queued`: the removal could not be queued. Its receipt is landed `failed`,
             and the answer's `message` and the receipt's `error` say the same
             sentence: a fault on our side with the reference the log keeps the
             error under, or the job queue's own sentence when it could not be
@@ -5886,7 +5915,7 @@ paths:
                   - type: object
                     properties:
                       error: { type: string }
-                      reason: { type: string }
+                      message: { type: string }
                       grantees: { type: array, items: { type: string } }
   /api/migrations/{mappingId}/sharing/rescan:
     post:
@@ -5917,13 +5946,13 @@ paths:
             Nothing is written.
         '409':
           description: |
-            The mapping records no mailbox to inventory. Or `account_closed`
+            `address_unstated`: the mapping records no mailbox to inventory. Or `account_closed`
             (`AccountClosed`): the organisation was closed (workplan 0085 T2),
-            and its accounts are not read. Or `code: test_migration`: a test
-            migration (workplan 0162) keeps only the shares on things whose
-            own name carries its marker, and the source gave a share without
-            saying what it is on, so nothing was saved. Its `reason` comes
-            with its Dutch, `reasonNl`.
+            and its accounts are not read. Or `test_migration` (with `code:
+            test_migration`): a test migration (workplan 0162) keeps only the
+            shares on things whose own name carries its marker, and the source
+            gave a share without saying what it is on, so nothing was saved.
+            Its `message` comes with its Dutch, `messageNl`.
           content:
             application/json:
               schema:
@@ -5961,17 +5990,17 @@ paths:
       responses:
         '200':
           description: The settled row.
-        '400': { description: Unknown action. }
+        '400': { description: '`unknown_action`: an action this queue does not have.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: Unknown mapping or row. }
+        '404': { description: 'Unknown mapping (`migration_not_found`) or row (`share_not_found`).' }
         '409':
           description: |
-            The refusal, with its reason verbatim. `target_refused` is said in
-            our words, in English as `reason` and in Dutch as `reasonNl`, each
+            The refusal, with its sentence verbatim as `message`. `target_refused` is said in
+            our words, in English as `message` and in Dutch as `messageNl`, each
             ending with the reference the target's words are logged under
             (workplan 0136 T3). `target_limited` is no refusal: the target's
             limit on new shares was met (a 429), the row stays open, and
-            `reason` and `reasonNl` say when to apply it again (workplan 0104
+            `message` and `messageNl` say when to apply it again (workplan 0104
             T5). Or `account_closed`
             (`AccountClosed`): `apply`, for an organisation that was closed
             (workplan 0085 T2). Ticking a row off by hand, or skipping it, is
@@ -6121,7 +6150,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            As a deletion's: the removal could not be queued, its receipt is
+            As a deletion's: `removal_not_queued`, the removal could not be queued, its receipt is
             landed `failed`, and the answer and the receipt say the same
             sentence, never the error's own words (workplan 0006 §Y).
           content:
@@ -6318,7 +6347,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The pass could not be enqueued; nothing was written, so nothing is
+            `confirmation_not_started`: the pass could not be enqueued; nothing was written, so nothing is
             left claiming to run. `message` is a fault on our side with the
             reference the log keeps the error under, or the job queue's own
             sentence when it could not be reached; never the error's own words
@@ -6572,7 +6601,7 @@ paths:
                   - { $ref: '#/components/schemas/AccountClosed' }
         '502':
           description: |
-            The scan could not be enqueued. The run row is landed `failed`,
+            `scan_not_started`: the scan could not be enqueued. The run row is landed `failed`,
             and the answer's `message` and the report's `error` say the same
             sentence: a fault on our side with the reference the log keeps the
             error under, or the job queue's own sentence when it could not be
@@ -6684,7 +6713,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '429':
-          description: Checked less than ten seconds ago; `Retry-After` says when to ask again.
+          description: '`mx_check_paced`: checked less than ten seconds ago; `Retry-After` says when to ask again, and `retryAfterMs` how long in milliseconds.'
 
   /api/migrations/{mappingId}/finish:
     parameters:
@@ -6720,7 +6749,7 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: |
-            Refused, with a stable `code`: `unresolved_failures` (decisions
+            `finish_refused`, with a stable `code`: `unresolved_failures` (decisions
             are still outstanding; `force` goes over them), `paused` (never
             started), or `test_migration` (a test migration is never
             finished, workplan 0162 T3: delete it when the test is over;
@@ -7047,11 +7076,11 @@ paths:
         '409':
           description: |
             Nothing was written. `nothing_to_grant`: none of the person's
-            migrations can be granted through a link (the reason lists each
-            migration's own).
+            migrations can be granted through a link (`message` lists each
+            migration's own reason).
             `web_url_unset`: the deployment cannot build the address.
             `grant_links_at_limit`: the organisation holds as many live grant
-            links as it may. Or `conditions_not_accepted`
+            links as it may, with `live` and `limit`. Or `conditions_not_accepted`
             (`ConditionsNotAccepted`), as for a migration's grant link.
           content:
             application/json:
@@ -7060,7 +7089,9 @@ paths:
                   - type: object
                     properties:
                       error: { type: string }
-                      reason: { type: string }
+                      message: { type: string }
+                      live: { type: integer }
+                      limit: { type: integer }
                   - { $ref: '#/components/schemas/ConditionsNotAccepted' }
     get:
       tags: [Grant links]
@@ -7224,7 +7255,22 @@ paths:
               schema: { $ref: '#/components/schemas/DecisionClosed' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: |
+            `decision_not_found`: the decision id is no uuid, so it names no
+            decision (answered before the queue is asked). A well-formed id the
+            queue does not hold open is the `409`, which cannot tell an unknown
+            decision from one answered already.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: |
+            This decision does not exist, or it is answered already
+            (`not_pending`). Nothing was written.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/decisions/{decisionId}/dismiss:
     parameters:
@@ -7245,9 +7291,19 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/DecisionClosed' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { $ref: '#/components/responses/NotFound' }
+        '404':
+          description: |
+            `decision_not_found`: the decision id is no uuid, so it names no
+            decision (answered before the queue is asked). A well-formed id the
+            queue does not hold open is the `409`, which cannot tell an unknown
+            decision from one answered already.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: This decision does not exist, or it is answered already. Nothing was written.
+          description: |
+            This decision does not exist, or it is answered already
+            (`not_pending`). Nothing was written.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -7998,7 +8054,7 @@ paths:
               schema: { type: string }
         '400':
           description: |
-            `Bad Request`: no mailbox to inventory. Neither `mailbox` nor
+            `missing_mailbox`: no mailbox to inventory. Neither `mailbox` nor
             `mappingId` names one: both absent, or blank once trimmed. Refused
             before anything is read, and not counted against the member's
             test limit.
@@ -8008,7 +8064,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: |
-            `Not found`: the migration named by `mappingId` was deleted while
+            `migration_not_found`: the migration named by `mappingId` was deleted while
             its report was being made, after its mailbox was read (workplan
             0162). Nothing of its account is read.
             Or `mappingId` is no UUID, so it names no migration: answered
@@ -8018,13 +8074,14 @@ paths:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
           description: |
-            `Conflict`: the migration named records no mailbox to inventory.
+            `address_unstated`: the migration named records no mailbox to inventory.
             Or `account_closed` (`AccountClosed`): the organisation was closed
             (workplan 0085 T2), and the report, which reads its accounts with
             their stored access, is not made. Or a test (workplan 0162), with
-            `message` and its Dutch, `messageNl`: `code: test_migration`, the
-            source gave a share of a test migration without saying what it is
-            on; `code: test_organisation`, a report that names no migration,
+            `message` and its Dutch, `messageNl`, and the code again as `code`:
+            `test_migration`, the source gave a share of a test migration
+            without saying what it is on; `test_organisation`, a report that
+            names no migration,
             asked in a test organisation, which is read per migration
             (`mappingId`): one marked as a test (workplan 0162 T1), also while
             it holds no migration, or one whose migrations carry a marker.
@@ -8689,7 +8746,7 @@ paths:
                 type: object
                 properties:
                   error: { type: string, enum: [nothing_to_check, vat_not_checkable] }
-                  reason: { type: string }
+                  message: { type: string }
         '503':
           description: |
             VIES could not answer **now** (its member-state backends are
@@ -8701,7 +8758,7 @@ paths:
                 type: object
                 properties:
                   error: { type: string, enum: [vies_unavailable] }
-                  reason: { type: string }
+                  message: { type: string }
 
   /api/billing/invoices:
     get:
@@ -8791,10 +8848,18 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: >-
-            Nothing to pay, said before the provider is asked anything: the invoice is paid or void, it is
-            a draft Moneybird has not numbered yet, it is a credit note (0111 slice 7a), or its credit
-            notes take off its whole total (slice 7d). Otherwise the provider is asked for the total
-            less what is credited.
+            Nothing to pay, said before the provider is asked anything: `already_paid` or `invoice_void`
+            (the invoice is paid or void), `not_issued_yet` (a draft Moneybird has not numbered yet),
+            `credit_note` (it is a credit note, 0111 slice 7a), or `credited_in_full` (its credit notes
+            take off its whole total, slice 7d). Otherwise the provider is asked for the total less what
+            is credited.
+        '502':
+          description: >-
+            `no_checkout`: the provider made the payment without a checkout page to pay on (workplan
+            0163 T4), so the invoice records nothing of it. Said in English and in Dutch (`messageNl`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/billing/payment-methods:
     get:
@@ -8874,7 +8939,7 @@ paths:
       responses:
         '200': { description: Acknowledged. }
         '400':
-          description: '`Missing payment ID`, or `not_a_payment_id`: an id that is not of the form Mollie writes.'
+          description: '`payment_id_required` (no `id` posted), or `not_a_payment_id`: an id that is not of the form Mollie writes.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -8896,6 +8961,11 @@ paths:
           content:
             application/json:
               schema: { type: object }
+        '404':
+          description: '`route_not_found` in production, where this check is not served: "There is nothing at this address."'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/support/tenants:
     get:
@@ -9766,9 +9836,14 @@ paths:
                   held: { type: boolean }
                   since: { type: string, format: date-time }
                   message: { type: string }
-        '400': { description: message was given and is not a string. }
+        '400': { description: '`invalid_body`: message was given and is not a string.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: Not an operator — an absence rather than a refusal. }
+        '404':
+          description: |
+            `route_not_found`, *There is nothing at this address.*: not an
+            operator. The door is an operator's, so to anybody else it is
+            answered as an address with nothing at it — an absence rather than
+            a refusal.
     delete:
       tags: [Platform]
       summary: Lift the hold
@@ -9788,7 +9863,7 @@ paths:
                 properties:
                   held: { type: boolean }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: No hold is open, or the caller is not an operator. }
+        '404': { description: '`hold_not_found`: no hold is open, or the caller is not an operator.' }
 
   /api/platform-pause/history:
     get:
@@ -10635,7 +10710,7 @@ components:
         read, a text with a NUL character, an id that is no UUID) have this
         shape too.
       properties:
-        error: { type: string, examples: ['Conflict'] }
+        error: { type: string, examples: ['paused'] }
         message:
           type: string
           examples: ['Mapping is paused — review the discovery counts and start it first (POST /start).']
@@ -11435,15 +11510,13 @@ components:
       description: |
         An acceptance offered while this deployment asks nobody: its switch is
         off, or a text is still a draft (workplan 0139 T3). Nothing was
-        written. `message` and `reason` carry one English sentence,
-        `messageNl` and `reasonNl` its Dutch.
+        written. `message` carries one English sentence, and `messageNl` its
+        Dutch.
       properties:
         error: { type: string, enum: [acceptance_not_asked] }
         message: { type: string }
         messageNl: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
-      required: [error, message, messageNl, reason, reasonNl]
+      required: [error, message, messageNl]
 
     VersionNotCurrent:
       type: object
@@ -11456,8 +11529,6 @@ components:
         error: { type: string, enum: [version_not_current] }
         message: { type: string }
         messageNl: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
         stale:
           type: array
           items: { $ref: '#/components/schemas/LegalDocument' }
@@ -11468,7 +11539,7 @@ components:
             privacy: { type: string }
             terms: { type: string }
           required: [alpha, privacy, terms]
-      required: [error, message, messageNl, reason, reasonNl, stale, current]
+      required: [error, message, messageNl, stale, current]
 
     Invitation:
       type: object
@@ -11557,23 +11628,27 @@ components:
 
     GiftRefusal:
       type: object
-      description: A refusal the reader of a page reads, in both languages (ADR-0024).
+      description: |
+        A refusal the reader of a page reads, in both languages (ADR-0024):
+        `gift_refused`, `already_in`, or `too_many_tries` past the door's
+        limit (`Too many requests` before alpha.28). A 429 can also be the
+        whole API's limit (`TooManyRequests`), which says its Dutch as
+        `reasonNl`, so `messageNl` is there where the server has it.
       properties:
         error: { type: string }
-        reason: { type: string }
-        reasonNl: { type: string }
-        message: { type: string, description: 'The English sentence again, on a 429 only.' }
-      required: [error, reason, reasonNl]
+        message: { type: string }
+        messageNl: { type: string, description: '`message` in Dutch, where the server has it.' }
+      required: [error, message]
 
     GiftFull:
       type: object
       description: The Alpha has no room for a code now (workplan 0177 §20.3). The code is kept, until its last day.
       properties:
         error: { type: string, enum: [full] }
-        reason: { type: string }
-        reasonNl: { type: string }
+        message: { type: string }
+        messageNl: { type: string, description: '`message` in Dutch.' }
         until: { type: string, format: date-time }
-      required: [error, reason, reasonNl, until]
+      required: [error, message, messageNl, until]
 
     GrantDecision:
       type: object
