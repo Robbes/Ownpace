@@ -25,7 +25,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   helper in another file, or `next(err)`. `messagePair` (`@openmig/shared`) puts a sentence and
   its Dutch on the wire as `message` and `messageNl`, as `reasonPair` does for `reason`. Nothing
   the API answers changes yet.
-- **The migrations' routes refuse in the one shape** (workplan 0182 T3, group 1, #2294). Every
+- **The migrations' routes refuse in the one shape** (workplan 0182 T3, group 1; #2302, reviewed in #2294). Every
   refusal the routes in `apps/api/src/routes/migrations/` write themselves (`/api/migrations` itself
   and its doors in `index.ts`; the queues, sharing, Finish, verify, apply and confirm doors in
   `operating-routes.ts`; the Google, Dropbox, Microsoft and Cirrux consents' doors; a migration's
@@ -67,7 +67,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   smoke reads a sharing press's `message`. Statuses do not change, and neither do 500s, nor the
   pages a consent's callback answers a browser with.
 - **Tenants, members, support and the smaller routes refuse in the one shape** (workplan 0182 T3,
-  group 4, #2298). Every refusal the operator's support routes (`/api/support`), the organisation's
+  group 4; #2302, reviewed in #2298). Every refusal the operator's support routes (`/api/support`), the organisation's
   own and its members' (`/api/tenants`), the access queue and the knock (`/api/access-requests`),
   the decision queue, the people, the permission report, the setup checklist, `/api/me`, the
   platform hold, the invitations, the address changes, the shared addresses and the attention list
@@ -117,7 +117,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   sentence is the schema's English. The web's tests send the codes the API sends. Statuses do not
   change, and neither do 500s.
 
-- **Billing's refusals say why in one shape** (workplan 0182 T3, group 2). Every refusal the billing
+- **Billing's refusals say why in one shape** (workplan 0182 T3, group 2; #2302, reviewed in #2295). Every refusal the billing
   routes write themselves, `/api/billing`'s and Mollie's webhook's (`/api/billing/webhooks/mollie`),
   goes through the one writer: `error` is a code, `message` the sentence, `messageNl` its Dutch
   where the server has it, and a door's own fields beside them (`ceiling`, `pick`, `year`, a closed
@@ -144,7 +144,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   half a VIES requester pair is named beside the other two configuration 500s, in both guards, as an
   answer that is no refusal (a reclassification, so the guard's starting count is 565).
 
-- **The link holders' pages refuse in the one shape** (workplan 0182 T3, group 3, #2297). Every
+- **The link holders' pages refuse in the one shape** (workplan 0182 T3, group 3; #2302, reviewed in #2297). Every
   refusal the routes a link holder meets write themselves now goes through `writeRefusal`, and a
   validation's through `refuseInvalid`: a grant link's page, its button, its password card and its
   new address (`/api/grant/:link…`), the progress page, its withdrawal and its new address
@@ -182,7 +182,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   branch are 489 and 19.
 
 - **The connections, the problem reports and the reports of an unreadable answer refuse in the
-  one shape** (workplan 0182 T3, group 5a, #2299). Every refusal `apps/api/src/routes/connections.ts`
+  one shape** (workplan 0182 T3, group 5a; #2302, reviewed in #2299). Every refusal `apps/api/src/routes/connections.ts`
   (`/api/connections`: the list, the add door, a Test, the folders, a rotation and a delete),
   `problem-reports.ts` (`/api/problem-reports` and its preview) and `unreadable-answers.ts`
   (`/api/unreadable-answers`) write themselves, and the connections' id reader's, now goes through
