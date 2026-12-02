@@ -3371,6 +3371,10 @@ reading a file drops off its entry by itself.
 
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 
+### `scripts/fixtures/image-gate/image-gate-46909660698.json`
+
+- [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
+
 ### `scripts/fixtures/image-sbom/nginx-1.31.9-alpine-slim.sbom.json`
 
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
@@ -3406,10 +3410,6 @@ reading a file drops off its entry by itself.
 ### `scripts/fixtures/release/ghcr-ownpace-selfhost-0.2.0-alpha.1-index.json`
 
 - [a-release-page-with-no-sbom](../scripts/a-release-page-with-no-sbom.unit.test.ts) — A RELEASE PAGE WITH NO SBOM: neither release this repository has published is complete, and nothing said so (workplan 0146, Status of 2026-10-23).
-
-### `scripts/fixtures/release/image-gate-46909660698.json`
-
-- [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
 
 ### `scripts/fixtures/release/release-v0.1.0-rc.1.json`
 
@@ -5931,10 +5931,10 @@ Reads:
 - `apps/api/docs/openapi.yaml`
 - `deploy/compose/managed.yml`
 - `deploy/compose/www.yml`
+- `scripts/fixtures/image-gate/image-gate-46909660698.json`
 - `scripts/fixtures/release/changelog-2026-10-23.md`
 - `scripts/fixtures/release/ci-jobs-39866562875.json`
 - `scripts/fixtures/release/code-scanning-alerts-hand-made.json`
-- `scripts/fixtures/release/image-gate-46909660698.json`
 - `scripts/release-github.mjs`
 - `scripts/release-names-agree.mjs`
 - `scripts/release-preflight.mjs`

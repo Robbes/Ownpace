@@ -142,7 +142,7 @@ import { countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_
 import { parseSemVer } from './release-names-agree.mjs';
 import type { Line, Alert } from './release-preflight.mjs';
 import { tagDecision } from './release-cut-tag.mjs';
-import { ALERT_FIELDS, ALERT_INSTANCE_FIELDS, ALERT_RULE_FIELDS, ALERT_TOOL_FIELDS, getAll, github, slimAlert } from './release-github.mjs';
+import { ALERT_FIELDS, ALERT_INSTANCE_FIELDS, ALERT_RULE_FIELDS, ALERT_TOOL_FIELDS, NEVER_RECORDED, getAll, github, slimAlert } from './release-github.mjs';
 import type { Client } from './release-github.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -882,11 +882,14 @@ describe('an image scan on main at C leaves nothing a release would refuse (the 
 describe('the image gate’s verdict on a recorded scan: Security Scan run 46909660698 (2026-12-02)', () => {
   // Dispatched with image_scans on the branch of the change that made the gate, at d617103c, once
   // its images had built; the report job's image-gate.json, as its log carries it, is
-  // scripts/fixtures/release/image-gate-46909660698.json. On a branch the preflight itself is not
+  // scripts/fixtures/image-gate/image-gate-46909660698.json: the scan's own output, not a record of
+  // GitHub's API, so it sits beside the release fixtures and not among them, where an "@" is
+  // refused outright; its only "@"s are image digests, held below. On a branch the preflight itself is not
   // run, so its function is given that run as the API answered it, and the branch's own Images run
   // (a pull request's, done at 15:01:40) in the place of C's push run on main. The accept list is
   // the one the scan read, which held Zitadel's entry alone: a later list changes no line here.
-  const doc = readGateDocument(read_('scripts/fixtures/release/image-gate-46909660698.json'));
+  const RECORDED = read_('scripts/fixtures/image-gate/image-gate-46909660698.json');
+  const doc = readGateDocument(RECORDED);
   const run = {
     id: 46909660698,
     run_number: 7201,
@@ -914,6 +917,14 @@ describe('the image gate’s verdict on a recorded scan: Security Scan run 46909
     for (const l of lines.filter((x) => x.kind === 'refuse')) counts[l.sentence.split(':')[0]!] = (counts[l.sentence.split(':')[0]!] ?? 0) + 1;
     return counts;
   };
+
+  it('carries nothing private: no field the release records never keep, and every "@" an image’s digest', () => {
+    for (const key of NEVER_RECORDED) expect(RECORDED, `the recording holds "${key}"`).not.toContain(`"${key}"`);
+    const ats = [...RECORDED.matchAll(/"([^"]*@[^"]*)"/g)].map((m) => m[1]!);
+    expect(ats.length, 'no digest reference, so this case would prove nothing').toBeGreaterThan(0);
+    for (const at of ats) expect(at).toMatch(/^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/);
+    expect(RECORDED.split('@').length - 1).toBe(ats.length);
+  });
 
   it('reads the run’s 19 images, 4 of them the newest release’s own and 3 test-only, which it does not read', () => {
     expect(doc).toMatchObject({ schema: 1, run: '46909660698', ref: 'refs/heads/claude/ownpace-public-readiness-y7orc6-a28-image-gate' });
