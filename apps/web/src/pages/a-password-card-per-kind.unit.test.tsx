@@ -508,6 +508,20 @@ describe('what the card says after the route answers (0174 §5.7)', () => {
     expect(await within(el).findByRole('alert')).toHaveTextContent(en);
   });
 
+  // Before a test, `not_this_account` says the sentence the same door says
+  // after one (workplan 0182 T3), with its Dutch in the person's register.
+  it.each([
+    ['u', 'Wat deze pagina voor dit account liet zien, is gewijzigd sinds hij werd geopend, dus er is niets opgeslagen. Open uw link opnieuw om te zien waar hij nu om vraagt.'],
+    ['je', 'Wat deze pagina voor dit account liet zien, is gewijzigd sinds hij werd geopend, dus er is niets opgeslagen. Open je link opnieuw om te zien waar hij nu om vraagt.'],
+  ] as const)('nl, with %s: a card the page no longer has (409 `not_this_account`): the route’s sentence, in Dutch', async (_, nl) => {
+    const en =
+      'What this page showed for this account has changed since it was opened, so nothing was stored. Open your link again to see what it asks for now.';
+    const el = await answer(passwordAnswerOf(409, { error: 'not_this_account', message: en, messageNl: nl }), 'imap', 'nl');
+    const alert = await within(el).findByRole('alert');
+    expect(alert).toHaveTextContent(nl);
+    expect(alert.textContent).not.toContain(en);
+  });
+
   it('refused at the door (401 `link_unusable`): the link’s own sentence', async () => {
     const el = await answer(passwordAnswerOf(401, { error: 'link_unusable', message: 'This link does not work.', messageNl: 'Deze link werkt niet.' }), 'imap', 'nl');
     expect(await within(el).findByRole('alert')).toHaveTextContent('Deze link werkt niet.');
