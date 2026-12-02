@@ -8691,7 +8691,7 @@ paths:
                 type: object
                 properties:
                   error: { type: string, enum: [nothing_to_check, vat_not_checkable] }
-                  reason: { type: string }
+                  message: { type: string }
         '503':
           description: |
             VIES could not answer **now** (its member-state backends are
@@ -8703,7 +8703,7 @@ paths:
                 type: object
                 properties:
                   error: { type: string, enum: [vies_unavailable] }
-                  reason: { type: string }
+                  message: { type: string }
 
   /api/billing/invoices:
     get:
@@ -8793,10 +8793,18 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
           description: >-
-            Nothing to pay, said before the provider is asked anything: the invoice is paid or void, it is
-            a draft Moneybird has not numbered yet, it is a credit note (0111 slice 7a), or its credit
-            notes take off its whole total (slice 7d). Otherwise the provider is asked for the total
-            less what is credited.
+            Nothing to pay, said before the provider is asked anything: `already_paid` or `invoice_void`
+            (the invoice is paid or void), `not_issued_yet` (a draft Moneybird has not numbered yet),
+            `credit_note` (it is a credit note, 0111 slice 7a), or `credited_in_full` (its credit notes
+            take off its whole total, slice 7d). Otherwise the provider is asked for the total less what
+            is credited.
+        '502':
+          description: >-
+            `no_checkout`: the provider made the payment without a checkout page to pay on (workplan
+            0163 T4), so the invoice records nothing of it. Said in English and in Dutch (`messageNl`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/billing/payment-methods:
     get:
@@ -8876,7 +8884,7 @@ paths:
       responses:
         '200': { description: Acknowledged. }
         '400':
-          description: '`Missing payment ID`, or `not_a_payment_id`: an id that is not of the form Mollie writes.'
+          description: '`payment_id_required` (no `id` posted), or `not_a_payment_id`: an id that is not of the form Mollie writes.'
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -8898,6 +8906,11 @@ paths:
           content:
             application/json:
               schema: { type: object }
+        '404':
+          description: '`route_not_found` in production, where this check is not served: "There is nothing at this address."'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/support/tenants:
     get:

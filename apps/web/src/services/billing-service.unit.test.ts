@@ -244,18 +244,18 @@ describe("an invoice's document, as bytes (0111 T6)", () => {
   });
 
   it('reads back a refusal that arrived as bytes too, so its sentence is what the page shows', async () => {
-    const reason = 'This invoice is being prepared and has no document yet: it has one once it is numbered.';
+    const message = 'This invoice is being prepared and has no document yet: it has one once it is numbered.';
     vi.mocked(apiClient.get).mockRejectedValue(
       new AxiosError('Request failed with status code 409', 'ERR_BAD_REQUEST', undefined, undefined, {
         status: 409,
         statusText: 'Conflict',
         headers: {},
         config: {},
-        data: new Blob([JSON.stringify({ error: 'no_document_yet', reason })], { type: 'application/json' }),
+        data: new Blob([JSON.stringify({ error: 'no_document_yet', message })], { type: 'application/json' }),
       } as AxiosResponse),
     );
 
     const err = await billingApi.downloadInvoicePdf('inv-1').catch((e: unknown) => e);
-    expect(serverMessage(err)).toBe(reason);
+    expect(serverMessage(err)).toBe(message);
   });
 });

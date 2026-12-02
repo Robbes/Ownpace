@@ -67,6 +67,33 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   smoke reads a sharing press's `message`. Statuses do not change, and neither do 500s, nor the
   pages a consent's callback answers a browser with.
 
+- **Billing's refusals say why in one shape** (workplan 0182 T3, group 2). Every refusal the billing
+  routes write themselves, `/api/billing`'s and Mollie's webhook's (`/api/billing/webhooks/mollie`),
+  goes through the one writer: `error` is a code, `message` the sentence, `messageNl` its Dutch
+  where the server has it, and a door's own fields beside them (`ceiling`, `pick`, `year`, a closed
+  withdrawal's `why`, a validation's `details`). The doors in front of the routes still answer as
+  they did, and move with the last group: `authenticate` and `requireRole` (an expired token is
+  still `Unauthorized`, "Token expired"), the 404 for an id that is no UUID, and the body readers in
+  front of the webhook. No refusal answers `reason` beside `message` any more, and the VAT check's
+  409s and 503, which said their sentence only as `reason`, say it as `message`. Where `error` held
+  a status's name or a sentence, it is a code now: `Unauthorized`, where a route found no
+  organisation on the request, is `not_signed_in`; `Bad Request` is `invoice_id_required` or
+  `payment_method_id_required`; `Not found` is `invoice_not_found` or `payment_method_not_found`,
+  and `route_not_found` for the webhook's address check in production; `Conflict`, paying an invoice
+  there is nothing to pay on, is `already_paid`, `invoice_void`, `not_issued_yet`, `credit_note` or
+  `credited_in_full`; `Validation error` is `invalid_body` (the invoice details and a payment
+  method), its issues summed up as `message` and kept as `details`; and the webhook's
+  `Missing payment ID` is `payment_id_required`. Every other code stays as it was
+  (`invoice_details_first`, `offer_changed`, `nothing_charged_during_the_alpha`, `vat_not_checkable`
+  and the rest), and so does every status: Mollie reads the webhook's. The address check's 404,
+  which said only `Not found`, says "There is nothing at this address." An unreachable VIES is
+  answered "VIES could not be reached — ask again later." where the 503 said what the fetch threw,
+  which named the address it tried: that error goes to the server's log now, never to the answer
+  (0182 §3). The billing pages say these refusals through `serverMessage`, as before. Billing leaves
+  the guard's list of refusals written in place, now 497: 68 moved, and the configuration 500 for
+  half a VIES requester pair is named beside the other two configuration 500s, in both guards, as an
+  answer that is no refusal (a reclassification, so the guard's starting count is 565).
+
 ### Fixed
 
 - **A Dutch reader reads the API's rate limit in Dutch, on the app's pages and a link's**

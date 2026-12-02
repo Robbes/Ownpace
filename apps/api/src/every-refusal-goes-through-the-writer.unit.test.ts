@@ -16,7 +16,7 @@
  * is counted in one of two forms:
  *
  * - **Written in place:** `.status(N).json(…)` or `.status(N).send(…)`, what
- *   0182 §2 counted (571 in 47 files on `main` at `723eca74`), less the five
+ *   0182 §2 counted (571 in 47 files on `main` at `723eca74`), less the six
  *   answers below that are no refusals. Each moves to the writer with its
  *   route group (0182 T3).
  * - **Answered another way:** a `res.status(N)` not followed at once by
@@ -87,6 +87,14 @@ const NOT_REFUSALS: ReadonlyArray<{ file: string; marker: string; why: string }>
     why: "The same: the payment provider's key is not configured (every-500-carries-a-reference.unit.test.ts).",
   },
   {
+    file: 'routes/billing/index.ts',
+    marker: "error: 'vies_requester_misconfigured'",
+    why:
+      'The same: half a VIES requester pair, and the sentence names the two variables to set together ' +
+      '(every-500-carries-a-reference.unit.test.ts). Named by 0182 T3, group 2: a reclassification of an ' +
+      'answer counted from the start, not a refusal moved.',
+  },
+  {
     file: 'routes/address-changes.ts',
     marker: 'res.status(outcome.status).json(outcome.row)',
     why: 'A row written: a 200 or a 201, the status the transaction computed.',
@@ -114,8 +122,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'routes/access-requests.ts': 15,
   'routes/address-changes.ts': 3,
   'routes/attention.ts': 1,
-  'routes/billing/index.ts': 65,
-  'routes/billing/webhooks.ts': 4,
   'routes/connections.ts': 39,
   'routes/decisions.ts': 13,
   'routes/gifts.ts': 21,
@@ -164,8 +170,13 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  */
 const CEILING = { inPlace: 391, anotherWay: 23 } as const;
 
-/** Where the ceilings started, on 2026-12-01: a ceiling may never pass these. */
-const AT_THE_START = { inPlace: 566, anotherWay: 23 } as const;
+/**
+ * Where the ceilings started, on 2026-12-01: a ceiling may never pass these.
+ * `inPlace` was 566 until 0182 T3's billing group named a sixth answer that is
+ * no refusal above (`vies_requester_misconfigured`): the same 571 answers,
+ * one of them classified again.
+ */
+const AT_THE_START = { inPlace: 565, anotherWay: 23 } as const;
 
 /** Every shipped source file under `apps/api/src`: no test, no test helper. */
 function shippedFiles(dir: string = SRC): string[] {
@@ -404,7 +415,7 @@ describe('every refusal goes through the one writer (0182 T1)', () => {
     expect(CEILING.anotherWay).toBeLessThanOrEqual(AT_THE_START.anotherWay);
     expect([...Object.values(WRITTEN_IN_PLACE), ...Object.values(ANSWERED_ANOTHER_WAY)].every((n) => n > 0)).toBe(true);
     // Where they started, against 0182 §2.1: 571 written in place, less the
-    // five answers that are no refusals.
+    // six answers that are no refusals.
     expect(AT_THE_START.inPlace + NOT_REFUSALS.length).toBe(571);
   });
 

@@ -15,7 +15,10 @@
  *    language, saying what was sent and when;
  *  - after: closed, and a second press answers 409 with a sentence and writes
  *    nothing; a mail that did not go leaves the withdrawal standing, and says
- *    so in the answer.
+ *    so in the answer;
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, its
+ *    sentence as `message`, no longer with `reason` beside it, and the
+ *    closed window's `why` beside them.
  *
  * UUID family 01117d00-…, unused elsewhere in the repo.
  */
@@ -118,7 +121,10 @@ describe('the withdrawal function on the Billing page', () => {
     for (const body of [{ name: '', confirmTo: 'sam@example.invalid' }, { name: 'Sam de Vries', confirmTo: 'not an address' }, {}]) {
       const res = await request(app).post('/api/billing/withdrawal').send(body);
       expect(res.status).toBe(400);
-      expect(res.body.error).toBe('invalid_withdrawal');
+      expect(res.body).toEqual({
+        error: 'invalid_withdrawal',
+        message: 'Say your name, and the email address the confirmation goes to.',
+      });
     }
     expect((await owner('SELECT count(*)::int AS n FROM contract_withdrawal')).rows[0]).toEqual({ n: 0 });
     expect(told).toEqual([]);
@@ -160,8 +166,11 @@ describe('the withdrawal function on the Billing page', () => {
 
     const again = await request(app).post('/api/billing/withdrawal').send({ name: 'Sam de Vries', confirmTo: 'sam@example.invalid' });
     expect(again.status).toBe(409);
-    expect(again.body).toMatchObject({ error: 'withdrawal_closed', why: 'nothing_paid' });
-    expect(again.body.reason).toContain('on Free');
+    expect(again.body).toEqual({
+      error: 'withdrawal_closed',
+      message: 'There is no paid contract to withdraw from: the organisation is on Free.',
+      why: 'nothing_paid',
+    });
     expect((await owner('SELECT count(*)::int AS n FROM contract_withdrawal')).rows[0]).toEqual({ n: 1 });
     expect(told).toHaveLength(1);
   });

@@ -12,7 +12,10 @@
  *    nothing;
  *  - with Moneybird off, or set to other books than the ones that numbered the
  *    invoice, and when Moneybird does not hand the document over, the answer
- *    is a sentence a person can act on, never a broken file.
+ *    is a sentence a person can act on, never a broken file;
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, and
+ *    its sentence as `message`, no longer with `reason` beside it; an invoice
+ *    not found is `invoice_not_found`, where `error` said `Not found`.
  *
  * UUID family 01110600-…, unused elsewhere in the repo.
  */
@@ -139,7 +142,10 @@ describe('GET /api/billing/invoices/:id/pdf', () => {
     const res = await request(app).get(`/api/billing/invoices/${DRAFT}/pdf`);
 
     expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({ error: 'no_document_yet', reason: expect.stringContaining('being prepared') });
+    expect(res.body).toEqual({
+      error: 'no_document_yet',
+      message: 'This invoice is being prepared and has no document yet: it has one once it is numbered.',
+    });
     expect(download).not.toHaveBeenCalled();
   });
 
@@ -147,6 +153,7 @@ describe('GET /api/billing/invoices/:id/pdf', () => {
     const res = await request(app).get(`/api/billing/invoices/${THEIRS}/pdf`);
 
     expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: 'invoice_not_found', message: 'Invoice not found' });
     expect(download).not.toHaveBeenCalled();
   });
 
@@ -158,7 +165,10 @@ describe('GET /api/billing/invoices/:id/pdf', () => {
     const res = await request(app).get(`/api/billing/invoices/${ISSUED}/pdf`);
 
     expect(res.status).toBe(503);
-    expect(res.body).toMatchObject({ error: 'document_unavailable', reason: expect.stringContaining('name the invoice number') });
+    expect(res.body).toEqual({
+      error: 'document_unavailable',
+      message: "The invoice's document cannot be fetched right now. Ask us for it, and name the invoice number.",
+    });
     expect(download).not.toHaveBeenCalled();
   });
 
@@ -168,6 +178,9 @@ describe('GET /api/billing/invoices/:id/pdf', () => {
 
     expect(res.status).toBe(503);
     expect(res.headers['content-type']).toMatch(/^application\/json/);
-    expect(res.body).toMatchObject({ error: 'document_unavailable', reason: expect.stringContaining('Try again') });
+    expect(res.body).toEqual({
+      error: 'document_unavailable',
+      message: "The invoice's document cannot be fetched right now. Try again in a minute.",
+    });
   });
 });

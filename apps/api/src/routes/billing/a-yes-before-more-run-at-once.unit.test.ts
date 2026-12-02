@@ -15,7 +15,9 @@
  *    with `axis` `paths`, so the data ceiling moves with it;
  *  - nobody agrees to a price they were not shown, nothing is taken during
  *    the alpha, and two presses move up once;
- *  - another organisation's slots and migrations are not this one's.
+ *  - another organisation's slots and migrations are not this one's;
+ *  - each refusal says why in the one shape (workplan 0182 T3): its code, and
+ *    its sentence as `message`, no longer with `reason` beside it.
  *
  * The refusal at the door, which this question asks ahead of, is held in
  * `../migrations/a-start-past-the-tier.unit.test.ts`.
@@ -93,6 +95,9 @@ const yesTo = (tierId: string) =>
     [TENANT, tierId],
   );
 const asked = (...ids: string[]) => request(app).get(`/api/billing/paths?starting=${ids.join(',')}`);
+
+/** What a yes refused for a tier that runs no more at the same time says. */
+const NOT_A_STEP_UP = 'Your organisation already runs that many at the same time. Start again to see where it stands.';
 
 beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
@@ -226,8 +231,13 @@ describe('GET /api/billing/paths: the question at Start', () => {
   });
 
   it('wants the migrations asked about, as ids', async () => {
-    expect((await request(app).get('/api/billing/paths')).status).toBe(400);
-    expect((await asked('not-an-id')).status).toBe(400);
+    for (const res of [await request(app).get('/api/billing/paths'), await asked('not-an-id')]) {
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual({
+        error: 'invalid_starting',
+        message: 'Say which migrations Start would start: up to fifty ids, separated by commas.',
+      });
+    }
   });
 
   it('is for owners and admins, like the rest of billing', async () => {
@@ -263,7 +273,10 @@ describe('POST /api/billing/paths/yes', () => {
   it('refuses a price that is not the one shown, and keeps nothing', async () => {
     const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'medium', priceEur: eur(medium) + 1 });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('offer_changed');
+    expect(res.body).toEqual({
+      error: 'offer_changed',
+      message: 'The price has changed since the page was shown. Look at the new price before saying yes.',
+    });
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
   });
 
@@ -271,7 +284,7 @@ describe('POST /api/billing/paths/yes', () => {
     for (const priceEur of [80, 40]) {
       const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'xl', priceEur });
       expect(res.status, `€${priceEur}`).toBe(409);
-      expect(res.body.error).toBe('not_a_step_up');
+      expect(res.body).toEqual({ error: 'not_a_step_up', message: NOT_A_STEP_UP });
     }
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
   });
@@ -280,14 +293,17 @@ describe('POST /api/billing/paths/yes', () => {
     await yesTo('medium');
     const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'small', priceEur: eur(small) });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('not_a_step_up');
+    expect(res.body).toEqual({ error: 'not_a_step_up', message: NOT_A_STEP_UP });
   });
 
   it('takes no yes during the alpha, where nothing is charged', async () => {
     process.env.OWNPACE_STAGE = 'alpha';
     const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'small', priceEur: eur(small) });
     expect(res.status).toBe(409);
-    expect(res.body.error).toBe('nothing_charged_during_the_alpha');
+    expect(res.body).toEqual({
+      error: 'nothing_charged_during_the_alpha',
+      message: 'Nothing is charged during the Alpha, so there is nothing to agree to yet.',
+    });
     expect((await owner('SELECT count(*)::int AS n FROM data_allowance')).rows[0]).toEqual({ n: 0 });
   });
 
@@ -302,7 +318,9 @@ describe('POST /api/billing/paths/yes', () => {
   });
 
   it('wants the tier and the price', async () => {
-    expect((await request(app).post('/api/billing/paths/yes').send({ tierId: 'small' })).status).toBe(400);
+    const res = await request(app).post('/api/billing/paths/yes').send({ tierId: 'small' });
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ error: 'invalid_yes', message: 'Say the tier and the price you were shown.' });
   });
 
   it('is for owners and admins', async () => {

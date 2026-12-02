@@ -14,6 +14,10 @@
  * The role gate mirrors the rest of billing: owner/admin in both directions
  * (owner decision 2026-08-10).
  *
+ * A body the schema refuses is `invalid_body` (workplan 0182 T3), where
+ * `error` said `Validation error`: its issues summed up as `message`, the
+ * sentence the page said for it before, and kept as `details`.
+ *
  * UUID family 5f5e0000-…, unused elsewhere in the repo.
  */
 
@@ -174,7 +178,11 @@ describe('PUT /api/billing/party', () => {
       .put('/api/billing/party')
       .send({ ...CONSUMER_BODY, vatNumber: 'NL123456789B01' });
     expect(res.status).toBe(400);
-    expect(JSON.stringify(res.body.details)).toContain('vatNumber');
+    expect(res.body).toEqual({
+      error: 'invalid_body',
+      message: 'a VAT number belongs to a business — set kind to business, or leave it out',
+      details: [expect.objectContaining({ path: ['vatNumber'] })],
+    });
   });
 
   it('refuses a country that is not a two-letter code, and a missing name', async () => {
@@ -182,10 +190,20 @@ describe('PUT /api/billing/party', () => {
       .put('/api/billing/party')
       .send({ ...CONSUMER_BODY, countryCode: 'Nederland' });
     expect(country.status).toBe(400);
+    expect(country.body).toEqual({
+      error: 'invalid_body',
+      message: 'countryCode must be a two-letter ISO 3166-1 code',
+      details: [expect.objectContaining({ path: ['countryCode'] })],
+    });
 
     const { name: _dropped, ...nameless } = CONSUMER_BODY;
     const noName = await request(app).put('/api/billing/party').send(nameless);
     expect(noName.status).toBe(400);
+    expect(noName.body).toEqual({
+      error: 'invalid_body',
+      message: expect.any(String),
+      details: [expect.objectContaining({ path: ['name'] })],
+    });
   });
 });
 

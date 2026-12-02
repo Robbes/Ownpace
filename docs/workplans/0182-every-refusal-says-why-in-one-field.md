@@ -22,7 +22,7 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T0 This plan | planner | ✅ Written | This file. What it measured is in §2. |
 | T1 One writer for a refusal, and a guard that every refusal goes through it | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `writeRefusal` (`apps/api/src/write-refusal.ts`); the guard lists today's 571 in 47 files by file and count, the list only shrinking. |
 | T2 The web's one reader reads both Dutch fields | builder | ✅ Done 2026-12-01 in #2291, for alpha.28 | S. `serverMessage` says `reasonNl`: the rate limit's 429 reaches a Dutch reader in Dutch (§2.4). |
-| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer: today an unmatched `/api/*` gets Express's HTML 404 (`apps/api/src/index.ts`). Group 1 (migrations) in #2294. |
+| T3 The API's refusals moved to the writer, route group by route group | builder | 🕓 alpha.28 | L, in about five pull requests (§7.1), and an `/api` catch-all that answers an unknown path through the writer: today an unmatched `/api/*` gets Express's HTML 404 (`apps/api/src/index.ts`). Group 1 (migrations) in #2294. Group 2 (billing) in #2295. |
 | T4 The appliance's refusals | builder | 🕓 alpha.28 | M. |
 | T5 The description: one `Error`, its siblings, and Schemathesis | builder | 🕓 alpha.28, with T3's last | S. |
 | T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | 🕓 alpha.28 | S to M. 0006 §Y's leftover. |
