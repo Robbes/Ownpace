@@ -65,6 +65,39 @@ describe('linkRefusal: the Dutch of the sentence it shows', () => {
 });
 
 /**
+ * WHAT A LINK PAGE SAYS IN ITS OWN WORDS, whatever English the server sends
+ * beside it (workplan 0182 T3): a validation's refusal, whose sentence is the
+ * schema's English summed up, and an address with nothing at it. Each carried
+ * no sentence before, and each is said as it was then, in the page's language.
+ */
+describe('linkRefusal: a page that went wrong, in the page’s own words', () => {
+  const INVALID = {
+    error: 'invalid_body',
+    message: 'Invalid email address',
+    details: [{ code: 'invalid_format', path: ['email'], message: 'Invalid email address' }],
+  };
+  const NOTHING = { error: 'route_not_found', message: 'There is nothing at this address.' };
+
+  it.each(['nl', 'en'] as const)('%s: a validation’s refusal is the page’s own sentence, never the schema’s English', (locale) => {
+    expect(linkRefusal(refused(400, INVALID), locale, t)).toBe('<link.unreadable>');
+  });
+
+  it.each(['nl', 'en'] as const)('%s: an address with nothing at it is the page’s own sentence', (locale) => {
+    expect(linkRefusal(refused(404, NOTHING), locale, t)).toBe('<link.unreadable>');
+  });
+
+  it('a refusal written for the person keeps its sentence, its code whatever it is (the progress page’s withdrawal)', () => {
+    const written = {
+      error: 'invalid_body',
+      message: 'Send { account } or { destination } as this page read it.',
+      messageNl: 'Stuur { account } of { destination } zoals deze pagina het las.',
+    };
+    expect(linkRefusal(refused(400, written), 'nl', t)).toBe(written.messageNl);
+    expect(linkRefusal(refused(400, written), 'en', t)).toBe(written.message);
+  });
+});
+
+/**
  * THE ONE RULE, FOR EVERY READER OF A LINK'S REFUSAL (workplan 0182 T3). The
  * grant and view pages, the password card and the code door read a refusal's
  * body by it, whether an axios error carried the body or `fetch` did.

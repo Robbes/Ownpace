@@ -67,6 +67,22 @@ export function refusalSentences(data: unknown): { readonly en: string; readonly
   return en === null || nl === null ? null : { en, nl };
 }
 
+/**
+ * The answers a link page says in its own words, whatever English the server
+ * sends beside them (workplan 0182 T3): a validation's refusal, whose sentence
+ * is the schema's own words summed up for a program (`refuseInvalid` in the
+ * API, its issues as `details`), and an address with nothing at it
+ * (`route_not_found`). Each is a page that went wrong, and each carried no
+ * sentence before that refusal moved, so the reader read the page's own, in
+ * its language; it still does. A refusal written for the person keeps its
+ * sentence, whatever its code.
+ */
+function saidByThePage(data: unknown): boolean {
+  if (!data || typeof data !== 'object') return false;
+  const d = data as { error?: unknown; details?: unknown };
+  return Array.isArray(d.details) || d.error === 'route_not_found';
+}
+
 export function linkRefusal(err: unknown, locale: Locale, t: (key: StringKey) => string): string {
   if (!axios.isAxiosError(err)) {
     // Not a request that failed: a subject or an answer this page could not
@@ -75,8 +91,10 @@ export function linkRefusal(err: unknown, locale: Locale, t: (key: StringKey) =>
   }
   // No answer at all: the connection dropped, or the request timed out.
   if (!err.response) return t('link.unreachable');
+  const data: unknown = err.response.data;
+  if (saidByThePage(data)) return t('link.unreadable');
   // An answer with no sentence in it is the page's own failure to say.
-  return refusalSentence(err.response.data, locale) ?? t('link.unreadable');
+  return refusalSentence(data, locale) ?? t('link.unreadable');
 }
 
 /**

@@ -276,6 +276,20 @@ describe('a failure with no sentence from the server', () => {
     renderAt('/view/abc.def');
     expect(await screen.findByRole('alert')).toHaveTextContent(UNREACHABLE_NL);
   });
+
+  // A button for a provider the API has no door for answers `route_not_found`
+  // and an English sentence since workplan 0182 T3, where it answered a code
+  // alone: still a page that went wrong, said in the page's own words.
+  it('a door the API does not have is the page’s own sentence, never the English beside it', async () => {
+    const NOTHING = { error: 'route_not_found', message: 'There is nothing at this address.' };
+    authorizeMock.mockRejectedValue(refusal(404, NOTHING));
+    inLocale('nl');
+    renderAt('/grant/abc.def');
+    await userEvent.click(await screen.findByRole('button', { name: 'Doorgaan met Google' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(UNREADABLE_NL);
+    expect(alert.textContent).not.toContain(NOTHING.message);
+  });
 });
 
 describe('the language switch on the grant page', () => {

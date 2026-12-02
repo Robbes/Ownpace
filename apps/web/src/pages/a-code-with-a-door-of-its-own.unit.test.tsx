@@ -54,6 +54,7 @@ vi.mock('../services/build-identity.ts', () => ({
 
 import AppRoutes from '../AppRoutes.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 /** A code as the card prints it: 80 bits in four groups (0172). */
 const CODE = 'K7QM-3XR2-PA9D-W4HN';
@@ -261,6 +262,44 @@ describe('3. a refused code is mended where it was typed', () => {
     await press('Verder');
     expect(await screen.findByRole('alert')).toHaveTextContent(TOO_MANY.messageNl);
     expect(screen.getByLabelText('De code')).toHaveValue(CODE);
+  });
+});
+
+/**
+ * A body the door could not take (workplan 0182 T3): the door answers it in
+ * the one shape, `invalid_body` with its issues as `details`, and sums the
+ * issues up as `message` in the schema's own English. The page says its own
+ * words for it, in its language, as it did when the refusal carried no
+ * sentence: a Dutch reader never meets the schema's English.
+ */
+describe('3b. a body the door could not take is said in the page’s own words', () => {
+  const unreadable = (locale: Locale) => (STRINGS[locale] as Record<string, string>)['link.unreadable']!;
+  const TOO_LONG = {
+    error: 'invalid_body',
+    message: 'Too big: expected string to have <=64 characters',
+    details: [{ origin: 'string', code: 'too_big', maximum: 64, path: ['code'], message: 'Too big: expected string to have <=64 characters' }],
+  };
+  const NOT_AN_ADDRESS = {
+    error: 'invalid_body',
+    message: 'Invalid email address',
+    details: [{ origin: 'string', code: 'invalid_format', format: 'email', path: ['email'], message: 'Invalid email address' }],
+  };
+
+  it.each(['en', 'nl'] as const)('%s: a code the check could not take', async (locale) => {
+    postMock.mockRejectedValueOnce(answer(400, TOO_LONG));
+    renderAt('/code', locale);
+    await userEvent.type(await screen.findByLabelText(SAID[locale].field), CODE);
+    await press(SAID[locale].next);
+    expect(await screen.findByRole('alert')).toHaveTextContent(unreadable(locale));
+    expect(document.body.textContent).not.toContain(TOO_LONG.message);
+  });
+
+  it.each(['en', 'nl'] as const)('%s: an address the browser took and the door did not', async (locale) => {
+    postMock.mockResolvedValueOnce({ data: CHECKED }).mockRejectedValueOnce(answer(400, NOT_AN_ADDRESS));
+    renderAt('/code', locale);
+    await useTheCode({ locale, google: false });
+    expect(await screen.findByRole('alert')).toHaveTextContent(unreadable(locale));
+    expect(document.body.textContent).not.toContain(NOT_AN_ADDRESS.message);
   });
 });
 
