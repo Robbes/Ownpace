@@ -836,8 +836,9 @@ jobs:
       # for each later start of the previous release and 150 s for this
       # build's (a carry-over runs first), 10 s for each of /status and
       # /version, 15 s for an exit after Kill() and 10 s for its output; 45 s
-      # and 10 s for each script. 730 s, with the finally's 25 s: under 13
-      # minutes. Each start took a second or two on this runner.
+      # and 10 s for each script; 5 s for each of the way back's two renames.
+      # 740 s, with the finally's 25 s: under 13 minutes. Each start took a
+      # second or two on this runner.
       - name: 'Upgrade, 2 of 2: rows the previous release wrote, this build started on them'
         shell: pwsh
         timeout-minutes: 13
