@@ -83,27 +83,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `cannot_reopen`, the retired delete's `use_close`, the phone number's `not_a_phone_number` and
   `invalid_body`, and the setup checklist's `invalid_path`, `invalid_body` and `unknown_step`. The
   acceptance's `acceptance_not_asked` and `version_not_current`, which said their Dutch as
-  `messageNl` and `reasonNl` both, say it once, as `messageNl`. Codes renamed where a program might
-  have matched them: `Unauthorized` → `not_signed_in`; `Validation error` → `invalid_body`, or
-  `invalid_query` for the decision queue's query (the issues stay as `details`, and `message` sums
-  them up); `Bad request` and `Bad Request` → `invalid_path` (a path id that is no uuid),
-  `invalid_query` (a cursor, a log filter, a page size or a request state, with `field` where it was
-  named), `query_too_short`, `member_id_required`, `tenant_id_required`, `request_id_required`,
+  `messageNl` and `reasonNl` both, say it once, as `messageNl`. The organisation's reopen said the
+  text its refusal was thrown with, which names the organisation by its id; it says a sentence of
+  ours, *This organisation cannot be reopened: it is not closed, or the time to reopen it has
+  passed.*, and both reopens know that refusal by its type, `OrganisationNotReopenable`
+  (`@openmig/managed`), rather than by its words. Codes renamed where a program might have matched
+  them: `Unauthorized` → `not_signed_in`; `Validation error` → `invalid_body`, or `invalid_query`
+  for the decision queue's query (the issues stay as `details`, and `message` sums them up);
+  `Bad request` and `Bad Request` → `invalid_path` (a path id that is no uuid), `invalid_query` (a
+  cursor, a log filter, a page size or a request state, with `field` where it was named),
+  `query_too_short`, `member_id_required`, `tenant_id_required`, `request_id_required`,
   `decision_id_required`, `category_required`, `invalid_body` (a body of the wrong shape),
   `last_owner`, `self_removal` or `missing_mailbox` (the appliance's code for the same refusal);
   `Not found` and `Not Found` → `organisation_not_found`, `migration_not_found`, `member_not_found`,
-  `credit_note_not_found`, `access_request_not_found`, `invitation_not_found` or `hold_not_found`;
-  `Forbidden` → `not_permitted`; `Conflict` → `already_given_back`, `late_refund`,
-  `already_invited`, `already_member`, `no_open_invitation`, `already_an_owner`, `already_decided`,
-  `not_pending`, `address_unstated` (the appliance's code for the same fact), `test_organisation` or
+  `credit_note_not_found`, `access_request_not_found`, `invitation_not_found` or `hold_not_found` (a
+  lift with no hold open), and for a hold asked for by somebody who is no operator, to whom that
+  door is not there, `route_not_found` with *There is nothing at this address.*; `Forbidden` →
+  `not_permitted`; `Conflict` → `already_given_back`, `late_refund`, `already_invited`,
+  `already_member`, `no_open_invitation`, `already_an_owner`, `already_decided`, `not_pending`,
+  `address_unstated` (the appliance's code for the same fact), `test_organisation` or
   `test_migration` (each also still as `code`); `Too many requests` → `too_many_access_requests`;
   and `method_not_allowed`, the 405's own name, → `tenant_creation_unavailable`. An id that is no
   uuid is answered under the code its door answers a row it does not find with:
   `organisation_not_found` for an organisation, `member_not_found`, `decision_not_found`,
   `access_request_not_found`, `invitation_not_found`, and `migration_not_found` for the permission
   report's `mappingId`. The web reads these refusals through `serverMessage` and the readers it had,
-  which read `message` first, and matches the codes it already matched; its tests send the codes the
-  API sends. Statuses do not change, and neither do 500s.
+  which read `message` first, and matches the codes it already matched; the Team and Attention
+  pages, which read a refusal themselves, say a validation's refusal in their own words, in the
+  reader's language, as before it carried a sentence (`sentenceForThePerson`), since its sentence is
+  the schema's English. The web's tests send the codes the API sends. Statuses do not change, and
+  neither do 500s.
 
 ### Fixed
 
