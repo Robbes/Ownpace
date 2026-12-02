@@ -96,7 +96,7 @@ name: ownpace-managed
 # stacks ran whatever copy was pulled first, and nothing said which. Each now moves by a
 # pull request, proven by E2E (managed) on its branch, and live takes it from a release tag; `up`
 # pulls a digest the machine does not have. Dependabot reads no file here: the weekly pin watch
-# (scripts/idp-pin-watch.mjs) says when a newer tag is listed, and the weekly image scan
+# (scripts/idp-pin-watch.mjs) says when a newer tag is listed, and the daily image scan
 # (scripts/image-scan.mjs) counts the findings a newer package fixes, which is when a rebuild of
 # the same tag is worth its new digest. db-roles.sh asks with this file's first postgres image.
 # postgres runs a build of the official image since 2026-10-26 (workplan 0146 T15):

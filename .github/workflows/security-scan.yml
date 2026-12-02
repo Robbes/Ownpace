@@ -1,9 +1,13 @@
 # Security scanning — Node/TS equivalent of OWASP Dependency-Check + CycloneDX.
 # Trivy (dependency/filesystem) -> SARIF, plus a CycloneDX SBOM; SBOM attached to release tags.
-# Weekly and on dispatch, also every container image the stacks run, report
-# only (the jobs after security-scan, workplan 0146 T8). A dispatch can turn
-# that off with `image_scans: false`, which the Release workflow
-# (release.yml) does for both of its dispatches of this file.
+# Daily and on dispatch, also every container image the stacks run, report
+# only (the jobs after security-scan, workplan 0146 T8; daily since
+# 2026-12-02, weekly until then). A dispatch can turn that off with
+# `image_scans: false`, which the Release workflow (release.yml) does for both
+# of its dispatches of this file. What the image scan reads is also what
+# Release's preflight reads before a tag, and a pull request that changes an
+# image has that image scanned (the jobs from pr-image-list on): the owner's
+# decision of 2026-12-02, "Scan 2: a" (workplan 0119).
 #
 # The SBOM half runs on TAGS as well as main. It did not until 2026-08-04, and
 # the attach step was gated on a tag ref the workflow never saw — so the step
@@ -17,7 +21,7 @@
 # nothing of the machine. ONE SWITCH TURNS IT BACK, the one ci.yml's header
 # describes: the repository variable `CI_PUSH_ON_SELF_HOSTED`, which set to
 # `true` sends a push to main to the self-hosted runner again, as before
-# 2026-11-08. Everything else runs where it ran: a pull request, the weekly
+# 2026-11-08. Everything else runs where it ran: a pull request, the daily
 # schedule, a tag and a dispatch on `ubuntu-24.04`, the image jobs on GitHub's
 # runners. Only a dispatch with `push_runner` takes the runner a push to main
 # takes while the switch is on, so a branch can prove that path before it
@@ -40,7 +44,13 @@ on:
   # wedges a required context rather than failing it.
   pull_request:
   schedule:
-    - cron: '0 6 * * 1'   # weekly, Monday 06:00 UTC, to catch newly disclosed CVEs
+    # Every day at 06:00 UTC (GitHub starts it when it can, hours later on
+    # some days), to catch newly disclosed CVEs: on Mondays alone until
+    # 2026-12-02, when the owner chose daily ("Scan 2: a", workplan 0119).
+    # Report only, like every run on main: a CVE published overnight never
+    # turns main red. Release's preflight reads an image scan of the commit
+    # it tags, this one or a dispatch (docs/release.md section 1).
+    - cron: '0 6 * * *'
   # THE RELEASE WORKFLOW DISPATCHES THIS FILE TWICE PER RELEASE (workplan
   # 0146, Status of 2026-10-23; docs/release.md §2): on `release-gate/<tag>`,
   # a branch at exactly the commit to tag, minutes before the tag, and then
@@ -69,17 +79,17 @@ on:
 # CANCEL A SUPERSEDED PULL REQUEST SCAN. NOTHING ELSE.
 #
 # `group` keys on `github.ref`, and for THREE of this workflow's five triggers
-# that ref is the same string: a push to `main`, the Monday `schedule`, and a
+# that ref is the same string: a push to `main`, the daily `schedule`, and a
 # `workflow_dispatch` on main all sit in `security-scan-refs/heads/main`. With
 # `cancel-in-progress: true` they cancel each other.
 #
-# THE WEEKLY SWEEP IS THE ONE THAT LOSES. It exists to scan code that has NOT
-# changed, against a CVE list that has — so the run is worth exactly as much as
-# its being the only one that happens that week. Merge anything on a Monday
-# morning while it is running and it is killed where it stands, and the next
-# one is seven days away. Nothing reports this: a cancelled run is not a failed
-# run, and `security-scan` is a required check whose absence on an already
-# merged commit blocks nothing.
+# THE SCHEDULED SWEEP IS THE ONE THAT LOSES. It exists to scan code that has
+# NOT changed, against a CVE list that has — so the run is worth exactly as much
+# as its being the only one that happens that day. Merge anything while it is
+# running and it is killed where it stands, and the next one is a day away
+# (seven, while it ran on Mondays alone, until 2026-12-02). Nothing reports
+# this: a cancelled run is not a failed run, and `security-scan` is a required
+# check whose absence on an already merged commit blocks nothing.
 #
 # A push to `main` loses less than ci.yml's equivalent did, and it is worth
 # being exact about why rather than borrowing that PR's alarm: this workflow
@@ -92,14 +102,16 @@ on:
 # are now safe on purpose, which matters because the tag path is the one that
 # attaches the release SBOM.
 #
-# THE WEEKLY RUN NOW HOLDS THE GROUP LONGER. Since 2026-10-22 the schedule and
-# a dispatch (unless it passes `image_scans: false`, as Release's do) also
-# scan every image the stacks run (the jobs after
-# security-scan): one leg per image, about 26, in two waves where a Free
-# public repository runs 20 jobs at once. A push to main in that time waits,
-# and a second push replaces the first one waiting, which then uploads no
-# SARIF: the hole in the record described above, more likely on a Monday
-# morning. Accepted, as one sweep a week; the way out, if it ever costs a
+# THE SCHEDULED RUN HOLDS THE GROUP LONGER. Since 2026-10-22 the schedule
+# and a dispatch (unless it passes `image_scans: false`, as Release's do) also
+# scan every image the stacks run (the jobs after security-scan): one leg per
+# image, 19 since alpha.18, where a Free public repository runs 20 jobs at
+# once. A push to main in that time waits, and a second push replaces the
+# first one waiting, which then uploads no SARIF: the hole in the record
+# described above. The sweep took under two minutes on 2026-11-30 (run
+# 46484037655), and GitHub starts a scheduled run when it can, on some days
+# hours after the 06:00 UTC it names. Accepted, as one sweep a day of a minute
+# or two (one a week until 2026-12-02); the way out, if it ever costs a
 # record that matters, is the image jobs in a workflow of their own with a
 # group of their own.
 #
@@ -185,7 +197,7 @@ jobs:
       # T2), checked before anything below installs or publishes. Without it, a
       # tag pushed before the version bump and the changelog rename would create
       # a release whose body links a section that is not there. On a tag only,
-      # the condition the two release steps below use: main, the weekly sweep
+      # the condition the two release steps below use: main, the daily sweep
       # and pull requests run exactly as before. The fetch lets the check see
       # the releases already tagged, since this checkout is shallow and holds
       # only the tag being cut. See scripts/release-names-agree.mjs.
@@ -410,7 +422,7 @@ jobs:
       # TO MOVE IT: the release the pin watch's Trivy row names, three days
       # old; INSTALL_TRIVY_VERSION and both sums from that release's
       # `checksums.txt` (or let this step fail once: it prints the sum it saw
-      # for each architecture), in both copies, and `version:` on every
+      # for each architecture), in every copy, and `version:` on every
       # trivy-action step, in one pull request.
       - name: Install Trivy from its GitHub release, checked by its sha256
         env:
@@ -692,7 +704,7 @@ jobs:
       # So a Trivy that could not pull its vulnerability database (its ordinary
       # failure: a rate-limited ghcr.io) produced a green Security Scan that had
       # scanned nothing, uploaded nothing, and said nothing. Code scanning would
-      # simply show no new analysis, which looks exactly like a week with no
+      # simply show no new analysis, which looks exactly like a day with no
       # findings.
       #
       # `-s` rather than `hashFiles`: hashFiles returns a hash for an existing
@@ -701,7 +713,7 @@ jobs:
       #
       # FATAL WHERE THE SCAN IS THE RECORD, warning where it is not — the same
       # rule the SBOM step above already states in its own words ("Fatal on
-      # tags, warning elsewhere"). On main, on the weekly schedule and on a tag,
+      # tags, warning elsewhere"). On main, on the daily schedule and on a tag,
       # this run IS the security record and a missing one must be visible. On a
       # pull request it is not, and an upstream outage should not stand between
       # a contributor and their merge.
@@ -743,10 +755,11 @@ jobs:
   # found it. The pin watch (idp-pin-watch.yml) says when a newer tag exists;
   # these three jobs say what is inside the one that runs.
   #
-  # ONLY ON THE WEEKLY SCHEDULE AND ON A DISPATCH THAT LEAVES `image_scans`
+  # ONLY ON THE DAILY SCHEDULE AND ON A DISPATCH THAT LEAVES `image_scans`
   # ON (Release's two dispatches turn it off), so a pull request, a push to
   # main and a tag run exactly as before, and the required `security-scan`
-  # check is still the job above alone. NEVER ON A TAG REF (2026-11-22): a
+  # check is still the job above alone. (Daily since 2026-12-02, the owner's
+  # "Scan 2: a"; Mondays until then.) NEVER ON A TAG REF (2026-11-22): a
   # dispatch on a tag that asks for them is refused by the job above's first
   # step, and these skip, since the scan after a release runs on main at the
   # release commit (docs/release.md §4). ON GITHUB-HOSTED RUNNERS ONLY, never
@@ -969,7 +982,7 @@ jobs:
       # TO MOVE IT: the release the pin watch's Trivy row names, three days
       # old; INSTALL_TRIVY_VERSION and both sums from that release's
       # `checksums.txt` (or let this step fail once: it prints the sum it saw
-      # for each architecture), in both copies, and `version:` on every
+      # for each architecture), in every copy, and `version:` on every
       # trivy-action step, in one pull request.
       - name: Install the image scan's Trivy from its GitHub release, checked by its sha256
         env:
@@ -1140,7 +1153,7 @@ jobs:
             echo "${NAME}: Trivy wrote $(wc -c < "$JSON") bytes of JSON, and code scanning took the SARIF."
             exit 0
           fi
-          echo "::error::The image scan of ${NAME} (${REF}) left no report: ${problems}. A scan that did not happen is not a week without findings."
+          echo "::error::The image scan of ${NAME} (${REF}) left no report: ${problems}. A scan that did not happen is not a day without findings."
           exit 1
 
   image-scan-report:
@@ -1176,10 +1189,272 @@ jobs:
       # production first and test-only last, and lists the images by tier.
       # `--issue` keeps the issues on main only: the script reads GITHUB_REF
       # (image-scan.mjs, ISSUES_REF), and on any other ref says it kept none.
+      #
+      # THE RELEASE GATE (the owner's "Scan 2: a", 2026-12-02, workplan
+      # 0119). First in the summary: what a release from this commit would
+      # refuse, image by image (what blocks, what the accept list
+      # scripts/image-scan-accepted.json accepts and to when, what has no fix
+      # yet), and a ::warning:: when anything would. Never a failure: a CVE
+      # published overnight does not turn main red. `--gate` writes it for
+      # Release's preflight, which reads the newest such run on main at the
+      # commit it tags and refuses the tag on it (release-preflight.mjs,
+      # image-scan-clear); the log carries the same file, folded.
       - name: Every image has a report, and one issue per image past its end of life
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           IMAGES: ${{ needs.image-list.outputs.images }}
-        run: node scripts/image-scan.mjs report image-reports --issue
+        run: node scripts/image-scan.mjs report image-reports --issue --gate image-gate.json
+
+      # What the preflight reads, kept with the run as long as a release
+      # could be cut on it: the newest image scan on main at the commit it
+      # tags, which may be days old after the freeze. Whatever the report
+      # step said, so a report that is missing still leaves the preflight its
+      # reason.
+      - name: Keep what the release gate reads, for the preflight
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-gate
+          path: image-gate.json
+          retention-days: 90
+          if-no-files-found: error
+
+  # ---------- A PULL REQUEST THAT CHANGES AN IMAGE HAS IT SCANNED (2026-12-02) ----------
+  #
+  # The owner's "Scan 2: a" of 2026-12-02 (workplan 0119), its third part.
+  # Until then no pull request's image was scanned: a pin moved to a tag with
+  # a fixable high, or a Dockerfile that took a package back behind its fix,
+  # was green on every check, and the daily scan on main was the first to
+  # read it. Now a pull request that changes an image has that image scanned
+  # here, by the release's own rule and accept list, and fails on a finding
+  # a release would refuse, naming it. Three jobs, on pull requests only:
+  #
+  #   pr-image-list   the images the merge commit changes against the base
+  #                   it merges into (image-scan.mjs `changed`): an image
+  #                   whose pin line moved or that is new to the stacks, an
+  #                   image built here whose build context holds a changed
+  #                   file, and Ownpace's image whose Dockerfile changed. A
+  #                   pull request that changes none ends here, in seconds,
+  #                   and nothing is built or scanned.
+  #   pr-image-scan   one leg per changed image, as the daily legs scan it:
+  #                   linux/arm64, the pinned Trivy, a build from a checkout
+  #                   under src/ for an image built here (Ownpace's from the
+  #                   repository's root), and the registry's otherwise. Its
+  #                   last step reads the report with the release's rule
+  #                   against the pull request's own accept list
+  #                   (image-scan.mjs `gate`). A test-only image is scanned
+  #                   and said, and fails nothing.
+  #   image-gate      one check of one name whatever changed: green when the
+  #                   pull request changes no image or every leg passed. A
+  #                   required check once the change that made it has
+  #                   merged: the owner adds it to the ruleset that holds
+  #                   main's, with GitHub Actions as its source (the owner's
+  #                   "6. Yes" of 2026-12-02, workplan 0119; docs/testing.md).
+  #                   Until then a red one shows on the pull request and
+  #                   does not stop it.
+  #
+  # NOTHING GOES TO CODE SCANNING: a pull request uploads no per-image
+  # category (ONE CATEGORY PER IMAGE, above, says why), and these jobs may
+  # read the repository and nothing else. Release's dispatches skip all three,
+  # as they skip the image scan's (release-dispatch.mjs, imageJobsSkipped).
+  # Held by scripts/a-fixable-high-nobody-handled.unit.test.ts, and the Trivy
+  # step by a-pin-that-knows-it-is-behind (TRIVY_JOBS).
+  pr-image-list:
+    name: Images this pull request changes
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      images: ${{ steps.changed.outputs.images }}
+      count: ${{ steps.changed.outputs.count }}
+    steps:
+      # The merge commit and its first parent, the base branch's head: what
+      # the pull request changes, as it would merge.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      - name: List the images this pull request changes
+        id: changed
+        run: node scripts/image-scan.mjs changed HEAD^1 HEAD >> "$GITHUB_OUTPUT"
+
+  pr-image-scan:
+    name: Image scan of a changed image (${{ matrix.name }})
+    needs: pr-image-list
+    if: github.event_name == 'pull_request' && needs.pr-image-list.outputs.count != '0'
+    # As the daily legs: a leg that builds its image builds it natively on
+    # GitHub's arm64 runner, every other reads the registry from amd64.
+    runs-on: ${{ matrix.context && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.pr-image-list.outputs.images) }}
+    env:
+      TRIVY_PLATFORM: linux/arm64
+      TRIVY_IMAGE_SRC: ${{ matrix.context && 'docker' || 'remote' }}
+    steps:
+      # Under src/, never the working directory the scan runs in (THE
+      # CHECKOUT GOES TO `src/` in the image scan's job says why); on every
+      # leg, since the last step runs the pull request's own gate and list.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: src
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      # An image built here, from the Dockerfile the list names: a compose
+      # file's or a script's directory, or Ownpace's app from the repository's
+      # root. It pushes nothing and logs in nowhere.
+      - name: Build the changed image from its Dockerfile here
+        id: pr_build
+        if: matrix.context
+        env:
+          CONTEXT: ${{ matrix.context }}
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          REF: ${{ matrix.ref }}
+        run: |
+          set -euo pipefail
+          docker build --pull --platform "$TRIVY_PLATFORM" --file "src/$DOCKERFILE" --tag "$REF" "src/$CONTEXT"
+          docker image inspect --format '{{.Os}}/{{.Architecture}} {{.Id}} {{.Config.User}}' "$REF"
+
+      # The image scan's install step, word for word (its comment says why
+      # each line is there); a-pin-that-knows-it-is-behind holds every copy.
+      - name: Install the pull request scan's Trivy from its GitHub release, checked by its sha256
+        env:
+          INSTALL_TRIVY_VERSION: v0.76.2
+          INSTALL_TRIVY_SHA256_AMD64: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
+          INSTALL_TRIVY_SHA256_ARM64: ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+        run: |
+          set -euo pipefail
+          case "$(uname -m)" in
+            x86_64) native=64bit ;;
+            aarch64) native=ARM64 ;;
+            *) echo "::error::No Trivy is pinned for $(uname -m): only x86_64 and aarch64."; exit 1 ;;
+          esac
+          refused=0
+          for arch in 64bit ARM64; do
+            if [ "$arch" = 64bit ]; then pinned="$INSTALL_TRIVY_SHA256_AMD64"; else pinned="$INSTALL_TRIVY_SHA256_ARM64"; fi
+            download="$RUNNER_TEMP/trivy_${INSTALL_TRIVY_VERSION#v}_Linux-$arch.tar.gz"
+            rm -f "$download"
+            for attempt in 1 2 3 4 5; do
+              if curl --proto '=https' --tlsv1.2 -sSfL -o "$download" \
+                  "https://github.com/aquasecurity/trivy/releases/download/${INSTALL_TRIVY_VERSION}/trivy_${INSTALL_TRIVY_VERSION#v}_Linux-${arch}.tar.gz"; then
+                break
+              fi
+              echo "::warning::Trivy $INSTALL_TRIVY_VERSION Linux-$arch: download attempt $attempt failed"
+              if [ "$attempt" = 5 ]; then
+                echo "::error::Trivy $INSTALL_TRIVY_VERSION could not be downloaded from its GitHub release after 5 attempts. Nothing was scanned. Either GitHub's release download is unavailable or the release no longer serves this file."
+                exit 1
+              fi
+              # 5s, 15s, 45s, then 135s, as the stalwart-cli step waits.
+              sleep $((5 * 3 ** (attempt - 1)))
+            done
+            seen="$(sha256sum "$download")"
+            seen="${seen%% *}"
+            if [ "$seen" = "$pinned" ]; then
+              echo "Trivy $INSTALL_TRIVY_VERSION Linux-$arch: sha256 $seen, as pinned."
+            else
+              echo "::error::Trivy $INSTALL_TRIVY_VERSION Linux-$arch is not the build this workflow pins: its sha256 is $seen, and the pin is $pinned. Nothing was run."
+              refused=1
+            fi
+          done
+          [ "$refused" = 0 ] || exit 1
+          unpacked="$RUNNER_TEMP/trivy-unpacked"
+          rm -rf "$unpacked"
+          mkdir -p "$unpacked" "$RUNNER_TEMP/trivy-bin"
+          tar -xzf "$RUNNER_TEMP/trivy_${INSTALL_TRIVY_VERSION#v}_Linux-$native.tar.gz" -C "$unpacked" --no-same-owner trivy
+          install -m 0755 "$unpacked/trivy" "$RUNNER_TEMP/trivy-bin/trivy"
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+          said="$("$RUNNER_TEMP/trivy-bin/trivy" --version)"
+          echo "$said"
+          if [ "${said%%$'\n'*}" != "Version: ${INSTALL_TRIVY_VERSION#v}" ]; then
+            echo "::error::The Trivy this step installed does not call itself ${INSTALL_TRIVY_VERSION#v}."
+            exit 1
+          fi
+
+      - name: Scan the changed image with Trivy (JSON)
+        id: pr_trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          # The Trivy the jobs above name: raise them together.
+          version: v0.76.2
+          # The binary the step above installed and checked, on the PATH.
+          skip-setup-trivy: true
+          scan-type: image
+          image-ref: ${{ matrix.ref }}
+          format: json
+          output: trivy-image-${{ matrix.name }}.json
+          severity: HIGH,CRITICAL
+          scanners: vuln
+          # The last step decides: a finding never fails the scan itself.
+          exit-code: '0'
+          cache: 'false'
+
+      # The release's rule, against the accept list as the pull request has
+      # it: a critical or high finding with a fixed version in an image a
+      # release reads, that no entry accepts to today, fails the leg and is
+      # named (an ::error:: each), and so does an entry of this image past
+      # its last day. A build or a scan that did not finish is named first.
+      - name: Nothing in the changed image that a release would refuse
+        if: always()
+        env:
+          IMAGE: ${{ toJSON(matrix) }}
+          NAME: ${{ matrix.name }}
+          BUILD_OUTCOME: ${{ steps.pr_build.outcome }}
+          TRIVY_OUTCOME: ${{ steps.pr_trivy.outcome }}
+        run: |
+          set -uo pipefail
+          case "$BUILD_OUTCOME" in
+            success | skipped) ;;
+            *) echo "::error::${NAME}: the build of the changed image ended '${BUILD_OUTCOME}', so there was nothing to scan"; exit 1 ;;
+          esac
+          if [ "$TRIVY_OUTCOME" != success ]; then
+            echo "::error::${NAME}: the Trivy step ended '${TRIVY_OUTCOME}', so there is no report to read"
+            exit 1
+          fi
+          node src/scripts/image-scan.mjs gate "trivy-image-${NAME}.json"
+
+  image-gate:
+    name: image-gate
+    needs: [pr-image-list, pr-image-scan]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: The images this pull request changes leave nothing a release would refuse
+        env:
+          LIST: ${{ needs.pr-image-list.result }}
+          COUNT: ${{ needs.pr-image-list.outputs.count }}
+          SCAN: ${{ needs.pr-image-scan.result }}
+        run: |
+          set -uo pipefail
+          if [ "$LIST" != success ]; then
+            echo "::error::The images this pull request changes could not be listed (the list ended '${LIST}'), so none of them was scanned: read its job, Images this pull request changes."
+            exit 1
+          fi
+          if [ "$COUNT" = 0 ]; then
+            echo "This pull request changes no image: nothing to scan, and nothing a release would refuse."
+            exit 0
+          fi
+          if [ "$SCAN" = success ]; then
+            echo "Every image this pull request changes was scanned, and none holds a finding a release would refuse."
+            exit 0
+          fi
+          echo "::error::a changed image has a finding a release would refuse, or its scan did not finish (the scan ended '${SCAN}'): each leg, Image scan of a changed image, names its own."
+          exit 1

@@ -53,7 +53,7 @@
  * code-scanning alert(s) open on main"*, and the 100 was the page size: it
  * read one page of each severity. A count is no triage either: nobody can
  * tell from it whether the repository's own lockfile or one of the 26 images
- * of the weekly scan holds them. So the alerts are read page by page
+ * of the image scan holds them. So the alerts are read page by page
  * (`getAll` in `scripts/release-github.mjs`, a cap that refuses to stop
  * silently), kept only as far as the whitelist `slimAlert` keeps them (the
  * API's alert names the accounts that dismissed it or were assigned it), and
@@ -64,7 +64,7 @@
  * are written by hand in the API's shape and passed through `slimAlert`: the
  * session that wrote them had a token code scanning answers 403 ("Resource
  * not accessible by integration"). The categories are the real ones (the
- * repository scan's, and `trivy-image-<name>` for images the weekly scan
+ * repository scan's, and `trivy-image-<name>` for images the image scan
  * lists); the rule ids and their counts are illustrative.
  *
  * ## The owner's waiver of the nights (2026-10-30)
@@ -95,6 +95,7 @@
 import { describe, it, expect } from 'vitest';
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { crc32 } from 'node:zlib';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -131,16 +132,22 @@ import {
   RESOLVE_CHECKS,
   resolveStep,
   checkStep,
+  EXPECTED_CHECKS,
+  IMAGE_REPORT_JOB,
+  imageScanClear,
+  readImageScan,
 } from './release-preflight.mjs';
+import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
 import { countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_VERSIONS } from './release-nights.mjs';
 import { parseSemVer } from './release-names-agree.mjs';
 import type { Line, Alert } from './release-preflight.mjs';
 import { tagDecision } from './release-cut-tag.mjs';
-import { ALERT_FIELDS, ALERT_INSTANCE_FIELDS, ALERT_RULE_FIELDS, ALERT_TOOL_FIELDS, getAll, slimAlert } from './release-github.mjs';
+import { ALERT_FIELDS, ALERT_INSTANCE_FIELDS, ALERT_RULE_FIELDS, ALERT_TOOL_FIELDS, NEVER_RECORDED, getAll, github, slimAlert } from './release-github.mjs';
 import type { Client } from './release-github.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
+const read_ = read;
 const fixture = <T>(name: string): T => JSON.parse(read(`scripts/fixtures/release/${name}`)) as T;
 
 const C = '721c6ea82bf0214e2d132c37e84d8da2d43247bc';
@@ -639,6 +646,409 @@ describe('the open code-scanning alerts, read whole and grouped (report only)', 
   });
 });
 
+describe('an image scan on main at C leaves nothing a release would refuse (the owner, 2026-12-02: "Scan 2: a")', () => {
+  // The image scan is report only, and what it reads refuses the tag: Release's preflight reads
+  // the newest image scan on main at exactly C, the artifact its report job keeps
+  // (`image-gate.json`), against C's own accept list on the day of the preflight
+  // (a-fixable-high-nobody-handled holds the rule; this holds how the preflight reads it).
+  const DAY = '2026-12-02';
+  const trivy = (target: string, cls: string, vulns: Array<[string, string, string, string, string?]>) =>
+    JSON.stringify({
+      SchemaVersion: 2,
+      ArtifactType: 'container_image',
+      Metadata: { OS: cls === 'os-pkgs' ? { Family: 'alpine', Name: '3.24.4' } : undefined },
+      Results: [{ Target: target, Class: cls, Vulnerabilities: vulns.map(([VulnerabilityID, Severity, PkgName, InstalledVersion, FixedVersion]) => ({ VulnerabilityID, Severity, PkgName, InstalledVersion, FixedVersion })) }],
+    });
+  const BUSYBOX = trivy('x (alpine 3.24.4)', 'os-pkgs', [['CVE-2026-140044', 'HIGH', 'busybox', '1.37.0-r31', '1.37.0-r32']]);
+  const XNET = trivy('app/zitadel', 'lang-pkgs', [['CVE-2026-78661', 'HIGH', 'golang.org/x/net', 'v0.61.0', '0.62.0']]);
+  const CLEAN = trivy('x (alpine 3.24.4)', 'os-pkgs', []);
+  const IMAGES: ScanImage[] = [
+    { name: 'nginx', tier: 'production-public', ref: 'nginx:1.31.10-alpine-slim', where: 'deploy/compose/www.yml', floating: false },
+    { name: 'zitadel', tier: 'production-public', ref: 'ghcr.io/zitadel/zitadel:v4.20.6', where: 'deploy/compose/managed.yml', floating: false },
+    { name: 'ownpace-web-release', tier: 'production-public', ref: 'ghcr.io/robbes/ownpace-web:0.2.0-alpha.27', where: 'v0.2.0-alpha.27', floating: false },
+    { name: 'mailpit', tier: 'test-only', ref: 'axllent/mailpit:v1.34.0', where: 'deploy/compose/managed.yml', floating: false },
+  ];
+  const doc = (nginx: string, commit = C): GateDocument =>
+    gateDocument(
+      IMAGES,
+      summarize(IMAGES, (name) => ({ 'trivy-image-nginx.json': nginx, 'trivy-image-zitadel.json': XNET, 'trivy-image-ownpace-web-release.json': BUSYBOX, 'trivy-image-mailpit.json': BUSYBOX })[name] ?? null),
+      { commit, ref: 'refs/heads/main', run: '900', at: `${DAY}T11:34:00Z` },
+    );
+  const ZITADEL: AcceptEntry = {
+    image: 'zitadel',
+    id: 'CVE-2026-78661',
+    package: 'golang.org/x/net',
+    reason: 'Only a Zitadel release clears it, and none has; the owner waits for it.',
+    decided: DAY,
+    by: 'the owner',
+    expires: '2027-01-01',
+  };
+  const scanRun = { id: 900, run_number: 5000, event: 'workflow_dispatch', status: 'completed', conclusion: 'success', head_sha: C, head_branch: 'main', created_at: `${DAY}T11:32:53Z`, run_started_at: `${DAY}T11:32:53Z` };
+  const reportJob = { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' };
+  const imagesRun = { id: 800, run_number: 4000, event: 'push', status: 'completed', conclusion: 'success', head_sha: C, head_branch: 'main', updated_at: `${DAY}T11:30:12Z` };
+  const read = (over: Record<string, unknown> = {}) =>
+    imageScanClear({ commit: C, run: scanRun, report: reportJob, images: imagesRun, doc: doc(CLEAN), docError: null, accepted: { entries: [ZITADEL], problems: [] }, today: DAY, ...over });
+  const refusals = (lines: Line[]) => lines.filter((l) => l.kind === 'refuse').map((l) => l.sentence);
+
+  it('is a check a release needs: a run where it never ran is refused, in release mode and not in verify', () => {
+    expect(EXPECTED_CHECKS.full).toContain('image-scan-clear');
+    expect(EXPECTED_CHECKS.full.indexOf('image-scan-clear')).toBe(EXPECTED_CHECKS.full.indexOf('scan-green-on-main') + 1);
+    expect(verdict({ lines: [], mode: 'release' }).summary).toMatch(/image-scan-clear: this check did not run/);
+    expect(verdict({ lines: [], mode: 'verify' }).summary).not.toMatch(/image-scan-clear/);
+    expect(IMAGE_REPORT_JOB).toBe((parse(read_('.github/workflows/security-scan.yml')) as { jobs: Record<string, { name?: string }> }).jobs['image-scan-report']!.name);
+  });
+
+  it('passes when the newest image scan on main at C, begun after C’s images were published, leaves nothing that blocks; says what the list accepts', () => {
+    const lines = read();
+    expect(refusals(lines)).toEqual([]);
+    expect(lines.find((l) => l.kind === 'pass')!.sentence).toMatch(
+      /^Security Scan run #5000 on main \(workflow_dispatch, 2026-12-02T11:32:53Z\) read the 2 images C ships that a release reads, after Images run #4000 published C’s: nothing blocks \(1 accepted, 0 with no fix yet\)/,
+    );
+    expect(lines.filter((l) => l.kind === 'note').map((l) => l.sentence)).toEqual([
+      'zitadel: CVE-2026-78661 in golang.org/x/net v0.61.0, high, fixed in 0.62.0 (app/zitadel) is accepted by the owner to 2027-01-01',
+    ]);
+    expect(lines.every((l) => l.check === 'image-scan-clear')).toBe(true);
+  });
+
+  it('refuses a fixable high in an image C ships, naming it, and never one of the newest release’s images or a test-only one', () => {
+    const said = refusals(read({ doc: doc(BUSYBOX) }));
+    expect(said).toEqual([
+      'nginx: CVE-2026-140044 in busybox 1.37.0-r31, high, fixed in 1.37.0-r32 (alpine 3.24.4), and no entry of scripts/image-scan-accepted.json accepts it: fix the image, or the owner accepts it in a pull request',
+    ]);
+  });
+
+  it('refuses an entry past its last day, on the day of the preflight, though the scan read it while it held', () => {
+    const said = refusals(read({ today: '2027-01-02' }));
+    expect(said).toContain(
+      'the accept list’s entry for zitadel CVE-2026-78661 golang.org/x/net held to 2027-01-01, and that day has passed: remove it, or extend it in a pull request with the owner’s new decision',
+    );
+    expect(said.some((s) => s.startsWith('zitadel: CVE-2026-78661 in golang.org/x/net'))).toBe(true);
+    // A problem of C's own list is a refusal too, and its entry accepts nothing.
+    expect(refusals(read({ accepted: { entries: [], problems: ['entry 1 (zitadel CVE-2026-78661) has no reason'] } }))).toContain(
+      'the accept list at C (scripts/image-scan-accepted.json): entry 1 (zitadel CVE-2026-78661) has no reason',
+    );
+  });
+
+  it('refuses no scan, a scan still running, a report that failed, and a gated image with no report', () => {
+    expect(refusals(read({ run: null }))).toEqual([
+      `no image scan on main at C ${C.slice(0, 12)}: dispatch Security Scan on main with image_scans left on while main is at C, once C’s Images run is green (docs/release.md, section 1)`,
+    ]);
+    expect(refusals(read({ run: { ...scanRun, status: 'in_progress', conclusion: null }, report: { ...reportJob, status: 'in_progress', conclusion: null } }))).toEqual([
+      'Security Scan run #5000 on main is in_progress: run the preflight again once it has finished',
+    ]);
+    expect(refusals(read({ report: { ...reportJob, conclusion: 'failure' } }))[0]).toMatch(/^Security Scan run #5000’s Image scan report ended failure: an image scan left no report/);
+    const missing = { ...doc(CLEAN), images: doc(CLEAN).images.map((i) => (i.name === 'nginx' ? { ...i, report: false, findings: [] } : i)) };
+    expect(refusals(read({ doc: missing }))).toEqual(['nginx (production-public) has no report in Security Scan run #5000: what C ships was not all read']);
+  });
+
+  it('refuses a scan that began before C’s own images were published, and Images that are not green on C', () => {
+    expect(refusals(read({ images: { ...imagesRun, updated_at: `${DAY}T11:40:00Z` } }))).toEqual([
+      'Security Scan run #5000 began at 2026-12-02T11:32:53Z, before Images run #4000 had published C’s images (2026-12-02T11:40:00Z): its :edge legs may have read the images before C; dispatch it again',
+    ]);
+    expect(refusals(read({ images: null }))).toEqual([`no Images push run on main for C ${C.slice(0, 12)}, so :edge is not known to be C’s images`]);
+    expect(refusals(read({ images: { ...imagesRun, conclusion: 'failure' } }))).toEqual(['Images run #4000 on C ended failure, so :edge is not C’s images: re-run it, then the image scan']);
+  });
+
+  it('refuses a run that keeps no gate document, or one of another commit', () => {
+    expect(refusals(read({ doc: null, docError: 'it keeps no image-gate artifact' }))).toEqual([
+      'Security Scan run #5000 on main has no image-gate.json the preflight can read (it keeps no image-gate artifact): dispatch the image scan again on main at C',
+    ]);
+    expect(refusals(read({ doc: doc(CLEAN, OTHER) }))).toEqual([`image-gate.json of Security Scan run #5000 is for ${OTHER.slice(0, 12)}, not C`]);
+  });
+
+  /** A zip of one stored file, as GitHub's artifact download answers it. */
+  function zipOf(name: string, text: string): Uint8Array {
+    const data = Buffer.from(text, 'utf8');
+    const file = Buffer.from(name, 'utf8');
+    const crc = crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(file.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(file.length, 28);
+    const end = Buffer.alloc(22);
+    end.writeUInt32LE(0x06054b50, 0);
+    end.writeUInt16LE(1, 8);
+    end.writeUInt16LE(1, 10);
+    end.writeUInt32LE(central.length + file.length, 12);
+    end.writeUInt32LE(local.length + file.length + data.length, 16);
+    return new Uint8Array(Buffer.concat([local, file, data, central, file, end]));
+  }
+
+  /** The record: Security Scan's runs at C, newest first, their jobs, Images' run, and the artifact. */
+  function recorded(zip: Uint8Array | string, asked: string[] = []): Client {
+    const push = { ...scanRun, id: 897, run_number: 4997, event: 'push' };
+    const off = { ...scanRun, id: 901, run_number: 5001 };
+    const schedule = { ...scanRun, id: 899, run_number: 4999, event: 'schedule' };
+    const jobs: Record<number, unknown[]> = {
+      901: [{ name: 'security-scan', conclusion: 'success' }, { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'skipped' }],
+      900: [{ name: 'security-scan', conclusion: 'success' }, reportJob],
+    };
+    return {
+      async get(path: string) {
+        asked.push(path);
+        if (path === `actions/workflows/security-scan.yml/runs?head_sha=${C}&branch=main&per_page=20`) return { workflow_runs: [off, scanRun, schedule, push] };
+        const job = /^actions\/runs\/(\d+)\/jobs\?filter=latest&per_page=100$/.exec(path);
+        if (job) return { jobs: jobs[Number(job[1])] ?? [] };
+        if (path === `actions/workflows/images.yml/runs?head_sha=${C}&event=push&branch=main&per_page=5`) return { workflow_runs: [imagesRun] };
+        if (path === `actions/runs/900/artifacts?name=${GATE_ARTIFACT}&per_page=10`) return { artifacts: [{ id: 77, name: GATE_ARTIFACT, expired: false }] };
+        return null;
+      },
+      async send() {
+        throw new Error('the preflight writes nothing');
+      },
+      async bytes(path: string) {
+        asked.push(path);
+        return typeof zip === 'string' ? new Uint8Array(Buffer.from(zip)) : zip;
+      },
+    };
+  }
+
+  it('reads the newest scan on main at C whose image jobs ran, past a dispatch with image_scans off, its report from the artifact, unzipped', async () => {
+    const asked: string[] = [];
+    const got = await readImageScan(recorded(zipOf(GATE_FILE, JSON.stringify(doc(BUSYBOX))), asked), C);
+    expect(got.run?.id).toBe(900);
+    expect(got.report).toMatchObject({ name: IMAGE_REPORT_JOB, conclusion: 'success' });
+    expect(got.images?.id).toBe(800);
+    expect(got.docError).toBeNull();
+    expect(got.doc).toEqual(doc(BUSYBOX));
+    expect(asked).toContain('actions/artifacts/77/zip');
+    // A push run never scans an image, so its jobs are not read.
+    expect(asked).not.toContain('actions/runs/897/jobs?filter=latest&per_page=100');
+    // The whole check, over that record: the BusyBox finding refuses.
+    const lines = imageScanClear({ commit: C, ...got, accepted: { entries: [ZITADEL], problems: [] }, today: DAY });
+    expect(refusals(lines)).toHaveLength(1);
+    expect(refusals(lines)[0]).toMatch(/^nginx: CVE-2026-140044 in busybox/);
+  });
+
+  it('says why when the artifact is no zip, or holds no gate document', async () => {
+    expect((await readImageScan(recorded('not a zip'), C)).docError).toMatch(/could not be unpacked/);
+    expect((await readImageScan(recorded(zipOf('other.json', '{}')), C)).docError).toMatch(new RegExp(`holds no ${GATE_FILE.replace('.', '\\.')}`));
+    expect((await readImageScan(recorded(zipOf(GATE_FILE, '{"schema": 7}')), C)).docError).toMatch(/is not of schema 1/);
+  });
+
+  it('downloads the artifact by its redirect, with the token for GitHub’s API alone, and again after a 5xx', async () => {
+    const calls: Array<{ url: string; auth: string | undefined; redirect?: string }> = [];
+    let first = true;
+    const fetchImpl = (async (url: string, init: { headers: Record<string, string>; redirect?: string }) => {
+      calls.push({ url, auth: init.headers.Authorization, redirect: init.redirect });
+      const headers = (h: Record<string, string>) => ({ get: (name: string) => h[name.toLowerCase()] ?? null });
+      if (url.startsWith('https://api.example/')) {
+        if (first) {
+          first = false;
+          return { status: 503, headers: headers({}), text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) };
+        }
+        return { status: 302, headers: headers({ location: 'https://storage.example/blob?sig=1' }), text: async () => '', arrayBuffer: async () => new ArrayBuffer(0) };
+      }
+      return { status: 200, headers: headers({}), text: async () => '', arrayBuffer: async () => new TextEncoder().encode('PK').buffer };
+    }) as unknown as typeof fetch;
+    const client = github({ token: 'a-token', api: 'https://api.example', repository: 'Robbes/Ownpace', fetchImpl, sleep: async () => undefined });
+    expect(new TextDecoder().decode(await client.bytes('actions/artifacts/77/zip'))).toBe('PK');
+    expect(calls.map((c) => [c.url, c.auth, c.redirect])).toEqual([
+      ['https://api.example/repos/Robbes/Ownpace/actions/artifacts/77/zip', 'Bearer a-token', 'manual'],
+      ['https://api.example/repos/Robbes/Ownpace/actions/artifacts/77/zip', 'Bearer a-token', 'manual'],
+      ['https://storage.example/blob?sig=1', undefined, undefined],
+    ]);
+  });
+
+  it('the check step reads it beside the other checks of C, and refuses when there is no image scan at all', async () => {
+    const record: Client = {
+      async get(path: string) {
+        if (path.startsWith('actions/workflows/')) return { workflow_runs: [] };
+        if (path.startsWith('code-scanning/')) return [];
+        return null;
+      },
+      async send() {
+        throw new Error('the preflight writes nothing');
+      },
+    };
+    const { lines } = await checkStep(record, { VERSION: V, COMMIT: C, PREVIOUS: '', MODE: 'release', GITHUB_ACTOR: 'example-owner' }, ROOT);
+    expect(lines.filter((l) => l.check === 'image-scan-clear').map((l) => l.kind)).toEqual(['refuse']);
+    // It reads C's own accept list: this checkout's reads with no problem.
+    expect(readAccepted(read_(ACCEPT_FILE)).problems).toEqual([]);
+  });
+});
+
+/**
+ * A recorded image-gate.json is the scan's own output, kept beside the release fixtures and not
+ * among them: it may hold no field the release records never keep, and its only "@"s are image
+ * digests.
+ */
+function carriesNothingPrivate(recorded: string) {
+  for (const key of NEVER_RECORDED) expect(recorded, `the recording holds "${key}"`).not.toContain(`"${key}"`);
+  const ats = [...recorded.matchAll(/"([^"]*@[^"]*)"/g)].map((m) => m[1]!);
+  expect(ats.length, 'no digest reference, so this case would prove nothing').toBeGreaterThan(0);
+  for (const at of ats) expect(at).toMatch(/^[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9._-]+@sha256:[0-9a-f]{64}$/);
+  expect(recorded.split('@').length - 1).toBe(ats.length);
+}
+
+/** How many of these lines refuse, image by image. */
+function refusedByImage(lines: Line[]) {
+  const counts: Record<string, number> = {};
+  for (const l of lines.filter((x) => x.kind === 'refuse')) counts[l.sentence.split(':')[0]!] = (counts[l.sentence.split(':')[0]!] ?? 0) + 1;
+  return counts;
+}
+
+describe('the image gate’s verdict on a recorded scan: Security Scan run 46909660698 (2026-12-02)', () => {
+  // Dispatched with image_scans on the branch of the change that made the gate, at d617103c, once
+  // its images had built; the report job's image-gate.json, as its log carries it, is
+  // scripts/fixtures/image-gate/image-gate-46909660698.json: the scan's own output, not a record of
+  // GitHub's API, so it sits beside the release fixtures and not among them, where an "@" is
+  // refused outright; its only "@"s are image digests, held below. On a branch the preflight itself is not
+  // run, so its function is given that run as the API answered it, and the branch's own Images run
+  // (a pull request's, done at 15:01:40) in the place of C's push run on main. The accept list is
+  // the one the scan read, which held Zitadel's entry alone: a later list changes no line here.
+  const RECORDED = read_('scripts/fixtures/image-gate/image-gate-46909660698.json');
+  const doc = readGateDocument(RECORDED);
+  const run = {
+    id: 46909660698,
+    run_number: 7201,
+    event: 'workflow_dispatch',
+    status: 'completed',
+    conclusion: 'success',
+    head_sha: doc.commit,
+    created_at: '2026-12-02T15:02:09Z',
+    run_started_at: '2026-12-02T15:02:09Z',
+  };
+  const images = { id: 46909311315, run_number: 3388, event: 'pull_request', status: 'completed', conclusion: 'success', head_sha: doc.commit, updated_at: '2026-12-02T15:01:40Z' };
+  const zitadel: AcceptEntry = {
+    image: 'zitadel',
+    id: 'CVE-2026-78661',
+    package: 'golang.org/x/net',
+    reason: "In Zitadel's own binary (golang.org/x/net v0.61.0, fixed in 0.62.0), which only a Zitadel release can clear.",
+    decided: '2026-12-02',
+    by: 'the owner',
+    expires: '2027-01-01',
+  };
+  const judge = (gate: GateDocument) =>
+    imageScanClear({ commit: doc.commit, run, report: { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' }, images, doc: gate, docError: null, accepted: { entries: [zitadel], problems: [] }, today: '2026-12-02' });
+  const byImage = refusedByImage;
+
+  it('carries nothing private: no field the release records never keep, and every "@" an image’s digest', () => {
+    carriesNothingPrivate(RECORDED);
+  });
+
+  it('reads the run’s 19 images, 4 of them the newest release’s own and 3 test-only, which it does not read', () => {
+    expect(doc).toMatchObject({ schema: 1, run: '46909660698', ref: 'refs/heads/claude/ownpace-public-readiness-y7orc6-a28-image-gate' });
+    expect(doc.images).toHaveLength(19);
+    expect(doc.images.filter((i) => !i.gates).map((i) => i.name).sort()).toEqual(
+      ['mailpit', 'nextcloud', 'ownpace-api-release', 'ownpace-selfhost-release', 'ownpace-web-release', 'ownpace-worker-release', 'stalwart'].sort(),
+    );
+  });
+
+  it('refuses the 26 findings it read in 7 images, each by name, and notes Zitadel’s, which the list accepts', () => {
+    const lines = judge(doc);
+    expect(byImage(lines)).toEqual({ gatus: 5, nginx: 7, 'ownpace-web-edge': 3, 'postgres-managed': 3, pgbouncer: 3, goaccess: 2, 'postgres-selfhost': 3 });
+    expect(lines.filter((l) => l.kind === 'pass')).toEqual([]);
+    expect(lines.filter((l) => l.kind === 'refuse').map((l) => l.sentence)).toContain(
+      'nginx: CVE-2026-140044 in busybox 1.37.0-r31, high, fixed in 1.37.0-r32 (alpine 3.24.4), and no entry of scripts/image-scan-accepted.json accepts it: fix the image, or the owner accepts it in a pull request',
+    );
+    expect(lines.filter((l) => l.kind === 'note').map((l) => l.sentence)).toEqual([
+      'zitadel: CVE-2026-78661 in golang.org/x/net v0.61.0, high, fixed in 0.62.0 (app/zitadel) is accepted by the owner to 2027-01-01',
+    ]);
+  });
+
+  it('with BusyBox fixed in the images built here (#2301) and the site’s nginx rebuilt (Scan 1), only Gatus’s five refuse: the owner’s to decide', () => {
+    const fixed = { ...doc, images: doc.images.map((i) => (i.name === 'gatus' || i.name === 'zitadel' ? i : { ...i, findings: [] })) };
+    const lines = judge(fixed);
+    expect(byImage(lines)).toEqual({ gatus: 5 });
+    expect(lines.filter((l) => l.kind === 'refuse').map((l) => l.sentence.split(' in ')[0])).toEqual([
+      'gatus: CVE-2026-46603',
+      'gatus: CVE-2026-63209',
+      'gatus: CVE-2026-78661',
+      'gatus: CVE-2026-78669',
+      'gatus: CVE-2026-116587',
+    ]);
+    // And with Gatus's five accepted too, if the owner says so, the gate passes.
+    const accepted = fixed.images.find((i) => i.name === 'gatus')!.findings.map((f): AcceptEntry => ({ ...zitadel, image: 'gatus', id: f.id, package: f.pkg }));
+    const passed = imageScanClear({ commit: doc.commit, run, report: { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' }, images, doc: fixed, docError: null, accepted: { entries: [zitadel, ...accepted], problems: [] }, today: '2026-12-02' });
+    expect(passed.filter((l) => l.kind === 'refuse')).toEqual([]);
+    expect(passed.find((l) => l.kind === 'pass')!.sentence).toMatch(/^Security Scan run #7201 on main \(workflow_dispatch, 2026-12-02T15:02:09Z\) read the 12 images C ships that a release reads, after Images run #3388 published C’s: nothing blocks \(6 accepted, 0 with no fix yet\)$/);
+  });
+});
+
+describe('the image gate’s verdict on a recorded scan after #2301: Security Scan run 46929686041 (2026-12-02), against the list as it stands', () => {
+  // Dispatched with image_scans on the same branch at 2c4bc8e9, once #2301 (BusyBox 1.37.0-r32 in
+  // the images built here) and #2303 were merged in and the branch's Images run (a pull request's,
+  // done at 16:42:43) had built; its :edge legs read main's images as Images run 46922159742
+  // published them, #2301's fix in the web image among them. Recorded as the run above was, from
+  // the report job's log: scripts/fixtures/image-gate/image-gate-46929686041.json. Unlike the run
+  // above, it is read against this checkout's own scripts/image-scan-accepted.json, on the day the
+  // owner decided it: with Gatus's five on it (the owner's "5. a" of 2026-12-02, workplan 0119),
+  // the site's nginx's seven are all a release would refuse, and Scan 1 (#2308) rebuilds that
+  // image. Should the list change, this case says what the change does to this scan.
+  const RECORDED = read_('scripts/fixtures/image-gate/image-gate-46929686041.json');
+  const doc = readGateDocument(RECORDED);
+  const run = {
+    id: 46929686041,
+    run_number: 7218,
+    event: 'workflow_dispatch',
+    status: 'completed',
+    conclusion: 'success',
+    head_sha: doc.commit,
+    created_at: '2026-12-02T16:54:04Z',
+    run_started_at: '2026-12-02T16:54:04Z',
+  };
+  const images = { id: 46927860298, run_number: 3401, event: 'pull_request', status: 'completed', conclusion: 'success', head_sha: doc.commit, updated_at: '2026-12-02T16:42:43Z' };
+  const listed = readAccepted(read_(ACCEPT_FILE), { today: '2026-12-02' });
+  const judge = (gate: GateDocument) =>
+    imageScanClear({ commit: doc.commit, run, report: { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' }, images, doc: gate, docError: null, accepted: listed, today: '2026-12-02' });
+
+  it('carries nothing private: no field the release records never keep, and every "@" an image’s digest', () => {
+    carriesNothingPrivate(RECORDED);
+  });
+
+  it('reads the run’s 19 images at the commit after #2301, its findings in three of the twelve it reads', () => {
+    expect(doc).toMatchObject({ schema: 1, run: '46929686041', commit: '2c4bc8e986b8b2ac3e64641385234e63d14c49d4' });
+    expect(doc.images).toHaveLength(19);
+    expect(doc.images.filter((i) => i.gates).length).toBe(12);
+    expect(doc.images.filter((i) => i.gates && i.findings.length > 0).map((i) => [i.name, i.findings.length])).toEqual([
+      ['zitadel', 1],
+      ['gatus', 5],
+      ['nginx', 7],
+    ]);
+  });
+
+  it('refuses the site’s nginx’s seven alone, each by name, and notes the six the list accepts to 2027-01-01', () => {
+    expect(listed.problems).toEqual([]);
+    const lines = judge(doc);
+    expect(refusedByImage(lines)).toEqual({ nginx: 7 });
+    expect(lines.filter((l) => l.kind === 'pass')).toEqual([]);
+    expect(lines.filter((l) => l.kind === 'refuse').map((l) => l.sentence.split(', high')[0])).toEqual([
+      'nginx: CVE-2026-107494 in libcrypto3 3.5.9-r1',
+      'nginx: CVE-2026-107494 in libssl3 3.5.9-r1',
+      'nginx: CVE-2026-124709 in libcrypto3 3.5.9-r1',
+      'nginx: CVE-2026-124709 in libssl3 3.5.9-r1',
+      'nginx: CVE-2026-140044 in busybox 1.37.0-r31',
+      'nginx: CVE-2026-140044 in busybox-binsh 1.37.0-r31',
+      'nginx: CVE-2026-140044 in ssl_client 1.37.0-r31',
+    ]);
+    const notes = lines.filter((l) => l.kind === 'note').map((l) => l.sentence);
+    expect(notes).toHaveLength(6);
+    for (const n of notes) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-01$/);
+    expect(notes.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
+  });
+
+  it('passes once the site’s nginx is rebuilt (Scan 1, #2308), with the six accepted', () => {
+    const rebuilt = { ...doc, images: doc.images.map((i) => (i.name === 'nginx' ? { ...i, findings: [] } : i)) };
+    const lines = judge(rebuilt);
+    expect(lines.filter((l) => l.kind === 'refuse')).toEqual([]);
+    expect(lines.find((l) => l.kind === 'pass')!.sentence).toMatch(
+      /^Security Scan run #7218 on main \(workflow_dispatch, 2026-12-02T16:54:04Z\) read the 12 images C ships that a release reads, after Images run #3401 published C’s: nothing blocks \(6 accepted, 0 with no fix yet\)$/,
+    );
+  });
+});
+
 describe('the verdict', () => {
   const all = (mode: string): Line[] =>
     [
@@ -652,6 +1062,7 @@ describe('the verdict', () => {
       'changelog-folded',
       'ci-green',
       'scan-green-on-main',
+      'image-scan-clear',
       'windows-smoke-green',
       'nights',
       'callees-dispatchable',
@@ -748,6 +1159,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
       'changelog-folded',
       'ci-green',
       'scan-green-on-main',
+      'image-scan-clear',
       'windows-smoke-green',
       'callees-dispatchable',
       'upgrade-ledger',

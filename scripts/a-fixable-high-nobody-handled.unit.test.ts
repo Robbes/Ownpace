@@ -1,0 +1,694 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
+ *
+ * ## What happened
+ *
+ * The owner read the repository's code scanning page on 2026-12-02: 19 open
+ * alerts, all Trivy's, all uploaded by Security Scan's image scan. Eleven were
+ * BusyBox's CVE-2026-140044 in the images this repository builds (the two
+ * databases, the pooler, GoAccess, the web image), seven were in the site's
+ * nginx as upstream ships it (BusyBox's, and OpenSSL's two QUIC CVEs), and one
+ * was `golang.org/x/net` inside Zitadel's own binary. Each had a fixed version.
+ * CI had detected every one of them: the alerts were its own. But the image
+ * scan was report only by design (a finding never failed a check or a
+ * release), ran once a week, never scanned a pull request's image, and put no
+ * time limit on waiting for upstream. So a release could ship a fixable high
+ * that nobody had decided anything about.
+ *
+ * ## What changed (the owner's "Scan 2: a", all three)
+ *
+ *  1. THE IMAGE SCAN RUNS EVERY DAY, not on Mondays alone. Every run on main
+ *     stays report only: a CVE published overnight never turns main red.
+ *  2. A RELEASE IS REFUSED OVER A FIXABLE HIGH IN WHAT IT SHIPS. Release's
+ *     preflight (`scripts/release-preflight.mjs`, `image-scan-clear`) reads
+ *     the image scan of the commit it tags and refuses while an image of a
+ *     production tier or the shipped tier has a critical or high finding with
+ *     a fixed version, unless `scripts/image-scan-accepted.json` accepts it.
+ *     Not a test-only image's, and not the newest release's own images
+ *     (`ownpace-<image>-release`), which are what runs now and which this
+ *     release replaces. A finding with no fixed version blocks nothing and
+ *     stays reported. The accept list holds one entry per finding (image, id,
+ *     package), each with the owner's reason, the day it was decided, and a
+ *     last day at most 30 days after it; the day after, the entry is a refusal
+ *     of its own. Only a reviewed pull request adds or extends one.
+ *  3. A PULL REQUEST THAT CHANGES AN IMAGE HAS THAT IMAGE SCANNED, and fails
+ *     on a finding a release would refuse, by the same rule and the same list.
+ *
+ * ## What this holds
+ *
+ * The accept list as it is (each entry's fields, its owner, its 30 days, an
+ * image whose findings can block), and every way an entry can be wrong,
+ * refused by name. The rule: which images it reads, which findings block,
+ * what the list accepts and until when, and an entry past its day. What the
+ * report job says and writes for the preflight (`image-gate.json`, kept as
+ * the run's artifact `image-gate`), run from the command line as the job runs
+ * it, and that it fails nothing for a finding. The command a pull request's
+ * leg runs on one image. The workflow's steps that carry it.
+ */
+
+import { describe, it, expect } from 'vitest';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parse as parseYaml } from 'yaml';
+import { readImages, repoReader, stepsUsing, type Repo } from './idp-pin-watch.mjs';
+import {
+  ACCEPT_BY,
+  ACCEPT_DAYS,
+  ACCEPT_FIELDS,
+  ACCEPT_FILE,
+  GATE_ARTIFACT,
+  GATE_FILE,
+  GATED_TIERS,
+  IMAGE_TIERS,
+  OWNPACE_IMAGES,
+  TIERS,
+  changedImages,
+  gateDocument,
+  gitReader,
+  gateLines,
+  gatesRelease,
+  judgeGate,
+  readAccepted,
+  readGateDocument,
+  readReport,
+  stackImages,
+  summarize,
+  type AcceptEntry,
+  type GateDocument,
+  type ScanImage,
+} from './image-scan.mjs';
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const SCRIPT = join(REPO_ROOT, 'scripts/image-scan.mjs');
+const read = (rel: string) => readFileSync(join(REPO_ROOT, rel), 'utf8');
+
+/** A day as `YYYY-MM-DD`, `n` days after `day`. */
+const plus = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+const TODAY = new Date().toISOString().slice(0, 10);
+const AT = '2026-12-02';
+
+/** A Trivy image report with these findings, each `[id, severity, package, installed, fixed?]`, in one result. */
+function trivy(target: string, cls: string, vulns: Array<[string, string, string, string, string?]>, os = { Family: 'alpine', Name: '3.24.4' }) {
+  return JSON.stringify({
+    SchemaVersion: 2,
+    ArtifactName: 'example',
+    ArtifactType: 'container_image',
+    Metadata: { OS: os, ImageID: 'sha256:0' },
+    Results: [
+      {
+        Target: target,
+        Class: cls,
+        Vulnerabilities: vulns.map(([id, severity, pkg, installed, fixed]) => ({
+          VulnerabilityID: id,
+          Severity: severity,
+          PkgName: pkg,
+          InstalledVersion: installed,
+          ...(fixed === undefined ? {} : { FixedVersion: fixed }),
+        })),
+      },
+    ],
+  });
+}
+
+/** The site's nginx as the scan of 2026-12-02 read it: BusyBox's CVE in three packages, OpenSSL's two in two. */
+const NGINX = trivy('nginx (alpine 3.24.4)', 'os-pkgs', [
+  ['CVE-2026-140044', 'HIGH', 'busybox', '1.37.0-r31', '1.37.0-r32'],
+  ['CVE-2026-140044', 'HIGH', 'busybox-binsh', '1.37.0-r31', '1.37.0-r32'],
+  ['CVE-2026-140044', 'HIGH', 'ssl_client', '1.37.0-r31', '1.37.0-r32'],
+  ['CVE-2026-107494', 'HIGH', 'libcrypto3', '3.5.9-r1', '3.5.10-r0'],
+  ['CVE-2026-124709', 'HIGH', 'libcrypto3', '3.5.9-r1', '3.5.10-r0'],
+  ['CVE-2026-50001', 'MEDIUM', 'libcrypto3', '3.5.9-r1', '3.5.10-r0'],
+  ['CVE-2026-60001', 'HIGH', 'zlib', '1.3.1-r2'],
+]);
+/** Zitadel's one finding: x/net in its own binary, with a fix only Zitadel's next release can take. */
+const ZITADEL = trivy('app/zitadel', 'lang-pkgs', [['CVE-2026-78661', 'HIGH', 'golang.org/x/net', 'v0.61.0', '0.62.0']], { Family: '', Name: '' });
+
+const IMAGES: ScanImage[] = [
+  { name: 'nginx', tier: 'production-public', ref: 'nginx:1.31.10-alpine-slim', where: 'deploy/compose/www.yml', floating: false },
+  { name: 'zitadel', tier: 'production-public', ref: 'ghcr.io/zitadel/zitadel:v4.20.6', where: 'deploy/compose/managed.yml', floating: false },
+  { name: 'ownpace-web-release', tier: 'production-public', ref: 'ghcr.io/robbes/ownpace-web:0.2.0-alpha.27', where: 'v0.2.0-alpha.27', floating: false },
+  { name: 'mailpit', tier: 'test-only', ref: 'axllent/mailpit:v1.34.0', where: 'deploy/compose/managed.yml', floating: false },
+  { name: 'postgres-selfhost', tier: 'shipped', ref: 'localhost/postgres:18.7-alpine-0123456789ab', where: 'deploy/selfhost/compose.yml', floating: false, context: 'deploy/selfhost/postgres' },
+];
+const REPORTS: Record<string, string> = {
+  'trivy-image-nginx.json': NGINX,
+  'trivy-image-zitadel.json': ZITADEL,
+  // The newest release's own web image carries the same BusyBox: what runs now, which this release replaces.
+  'trivy-image-ownpace-web-release.json': trivy('web (alpine 3.24.4)', 'os-pkgs', [['CVE-2026-140044', 'HIGH', 'busybox', '1.37.0-r31', '1.37.0-r32']]),
+  // A test-only image's fixable high blocks nothing: live never runs it.
+  'trivy-image-mailpit.json': trivy('mailpit (alpine 3.24.4)', 'os-pkgs', [['CVE-2026-140044', 'HIGH', 'busybox', '1.37.0-r31', '1.37.0-r32']]),
+};
+const readFile = (files: Record<string, string>) => (name: string) => files[name] ?? null;
+
+/** An entry as the list holds one, decided on `decided`, for `days` days. */
+const entry = (over: Partial<AcceptEntry> = {}, decided = AT, days = ACCEPT_DAYS): AcceptEntry => ({
+  image: 'zitadel',
+  id: 'CVE-2026-78661',
+  package: 'golang.org/x/net',
+  reason: 'Only a Zitadel release clears it, and none has; the owner waits for it.',
+  decided,
+  by: ACCEPT_BY,
+  expires: plus(decided, days),
+  ...over,
+});
+const list = (...entries: unknown[]) => JSON.stringify({ about: 'a list for this test', accepted: entries });
+
+// ------------------------------------------------------- the accept list --
+
+describe('the accept list: one finding each, the owner’s reason, 30 days at most', () => {
+  const real = readAccepted(read(ACCEPT_FILE), { today: TODAY });
+
+  it('is the file the scan and the preflight read, and reads with no problem', () => {
+    expect(ACCEPT_FILE).toBe('scripts/image-scan-accepted.json');
+    expect(real.problems).toEqual([]);
+    expect(ACCEPT_FIELDS).toEqual(['image', 'id', 'package', 'reason', 'decided', 'by', 'expires']);
+    expect(ACCEPT_DAYS).toBe(30);
+    expect(ACCEPT_BY).toBe('the owner');
+  });
+
+  it('holds every entry to an image whose findings can refuse a release, the owner, and a last day within 30 days of the decision', () => {
+    for (const e of real.entries) {
+      const at = `${e.image} ${e.id} ${e.package}`;
+      expect(gatesRelease({ name: e.image, tier: IMAGE_TIERS[e.image]! }), at).toBe(true);
+      expect(e.by, at).toBe('the owner');
+      const days = (Date.parse(e.expires) - Date.parse(e.decided)) / 86_400_000;
+      expect(days, at).toBeGreaterThan(0);
+      expect(days, `${at}: another month is another decision`).toBeLessThanOrEqual(ACCEPT_DAYS);
+      expect(e.reason.length, at).toBeGreaterThan(40);
+    }
+  });
+
+  it("seeds Zitadel's x/net finding and Gatus's five, the owner's decisions to wait for each project's release", () => {
+    // The owner, 2026-11-27, told that v4.20.6 keeps x/net's CVE: "Keep it"; and on 2026-12-02
+    // ("Scan 2: a") that its finding goes on this list. Gatus's five the same day, asked and not
+    // guessed, then answered "5. a": each inside Gatus v5.38.0's own binary, which no Gatus release
+    // has rebuilt with the fix (workplan 0119, Status of 2026-12-02).
+    const zitadel = real.entries.filter((e) => e.image === 'zitadel');
+    expect(zitadel.map((e) => [e.id, e.package])).toEqual([['CVE-2026-78661', 'golang.org/x/net']]);
+    expect(zitadel[0]!.decided).toBe('2026-12-02');
+    expect(zitadel[0]!.reason).toContain('Keep it');
+    const gatus = real.entries.filter((e) => e.image === 'gatus');
+    expect(gatus.map((e) => [e.id, e.package])).toEqual([
+      ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
+      ['CVE-2026-63209', 'github.com/klauspost/compress'],
+      ['CVE-2026-46603', 'golang.org/x/image'],
+      ['CVE-2026-78661', 'golang.org/x/net'],
+      ['CVE-2026-78669', 'golang.org/x/net'],
+    ]);
+    for (const e of gatus) {
+      expect([e.decided, e.by, e.expires], e.id).toEqual(['2026-12-02', 'the owner', '2027-01-01']);
+      expect(e.reason, e.id).toContain("Gatus's own binary (v5.38.0");
+      expect(e.reason, e.id).toContain('no Gatus release carries the fix');
+      expect(e.reason, e.id).toContain('read-only status page');
+      expect(e.reason, e.id).toContain('pin watch');
+      expect(e.reason, e.id).toContain('"5. a"');
+    }
+    expect(real.entries).toHaveLength(6);
+  });
+
+  it.each([
+    ['text that is not JSON', '{"accepted": [', /is not JSON/],
+    ['no list', JSON.stringify({ about: 'x' }), /holds no "accepted" list/],
+    ['a key it does not know', JSON.stringify({ about: 'x', accepted: [], also: 1 }), /a key it does not know: also/],
+    ['a field an entry does not have', list({ ...entry(), until: AT }), /a field it does not know: until/],
+    ['a field left out', list((({ reason: _r, ...rest }) => rest)(entry())), /no reason/],
+    ['someone else deciding', list(entry({ by: 'a reviewer' })), /is decided by "a reviewer", and only the owner decides/],
+    ['31 days', list(entry({}, AT, 31)), /31 days after the day it was decided, more than 30/],
+    ['a last day before the decision', list(entry({ expires: plus(AT, -1) })), /ends before or on the day it was decided/],
+    ['a last day the day it was decided', list(entry({ expires: AT })), /ends before or on the day it was decided/],
+    ['a day that is no date', list(entry({ decided: '2026-02-30' })), /decided "2026-02-30" is not a day/],
+    ['a decision in the future', list(entry({}, plus(TODAY, 2), 10)), /decided on .* after today/],
+    ['an image nothing scans', list(entry({ image: 'newcomer' })), /newcomer is no image the scan lists/],
+    ['a test-only image, whose findings never block', list(entry({ image: 'nextcloud' })), /nextcloud is test-only: its findings never block a release/],
+    ['the newest release’s own image, which this release replaces', list(entry({ image: 'ownpace-web-release' })), /ownpace-web-release is the newest release's own image/],
+    ['an id that is no advisory', list(entry({ id: 'the x/net one' })), /id "the x\/net one" is not a CVE or advisory id/],
+    ['a reason of two lines', list(entry({ reason: 'one line\nand another, which a summary would break on' })), /reason is not one line/],
+    ['a reason with a backtick', list(entry({ reason: 'wait for `x/net` in the next release, said the owner' })), /reason holds a backtick, an "@" or a control character/],
+    ['a reason that says nothing', list(entry({ reason: 'ok' })), /reason says too little/],
+    ['one finding twice', list(entry(), entry()), /zitadel CVE-2026-78661 golang\.org\/x\/net is listed twice/],
+  ])('refuses %s, by name, and the entry accepts nothing', (_, text, why) => {
+    const { entries, problems } = readAccepted(text, { today: TODAY });
+    expect(problems.join('\n')).toMatch(why);
+    if (!/twice/.test(String(why))) expect(entries).toEqual([]);
+  });
+
+  it('reads a good entry as it is, and a list with none as an empty one', () => {
+    expect(readAccepted(list(entry()), { today: TODAY })).toEqual({ entries: [entry()], problems: [] });
+    expect(readAccepted(list(), { today: TODAY })).toEqual({ entries: [], problems: [] });
+  });
+
+  it('takes an npm package named with its scope, whose "@" is no address, and still refuses a backtick in one', () => {
+    const scoped = entry({ image: 'ownpace-api-edge', id: 'GHSA-xxxx-xxxx-xxxx', package: '@fastify/busboy' });
+    expect(readAccepted(list({ ...scoped, id: 'CVE-2026-90001' }), { today: TODAY }).problems).toEqual([]);
+    expect(readAccepted(list({ ...scoped, id: 'CVE-2026-90001', package: '`busboy`' }), { today: TODAY }).problems.join('\n')).toMatch(/package " busboy " is not one plain line/);
+  });
+
+  it('names the entry it refuses by its place, image and id, in one sentence', () => {
+    expect(readAccepted(list(entry({ image: 'nextcloud' })), { today: TODAY }).problems).toEqual([
+      'entry 1 (nextcloud CVE-2026-78661): nextcloud is test-only: its findings never block a release',
+    ]);
+    expect(readAccepted(list(entry({ by: 'a reviewer' })), { today: TODAY }).problems).toEqual([
+      'entry 1 (zitadel CVE-2026-78661) is decided by "a reviewer", and only the owner decides',
+    ]);
+  });
+});
+
+// --------------------------------------------------------------- the rule --
+
+describe('which images and which findings a release answers for', () => {
+  it('reads the production tiers and the shipped one, never test-only, and never the newest release’s own images', () => {
+    expect(GATED_TIERS).toEqual(['production-public', 'production-internal', 'shipped']);
+    expect(TIERS.filter((t) => !GATED_TIERS.includes(t))).toEqual(['test-only']);
+    for (const [name, tier] of Object.entries(IMAGE_TIERS)) {
+      const expected = tier !== 'test-only' && !/^ownpace-[a-z]+-release$/.test(name);
+      expect(gatesRelease({ name, tier }), name).toBe(expected);
+    }
+    // Ownpace's images at :edge are what main publishes, and what the release builds again from C.
+    expect(gatesRelease({ name: 'ownpace-web-edge', tier: 'production-public' })).toBe(true);
+    expect(gatesRelease({ name: 'ownpace-selfhost-edge', tier: 'shipped' })).toBe(true);
+    expect(gatesRelease({ name: 'ownpace-web-release', tier: 'production-public' })).toBe(false);
+  });
+
+  it('a finding blocks when it is critical or high and names a fixed version: one per id, package and place', () => {
+    const report = readReport(NGINX);
+    expect(report.findings).toEqual([
+      { id: 'CVE-2026-107494', pkg: 'libcrypto3', installed: '3.5.9-r1', fix: '3.5.10-r0', severity: 'HIGH', target: 'alpine 3.24.4' },
+      { id: 'CVE-2026-124709', pkg: 'libcrypto3', installed: '3.5.9-r1', fix: '3.5.10-r0', severity: 'HIGH', target: 'alpine 3.24.4' },
+      { id: 'CVE-2026-140044', pkg: 'busybox', installed: '1.37.0-r31', fix: '1.37.0-r32', severity: 'HIGH', target: 'alpine 3.24.4' },
+      { id: 'CVE-2026-140044', pkg: 'busybox-binsh', installed: '1.37.0-r31', fix: '1.37.0-r32', severity: 'HIGH', target: 'alpine 3.24.4' },
+      { id: 'CVE-2026-140044', pkg: 'ssl_client', installed: '1.37.0-r31', fix: '1.37.0-r32', severity: 'HIGH', target: 'alpine 3.24.4' },
+    ]);
+    // The medium and the high with no fix are in the inventory, and never here.
+    expect(report.withoutFix.map((p) => p.pkg)).toEqual(['zlib']);
+    // Go's fixes, one per line: the one on the installed line.
+    const go = readReport(trivy('usr/bin/x', 'lang-pkgs', [['CVE-2025-68121', 'CRITICAL', 'stdlib', 'v1.24.6', '1.24.13, 1.25.7']]));
+    expect(go.findings).toEqual([{ id: 'CVE-2025-68121', pkg: 'stdlib', installed: 'v1.24.6', fix: '1.24.13', severity: 'CRITICAL', target: 'usr/bin/x' }]);
+  });
+});
+
+/** The gate document of IMAGES as the report job writes it, on main. */
+const DOC = (() => {
+  const summary = summarize(IMAGES, readFile(REPORTS));
+  return gateDocument(IMAGES, summary, { commit: 'c'.repeat(40), ref: 'refs/heads/main', run: '46872284145', at: `${AT}T11:34:33Z` });
+})();
+
+describe('what a release from this commit would refuse', () => {
+  it('writes every image, whether it gates, whether its report was read, and the findings of those that gate', () => {
+    expect(DOC).toMatchObject({ schema: 1, commit: 'c'.repeat(40), ref: 'refs/heads/main', run: '46872284145', at: `${AT}T11:34:33Z` });
+    expect(DOC.images.map((i) => [i.name, i.gates, i.report, i.findings.length])).toEqual([
+      ['nginx', true, true, 5],
+      ['zitadel', true, true, 1],
+      ['ownpace-web-release', false, true, 0],
+      ['postgres-selfhost', true, false, 0],
+      ['mailpit', false, true, 0],
+    ]);
+    expect(DOC.images.find((i) => i.name === 'nginx')!.noFix).toBe(1);
+    // Read back as the preflight reads it from the artifact.
+    expect(readGateDocument(JSON.stringify(DOC))).toEqual(DOC);
+  });
+
+  it('refuses a document it cannot stand on, rather than reading it as one with nothing to block', () => {
+    expect(() => readGateDocument('not json')).toThrow(/is not JSON/);
+    expect(() => readGateDocument(JSON.stringify({ ...DOC, schema: 2 }))).toThrow(/schema 1/);
+    expect(() => readGateDocument(JSON.stringify({ ...DOC, images: [] }))).toThrow(/lists no image/);
+    expect(() => readGateDocument(JSON.stringify({ ...DOC, commit: 'main' }))).toThrow(/names no commit/);
+    const odd = structuredClone(DOC) as GateDocument;
+    (odd.images[0]!.findings[0] as { id: unknown }).id = 7;
+    expect(() => readGateDocument(JSON.stringify(odd))).toThrow(/a finding of nginx is not one/);
+  });
+
+  it('blocks a fixable high of a gated image, accepts one the list names to a day not past, and reads no test-only or release-leg finding', () => {
+    const judged = judgeGate(DOC, [entry()], AT);
+    expect(judged.blocking.map((b) => `${b.image} ${b.finding.id} ${b.finding.pkg}`)).toEqual([
+      'nginx CVE-2026-107494 libcrypto3',
+      'nginx CVE-2026-124709 libcrypto3',
+      'nginx CVE-2026-140044 busybox',
+      'nginx CVE-2026-140044 busybox-binsh',
+      'nginx CVE-2026-140044 ssl_client',
+    ]);
+    expect(judged.accepted.map((a) => `${a.image} ${a.finding.id} until ${a.entry.expires}`)).toEqual([`zitadel CVE-2026-78661 until ${plus(AT, 30)}`]);
+    // The appliance's database left no report: a release that cannot read an image is refused too.
+    expect(judged.missing).toEqual(['postgres-selfhost']);
+    expect(judged.clear).toBe(false);
+    // With nginx's fixed and the database read, nothing blocks.
+    const fixed = { ...DOC, images: DOC.images.map((i) => (i.name === 'nginx' ? { ...i, findings: [] } : i.name === 'postgres-selfhost' ? { ...i, report: true } : i)) };
+    expect(judgeGate(fixed, [entry()], AT)).toMatchObject({ clear: true, blocking: [], missing: [], expired: [], unused: [] });
+  });
+
+  it('holds an entry through its last day, and the day after it is a refusal of its own while its finding blocks again', () => {
+    const last = plus(AT, 30);
+    const fixed = { ...DOC, images: DOC.images.filter((i) => i.name === 'zitadel') };
+    expect(judgeGate(fixed, [entry()], last)).toMatchObject({ clear: true, expired: [] });
+    const after = judgeGate(fixed, [entry()], plus(last, 1));
+    expect(after.clear).toBe(false);
+    expect(after.expired).toEqual([entry()]);
+    expect(after.blocking.map((b) => b.finding.id)).toEqual(['CVE-2026-78661']);
+    // Expired whether or not the scan still reads its finding: the list is cleaned or extended, never left.
+    const gone = { ...fixed, images: [{ ...fixed.images[0]!, findings: [] }] };
+    expect(judgeGate(gone, [entry()], plus(last, 1))).toMatchObject({ clear: false, expired: [entry()], blocking: [] });
+  });
+
+  it('says which entry matches no finding any more: it can go, and it blocks nothing', () => {
+    const stale = entry({ image: 'gatus', id: 'CVE-2026-116587', package: 'github.com/go-jose/go-jose/v4' });
+    const judged = judgeGate({ ...DOC, images: DOC.images.filter((i) => i.name === 'zitadel') }, [entry(), stale], AT);
+    expect(judged).toMatchObject({ clear: true, unused: [stale] });
+  });
+
+  it('says it in the summary: the verdict, a row per gated image, what blocks and what is accepted one by one, and what is not read', () => {
+    const lines = gateLines(judgeGate(DOC, [entry()], AT), []);
+    const text = lines.join('\n');
+    expect(lines[0]).toBe('### What a release from this commit would refuse');
+    expect(text).toContain('**A release from this commit would be refused**: 5 findings in 1 image block it, 1 image has no report, and 1 finding is accepted.');
+    expect(text).toContain('| `nginx` | production-public | **5** | 0 | 1 |');
+    expect(text).toContain(`| \`zitadel\` | production-public | 0 | 1, to ${plus(AT, 30)} | 0 |`);
+    expect(text).toContain('| `postgres-selfhost` | shipped | **no report** | | |');
+    expect(text).toContain('- `nginx`: CVE-2026-140044 in `busybox` 1.37.0-r31, high, fixed in 1.37.0-r32 (alpine 3.24.4)');
+    expect(text).toContain(`- \`zitadel\`: CVE-2026-78661 in \`golang.org/x/net\` v0.61.0, high, fixed in 0.62.0 (app/zitadel): accepted by the owner on ${AT}, to ${plus(AT, 30)}. Only a Zitadel release clears it`);
+    expect(text).toContain('Not read for a release: `ownpace-web-release` (the newest release, which this one replaces) and `mailpit` (test-only).');
+    // A list with a problem says so, and the problem is a refusal at the preflight.
+    expect(gateLines(judgeGate(DOC, [], AT), ['entry 1: no reason']).join('\n')).toContain('- The accept list: entry 1: no reason');
+    // Nothing to block: one line says so.
+    const clear = gateLines(judgeGate({ ...DOC, images: DOC.images.filter((i) => i.name === 'zitadel') }, [entry()], AT), []).join('\n');
+    expect(clear).toContain('**Nothing blocks a release from this commit**: 1 finding is accepted.');
+  });
+});
+
+// ------------------------------------------------- the commands, as run --
+
+describe('the report job and a pull request’s leg, from the command line', () => {
+  /** The command in a directory of its own, with the env the job gives it. */
+  function run(args: string[], env: Record<string, string>, files: Record<string, string>) {
+    const dir = mkdtempSync(join(tmpdir(), 'image-gate-'));
+    try {
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+      const summary = join(dir, 'summary.md');
+      writeFileSync(summary, '');
+      const r = spawnSync(process.execPath, [SCRIPT, ...args.map((a) => a.replace('$DIR', dir))], {
+        cwd: dir,
+        encoding: 'utf8',
+        env: { PATH: process.env.PATH ?? '', GITHUB_STEP_SUMMARY: summary, ...env },
+      });
+      const gate = (() => {
+        try {
+          return readFileSync(join(dir, GATE_FILE), 'utf8');
+        } catch {
+          return null;
+        }
+      })();
+      return { status: r.status, stdout: r.stdout, stderr: r.stderr, summary: readFileSync(summary, 'utf8'), gate };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const accepted = list(entry({}, TODAY));
+
+  it('the report writes image-gate.json and the summary, and exits 0 though a release would be refused: report only', () => {
+    const files = { ...REPORTS, 'trivy-image-postgres-selfhost.json': trivy('db (alpine 3.24.4)', 'os-pkgs', []), 'accepted.json': accepted };
+    const env = { IMAGES: JSON.stringify(IMAGES), GITHUB_SHA: 'd'.repeat(40), GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '1' };
+    const r = run(['report', '$DIR', '--gate', join('$DIR', GATE_FILE), '--accepted', join('$DIR', 'accepted.json')], env, files);
+    expect(r.status, r.stderr).toBe(0);
+    for (const out of [r.stdout, r.summary]) {
+      expect(out).toContain('### What a release from this commit would refuse');
+      expect(out).toContain('**A release from this commit would be refused**: 5 findings in 1 image block it');
+      // First, before the tiers' totals.
+      expect(out.indexOf('### What a release from this commit would refuse')).toBeLessThan(out.indexOf('### By tier, production first'));
+    }
+    expect(r.stdout).toMatch(/^::warning::A release from this commit would be refused: 5 findings in 1 image block it/m);
+    const doc = readGateDocument(r.gate!);
+    expect(doc).toMatchObject({ commit: 'd'.repeat(40), ref: 'refs/heads/main', run: '1' });
+    // And the log carries the document, folded, so it can be read from the run without its artifact.
+    expect(r.stdout).toContain(`::group::${GATE_FILE}, what Release's preflight reads`);
+  });
+
+  it("a pull request's leg fails on a finding a release would refuse, naming it, and passes on one the list accepts", () => {
+    const nginx = run(['gate', 'trivy-image-nginx.json', '--accepted', 'accepted.json'], { IMAGE: JSON.stringify(IMAGES[0]) }, { 'trivy-image-nginx.json': NGINX, 'accepted.json': accepted });
+    expect(nginx.status).toBe(1);
+    expect(nginx.stdout).toMatch(/^::error::nginx: CVE-2026-140044 in busybox 1\.37\.0-r31, high, fixed in 1\.37\.0-r32 \(alpine 3\.24\.4\): a release would refuse it/m);
+    expect(nginx.summary).toContain('### What a release would refuse in `nginx`');
+    const zitadel = run(['gate', 'trivy-image-zitadel.json', '--accepted', 'accepted.json'], { IMAGE: JSON.stringify(IMAGES[1]) }, { 'trivy-image-zitadel.json': ZITADEL, 'accepted.json': accepted });
+    expect(zitadel.status, zitadel.stdout + zitadel.stderr).toBe(0);
+    expect(zitadel.stdout).toContain('accepted by the owner');
+    // A test-only image is scanned and said, and fails nothing.
+    const mailpit = run(['gate', 'trivy-image-mailpit.json', '--accepted', 'accepted.json'], { IMAGE: JSON.stringify(IMAGES[3]) }, { 'trivy-image-mailpit.json': REPORTS['trivy-image-mailpit.json']!, 'accepted.json': accepted });
+    expect(mailpit.status, mailpit.stdout + mailpit.stderr).toBe(0);
+    expect(mailpit.stdout).toContain('test-only: its findings never block a release');
+    // No report is no pass.
+    const none = run(['gate', 'trivy-image-nginx.json', '--accepted', 'accepted.json'], { IMAGE: JSON.stringify(IMAGES[0]) }, { 'accepted.json': accepted });
+    expect(none.status).toBe(1);
+    expect(none.stdout).toMatch(/::error::nginx: no report was written/);
+    // An entry of this image past its day fails the leg too.
+    const old = list(entry({}, plus(TODAY, -40)));
+    const stale = run(['gate', 'trivy-image-zitadel.json', '--accepted', 'accepted.json'], { IMAGE: JSON.stringify(IMAGES[1]) }, { 'trivy-image-zitadel.json': ZITADEL, 'accepted.json': old });
+    expect(stale.status).toBe(1);
+    expect(stale.stdout).toMatch(/past its last day/);
+  });
+});
+
+// ----------------------------------------------------------- the workflow --
+
+type Step = { name?: string; id?: string; uses?: string; run?: string; if?: string; env?: Record<string, string>; with?: Record<string, unknown> };
+type Job = { name?: string; if?: string; needs?: string | string[]; permissions?: Record<string, string>; steps: Step[] };
+const workflow = parseYaml(read('.github/workflows/security-scan.yml')) as { jobs: Record<string, Job> };
+
+describe('.github/workflows/security-scan.yml: the report job writes what the preflight reads', () => {
+  const report = workflow.jobs['image-scan-report']!;
+
+  it('runs the report with the gate file, and keeps it as the run’s artifact for 90 days, whatever the report said', () => {
+    const step = report.steps.find((s) => s.run?.includes('image-scan.mjs report'))!;
+    expect(step.run?.trim()).toBe(`node scripts/image-scan.mjs report image-reports --issue --gate ${GATE_FILE}`);
+    const keep = report.steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'))!;
+    expect(report.steps.indexOf(keep)).toBeGreaterThan(report.steps.indexOf(step));
+    expect(keep.if).toBe('always()');
+    expect(keep.with).toEqual({ name: GATE_ARTIFACT, path: GATE_FILE, 'retention-days': 90, 'if-no-files-found': 'error' });
+    expect(GATE_ARTIFACT).toBe('image-gate');
+    // Report only: the report job's permissions are what they were, and it asks for none to keep the artifact.
+    expect(report.permissions).toEqual({ contents: 'read', issues: 'write' });
+  });
+});
+
+// ------------------------------------- a pull request that changes an image --
+
+describe('a pull request that changes an image has that image scanned (the owner, 2026-12-02)', () => {
+  const REAL = repoReader(REPO_ROOT);
+  const withFiles = (over: Record<string, string | null>): Repo => ({
+    read: (rel) => (Object.hasOwn(over, rel) ? over[rel]! : REAL.read(rel)),
+    list: (rel) => REAL.list(rel),
+  });
+  /** `file` with its image line of `repo` pointed at `ref`, read with the reader the list uses. */
+  const repin = (file: string, repo: string, ref: string) => {
+    const text = REAL.read(file)!;
+    const hit = readImages(text).find((i) => i.repo === repo)!;
+    expect(hit, `${file} runs no ${repo}`).toBeDefined();
+    const lines = text.split('\n');
+    lines[hit.line - 1] = lines[hit.line - 1]!.replace(/image:.*$/, `image: ${ref}`);
+    return lines.join('\n');
+  };
+
+  it('lists none when nothing an image is made of moved: such a pull request runs as before', () => {
+    expect(changedImages(REAL, REAL, ['docs/release.md', 'scripts/image-scan.mjs', 'deploy/compose/managed.env.example'])).toEqual([]);
+  });
+
+  it('lists an image whose pin moved, under the name the scan gives it, with its tier and what moved', () => {
+    const now = readImages(REAL.read('deploy/compose/managed.yml')!).find((i) => i.repo === 'ghcr.io/twin/gatus')!;
+    const head = withFiles({ 'deploy/compose/managed.yml': repin('deploy/compose/managed.yml', 'ghcr.io/twin/gatus', 'ghcr.io/twin/gatus:v99.0.0') });
+    const changed = changedImages(head, REAL, ['deploy/compose/managed.yml']);
+    expect(changed.map((i) => [i.name, i.tier, i.ref, i.context])).toEqual([['gatus', 'production-public', 'ghcr.io/twin/gatus:v99.0.0', undefined]]);
+    expect(changed[0]!.why).toBe(`its pin moved from ${now.ref}`);
+  });
+
+  it('lists an image built here whose build context changed, though its name did not, with the Dockerfile its leg builds', () => {
+    for (const [file, name] of [
+      ['deploy/compose/goaccess/Dockerfile', 'goaccess'],
+      ['deploy/compose/pgbouncer/pgbouncer.ini', 'pgbouncer'],
+      ['deploy/selfhost/postgres/Dockerfile', 'postgres-selfhost'],
+    ] as const) {
+      const changed = changedImages(REAL, REAL, [file]);
+      expect(changed.map((i) => i.name), file).toEqual([name]);
+      const context = file.split('/').slice(0, 3).join('/');
+      expect(changed[0]).toMatchObject({ context, dockerfile: `${context}/Dockerfile`, why: `its build context ${context} changed` });
+    }
+  });
+
+  it("lists Ownpace's image whose Dockerfile changed, built from the repository's root under the name main's :edge is scanned by", () => {
+    expect(OWNPACE_IMAGES).toEqual(['api', 'web', 'selfhost', 'worker']);
+    for (const image of OWNPACE_IMAGES) {
+      const changed = changedImages(REAL, REAL, [`apps/${image}/Dockerfile`]);
+      expect(changed).toEqual([
+        {
+          name: `ownpace-${image}-edge`,
+          tier: IMAGE_TIERS[`ownpace-${image}-edge`],
+          ref: `localhost/ownpace-${image}:pull-request`,
+          where: `apps/${image}/Dockerfile`,
+          floating: false,
+          context: '.',
+          dockerfile: `apps/${image}/Dockerfile`,
+          why: `apps/${image}/Dockerfile changed`,
+        },
+      ]);
+    }
+    // A change to its sources alone moves no package the scan reads: the advisory gate reads the lockfile.
+    expect(changedImages(REAL, REAL, ['apps/web/src/main.tsx', 'pnpm-lock.yaml'])).toEqual([]);
+  });
+
+  it('lists an image new to the stacks, and refuses one with no tier, naming it, as the daily list does', () => {
+    const www = REAL.read('deploy/compose/www.yml')!;
+    const without = www.replace(/^(\s*)image:/m, '$1# image:');
+    expect(without).not.toBe(www);
+    const added = changedImages(REAL, withFiles({ 'deploy/compose/www.yml': without }), ['deploy/compose/www.yml']);
+    expect(added.map((i) => [i.name, i.why])).toEqual([['nginx', 'new to the stacks']]);
+    const managed = REAL.read('deploy/compose/managed.yml')!;
+    const newcomer = managed.replace(/^ {2}gatus:\n/m, '  newcomer:\n    image: example/newcomer:1.2.3\n  gatus:\n');
+    expect(newcomer).not.toBe(managed);
+    expect(() => changedImages(withFiles({ 'deploy/compose/managed.yml': newcomer }), REAL, ['deploy/compose/managed.yml'])).toThrow(/newcomer has no tier/);
+  });
+
+  it('reads a revision with git, as the list job reads the base the pull request merges into', () => {
+    const head = gitReader(REPO_ROOT, 'HEAD');
+    expect(head.read('LICENSE')).toBe(read('LICENSE'));
+    expect(head.read('no/such/file')).toBeNull();
+    const listed = head.list('deploy/compose');
+    expect(listed).toContain('managed.yml');
+    for (const name of listed) expect(readdirSync(join(REPO_ROOT, 'deploy/compose')), name).toContain(name);
+    // The same stacks as the working tree's, at a commit that holds them.
+    expect(stackImages(head).map((i) => i.name)).toEqual(stackImages(REAL).map((i) => i.name));
+  });
+
+  it('the command lists the images a pull request changes as the matrix and a count, and none between a commit and itself', () => {
+    const r = spawnSync(process.execPath, [SCRIPT, 'changed', 'HEAD', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8', env: { PATH: process.env.PATH ?? '' } });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout.split('\n').filter(Boolean)).toEqual(['images=[]', 'count=0']);
+    expect(r.stderr).toContain('changes no image');
+  });
+});
+
+describe('.github/workflows/security-scan.yml: a pull request that changes an image', () => {
+  const jobs = workflow.jobs as Record<string, Job & { 'runs-on'?: string; outputs?: Record<string, string>; strategy?: { 'fail-fast'?: boolean; matrix?: unknown }; env?: Record<string, string> }>;
+  const list = jobs['pr-image-list']!;
+  const scan = jobs['pr-image-scan']!;
+  const gate = jobs['image-gate']!;
+
+  it('has its three jobs after the image scan’s, which keep their place and their names', () => {
+    expect(Object.keys(jobs)).toEqual(['security-scan', 'image-list', 'image-scan', 'image-scan-report', 'pr-image-list', 'pr-image-scan', 'image-gate']);
+    expect([list.name, gate.name]).toEqual(['Images this pull request changes', 'image-gate']);
+    expect(scan.name).toBe('Image scan of a changed image (${{ matrix.name }})');
+  });
+
+  it('runs on a pull request only, scans only when an image changed, and the gate always says so', () => {
+    expect(list.if).toBe("github.event_name == 'pull_request'");
+    expect(scan.if).toBe("github.event_name == 'pull_request' && needs.pr-image-list.outputs.count != '0'");
+    expect(scan.needs).toBe('pr-image-list');
+    expect(gate.if).toBe("always() && github.event_name == 'pull_request'");
+    expect(gate.needs).toEqual(['pr-image-list', 'pr-image-scan']);
+  });
+
+  it('may read the repository and nothing else: a pull request uploads nothing to code scanning', () => {
+    expect(list.permissions).toEqual({ contents: 'read' });
+    expect(scan.permissions).toEqual({ contents: 'read' });
+    expect(gate.permissions).toEqual({});
+    const text = JSON.stringify(scan);
+    expect(text).not.toContain('upload-sarif');
+    expect(text).not.toContain('trivy convert');
+  });
+
+  it('lists the images from the merge commit and the base it merges into', () => {
+    const checkout = list.steps.find((s) => s.uses?.startsWith('actions/checkout@'))!;
+    expect(checkout.with).toEqual({ 'persist-credentials': false, 'fetch-depth': 2 });
+    const node = list.steps.find((s) => s.uses?.startsWith('actions/setup-node@'))!;
+    expect(node.with).toMatchObject({ 'node-version': '26', 'check-latest': true, 'package-manager-cache': false });
+    const run = list.steps.find((s) => s.id === 'changed')!;
+    expect(run.run?.trim()).toBe('node scripts/image-scan.mjs changed HEAD^1 HEAD >> "$GITHUB_OUTPUT"');
+    expect(list.outputs).toEqual({ images: '${{ steps.changed.outputs.images }}', count: '${{ steps.changed.outputs.count }}' });
+  });
+
+  it("scans each as the daily scan does: the platform the stacks run, a build from a checkout under src/, the same Trivy, as JSON", () => {
+    expect(scan['runs-on']).toBe("${{ matrix.context && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}");
+    expect(scan.strategy).toEqual({ 'fail-fast': false, matrix: { include: '${{ fromJSON(needs.pr-image-list.outputs.images) }}' } });
+    expect(scan.env).toEqual({ TRIVY_PLATFORM: 'linux/arm64', TRIVY_IMAGE_SRC: "${{ matrix.context && 'docker' || 'remote' }}" });
+    const checkout = scan.steps.find((s) => s.uses?.startsWith('actions/checkout@'))!;
+    expect(checkout.with).toEqual({ 'persist-credentials': false, path: 'src' });
+    const build = scan.steps.find((s) => s.id === 'pr_build')!;
+    expect(build.if).toBe('matrix.context');
+    expect(build.env).toEqual({ CONTEXT: '${{ matrix.context }}', DOCKERFILE: '${{ matrix.dockerfile }}', REF: '${{ matrix.ref }}' });
+    expect(build.run).toContain('docker build --pull --platform "$TRIVY_PLATFORM" --file "src/$DOCKERFILE" --tag "$REF" "src/$CONTEXT"');
+    expect(build.run, 'a build here pushes nothing').not.toMatch(/--push|docker push|docker login/);
+    const [daily, , pr] = stepsUsing(read('.github/workflows/security-scan.yml'), 'aquasecurity/trivy-action');
+    expect(pr, 'the pull request’s leg runs no trivy-action').toBeDefined();
+    expect(pr!.sha).toBe(daily!.sha);
+    expect(pr!.with).toMatchObject({
+      version: daily!.with.version,
+      'skip-setup-trivy': 'true',
+      'scan-type': 'image',
+      'image-ref': '${{ matrix.ref }}',
+      format: 'json',
+      output: 'trivy-image-${{ matrix.name }}.json',
+      severity: 'HIGH,CRITICAL',
+      scanners: 'vuln',
+      'exit-code': '0',
+      cache: 'false',
+    });
+  });
+
+  it('fails the leg on a finding a release would refuse, by the gate command of the pull request’s own checkout, naming a build or a scan that failed first', () => {
+    const last = scan.steps.at(-1)!;
+    expect(last.if).toBe('always()');
+    expect(last.env).toEqual({
+      IMAGE: '${{ toJSON(matrix) }}',
+      NAME: '${{ matrix.name }}',
+      BUILD_OUTCOME: '${{ steps.pr_build.outcome }}',
+      TRIVY_OUTCOME: '${{ steps.pr_trivy.outcome }}',
+    });
+    expect(last.run).toContain('node src/scripts/image-scan.mjs gate "trivy-image-${NAME}.json"');
+    const node = scan.steps.find((s) => s.uses?.startsWith('actions/setup-node@'))!;
+    expect(scan.steps.indexOf(node)).toBeLessThan(scan.steps.indexOf(last));
+    const dir = mkdtempSync(join(tmpdir(), 'pr-image-gate-'));
+    try {
+      const bin = join(dir, 'bin');
+      const runIt = (env: Record<string, string>) =>
+        spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', last.run!.replace('node src/scripts/image-scan.mjs gate', 'echo gate-ran')], {
+          cwd: dir,
+          encoding: 'utf8',
+          env: { PATH: `${bin}:${process.env.PATH}`, IMAGE: '{}', NAME: 'x', BUILD_OUTCOME: 'skipped', TRIVY_OUTCOME: 'success', ...env },
+        });
+      const ok = runIt({});
+      expect(ok.status, ok.stdout + ok.stderr).toBe(0);
+      expect(ok.stdout).toContain('gate-ran');
+      const built = runIt({ BUILD_OUTCOME: 'failure' });
+      expect(built.status).toBe(1);
+      expect(built.stdout).toContain("::error::x: the build of the changed image ended 'failure', so there was nothing to scan");
+      expect(built.stdout).not.toContain('gate-ran');
+      const scanned = runIt({ TRIVY_OUTCOME: 'failure' });
+      expect(scanned.status).toBe(1);
+      expect(scanned.stdout).toContain("::error::x: the Trivy step ended 'failure'");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('the gate is one check of one name, which the owner may require: green when nothing changed or every leg passed, red otherwise', () => {
+    const step = gate.steps.at(-1)!;
+    expect(step.env).toEqual({
+      LIST: '${{ needs.pr-image-list.result }}',
+      COUNT: '${{ needs.pr-image-list.outputs.count }}',
+      SCAN: '${{ needs.pr-image-scan.result }}',
+    });
+    const runIt = (env: Record<string, string>) => spawnSync('bash', ['--noprofile', '--norc', '-e', '-c', step.run!], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...env } });
+    expect(runIt({ LIST: 'success', COUNT: '0', SCAN: 'skipped' })).toMatchObject({ status: 0 });
+    expect(runIt({ LIST: 'success', COUNT: '0', SCAN: 'skipped' }).stdout).toContain('This pull request changes no image');
+    expect(runIt({ LIST: 'success', COUNT: '2', SCAN: 'success' })).toMatchObject({ status: 0 });
+    for (const [env, why] of [
+      [{ LIST: 'success', COUNT: '2', SCAN: 'failure' }, /a changed image has a finding a release would refuse, or its scan did not finish/],
+      [{ LIST: 'success', COUNT: '2', SCAN: 'cancelled' }, /a changed image has a finding a release would refuse, or its scan did not finish/],
+      [{ LIST: 'success', COUNT: '2', SCAN: 'skipped' }, /a changed image has a finding a release would refuse, or its scan did not finish/],
+      [{ LIST: 'failure', COUNT: '', SCAN: 'skipped' }, /The images this pull request changes could not be listed/],
+    ] as const) {
+      const r = runIt(env);
+      expect(r.status, JSON.stringify(env)).toBe(1);
+      expect(r.stdout).toMatch(why);
+    }
+  });
+});

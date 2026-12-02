@@ -58,6 +58,8 @@ export declare class ApiError extends Error {
 export interface Client {
   get(path: string, options?: { allow404?: boolean }): Promise<unknown>;
   send(method: string, path: string, body?: unknown): Promise<{ status: number; json: unknown }>;
+  /** A body as bytes (an artifact's zip), retried as `get` is, its redirect followed without the token. */
+  bytes?(path: string): Promise<Uint8Array>;
 }
 
 export declare function github(options?: {
@@ -67,7 +69,7 @@ export declare function github(options?: {
   fetchImpl?: typeof fetch;
   sleep?: (ms: number) => Promise<unknown>;
   tries?: number;
-}): Client & { url(path: string): string };
+}): Client & { url(path: string): string; bytes(path: string): Promise<Uint8Array> };
 
 export declare function getAll(client: Pick<Client, 'get'>, path: string, options?: { perPage?: number; maxPages?: number }): Promise<unknown[]>;
 

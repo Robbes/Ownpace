@@ -6,7 +6,7 @@
 # IGNORED, BOTH FOR ONE REASON: a package installed without an exact version,
 # by apt (DL3008) and by apk (DL3018). The owner's answer of 2026-11-19 is not
 # to pin them. Every base is pinned by its index digest
-# (a-float-nothing-ever-pulled), the weekly image scan reports a package left
+# (a-float-nothing-ever-pulled), the daily image scan reports a package left
 # behind its fix (scripts/image-scan.mjs), and an exact version stops the next
 # fresh build the day Debian or Alpine ships the one after it and drops it
 # from its mirror. hadolint passes any apk package written with `=`, `~`, `>`
