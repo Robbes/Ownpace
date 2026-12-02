@@ -337,8 +337,9 @@ const LiveProgress: React.FC<{
                     </>
                   )}
                   {/* And the way out that `unknown` promises: the report form,
-                      with this failure's reference in it (0130 T3). */}
-                  {d.lastErrorCategory === 'unknown' && (
+                      with this failure's reference in it (0130 T3). A fault of
+                      ours promises it too, if it stays (0182 T10). */}
+                  {(d.lastErrorCategory === 'unknown' || d.lastErrorCategory === 'fault_on_our_side') && (
                     <>
                       {' '}
                       <SendItToUs

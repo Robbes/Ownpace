@@ -158,7 +158,8 @@ export async function planeErrorFor(
 /**
  * A task's failure said where the operator reads it, under one new reference:
  * its full text on the container's output, and a `task.<id>.failed` event on
- * the operator's log page (0129 T1), with the category and no text. What
+ * the operator's log page (0129 T1), with the category and no text: a fault
+ * of ours ({@link isAFaultOfOurs}) as `fault_on_our_side`. What
  * {@link planeErrorFor} records for a failure no caller recorded; its own, for
  * a run that tells a person the reference itself ({@link whatTheRowKeeps}),
  * and then fails with it, so the plane's error carries the same one.
@@ -167,7 +168,10 @@ export async function planeErrorFor(
  */
 export async function recordTaskFailure(error: unknown, where: RunWhere): Promise<AlreadyRecorded> {
   const verdict = isVerdict(error);
-  const category = classifyFailure(messageOf(error), failureSideOf(error), statedFailureCategoryOf(error));
+  // A fault of ours is filed as one (workplan 0182 T10), told by what threw
+  // it: by its words, our database refusing our own role read `auth_expired`.
+  const stated = isAFaultOfOurs(error) ? 'fault_on_our_side' : statedFailureCategoryOf(error);
+  const category = classifyFailure(messageOf(error), failureSideOf(error), stated);
   const said: AlreadyRecorded = { doing: where.task, reference: newReference(), category };
   // A task's own verdict is an answer; everything else went wrong.
   const level = verdict ? 'warn' : 'error';

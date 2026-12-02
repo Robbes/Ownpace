@@ -87,10 +87,13 @@
  * complement by name, so a category cannot be added and land on the wrong side
  * unnoticed. Go and look at that guard's expectation when you add one; it will
  * be red, and what it asks is whether this new thing clears on its own.
+ * `fault_on_our_side` (2026-12-02) is the first that went to the self-healing
+ * side: nothing the person does clears it, and the owner chose the normal pace
+ * for it, as for a rate limit.
  */
 
 /**
- * The eleven. Each earns its place by changing what the person does next — that
+ * The twelve. Each earns its place by changing what the person does next — that
  * was the owner's test, and it is why there is no `provider_error` or
  * `internal`: neither tells anybody to do anything different.
  *
@@ -145,6 +148,19 @@
  * change the account's address. Neither side was asked anything, and no
  * setting on the migration changes the answer: the address on the account
  * does. The owner: *"yes, build the classification fix"*.
+ *
+ * ## The twelfth is a fault of ours, approved on 2026-12-02
+ *
+ * Our own database refusing our own role (`28P01`) says *password
+ * authentication failed*, and those words read `auth_expired`: the operator's
+ * log page filed it so, and its remedy sent the reader to reconnect an account
+ * that was fine (workplan 0182 T10, found in the review of T6). Nothing the
+ * person does changes the answer; we do. The owner approved its two sentences,
+ * the remedy with *"'een van beide accounts' suggests two accounts. Maybe one
+ * has more, so change into 'een van uw accounts' (take care of the je and u).
+ * Further: approved"*, and the line for someone who only follows a migration
+ * with *"Approved"*; and chose the normal pace for retrying it, as for a rate
+ * limit (`failing-backoff.ts`).
  */
 export const FAILURE_CATEGORIES = [
   /** The credential no longer works. Reconnect. By far the most common. */
@@ -190,6 +206,18 @@ export const FAILURE_CATEGORIES = [
    * `policy_refused` and `too_large`.
    */
   'internal_address',
+  /**
+   * THIS SERVICE failed: our own database (`isOurDatabaseFailing`), or a fault
+   * a run keeps as a sentence of ours (`isAFaultOfOurs`, workplan 0182 T6).
+   * No account was refused anything, and nothing the person does changes the
+   * answer: it carries on once we have put it right, so it keeps the
+   * migration's cadence, as a rate limit does (workplan 0182 T10).
+   *
+   * Never matched from prose: STATED by what threw it, told by what it is and
+   * never by its words (`categoryOfWhatThrew` in `@openmig/core`), because our
+   * database's words are a login's and read `auth_expired`.
+   */
+  'fault_on_our_side',
   /**
    * The SOURCE would not hand the item over — so nothing was ever sent, and
    * the destination is not the thing to go and look at.
@@ -434,7 +462,9 @@ const RULES: ReadonlyArray<{
  * branched on why. A regex over that same error's prose is a second, worse
  * derivation of something already known — and `policy_refused` is reachable no
  * other way, because nothing a provider says can mean *this migration's
- * settings declined it*.
+ * settings declined it*. Nor is `fault_on_our_side`: it is stated by what
+ * threw it (`categoryOfWhatThrew` in `@openmig/core`), since our own
+ * database's words are a login's (workplan 0182 T10).
  *
  * Never throws, for any input, including one that is not a string: this runs
  * where a failure is ALREADY being recorded, and a classifier that threw

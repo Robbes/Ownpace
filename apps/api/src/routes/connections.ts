@@ -1157,7 +1157,7 @@ function refusalOf(body: unknown): { error: string; reason: string } {
  * The migrations a stored rotation presses *Sync now* for, out of what stands
  * against the connection: one per migration, however many of its data types
  * failed, latest failure first, and only for a cause whose remedy is a person.
- * A rate limit, a spent daily allowance and a network blip
+ * A rate limit, a spent daily allowance, a network blip and a fault of ours
  * (`SELF_HEALING_CATEGORIES`) are not waiting for a new credential, and keep
  * their cadence anyway (`failing-backoff.ts`).
  */

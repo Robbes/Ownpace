@@ -405,6 +405,53 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` a real statement
   timeout on a real ledger; both failed on the old code.
 
+- **A fault of ours is filed under a category of its own, whose remedy is ours** (workplan 0182
+  T10; the owner's words of 2026-12-02). A failure's category was read off its words, and our own
+  database's words are a login's: our database refusing our own role (`28P01`, *password
+  authentication failed*) was filed `auth_expired`. The progress page then told the person to
+  reconnect an account that was fine, with the way to the Accounts page, the person following a
+  migration read that the connection to their account needed renewing, and the migration was
+  asked less and less often, as for a cause only the person can clear. A twelfth category,
+  `fault_on_our_side`, is stated by what threw the failure, never read off its words:
+  - **our own database failing**, as `isOurDatabaseFailing` tells it, on a data type's status row
+    and its `sync.<type>.failed` event in both editions, on an item's row, and on the check's own
+    `verification.<type>.failed` (T9);
+  - **what a run keeps as a sentence of ours** (#2292's `isAFaultOfOurs`), on the operator's log
+    page (`task.<id>.failed`) and in the run's own error.
+
+  A refusal is filed as before, and a target's expired grant is still `auth_expired`. The progress
+  page's remedy is the owner's: *"Something went wrong on our side, not at any of your accounts,
+  so there is nothing for you to change. It carries on once we have put it right; if it stays,
+  send it to us with the reference."*, with *Send it to us* beside it. A person who only follows
+  the migration reads *"Something went wrong on our side, not at any of your accounts. It carries
+  on once it is put right."*, in Dutch with *u* or with *je*. It keeps the migration's cadence, as
+  a rate limit does, the owner's choice, and a reconnect does not press *Sync now* for it. The
+  operator's log page lists it among its categories, `last_error_category` and a failure's
+  `category` may hold it (`openapi.yaml`), and the operator runbook's export says it; a build
+  before this one says no sentence for it, as for any value it does not know.
+
+  Under that remedy our database's own words stood: *password authentication failed for user …*,
+  or a failed query with its parameters. A failure filed `fault_on_our_side` now keeps the
+  sentence every fault on our side is said in, with the reference its error is logged under (the
+  owner's *"3 and 4: yes"*, the same day), as T6 and T9 keep theirs: *"Something went wrong
+  copying the contacts — this is a fault on our side, not something your input caused. Reference
+  1a2b3c4d: mention it when you contact us."* It is kept on a data type's status row, under the
+  `sync.<type>.failed` event's reference, in the run's log in both editions, and on an item's row
+  under a reference of its own (*"…copying this item…"*). A target's or a source's refusal keeps
+  its words.
+  - The progress strip shows the reference on its own line, as before.
+  - The Failures page's *Send it to us* carries the reference, read from the sentence.
+  - For an account a person granted, the sentence is not withheld, since it names nobody's files.
+  - The API's failure rule says it as written.
+
+  Both editions. `packages/core/src/a-fault-of-ours-filed-as-ours.unit.test.ts` (an item, and
+  what a failure keeps), `packages/orchestration/src/a-pass-our-own-database-failed.unit.test.ts`
+  (a pass, and what its row keeps) and
+  `apps/worker/src/jobs/a-fault-of-ours-on-the-operators-log.unit.test.ts` hold each filer;
+  `failure-side-recorded.unit.test.ts` holds what both catches keep, and
+  `apps/web/src/i18n/a-fault-of-ours-in-the-owners-words.unit.test.ts` the words. All failed on
+  the old code.
+
 ### Security
 
 - **BusyBox's CVE-2026-140044 leaves the images built here: the databases, the pooler, the web

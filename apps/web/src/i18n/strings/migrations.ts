@@ -219,6 +219,10 @@ export const en = {
   'view.failure.tooLarge': 'Some files were left out: they are larger than this service copies during the Alpha.',
   'view.failure.internalAddress':
     'This service does not connect to the address given for one of your accounts. {who} can change it.',
+  // A fault of ours (workplan 0182 T10), in the owner's words of 2026-12-02:
+  // *"Approved"*. Nothing for this reader to do, nor for whoever sent the link.
+  'view.failure.faultOnOurSide':
+    'Something went wrong on our side, not at any of your accounts. It carries on once it is put right.',
   'view.failure.sourceRefused':
     'Your old account would not release some items. Nothing was sent to your new account.',
   'view.failure.targetRefused': 'Your new account would not accept some items.',
@@ -417,6 +421,16 @@ export const en = {
   // "this tell too much about our internals", and the Dutch is theirs.
   'failure.internalAddress':
     'Not connected, change the server address. On the Accounts page, press Replace credentials and enter an internet address of the server; then it carries on from where it stopped.',
+  // The twelfth category (workplan 0182 T10): a fault of ours, our own
+  // database or a run's fault we keep as a sentence of ours. Our database
+  // refusing our own role read `auth_expired` until then, and its remedy sent
+  // the reader to reconnect an account that was fine. The owner, 2026-12-02:
+  // *"'een van beide accounts' suggests two accounts. Maybe one has more, so
+  // change into 'een van uw accounts' (take care of the je and u). Further:
+  // approved"*; the English follows, since *either* says two as well. Its last
+  // clause is the line's *Send it to us*, as `failure.unknown`'s is.
+  'failure.faultOnOurSide':
+    'Something went wrong on our side, not at any of your accounts, so there is nothing for you to change. It carries on once we have put it right; if it stays, send it to us with the reference.',
   // Also shortened on 2026-09-22 from the owner's draft, but kept GENERAL: this
   // category is not Drive's alone — a mail or calendar source that refuses an
   // item lands here too — so the owner's "like maps" belongs in the per-item
@@ -701,6 +715,7 @@ export const nl: Record<keyof typeof en, string> = {
   'view.failure.tooLarge': 'Sommige bestanden zijn niet gekopieerd: ze zijn groter dan deze dienst tijdens de Alpha kopieert.',
   'view.failure.internalAddress':
     'Deze dienst maakt geen verbinding met het adres dat voor een van uw accounts is opgegeven. {who} kan het aanpassen.',
+  'view.failure.faultOnOurSide': 'Er ging bij ons iets mis, niet bij uw accounts. Het gaat verder zodra het is hersteld.',
   'view.failure.sourceRefused':
     'Uw oude account gaf sommige items niet vrij. Deze gingen niet naar uw nieuwe account.',
   'view.failure.targetRefused': 'Uw nieuwe account kon sommige items niet in ontvangst nemen.',
@@ -840,6 +855,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Niet gemigreerd: bestandsomvang groter dan Ownpace tijdens de Alpha aankan. Kopieer deze bestanden met de hand, of laat ze achter.',
   'failure.internalAddress':
     'Geen verbinding gemaakt, pas het serveradres aan. Druk op de pagina Accounts op Inloggegevens vervangen en vul een internetadres van de server in; daarna wordt verdergegaan waar gestopt was.',
+  'failure.faultOnOurSide':
+    'Er ging bij ons iets mis, niet bij een van uw accounts, dus u hoeft niets te veranderen. Het gaat verder zodra wij het hebben hersteld; blijft het zo, stuur het dan naar ons met de referentie.',
   'failure.sourceRefused':
     'Niet gemigreerd: het oude account wilde dit niet laten lezen, dus er is niets naar het nieuwe gestuurd \u2014 daar valt niets te controleren. Probeer opnieuw als dat veranderd is, of laat deze items achter.',
   'failure.targetRefused':

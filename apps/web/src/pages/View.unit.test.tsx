@@ -237,6 +237,23 @@ describe('when something is wrong', () => {
     expect(screen.getByText(/your old account/)).toBeInTheDocument();
   });
 
+  /**
+   * A FAULT OF OURS (workplan 0182 T10; the owner's words of 2026-12-02). Our
+   * own database refusing our own role was filed `auth_expired`, and this
+   * reader was told the connection to their account needed renewing. It did
+   * not: the line says the fault is ours, and asks nothing of them.
+   */
+  it('says a fault of ours as ours, and that it carries on', async () => {
+    readMock.mockResolvedValue(payload({ domains: [row({ lastErrorCategory: 'fault_on_our_side' })] }));
+    renderPage();
+    expect(
+      await screen.findByText(
+        'Something went wrong on our side, not at any of your accounts. It carries on once it is put right.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/needs renewing/)).not.toBeInTheDocument();
+  });
+
   it('renders a pause as a reason, not as a failure', async () => {
     readMock.mockResolvedValue(
       payload({
