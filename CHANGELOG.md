@@ -81,10 +81,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   operator's log page records `verification.<type>.failed` under it. The finding's id is
   `FAULT_ON_OUR_SIDE_<type>`, where it was `TARGET_UNREAD_<type>`, or `NOT_VERIFIABLE_<type>` for
   the old account's count; a program matching ids sees the new one. Its advice says the fault was
-  on our side and to verify again. The Check page says it as it says every fault of ours, in the
-  reader's language (`answer.fault`), the reference kept; the server's sentence stays under
-  *Technical details*. A target that refuses, and an old account whose own count could not be
-  read, are said as before, word for word. Both editions.
+  on our side, gives the reference, and says to verify again: the operator's `verify` prints the
+  advice, and a failed cutover keeps it as its reason. The Check page says it as it says every
+  fault of ours, in the reader's language (`answer.fault`), the reference kept; the server's
+  sentence stays under *Technical details*. A target that refuses, and an old account whose own
+  count could not be read, are said as before, word for word. Both editions.
   `packages/core/src/a-data-type-that-failed-on-our-side.unit.test.ts` holds each read and each
   way our database fails, and
   `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` a real statement
