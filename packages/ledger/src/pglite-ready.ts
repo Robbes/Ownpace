@@ -21,7 +21,7 @@
  */
 
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, rmSync, rmdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -298,7 +298,18 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
     log.warn(`[pglite] a carry-over's work area was left at ${layout.work} with no database beside it, and nothing in it checked; it is removed`);
     removeWorkArea(layout, log);
   }
+  // A new install through a link to a directory not made yet: PGlite cannot make a directory
+  // through a link, so the one it names is made here, now that nothing else can be meant by it.
+  if (isLink(options.dir) && !existsSync(layout.dir)) mkdirSync(layout.dir, { recursive: true });
   return { kept: [] };
+}
+
+function isLink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
 }
 
 async function carryOverNow(

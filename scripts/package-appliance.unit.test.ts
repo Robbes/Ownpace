@@ -34,11 +34,13 @@ import { nodeRuntimeVersion, shaFor, verifySha256 } from './package-appliance.mj
 import { spawn, execFileSync, type ChildProcess } from 'node:child_process';
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -607,6 +609,29 @@ describe('an unwritable data directory fails as an unwritable data directory', (
       rmSync(dir, { recursive: true, force: true });
     }
   }, 60_000);
+
+  it('reads a link at the directory\'s name itself, and makes nothing through it before the start looks', async () => {
+    // A link whose target is missing is what a carry-over's swap leaves between its two renames
+    // (0181 §3.3). A `mkdir` through it fails, and the refusal sent the operator to another, empty
+    // directory. Here it names a directory not made yet, a new install: the start makes it, and
+    // serves.
+    if (process.platform === 'win32') return; // a symlink needs rights there
+    const dir = mkdtempSync(join(tmpdir(), 'openmig-link-'));
+    const target = join(dir, 'big', 'pglite');
+    mkdirSync(join(dir, 'big'));
+    mkdirSync(join(dir, 'conf'));
+    const link = join(dir, 'conf', 'pglite');
+    symlinkSync(target, link);
+    try {
+      const { out } = await runPayload({ PORT: '18438', SELFHOST_PGLITE_DIR: link }, 40_000);
+      expect(out).not.toContain('cannot write its database directory');
+      expect(out).toContain('listening on');
+      expect(readFileSync(join(target, 'PG_VERSION'), 'utf-8').trim()).toBe('19');
+      expect(lstatSync(link).isSymbolicLink()).toBe(true);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 90_000);
 });
 
 describe('the Postgres path survived bundling too', () => {

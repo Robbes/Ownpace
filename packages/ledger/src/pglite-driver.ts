@@ -93,6 +93,7 @@ import { assertRoleName, type LedgerConnection, type LedgerDriver } from './driv
 // without the values its message would say (workplan 0168).
 import { rethrowWithoutValues } from './driver-errors.ts';
 import type { PgDatabase } from './db-types.ts';
+import { realDirectory } from './pglite-directory.ts';
 
 /**
  * Another PGlite build to open with, and its pgcrypto: for the tests that stand
@@ -247,8 +248,10 @@ export function pgliteDriver(options: PgliteDriverOptions = {}): PgliteLedgerDri
       opening = (async () => {
         const engine = options.engine;
         const extensions = { pgcrypto: (engine?.pgcrypto ?? pgcrypto) as typeof pgcrypto };
+        // The real directory, not a link to it: PGlite mounts the name by what `lstat` says of it,
+        // and a link there is no directory, so its first read fails.
         const db = options.dataDir
-          ? new (engine?.PGlite ?? PGlite)(options.dataDir, { extensions })
+          ? new (engine?.PGlite ?? PGlite)(realDirectory(options.dataDir), { extensions })
           : engine
             ? new engine.PGlite({ extensions })
             : await openInMemory();

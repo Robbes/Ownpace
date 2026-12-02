@@ -27,6 +27,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -644,6 +645,74 @@ describe('what the carry-over reads, and what it says', () => {
     expect(pgVersionOf(link)).toBe('19');
     expect(ready.carriedOver?.kept.startsWith(realpathSync(join(root, 'big')))).toBe(true);
     expect(readdirSync(join(root, 'conf'))).toEqual(['pglite']);
+  });
+
+  it('opens the database through a link to its directory, which PGlite cannot do by itself', async () => {
+    // PGlite mounts the directory by what `lstat` says of its name: a link, there, is no directory,
+    // and its first read fails (ENOENT in WebAssembly's words). The directory it opens is the real one.
+    if (process.platform === 'win32') return;
+    const root = freshRoot();
+    const real = join(root, 'big', 'pglite');
+    mkdirSync(real, { recursive: true });
+    mkdirSync(join(root, 'conf'));
+    const link = join(root, 'conf', 'pglite');
+    symlinkSync(real, link);
+    const made = await createPgliteDb({ dataDir: link });
+    try {
+      const conn = await made.driver.acquire();
+      try {
+        expect((await conn.query<{ one: number }>('SELECT 1 AS one')).rows).toEqual([{ one: 1 }]);
+      } finally {
+        conn.release();
+      }
+    } finally {
+      await made.close();
+    }
+    expect(pgVersionOf(real)).toBe('19');
+    expect(lstatSync(link).isSymbolicLink()).toBe(true);
+  }, 60_000);
+
+  it('finishes the move through a link whose target a stop between the swap\'s renames left missing', async () => {
+    // After the first rename the link names nothing. Everything beside the database is still
+    // beside the real directory: the start reads the link itself, not through it.
+    if (process.platform === 'win32') return;
+    const root = freshRoot();
+    const big = join(root, 'big');
+    const real = join(big, 'pglite');
+    fakeCluster18(real);
+    mkdirSync(join(root, 'conf'));
+    const link = join(root, 'conf', 'pglite');
+    symlinkSync(real, link);
+    const layoutBefore = pgliteLayout(link);
+
+    renameSync(real, join(big, 'pglite.postgresql-18-20261202T080000Z'));
+    const attempt = leftAttempt(real, 'attempt-20261202T075900Z-00000000', JSON.stringify(SUMMARY));
+    expect(existsSync(link), 'the link dangles').toBe(false);
+    expect(pgliteLayout(link), 'the same layout while the link dangles').toEqual(layoutBefore);
+
+    const ready = await readyPgliteDirectory({ dir: link, log: quiet });
+    expect(pgVersionOf(real)).toBe('19');
+    expect(pgVersionOf(link)).toBe('19');
+    expect(existsSync(attempt.dir)).toBe(false);
+    expect(ready.carriedOver?.kept).toBe(join(realpathSync(big), 'pglite.postgresql-18-20261202T080000Z'));
+    expect(readdirSync(join(root, 'conf'))).toEqual(['pglite']);
+  });
+
+  it('makes the directory a link names for a new install, and nothing through a link anywhere else', async () => {
+    if (process.platform === 'win32') return;
+    const root = freshRoot();
+    mkdirSync(join(root, 'big'));
+    mkdirSync(join(root, 'conf'));
+    const real = join(root, 'big', 'pglite');
+    const link = join(root, 'conf', 'pglite');
+    // A link to a link, relative, to a directory not made yet.
+    symlinkSync(join('..', 'big', 'pglite'), join(root, 'conf', 'hop'));
+    symlinkSync('hop', link);
+    expect(pgliteLayout(link).dir).toBe(join(realpathSync(join(root, 'big')), 'pglite'));
+    expect(await readyPgliteDirectory({ dir: link, log: quiet })).toEqual({ kept: [] });
+    expect(lstatSync(real).isDirectory()).toBe(true);
+    expect(readdirSync(real)).toEqual([]);
+    expect(readdirSync(join(root, 'conf')).sort()).toEqual(['hop', 'pglite']);
   });
 
   it('tells a directory that changed while it was copied from one that did not', () => {
