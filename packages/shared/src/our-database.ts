@@ -14,15 +14,19 @@
  *
  * So the one place a connection to our database is taken and its scope is
  * opened and closed, `inTenantScope` in `packages/ledger/src/db.ts`, tags
- * what that throws ({@link fromOurDatabase}), and a run reads the tag
- * (`isAFaultOfOurs` in `apps/worker/src/jobs/what-a-run-leaves.ts`): told by
- * what threw it, never by its words.
+ * what that throws ({@link fromOurDatabase}), and {@link isOurDatabaseFailing}
+ * reads the tag beside the other two: told by what threw it, never by its
+ * words. Two places ask it: a run that stores a failure for a person
+ * (`isAFaultOfOurs` in `apps/worker/src/jobs/what-a-run-leaves.ts`), and the
+ * check, a data type at a time (`runVerification` in
+ * `packages/core/src/verification.ts`, workplan 0182 T9).
  *
  * As a side is tagged (`packages/core/src/failure-side.ts`): a non-enumerable
  * property under a well-known symbol on the thrown value itself. Its class,
  * message, stack and `code` stay, `instanceof` still works, JSON and anything
  * walking its enumerable keys do not see it, and the copies `errorWithoutValues`
- * and `loggableError` make keep it. Nothing reads it but the worker's rule.
+ * and `loggableError` make keep it. Nothing reads it but
+ * {@link isOurDatabaseFailing}.
  */
 
 /** `Symbol.for`, so two copies of this module still read each other's tags. */
@@ -57,11 +61,54 @@ export function fromOurDatabase(thrown: unknown): unknown {
   return wrapped;
 }
 
-/** Whether a thrown value, on itself or along its `cause` chain, is our own database failing. */
+/** Whether a thrown value, on itself or along its `cause` chain, carries the tag {@link fromOurDatabase} sets. */
 export function isFromOurDatabase(thrown: unknown): boolean {
   let current = thrown;
   for (let depth = 0; depth < CAUSE_DEPTH && carries(current); depth += 1) {
     if ((current as Record<PropertyKey, unknown>)[OUR_DATABASE] === true) return true;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return false;
+}
+
+/** A database's own error: a SQLSTATE and a severity, as node-postgres's `DatabaseError` and PGlite's carry them. */
+function isADatabaseError(value: object): boolean {
+  const { code, severity } = value as { code?: unknown; severity?: unknown };
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) && typeof severity === 'string';
+}
+
+/** Drizzle's error for a query of ours that failed (`DrizzleQueryError`): its message is the query and its parameters. */
+function isAFailedQuery(value: object): boolean {
+  return (
+    value instanceof Error &&
+    value.message.startsWith('Failed query: ') &&
+    typeof (value as { query?: unknown }).query === 'string'
+  );
+}
+
+/**
+ * Whether a thrown value is our own database failing, told by what threw it
+ * and never by its words (workplan 0182 T6, T9), on itself or along its
+ * `cause` chain:
+ *
+ * - **tagged** by the tenant scope ({@link fromOurDatabase}): a connection it
+ *   could not give, or a statement of its own our database did not take, whose
+ *   words are a socket's and say nothing of whose it is;
+ * - **a database's own error**: a SQLSTATE and a severity, as node-postgres's
+ *   and PGlite's carry them. No source or target of ours answers in SQLSTATEs;
+ * - **a query of ours that failed**: Drizzle's error for it, the query and its
+ *   parameters in its message, whatever is under it.
+ *
+ * It says nothing of what is around the failure. A refusal may carry a
+ * database's error under it, and is still a refusal: a caller that can be
+ * handed one asks first whether the error states its side or its category, or
+ * is a refusal written for the person, as `isAFaultOfOurs` does.
+ */
+export function isOurDatabaseFailing(thrown: unknown): boolean {
+  let current = thrown;
+  for (let depth = 0; depth < CAUSE_DEPTH && carries(current); depth += 1) {
+    if ((current as Record<PropertyKey, unknown>)[OUR_DATABASE] === true) return true;
+    if (isADatabaseError(current) || isAFailedQuery(current)) return true;
     current = (current as { cause?: unknown }).cause;
   }
   return false;

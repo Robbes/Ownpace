@@ -41,6 +41,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import type { Request, Response, NextFunction } from 'express';
+import { log } from '@openmig/shared';
 
 // Hoisted so the `vi.mock` factory below can close over it: the mock is lifted
 // above the imports, so it cannot reference an ordinary module-level binding.
@@ -61,7 +62,7 @@ vi.mock('jose', async (importOriginal) => {
   };
 });
 
-const { SignJWT, exportJWK, generateKeyPair, importJWK } = await import('jose');
+const { SignJWT, exportJWK, generateKeyPair, importJWK, jwtVerify } = await import('jose');
 const {
   authenticate,
   __setMembershipLookupForTests,
@@ -194,11 +195,16 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
   it('REJECTS a token signed with a key the issuer does not publish', async () => {
     // The forgery case. An attacker with their own RSA key mints a token whose
     // claims are perfectly well-formed; only the signature betrays it.
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
     const forged = await sign(attackerKeys.privateKey);
-    const { status, passed } = await run(forged);
+    const { status, passed, body } = await run(forged);
 
     expect(status).toBe(401);
     expect(passed).toBe(false);
+    // In the one shape (workplan 0182 T3): a code, and its own sentence. Which
+    // check refused the token is the log's to say (0182 §3).
+    expect(body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+    expect(warned).toHaveBeenCalledWith(expect.stringMatching(/^\[auth\] refused a token \(invalid_token\): .*signature/));
   });
 
   it('REJECTS an unsigned token (alg: none)', async () => {
@@ -260,9 +266,12 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
   it('REJECTS an expired token', async () => {
     const expired = await sign(issuerKeys.privateKey, claims(), { expiresIn: '-1m' });
 
-    const { status, passed } = await run(expired);
+    const { status, passed, body } = await run(expired);
     expect(status).toBe(401);
     expect(passed).toBe(false);
+    // The code a program reads to sign in again, and its sentence, as the
+    // self-host path's expired token answers them (workplan 0182 T3).
+    expect(body).toEqual({ error: 'token_expired', message: 'Token expired' });
   });
 
   it('REJECTS a token missing a required claim', async () => {
@@ -276,12 +285,16 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
     // this now drops one that IS still required. The case below covers the other
     // half: a token without a tenant is accepted, and gets one from the
     // database.
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
     const { email: _dropped, ...withoutEmail } = claims();
     const incomplete = await sign(issuerKeys.privateKey, withoutEmail);
 
-    const { status, passed } = await run(incomplete);
+    const { status, passed, body } = await run(incomplete);
     expect(status).toBe(401);
     expect(passed).toBe(false);
+    expect(body).toEqual({ error: 'invalid_token', message: 'Invalid token' });
+    // The claim it lacks is named in the log, for whoever brings the issuer up.
+    expect(warned).toHaveBeenCalledWith(expect.stringMatching(/^\[auth\] refused a token \(invalid_token\): .*"email"/));
   });
 
   it('ACCEPTS a token with no tenantId, and resolves the tenant from membership', async () => {
@@ -311,6 +324,88 @@ describe('authenticate — managed JWKS path, refusing a bad token', () => {
   });
 });
 
+describe("authenticate — managed JWKS path, a refused token said in the code's own sentence (workplan 0182 §3)", () => {
+  // A token jose refused was answered with jose's own text behind the
+  // wrapper's prefix: `Token verification failed: unexpected "aud" claim
+  // value`. `message` is a sentence for the person who pressed, never an
+  // error's own text (0182 §3), so the issuer's refusals say what the local
+  // verifier says for the same code. What jose said is kept for the operator,
+  // in the log: a refused sign-in has several causes an operator can fix, and
+  // which check refused the token is how they are told apart (the web's
+  // `sign-in-could-not-say-why.unit.test.ts`).
+  const INVALID = { error: 'invalid_token', message: 'Invalid token' };
+  const EXPIRED = { error: 'token_expired', message: 'Token expired' };
+
+  /** What jose itself says of a token, asked as `verifyManagedToken` asks it; undefined when it accepts it. */
+  async function joseSays(token: string): Promise<string | undefined> {
+    try {
+      await jwtVerify(token, (header, jws) => stub.resolveKey!(header, jws) as never, {
+        issuer: ISSUER,
+        audience: AUDIENCE,
+        requiredClaims: ['sub', 'email'],
+      });
+      return undefined;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  }
+
+  /** Every word the answer carries, whatever field it is in. */
+  const wordsOf = (body: unknown) => Object.values(body as Record<string, unknown>).join(' ');
+
+  it.each([
+    ['signed with a key the issuer does not publish', () => sign(attackerKeys.privateKey), INVALID],
+    ['minted by another issuer', () => sign(issuerKeys.privateKey, claims(), { issuer: 'https://evil.example' }), INVALID],
+    ['minted for another audience', () => sign(issuerKeys.privateKey, claims(), { audience: 'some-other-service' }), INVALID],
+    ['without an email', () => sign(issuerKeys.privateKey, claims({ email: undefined })), INVALID],
+    ['past its time', () => sign(issuerKeys.privateKey, claims(), { expiresIn: '-1m' }), EXPIRED],
+  ] as const)("a token %s is a 401 in the code's own sentence, with neither jose's text nor the wrapper's prefix", async (_what, make, expected) => {
+    const token = await make();
+    const jose = await joseSays(token);
+    expect(jose, 'jose accepted the token this case is about').toBeTypeOf('string');
+
+    const { status, passed, body } = await run(token);
+
+    expect(passed).toBe(false);
+    expect(status).toBe(401);
+    expect(body).toEqual(expected);
+    expect(wordsOf(body)).not.toContain(jose);
+    expect(wordsOf(body)).not.toContain('Token verification failed');
+  });
+
+  it("a token jose takes and our own check refuses (an empty subject) is the same 401, without that check's text", async () => {
+    const token = await sign(issuerKeys.privateKey, claims({ sub: '' }));
+    expect(await joseSays(token), 'jose refused it; this case is about our own check').toBeUndefined();
+
+    const { status, passed, body } = await run(token);
+
+    expect(passed).toBe(false);
+    expect(status).toBe(401);
+    expect(body).toEqual(INVALID);
+    expect(wordsOf(body)).not.toMatch(/Token verification failed|Missing required claims/);
+  });
+
+  it('keeps what jose said in the log, where an operator reads which check refused the token', async () => {
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+    const token = await sign(issuerKeys.privateKey, claims(), { audience: 'some-other-service' });
+    const jose = await joseSays(token);
+
+    const { body } = await run(token);
+
+    expect(body).toEqual(INVALID);
+    expect(warned).toHaveBeenCalledWith(`[auth] refused a token (invalid_token): Token verification failed: ${jose}`);
+  });
+
+  it('logs no line for a token past its time: its code says why, and an expired token is no fault of anybody', async () => {
+    const warned = vi.spyOn(log, 'warn').mockImplementation(() => {});
+
+    const { body } = await run(await sign(issuerKeys.privateKey, claims(), { expiresIn: '-1m' }));
+
+    expect(body).toEqual(EXPIRED);
+    expect(warned).not.toHaveBeenCalled();
+  });
+});
+
 describe('authenticate — managed JWKS path with no audience configured (workplan 0132, 2026-10-04)', () => {
   // With JWT_AUDIENCE unset, `jwtVerify` was handed `audience: undefined` and
   // skipped the check: a token the issuer minted for ANY project opened this
@@ -337,6 +432,8 @@ describe('authenticate — managed JWKS path with no audience configured (workpl
 
     expect(passed, "a token the issuer minted for another project opened this API").toBe(false);
     expect(status).toBe(500);
+    // In the one shape, its sentence the fix (workplan 0182 T3).
+    expect(body).toEqual({ error: 'auth_not_configured', message: expect.stringMatching(/^JWT_ISSUER is set and JWT_AUDIENCE is empty/) });
     expect(JSON.stringify(body)).toContain('JWT_AUDIENCE');
     expect(JSON.stringify(body)).toContain("sign-in project's id");
     // Refused on our own configuration, before discovery: the issuer's
@@ -365,10 +462,11 @@ describe('authenticate — managed path, tenant isolation', () => {
     // belong to the tenant it names.
     __setMembershipLookupForTests(async () => null);
 
-    const { status, passed } = await run(await sign(issuerKeys.privateKey));
+    const { status, passed, body } = await run(await sign(issuerKeys.privateKey));
 
     expect(status).toBe(403);
     expect(passed).toBe(false);
+    expect(body).toEqual({ error: 'not_a_member', message: 'No active membership for this tenant' });
   });
 
   it('takes the role from the membership row, never from the token', async () => {

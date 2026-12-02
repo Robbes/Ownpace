@@ -61,7 +61,7 @@ describe('a door under /api/tenants/{tenantId}', () => {
     it(`${method.toUpperCase()} ${path} refuses another organisation's id, before its handler`, async () => {
       const res = await request(app)[method](url(THEIRS)).send({});
       expect(res.status).toBe(403);
-      expect(res.body).toEqual({ error: 'Forbidden', message: 'Access denied to this tenant' });
+      expect(res.body).toEqual({ error: 'another_organisation', message: 'Access denied to this tenant' });
     });
 
     it(`${method.toUpperCase()} ${path} lets the caller's own organisation through`, async () => {

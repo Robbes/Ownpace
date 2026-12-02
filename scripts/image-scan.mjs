@@ -2,8 +2,9 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * EVERY IMAGE THE STACKS RUN, SCANNED ONCE A WEEK (workplan 0146 T8, the scan
- * half). Report only.
+ * EVERY IMAGE THE STACKS RUN, SCANNED EVERY DAY (workplan 0146 T8, the scan
+ * half; once a week, on Mondays, until 2026-12-02). Report only: what it reads
+ * refuses a release, never a run (THE RELEASE GATE, below).
  *
  * Until 2026-10-22 no container image was scanned. Security Scan ran Trivy
  * with `scan-type: fs`, which reads the repository's lockfiles, and 0135 §1
@@ -15,7 +16,7 @@
  * inside the one that runs.
  *
  * TWO COMMANDS, both run by `.github/workflows/security-scan.yml` on its
- * weekly schedule and on dispatch, on GitHub-hosted runners only:
+ * daily schedule and on dispatch, on GitHub-hosted runners only:
  *
  *   list    every image the stacks run, as the matrix of the scan job. Read
  *           with the pin watch's reader (`readImages`, which resolves
@@ -57,7 +58,7 @@
  *           none fails the list.
  *   report  reads the report each scan wrote, one per image. A missing or
  *           unreadable report is an error and fails the run: a scan that did
- *           not happen must never read like a week without findings. An
+ *           not happen must never read like a day without findings. An
  *           image whose operating system Trivy calls past its end of life
  *           (`.Metadata.OS.EOSL`, which only the JSON report carries; SARIF
  *           never shows it) gets a `::warning::`, a line in the job summary,
@@ -131,7 +132,7 @@
  * checkout with a stubbed network and a fake `gh`.
  */
 
-import { appendFileSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -158,8 +159,8 @@ export const ISSUE_PREFIX = "An image's operating system is past its end of life
  * request's branch scans the images that branch would bring, so its report
  * would close an issue for a fix main does not have yet, or open one for an
  * image main does not run (#1675 would have closed on a dispatch of the
- * branch that fixes it, before its merge, and the next Monday on main would
- * have opened it again under a new number).
+ * branch that fixes it, before its merge, and the next scheduled run on main
+ * would have opened it again under a new number).
  */
 export const ISSUES_REF = 'refs/heads/main';
 
@@ -346,7 +347,14 @@ function buildContext(repo, dir, image) {
  * Trivy pulls (or, for the one with `build`, the base its leg builds on and
  * the local tag it builds under), and where it comes from.
  */
-export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
+/**
+ * The images the stacks run that are not Ownpace's own: every compose file's
+ * `image:` lines and the images the scripts name, once per stack and
+ * reference, each named, tiered, and with the directory its leg builds it
+ * from when no registry serves it. `imagesToScan`'s first half, and what a
+ * pull request's list compares with its base's (`changedImages`).
+ */
+export function stackImages(repo) {
   const ownpace = `${OWNPACE_REGISTRY}/ownpace-`;
   // Once per stack and reference: one reference both stacks run is two scans,
   // so neither name moves when two pins converge.
@@ -386,6 +394,13 @@ export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
     if (image.context) return { name, tier, ref: image.ref, where: image.where.join(', '), floating: false, context: image.context };
     return { name, tier, ref: image.ref, where: image.where.join(', '), floating: isFloating(image) };
   });
+  assertNames(entries);
+  return entries;
+}
+
+export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
+  const ownpace = `${OWNPACE_REGISTRY}/ownpace-`;
+  const entries = stackImages(repo);
 
   // Ownpace's own: what main publishes, and the newest release.
   const release = newestReleaseTag(await net.lsRemote(upstream));
@@ -398,15 +413,18 @@ export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
     entries.push({ name: tagged, tier: tierOf(tagged), ref: `${ownpace}${image}:${release}`, where: `v${release}, the newest release tag (images.yml)`, floating: false });
   }
 
-  // Two images of one name would share a category, and each upload would
-  // replace the other's.
+  assertNames(entries);
+  return entries;
+}
+
+/** Two images of one name would share a category, and each upload would replace the other's. */
+function assertNames(entries) {
   const seen = new Map();
   for (const { name, ref } of entries) {
     if (!/^[a-z0-9][a-z0-9._-]*$/.test(name)) throw new Error(`${name} cannot name a scan, a SARIF category and an artifact`);
     if (seen.has(name)) throw new Error(`two images would both be named ${name}: ${seen.get(name)} and ${ref}`);
     seen.set(name, ref);
   }
-  return entries;
 }
 
 // ------------------------------------------------------------ reports ----
@@ -443,9 +461,11 @@ export function readReport(text) {
   let fixable = 0;
   const criticals = [];
   const groups = new Map();
+  const blocking = new Map();
   for (const result of report.Results ?? []) {
     for (const vuln of result.Vulnerabilities ?? []) {
       if (SEVERITIES.includes(vuln.Severity)) addToGroup(groups, result, vuln, osName);
+      if (SEVERITIES.includes(vuln.Severity) && String(vuln.FixedVersion ?? '').trim()) addFinding(blocking, result, vuln, osName);
       if (vuln.Severity in counts) counts[vuln.Severity] += 1;
       if (vuln.FixedVersion) fixable += 1;
       if (vuln.Severity === 'CRITICAL') {
@@ -478,7 +498,28 @@ export function readReport(text) {
     criticals,
     withFix: ordered(packages.filter((p) => 'fix' in p)),
     withoutFix: ordered(packages.filter((p) => !('fix' in p))),
+    findings: [...blocking.values()].sort(
+      (a, b) => bySeverity(a.severity, b.severity) || compareVersions(a.id, b.id) || byText(a.pkg, b.pkg) || byText(a.target, b.target) || compareVersions(a.installed, b.installed),
+    ),
   };
+}
+
+/**
+ * One critical or high finding that names a fixed version, as a release reads
+ * it (THE RELEASE GATE, below): one per id, package, version installed and
+ * place, the worst severity Trivy gave it there, and the version that clears
+ * it on the installed version's line.
+ */
+function addFinding(findings, result, vuln, osName) {
+  const id = vuln.VulnerabilityID ?? 'an unnamed finding';
+  const pkg = vuln.PkgName ?? 'an unnamed package';
+  const installed = vuln.InstalledVersion ?? '';
+  const target = targetOf(result, vuln, osName);
+  const key = JSON.stringify([id, pkg, installed, target]);
+  const fix = neededFix(installed, [String(vuln.FixedVersion)]);
+  const seen = findings.get(key);
+  if (!seen) findings.set(key, { id, pkg, installed, fix, severity: vuln.Severity, target });
+  else if (bySeverity(vuln.Severity, seen.severity) < 0) seen.severity = vuln.Severity;
 }
 
 // ------------------------------------------ what a newer package fixes ---
@@ -708,7 +749,7 @@ export function eoslIssue(image, report) {
       ? ['', 'The tag floats, so this is the image its registry serves today, which need not be the one the box pulled last.']
       : []),
     '',
-    'This issue is kept by the image scan in `.github/workflows/security-scan.yml` (weekly, and on dispatch). It is updated while the scan finds the operating system past its end of life, and closed when it does not.',
+    'This issue is kept by the image scan in `.github/workflows/security-scan.yml` (daily, and on dispatch). It is updated while the scan finds the operating system past its end of life, and closed when it does not.',
   ].join('\n');
   return {
     state: report.eosl ? 'behind' : 'current',
@@ -862,6 +903,403 @@ export function imagesFromEnv(text) {
   return images;
 }
 
+// ---------------------------------------------------- the release gate ----
+
+/**
+ * THE RELEASE GATE (the owner, 2026-12-02: "Scan 2: a", workplan 0119). The
+ * scan stays report only, and what it reads decides whether a release may be
+ * cut: Release's preflight (`release-preflight.mjs`, `image-scan-clear`)
+ * refuses a tag while an image the release ships has a critical or high
+ * finding with a fixed version that the owner's accept list does not accept.
+ *
+ *   - THE IMAGES IT READS: those of a production tier and the shipped tier
+ *     (`GATED_TIERS`), not a test-only one, which live never runs, and not
+ *     the newest release's own images (`ownpace-<image>-release`), which are
+ *     what runs now and what this release replaces. Ownpace's images at
+ *     `:edge` are read: main publishes them from the commit a release is cut
+ *     on, and the release builds them again from it.
+ *   - THE FINDINGS THAT BLOCK: critical and high, with a fixed version
+ *     (`readReport`'s `findings`). One with no fixed version blocks nothing
+ *     and stays in the report.
+ *   - THE ACCEPT LIST (`ACCEPT_FILE`): one entry per finding (the image as
+ *     the list names it, the id, the package), with the owner's reason, the
+ *     day it was decided, who decided, and its last day, at most
+ *     `ACCEPT_DAYS` after the decision. It holds through its last day (UTC);
+ *     the day after, the finding blocks again and the entry is a refusal of
+ *     its own, whether or not the scan still reads it. Only a reviewed pull
+ *     request adds or extends one, quoting the owner.
+ *
+ * The report job writes what it read as `GATE_FILE` and keeps it as the run's
+ * artifact `GATE_ARTIFACT`; the preflight reads that document back and judges
+ * it against the candidate's own list, on the day of the preflight, so an
+ * entry whose day passed between the scan and the tag refuses. A pull
+ * request's leg judges the one image it changed by the same rule (`gate`).
+ */
+export const ACCEPT_FILE = 'scripts/image-scan-accepted.json';
+/** The longest an entry holds: another month is another decision. */
+export const ACCEPT_DAYS = 30;
+/** Who decides an entry. */
+export const ACCEPT_BY = 'the owner';
+/** An entry's fields, each required, and no other. */
+export const ACCEPT_FIELDS = ['image', 'id', 'package', 'reason', 'decided', 'by', 'expires'];
+/** The tiers whose findings a release answers for: what live runs, and what self-hosters run. */
+export const GATED_TIERS = ['production-public', 'production-internal', 'shipped'];
+/** The file the report job writes, and the artifact the run keeps it under, for the preflight. */
+export const GATE_FILE = 'image-gate.json';
+export const GATE_ARTIFACT = 'image-gate';
+export const GATE_SCHEMA = 1;
+
+/** The newest release's own images: what runs now, which a release replaces. */
+const RELEASE_LEG = new RegExp(`^ownpace-(?:${OWNPACE_IMAGES.join('|')})-release$`);
+
+/** Whether an image's findings can refuse a release: a gated tier, and not the newest release's own image. */
+export function gatesRelease(image) {
+  return GATED_TIERS.includes(image?.tier) && !RELEASE_LEG.test(String(image?.name ?? ''));
+}
+
+/** Today, or any instant, as the UTC day the list's dates are written in. */
+export const utcDay = (now = new Date()) => now.toISOString().slice(0, 10);
+
+const DAY_MS = 86_400_000;
+/** A `YYYY-MM-DD` that is a real day, as milliseconds; NaN otherwise. */
+function dayOf(text) {
+  if (typeof text !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(text)) return Number.NaN;
+  const ms = Date.parse(`${text}T00:00:00Z`);
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== text ? Number.NaN : ms;
+}
+
+/** A CVE, a GitHub advisory, Go's, or another database's upper-case id. */
+const ADVISORY_ID = /^(?:CVE-\d{4}-\d{4,}|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|GO-\d{4}-\d{4,}|[A-Z][A-Z0-9]{1,15}-[A-Za-z0-9][A-Za-z0-9:._-]{2,60})$/;
+/** What a field printed into a summary, an annotation and a log line may not hold. */
+const UNPRINTABLE = /[`@\p{Cc}\p{Cf}\u2028\u2029]/u;
+/** A package's name may hold an "@": npm's scoped packages are named so (`@fastify/busboy`). */
+const UNPRINTABLE_NAME = /[`\p{Cc}\p{Cf}\u2028\u2029]/u;
+
+/**
+ * The accept list's text, read: the entries that hold up, and what is wrong
+ * with any that do not, each said by name. An entry with a problem accepts
+ * nothing. `today` (a UTC day) refuses a decision dated after it.
+ */
+export function readAccepted(text, { today = utcDay() } = {}) {
+  let doc;
+  try {
+    doc = JSON.parse(text ?? '');
+  } catch {
+    return { entries: [], problems: ['the accept list is not JSON'] };
+  }
+  if (!doc || typeof doc !== 'object' || !Array.isArray(doc.accepted)) {
+    return { entries: [], problems: ['the accept list holds no "accepted" list'] };
+  }
+  const problems = [];
+  for (const key of Object.keys(doc)) {
+    if (key !== 'about' && key !== 'accepted') problems.push(`the accept list has a key it does not know: ${key}`);
+  }
+  const entries = [];
+  const seen = new Set();
+  doc.accepted.forEach((e, i) => {
+    const said = (why) => problems.push(`entry ${i + 1} (${plain(e?.image ?? '?')} ${plain(e?.id ?? '?')})${why.startsWith(':') ? '' : ' '}${why}`);
+    const before = problems.length;
+    if (!e || typeof e !== 'object' || Array.isArray(e)) {
+      said('is not an object');
+      return;
+    }
+    for (const key of Object.keys(e)) if (!ACCEPT_FIELDS.includes(key)) said(`has a field it does not know: ${key}`);
+    for (const field of ACCEPT_FIELDS) {
+      if (typeof e[field] !== 'string' || e[field].trim() === '') said(`has no ${field}`);
+    }
+    if (problems.length > before) return;
+    const tier = Object.hasOwn(IMAGE_TIERS, e.image) ? IMAGE_TIERS[e.image] : undefined;
+    if (!tier) said(`: ${e.image} is no image the scan lists (IMAGE_TIERS in scripts/image-scan.mjs)`);
+    else if (tier === 'test-only') said(`: ${e.image} is test-only: its findings never block a release`);
+    else if (!gatesRelease({ name: e.image, tier })) said(`: ${e.image} is the newest release's own image, which a release replaces and never reads`);
+    if (!ADVISORY_ID.test(e.id)) said(`: id "${e.id}" is not a CVE or advisory id`);
+    if (/[\r\n]/.test(e.package) || UNPRINTABLE_NAME.test(e.package) || e.package.length > 200) said(`: package "${plain(e.package)}" is not one plain line`);
+    if (/[\r\n\u2028\u2029]/.test(e.reason)) said(': its reason is not one line');
+    else if (UNPRINTABLE.test(e.reason)) said(': its reason holds a backtick, an "@" or a control character');
+    else if (e.reason.trim().length < 20) said(`: its reason says too little (${e.reason.trim().length} characters): say why the owner accepts it`);
+    else if (e.reason.length > 600) said(`: its reason is ${e.reason.length} characters, more than 600`);
+    if (e.by !== ACCEPT_BY) said(`is decided by "${plain(e.by)}", and only the owner decides`);
+    const decided = dayOf(e.decided);
+    const expires = dayOf(e.expires);
+    if (Number.isNaN(decided)) said(`: decided "${plain(e.decided)}" is not a day (YYYY-MM-DD)`);
+    if (Number.isNaN(expires)) said(`: expires "${plain(e.expires)}" is not a day (YYYY-MM-DD)`);
+    if (!Number.isNaN(decided) && !Number.isNaN(expires)) {
+      const days = (expires - decided) / DAY_MS;
+      if (days <= 0) said(`ends before or on the day it was decided (${e.decided} to ${e.expires})`);
+      else if (days > ACCEPT_DAYS) said(`ends ${days} days after the day it was decided, more than ${ACCEPT_DAYS}: another month is another decision`);
+    }
+    if (!Number.isNaN(decided) && e.decided > today) said(`was decided on ${e.decided}, after today (${today})`);
+    const key = `${e.image} ${e.id} ${e.package}`;
+    if (seen.has(key)) said(`: ${key} is listed twice`);
+    seen.add(key);
+    if (problems.length === before) entries.push(e);
+  });
+  return { entries, problems };
+}
+
+/** One finding as the gate's lines say it. */
+const findingText = (f, { code = true } = {}) => {
+  const q = (t) => (code ? `\`${plain(t)}\`` : plain(t));
+  return `${plain(f.id)} in ${q(f.pkg)}${f.installed ? ` ${plain(f.installed)}` : ''}, ${String(f.severity).toLowerCase()}, fixed in ${plain(f.fix)} (${plain(f.target)})`;
+};
+
+/**
+ * What the report job hands the preflight: every listed image, in the
+ * report's order, whether its findings can refuse a release, whether its
+ * report was read, and for one that gates, its findings that block before the
+ * accept list; and the commit, ref and run it was read on.
+ */
+export function gateDocument(images, summary, { commit = '', ref = '', run = '', at = '' } = {}) {
+  const ordered = images
+    .map((image) => ({ rank: tierRank(image), image }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ image }) => image);
+  return {
+    schema: GATE_SCHEMA,
+    commit,
+    ref,
+    run: String(run),
+    at,
+    images: ordered.map((image) => {
+      const read = summary.read.find((r) => r.image.name === image.name);
+      const gates = gatesRelease(image);
+      return {
+        name: image.name,
+        tier: image.tier,
+        ref: image.ref,
+        gates,
+        report: Boolean(read),
+        findings: read && gates ? read.report.findings : [],
+        noFix: read ? read.report.withoutFix.reduce((n, p) => n + p.ids.length, 0) : 0,
+      };
+    }),
+  };
+}
+
+/** The gate document read back, as the preflight reads it from the artifact: anything else is an error, never "nothing blocks". */
+export function readGateDocument(text) {
+  let doc;
+  try {
+    doc = JSON.parse(text ?? '');
+  } catch {
+    throw new Error(`${GATE_FILE} is not JSON`);
+  }
+  if (doc?.schema !== GATE_SCHEMA) throw new Error(`${GATE_FILE} is not of schema ${GATE_SCHEMA}`);
+  if (typeof doc.commit !== 'string' || !/^[0-9a-f]{40}$/.test(doc.commit)) throw new Error(`${GATE_FILE} names no commit`);
+  for (const field of ['ref', 'run', 'at']) if (typeof doc[field] !== 'string') throw new Error(`${GATE_FILE} has no ${field}`);
+  if (!Array.isArray(doc.images) || doc.images.length === 0) throw new Error(`${GATE_FILE} lists no image`);
+  const strings = ['id', 'pkg', 'installed', 'fix', 'target'];
+  for (const image of doc.images) {
+    if (typeof image?.name !== 'string' || !TIERS.includes(image.tier) || typeof image.ref !== 'string') throw new Error(`${GATE_FILE} lists an image that is not one`);
+    if (typeof image.gates !== 'boolean' || typeof image.report !== 'boolean' || !Number.isInteger(image.noFix) || !Array.isArray(image.findings)) {
+      throw new Error(`${GATE_FILE}'s ${image.name} is not read as one`);
+    }
+    for (const f of image.findings) {
+      if (!f || strings.some((k) => typeof f[k] !== 'string') || !SEVERITIES.includes(f.severity)) throw new Error(`a finding of ${image.name} is not one`);
+    }
+  }
+  return doc;
+}
+
+/**
+ * The gate document against the accept list on `today` (a UTC day): per
+ * image, what blocks and what is accepted, and over all, the gated images
+ * with no report, the entries past their last day (each a refusal of its
+ * own), and those that match no finding any more (they can go). Whether an
+ * image gates is decided here, by `gatesRelease`, not taken from the document.
+ */
+export function judgeGate(doc, entries, today) {
+  const holds = (e) => today <= e.expires;
+  const images = doc.images.map((image) => {
+    const gates = gatesRelease(image);
+    const blocking = [];
+    const accepted = [];
+    if (gates && image.report) {
+      for (const finding of image.findings) {
+        const e = entries.find((x) => x.image === image.name && x.id === finding.id && x.package === finding.pkg);
+        if (e && holds(e)) accepted.push({ finding, entry: e });
+        else blocking.push(finding);
+      }
+    }
+    return { name: image.name, tier: image.tier, ref: image.ref, gates, report: image.report, blocking, accepted, noFix: image.noFix };
+  });
+  const matches = (e) => doc.images.some((i) => i.name === e.image && i.findings.some((f) => f.id === e.id && f.pkg === e.package));
+  const expired = entries.filter((e) => !holds(e));
+  const unused = entries.filter((e) => {
+    if (!holds(e) || matches(e)) return false;
+    const image = doc.images.find((i) => i.name === e.image);
+    return !image || image.report;
+  });
+  const missing = images.filter((i) => i.gates && !i.report).map((i) => i.name);
+  const blocking = images.flatMap((i) => i.blocking.map((finding) => ({ image: i.name, finding })));
+  const accepted = images.flatMap((i) => i.accepted.map(({ finding, entry }) => ({ image: i.name, finding, entry })));
+  return { clear: blocking.length === 0 && missing.length === 0 && expired.length === 0, images, blocking, accepted, missing, expired, unused };
+}
+
+const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const listed = (items) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`);
+
+/** The verdict in one sentence's parts: what blocks, what has no report, what is past its day, what is accepted. */
+function verdictParts(j) {
+  const images = new Set(j.blocking.map((b) => b.image)).size;
+  return [
+    ...(j.blocking.length ? [`${count(j.blocking.length, 'finding')} in ${count(images, 'image')} ${j.blocking.length === 1 ? 'blocks' : 'block'} it`] : []),
+    ...(j.missing.length ? [`${count(j.missing.length, 'image')} ${j.missing.length === 1 ? 'has' : 'have'} no report`] : []),
+    ...(j.expired.length ? [`${count(j.expired.length, 'entry', 'entries')} of the accept list ${j.expired.length === 1 ? 'is' : 'are'} past ${j.expired.length === 1 ? 'its' : 'their'} last day`] : []),
+    ...(j.accepted.length ? [`${count(j.accepted.length, 'finding')} ${j.accepted.length === 1 ? 'is' : 'are'} accepted`] : []),
+  ];
+}
+const sentence = (parts) => (parts.length < 3 ? parts.join(' and ') : `${parts.slice(0, -1).join(', ')}, and ${parts.at(-1)}`);
+
+/** The verdict as the summary's line and an annotation say it. */
+export function gateVerdict(j) {
+  const parts = verdictParts(j);
+  const head = j.clear ? 'Nothing blocks a release from this commit' : 'A release from this commit would be refused';
+  return { head, said: parts.length ? `${head}: ${sentence(parts)}.` : `${head}.` };
+}
+
+const entryKey = (e) => `\`${plain(e.image)}\` ${plain(e.id)} \`${plain(e.package)}\``;
+
+/**
+ * The summary's section on the release gate: the verdict, a row per gated
+ * image (what blocks, what is accepted and to when, what has no fix yet),
+ * what blocks and what is accepted one by one, what the accept list says of
+ * itself, and which images a release does not read. `problems` are the
+ * accept list's own (`readAccepted`), each a refusal at the preflight.
+ */
+export function gateLines(j, problems = [], { title = '### What a release from this commit would refuse' } = {}) {
+  const { head, said } = gateVerdict({ ...j, clear: j.clear && problems.length === 0 });
+  const rows = j.images
+    .filter((i) => i.gates)
+    .map((i) => {
+      if (!i.report) return `| \`${i.name}\` | ${i.tier} | **no report** | | |`;
+      const until = i.accepted.map((a) => a.entry.expires).sort()[0];
+      const accepted = i.accepted.length ? `${i.accepted.length}, to ${until}` : '0';
+      return `| \`${i.name}\` | ${i.tier} | ${i.blocking.length ? `**${i.blocking.length}**` : '0'} | ${accepted} | ${i.noFix} |`;
+    });
+  const lines = [
+    title,
+    '',
+    "Release's preflight refuses a tag while an image it ships has a critical or high finding with a fixed version that `scripts/image-scan-accepted.json` does not accept to a day not yet past (docs/release.md, section 1). It reads the production tiers and the shipped one. This run fails nothing for a finding.",
+    '',
+    `**${head}**${said.slice(head.length)}`,
+  ];
+  if (rows.length) lines.push('', '| image | tier | blocks | accepted, to | no fix yet |', '|---|---|---|---|---|', ...rows);
+  if (j.blocking.length) lines.push('', 'What blocks, one by one:', '', ...j.blocking.map((b) => `- \`${b.image}\`: ${findingText(b.finding)}`));
+  if (j.accepted.length) {
+    lines.push(
+      '',
+      'Accepted, one by one:',
+      '',
+      ...j.accepted.map((a) => `- \`${a.image}\`: ${findingText(a.finding)}: accepted by ${plain(a.entry.by)} on ${a.entry.decided}, to ${a.entry.expires}. ${plain(a.entry.reason)}`),
+    );
+  }
+  const list = [
+    ...problems.map((p) => `- The accept list: ${plain(p)}`),
+    ...j.expired.map((e) => `- The accept list's entry for ${entryKey(e)} held to ${e.expires}, and that day has passed: a refusal of its own until a pull request removes it or extends it in the owner's words.`),
+    ...j.unused.map((e) => `- The accept list's entry for ${entryKey(e)} matches no finding of this scan: it can go.`),
+  ];
+  if (list.length) lines.push('', ...list);
+  const releases = j.images.filter((i) => !i.gates && RELEASE_LEG.test(i.name)).map((i) => `\`${i.name}\``);
+  const tests = j.images.filter((i) => !i.gates && i.tier === 'test-only').map((i) => `\`${i.name}\``);
+  const not = [
+    ...(releases.length ? [`${listed(releases)} (the newest release, which this one replaces)`] : []),
+    ...(tests.length ? [`${listed(tests)} (test-only)`] : []),
+  ];
+  if (not.length) lines.push('', `Not read for a release: ${not.join(' and ')}.`);
+  return lines;
+}
+
+/** The summary's lines with the gate's section first, before the tiers' totals. */
+export function withGate(lines, gate) {
+  const at = lines.indexOf('### By tier, production first');
+  return at < 0 ? [...lines, '', ...gate] : [...lines.slice(0, at), ...gate, '', ...lines.slice(at)];
+}
+
+// ------------------------------------- a pull request that changes an image --
+
+/**
+ * A reader of the repository at a git revision, shaped as `repoReader`:
+ * `read` gives a file's text or null, `list` a directory's names. A pull
+ * request's list reads its merge commit and the base it merges into this way.
+ */
+export function gitReader(root, rev) {
+  const git = (args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 * 1024 * 1024 });
+  return {
+    read: (rel) => {
+      try {
+        return git(['show', `${rev}:${rel}`]);
+      } catch {
+        return null;
+      }
+    },
+    list: (rel) => git(['ls-tree', '--name-only', `${rev}:${rel}`]).split('\n').filter(Boolean),
+  };
+}
+
+/**
+ * The images a pull request changes (the owner's "Scan 2: a", 2026-12-02):
+ * each image the stacks run whose reference moved or that is new to the
+ * stacks, read from `head` and `base` with the list's own reader, so a pin's
+ * move keeps the image's name; each image built here whose build context
+ * holds a changed file, though its reference did not move (a script's
+ * `localhost/goaccess:1.12`); and each of Ownpace's images whose Dockerfile
+ * changed, built from the repository's root and named as main's `:edge` is
+ * scanned (`ownpace-<image>-edge`). A change to an app's sources alone moves
+ * no package the image scan reads that the advisory gate does not already
+ * read from the lockfile. Each says `why`, and a built one names the
+ * `dockerfile` its leg builds. An image with no tier fails here, naming it,
+ * as the daily list does.
+ */
+export function changedImages(head, base, changedFiles) {
+  const files = new Set(changedFiles);
+  const before = new Map(stackImages(base).map((image) => [image.name, image]));
+  const changed = [];
+  for (const image of stackImages(head)) {
+    const was = before.get(image.name);
+    const why = [];
+    if (!was) why.push('new to the stacks');
+    else if (was.ref !== image.ref) why.push(`its pin moved from ${was.ref}`);
+    if (image.context && changedFiles.some((f) => f.startsWith(`${image.context}/`))) why.push(`its build context ${image.context} changed`);
+    if (why.length === 0) continue;
+    changed.push({ ...image, ...(image.context ? { dockerfile: `${image.context}/Dockerfile` } : {}), why: why.join('; ') });
+  }
+  for (const app of OWNPACE_IMAGES) {
+    const dockerfile = `apps/${app}/Dockerfile`;
+    if (!files.has(dockerfile)) continue;
+    const name = `ownpace-${app}-edge`;
+    changed.push({ name, tier: tierOf(name), ref: `localhost/ownpace-${app}:pull-request`, where: dockerfile, floating: false, context: '.', dockerfile, why: `${dockerfile} changed` });
+  }
+  assertNames(changed);
+  return changed;
+}
+
+/** The accept list's text at `path`, or null when the checkout has none. */
+const readText = (path) => (existsSync(path) && statSync(path).isFile() ? readFileSync(path, 'utf8') : null);
+
+/** `report` and `gate`'s arguments: a positional or two, flags, and the flags that take a value. */
+function parseArgs(rest, withValue = ['--gate', '--accepted']) {
+  const flags = new Set();
+  const values = {};
+  const positional = [];
+  for (let i = 0; i < rest.length; i += 1) {
+    const a = rest[i];
+    if (withValue.includes(a)) {
+      if (i + 1 >= rest.length) throw new Error(`${a} needs a value`);
+      values[a] = rest[(i += 1)];
+    } else if (a.startsWith('--')) flags.add(a);
+    else positional.push(a);
+  }
+  return { flags, values, positional };
+}
+
+/** The accept list a command reads: `--accepted`, or the repository's own. */
+function acceptedFor(values, root, today) {
+  const path = values['--accepted'] ?? join(root, ACCEPT_FILE);
+  const text = readText(path);
+  return text === null ? { entries: [], problems: [`${ACCEPT_FILE} is not in this checkout`] } : readAccepted(text, { today });
+}
+
 async function main(argv, env) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const [command, ...rest] = argv;
@@ -873,23 +1311,40 @@ async function main(argv, env) {
     return 0;
   }
   if (command === 'report') {
-    const dir = rest.find((a) => !a.startsWith('--'));
+    const { flags, values, positional } = parseArgs(rest);
+    const dir = positional[0];
     if (!dir) throw new Error('report needs the directory the reports were downloaded to');
     const images = imagesFromEnv(env.IMAGES);
-    const readFile = (name) => {
-      const path = join(dir, name);
-      return existsSync(path) && statSync(path).isFile() ? readFileSync(path, 'utf8') : null;
-    };
+    const readFile = (name) => readText(join(dir, name));
     const summary = summarize(images, readFile);
-    for (const line of summary.annotations) console.log(line);
-    console.log(summary.lines.join('\n'));
-    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${summary.lines.join('\n')}\n`);
+    // The release gate (above): what a release from this commit would refuse, said first, and
+    // written for the preflight. Report only: it adds a warning, never a failure.
+    const today = utcDay();
+    const { entries, problems } = acceptedFor(values, root, today);
+    const doc = gateDocument(images, summary, { commit: env.GITHUB_SHA ?? '', ref: env.GITHUB_REF ?? '', run: env.GITHUB_RUN_ID ?? '', at: new Date().toISOString() });
+    const judged = judgeGate(doc, entries, today);
+    const lines = withGate(summary.lines, gateLines(judged, problems));
+    const clear = judged.clear && problems.length === 0;
+    const warnings = [
+      ...(clear ? [] : [`::warning::${gateVerdict({ ...judged, clear }).said} See the summary's first section.`]),
+      ...problems.map((p) => `::warning::The accept list (${ACCEPT_FILE}): ${plain(p)}`),
+    ];
+    for (const line of [...summary.annotations, ...warnings]) console.log(line);
+    console.log(lines.join('\n'));
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
+    if (values['--gate']) {
+      const text = `${JSON.stringify(doc, null, 2)}\n`;
+      writeFileSync(values['--gate'], text);
+      console.log(`::group::${GATE_FILE}, what Release's preflight reads`);
+      console.log(text.trimEnd());
+      console.log('::endgroup::');
+    }
     let failed = summary.missing.length > 0;
-    if (rest.includes('--issue') && env.GITHUB_REF !== ISSUES_REF) {
+    if (flags.has('--issue') && env.GITHUB_REF !== ISSUES_REF) {
       const line = `Issues are kept by a run on main only. This run is on ${env.GITHUB_REF || 'no ref'}, so no issue was opened, updated or closed.`;
       console.log(`issue, none: ${line}`);
       if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${line}\n`);
-    } else if (rest.includes('--issue')) {
+    } else if (flags.has('--issue')) {
       const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' });
       try {
         for (const line of keepIssues(images, summary, gh)) console.log(`issue, ${line}`);
@@ -900,7 +1355,71 @@ async function main(argv, env) {
     }
     return failed ? 1 : 0;
   }
-  throw new Error('usage: image-scan.mjs list | report <dir> [--issue]');
+  if (command === 'changed') {
+    // A pull request's list (security-scan.yml, pr-image-list): the images its merge commit
+    // changes against the base it merges into, as the matrix of its scan and a count.
+    const [base, head = 'HEAD'] = rest;
+    if (!base) throw new Error('changed needs the base revision, and takes the head (HEAD by default)');
+    const files = execFileSync('git', ['diff', '--name-only', '--no-renames', base, head], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+      .split('\n')
+      .filter(Boolean);
+    const images = changedImages(gitReader(root, head), gitReader(root, base), files);
+    for (const image of images) console.error(`${image.name.padEnd(28)} ${image.tier.padEnd(20)} ${shortRef(image.ref)}: ${image.why}`);
+    if (images.length === 0) console.error(`This pull request changes no image (${files.length} file${files.length === 1 ? '' : 's'} changed): nothing to scan.`);
+    console.log(`images=${JSON.stringify(images)}`);
+    console.log(`count=${images.length}`);
+    return 0;
+  }
+  if (command === 'gate') {
+    // A pull request's leg (security-scan.yml, pr-image-scan): the one image it changed, read by
+    // the release's rule against the accept list as the pull request has it. Its findings fail
+    // the leg where a release would refuse them; a test-only image's are said and fail nothing.
+    const { values, positional } = parseArgs(rest);
+    const file = positional[0];
+    if (!file) throw new Error('gate needs the report the scan wrote');
+    const image = imageFromEnv(env.IMAGE);
+    let report;
+    try {
+      const text = readText(file);
+      if (text === null || text.trim() === '') throw new Error('no report was written (or it is empty)');
+      report = readReport(text);
+    } catch (error) {
+      console.log(`::error::${image.name}: ${error instanceof Error ? error.message : String(error)}, for ${shortRef(image.ref)}. A scan that did not happen is not a pass.`);
+      return 1;
+    }
+    const today = utcDay();
+    const { entries, problems } = acceptedFor(values, root, today);
+    const own = entries.filter((e) => e.image === image.name);
+    const doc = gateDocument([image], { read: [{ image, report }] }, { at: new Date().toISOString() });
+    const judged = judgeGate(doc, own, today);
+    const lines = [
+      ...gateLines(judged, problems, { title: `### What a release would refuse in \`${image.name}\`` }),
+      ...(gatesRelease(image) ? [] : ['', `${image.name} is ${image.tier}: its findings never block a release, so this leg fails on none of them.`]),
+      ...inventoryLines([{ image, report }]),
+    ];
+    const errors = [
+      ...judged.blocking.map((b) => `::error::${image.name}: ${findingText(b.finding, { code: false })}: a release would refuse it, and no entry of ${ACCEPT_FILE} accepts it to a day not yet past.`),
+      ...judged.expired.map((e) => `::error::${image.name}: the accept list's entry for ${plain(e.id)} in ${plain(e.package)} held to ${e.expires}: it is past its last day, and a release refuses it until a pull request removes it or extends it in the owner's words.`),
+      ...problems.map((p) => `::error::The accept list (${ACCEPT_FILE}): ${plain(p)}`),
+    ];
+    for (const line of errors) console.log(line);
+    console.log(lines.join('\n'));
+    if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`);
+    return errors.length === 0 ? 0 : 1;
+  }
+  throw new Error('usage: image-scan.mjs list | report <dir> [--issue] [--gate <file>] [--accepted <file>] | changed <base> [<head>] | gate <report> [--accepted <file>]');
+}
+
+/** The one image a pull request's leg scanned, as its matrix entry hands it on in `IMAGE`. */
+export function imageFromEnv(text) {
+  let image;
+  try {
+    image = JSON.parse(text ?? '');
+  } catch {
+    throw new Error('IMAGE is not the JSON of one image');
+  }
+  if (!image?.name || !image?.ref || !TIERS.includes(image.tier)) throw new Error('IMAGE names no image, reference and tier the report knows');
+  return image;
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

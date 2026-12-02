@@ -442,9 +442,10 @@ async function expectRefused(door: Door): Promise<void> {
     LEGAL_DOCUMENTS.map((document) => ({ document, version: LEGAL_VERSIONS[document] })),
   );
   expect(res.body.message).toMatch(/accept/i);
-  expect(res.body.reason).toBe(res.body.message);
   expect(res.body.messageNl).toMatch(/aanvaard|accepteren/i);
-  expect(res.body.reasonNl).toBe(res.body.messageNl);
+  // Said once, as `message` and `messageNl` (0182 T3): `reason` and
+  // `reasonNl` said both a second time.
+  expect(Object.keys(res.body).sort()).toEqual(['documents', 'error', 'message', 'messageNl']);
   expect(probed, 'a refused door used the access it was given').toEqual([]);
   if (door.wrote) expect(await door.wrote(), 'a refused door wrote').toBe(before);
 }

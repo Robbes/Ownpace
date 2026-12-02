@@ -75,7 +75,7 @@ interface Fault {
   readonly data?: unknown;
 }
 
-let fault: Fault | 'network' = { status: 500, data: { error: 'list_failed', reason: faultSaying('1a2b3c4d') } };
+let fault: Fault | 'network' = { status: 500, data: { error: 'list_failed', message: faultSaying('1a2b3c4d') } };
 let previewFails = false;
 const previews: Array<Record<string, string>> = [];
 const reports: Array<Record<string, unknown>> = [];
@@ -129,7 +129,7 @@ network.handle = async (raw) => {
  */
 async function meetAFault(reference = '1a2b3c4d', code = 'list_failed', status = 500): Promise<void> {
   globalThis.localStorage.setItem('auth_token', CANARY);
-  fault = { status, data: { error: code, reason: faultSaying(reference), detail: `Bearer ${CANARY}` } };
+  fault = { status, data: { error: code, message: faultSaying(reference), detail: `Bearer ${CANARY}` } };
   await expect(
     apiClient.post(`/mappings?token=${CANARY}`, { secret: CANARY }, { params: { token: CANARY }, headers: { 'X-Canary': CANARY } }),
   ).rejects.toBeInstanceOf(AxiosError);
@@ -176,7 +176,7 @@ beforeEach(() => {
   reports.length = 0;
   pages.clear();
   previewFails = false;
-  fault = { status: 500, data: { error: 'list_failed', reason: faultSaying('1a2b3c4d') } };
+  fault = { status: 500, data: { error: 'list_failed', message: faultSaying('1a2b3c4d') } };
   // A new session each time: signing in forgets the last one's errors.
   useAuthStore.getState().login('token', { id: 'u1', email: 'someone@example.invalid', name: 'Someone', role: 'owner' }, 't1');
 });
@@ -198,18 +198,24 @@ describe('the errors this browser remembers', () => {
   });
 
   it('keeps a fault the operating screens met too', async () => {
-    fault = { status: 500, data: { error: 'attention_failed', reason: faultSaying('0d0e0f0a', 'reading what waits') } };
+    fault = { status: 500, data: { error: 'attention_failed', message: faultSaying('0d0e0f0a', 'reading what waits') } };
     await expect(fetchAttention()).rejects.toBeInstanceOf(AxiosError);
     expect(recentErrors()).toEqual([{ reference: '0d0e0f0a', code: 'attention_failed' }]);
   });
 
   it('keeps nothing of a refusal, a fault without a reference, or a request that got no answer', async () => {
     await meetAFault('1a2b3c4d', 'invalid_input', 400);
-    fault = { status: 500, data: { error: 'list_failed', reason: 'Internal Server Error' } };
+    fault = { status: 500, data: { error: 'list_failed', message: 'Internal Server Error' } };
     await expect(apiClient.get('/mappings')).rejects.toBeInstanceOf(AxiosError);
     fault = { status: 502, data: '<html>Bad Gateway, Reference 2b2b2b2b</html>' };
     await expect(apiClient.get('/mappings')).rejects.toBeInstanceOf(AxiosError);
     fault = 'network';
+    await expect(apiClient.get('/mappings')).rejects.toBeInstanceOf(AxiosError);
+    expect(recentErrors()).toEqual([]);
+  });
+
+  it('reads the reference out of `message`, where every fault says it, and not out of `reason` (workplan 0182 T3)', async () => {
+    fault = { status: 500, data: { error: 'list_failed', reason: faultSaying('5d5d5d5d') } };
     await expect(apiClient.get('/mappings')).rejects.toBeInstanceOf(AxiosError);
     expect(recentErrors()).toEqual([]);
   });

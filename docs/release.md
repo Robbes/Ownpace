@@ -44,6 +44,24 @@ one line per check, `pass` or `refuse`, every reason at once):
   push jobs run on GitHub's runner during the alpha, `integration-tests
   (self-hosted)` once the repository variable `CI_PUSH_ON_SELF_HOSTED` turns
   them back (`ci.yml`'s header).
+- **Nothing a release would refuse in C's images** (`image-scan-clear`; the owner's *"Scan 2: a"*
+  of 2026-12-02, workplan 0119): the newest Security Scan run on `main` at exactly C whose image
+  jobs ran (a dispatch with `image_scans` left on, or the daily schedule) passed its `Image scan
+  report`, began after C's own Images push run published `:edge`, and keeps the artifact
+  `image-gate`. Read against C's own `scripts/image-scan-accepted.json` on the day of the
+  preflight, it may hold no critical or high finding with a fixed version in an image of a
+  production tier or the shipped tier (`scripts/image-scan.mjs`, `IMAGE_TIERS`) that the list does
+  not accept, and no such image may lack its report. Not a test-only image's, and not the newest
+  release's own images (`ownpace-<image>-release`): they are what runs now, and this release
+  replaces them. A finding with no fixed version blocks nothing and stays in the scan's report.
+  **The accept list** holds one entry per finding: the image as the scan names it, the CVE or
+  advisory id and the package, with the owner's reason, the day it was decided, `the owner`, and
+  its last day, at most 30 days after the decision. It holds through that day (UTC); the day
+  after, its finding blocks again and the entry is a refusal of its own until a pull request
+  removes it or extends it in the owner's new words. Only a reviewed pull request adds one,
+  quoting the owner, and the preflight reads the list at C, so it merges before the fold.
+  The scan's own runs stay report only: a CVE published overnight never turns `main` red, and
+  the scan's summary leads with what a release from its commit would refuse, image by image.
 - **C's payload ran on Windows:** the newest dispatched run of
   `windows-payload.yml` on C is green and its `smoke` job passed, which starts
   the win-x64 payload on a hosted `windows-2025` runner (Phases 1 and 2 of the
@@ -87,12 +105,12 @@ one line per check, `pass` or `refuse`, every reason at once):
 - The workflows Release dispatches, as C has them, take the inputs it passes.
 - And it says, without refusing: whether the `release` environment asks a
   reviewer, the open critical and high code-scanning alerts on `main` (the
-  pull request's `Trivy` check blocks new ones, and the advisory gate is what
-  refuses), the commits on `main` after C, what the release before is
-  missing, and what it does not check. The alerts are read whole, every page,
-  and printed as a total and then one `note code-scanning` line per tool and
-  category: the repository's filesystem scan, and each image of the weekly
-  image scan (`trivy-image-<name>`, which names the image), with the
+  pull request's `Trivy` check blocks new ones, and the advisory gate and the
+  image gate above are what refuse), the commits on `main` after C, what the
+  release before is missing, and what it does not check. The alerts are read
+  whole, every page, and printed as a total and then one `note code-scanning`
+  line per tool and category: the repository's filesystem scan, and each
+  image of the daily image scan (`trivy-image-<name>`, which names the image), with the
   category's counts and its five most alerted rule ids, critical first. That
   is where to start a triage before the fold.
 
@@ -112,6 +130,14 @@ one line per check, `pass` or `refuse`, every reason at once):
       before 23:30 UTC, so the appliance nightly's runs that night are on C.
 - [ ] The version bump, if it is not done yet: `version` in the root
       `package.json` and `info.version` in `apps/api/docs/openapi.yaml`.
+- [ ] **The image scan of C:** once the fold has merged and C's Images run on `main` is green
+      (it publishes `:edge`, which the scan reads as what C ships), Actions → Security Scan →
+      Run workflow on `main`, `image_scans` left on, while `main` is at C. The daily schedule
+      counts too, when it ran on C after that Images run. The run's summary opens with what a
+      release from C would refuse. A finding that blocks is fixed in a pull request, which makes
+      a new C, or the owner accepts it in `scripts/image-scan-accepted.json`, in a pull request of
+      its own that merges before the fold. A finding in an image upstream ships (one with no fix
+      of ours) is the owner's to accept or not; nobody else adds an entry.
 - [ ] **The Windows run of C:** once the fold has merged, Actions →
       Windows payload → Run workflow on `main`, `platform` win-x64, while
       `main` is at C (the freeze keeps it there), and see its `smoke` job
@@ -207,8 +233,9 @@ tag; while the nights pick no commit it needs `commit` set to a commit on
 on that line ends the run red at the preflight, before any gate branch is
 made: the record's refusals are carried to the end of the run, the ones that
 say which commit it is are not. It ends red with the preflight's count when
-the real run would have stopped there, and its gate scan shows the three
-image jobs skipped. `rehearse-tag` makes a throwaway annotated tag
+the real run would have stopped there, and its gate scan shows every job but
+the repository scan skipped: the image scan's three and, since 2026-12-02, the
+three that scan a pull request's changed image. `rehearse-tag` makes a throwaway annotated tag
 `rehearsal-<run number>` at `main`'s head, dispatches Security Scan on it,
 expects the names check to refuse it ("not a release name") before anything
 installs and with no release made, and deletes it. `verify` checks what an
@@ -354,15 +381,15 @@ kinds of list, and neither replaces the other:
 - Not covered by either: the database, pooler and GoAccess images (`deploy/compose/postgres`,
   `deploy/selfhost/postgres`, `deploy/compose/pgbouncer`, `deploy/compose/goaccess`). This
   repository builds them on the machine that runs them and publishes none, so there is no
-  published image to carry an SBOM; the weekly image scan in Security Scan reads them.
+  published image to carry an SBOM; the daily image scan in Security Scan reads them.
 
 `ownpace-worker`, the managed edition's job worker (ADR-0054), is published from
 `0.2.0-alpha.16` on (`FIRST_RELEASE` in `scripts/release-verify.mjs`): `verify` on an older tag
-notes it rather than refusing, and the weekly image scan reads its release from that tag on.
+notes it rather than refusing, and the daily image scan reads its release from that tag on.
 
 **The owner's step once, before alpha.16 (workplan 0167 T7).** The first `main` run of `images.yml`
 after the worker's image merges creates `ghcr.io/robbes/ownpace-worker`, and GHCR may create a new
-package private (it did so for `ownpace-task-base`, workplan 0119). The weekly image scan and
+package private (it did so for `ownpace-task-base`, workplan 0119). The image scan and
 `verify` pull anonymously, so a private package fails the scan's worker leg and alpha.16's
 `verify`. After that run, in the package's settings on GitHub, set its visibility to public, as
 the other images are, and check a pull with no login:
@@ -437,6 +464,9 @@ releases. `v0.1.0-rc.1` refuses: no generated body and no Windows zip.
       asks for the image scans is refused at its first step with that
       sentence, and its image jobs skip (alpha.15's ran on the tag, replaced
       the `bom.json` verify had read and appended its body a second time).
+      It is report only, as the daily schedule is: a finding published since
+      the tag shows in its summary's first section as what the next release
+      would refuse, and fails nothing.
 - [ ] Announce; the changelog section is the text.
 
 `GET /version` on a pulled image is checked by Release's verify job.

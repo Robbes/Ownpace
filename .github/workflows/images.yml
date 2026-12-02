@@ -570,8 +570,9 @@ jobs:
   # start on it and read back the row written there. E2E (self-hosted) and its
   # backup and restore drill start the appliance on new volumes. On a pull
   # request only: on main and on a tag this workflow publishes, and this job has
-  # nothing to publish. The arm64 builds are the weekly image scan's
-  # (security-scan.yml), which counts the findings. Held by
+  # nothing to publish. The arm64 builds are the daily image scan's, and a
+  # pull request's that changes one (security-scan.yml), which count the
+  # findings. Held by
   # scripts/a-database-started-as-root.unit.test.ts.
   database:
     name: build (postgres)

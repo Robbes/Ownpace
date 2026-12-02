@@ -122,7 +122,7 @@ const axiosError = (status: number, data: Record<string, string>): AxiosError =>
   };
   return err;
 };
-const axios500 = (reason: string) => axiosError(500, { error: 'list_failed', reason });
+const axios500 = (message: string) => axiosError(500, { error: 'list_failed', message });
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -760,7 +760,7 @@ describe('Migrations — Delete takes two presses, and says what it does (0037 T
     deleteMock.mockRejectedValue(
       axiosError(500, {
         error: 'delete_failed',
-        reason:
+        message:
           'Something went wrong deleting this migration — this is a fault on our side, not ' +
           'something your input caused. Reference 1a2b3c4d; quoting it finds the detail in the server log.',
       }),

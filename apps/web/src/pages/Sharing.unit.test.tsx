@@ -50,14 +50,15 @@ import { LocaleProvider } from '../i18n/index.tsx';
 
 /**
  * The API's rate limit, in its own words (`api-rate-limit.ts`, held there by
- * `api.unit.test.ts`). It answers its 429 with the English as `message` and as
- * `reason`, and its Dutch only as `reasonNl` (workplan 0182 §2.4).
+ * `api.unit.test.ts`). It answers its 429 with the English as `message` and
+ * its Dutch as `messageNl` (workplan 0182 T3), where it said the Dutch only as
+ * `reasonNl` (0182 §2.4).
  */
 const TOO_MANY_EN =
   'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
 const TOO_MANY_NL =
   'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
-const TOO_MANY = { error: 'Too many requests', message: TOO_MANY_EN, reason: TOO_MANY_EN, reasonNl: TOO_MANY_NL };
+const TOO_MANY = { error: 'rate_limited', message: TOO_MANY_EN, messageNl: TOO_MANY_NL };
 
 const row = (over: Partial<ShareGrantRow> & { id: string }): ShareGrantRow => ({
   grantHash: `hash-${over.id}`,
@@ -307,7 +308,7 @@ describe('a refused rescan, in the reader’s language', () => {
       statusText: 'Internal Server Error',
       headers: {},
       config: { headers: new AxiosHeaders() },
-      data: { error: 'sharing_rescan_failed', reason: FAULT },
+      data: { error: 'sharing_rescan_failed', message: FAULT },
     });
   /** The page for a Dutch reader, who presses its refresh. */
   const renderInDutch = () => {
@@ -372,7 +373,7 @@ describe('a refused rescan, in the reader’s language', () => {
     }
   });
 
-  it("says the rate limit's 429 in Dutch to a Dutch reader: its `reasonNl`, beside the same `message` (0182 §2.4)", async () => {
+  it("says the rate limit's 429 in Dutch to a Dutch reader: its `messageNl` (0182 §2.4)", async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     try {
       fetchSharing.mockResolvedValue(empty);
@@ -484,7 +485,7 @@ describe('a refused share in the reader’s language', () => {
     expect(await screen.findByText(NL)).toBeInTheDocument();
   });
 
-  it("a Dutch reader reads the rate limit's 429 in Dutch: its `reasonNl`, beside the same `message` (0182 §2.4)", async () => {
+  it("a Dutch reader reads the rate limit's 429 in Dutch: its `messageNl` (0182 §2.4)", async () => {
     await refusedIn('nl', TOO_MANY, 429);
     expect(await screen.findByText(TOO_MANY_NL)).toBeInTheDocument();
     expect(screen.queryByText(TOO_MANY_EN)).toBeNull();

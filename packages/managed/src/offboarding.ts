@@ -371,6 +371,23 @@ export class OrganisationClosedAlready extends Error {
 }
 
 /**
+ * A close the organisation cannot take: it is not there, or its purge has
+ * begun, so there is nothing left to close. Each door says it in its own
+ * words, as it says `OrganisationClosedAlready`: 409 `not_open` at the support
+ * page's Close, which knows it by this type and no longer by its message
+ * (workplan 0182 T3). The message names the organisation by its id and is for
+ * the log and `operator.sh close`.
+ */
+export class OrganisationNotClosable extends Error {
+  readonly tenantId: string;
+  constructor(tenantId: string) {
+    super(`Cannot close tenant ${tenantId}: it does not exist, or its purge has already started.`);
+    this.name = 'OrganisationNotClosable';
+    this.tenantId = tenantId;
+  }
+}
+
+/**
  * Close a tenant: stop the service now, schedule the purge for later.
  *
  * Immediate (window 0) sets `purgeAfter` to now rather than purging inline, so
@@ -413,11 +430,7 @@ export async function closeTenant(
   );
   const status = found[0]?.status;
   // Gone, or its purge has begun: there is nothing left to close.
-  if (status === undefined || status === 'deleting') {
-    throw new Error(
-      `Cannot close tenant ${tenantId}: it does not exist, or its purge has already started.`,
-    );
-  }
+  if (status === undefined || status === 'deleting') throw new OrganisationNotClosable(tenantId);
   // Closed, with its dates: its window stands until a reopen undoes it. The
   // dates are read in a statement of their own, once the row is held, so they
   // are the ones the close that was waited for committed; neither a close nor

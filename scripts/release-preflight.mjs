@@ -21,8 +21,10 @@
  *             out of the spawn (the review of 2026-10-23)
  *   check     the tag free (or Release's own at C), no branch named like it,
  *             the API contract's version, the changelog folded, CI's and
- *             Security Scan's push runs on C, a windows-payload run on C
- *             whose `smoke` passed, the nights; and notes: the
+ *             Security Scan's push runs on C, an image scan on main at C
+ *             that leaves nothing a release would refuse (since 2026-12-02),
+ *             a windows-payload run on C whose `smoke` passed, the nights;
+ *             and notes: the
  *             approval, the open code-scanning alerts on main by tool and
  *             category, main after C, the release before, what this does not
  *             check
@@ -59,8 +61,9 @@
  */
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { github, pass, refuse, note, report, output, short, getAll, slimAlert } from './release-github.mjs';
@@ -70,6 +73,7 @@ import { tagDecision, peelTag } from './release-cut-tag.mjs';
 import { withoutTokens } from './release-upgrade-gates.mjs';
 import { checkRelease } from './release-verify.mjs';
 import { gateBranch } from './release-dispatch.mjs';
+import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, judgeGate, readAccepted, readGateDocument, utcDay as gateDay } from './image-scan.mjs';
 
 export const MODES = ['preflight', 'rehearse', 'rehearse-tag', 'release', 'verify'];
 /**
@@ -93,6 +97,7 @@ export const EXPECTED_CHECKS = {
     'changelog-folded',
     'ci-green',
     'scan-green-on-main',
+    'image-scan-clear',
     'windows-smoke-green',
     'nights',
     'callees-dispatchable',
@@ -242,6 +247,161 @@ export function scanGreenOnMain(run, commit) {
   return pass('scan-green-on-main', `${name} is green on C (the gate scan runs again minutes before the tag)`);
 }
 
+// ---------------------------------------------------------------------------
+// The image scan of C: nothing a release would refuse (2026-12-02)
+// ---------------------------------------------------------------------------
+
+/** The image scan's report job in security-scan.yml, by the name it runs under. */
+export const IMAGE_REPORT_JOB = 'Image scan report';
+
+/** A sentence from the gate document or the accept list, as one line of a check. */
+const oneLine = (text) =>
+  String(text ?? '')
+    .replace(/[\p{Cc}\p{Cf}\u2028\u2029]+/gu, ' ')
+    .trim()
+    .slice(0, 300);
+
+/** A finding as the check's line names it. */
+const findingSaid = (image, f) =>
+  `${oneLine(image)}: ${oneLine(f.id)} in ${oneLine(f.pkg)}${f.installed ? ` ${oneLine(f.installed)}` : ''}, ${String(f.severity).toLowerCase()}, fixed in ${oneLine(f.fix)} (${oneLine(f.target)})`;
+
+/**
+ * THE IMAGE GATE (the owner's "Scan 2: a" of 2026-12-02, workplan 0119;
+ * `scripts/image-scan.mjs`, THE RELEASE GATE). The newest Security Scan run
+ * on main at exactly C that scanned the images, a dispatch with
+ * `image_scans` on or the daily schedule, read against C's own accept list
+ * on the day of this run. It refuses:
+ *
+ *   - no such run, one still running, or one whose report job did not pass
+ *     (an image left no report);
+ *   - a run that began before C's own Images run had published `:edge`,
+ *     which the scan reads as what C ships, or Images that are not green on C;
+ *   - a run that keeps no gate document, or one of another commit;
+ *   - a problem of the accept list at C;
+ *   - each critical or high finding with a fixed version, in an image of a
+ *     production tier or the shipped one, that no entry accepts to today;
+ *     each gated image without a report; and each entry past its last day.
+ *
+ * It notes each finding the list accepts, to when, and each entry that
+ * matches no finding. The run itself stays green whatever it read: the scan
+ * is report only, and a newly published CVE never turns main red.
+ */
+export function imageScanClear({ commit, run, report, images, doc, docError, accepted, today }) {
+  const check = 'image-scan-clear';
+  if (!run) {
+    return [
+      refuse(check, `no image scan on main at C ${short(commit)}: dispatch Security Scan on main with image_scans left on while main is at C, once C’s Images run is green (docs/release.md, section 1)`),
+    ];
+  }
+  const name = `Security Scan run #${run.run_number}`;
+  if (run.status !== 'completed' || report?.status !== 'completed') return [refuse(check, `${name} on main is ${run.status === 'completed' ? report?.status ?? 'unread' : run.status}: run the preflight again once it has finished`)];
+  const lines = [];
+  if (report.conclusion !== 'success') {
+    lines.push(refuse(check, `${name}’s ${IMAGE_REPORT_JOB} ended ${report.conclusion}: an image scan left no report, so what C ships was not all read (read the run)`));
+  }
+  const began = run.run_started_at ?? run.created_at;
+  if (!images) lines.push(refuse(check, `no Images push run on main for C ${short(commit)}, so :edge is not known to be C’s images`));
+  else if (images.status !== 'completed' || images.conclusion !== 'success') {
+    lines.push(refuse(check, `Images run #${images.run_number} on C ended ${images.conclusion ?? images.status}, so :edge is not C’s images: re-run it, then the image scan`));
+  } else if (!(began >= images.updated_at)) {
+    lines.push(
+      refuse(
+        check,
+        `${name} began at ${began}, before Images run #${images.run_number} had published C’s images (${images.updated_at}): its :edge legs may have read the images before C; dispatch it again`,
+      ),
+    );
+  }
+  if (!doc) {
+    lines.push(refuse(check, `${name} on main has no ${GATE_FILE} the preflight can read (${oneLine(docError)}): dispatch the image scan again on main at C`));
+    return lines;
+  }
+  if (doc.commit !== commit) {
+    lines.push(refuse(check, `${GATE_FILE} of ${name} is for ${short(doc.commit)}, not C`));
+    return lines;
+  }
+  for (const problem of accepted.problems) lines.push(refuse(check, `the accept list at C (${ACCEPT_FILE}): ${oneLine(problem)}`));
+  const judged = judgeGate(doc, accepted.entries, today);
+  for (const b of judged.blocking) {
+    lines.push(refuse(check, `${findingSaid(b.image, b.finding)}, and no entry of ${ACCEPT_FILE} accepts it: fix the image, or the owner accepts it in a pull request`));
+  }
+  for (const image of judged.missing) {
+    const tier = doc.images.find((i) => i.name === image)?.tier;
+    lines.push(refuse(check, `${oneLine(image)} (${tier}) has no report in ${name}: what C ships was not all read`));
+  }
+  for (const e of judged.expired) {
+    lines.push(
+      refuse(
+        check,
+        `the accept list’s entry for ${oneLine(e.image)} ${oneLine(e.id)} ${oneLine(e.package)} held to ${e.expires}, and that day has passed: remove it, or extend it in a pull request with the owner’s new decision`,
+      ),
+    );
+  }
+  if (lines.length === 0) {
+    const gated = judged.images.filter((i) => i.gates).length;
+    const noFix = judged.images.filter((i) => i.gates).reduce((n, i) => n + i.noFix, 0);
+    lines.push(
+      pass(
+        check,
+        `${name} on main (${run.event}, ${began}) read the ${gated} images C ships that a release reads, after Images run #${images.run_number} published C’s: nothing blocks (${judged.accepted.length} accepted, ${noFix} with no fix yet)`,
+      ),
+    );
+  }
+  for (const a of judged.accepted) lines.push(note(check, `${findingSaid(a.image, a.finding)} is accepted by ${oneLine(a.entry.by)} to ${a.entry.expires}`));
+  for (const e of judged.unused) lines.push(note(check, `the accept list’s entry for ${oneLine(e.image)} ${oneLine(e.id)} ${oneLine(e.package)} matches no finding of ${name}: it can go`));
+  return lines;
+}
+
+/** One file out of a zip's bytes, by `unzip`, which the hosted runner has (release-verify.mjs unpacks the Windows zip the same way). */
+export function unzipOne(bytes, name) {
+  const dir = mkdtempSync(join(tmpdir(), 'image-gate-'));
+  try {
+    writeFileSync(join(dir, 'artifact.zip'), bytes);
+    const out = spawnSync('unzip', ['-p', join(dir, 'artifact.zip'), name], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (out.error) throw new Error(`unzip could not run: ${out.error.message}`);
+    // unzip -p exits 11 when no member has the name, 9 when the bytes are no zip.
+    if (out.status === 11) throw new Error(`the artifact holds no ${name}`);
+    if (out.status !== 0) throw new Error(`the artifact could not be unpacked (unzip exits ${out.status}: ${oneLine(out.stderr).slice(0, 160)})`);
+    return out.stdout;
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * What the image gate reads of the record: the newest Security Scan run on
+ * main at C that scanned the images (newest first, as the API answers; a push
+ * run never scans one, so its jobs are not read, and a dispatch with
+ * `image_scans` off skips the report job), its report job, C's Images push
+ * run, and the gate document its report job kept, or why there is none.
+ */
+export async function readImageScan(client, commit) {
+  const runs = (await client.get(`actions/workflows/security-scan.yml/runs?head_sha=${commit}&branch=main&per_page=20`))?.workflow_runs ?? [];
+  let run = null;
+  let report = null;
+  for (const candidate of runs.filter((r) => r.head_sha === commit && (r.event === 'workflow_dispatch' || r.event === 'schedule'))) {
+    const jobs = (await client.get(`actions/runs/${candidate.id}/jobs?filter=latest&per_page=100`))?.jobs ?? [];
+    const job = jobs.find((j) => j.name === IMAGE_REPORT_JOB);
+    if (!job || job.conclusion === 'skipped') continue;
+    run = candidate;
+    report = job;
+    break;
+  }
+  const images = (await client.get(`actions/workflows/images.yml/runs?head_sha=${commit}&event=push&branch=main&per_page=5`))?.workflow_runs?.[0] ?? null;
+  if (!run || run.status !== 'completed') return { run, report, images, doc: null, docError: null };
+  let doc = null;
+  let docError = null;
+  try {
+    const artifacts = (await client.get(`actions/runs/${run.id}/artifacts?name=${GATE_ARTIFACT}&per_page=10`))?.artifacts ?? [];
+    const artifact = artifacts.find((a) => a.name === GATE_ARTIFACT && !a.expired);
+    if (!artifact) throw new Error(`it keeps no ${GATE_ARTIFACT} artifact${artifacts.length ? ' that has not expired' : ''}`);
+    if (typeof client.bytes !== 'function') throw new Error('this client cannot download an artifact');
+    doc = readGateDocument(unzipOne(await client.bytes(`actions/artifacts/${artifact.id}/zip`), GATE_FILE));
+  } catch (err) {
+    docError = err instanceof Error ? err.message : String(err);
+  }
+  return { run, report, images, doc, docError };
+}
+
 /** The Windows job of `windows-payload.yml`, by the name it runs under: `smoke <platform> on <image>`. */
 export const WINDOWS_SMOKE_JOB = /^smoke\b/;
 
@@ -335,7 +495,7 @@ export function approvalNote(environment, readable = true) {
  *
  * Read whole, a page of 100 at a time (the first run's "100 high" was one
  * page), and printed as a total and then one note per tool and analysis
- * category: the repository's filesystem scan, and each image of the weekly
+ * category: the repository's filesystem scan, and each image of the daily
  * image scan, which uploads one category per image, `trivy-image-<name>`
  * (`scripts/image-scan.mjs` says how the names are made). Each note names the
  * group's most alerted rule ids, critical first. Only the fields
@@ -623,6 +783,10 @@ export async function checkStep(client, env, candidate) {
   lines.push(ciGreen(ci, ciJobs, commit));
   const scan = await newest('security-scan.yml');
   lines.push(scanGreenOnMain(scan, commit));
+  // The image scan of C, against C's own accept list, today (2026-12-02, the owner's "Scan 2: a").
+  const imageScan = await readImageScan(client, commit);
+  const today = gateDay();
+  lines.push(...imageScanClear({ commit, ...imageScan, accepted: readAccepted(readCandidate(ACCEPT_FILE) || null, { today }), today }));
   // Dispatched, not pushed: windows-payload.yml has no push trigger on main.
   const windows = (await client.get(`actions/workflows/windows-payload.yml/runs?head_sha=${commit}&event=workflow_dispatch&per_page=5`))?.workflow_runs?.[0] ?? null;
   const windowsJobs = windows ? (await client.get(`actions/runs/${windows.id}/jobs?filter=latest&per_page=100`))?.jobs ?? [] : null;
@@ -655,6 +819,7 @@ export async function checkStep(client, env, candidate) {
   const proof = [
     ci ? `CI run #${ci.run_number}` : '',
     scan ? `Security Scan run #${scan.run_number} on main` : '',
+    imageScan.run ? `its image scan, Security Scan run #${imageScan.run.run_number}` : '',
     windows ? `windows-payload run #${windows.run_number}` : '',
   ]
     .filter(Boolean)

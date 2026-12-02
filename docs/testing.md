@@ -401,9 +401,9 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
 - `ui-tests` (ci.yml job; real Chromium over the built bundle; every code-changing pull request
   and on main) — `pnpm test:ui`, after `lint`, running while `unit-tests` does.
 - `security-scan.yml` — pnpm audit + osv-scanner (fails on a package OSV records as malicious, lists
-  the rest) + Trivy (SARIF) + CycloneDX SBOM; weekly + PR + push + manual;
-  SBOM attached to release tags. On the weekly run (Mondays 06:00 UTC) and on dispatch only, and on
-  GitHub-hosted runners, it also scans every container image the stacks run:
+  the rest) + Trivy (SARIF) + CycloneDX SBOM; daily + PR + push + manual;
+  SBOM attached to release tags. On the daily run (06:00 UTC; Mondays alone until 2026-12-02) and
+  on dispatch only, and on GitHub-hosted runners, it also scans every container image the stacks run:
   the `image:` lines of `managed.yml`, `dev.yml`, `www.yml` and the appliance's compose file, the
   images the scripts name, and Ownpace's images at `:edge` and at the
   newest release tag, all as linux/arm64 (`scripts/image-scan.mjs list`). (Until alpha.18 it
@@ -426,7 +426,17 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   the name the pulled image had (`postgres-managed`, `postgres-selfhost`). The legs of the images
   alpha.18 removed (`trigger.dev`, `supervisor`, `trigger-task-base` and the plane's pulled ones)
   leave their `trivy-image-<name>` configurations, and their alerts, in code scanning until
-  someone deletes them there.
+  someone deletes them there. **What a release would refuse** (the owner's *"Scan 2: a"* of
+  2026-12-02, workplan 0119): the report job's summary opens with each critical or high finding
+  with a fixed version in an image of a production tier or the shipped tier, what
+  `scripts/image-scan-accepted.json` accepts and to when, and what has no fix yet, and keeps the
+  same reading as the run's artifact `image-gate`, which Release's preflight reads for the commit
+  it tags (`docs/release.md` §1). It fails nothing there. **On a pull request that changes an
+  image** (an image's pin line, a build context of an image built here, or an app's Dockerfile),
+  three jobs scan that image as the daily legs do and fail on a finding a release would refuse,
+  naming it, by the same rule and the pull request's own accept list; a pull request that changes
+  no image ends at the first of them, in seconds. Nothing of it goes to code scanning. Their one
+  check is `image-gate`. Held by `scripts/a-fixable-high-nobody-handled.unit.test.ts`.
 - `e2e.yml` — nightly (23:30 UTC on the Postgres stack, 01:30 UTC on PGlite) and on dispatch, on
   `[self-hosted, linux, arm64]` (the machine); brings up Stalwart via
   `deploy/selfhost/setup-stalwart.sh` (the two-phase recovery→normal bring-up — not a
@@ -790,15 +800,19 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
 - `no-committed-artifacts.yml` — PR guard against committed `node_modules/`, build outputs, local
   DBs, and `.env`.
 
-**Required status checks** on `main`, as this repository intends them, are five: `ci-complete`,
-`security-scan`, `Trivy`, `Check for committed artifacts`, and `Semgrep`. A repository ruleset on
-`main` holds the first four today, not classic branch protection, whose required checks are off:
-`ci-complete`, `security-scan` and `Check for committed artifacts` from GitHub Actions, `Trivy`
-from GitHub Advanced Security, with branches up to date before merging. `Semgrep` joins them when
-the owner adds it to that ruleset, with GitHub Actions as its source (workplan 0163 T5); until then
-a red `Semgrep` shows on a pull request and does not stop its merge. `ci-complete` aggregates
-every job in `ci.yml`, so require it rather than the individual jobs — but it can only `needs:`
-jobs in its own file, which is why the other four (from `security-scan.yml`,
+**Required status checks** on `main`, as this repository intends them, are six: `ci-complete`,
+`security-scan`, `Trivy`, `Check for committed artifacts`, `Semgrep`, and `image-gate`. A repository
+ruleset on `main` holds the first four today, not classic branch protection, whose required checks
+are off: `ci-complete`, `security-scan` and `Check for committed artifacts` from GitHub Actions,
+`Trivy` from GitHub Advanced Security, with branches up to date before merging. `Semgrep` joins them
+when the owner adds it to that ruleset, with GitHub Actions as its source (workplan 0163 T5); until
+then a red `Semgrep` shows on a pull request and does not stop its merge. `image-gate`
+(`security-scan.yml`, the owner's *"Scan 2: a"* of 2026-12-02) joins them the same way: the owner
+adds it to that ruleset, with GitHub Actions as its source, once the change that made it has merged
+(their *"6. Yes"* of the same day, workplan 0119). It reports on every pull request, green when the
+pull request changes no image, and until it is added a red one does not stop a merge. `ci-complete`
+aggregates every job in `ci.yml`, so require it rather than the individual jobs — but it can only
+`needs:` jobs in its own file, which is why the other five (from `security-scan.yml`,
 `no-committed-artifacts.yml` and `semgrep.yml`) have to be required separately. Requiring
 `ci-complete` alone silently un-gates them.
 

@@ -22,6 +22,13 @@ import {
 } from './auth.ts';
 import type { JwtPayload } from './auth.ts';
 
+/** A refusal as `resolveTenant` hands it to the writer. */
+interface Refused {
+  readonly status: number;
+  readonly said: { readonly error: string; readonly message: string };
+  readonly fields?: Readonly<Record<string, unknown>>;
+}
+
 const SUBJECT: JwtPayload = { sub: 'sub-1', email: 'a@b.test' };
 const A = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -85,16 +92,21 @@ describe('resolveTenant', () => {
     const result = await resolveTenant(SUBJECT, undefined);
 
     expect('refusal' in result).toBe(true);
-    const refusal = (result as { refusal: { status: number; body: Record<string, unknown> } }).refusal;
+    const refusal = (result as { refusal: Refused }).refusal;
     // 400, not 403: they are allowed in, they just have not said where.
     expect(refusal.status).toBe(400);
-    // The client has to ask a person which organisation, so it needs the list.
-    expect(refusal.body.tenants).toEqual([
-      { tenantId: A, role: 'owner' },
-      { tenantId: B, role: 'owner' },
-    ]);
-    // And the sentence says how to answer.
-    expect(String(refusal.body.message)).toContain(TENANT_HEADER);
+    // What the writer answers (workplan 0182 T3): a code, and the sentence,
+    // which says how to answer.
+    expect(refusal.said.error).toBe('tenant_required');
+    expect(refusal.said.message).toContain(TENANT_HEADER);
+    // The client has to ask a person which organisation, so it needs the
+    // list: the door's own field, beside them.
+    expect(refusal.fields).toEqual({
+      tenants: [
+        { tenantId: A, role: 'owner' },
+        { tenantId: B, role: 'owner' },
+      ],
+    });
   });
 
   it('answers a subject with no memberships as forbidden, not as ambiguous', async () => {
@@ -103,9 +115,12 @@ describe('resolveTenant', () => {
     // sentence for one situation.
     memberships();
     const result = await resolveTenant(SUBJECT, undefined);
-    const refusal = (result as { refusal: { status: number; body: Record<string, unknown> } }).refusal;
+    const refusal = (result as { refusal: Refused }).refusal;
     expect(refusal.status).toBe(403);
-    expect(refusal.body.message).toBe('No active membership for this tenant');
+    // The membership gate's code and sentence, so the web reads one code for
+    // one situation (workplan 0182 T3).
+    expect(refusal.said).toEqual({ error: 'not_a_member', message: 'No active membership for this tenant' });
+    expect(refusal.fields).toBeUndefined();
   });
 
   it('ignores a blank header rather than treating it as a choice', async () => {
