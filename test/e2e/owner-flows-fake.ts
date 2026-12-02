@@ -240,7 +240,9 @@ export function fakeWorld(options: {
     }
     const hit = /^\/mappings\/([^/]+)\/(.+)$/.exec(path);
     const m = hit ? mappings.get(decodeURIComponent(hit[1]!)) : undefined;
-    if (!hit || !m) return json(404, { error: 'unknown mapping' });
+    // The appliance's refusals in the one shape (workplan 0182 T4): a code,
+    // its sentence as `message`, and a door's own fields beside them.
+    if (!hit || !m) return json(404, { error: 'migration_not_found', message: 'Unknown mapping.' });
     const rest = hit[2]!;
     if (method === 'POST' && rest === 'start') {
       const activated = !m.started;
@@ -254,7 +256,9 @@ export function fakeWorld(options: {
     let r: RegExpExecArray | null;
     if (method === 'POST' && (r = /^failures\/([^/]+)\/retry$/.exec(rest))) {
       const row = m.rows.get(r[1]!);
-      if (!row || row.status !== 'failed') return json(404, { error: 'no unresolved failure under that natural key' });
+      if (!row || row.status !== 'failed') {
+        return json(404, { error: 'failure_not_found', message: 'No unresolved failure under that natural key.' });
+      }
       if (mutation !== 'retry-leaves-it-parked') {
         row.parked = false;
         row.attempts = 0;
@@ -263,9 +267,9 @@ export function fakeWorld(options: {
     }
     if (method === 'POST' && (r = /^moves\/([^/]+)\/apply$/.exec(rest))) {
       const row = m.rows.get(r[1]!);
-      if (!row) return json(404, { error: 'not_found' });
-      if (row.moveApplied) return json(404, { error: 'already_applied' });
-      if (!row.movedTo) return json(404, { error: 'not_relocated' });
+      if (!row) return json(404, { error: 'item_not_found', message: 'No migrated item under that natural key.' });
+      if (row.moveApplied) return json(404, { error: 'already_applied', message: 'The old copy was removed already.' });
+      if (!row.movedTo) return json(404, { error: 'not_relocated', message: 'This item was not moved.' });
       if (mutation !== 'apply-move-keeps-the-old-copy') files[targetUser]!.delete(`${m.folder}/${row.path}`);
       row.moveApplied = true;
       row.status = 'tombstoned';
@@ -274,23 +278,24 @@ export function fakeWorld(options: {
     if (method === 'POST' && (r = /^domains\/([^/]+)\/(stop|resume|end|keep)$/.exec(rest))) {
       const domain = r[1]!;
       const action = r[2]!;
-      if (!(domain in m.phase)) return json(409, { error: `${action}_refused`, refused: 'not_a_path' });
-      if (!m.started) return json(409, { error: `${action}_refused`, refused: 'not_running' });
+      const refused = (why: string, message: string) => json(409, { error: `${action}_refused`, message, refused: why });
+      if (!(domain in m.phase)) return refused('not_a_path', `This migration does not carry ${domain}.`);
+      if (!m.started) return refused('not_running', 'This migration is not running.');
       if (action === 'stop' || action === 'resume') {
         const stop = action === 'stop';
         // The door's two refusals (`decidePathStop`): an ended type neither
         // stops nor resumes, and the last type copying is not stopped.
-        if (m.phase[domain] === 'done') return json(409, { error: `${action}_refused`, refused: 'not_stoppable' });
+        if (m.phase[domain] === 'done') return refused('not_stoppable', `${domain} has ended, so there is nothing to stop or resume.`);
         if (stop && !m.stopped[domain]) {
           const others = Object.keys(m.phase).filter((d) => d !== domain && m.phase[d] !== 'done' && !m.stopped[d]);
-          if (others.length === 0) return json(409, { error: 'stop_refused', refused: 'last_one_copying' });
+          if (others.length === 0) return refused('last_one_copying', `${domain} is the last data type still copying.`);
         }
         const changed = Boolean(m.stopped[domain]) !== stop;
         if (!(action === 'resume' && mutation === 'resume-is-ignored')) m.stopped[domain] = stop;
         return json(200, { id: m.id, domain, stopped: stop, changed });
       }
       const to = action === 'end' ? 'done' : 'continuous';
-      if (action === 'keep' && m.stopped[domain]) return json(409, { error: 'keep_refused', refused: 'stopped' });
+      if (action === 'keep' && m.stopped[domain]) return refused('stopped', `${domain} is stopped. Resume it first.`);
       const from = m.phase[domain]!;
       if (from === to) return json(200, { id: m.id, domain, ending: action, changed: false, phase: to });
       m.phase[domain] = to;
@@ -298,7 +303,9 @@ export function fakeWorld(options: {
       return json(200, { id: m.id, domain, ending: action, changed: true, from, to, slotsTaken: false });
     }
     if (method === 'POST' && rest === 'sharing/rescan') {
-      if (!m.mailbox) return json(409, { error: 'address_unstated' });
+      if (!m.mailbox) {
+        return json(409, { error: 'address_unstated', message: 'This mapping does not state which mailbox it reads.' });
+      }
       for (const s of shares[sourceUser]!) {
         const on = s.path.replace(/^\//, '');
         if (m.grants.some((g) => g.onLabel === on && g.grantee === s.share_with)) continue;
@@ -315,10 +322,10 @@ export function fakeWorld(options: {
     };
     if (method === 'POST' && (r = /^sharing\/([^/]+)\/decision$/.exec(rest))) {
       const g = m.grants.find((x) => x.id === r![1]);
-      if (!g) return json(404, { error: 'not_found' });
-      if (g.state !== 'open') return json(409, { error: 'already_settled' });
-      if (body.action !== 'apply') return json(400, { error: 'unknown action' });
-      if (!pastCutover()) return json(409, { error: 'not_cut_over', reason: 'Not cut over yet.' });
+      if (!g) return json(404, { error: 'share_not_found', message: 'No sharing-queue row under that id for this migration.' });
+      if (g.state !== 'open') return json(409, { error: 'already_settled', message: 'This row was settled already.' });
+      if (body.action !== 'apply') return json(400, { error: 'unknown_action', message: 'Unknown action.' });
+      if (!pastCutover()) return json(409, { error: 'not_cut_over', message: 'Not cut over yet.' });
       share(g, typeof body.grantee === 'string' ? body.grantee : g.grantee);
       g.state = 'applied';
       return json(200, { status: 'ok', grant: g });
@@ -334,7 +341,7 @@ export function fakeWorld(options: {
       }
       return json(200, { status: 'ok', applied, refused: [] });
     }
-    return json(404, { error: `the fake has no ${method} ${path}` });
+    return json(404, { error: 'route_not_found', message: `The fake has no ${method} ${path}.` });
   }
 
   function nextcloud(method: string, url: URL, headers: Headers, body: string): Response {
