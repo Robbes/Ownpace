@@ -632,6 +632,20 @@ describe('keep', () => {
     await waitFor(() => expect(keepDeletion).toHaveBeenCalledWith('acme-mail', 'h3'));
     expect(await screen.findByText('Acknowledged. The target keeps its copy.')).toBeInTheDocument();
   });
+
+  it("says a refused keep in its sentence, `message`, and never as its bare code (0182 T3)", async () => {
+    const gone =
+      'No confirmed, open disappearance under that natural key. It may have reappeared on the source, already ' +
+      'been acknowledged, or — for an inferred deletion — not yet been missing for enough consecutive scans.';
+    fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'h8' })] }));
+    keepDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'deletion_not_found', message: gone }, 404));
+    renderScreen();
+
+    fireEvent.click(await screen.findByText('Keep our copy'));
+
+    expect(await screen.findByText(gone)).toBeInTheDocument();
+    expect(screen.queryByText('deletion_not_found')).not.toBeInTheDocument();
+  });
 });
 
 /**

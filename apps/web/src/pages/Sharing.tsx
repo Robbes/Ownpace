@@ -59,6 +59,7 @@ import {
 import { useT, useFormatters, useLocale } from '../i18n/index.tsx';
 import { formatDateTime } from '../i18n/datetime.ts';
 import { serverMessage } from '../services/api.ts';
+import { refusalSentence, refusalWords } from '../services/refusal-words.ts';
 import { Hint } from '../components/Hint.tsx';
 import { fetchAddressChanges } from '../services/address-change-service.ts';
 
@@ -728,17 +729,11 @@ const Sharing: React.FC = () => {
   /**
    * What a refused press says. The server's refusal as served; its Dutch half
    * to a Dutch reader where it sent one, as it does for a share the new
-   * system refused on managed (workplan 0136 T3). The managed API says it as
-   * `message` and `messageNl` (workplan 0182 T3), the appliance as `reason`
-   * and `reasonNl` until it moves too.
+   * system refused on managed (workplan 0136 T3) and for the API's rate limit
+   * (0182 §2.4). Read by `refusalWords`, the one reader of a refused press.
    */
   const refusalText = (err: unknown): string => {
-    if (err instanceof DecisionRefusedError) {
-      const { message, messageNl, reason, reasonNl, hint, error: code } = err.refusal;
-      const dutch = message !== undefined ? messageNl : reasonNl;
-      if (locale === 'nl' && dutch) return dutch;
-      return message ?? reason ?? hint ?? code;
-    }
+    if (err instanceof DecisionRefusedError) return refusalWords(err.refusal, locale);
     return err instanceof Error ? serverMessage(err) : t('common.requestFailed');
   };
 
@@ -866,27 +861,15 @@ const Sharing: React.FC = () => {
       // language with its reference (`serverMessage`). Anything else is the
       // page's own failure line.
       .catch((err: unknown) => {
-        const answer = (
-          err as {
-            response?: {
-              status?: unknown;
-              data?: { message?: unknown; messageNl?: unknown; reason?: unknown; reasonNl?: unknown };
-            };
-          }
-        )?.response;
+        const answer = (err as { response?: { status?: unknown; data?: unknown } })?.response;
         const status = typeof answer?.status === 'number' ? answer.status : 0;
-        const said = answer?.data;
-        // The managed API's sentence and its Dutch, `message` and `messageNl`
-        // (workplan 0182 T3); the appliance's, `reason` and `reasonNl`.
-        const [en, nl] =
-          typeof said?.message === 'string' && said.message !== ''
-            ? [said.message, said.messageNl]
-            : [said?.reason, said?.reasonNl];
-        if (status >= 400 && status < 500 && typeof en === 'string' && en !== '') {
-          setBlindSpotLists({
-            en: [en],
-            ...(typeof nl === 'string' && nl !== '' ? { nl: [nl] } : {}),
-          });
+        // The sentence and its Dutch, read as every refused press is read
+        // (`refusalSentence`): the managed API's `message` and `messageNl`
+        // (workplan 0182 T3), the rate limit's `reasonNl` beside the same
+        // sentence, the appliance's `reason` and `reasonNl`.
+        const said = status >= 400 && status < 500 ? refusalSentence(answer?.data) : undefined;
+        if (said !== undefined) {
+          setBlindSpotLists({ en: [said.en], ...(said.nl !== undefined ? { nl: [said.nl] } : {}) });
           return;
         }
         setBlindSpotLists({

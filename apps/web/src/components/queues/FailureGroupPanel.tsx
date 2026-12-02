@@ -51,6 +51,7 @@ import { useT } from '../../i18n/index.tsx';
 import { Hint } from '../Hint.tsx';
 import { ActionButton, Refused, ServedEffect, servedOf } from './primitives.tsx';
 import { DecisionRefusedError, decideFailureGroup } from '../../services/operating-service.ts';
+import { refusalWords } from '../../services/refusal-words.ts';
 import { DOMAIN_STRING_KEY } from '../../i18n/domain-words.ts';
 // The same sentences the rows print, chosen the same way, by category and by
 // the migration's source (0150 D9): the group and its members have to be
@@ -236,12 +237,8 @@ export const FailureGroupPanel: React.FC<{
       })
       .catch((err: unknown) => {
         if (err instanceof DecisionRefusedError) {
-          const { refusal } = err;
-          setOutcome({
-            on,
-            // `message` on managed (workplan 0182 T3), `reason` or `hint` on the appliance.
-            result: { state: 'refused', text: refusal.message ?? refusal.reason ?? refusal.hint ?? refusal.error },
-          });
+          // `message` on managed (workplan 0182 T3), `reason` or `hint` on the appliance.
+          setOutcome({ on, result: { state: 'refused', text: refusalWords(err.refusal) } });
           return;
         }
         setOutcome({

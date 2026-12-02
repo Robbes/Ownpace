@@ -48,6 +48,17 @@ vi.mock('../services/address-change-service', () => ({ fetchAddressChanges }));
 import Sharing from './Sharing.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
 
+/**
+ * The API's rate limit, in its own words (`api-rate-limit.ts`, held there by
+ * `api.unit.test.ts`). It answers its 429 with the English as `message` and as
+ * `reason`, and its Dutch only as `reasonNl` (workplan 0182 §2.4).
+ */
+const TOO_MANY_EN =
+  'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
+const TOO_MANY_NL =
+  'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
+const TOO_MANY = { error: 'Too many requests', message: TOO_MANY_EN, reason: TOO_MANY_EN, reasonNl: TOO_MANY_NL };
+
 const row = (over: Partial<ShareGrantRow> & { id: string }): ShareGrantRow => ({
   grantHash: `hash-${over.id}`,
   subject: 'drive_item',
@@ -361,6 +372,22 @@ describe('a refused rescan, in the reader’s language', () => {
     }
   });
 
+  it("says the rate limit's 429 in Dutch to a Dutch reader: its `reasonNl`, beside the same `message` (0182 §2.4)", async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    try {
+      fetchSharing.mockResolvedValue(empty);
+      rescanSharing.mockRejectedValue(
+        Object.assign(new Error('Request failed with status code 429'), { response: { status: 429, data: TOO_MANY } }),
+      );
+      renderInDutch();
+      fireEvent.click(await screen.findByRole('button', { name: /opnieuw/i }));
+      expect(await screen.findByText(TOO_MANY_NL)).toBeInTheDocument();
+      expect(screen.queryByText(TOO_MANY_EN)).not.toBeInTheDocument();
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
   it('says a fault of ours to a Dutch reader in Dutch, with its reference, not the English it was sent', async () => {
     window.localStorage.setItem('ownpace.locale', 'nl');
     try {
@@ -403,6 +430,7 @@ describe('a refused share in the reader’s language', () => {
   async function refusedIn(
     locale: 'en' | 'nl',
     refusal: { error: string; message?: string; messageNl?: string; reason?: string; reasonNl?: string },
+    status = 409,
   ) {
     window.localStorage.setItem('ownpace.locale', locale);
     fetchSharing.mockResolvedValue({
@@ -410,7 +438,7 @@ describe('a refused share in the reader’s language', () => {
       summary: { total: 1, open: 1, applied: 0, doneManual: 0, skipped: 0, openManual: 0 },
       grants: [row({ id: 'g1' })],
     });
-    decideSharing.mockRejectedValue(new DecisionRefusedError(refusal, 409));
+    decideSharing.mockRejectedValue(new DecisionRefusedError(refusal, status));
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
       <LocaleProvider>
@@ -454,6 +482,12 @@ describe('a refused share in the reader’s language', () => {
   it('the appliance’s `reason` and `reasonNl` are still read, as it answers until it moves too', async () => {
     await refusedIn('nl', { error: 'target_refused', reason: EN, reasonNl: NL });
     expect(await screen.findByText(NL)).toBeInTheDocument();
+  });
+
+  it("a Dutch reader reads the rate limit's 429 in Dutch: its `reasonNl`, beside the same `message` (0182 §2.4)", async () => {
+    await refusedIn('nl', TOO_MANY, 429);
+    expect(await screen.findByText(TOO_MANY_NL)).toBeInTheDocument();
+    expect(screen.queryByText(TOO_MANY_EN)).toBeNull();
   });
 });
 

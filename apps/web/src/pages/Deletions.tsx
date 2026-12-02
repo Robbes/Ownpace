@@ -62,6 +62,7 @@ import {
   fetchDeletions,
   keepDeletion,
 } from '../services/operating-service.ts';
+import { refusalWords } from '../services/refusal-words.ts';
 import { useT, type StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
 
@@ -335,7 +336,7 @@ const Deletions: React.FC<{
             state: 'refused',
             text:
               err instanceof DecisionRefusedError
-                ? (err.refusal.message ?? err.refusal.reason ?? err.refusal.hint ?? err.refusal.error)
+                ? refusalWords(err.refusal)
                 : err instanceof Error
                   ? serverMessage(err)
                   : t('common.requestFailed'),

@@ -51,6 +51,7 @@ import { z } from 'zod';
 import { isSelfHost, mappingPath, operatingBaseUrl, queuePath, verifyPath } from './edition.ts';
 import { onUnauthorized } from './api.ts';
 import { rememberFault } from './recent-errors.ts';
+import { refusalWords } from './refusal-words.ts';
 import type { Locale } from '../i18n/strings.ts';
 import { EndingChoiceSchema, WindowSchema, type EndingChoiceView } from './mapping-service.ts';
 
@@ -392,18 +393,9 @@ export async function dismissDriftDecision(decisionId: string): Promise<ClosedDr
  * sense — they are the gates doing their job, and each carries text written to
  * be read by the person who just clicked. Losing that to a generic "request
  * failed" would strip exactly the explanation that tells an operator why the
- * product declined to delete their data.
+ * product declined to delete their data. Its message is the refusal's words,
+ * in English (`refusalWords`).
  */
-/**
- * What a refusal on these routes says, as served: `message`, the sentence the
- * managed API answers since workplan 0182 T3; else the appliance's `reason`,
- * then its `hint`, which it answers until it moves too (0182 T4); else the
- * code. One reader, so no screen shows a managed refusal as its bare code.
- */
-export function refusalWords(refusal: DecisionRefused): string {
-  return refusal.message ?? refusal.reason ?? refusal.hint ?? refusal.error;
-}
-
 export class DecisionRefusedError extends Error {
   readonly refusal: DecisionRefused;
   readonly httpStatus: number;
