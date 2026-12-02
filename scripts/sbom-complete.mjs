@@ -17,6 +17,10 @@
  * from the SBOM: `pnpm ls -r --prod --depth Infinity --json`, every
  * `name@version` under any of the workspace's projects, the workspace's own
  * `link:` packages left out (they are this product, not a dependency of it).
+ * A package installed under a name of its own, an `npm:` alias, is named by
+ * what it is, pnpm's `from`, as the SBOM lists it: the ledger keeps PGlite
+ * 0.5.17 under an alias of its own for the carry-over (workplan 0181 §3.2),
+ * and `bom.json` holds it as `@electric-sql/pglite@0.5.17`.
  * Four names the apps import must be in that set too, so a `pnpm ls` that
  * answered nothing cannot pass by having nothing to look for.
  *
@@ -41,12 +45,15 @@ export const CANARIES = ['jose', 'helmet', 'pg-boss', 'axios'];
 /** A version pnpm gives a workspace package, or a local path: this product's own, not a dependency. */
 const OWN = /^(link|workspace|file):/;
 
-/** `name@version` for every package in the output of `pnpm ls -r --prod --depth Infinity --json`, sorted. */
+/**
+ * `name@version` for every package in the output of `pnpm ls -r --prod --depth Infinity --json`,
+ * sorted; an `npm:` alias by the package it is (`from`), not the name it is installed under.
+ */
 export function productionSet(projects) {
   const found = new Set();
   const walk = (deps) => {
     for (const [name, dep] of Object.entries(deps ?? {})) {
-      if (!OWN.test(dep.version ?? '')) found.add(`${name}@${dep.version}`);
+      if (!OWN.test(dep.version ?? '')) found.add(`${dep.from || name}@${dep.version}`);
       walk(dep.dependencies);
       walk(dep.optionalDependencies);
     }

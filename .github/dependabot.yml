@@ -68,8 +68,12 @@ updates:
         # scripts/a-job-schema-the-runner-was-not-proved-on.unit.test.ts) and live's deploy
         # reads as one-way; 12.40.0 moves it to 48. PGlite: a 0.x minor can carry a new
         # PostgreSQL major (0.6.0 is PostgreSQL 19), and an existing self-hosted data directory
-        # then needs carrying over, which nothing here does yet. Each comes as a pull request
-        # of its own, taken when that work is done.
+        # then needs carrying over (workplan 0181 does it for 18 to 19, ADR-0028's rule), so a
+        # PGlite minor is taken with its carry-over, never in a group. Each comes as a pull
+        # request of its own. The old engine, PGlite 0.5.17 under the name pglite-postgres18,
+        # is pinned and never bumped: it reads PostgreSQL 18 directories. Dependabot skips an
+        # npm: alias (as the TypeScript note above says), so it is never offered; held by
+        # scripts/the-old-engine-only-carries-over.unit.test.ts.
         exclude-patterns:
           - "pg-boss"
           - "@electric-sql/pglite"

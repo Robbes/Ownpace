@@ -66,6 +66,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import type { PgliteEngine } from '@openmig/ledger';
 import { BILLABLE_RUN_KINDS, runManagedMigrations } from '@openmig/managed';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -117,16 +118,21 @@ afterAll(() => {
 
 // PGlite for the `psql` stub, a separate node process. Resolved from the
 // ledger package, where the dependency is declared.
+// PostgreSQL 18, as live and the OTA stack run it: these rehearse SQL that runs there, so they
+// stay on the old engine while the appliance's PGlite moves to 19 (workplan 0181 D5 (c);
+// held by scripts/the-old-engine-only-carries-over.unit.test.ts).
 const requireFromLedger = createRequire(join(REPO_ROOT, 'packages', 'ledger', 'package.json'));
-const PGLITE_CJS = requireFromLedger.resolve('@electric-sql/pglite');
-const PGCRYPTO_CJS = requireFromLedger.resolve('@electric-sql/pglite/contrib/pgcrypto');
+const PGLITE_CJS = requireFromLedger.resolve('pglite-postgres18');
+const PGCRYPTO_CJS = requireFromLedger.resolve('pglite-postgres18/contrib/pgcrypto');
 interface PgliteLike {
   exec(sql: string): Promise<unknown>;
   close(): Promise<void>;
 }
 type PgliteCtor = new (dir: string, opts: unknown) => PgliteLike;
-const { PGlite } = requireFromLedger('@electric-sql/pglite') as { PGlite: PgliteCtor };
-const { pgcrypto } = requireFromLedger('@electric-sql/pglite/contrib/pgcrypto') as { pgcrypto: unknown };
+const { PGlite } = requireFromLedger('pglite-postgres18') as { PGlite: PgliteCtor };
+const { pgcrypto } = requireFromLedger('pglite-postgres18/contrib/pgcrypto') as { pgcrypto: unknown };
+/** The same engine for the ledger's own driver, which migrates the rehearsal's database. */
+const POSTGRESQL_18 = { PGlite, pgcrypto } as unknown as PgliteEngine;
 
 // ---------------------------------------------------------------------------
 // The stubs
@@ -750,7 +756,7 @@ describe('against a database with both migration chains applied (PGlite behind t
 
   beforeAll(async () => {
     dataDir = join(tempDir('live-pass-check-db-'), 'pg');
-    const driver = pgliteDriver({ dataDir });
+    const driver = pgliteDriver({ dataDir, engine: POSTGRESQL_18 });
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await driver.end();

@@ -36,6 +36,72 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **The appliance on PGlite moves to PostgreSQL 19, and carries its database over by itself at
+  its first start** (workplan 0181 T2, T3, T6, T7; the owner, 2026-12-01: *"0181: all advised"*).
+  **Appliance operators on PGlite: back up the `pglite` directory before this upgrade** (the
+  quickstart's *Backup*). PGlite 0.6.1 is PostgreSQL 19 and cannot open the PostgreSQL 18 directory
+  every earlier release wrote, so before it opens the database the appliance copies the directory,
+  reads the copy with the old engine (PGlite 0.5.17, kept for this alone), writes a PostgreSQL 19
+  database beside it, and checks the two agree: every row of every table, by count and a checksum
+  in key order, and the roles, rights, policies, constraints, indexes, functions and migrations
+  beside them, rights and constraints by what they allow. Only then does it swap them, keeping the
+  old directory beside the new one as `pglite.postgresql-18-<date and time>`, the way back to the
+  release before, named in the log at every start until the operator removes it. About a minute
+  per million items, and the check half as long again (0181 §4.1); it needs free room of twice the
+  directory plus 256 MB and refuses before it writes anything without it. When it cannot, the
+  appliance does not start, says what failed and that nothing was changed, and the next start
+  begins anew. It runs in a process of its own, so the two engines never sit in the server's
+  memory. The appliance and `forget-me` now hold a lock on the PGlite database while they have it
+  open, because PGlite lets a second process open a directory another holds and both then damage
+  it; `forget-me` refuses while the appliance runs on the database, and beside a PostgreSQL 18
+  directory withdraws what its own environment holds, ends NOT DONE and says the way on: the
+  release before's `forget-me`, or one start of the appliance first. The appliance on the bundled PostgreSQL
+  server, live and the OTA stack are not affected. The tests that rehearse live's SQL stay on
+  PostgreSQL 18, as live runs it (D5 (c)); the rest of the unit tier runs on 19. ADR-0028 gains the
+  rule: a PGlite release that moves PostgreSQL's major carries a directory over at start.
+  `packages/ledger/src/a-database-carried-from-postgresql-18-to-19.unit.test.ts` carries an
+  appliance's real 18 directory over in its own process, `two-databases-that-do-not-agree-are-not-swapped.unit.test.ts`
+  holds the check, `a-database-two-processes-never-open.unit.test.ts` the lock, and the payload's
+  test starts the staged appliance on an 18 directory. A lock whose holder died is taken over, and
+  only while it is still that lock: two starts that find it at once do not both take it. Its holder
+  touches it every 10 s from a thread of its own, so a long statement does not stop the touches,
+  and it is judged by the process it names as well as by that touch. On Linux, within one process
+  id namespace, the lock names when that process started: the process that took it keeps it for
+  as long as it runs, paused or not, and a process that has its id since holds nothing. Elsewhere,
+  one left by a process stopped hard (Windows' `Stop-Process -Force`, a reboot), whose id another
+  process may have since, is taken over once it is a minute untouched; one from another container
+  that shares the hostname is judged by its touch alone, as one from another host; one from before
+  the machine last started is not held. A lock is taken over by its age only once it stays
+  untouched for two more refreshes on the taker's own clock, so a resume from suspend or a clock
+  set forward hands no lock over. A holder paused for longer than about 80 s still loses its lock
+  to a process that cannot see it: on Windows and macOS, and across containers (`forget-me` on the
+  host or through `docker compose run`, a container under `docker pause`); that is not handled.
+  The refusal says the lock may be deleted when nothing else runs on the database. The release's
+  bill of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
+  carries over; `scripts/sbom-complete.mjs` names a package installed under an alias by the package
+  it is, as `bom.json` does. An independent review of the pull request found more, all fixed in it:
+  the new cluster, and the mark that it was checked, are flushed to the disk before the swap, and a
+  mark cut short reads as not checked; each carry-over writes in a directory of its own, so the
+  process of a start stopped mid-way never writes where the next one does; a checked database is
+  never removed unasked, and an 18 database the release before made between the swap's two renames
+  is refused rather than carried over in its place; a data directory that is a link is carried over
+  where it is; a copy taken while the directory changed is refused; a failure is said without any
+  value of the ledger; the check compares, and the carry-over carries, where each sequence stands,
+  every column's type and default, and every role's attributes, settings and memberships; on
+  Windows a rename held up by another program is tried again; and the refusals give the command to
+  run, for the image in the quickstart's helper container. A second review found more, fixed too:
+  `forget-me` withdraws what it can again where the data root itself is gone (after `down -v`); a
+  database named by a link opens (PGlite cannot open one through a link: the appliance opens the
+  directory it names), and a stop between the swap's two renames leaves the link's place, so the
+  next start finishes the move; the swap flushes the data root before its first rename too; and a
+  refused rename at the finish says what to do, and not to start the release before meanwhile. A
+  third review found more, fixed too: a relative link inside a linked directory is read from where
+  the link really is, as the kernel reads it (read from its name, it named a directory beside it,
+  where the appliance made a new, empty database and started on it); the way back's listing runs
+  its glob in the container's shell; a lock from another start of the machine, or naming a process
+  id namespace this process cannot read, is taken over only once it stays untouched; and the start
+  logs the directory it opened.
+
 - **One writer for a refusal, and a guard that counts every refusal written another way**
   (workplan 0182 T1, on the owner's decisions of 2026-12-01: *"0182: all advised"*). A refusal
   says why in one shape: `error`, a code a program matches; `message`, one sentence for the person

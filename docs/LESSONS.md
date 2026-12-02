@@ -2620,6 +2620,10 @@ reading a file drops off its entry by itself.
 
 - [after-cutover-the-source-is-not-the-authority](../scripts/after-cutover-the-source-is-not-the-authority.unit.test.ts) — After cutover the source is no longer the authority on what exists (workplan 0117 **D4**, owner 2026-09-09).
 
+### `packages/ledger/package.json`
+
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
+
 ### `packages/ledger/src/__tests__/release-line.ts`
 
 - [every-release-is-a-starting-point](../scripts/every-release-is-a-starting-point.unit.test.ts) — EVERY RELEASE IS A STARTING POINT: the upgrade gates a pull request runs started from rc.1 (the shared chain) and alpha.1 (the managed chain) alone, so three releases later no pull request proved an upgrade from the release `ownpace-live…
@@ -2667,6 +2671,15 @@ reading a file drops off its entry by itself.
 - [a-lock-a-migration-takes](../scripts/a-lock-a-migration-takes.unit.test.ts) — A lock a migration takes, read before the merge, and reported only (workplan 0165).
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
+### `packages/ledger/src/pglite-carry-over-child.ts`
+
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
+
+### `packages/ledger/src/pglite-carry-over.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
 ### `packages/ledger/src/retention.ts`
 
@@ -3156,6 +3169,10 @@ reading a file drops off its entry by itself.
 
 - [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts) — A DECLARATION THE SERVER HONOURED AND THE SCREEN COULD NOT SEE.
 
+### `scripts/a-counter-no-default-names.unit.test.ts`
+
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
+
 ### `scripts/a-demo-on-a-real-address.unit.test.ts`
 
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
@@ -3163,6 +3180,11 @@ reading a file drops off its entry by itself.
 ### `scripts/a-deploy-from-a-named-tag.unit.test.ts`
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
+
+### `scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts`
+
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
 ### `scripts/a-domain-the-dispatchers-forgot.unit.test.ts`
 
@@ -3196,6 +3218,10 @@ reading a file drops off its entry by itself.
 ### `scripts/a-refusal-that-named-no-remedy.unit.test.ts`
 
 - [a-database-without-a-container](../scripts/a-database-without-a-container.unit.test.ts) — A DATABASE YOU CAN ASK, ON A MACHINE WITH NO CONTAINER RUNTIME.
+
+### `scripts/a-rehearsal-that-cleans-up.unit.test.ts`
+
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
 ### `scripts/a-runbook-for-every-alert.unit.test.ts`
 
@@ -3500,6 +3526,10 @@ reading a file drops off its entry by itself.
 
 - [a-conflict-left-in-a-file](../scripts/a-conflict-left-in-a-file.unit.test.ts) — A MERGE CONFLICT LEFT IN A FILE, AND ONE QUOTED ON PURPOSE.
 
+### `scripts/one-copy-before-each-update.unit.test.ts`
+
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
+
 ### `scripts/osv-report.mjs`
 
 - [a-malicious-package-nothing-read](../scripts/a-malicious-package-nothing-read.unit.test.ts) — A MALICIOUS PACKAGE NOTHING HERE WOULD HAVE NAMED (workplan 0163 T2; the owner's D1 of 2026-11-20).
@@ -3513,6 +3543,7 @@ reading a file drops off its entry by itself.
 - [a-zip-no-windows-had-started](../scripts/a-zip-no-windows-had-started.unit.test.ts) — A ZIP NO WINDOWS HAD STARTED: every release tag attached a Windows zip that no Windows machine had run, because the only Windows check was a person's, by hand, and it was owed (workplan 0119, Status 2026-11-02).
 - [an-appliance-that-could-rewrite-its-own-code](../scripts/an-appliance-that-could-rewrite-its-own-code.unit.test.ts) — AN APPLIANCE THAT COULD REWRITE ITS OWN CODE (workplan 0119, Status of 2026-11-03).
 - [package-appliance](../scripts/package-appliance.unit.test.ts) — The staged appliance payload actually runs (workplan 0015 T3).
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
 ### `scripts/package-appliance.unit.test.ts`
 
@@ -3550,6 +3581,7 @@ reading a file drops off its entry by itself.
 
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
 - [every-release-is-a-starting-point](../scripts/every-release-is-a-starting-point.unit.test.ts) — EVERY RELEASE IS A STARTING POINT: the upgrade gates a pull request runs started from rc.1 (the shared chain) and alpha.1 (the managed chain) alone, so three releases later no pull request proved an upgrade from the release `ownpace-live…
+- [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
 
 ### `scripts/release-names-agree.mjs`
 
@@ -7607,6 +7639,7 @@ Reads:
 - `packages/ledger/src/db.ts`
 - `packages/ledger/src/driver.ts`
 - `packages/ledger/src/migrate.ts`
+- `packages/ledger/src/pglite-carry-over.ts`
 - `packages/managed/src/gift-store.ts`
 - `packages/managed/src/offboarding.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
@@ -7870,6 +7903,23 @@ THE NAME THE RELAY WOULD NOT ACCEPT.
 Reads:
 
 - `deploy/compose/setup-zitadel.sh`
+
+### [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts)
+
+THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
+
+Reads:
+
+- `packages/ledger/package.json`
+- `packages/ledger/src/pglite-carry-over-child.ts`
+- `packages/ledger/src/pglite-carry-over.ts`
+- `scripts/a-counter-no-default-names.unit.test.ts`
+- `scripts/a-deploy-from-a-named-tag.unit.test.ts`
+- `scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts`
+- `scripts/a-rehearsal-that-cleans-up.unit.test.ts`
+- `scripts/one-copy-before-each-update.unit.test.ts`
+- `scripts/package-appliance.mjs`
+- `scripts/release-line.json`
 
 ### [the-release-an-upgrade-starts-from](../scripts/the-release-an-upgrade-starts-from.unit.test.ts)
 
