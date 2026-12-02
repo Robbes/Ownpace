@@ -120,7 +120,7 @@ import { startTransition, finishTransition, updateTransition } from './lifecycle
 import { serveUi, UI_MOUNT } from './static-ui.ts';
 import { landingPath, type LandingFacts } from './landing.ts';
 import { createVerifyRunner } from './verify-run.ts';
-import { fullStop, sentenceThenHint, writeRefusal } from './write-refusal.ts';
+import { fullStop, sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
 import { applianceOpener } from '@openmig/orchestration';
 import {
   destinationOpenersFromConfig,
@@ -3429,10 +3429,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // here to act on, which is the opposite of what happened, and 403
           // would say they may not — so it answers 500 with the reason, which
           // is what a state needing a human actually is. A 500 is no refusal:
-          // it keeps its shape until the appliance's faults move (0182 T3,
-          // group 5b), and the rest are refusals in the one shape (0182 T4).
+          // it is a fault, said through the writer's 500 case in the one
+          // shape, the reason as `message` (0182 T7), and the rest are
+          // refusals in the one shape (0182 T4).
           if (outcome.code === 'removed_not_recorded') {
-            return sendJson(res, 500, { error: outcome.code, reason: outcome.reason });
+            return writeFault(res, { error: outcome.code, message: outcome.reason });
           }
           const status =
             outcome.code === 'not_found' ||
@@ -3492,7 +3493,7 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
           // for this route to act on. `removed_not_recorded` is the deletion
           // route's 500, as it says why.
           if (outcome.code === 'removed_not_recorded') {
-            return sendJson(res, 500, { error: outcome.code, reason: outcome.reason });
+            return writeFault(res, { error: outcome.code, message: outcome.reason });
           }
           const status =
             outcome.code === 'not_found' ||
@@ -4229,16 +4230,19 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
       // database error's says the statement's values (`Failed query: …
       // params: …`, workplan 0168). The answer is a sentence with a reference,
       // as the API's `serverFault` gives, and the reference finds the line and
-      // the event on the appliance's log page. `error` stays the field the
-      // appliance's screens read. The URL as the API's access log keeps it
+      // the event on the appliance's log page. In the one shape, through the
+      // writer's 500 case (0182 T7): the API's catch's code, `unhandled`, and
+      // the sentence as `message`, where it was `error`, so the web says it as
+      // it says every fault of ours. The URL as the API's access log keeps it
       // (`loggableUrl`): a row of the address changes is named by its old
       // address, which becomes `:key`.
       const ref = newReference();
       log.error(`[selfhost] ${req.method} ${loggableUrl(req.url)} failed [ref ${ref}]:`, err);
       // Not awaited: `recordAppEvent` never throws, and the answer does not wait.
       void recordAppEvent({ level: 'error', event: 'selfhost.request_failed', reference: ref });
-      return sendJson(res, 500, {
-        error:
+      return writeFault(res, {
+        error: 'unhandled',
+        message:
           'Something went wrong answering this request — this is a fault in the appliance, not ' +
           `something your input caused. Reference ${ref}: its log has the detail under it.`,
       });

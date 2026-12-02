@@ -2329,7 +2329,7 @@ paths:
         '500':
           description: |
             `cirrux_disconnect_failed`: ours. The removal's transaction did not
-            commit, so nothing was removed; the reason carries a reference to
+            commit, so nothing was removed; its `message` carries a reference to
             mention.
 
   /api/connections:

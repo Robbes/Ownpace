@@ -49,10 +49,10 @@ const { fetchSharing, decideSharing, rescanSharing, applyShareFolder, DecisionRe
   vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; reason?: string; hint?: string },
+      readonly refusal: { error: string; message?: string; messageNl?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -492,7 +492,7 @@ describe('one press over one folder', () => {
       new DecisionRefusedError(
         {
           error: 'not_cut_over',
-          reason: 'Shares are applied at or after cutover, not before.',
+          message: 'Shares are applied at or after cutover, not before.',
         },
         409,
       ),
@@ -764,8 +764,8 @@ describe('what a folder press could not share, and why', () => {
     answerWith(folderForTwo());
     applyShareFolder.mockResolvedValue(twoRefusedFor(true));
     decideSharing
-      .mockRejectedValueOnce(new DecisionRefusedError({ error: 'target_refused', reason: OLD_BOB }, 502))
-      .mockRejectedValueOnce(new DecisionRefusedError({ error: 'target_refused', reason: OLD_ANNA }, 502));
+      .mockRejectedValueOnce(new DecisionRefusedError({ error: 'target_refused', message: OLD_BOB }, 502))
+      .mockRejectedValueOnce(new DecisionRefusedError({ error: 'target_refused', message: OLD_ANNA }, 502));
     renderIn('en');
 
     fireEvent.click(await screen.findByRole('button', { name: /Foto shoot Emma/, expanded: false }));
@@ -797,7 +797,7 @@ describe('what a folder press could not share, and why', () => {
     answerWith(folderForTwo());
     applyShareFolder.mockResolvedValue(twoRefusedFor(true));
     decideSharing.mockRejectedValueOnce(
-      new DecisionRefusedError({ error: 'target_refused', reason: NEWER }, 502),
+      new DecisionRefusedError({ error: 'target_refused', message: NEWER }, 502),
     );
     renderIn('en');
     await pressFolder('en');
@@ -823,12 +823,12 @@ describe('what a folder press could not share, and why', () => {
     answerWith(folderForTwo());
     applyShareFolder.mockRejectedValue(
       new DecisionRefusedError(
-        { error: 'not_cut_over', reason: 'Shares are applied at or after cutover, not before.' },
+        { error: 'not_cut_over', message: 'Shares are applied at or after cutover, not before.' },
         409,
       ),
     );
     decideSharing.mockRejectedValueOnce(
-      new DecisionRefusedError({ error: 'target_refused', reason: OLD_BOB }, 502),
+      new DecisionRefusedError({ error: 'target_refused', message: OLD_BOB }, 502),
     );
     renderIn('en');
 
@@ -875,7 +875,7 @@ describe('what a folder press could not share, and why', () => {
     answerWith(folderForTwo());
     applyShareFolder.mockResolvedValueOnce(twoRefusedFor(true)).mockRejectedValueOnce(
       new DecisionRefusedError(
-        { error: 'not_cut_over', reason: 'Shares are applied at or after cutover, not before.' },
+        { error: 'not_cut_over', message: 'Shares are applied at or after cutover, not before.' },
         409,
       ),
     );

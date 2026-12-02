@@ -52,19 +52,16 @@ describe('onUnauthorized (401 handler)', () => {
 });
 
 /**
- * `serverMessage` has to read BOTH body shapes this API answers with
- * (workplan 0068).
+ * `serverMessage` reads the one shape every refusal answers (workplan 0182 T7).
  *
- * The routes are split roughly 44/24 between `{error, message}` and
- * `{error, reason}`, and every connections route is in the second group. The
- * helper only knew the first, so it fell through to `error` — and the
+ * The routes were split roughly 44/24 between `{error, message}` and
+ * `{error, reason}`, and every connections route was in the second group. The
+ * helper only knew the first, so it fell through to `error`, and the
  * delete-in-use refusal, whose whole job is to name the migrations blocking the
- * delete, rendered as the bare code `in_use`. The owner met it on a phone as
- * "Request failed with status code 409", which is the OTHER half of the same
- * bug: the screen was reading `err.message` and never calling this at all.
- * The connections routes say why in `message` since workplan 0182 T3; a
- * refusal that still says it in `reason` is read by the fallback below until
- * 0182 T7 drops it.
+ * delete, rendered as the bare code `in_use` (workplan 0068). Both editions say
+ * why in `message` since 0182 T3 and T4, and `error` is always a code, which is
+ * no sentence for a person: since T7 this reads `message` and `messageNl` and
+ * nothing else, and a body that says neither is said as one with no body.
  */
 describe('serverMessage', () => {
   const axiosErr = (data: unknown) =>
@@ -73,26 +70,37 @@ describe('serverMessage', () => {
       response: { data },
     });
 
-  it('prefers `message` when the route answers that shape', () => {
+  it('says `message`, the sentence every refusal says', () => {
     expect(serverMessage(axiosErr({ error: 'x', message: 'The named sentence.' }))).toBe(
       'The named sentence.',
     );
   });
 
-  it('reads `reason`, which the connections routes used until 0182 T3', () => {
-    expect(
-      serverMessage(axiosErr({ error: 'in_use', reason: 'Still used by “Acme mail”.' })),
-    ).toBe('Still used by “Acme mail”.');
-  });
-
   it('never renders the bare error CODE while a sentence is present', () => {
     // The regression in one line: `in_use` is a label for us, not an answer
     // for the person who just pressed Delete.
-    expect(serverMessage(axiosErr({ error: 'in_use', reason: 'Because X.' }))).not.toBe('in_use');
+    expect(serverMessage(axiosErr({ error: 'in_use', message: 'Still used by “Acme mail”.' }))).toBe(
+      'Still used by “Acme mail”.',
+    );
   });
 
-  it('falls back to the code only when there is no sentence at all', () => {
-    expect(serverMessage(axiosErr({ error: 'in_use' }))).toBe('in_use');
+  it('reads none of the old fields: `reason`, `hint` and a validation\'s `details` are no sentence of the refusal (0182 T7)', () => {
+    expect(serverMessage(axiosErr({ error: 'in_use', reason: 'Still used by “Acme mail”.' }))).toBe(
+      'Request failed with status code 409',
+    );
+    expect(serverMessage(axiosErr({ error: 'not_running', hint: 'Confirm the migration first.' }))).toBe(
+      'Request failed with status code 409',
+    );
+    expect(serverMessage(axiosErr({ error: 'invalid_body', details: [{ message: 'Name is required' }] }))).toBe(
+      'Request failed with status code 409',
+    );
+    // Where a body says both, the sentence is `message`'s.
+    expect(serverMessage(axiosErr({ error: 'x', message: 'The sentence.', reason: 'Another.' }))).toBe('The sentence.');
+  });
+
+  it('never says the code, which is no sentence: a body with only a code is said as one with no body (0182 T7)', () => {
+    expect(serverMessage(axiosErr({ error: 'in_use' }))).toBe('Request failed with status code 409');
+    expect(serverMessage(axiosErr({ error: 'Unknown mapping' }))).toBe('Request failed with status code 409');
   });
 
   it('falls back to the transport message when there is no body', () => {
@@ -234,6 +242,22 @@ describe('serverMessage — a fault on our side', () => {
     expect(referenceIn(new Error('Reference 1a2b3c4d'))).toBeUndefined();
   });
 
+  it("says the appliance's fault as every fault of ours, from its `message` (0182 T7)", () => {
+    // The appliance's catch, in the one shape: it said its sentence as `error`.
+    const appliance = {
+      error: 'unhandled',
+      message:
+        'Something went wrong answering this request — this is a fault in the appliance, not something your ' +
+        'input caused. Reference 5e6f7a8b: its log has the detail under it.',
+    };
+    publishLocale('en');
+    expect(serverMessage(answered(500, appliance))).toBe(
+      'Something went wrong on our side, not something your input caused. Try again in a moment. Reference 5e6f7a8b: mention it when you contact us.',
+    );
+    // The sentence in `error`, as the appliance answered it until T7, is no sentence of the fault.
+    expect(referenceIn(answered(500, { error: appliance.message }))).toBeUndefined();
+  });
+
   it('reads no reference out of `reason`, which no fault answers since it became the writer\'s 500 case (0182 T3)', () => {
     expect(referenceIn(answered(500, { error: 'list_failed', reason: 'Something went wrong. Reference 1a2b3c4d.' }))).toBeUndefined();
   });
@@ -289,19 +313,19 @@ describe('serverMessage — a refusal with its own Dutch', () => {
 });
 
 /**
- * THE DUTCH BESIDE `reason` (workplan 0182 T2), AND THEN AS `messageNl` (T3).
+ * THE RATE LIMIT IN THE READER'S LANGUAGE (workplan 0182 T2, T3 and T7).
  *
  * The API's rate limit answered its 429 with `message`, and with `reason` and
  * `reasonNl` beside it, and no `messageNl`. `serverMessage` read `message`
  * first and never read `reasonNl`, so every page that says a 429 through it
  * said it in English to a Dutch reader; T2 made it read that pair. Since T3's
  * last group the limiter answers in the one shape, `message` and `messageNl`
- * (`apps/api/src/api-rate-limit.ts`). The body below is the limiter's, word
- * for word, and the first case holds it to the limiter's source, so the two
- * cannot drift apart unseen. No door answers the old pair any more; it is
- * still read, until T7 drops it.
+ * (`apps/api/src/api-rate-limit.ts`), and since T7 the old pair is read no
+ * more: no server answers it. The body below is the limiter's, word for word,
+ * and the first case holds it to the limiter's source, so the two cannot
+ * drift apart unseen.
  */
-describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
+describe('serverMessage — the rate limit in Dutch, as `messageNl` (0182 T2, T7)', () => {
   const config = { headers: new AxiosHeaders() };
   const refused = (status: number, data: unknown) =>
     new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST', config, {}, {
@@ -336,31 +360,16 @@ describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
     publishLocale('en');
     expect(serverMessage(refused(429, TOO_MANY))).toBe(EN);
   });
-  it('nl: the old pair, `reasonNl` beside a `reason` that is `message`, is still said in Dutch, until T7', () => {
+  it('nl: the old pair is read no more: a `reasonNl` is no Dutch of the refusal, only `messageNl` is (0182 T7)', () => {
     publishLocale('nl');
-    expect(serverMessage(refused(429, OLD_PAIR))).toBe(NL);
-  });
-  it('nl: a refusal that says why in `reason` alone is said in its `reasonNl`', () => {
-    publishLocale('nl');
+    expect(serverMessage(refused(429, OLD_PAIR))).toBe(EN);
     const inUse = { error: 'in_use', reason: 'In use by a migration.', reasonNl: 'In gebruik door een migratie.' };
-    expect(serverMessage(refused(409, inUse))).toBe(inUse.reasonNl);
-    publishLocale('en');
-    expect(serverMessage(refused(409, inUse))).toBe(inUse.reason);
-  });
-  it('nl: `messageNl` first, where both Dutch fields are there', () => {
-    publishLocale('nl');
-    expect(serverMessage(refused(409, { ...TOO_MANY, messageNl: 'De Nederlandse zin.' }))).toBe('De Nederlandse zin.');
-  });
-  it('nl: a `reasonNl` that is the Dutch of another sentence than `message` is not said for it', () => {
-    publishLocale('nl');
-    const two = { error: 'x', message: 'The first sentence.', reason: 'Another sentence.', reasonNl: 'Een andere zin.' };
-    expect(serverMessage(refused(409, two))).toBe(two.message);
+    expect(serverMessage(refused(409, inUse))).toBe('Request failed with status code 409');
   });
   it('nl, with no Dutch or an empty one: the English as said', () => {
     publishLocale('nl');
     expect(serverMessage(refused(429, { ...TOO_MANY, messageNl: '' }))).toBe(EN);
-    expect(serverMessage(refused(429, { ...OLD_PAIR, reasonNl: '' }))).toBe(EN);
-    expect(serverMessage(refused(409, { error: 'in_use', reason: 'In use.' }))).toBe('In use.');
+    expect(serverMessage(refused(429, { error: 'rate_limited', message: EN }))).toBe(EN);
   });
 });
 
@@ -487,7 +496,7 @@ describe('serverMessage — an answer the page could not read', () => {
     // block hold that for every shape it reads.
     const axiosRefusal = Object.assign(new Error('Request failed with status code 400'), {
       isAxiosError: true,
-      response: { data: { error: 'Validation error', details: [{ message: 'Name is required.' }] } },
+      response: { data: { error: 'invalid_body', message: 'Name is required.', details: [{ message: 'Name is required.' }] } },
     });
     expect(unreadableAnswer(axiosRefusal)).toBeNull();
     expect(serverMessage(axiosRefusal)).toBe('Name is required.');

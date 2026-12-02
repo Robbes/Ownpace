@@ -237,7 +237,7 @@ export const FailureGroupPanel: React.FC<{
       })
       .catch((err: unknown) => {
         if (err instanceof DecisionRefusedError) {
-          // `message` on managed (workplan 0182 T3), `reason` or `hint` on the appliance.
+          // `message`, on both editions (workplan 0182 T3, T4).
           setOutcome({ on, result: { state: 'refused', text: refusalWords(err.refusal) } });
           return;
         }

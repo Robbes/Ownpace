@@ -39,10 +39,10 @@ const {
 } = vi.hoisted(() => {
     class DecisionRefusedError extends Error {
       constructor(
-        readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
+        readonly refusal: { error: string; message?: string; messageNl?: string },
         readonly httpStatus: number,
       ) {
-        super(refusal.message ?? refusal.reason ?? refusal.error);
+        super(refusal.message ?? refusal.error);
         this.name = 'DecisionRefusedError';
       }
     }
@@ -445,7 +445,7 @@ describe('the apply button itself', () => {
 
   it('says an old not_enabled refusal in the server\'s words, and names no switch on this page', async () => {
     fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'h2' })] }));
-    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'not_enabled', reason: SERVER_SENTENCE }, 403));
+    applyDeletion.mockRejectedValue(new DecisionRefusedError({ error: 'not_enabled', message: SERVER_SENTENCE }, 403));
     renderScreen();
 
     fireEvent.click(await screen.findByText('Delete it here too'));
@@ -475,7 +475,7 @@ describe('the apply button itself', () => {
     // outcome here, and its reason must survive rather than a generic failure.
     fetchDeletions.mockResolvedValue(queue({ confirmed: [deletion({ naturalKeyHash: 'h4' })] }));
     applyDeletion.mockRejectedValue(
-      new DecisionRefusedError({ error: 'a_gate_from_later', reason: 'A gate this page does not know yet.' }, 403),
+      new DecisionRefusedError({ error: 'a_gate_from_later', message: 'A gate this page does not know yet.' }, 403),
     );
     renderScreen();
 

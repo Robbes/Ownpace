@@ -187,3 +187,54 @@ export function refusalBody(by: RefusalWriter, status: number, said: Refusal, fi
     ...fields,
   };
 }
+
+/**
+ * What a fault says: a code and its sentence, and nothing else (0182 §3). No
+ * Dutch: the web says a fault in the reader's language from its reference
+ * (`answer.fault`), and a configuration fault speaks to the operator. None of
+ * the old fields either: the appliance's faults said their sentence as `error`
+ * or as `reason` until 0182 T7.
+ */
+export interface Fault {
+  /** A code a program matches, as a refusal's: `list_failed`, `unhandled`, `removed_not_recorded`. */
+  readonly error: string;
+  /** The sentence: a fault on our side with its reference, or the setting that fixes it. */
+  readonly message: string;
+  readonly messageNl?: never;
+  readonly reason?: never;
+  readonly reasonNl?: never;
+  readonly hint?: never;
+}
+
+/**
+ * A fault as a writer's 500 case takes it: `Fault`'s own fields and no other,
+ * its code a code as far as its type can tell. Each edition's `writeFault`
+ * declares `<const F extends Fault>(…, said: FaultSaid<F>)`.
+ */
+export type FaultSaid<F extends Fault> = F & { readonly [K in Exclude<keyof F, keyof Fault>]: never } & {
+  readonly error: CodeOf<F['error']>;
+};
+
+/** A fault's own fields: what `said` may hold, and nothing else. */
+const A_FAULTS_OWN = new Set(['error', 'message']);
+
+/**
+ * The body a fault answers with a 500: `{ error, message }`, after checking
+ * it as every refusal is checked (`checkCodeAndSentence`), and that it says
+ * nothing else. Throws, naming `by.name`, a call that breaks the shape. Both
+ * editions' 500 cases answer it: the API's `writeFault`, which only
+ * `server-fault.ts` calls, and the appliance's (0182 T7), so the two cannot
+ * come to answer a fault in two shapes.
+ */
+export function faultBody(
+  by: Pick<RefusalWriter, 'name' | 'statusName'>,
+  said: Fault,
+): { readonly error: string; readonly message: string } {
+  checkCodeAndSentence(by, 500, said);
+  for (const key of Object.keys(said)) {
+    if (!A_FAULTS_OWN.has(key)) {
+      throw new TypeError(`${by.name}: ${said.error} says ${key}, which no fault says; a fault says its code and its sentence`);
+    }
+  }
+  return { error: said.error, message: said.message };
+}

@@ -27,10 +27,10 @@ const { fetchMovesMock, keepMoveMock, applyMoveMock, fetchMoveApplyReceiptMock, 
     /** A refused press, as the service throws it: the server's refusal, and its status. */
     class DecisionRefusedError extends Error {
       constructor(
-        readonly refusal: { error: string; message?: string; reason?: string; hint?: string },
+        readonly refusal: { error: string; message?: string; messageNl?: string },
         readonly httpStatus: number,
       ) {
-        super(refusal.message ?? refusal.reason ?? refusal.error);
+        super(refusal.message ?? refusal.error);
         this.name = 'DecisionRefusedError';
       }
     }

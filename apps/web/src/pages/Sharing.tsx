@@ -865,8 +865,7 @@ const Sharing: React.FC = () => {
         const status = typeof answer?.status === 'number' ? answer.status : 0;
         // The sentence and its Dutch, read as every refused press is read
         // (`refusalSentence`): both editions' `message` and `messageNl`
-        // (workplan 0182 T3, T4), and the rate limit's `reasonNl` beside the
-        // same sentence.
+        // (workplan 0182 T3, T4, T7).
         const said = status >= 400 && status < 500 ? refusalSentence(answer?.data) : undefined;
         if (said !== undefined) {
           setBlindSpotLists({ en: [said.en], ...(said.nl !== undefined ? { nl: [said.nl] } : {}) });

@@ -2,22 +2,21 @@
 
 /**
  * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3,
- * T4).
+ * T4, T7).
  *
  * Both editions say why in `message`, and in Dutch in `messageNl`: the managed
  * API since 0182 T3, the appliance since T4. The API's rate limit too since
  * T3's last group: it said its English as `message` and as `reason`, and its
- * Dutch only as `reasonNl` (0182 §2.4), a pair still read until T7. No server
- * says a `hint` any more: the appliance's folded into its `message` (0182 T4).
+ * Dutch only as `reasonNl` (0182 §2.4). No server says `reason`, `reasonNl` or
+ * a `hint` any more, and since T7 none of them is read.
  *
  * The screens that read a refused press themselves read it here, with the
- * rule `serverMessage` (`api.ts`) keeps for every other refusal: `message`
- * first, its Dutch `messageNl`, or `reasonNl` beside a `reason` that is the
- * same sentence, and never a `reasonNl` of another sentence; else `reason` and
- * its `reasonNl`. One reader, so no screen shows a managed refusal as its bare
- * code, and none shows a Dutch reader the English of a refusal that sent its
- * Dutch. A module of its own, not `operating-service.ts`, so a screen's tests
- * that stand in for the service still read a refusal through it.
+ * rule `serverMessage` (`api.ts`) keeps for every other refusal: `message`,
+ * and its Dutch `messageNl`, and nothing else. One reader, so no screen shows
+ * a refusal's sentence as its bare code, and none shows a Dutch reader the
+ * English of a refusal that sent its Dutch. A module of its own, not
+ * `operating-service.ts`, so a screen's tests that stand in for the service
+ * still read a refusal through it.
  */
 
 import type { DecisionRefused } from '@openmig/shared';
@@ -39,22 +38,14 @@ function sentence(en: string, nl: string | undefined): RefusalSentence {
 }
 
 /**
- * The sentence a refusal's body says, and its Dutch, or undefined when it says
- * none (no body, or one with only a code or a hint).
+ * The sentence a refusal's body says, `message`, and its Dutch, `messageNl`;
+ * or undefined when it says none (no body, or one with only a code).
  */
 export function refusalSentence(body: unknown): RefusalSentence | undefined {
   if (typeof body !== 'object' || body === null) return undefined;
-  const b = body as { message?: unknown; messageNl?: unknown; reason?: unknown; reasonNl?: unknown };
+  const b = body as { message?: unknown; messageNl?: unknown };
   const message = said(b.message);
-  if (message !== undefined) {
-    // Its Dutch is `messageNl`; or `reasonNl`, beside a `reason` that is the
-    // same sentence, as the rate limit answered its 429 until 0182 T3's last
-    // group (T7 drops it). A `reasonNl` of another sentence is not said for
-    // this one.
-    return sentence(message, said(b.messageNl) ?? (b.reason === message ? said(b.reasonNl) : undefined));
-  }
-  const reason = said(b.reason);
-  return reason === undefined ? undefined : sentence(reason, said(b.reasonNl));
+  return message === undefined ? undefined : sentence(message, said(b.messageNl));
 }
 
 /**

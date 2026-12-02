@@ -2,15 +2,15 @@
 
 /**
  * A REFUSAL'S WORDS, AND ITS DUTCH WHERE THE SERVER SENT IT (workplan 0182 T3,
- * T4).
+ * T4, T7).
  *
  * The screens that read a refused press themselves read it through one
  * helper, with the rule `serverMessage` keeps for every other refusal: both
- * editions' `message` and `messageNl` (the appliance's since 0182 T4); the
- * pair the API's rate limit answered until 0182 T3's last group, its Dutch
- * only as `reasonNl`, beside a `reason` that is the same sentence as `message`
- * (0182 §2.4), read until T7; and a bare `reason`, read until T7 too. No
- * server says a `hint` any more.
+ * editions' `message` and `messageNl` (the appliance's since 0182 T4), and
+ * nothing else since T7. The old fields are read no more: the pair the API's
+ * rate limit answered until 0182 T3's last group, its Dutch only as
+ * `reasonNl` beside a `reason` that was the same sentence as `message` (0182
+ * §2.4), a bare `reason`, and a `hint`. No server says any of them.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -43,10 +43,10 @@ describe('a refusal on these routes, in its words', () => {
     expect(refusalWords({ error: 'move_not_found', message: said })).toBe(said);
   });
 
-  it('still reads `reason`, as a door in front of the API\'s routes and a 500 say it until they move, then the code', () => {
-    expect(refusalWords({ error: 'not_ours', reason: 'It was there before this migration ran.' })).toBe(
-      'It was there before this migration ran.',
-    );
+  it('reads no `reason`, which no server says since 0182 T7: a body with only the old field says its code', () => {
+    // As a door in front of the API's routes said it until 0182 T3's last group.
+    const old: unknown = { error: 'not_ours', reason: 'It was there before this migration ran.' };
+    expect(refusalWords(old as { error: string })).toBe('not_ours');
     expect(refusalWords({ error: 'already_settled' })).toBe('already_settled');
   });
 
@@ -68,20 +68,13 @@ describe('a refusal on these routes, in its words', () => {
     expect(refusalWords(TOO_MANY, 'en')).toBe(TOO_MANY_EN);
   });
 
-  it('says the old pair in Dutch too, `reasonNl` beside a `reason` that is `message` (0182 §2.4), until T7', () => {
-    expect(refusalWords(OLD_PAIR, 'nl')).toBe(TOO_MANY_NL);
-    expect(refusalWords(OLD_PAIR, 'en')).toBe(TOO_MANY_EN);
-  });
-
-  it('never says a `reasonNl` of another sentence for `message`', () => {
-    expect(
-      refusalWords({ error: 'target_refused', message: SHARE_EN, reason: 'Another sentence.', reasonNl: SHARE_NL }, 'nl'),
-    ).toBe(SHARE_EN);
-  });
-
-  it('says a `reasonNl` beside its `reason`, as a body says them until it moves (0182 T3, group 5b)', () => {
-    expect(refusalWords({ error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL }, 'nl')).toBe(SHARE_NL);
-    expect(refusalWords({ error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL }, 'en')).toBe(SHARE_EN);
+  it('reads the old pair no more: a `reasonNl` is no Dutch of the refusal, only `messageNl` is (0182 T7)', () => {
+    const asUnknown = (body: unknown) => body as { error: string; message?: string };
+    expect(refusalWords(asUnknown(OLD_PAIR), 'nl')).toBe(TOO_MANY_EN);
+    expect(refusalWords(asUnknown(OLD_PAIR), 'en')).toBe(TOO_MANY_EN);
+    expect(refusalWords(asUnknown({ error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL }), 'nl')).toBe(
+      'target_refused',
+    );
   });
 
   it('says the English to a Dutch reader where no Dutch came', () => {
@@ -98,9 +91,9 @@ describe('the sentence a body says', () => {
       nl: SHARE_NL,
     });
     expect(refusalSentence(TOO_MANY)).toEqual({ en: TOO_MANY_EN, nl: TOO_MANY_NL });
-    expect(refusalSentence(OLD_PAIR)).toEqual({ en: TOO_MANY_EN, nl: TOO_MANY_NL });
     expect(refusalSentence({ error: 'address_unstated', message: SHARE_EN })).toEqual({ en: SHARE_EN });
-    expect(refusalSentence({ error: 'not_ours', reason: SHARE_EN })).toEqual({ en: SHARE_EN });
+    // The old pair's `message` is a sentence; its `reasonNl` is no Dutch of it (0182 T7).
+    expect(refusalSentence(OLD_PAIR)).toEqual({ en: TOO_MANY_EN });
   });
 
   it('is nothing for a body that says no sentence, so the page says its own line', () => {
@@ -114,6 +107,8 @@ describe('the sentence a body says', () => {
       { message: '' },
       { message: 3 },
       { reason: '' },
+      { error: 'not_ours', reason: SHARE_EN },
+      { error: 'target_refused', reason: SHARE_EN, reasonNl: SHARE_NL },
     ]) {
       expect(refusalSentence(body), JSON.stringify(body)).toBeUndefined();
     }

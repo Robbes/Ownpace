@@ -20,10 +20,10 @@ import { A_TEST_MIGRATIONS_SHARING_NAMED_NOTHING, type ShareGrantRow } from '@op
 const { fetchSharing, decideSharing, rescanSharing, DecisionRefusedError } = vi.hoisted(() => {
   class DecisionRefusedError extends Error {
     constructor(
-      readonly refusal: { error: string; message?: string; messageNl?: string; reason?: string; reasonNl?: string },
+      readonly refusal: { error: string; message?: string; messageNl?: string },
       readonly httpStatus: number,
     ) {
-      super(refusal.message ?? refusal.reason ?? refusal.error);
+      super(refusal.message ?? refusal.error);
       this.name = 'DecisionRefusedError';
     }
   }
@@ -422,8 +422,8 @@ describe('a refused rescan, in the reader’s language', () => {
  * in both languages (`message` and `messageNl`, since 0182 T3), and never in
  * the server's words; the page shows the half in its language, and the
  * English as served when no Dutch half came. The appliance says it the same
- * way since 0182 T4; a body that still says `reason` and `reasonNl` is read
- * too, until the last doors move (0182 T3, group 5b).
+ * way since 0182 T4, and since T7 a body in the old fields, `reason` and
+ * `reasonNl`, is read no more: no server says them.
  */
 describe('a refused share in the reader’s language', () => {
   const EN = 'The new system refused this share (status 403). Reference 0136f5aa.';
@@ -431,7 +431,7 @@ describe('a refused share in the reader’s language', () => {
 
   async function refusedIn(
     locale: 'en' | 'nl',
-    refusal: { error: string; message?: string; messageNl?: string; reason?: string; reasonNl?: string },
+    refusal: { error: string; message?: string; messageNl?: string },
     status = 409,
   ) {
     window.localStorage.setItem('ownpace.locale', locale);
@@ -487,9 +487,12 @@ describe('a refused share in the reader’s language', () => {
     expect(screen.queryByText(EN)).toBeNull();
   });
 
-  it('a body that still says `reason` and `reasonNl` is read too, until the last doors move', async () => {
-    await refusedIn('nl', { error: 'target_refused', reason: EN, reasonNl: NL });
-    expect(await screen.findByText(NL)).toBeInTheDocument();
+  it('a body in the old fields, `reason` and `reasonNl`, is read no more: it says its code (0182 T7)', async () => {
+    const old: unknown = { error: 'target_refused', reason: EN, reasonNl: NL };
+    await refusedIn('nl', old as { error: string });
+    expect(await screen.findByText('target_refused')).toBeInTheDocument();
+    expect(screen.queryByText(NL)).toBeNull();
+    expect(screen.queryByText(EN)).toBeNull();
   });
 
   it("a Dutch reader reads the rate limit's 429 in Dutch: its `messageNl` (0182 §2.4)", async () => {

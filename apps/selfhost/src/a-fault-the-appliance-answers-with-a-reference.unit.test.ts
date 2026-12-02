@@ -9,8 +9,10 @@
  * `params: <values>`. Asked to set aside a decision whose id is not one, it
  * answered with the id it was sent, the organisation's and the rest of the
  * statement's values, and printed them in its log. It now answers as the API's
- * `serverFault` does: a sentence with a reference, in the `error` field its
- * screens read, and the same reference in the log line and on its log page.
+ * `serverFault` does: a sentence with a reference, and the same reference in
+ * the log line and on its log page. In the one shape since workplan 0182 T7,
+ * as the API's catch answers: `error` the code, `unhandled`, and the sentence
+ * as `message`, where it was the `error`.
  *
  * The connectors name a host that cannot resolve, and the schedule never fires.
  */
@@ -79,11 +81,15 @@ describe('a request the appliance fails on', () => {
       printed.mockRestore();
     }
 
-    // The status and the field the appliance's screens read are as they were.
+    // The status is as it was; the body is the one shape (0182 T7).
     expect(res.status).toBe(500);
     const body = (await res.json()) as Record<string, unknown>;
-    expect(Object.keys(body)).toEqual(['error']);
-    const error = String(body.error);
+    expect(Object.keys(body)).toEqual(['error', 'message']);
+    expect(body.error).toBe('unhandled');
+    const error = String(body.message);
+    expect(error).toMatch(
+      /^Something went wrong answering this request — this is a fault in the appliance, not something your input caused\. Reference [0-9a-f]{8}: its log has the detail under it\.$/,
+    );
     const ref = /Reference ([0-9a-f]{8})/.exec(error)?.[1];
     expect(ref, `the answer carries no reference: ${error}`).toBeTruthy();
     expect(error).toContain('not something your input caused');

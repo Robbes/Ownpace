@@ -170,51 +170,18 @@ export function serverMessage(err: unknown): string {
     const reference = err.response?.status === 500 ? referenceIn(err) : undefined;
     if (reference) return tActive('answer.fault', { reference });
     if (data && typeof data === 'object') {
-      const d = data as {
-        message?: unknown;
-        messageNl?: unknown;
-        reason?: unknown;
-        reasonNl?: unknown;
-        error?: unknown;
-        details?: unknown;
-      };
-      const dutch = activeLocale() === 'nl';
+      // The one shape every refusal answers, on both editions (workplan 0182):
+      // the sentence is `message`, and its Dutch `messageNl` where the server
+      // has it, shown to a Dutch reader. Nothing else is read since 0182 T7:
+      // `error` is a code, for a program and never for the person who
+      // pressed, and the old fields (`reason`, `reasonNl`, `hint`) and a
+      // validation's `details` are no sentence of the refusal. A body that
+      // says no `message` is said as one with no body.
+      const d = data as { message?: unknown; messageNl?: unknown };
       if (typeof d.message === 'string' && d.message) {
-        // A refusal that brings its own Dutch (`messageNl`, beside `message`,
-        // as the link refusals and the migration cap do) is shown in it to a
-        // Dutch reader; everything else is shown as the server said it.
-        if (dutch && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
-        // Or its Dutch is `reasonNl`, beside a `reason` that is the same
-        // sentence: the API's rate limit answered its 429 so until 0182 T3's
-        // last group, and a Dutch reader read it in English (0182 T2). No
-        // door answers it now; T7 drops it. A `reasonNl` of another sentence
-        // is not said for this one.
-        if (dutch && d.reason === d.message && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
+        if (activeLocale() === 'nl' && typeof d.messageNl === 'string' && d.messageNl) return d.messageNl;
         return d.message;
       }
-      // `reason` is the OTHER shape this API answers with — 24 routes use it
-      // where 44 use `message`, and the connections routes are all in the first
-      // group. Without this the delete-in-use refusal renders as the bare code
-      // 'in_use' (it falls through to `error` below), which is how a sentence
-      // naming the migrations that block the delete became a word nobody can
-      // act on. Found on a phone, in Dutch, by the owner (workplan 0068).
-      if (typeof d.reason === 'string' && d.reason) {
-        // And its Dutch, `reasonNl`, to a Dutch reader (0182 T2).
-        if (dutch && typeof d.reasonNl === 'string' && d.reasonNl) return d.reasonNl;
-        return d.reason;
-      }
-      // Zod refusals from routes that answer `{error, details}` without a
-      // message: the sentences the schema wrote live on the issues. Showing
-      // only the label 'Validation error' would discard exactly the words the
-      // refusal exists to deliver (0037 T4).
-      if (Array.isArray(d.details)) {
-        const sentences = d.details
-          .map((i) => (i && typeof i === 'object' ? (i as { message?: unknown }).message : undefined))
-          .filter((m): m is string => typeof m === 'string' && m !== '');
-        if (sentences.length > 0) return sentences.join(' ');
-      }
-      if (unreachable(err)) return unreachableSentence(err);
-      if (typeof d.error === 'string' && d.error) return d.error;
     }
     if (unreachable(err)) return unreachableSentence(err);
     return err.message;

@@ -11,7 +11,8 @@
  * so a Dutch link holder read the limit in English. It reads the Dutch of the
  * sentence it shows, as `serverMessage` does, and never the Dutch of another
  * one. Since 0182 T3's last group the limiter answers `messageNl`
- * (`apps/api/src/api-rate-limit.ts`); the old pair is still read, until T7.
+ * (`apps/api/src/api-rate-limit.ts`), and since T7 the old pair is read no
+ * more: the one shape is `message` and `messageNl`, and nothing else.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -50,19 +51,14 @@ describe('linkRefusal: the Dutch of the sentence it shows', () => {
   it('nl: `messageNl` first, where both Dutch fields are there', () => {
     expect(linkRefusal(refused(409, { ...TOO_MANY, messageNl: 'De zin.' }), 'nl', t)).toBe('De zin.');
   });
-  it('nl: a `reasonNl` of another sentence than `message` is not said for it', () => {
-    const two = { message: 'The first sentence.', reason: 'Another sentence.', reasonNl: 'Een andere zin.' };
-    expect(linkRefusal(refused(409, two), 'nl', t)).toBe(two.message);
+  it('nl: the old pair is read no more: a `reasonNl` is no Dutch of the refusal, only `messageNl` is (0182 T7)', () => {
+    expect(linkRefusal(refused(429, OLD_PAIR), 'nl', t)).toBe(EN);
   });
-  it('nl: the old pair, `reasonNl` beside a `reason` that is `message`, is still said in Dutch, until T7', () => {
-    expect(linkRefusal(refused(429, OLD_PAIR), 'nl', t)).toBe(NL);
-  });
-  it('nl: a refusal that says why in `reason` alone, in its `reasonNl`', () => {
-    expect(linkRefusal(refused(410, { reason: 'Gone.', reasonNl: 'Weg.' }), 'nl', t)).toBe('Weg.');
+  it("nl: a body that says why in `reason` alone says no sentence: the page's own (0182 T7)", () => {
+    expect(linkRefusal(refused(410, { error: 'gone', reason: 'Gone.', reasonNl: 'Weg.' }), 'nl', t)).toBe('<link.unreadable>');
   });
   it('nl, with no Dutch: the English as served', () => {
     expect(linkRefusal(refused(429, { ...TOO_MANY, messageNl: '' }), 'nl', t)).toBe(EN);
-    expect(linkRefusal(refused(429, { ...OLD_PAIR, reasonNl: '' }), 'nl', t)).toBe(EN);
   });
   it("a failure with no sentence is the page's own", () => {
     expect(linkRefusal(refused(502, '<html>Bad gateway</html>'), 'nl', t)).toBe('<link.unreadable>');
@@ -119,9 +115,9 @@ describe('refusalSentence: the sentence of a refusal’s body, by the one rule',
     expect(refusalSentences(MOVED)).toEqual({ en: 'Not ready.', nl: 'Nog niet klaar.' });
   });
 
-  it('reads the rate limit in Dutch, in the one shape and in the old pair', () => {
+  it('reads the rate limit in Dutch in the one shape, and the old pair as its English alone (0182 T7)', () => {
     expect(refusalSentences(TOO_MANY)).toEqual({ en: EN, nl: NL });
-    expect(refusalSentences(OLD_PAIR)).toEqual({ en: EN, nl: NL });
+    expect(refusalSentences(OLD_PAIR)).toEqual({ en: EN, nl: EN });
   });
 
   it('says the English twice where the server has no Dutch, as `linkRefusal` does', () => {
@@ -133,6 +129,7 @@ describe('refusalSentence: the sentence of a refusal’s body, by the one rule',
 
   it('has nothing to say for a body with no sentence in it', () => {
     expect(refusalSentence({ error: 'json_only' }, 'nl')).toBeNull();
+    expect(refusalSentence({ error: 'gone', reason: 'Gone.', reasonNl: 'Weg.' }, 'en')).toBeNull();
     expect(refusalSentences('<html>Bad gateway</html>')).toBeNull();
     expect(refusalSentences(null)).toBeNull();
   });

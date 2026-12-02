@@ -24,8 +24,11 @@
  * `every-refusal-goes-through-the-writer.unit.test.ts`.
  *
  * A 500 is no refusal: the appliance answers a fault on its side with a
- * reference, in the request handler's catch (`index.ts`; workplan 0168), and
- * keeps that shape until the API's faults move (0182 T3, group 5b).
+ * reference, in the request handler's catch (`index.ts`; workplan 0168),
+ * through this writer's 500 case, `writeFault`, in the shape the API's faults
+ * answer since 0182 T3's last group (0182 T7): `error` a code and `message`
+ * the sentence, where the catch said its sentence as `error`, and the apply
+ * presses' `removed_not_recorded` said it as `reason`.
  *
  * A call that breaks the shape throws before anything is answered: a mistake
  * in our code, which the route's tests find, and which the request handler's
@@ -34,7 +37,16 @@
  */
 
 import { STATUS_CODES, type ServerResponse } from 'node:http';
-import { refusalBody, type DoorFields, type Refusal, type RefusalSaid, type RefusalWriter } from '@openmig/shared';
+import {
+  faultBody,
+  refusalBody,
+  type DoorFields,
+  type Fault,
+  type FaultSaid,
+  type Refusal,
+  type RefusalSaid,
+  type RefusalWriter,
+} from '@openmig/shared';
 
 /** This writer, as a call that breaks the shape is told: a 500 is the catch's. */
 const THIS_WRITER: RefusalWriter = {
@@ -57,6 +69,24 @@ export function writeRefusal<const S extends Refusal>(
   // Built first: a call that breaks the shape throws before the response is touched.
   const body = refusalBody(THIS_WRITER, status, said, fields);
   res.writeHead(status, { 'content-type': 'application/json' });
+  res.end(JSON.stringify(body));
+}
+
+/** The 500 case, as a call that breaks the shape is told. */
+const THE_500_CASE = { name: 'writeFault', statusName: (status: number) => STATUS_CODES[status] };
+
+/**
+ * The writer's 500 case (0182 T7): answer a fault as JSON, `{ error, message }`
+ * and nothing beside them, as the API's `writeFault` answers one, on the same
+ * rules (`faultBody`, `@openmig/shared`). Every call is named, with its reason,
+ * in `every-refusal-goes-through-the-writer.unit.test.ts`. Like
+ * `writeRefusal`, a call that breaks the shape throws before anything is
+ * answered.
+ */
+export function writeFault<const F extends Fault>(res: ServerResponse, said: FaultSaid<F>): void {
+  // Built first: a call that breaks the shape throws before the response is touched.
+  const body = faultBody(THE_500_CASE, said);
+  res.writeHead(500, { 'content-type': 'application/json' });
   res.end(JSON.stringify(body));
 }
 
