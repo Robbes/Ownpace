@@ -382,7 +382,7 @@ describe('the report route, whose parser is its own and runs first', () => {
     vi.stubEnv('ZAMMAD_TOKEN', 'test-token-not-real');
     const res = await json('/api/problem-reports', '{"description":"REPORT-H8","page":"/",');
     expect(res.status, res.text).toBe(400);
-    expect(res.body).toMatchObject({ error: 'invalid_report' });
+    expect(res.body).toEqual({ error: 'invalid_report', message: 'The report did not arrive as JSON this service reads.' });
     expect(res.text).not.toContain('fault on our side');
     expect(events).toEqual([]);
     heardNowhere(res, ['REPORT-H8']);
@@ -396,7 +396,7 @@ describe('the report route, whose parser is its own and runs first', () => {
       'content-encoding': 'gzip',
     });
     expect(res.status, res.text).toBe(400);
-    expect(res.body).toMatchObject({ error: 'invalid_report' });
+    expect(res.body).toEqual({ error: 'invalid_report', message: 'The report did not arrive as JSON this service reads.' });
     expect(res.text).not.toContain('fault on our side');
     expect(events).toEqual([]);
     expect(printed.filter((line) => /^(log|console)\.error:/.test(line))).toEqual([]);

@@ -435,10 +435,11 @@ describe('an account a person connected themselves', () => {
       .put(`/api/connections/${ANNAS_CIRRUX}/credentials`)
       .send({ values: { host: 'dav.cirrux.co', port: '443', username: 'anna@cirrux.example', password: 'placeholder-owner-knows' } });
     expect(rotated.status).toBe(409);
-    expect(rotated.body).toMatchObject({
+    // The rotation door in the one shape too (0182 T3): its Dutch kept, as `messageNl`.
+    expect(rotated.body).toEqual({
       error: 'connected_by_the_person',
-      reason: 'Anna connected this account themselves. Make them a new grant link to change it.',
-      reasonNl: 'Anna heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor Anna om het te wijzigen.',
+      message: 'Anna connected this account themselves. Make them a new grant link to change it.',
+      messageNl: 'Anna heeft dit account zelf verbonden. Maak een nieuwe toegangslink voor Anna om het te wijzigen.',
     });
     expect(await storedCreds(ANNAS_CIRRUX)).toEqual(before);
     const drive = await request(app).post('/api/migrations/cirrux/authorize').send({ connectionId: ANNAS_CIRRUX });

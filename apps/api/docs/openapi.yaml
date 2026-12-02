@@ -2556,7 +2556,11 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No such connection for this tenant, or another delete of it went first. }
         '409':
-          description: Still in use; the reason names how many and which migrations. Nothing is revoked on a refusal — the connection stays, and must keep working.
+          description: |
+            `in_use`: still in use. `message` names the migrations that use it;
+            beside it, `migrations` lists their names and `used` counts the uses,
+            for a page to say it in its reader's language. Nothing is revoked on a
+            refusal — the connection stays, and must keep working.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }

@@ -201,7 +201,8 @@ describe('PUT /api/connections/:id/credentials records who replaced the account'
     probe.meanwhile = () => pool.query(`DELETE FROM connection WHERE id = $1`, [TARGET]);
     const res = await replace(NEW);
     expect(res.status, JSON.stringify(res.body)).toBe(404);
-    expect(res.body.error).toBe('not_found');
+    // In the one shape (0182 T3), under the code an unknown connection is refused with.
+    expect(res.body).toEqual({ error: 'connection_not_found', message: 'No such connection.' });
     expect((await replacementsOf(TARGET)).rows, 'a stored account was recorded that was never stored').toEqual([]);
   });
 

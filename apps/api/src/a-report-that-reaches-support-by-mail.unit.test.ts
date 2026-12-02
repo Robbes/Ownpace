@@ -396,8 +396,10 @@ describe('the form, on a service with mail and no Zammad', () => {
     expect(res.body.error).toBe('report_not_delivered');
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ level: 'error', event: 'report.not-delivered', tenantId: TENANT });
-    expect(res.body.reason).toContain(`Reference ${events[0]!.reference}`);
-    expect(res.body.reason).toContain('What you wrote is still in the form');
+    // In the one shape (0182 T3): the sentence is `message`.
+    expect(res.body.message).toContain(`Reference ${events[0]!.reference}`);
+    expect(res.body.message).toContain('What you wrote is still in the form');
+    expect(res.body).not.toHaveProperty('reason');
     expect(lines.join('\n')).toContain(`[ref ${events[0]!.reference}]`);
     expect(lines.join('\n')).toContain('the relay is not taking mail');
   });
@@ -469,7 +471,7 @@ describe('the form, on a service with mail and no Zammad', () => {
     expect(REPORT_MAIL_DEADLINE_MS).toBeLessThanOrEqual(20_000);
     expect(res.status).toBe(502);
     expect(res.body.error).toBe('report_not_delivered');
-    expect(res.body.reason).toContain(`Reference ${events[0]!.reference}`);
+    expect(res.body.message).toContain(`Reference ${events[0]!.reference}`);
     expect(lines.join('\n')).toContain('the relay did not take the report mail within 20 seconds');
   });
 });
@@ -638,7 +640,7 @@ describe('a day of report mails, for every door together', () => {
     // A third person, well inside their own five an hour.
     const third = await request(a).post('/api/problem-reports').set('x-test-user', 'user-3').send({ description: 'x', page: '/' });
     expect(third.status).toBe(429);
-    expect(third.body.error).toBe('too_many_reports');
+    expect(third.body).toEqual({ error: 'too_many_reports', message: 'Many reports reached us today. Please try again tomorrow.' });
     expect(Number(third.headers['retry-after'])).toBeGreaterThan(60 * 60);
     expect(sent).toHaveLength(2);
     expect(warned.mock.calls.flat().join(' ')).toContain('report mails a day are used up');
@@ -854,10 +856,12 @@ describe("a link's report, on a service with mail and no Zammad", () => {
       expect((await doors[i % doors.length]!()).status).toBe(201);
     }
     expect(sent).toHaveLength(50);
-    for (const door of doors) {
+    for (const [i, door] of doors.entries()) {
       const res = await door();
       expect(res.status).toBe(429);
-      expect(res.body.reason).toBe('Many reports reached us today. Please try again tomorrow.');
+      // The signed-in form says it as `message` since workplan 0182 T3; a
+      // link's door, which moves with its own routes, as `reason`.
+      expect(i === 0 ? res.body.message : res.body.reason).toBe('Many reports reached us today. Please try again tomorrow.');
     }
     expect(sent).toHaveLength(50);
   });

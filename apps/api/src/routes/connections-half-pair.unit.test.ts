@@ -75,8 +75,10 @@ describe('POST /api/connections — the add-form door', () => {
       });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('half_client_pair');
-    expect(res.body.reason).toContain('clientId was sent without clientSecret');
-    expect(res.body.reason).not.toContain('not-a-real-secret');
+    // In the one shape (0182 T3): the sentence is `message`.
+    expect(res.body.message).toContain('clientId was sent without clientSecret');
+    expect(res.body.message).not.toContain('not-a-real-secret');
+    expect(res.body).not.toHaveProperty('reason');
   });
 
   it('leaves a Dropbox source alone — the same three names, its own application', async () => {
@@ -112,7 +114,8 @@ describe('PUT /api/connections/:id/credentials — the rotation door', () => {
       .send({ values: { username: 'someone@example.invalid', clientSecret: 'own-secret' } });
     expect(res.status).toBe(400);
     expect(res.body.error).toBe('half_client_pair');
-    expect(res.body.reason).toContain('clientSecret was sent without clientId');
-    expect(res.body.reason).not.toContain('own-secret');
+    expect(res.body.message).toContain('clientSecret was sent without clientId');
+    expect(res.body.message).not.toContain('own-secret');
+    expect(res.body).not.toHaveProperty('reason');
   });
 });

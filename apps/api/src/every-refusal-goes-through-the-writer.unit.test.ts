@@ -116,7 +116,6 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'routes/attention.ts': 1,
   'routes/billing/index.ts': 65,
   'routes/billing/webhooks.ts': 4,
-  'routes/connections.ts': 39,
   'routes/decisions.ts': 13,
   'routes/gifts.ts': 21,
   'routes/grant-password.ts': 12,
@@ -129,13 +128,11 @@ const WRITTEN_IN_PLACE: Readonly<Record<string, number>> = {
   'routes/permissions.ts': 7,
   'routes/person-link-routes.ts': 8,
   'routes/platform-pause.ts': 4,
-  'routes/problem-reports.ts': 11,
   'routes/setup.ts': 6,
   'routes/shared-addresses.ts': 2,
   'routes/support.ts': 54,
   'routes/tenants/index.ts': 22,
   'routes/tenants/members.ts': 23,
-  'routes/unreadable-answers.ts': 2,
   'routes/view.ts': 6,
   'undecodable-path.ts': 1,
   'unreadable-body.ts': 2,
@@ -162,7 +159,7 @@ const ANSWERED_ANOTHER_WAY: Readonly<Record<string, number>> = {
  * refusals to the writer, and never raised: raising one is the edit the
  * review refuses.
  */
-const CEILING = { inPlace: 391, anotherWay: 23 } as const;
+const CEILING = { inPlace: 339, anotherWay: 23 } as const;
 
 /** Where the ceilings started, on 2026-12-01: a ceiling may never pass these. */
 const AT_THE_START = { inPlace: 566, anotherWay: 23 } as const;

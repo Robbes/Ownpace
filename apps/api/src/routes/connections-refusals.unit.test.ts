@@ -12,10 +12,11 @@
  *
  * So the contract is what is pinned here: the machine-readable half must
  * survive, because that half is the only thing a Dutch screen can build a
- * Dutch sentence out of. `reason` stays English on purpose — an API consumer
- * with no dictionary is the one audience the old string genuinely served —
- * and these tests deliberately do NOT pin its wording, which is the client's
- * to stop depending on.
+ * Dutch sentence out of. The sentence stays English on purpose — an API
+ * consumer with no dictionary is the one audience the old string genuinely
+ * served — and these tests deliberately do NOT pin its wording, which is the
+ * client's to stop depending on. It is `message`, in the one shape every
+ * refusal answers (workplan 0182 T3); it was `reason` before.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -32,8 +33,10 @@ describe('the missing-fields refusal', () => {
     expect(refusal.fields).toEqual(['clientId', 'clientSecret']);
   });
 
-  it('keeps an English sentence for callers with no dictionary', () => {
-    expect(missingFieldsRefusal(['clientId']).reason).toContain('clientId');
+  it('keeps an English sentence for callers with no dictionary, as `message`', () => {
+    const refusal = missingFieldsRefusal(['clientId']);
+    expect(refusal.message).toContain('clientId');
+    expect(refusal).not.toHaveProperty('reason');
   });
 
   /**
