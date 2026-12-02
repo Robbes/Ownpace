@@ -380,7 +380,7 @@ function workflowProblems(workflow: string, www: string): string[] {
   const problems: string[] = [];
   const job = jobOf(workflow);
   if (!job) return ["images.yml has no nginx job: nothing builds the site's nginx before a machine does, on either platform"];
-  if (job.name !== 'build (nginx, ${{ matrix.arch }})') problems.push(`its name is ${String(job.name)}, not build (nginx, \${{ matrix.arch }}), which docs/testing.md names among the checks not to require`);
+  if (job.name !== 'build (nginx, ${{ matrix.arch }})') problems.push(`its name is ${String(job.name)}, not build (nginx, \${{ matrix.arch }}), which every-pr-check-is-classified and docs/testing.md name among the checks not to require`);
   if (job.if !== "github.event_name == 'pull_request'") problems.push(`it runs ${String(job.if)}, not on a pull request only`);
   if (JSON.stringify(job.permissions) !== JSON.stringify({ contents: 'read' })) problems.push(`its permissions are ${JSON.stringify(job.permissions)}, not contents: read`);
   const legs = (job.strategy?.matrix?.include ?? []).map((l) => `${String(l.arch)} on ${String(l.runner)}`);
