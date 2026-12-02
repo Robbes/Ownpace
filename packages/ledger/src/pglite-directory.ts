@@ -24,6 +24,7 @@ import {
   statfsSync,
   writeSync,
 } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { basename, dirname, join, resolve } from 'node:path';
 
 /** The PostgreSQL major this build's PGlite writes and opens (PGlite 0.6). */
@@ -64,14 +65,11 @@ export interface PgliteLayout {
   readonly root: string;
   /** The database directory's own name, the stem of every name beside it. */
   readonly name: string;
-  /** The carry-over's work area, present only while one runs or after one stopped. */
+  /**
+   * The carry-over's work area, present only while one runs or after one stopped: a directory per
+   * attempt in it (`CarryOverAttempt`).
+   */
   readonly work: string;
-  /** The copy of the 18 directory the old engine reads, never the original. */
-  readonly readCopy: string;
-  /** The new cluster the carry-over writes, renamed to `dir` at the swap. */
-  readonly newCluster: string;
-  /** Written once the check passed: the work area is ready to swap. */
-  readonly verified: string;
   /** The appliance's own lock on the database (`pglite-lock.ts`). */
   readonly lock: string;
   /** Every kept 18 directory's name starts with this. */
@@ -82,18 +80,72 @@ export function pgliteLayout(dataDir: string): PgliteLayout {
   const dir = resolve(dataDir);
   const root = dirname(dir);
   const name = basename(dir);
-  const work = join(root, `${name}.carry-over`);
   return {
     dir,
     root,
     name,
-    work,
-    readCopy: join(work, `read-postgresql-${CARRIED_FROM_POSTGRES_MAJOR}`),
-    newCluster: join(work, `new-postgresql-${PGLITE_POSTGRES_MAJOR}`),
-    verified: join(work, 'verified.json'),
+    work: join(root, `${name}.carry-over`),
     lock: join(root, `${name}.lock`),
     keptPrefix: `${name}.postgresql-${CARRIED_FROM_POSTGRES_MAJOR}-`,
   };
+}
+
+/**
+ * One carry-over's own directory in the work area. A start stopped mid-way can leave its
+ * carry-over's process running a while (a long statement holds it from noticing), so the next
+ * start never writes where that one may still write: each attempt has a directory of its own.
+ */
+export interface CarryOverAttempt {
+  readonly dir: string;
+  /** The copy of the 18 directory the old engine reads, never the original. */
+  readonly readCopy: string;
+  /** The new cluster the carry-over writes, renamed to the database's directory at the swap. */
+  readonly newCluster: string;
+  /** Written once the check passed: the attempt is ready to swap. */
+  readonly verified: string;
+}
+
+const ATTEMPT_PREFIX = 'attempt-';
+
+export function attemptAt(dir: string): CarryOverAttempt {
+  return {
+    dir,
+    readCopy: join(dir, `read-postgresql-${CARRIED_FROM_POSTGRES_MAJOR}`),
+    newCluster: join(dir, `new-postgresql-${PGLITE_POSTGRES_MAJOR}`),
+    verified: join(dir, 'verified.json'),
+  };
+}
+
+/** A new attempt's directory: named by when it began, so attempts sort in order, and never shared. */
+export function newAttempt(layout: PgliteLayout, at: Date): CarryOverAttempt {
+  return attemptAt(join(layout.work, `${ATTEMPT_PREFIX}${stampOf(at)}-${randomBytes(4).toString('hex')}`));
+}
+
+/** The attempts in the work area, oldest first. */
+export function attemptsIn(layout: PgliteLayout): CarryOverAttempt[] {
+  let names: string[];
+  try {
+    names = readdirSync(layout.work);
+  } catch (err) {
+    if (codeOf(err) === 'ENOENT' || codeOf(err) === 'ENOTDIR') return [];
+    throw err;
+  }
+  return names
+    .filter((n) => n.startsWith(ATTEMPT_PREFIX))
+    .sort()
+    .map((n) => join(layout.work, n))
+    .filter((p) => lstatSync(p).isDirectory())
+    .map(attemptAt);
+}
+
+/** The newest attempt whose check passed, by its mark, with its new cluster in place; or null. */
+export function checkedAttempt(layout: PgliteLayout): { attempt: CarryOverAttempt; summary: CarryOverSummary } | null {
+  for (const attempt of attemptsIn(layout).reverse()) {
+    if (pgVersionOf(attempt.newCluster) !== PGLITE_POSTGRES_MAJOR) continue;
+    const summary = readVerified(attempt.verified);
+    if (summary !== null) return { attempt, summary };
+  }
+  return null;
 }
 
 function codeOf(err: unknown): string | undefined {
@@ -117,13 +169,21 @@ export function pgVersionOf(dir: string): string | null {
   }
 }
 
-/** The name a kept 18 directory gets: the database's, the major and the moment, in UTC. */
-export function keptName(layout: PgliteLayout, at: Date): string {
-  const stamp = at.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-  return `${layout.keptPrefix}${stamp}`;
+/** A moment as names here carry it: `20261202T081500Z`, in UTC. */
+function stampOf(at: Date): string {
+  return at.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
-/** The kept 18 directories beside the database, oldest first. */
+/** The name a kept 18 directory gets: the database's, the major and the moment, in UTC. */
+export function keptName(layout: PgliteLayout, at: Date): string {
+  return `${layout.keptPrefix}${stampOf(at)}`;
+}
+
+/**
+ * The kept 18 directories beside the database, oldest first. Where the file system does not tell
+ * case apart (Windows, macOS), neither does this: a kept directory renamed in another case, or a
+ * database directory named so, is still found.
+ */
 export function keptDirectories(layout: PgliteLayout): string[] {
   let names: string[];
   try {
@@ -132,8 +192,10 @@ export function keptDirectories(layout: PgliteLayout): string[] {
     if (codeOf(err) === 'ENOENT') return [];
     throw err;
   }
+  const fold = process.platform === 'win32' || process.platform === 'darwin' ? (n: string) => n.toLowerCase() : (n: string) => n;
+  const prefix = fold(layout.keptPrefix);
   return names
-    .filter((n) => n.startsWith(layout.keptPrefix))
+    .filter((n) => fold(n).startsWith(prefix))
     .sort()
     .map((n) => join(layout.root, n))
     .filter((p) => lstatSync(p).isDirectory());

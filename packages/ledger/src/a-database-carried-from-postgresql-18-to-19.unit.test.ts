@@ -19,7 +19,7 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PGlite as PGlite18 } from 'pglite-postgres18';
 import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
@@ -27,9 +27,9 @@ import { pgcrypto as pgcrypto18 } from 'pglite-postgres18/contrib/pgcrypto';
 import type { LedgerConnection, LedgerDriver } from './driver.ts';
 import { runMigrations, listMigrationVersions } from './migrate.ts';
 import { createPgliteDb } from './pglite-driver.ts';
-import { flushTree, keptDirectories, pgVersionOf, pgliteLayout, readVerified } from './pglite-directory.ts';
+import { attemptAt, flushTree, keptDirectories, pgVersionOf, pgliteLayout, readVerified } from './pglite-directory.ts';
 import { holdPgliteLock } from './pglite-lock.ts';
-import { PgliteNotReady, readyPgliteDirectory } from './pglite-ready.ts';
+import { PgliteNotReady, moveCommand, readyPgliteDirectory, removeCommand, renameSoon } from './pglite-ready.ts';
 import { carryOver } from './pglite-carry-over.ts';
 
 const MIGRATIONS = fileURLToPath(new URL('../migrations', import.meta.url));
@@ -56,6 +56,55 @@ let scratch: string;
 let template: string; // an appliance's 18 directory, made once and copied for each case
 let carriedRoot: string; // where the first case carried one over, for the case that stops inside the swap
 const quiet = { info: () => {}, warn: () => {} };
+const SUMMARY = { fromVersion: '18.7', toVersion: '19.0', tables: 34, rows: 4270, sequences: 0, migrations: 73, carrySeconds: 1, checkSeconds: 1, bytesBefore: 1, bytesAfter: 1, sameButPrinted: [] };
+
+/** A directory that reads as PostgreSQL 18's: enough for the start, which reads PG_VERSION and sizes. */
+function fakeCluster18(dir: string): void {
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'PG_VERSION'), '18\n');
+}
+
+/** A carry-over's program that agrees at once, writing a 19 cluster and its mark, and keeps what it was given. */
+interface ChildInput {
+  readonly from: string;
+  readonly readCopy: string;
+  readonly to: string;
+  readonly verified: string;
+}
+
+function agreeingCarryOver(root: string): { script: string; inputs: () => ChildInput[] } {
+  const record = join(root, 'inputs.jsonl');
+  const script = join(root, 'a-carry-over-that-agrees.mjs');
+  writeFileSync(
+    script,
+    `import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+const input = JSON.parse(process.argv[2]);
+appendFileSync(${JSON.stringify(record)}, JSON.stringify(input) + '\\n');
+mkdirSync(input.to, { recursive: true });
+writeFileSync(join(input.to, 'PG_VERSION'), '19\\n');
+const summary = ${JSON.stringify(SUMMARY)};
+writeFileSync(input.verified, JSON.stringify(summary));
+process.stdout.write('PGLITE-CARRY-OVER-RESULT ' + JSON.stringify({ ok: true, summary }) + '\\n');
+`,
+  );
+  return {
+    script,
+    inputs: () =>
+      existsSync(record)
+        ? readFileSync(record, 'utf8').trim().split('\n').map((l) => JSON.parse(l) as ChildInput)
+        : [],
+  };
+}
+
+/** A carry-over's attempt a start left in the work area, its new cluster checked when `mark` is given. */
+function leftAttempt(dir: string, name: string, mark?: string) {
+  const attempt = attemptAt(join(pgliteLayout(dir).work, name));
+  mkdirSync(attempt.newCluster, { recursive: true });
+  writeFileSync(join(attempt.newCluster, 'PG_VERSION'), '19\n');
+  if (mark !== undefined) writeFileSync(attempt.verified, mark);
+  return attempt;
+}
 
 function freshRoot(): string {
   const root = mkdtempSync(join(scratch, 'root-'));
@@ -197,9 +246,12 @@ describe('an appliance\'s PostgreSQL 18 directory, at the first start on Postgre
     // still in the work area, and an empty directory where the start's writable-check made one.
     const keptFrom = keptDirectories(pgliteLayout(join(carriedRoot, 'pglite')))[0]!;
     cpSync(keptFrom, join(root, 'pglite.postgresql-18-20261202T080000Z'), { recursive: true });
-    mkdirSync(layout.work, { recursive: true });
-    cpSync(join(carriedRoot, 'pglite'), layout.newCluster, { recursive: true });
-    writeFileSync(layout.verified, JSON.stringify({ fromVersion: '18.7', toVersion: '19.0', tables: 34, rows: 4270, sequences: 0, migrations: 73, carrySeconds: 1, checkSeconds: 1, bytesBefore: 1, bytesAfter: 1, sameButPrinted: [] }));
+    const attempt = attemptAt(join(layout.work, 'attempt-20261202T075900Z-00000000'));
+    mkdirSync(attempt.dir, { recursive: true });
+    cpSync(join(carriedRoot, 'pglite'), attempt.newCluster, { recursive: true });
+    writeFileSync(attempt.verified, JSON.stringify(SUMMARY));
+    // An older attempt, stopped before its check: never the one moved.
+    leftAttempt(dir, 'attempt-20261202T070000Z-00000000');
     mkdirSync(dir);
 
     const ready = await readyPgliteDirectory({ dir, log: quiet });
@@ -244,6 +296,27 @@ describe('an appliance\'s PostgreSQL 18 directory, at the first start on Postgre
     const died = await readyPgliteDirectory({ dir, log: quiet, carryOverScript: silent }).catch((e: unknown) => e);
     expect((died as Error).message).toMatch(/its process ended with 9 before it said it was done; it said: out of memory/);
     expect(sums(dir)).toEqual(before);
+  }, 60_000);
+
+  it('carries over in a directory of its own, never where a stopped start\'s process may still write', async () => {
+    const root = freshRoot();
+    const dir = join(root, 'pglite');
+    fakeCluster18(dir);
+    const layout = pgliteLayout(dir);
+    // What a stopped start leaves, its process perhaps still writing: an attempt of its own.
+    const stopped = leftAttempt(dir, 'attempt-20261202T070000Z-0badc0de');
+    const { script, inputs } = agreeingCarryOver(root);
+    const ready = await readyPgliteDirectory({ dir, log: quiet, carryOverScript: script });
+    expect(pgVersionOf(dir)).toBe('19');
+    const [input] = inputs();
+    expect(input).toBeDefined();
+    for (const p of [input!.readCopy, input!.to, input!.verified]) {
+      expect(p.startsWith(join(layout.work, 'attempt-')), p).toBe(true);
+      expect(p.startsWith(stopped.dir), p).toBe(false);
+    }
+    expect(dirname(input!.to)).toBe(dirname(input!.verified));
+    expect(existsSync(layout.work)).toBe(false);
+    expect(ready.carriedOver?.kept).toMatch(/pglite\.postgresql-18-\d{8}T\d{6}Z$/);
   }, 60_000);
 
   it('removes a work area an earlier carry-over left beside an 18 directory, and begins again', async () => {
@@ -292,15 +365,13 @@ describe('what else a start can find where the database should be', () => {
     for (const mark of ['', '{"fromVersion": "18.7", "toVer']) {
       const root = freshRoot();
       const dir = join(root, 'pglite');
-      const layout = pgliteLayout(dir);
       fakeCluster(join(root, 'pglite.postgresql-18-20261202T080000Z'), '18');
-      fakeCluster(layout.newCluster, '19');
-      writeFileSync(layout.verified, mark);
+      const attempt = leftAttempt(dir, 'attempt-20261202T075900Z-00000000', mark);
       const refused = await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e);
       expect(refused, JSON.stringify(mark)).toBeInstanceOf(PgliteNotReady);
       expect((refused as Error).message).toMatch(/There is no database in .*Nothing was changed/);
       expect(pgVersionOf(dir)).toBeNull();
-      expect(pgVersionOf(layout.newCluster)).toBe('19');
+      expect(pgVersionOf(attempt.newCluster)).toBe('19');
     }
   });
 
@@ -309,10 +380,74 @@ describe('what else a start can find where the database should be', () => {
     const dir = join(root, 'pglite');
     const kept = join(root, 'pglite.postgresql-18-20261202T080000Z');
     fakeCluster(kept, '18');
-    await expect(readyPgliteDirectory({ dir, log: quiet })).rejects.toThrow(
+    const refused = (await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e)) as Error;
+    expect(refused).toBeInstanceOf(PgliteNotReady);
+    expect(refused.message).toMatch(
       new RegExp(`There is no database in .*pglite, and beside it is .*pglite\\.postgresql-18-20261202T080000Z.*rename`),
     );
+    // The command, as the operator runs it here.
+    expect(refused.message).toContain(moveCommand(root, 'pglite.postgresql-18-20261202T080000Z', 'pglite'));
     expect(existsSync(kept)).toBe(true);
+  });
+
+  it('refuses, and keeps, a checked database whose kept 18 directory is gone from beside it', async () => {
+    // Stopped between the swap's renames, and the kept directory renamed or removed since: the
+    // checked cluster is the one copy of the ledger left, and is never removed unasked.
+    const root = freshRoot();
+    const dir = join(root, 'pglite');
+    const attempt = leftAttempt(dir, 'attempt-20261202T075900Z-00000000', JSON.stringify(SUMMARY));
+    const refused = (await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e)) as Error;
+    expect(refused).toBeInstanceOf(PgliteNotReady);
+    expect(refused.message).toMatch(/checked PostgreSQL 19 database waits at .*new-postgresql-19.*Nothing was changed/);
+    expect(pgVersionOf(attempt.newCluster)).toBe('19');
+    expect(readVerified(attempt.verified)).toEqual(SUMMARY);
+  });
+
+  it('refuses an 18 database a release before made where a stopped swap left none, keeping all three', async () => {
+    // Between the swap's renames the release before was started: it found no database, and made a
+    // new one. Carrying that over would put an empty ledger in the checked one's place.
+    const root = freshRoot();
+    const dir = join(root, 'pglite');
+    fakeCluster(dir, '18');
+    const kept = join(root, 'pglite.postgresql-18-20261202T080000Z');
+    fakeCluster(kept, '18');
+    const attempt = leftAttempt(dir, 'attempt-20261202T075900Z-00000000', JSON.stringify(SUMMARY));
+    const refused = (await readyPgliteDirectory({ dir, log: quiet }).catch((e: unknown) => e)) as Error;
+    expect(refused).toBeInstanceOf(PgliteNotReady);
+    expect(refused.message).toMatch(/a release before this one .*made a new database/);
+    expect(refused.message).toMatch(/Nothing was changed/);
+    expect(pgVersionOf(dir)).toBe('18');
+    expect(pgVersionOf(kept)).toBe('18');
+    expect(pgVersionOf(attempt.newCluster)).toBe('19');
+  });
+
+  it('finds a kept directory whatever the case of its name where the file system does not tell case apart', () => {
+    const root = freshRoot();
+    const layout = pgliteLayout(join(root, 'pglite'));
+    const kept = join(root, 'PGlite.postgresql-18-20261202T080000Z');
+    fakeCluster(kept, '18');
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' });
+      expect(keptDirectories(layout)).toEqual([kept]);
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
+    if (process.platform === 'linux') expect(keptDirectories(layout)).toEqual([]);
+  });
+
+  it('names its commands where the operator runs them: for the image, in the quickstart\'s helper container', () => {
+    // The image keeps its data at /data/state, the volume the quickstart's helper mounts at /data.
+    expect(moveCommand('/data/state', 'pglite.postgresql-18-20261202T080000Z', 'pglite')).toBe(
+      'docker run --rm -v ownpace-selfhost_appdata:/data alpine mv /data/pglite.postgresql-18-20261202T080000Z /data/pglite',
+    );
+    expect(removeCommand('/data/state', 'pglite.postgresql-18-20261202T080000Z')).toBe(
+      'docker run --rm -v ownpace-selfhost_appdata:/data alpine rm -r /data/pglite.postgresql-18-20261202T080000Z',
+    );
+    if (process.platform !== 'win32') {
+      expect(moveCommand('/srv/ownpace', 'pglite', 'pglite.aside')).toBe("mv '/srv/ownpace/pglite' '/srv/ownpace/pglite.aside'");
+      expect(removeCommand('/srv/ownpace', 'pglite.carry-over')).toBe("rm -r '/srv/ownpace/pglite.carry-over'");
+    }
   });
 
   it('leaves a new install to PGlite, making nothing itself', async () => {
@@ -356,6 +491,66 @@ describe('what else a start can find where the database should be', () => {
     expect(layout.work).toBe('/data/state/pglite.carry-over');
     expect(layout.lock).toBe('/data/state/pglite.lock');
     expect(layout.keptPrefix).toBe('pglite.postgresql-18-');
+  });
+});
+
+describe('the swap', () => {
+  it('tries a rename again for a few seconds on Windows while another program holds a file, and once elsewhere', async () => {
+    const held = Object.assign(new Error('EBUSY: resource busy or locked, rename'), { code: 'EBUSY' });
+    let tries = 0;
+    const waits: number[] = [];
+    const sleep = async (ms: number) => {
+      waits.push(ms);
+    };
+    await renameSoon('a', 'b', {
+      rename: () => {
+        tries += 1;
+        if (tries < 3) throw held;
+      },
+      sleep,
+      platform: 'win32',
+    });
+    expect(tries).toBe(3);
+    expect(waits).toEqual([50, 100]);
+
+    // Held for good: given up after some six seconds of waiting, with Windows' own answer.
+    waits.length = 0;
+    const always = () => {
+      throw held;
+    };
+    await expect(renameSoon('a', 'b', { rename: always, sleep, platform: 'win32' })).rejects.toThrow(/EBUSY/);
+    expect(waits.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(6_000);
+
+    // Elsewhere, and for any other answer, at once.
+    waits.length = 0;
+    await expect(renameSoon('a', 'b', { rename: always, sleep, platform: 'linux' })).rejects.toThrow(/EBUSY/);
+    const gone = Object.assign(new Error('ENOENT: no such file or directory, rename'), { code: 'ENOENT' });
+    await expect(
+      renameSoon('a', 'b', {
+        rename: () => {
+          throw gone;
+        },
+        sleep,
+        platform: 'win32',
+      }),
+    ).rejects.toThrow(/ENOENT/);
+    expect(waits).toEqual([]);
+  });
+
+  it('swaps nothing when the carry-over says it is done but its checked database is not there', async () => {
+    const root = freshRoot();
+    const dir = join(root, 'pglite');
+    fakeCluster18(dir);
+    const saysDone = join(root, 'a-carry-over-that-says-done.mjs');
+    writeFileSync(
+      saysDone,
+      `process.stdout.write('PGLITE-CARRY-OVER-RESULT ' + JSON.stringify({ ok: true, summary: ${JSON.stringify(SUMMARY)} }) + '\\n');`,
+    );
+    const refused = (await readyPgliteDirectory({ dir, log: quiet, carryOverScript: saysDone }).catch((e: unknown) => e)) as Error;
+    expect(refused).toBeInstanceOf(PgliteNotReady);
+    expect(refused.message).toMatch(/said it was done, but the checked database is not where it said/);
+    expect(pgVersionOf(dir)).toBe('18');
+    expect(keptDirectories(pgliteLayout(dir))).toEqual([]);
   });
 });
 

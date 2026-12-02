@@ -4,14 +4,15 @@
  * Before anything opens an appliance's PGlite database: read what is there,
  * and carry a PostgreSQL 18 directory over to 19 (workplan 0181 §3.1, §3.3).
  *
- * | `PG_VERSION` | The work area | A kept 18 directory | What happens |
+ * | `PG_VERSION` | A checked attempt | A kept 18 directory | What happens |
  * |---|---|---|---|
- * | `18` | any | any | The work area goes, and the carry-over begins (again). |
- * | none | checked | present | A stop between the swap's two renames: the second is done now. |
- * | none | not checked, or none | present | Refused: the kept directory is named, and how to put it back. |
- * | none | not checked, or none | none | A new install: PGlite makes a 19 cluster, as before. |
- * | `19` | present | any | The leftover work area goes, with a line, and the start goes on. |
- * | `19` | none | any | Opened as before. |
+ * | `18` | present | present | Refused: a stop between the swap's renames, and since then a release before made a new database. |
+ * | `18` | otherwise | | The work area goes, and the carry-over begins (again), in an attempt of its own. |
+ * | none | present | present | A stop between the swap's two renames: the second is done now. |
+ * | none | none | present | Refused: the kept directory is named, and how to put it back. |
+ * | none | present | none | Refused: the checked database is named, and kept. |
+ * | none | none | none | A new install: PGlite makes a 19 cluster, as before. |
+ * | `19` | | | Opened as before; a leftover work area goes, with a line. |
  * | anything else | | | Refused, naming the version and the directory. |
  *
  * A carry-over is never half resumed, only finished or begun again. It runs in
@@ -21,7 +22,7 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, renameSync, rmSync, rmdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -31,12 +32,14 @@ import {
   CARRY_OVER_RESULT,
   PGLITE_POSTGRES_MAJOR,
   bytesIn,
+  checkedAttempt,
   flushDirectory,
   freeBytesAt,
   isEmptyDirectory,
   keptDirectories,
   keptName,
   mb,
+  newAttempt,
   pgVersionOf,
   pgliteLayout,
   readVerified,
@@ -91,17 +94,103 @@ const WAYS_ON = (layout: PgliteLayout) =>
   `Nothing in ${layout.dir} was changed. Start the appliance again to try again (each start begins ` +
   `the carry-over anew), or go back to the release it came from, which opens the directory as before.`;
 
+/**
+ * Where the appliance's image keeps its data: the `appdata` volume, which the
+ * quickstart's helper container mounts at /data instead (its *Upgrades*).
+ */
+const IMAGE_DATA_ROOT = '/data/state';
+const QUICKSTART_HELPER = 'docker run --rm -v ownpace-selfhost_appdata:/data alpine';
+
+function inTheHelper(name: string): string {
+  return `/data/${name.split(sep).join('/')}`;
+}
+
+/**
+ * The command that moves an entry of the data root to another name there, as the operator runs
+ * it: in PowerShell on Windows, in the quickstart's helper container for the image, and with
+ * `mv` elsewhere. `from` and `to` are relative to the data root.
+ */
+export function moveCommand(root: string, from: string, to: string): string {
+  if (process.platform === 'win32') {
+    return `Move-Item -LiteralPath '${join(root, from)}' -Destination '${join(root, to)}'`;
+  }
+  if (root === IMAGE_DATA_ROOT) return `${QUICKSTART_HELPER} mv ${inTheHelper(from)} ${inTheHelper(to)}`;
+  return `mv '${join(root, from)}' '${join(root, to)}'`;
+}
+
+/** The command that removes an entry of the data root, as `moveCommand` writes it. */
+export function removeCommand(root: string, name: string): string {
+  if (process.platform === 'win32') return `Remove-Item -Recurse -Force '${join(root, name)}'`;
+  if (root === IMAGE_DATA_ROOT) return `${QUICKSTART_HELPER} rm -r ${inTheHelper(name)}`;
+  return `rm -r '${join(root, name)}'`;
+}
+
 /** The line a start logs for each kept directory, while it is there. */
 export function keptLine(kept: KeptDirectory): string {
-  const how =
-    process.platform === 'win32'
-      ? `Remove-Item -Recurse -Force '${kept.path}'`
-      : `rm -r '${kept.path}' (in the container: the quickstart's "Upgrades" says how)`;
+  const root = dirname(kept.path);
   return (
     `[pglite] the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory from before the carry-over is kept at ` +
     `${kept.path} (${mb(kept.bytes)}): the way back to the release before. Once this release runs as ` +
-    `it should, remove it: ${how}`
+    `it should, remove it: ${removeCommand(root, relative(root, kept.path))}`
   );
+}
+
+function codeOf(err: unknown): string | undefined {
+  return (err as { code?: string } | null)?.code;
+}
+
+/**
+ * The work area, removed as far as it can be. An attempt a stopped start left can still be held by
+ * its process (on Windows a file that is open cannot go): what stays is tried again at the next
+ * start, and never written to, since every attempt writes in a directory of its own.
+ */
+function removeWorkArea(layout: PgliteLayout, log: Logger): void {
+  try {
+    rmSync(layout.work, { recursive: true, force: true, maxRetries: 2 });
+  } catch (err) {
+    log.warn(
+      `[pglite] the carry-over's work area ${layout.work} could not be removed whole (${codeOf(err) ?? (err as Error).message}): ` +
+        'a process may still hold part of it. The next start tries again',
+    );
+  }
+}
+
+/** The codes Windows answers a rename with while another program holds a file of it open a moment. */
+const HELD_ON_WINDOWS = new Set(['EPERM', 'EBUSY', 'EACCES']);
+
+/**
+ * A rename, tried again for a few seconds on Windows, where a virus scanner, an indexer or a backup
+ * holds a file open for a moment and the rename is refused meanwhile. Elsewhere it is one rename.
+ * Exported for its test.
+ */
+export async function renameSoon(
+  from: string,
+  to: string,
+  how: {
+    readonly rename?: (from: string, to: string) => void;
+    readonly sleep?: (ms: number) => Promise<void>;
+    readonly platform?: NodeJS.Platform;
+  } = {},
+): Promise<void> {
+  const rename = how.rename ?? renameSync;
+  const sleep = how.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const platform = how.platform ?? process.platform;
+  for (let wait = 50; ; wait *= 2) {
+    try {
+      rename(from, to);
+      return;
+    } catch (err) {
+      if (platform !== 'win32' || !HELD_ON_WINDOWS.has(codeOf(err) ?? '') || wait > 3200) throw err;
+      await sleep(wait);
+    }
+  }
+}
+
+/** Why a rename in the data root was refused, and what to do about it, where the appliance runs. */
+function renameHint(): string {
+  return process.platform === 'win32'
+    ? 'another program may hold a file in it open (a virus scanner, a backup, an Explorer window): close it'
+    : 'if it is a mount point of its own, mount the directory that holds it instead';
 }
 
 /**
@@ -114,11 +203,30 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
   const layout = pgliteLayout(options.dir);
   const version = pgVersionOf(layout.dir);
   const keptNow = () => keptDirectories(layout).map((path) => ({ path, bytes: bytesIn(path) }));
+  const named = (path: string) => relative(layout.root, path);
 
   if (version === CARRIED_FROM_POSTGRES_MAJOR) {
+    const checked = checkedAttempt(layout);
+    const kept = keptDirectories(layout);
+    if (checked !== null && kept.length > 0) {
+      // A stop between the swap's renames, and since then a release before this one found no
+      // database and made a new one. Carrying that over would put its ledger in the checked one's
+      // place, and remove the checked one: which to keep is the operator's to say.
+      const last = kept[kept.length - 1]!;
+      throw new PgliteNotReady(
+        `There is a PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} database in ${layout.dir}, and beside it ${last}, ` +
+          `the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory a carry-over kept, and ${checked.attempt.newCluster}, ` +
+          `the PostgreSQL ${PGLITE_POSTGRES_MAJOR} database it carried over and checked: the carry-over stopped ` +
+          `between its two renames, and a release before this one has since started and made a new database ` +
+          `in ${layout.dir}. Nothing was changed. If that new database holds nothing you need, move it aside ` +
+          `(${moveCommand(layout.root, layout.name, `${layout.name}.made-meanwhile`)}) and start this release again: it ` +
+          `finishes the move. To carry over the database in ${layout.dir} instead, remove the checked one ` +
+          `(${removeCommand(layout.root, named(layout.work))}) and start again.`,
+      );
+    }
     if (existsSync(layout.work)) {
       log.warn(`[pglite] an earlier carry-over did not finish; its work area ${layout.work} is removed, and it begins again`);
-      rmSync(layout.work, { recursive: true, force: true });
+      removeWorkArea(layout, log);
     }
     const carriedOver = await carryOverNow(layout, options, log);
     return { carriedOver, kept: keptNow() };
@@ -127,7 +235,7 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
   if (version === PGLITE_POSTGRES_MAJOR) {
     if (existsSync(layout.work)) {
       log.warn(`[pglite] a carry-over's work area was left at ${layout.work}; the database is a PostgreSQL ${PGLITE_POSTGRES_MAJOR} one, so it is removed`);
-      rmSync(layout.work, { recursive: true, force: true });
+      removeWorkArea(layout, log);
     }
     return { kept: keptNow() };
   }
@@ -143,30 +251,43 @@ export async function readyPgliteDirectory(options: ReadyPgliteOptions): Promise
   // No cluster at the directory: a new install, a stop inside the swap, or a directory gone.
   const kept = keptDirectories(layout);
   // A mark cut short (a stop while it was written) reads as not checked: nothing is moved on it.
-  const summary = pgVersionOf(layout.newCluster) === PGLITE_POSTGRES_MAJOR ? readVerified(layout.verified) : null;
+  const checked = checkedAttempt(layout);
   const usable = !existsSync(layout.dir) || isEmptyDirectory(layout.dir);
-  if (kept.length > 0 && summary !== null && usable) {
+  if (kept.length > 0 && checked !== null && usable) {
     // Stopped between the two renames: the 18 directory is kept already, the checked one waits.
     if (existsSync(layout.dir)) rmdirSync(layout.dir);
-    renameSync(layout.newCluster, layout.dir);
+    await renameSoon(checked.attempt.newCluster, layout.dir);
     flushDirectory(layout.root);
-    rmSync(layout.work, { recursive: true, force: true });
+    removeWorkArea(layout, log);
     const keptPath = kept[kept.length - 1]!;
     log.warn(`[pglite] a carry-over stopped inside its swap; the checked PostgreSQL ${PGLITE_POSTGRES_MAJOR} directory is now ${layout.dir}`);
-    return { carriedOver: { ...summary, kept: keptPath }, kept: keptNow() };
+    return { carriedOver: { ...checked.summary, kept: keptPath }, kept: keptNow() };
   }
   if (kept.length > 0) {
     const last = kept[kept.length - 1]!;
     throw new PgliteNotReady(
       `There is no database in ${layout.dir}, and beside it is ${last}, the PostgreSQL ` +
         `${CARRIED_FROM_POSTGRES_MAJOR} directory a carry-over kept. Nothing was changed. To go back ` +
-        `to the release before the carry-over, stop here, rename ${last} to ${layout.dir}, and start ` +
-        `that release; this one would carry it over again. To start empty instead, remove ${last} first.`,
+        `to the release before the carry-over, stop here, rename it back ` +
+        `(${moveCommand(layout.root, named(last), layout.name)}), and start that release; this one would ` +
+        `carry it over again. To start empty instead, remove it first (${removeCommand(layout.root, named(last))}).`,
+    );
+  }
+  if (checked !== null) {
+    // The checked cluster is the one copy of the ledger left: never removed unasked.
+    throw new PgliteNotReady(
+      `There is no database in ${layout.dir}, and a carry-over's checked PostgreSQL ${PGLITE_POSTGRES_MAJOR} ` +
+        `database waits at ${checked.attempt.newCluster}, but the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} ` +
+        `directory it was carried from is not beside it (${layout.keptPrefix}…): renamed or moved since, ` +
+        `perhaps. Nothing was changed. Put the kept directory back under its name and start again, which ` +
+        `finishes the move; or move the checked database into place yourself ` +
+        `(${moveCommand(layout.root, named(checked.attempt.newCluster), layout.name)}) and start again; or, to ` +
+        `start empty, remove it (${removeCommand(layout.root, named(layout.work))}).`,
     );
   }
   if (existsSync(layout.work)) {
-    log.warn(`[pglite] a carry-over's work area was left at ${layout.work} with no database beside it; it is removed`);
-    rmSync(layout.work, { recursive: true, force: true });
+    log.warn(`[pglite] a carry-over's work area was left at ${layout.work} with no database beside it, and nothing in it checked; it is removed`);
+    removeWorkArea(layout, log);
   }
   return { kept: [] };
 }
@@ -203,51 +324,64 @@ async function carryOverNow(
       `carrying it over to ${PGLITE_POSTGRES_MAJOR} before the appliance opens it. The original is not ` +
       `touched until the two are checked equal; about 70 s per million items`,
   );
-  mkdirSync(layout.work, { recursive: true });
+  const now = options.now ?? (() => new Date());
+  const attempt = newAttempt(layout, now());
+  mkdirSync(attempt.dir, { recursive: true });
   const result = await runChild(script, {
     from: layout.dir,
-    readCopy: layout.readCopy,
-    to: layout.newCluster,
-    verified: layout.verified,
+    readCopy: attempt.readCopy,
+    to: attempt.newCluster,
+    verified: attempt.verified,
     ...(options.chunkRows ? { chunkRows: options.chunkRows } : {}),
   }, log);
   if (!result.ok) {
-    rmSync(layout.work, { recursive: true, force: true });
+    removeWorkArea(layout, log);
     throw new PgliteNotReady(
       `The database in ${layout.dir} was made by PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR}, and carrying it ` +
         `over to ${PGLITE_POSTGRES_MAJOR} failed: ${result.reason}. ${WAYS_ON(layout)}`,
     );
   }
 
+  // What the process said, as the disk has it: the checked cluster where it said, and its mark.
+  if (pgVersionOf(attempt.newCluster) !== PGLITE_POSTGRES_MAJOR || readVerified(attempt.verified) === null) {
+    removeWorkArea(layout, log);
+    throw new PgliteNotReady(
+      `The database in ${layout.dir} was made by PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR}, and its carry-over ` +
+        `said it was done, but the checked database is not where it said (${attempt.newCluster}). ${WAYS_ON(layout)}`,
+    );
+  }
+
   // The swap: two renames in one data root. Before the first, the original is as it was.
-  const kept = join(layout.root, keptName(layout, (options.now ?? (() => new Date()))()));
+  const kept = join(layout.root, keptName(layout, now()));
   try {
-    renameSync(layout.dir, kept);
+    await renameSoon(layout.dir, kept);
   } catch (err) {
-    rmSync(layout.work, { recursive: true, force: true });
+    removeWorkArea(layout, log);
     throw new PgliteNotReady(
       `The database in ${layout.dir} was carried over to PostgreSQL ${PGLITE_POSTGRES_MAJOR} and checked, ` +
-        `but the directory could not be renamed to ${kept} (${(err as Error).message}): if it is a mount ` +
-        `point of its own, mount the directory that holds it instead. ${WAYS_ON(layout)}`,
+        `but the directory could not be renamed to ${kept} (${(err as Error).message}): ${renameHint()}, and ` +
+        `start the appliance again. ${WAYS_ON(layout)}`,
       { cause: err },
     );
   }
   try {
     flushDirectory(layout.root);
-    renameSync(layout.newCluster, layout.dir);
+    await renameSoon(attempt.newCluster, layout.dir);
   } catch (err) {
-    // The 18 directory is kept already and the checked one waits in the work area: the state
-    // a stop between the two renames leaves, which the next start finishes (the table above).
+    // The 18 directory is kept already and the checked one waits in its attempt: the state a stop
+    // between the two renames leaves, which the next start finishes (the table above).
     throw new PgliteNotReady(
       `The database was carried over to PostgreSQL ${PGLITE_POSTGRES_MAJOR} and checked, and the ` +
         `PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory is kept as ${kept}, but the new one could ` +
-        `not be moved into ${layout.dir} (${(err as Error).message}). Start the appliance again: it ` +
-        `finishes the move first.`,
+        `not be moved into ${layout.dir} (${(err as Error).message}): ${renameHint()}. Then start this ` +
+        `release's appliance again: it finishes the move first. Do not start the release before this one ` +
+        `until then: it would find no database in ${layout.dir}, make a new, empty one there, and begin ` +
+        `the migration anew.`,
       { cause: err },
     );
   }
   flushDirectory(layout.root);
-  rmSync(layout.work, { recursive: true, force: true });
+  removeWorkArea(layout, log);
   const s = result.summary;
   log.warn(
     `[pglite] carried over from PostgreSQL ${s.fromVersion} to ${s.toVersion}: ${s.rows} rows in ${s.tables} ` +
