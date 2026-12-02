@@ -83,12 +83,19 @@
  */
 
 import { existsSync, realpathSync } from 'node:fs';
-import { join, posix, win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   createPgDb,
   pgDriver,
   createPgliteDb,
+  CARRIED_FROM_POSTGRES_MAJOR,
+  PGLITE_POSTGRES_MAJOR,
+  holdPgliteLock,
+  keptDirectories,
+  pgVersionOf,
+  pgliteLayout,
+  type PgliteLock,
   type LedgerConnection,
   type LedgerDriver,
 } from '@openmig/ledger';
@@ -135,6 +142,12 @@ interface TheData {
   readonly tenants: ReadonlyArray<{ id: string; name: string }>;
   readonly conn: LedgerConnection | null;
   readonly notRead: string | null;
+  /**
+   * The database is there and this release does not read it (a PostgreSQL 18 one, or one in the
+   * middle of its move to 19): what it keeps is not withdrawn, and the run is not done. `notRead`
+   * says the way on.
+   */
+  readonly stillThere?: true;
   readonly done: () => Promise<void>;
 }
 
@@ -160,6 +173,19 @@ function nothingRead(why: string, close: () => Promise<void> = () => Promise.res
   return { tenants: [], conn: null, notRead: why, done: close };
 }
 
+/** No database, no kept 18 directory and no carry-over's work area: nothing of one at all. */
+function nothingOfADatabase(layout: ReturnType<typeof pgliteLayout>): boolean {
+  try {
+    return pgVersionOf(layout.dir) === null && keptDirectories(layout).length === 0 && !existsSync(layout.work);
+  } catch {
+    return false; // what cannot be read is not nothing
+  }
+}
+
+function thereButNotRead(why: string): TheData {
+  return { tenants: [], conn: null, notRead: why, stillThere: true, done: () => Promise.resolve() };
+}
+
 /**
  * Open the storage the appliance uses and read its organisations.
  *
@@ -173,15 +199,68 @@ async function readTheData(): Promise<TheData> {
   let opened: { driver: LedgerDriver; close: () => Promise<void> };
   if (process.env.SELFHOST_PERSISTENCE === 'pglite') {
     const dataDir = process.env.SELFHOST_PGLITE_DIR ?? '/data/pglite';
+    const layout = pgliteLayout(dataDir);
+    const noDatabase = `There is no database in ${dataDir} (SELFHOST_PGLITE_DIR).`;
+    // The data root itself gone (`down -v`, a data root deleted): nothing can be writing there, and
+    // the lock has nowhere to be made. The wiped-first case this command is for.
+    if (!existsSync(layout.root)) return nothingRead(noDatabase);
+    // Two processes writing one PGlite database damage it, and at its first start on PostgreSQL
+    // 19 the appliance moves its directory: nothing here is looked at while it runs.
+    let lock: PgliteLock;
+    try {
+      lock = await holdPgliteLock(layout.lock, { holder: 'forget-me' });
+    } catch (err) {
+      const code = codeOf(err);
+      if (code === 'ENOENT') return nothingRead(noDatabase); // gone between the look and the lock
+      // A data root nobody may write in (a read-only volume) cannot be written by the appliance
+      // either: with nothing of a database in it, there is nothing to read.
+      if ((code === 'EACCES' || code === 'EPERM' || code === 'EROFS') && nothingOfADatabase(layout)) {
+        return nothingRead(noDatabase);
+      }
+      throw new Error(`${messageOf(err)} Nothing has been withdrawn.`, { cause: err });
+    }
     // Opening PGlite on a directory with no database in it makes one there, so
     // look first: every PostgreSQL data directory has PG_VERSION at its root.
-    if (!existsSync(join(dataDir, 'PG_VERSION'))) {
-      return nothingRead(`There is no database in ${dataDir} (SELFHOST_PGLITE_DIR).`);
+    const major = pgVersionOf(layout.dir);
+    if (major !== PGLITE_POSTGRES_MAJOR) {
+      lock.release();
+      if (major === null) {
+        if (keptDirectories(layout).length > 0 || existsSync(layout.work)) {
+          return thereButNotRead(
+            `There is no database in ${dataDir} (SELFHOST_PGLITE_DIR) itself: it is in the middle of its ` +
+              `move to PostgreSQL ${PGLITE_POSTGRES_MAJOR}, which an appliance of this release began and did not ` +
+              'finish (workplan 0181). Start the appliance of this release once, so it finishes the move, stop ' +
+              'it, and run forget-me again.',
+          );
+        }
+        return nothingRead(`There is no database in ${dataDir} (SELFHOST_PGLITE_DIR).`);
+      }
+      // A PostgreSQL 18 directory is carried over by the appliance at its start, where its
+      // lines are read, not here (workplan 0181 §3.1); this build's PGlite opens 19 only.
+      return thereButNotRead(
+        `The database in ${dataDir} (SELFHOST_PGLITE_DIR) was made by PostgreSQL ${major}, and this ` +
+          `release reads PostgreSQL ${PGLITE_POSTGRES_MAJOR}. ` +
+          (major === CARRIED_FROM_POSTGRES_MAJOR
+            ? 'Run the forget-me of the release before this one, 0.2.0-alpha.27 or older, which reads it; or ' +
+              'start the appliance of this release once, so it carries the database over, stop it, and run ' +
+              'forget-me again.'
+            : 'Run the forget-me of the release that made it.'),
+      );
     }
     try {
       const made = await createPgliteDb({ dataDir });
-      opened = { driver: made.driver, close: made.close };
+      opened = {
+        driver: made.driver,
+        close: async () => {
+          try {
+            await made.close();
+          } finally {
+            lock.release();
+          }
+        },
+      };
     } catch (err) {
+      lock.release();
       // A database is there, and it would not open: not what a wipe leaves.
       throw new Error(
         `The database in ${dataDir} (SELFHOST_PGLITE_DIR) could not be opened: ` +
@@ -469,7 +548,7 @@ function withoutTheDataNext(pglite: boolean): string {
  * address. What the environment holds is withdrawn all the same; nothing is
  * read from the database, and the ending never says Done.
  */
-async function forgetWithoutTheData(notRead: string, dryRun: boolean): Promise<number> {
+async function forgetWithoutTheData(notRead: string, dryRun: boolean, stillThere = false): Promise<number> {
   process.stdout.write(`\n=== The appliance's database: not read ===\n${notRead}\n`);
 
   // The mapping files survive `down -v`. Where they are gone too, every token
@@ -514,6 +593,20 @@ async function forgetWithoutTheData(notRead: string, dryRun: boolean): Promise<n
     return 1;
   }
 
+  if (stillThere) {
+    // The database is there, and holds what this run did not read: never "Done", never "delete".
+    process.stdout.write(
+      (dryRun
+        ? '\nDry run complete. Nothing was revoked.\n' +
+          "NOT DONE. A real run would not read the appliance's database either: it is still there, and " +
+          'what it keeps would not be withdrawn. Do what the line about the database above says first.\n'
+        : "\nNOT DONE. The appliance's database is still there, and this run did not read it, so what it " +
+          'keeps was not withdrawn. Do what the line about the database above says, and run forget-me ' +
+          'again. Do not delete the data until then.\n'),
+    );
+    return 1;
+  }
+
   process.stdout.write(
     (dryRun
       ? '\nDry run complete. Nothing was revoked.\n' +
@@ -546,7 +639,7 @@ export async function forgetMe(argv: readonly string[] = []): Promise<number> {
     if (data.notRead !== null || data.conn === null) {
       // The wiped-first case, or the wrong address: say what could not be
       // read, and still withdraw what the environment holds.
-      return await forgetWithoutTheData(data.notRead ?? 'The database could not be read.', dryRun);
+      return await forgetWithoutTheData(data.notRead ?? 'The database could not be read.', dryRun, data.stillThere === true);
     }
     const conn = data.conn;
 

@@ -69,6 +69,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import type { PgliteEngine } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -98,9 +99,12 @@ afterAll(() => {
 
 // PGlite for the `psql` stub, which is a separate node process. Resolved from
 // the ledger package, which is where the dependency is declared.
+// PostgreSQL 18, as live and the OTA stack run it: these rehearse SQL that runs there, so they
+// stay on the old engine while the appliance's PGlite moves to 19 (workplan 0181 D5 (c);
+// held by scripts/the-old-engine-only-carries-over.unit.test.ts).
 const requireFromLedger = createRequire(join(REPO_ROOT, 'packages', 'ledger', 'package.json'));
-const PGLITE_CJS = requireFromLedger.resolve('@electric-sql/pglite');
-const PGCRYPTO_CJS = requireFromLedger.resolve('@electric-sql/pglite/contrib/pgcrypto');
+const PGLITE_CJS = requireFromLedger.resolve('pglite-postgres18');
+const PGCRYPTO_CJS = requireFromLedger.resolve('pglite-postgres18/contrib/pgcrypto');
 
 interface PgliteLike {
   query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
@@ -108,8 +112,10 @@ interface PgliteLike {
   close(): Promise<void>;
 }
 type PgliteCtor = new (dir: string, opts: unknown) => PgliteLike;
-const { PGlite } = requireFromLedger('@electric-sql/pglite') as { PGlite: PgliteCtor };
-const { pgcrypto } = requireFromLedger('@electric-sql/pglite/contrib/pgcrypto') as { pgcrypto: unknown };
+const { PGlite } = requireFromLedger('pglite-postgres18') as { PGlite: PgliteCtor };
+const { pgcrypto } = requireFromLedger('pglite-postgres18/contrib/pgcrypto') as { pgcrypto: unknown };
+/** The same engine for the ledger's own driver, which migrates the rehearsal's database. */
+const POSTGRESQL_18 = { PGlite, pgcrypto } as unknown as PgliteEngine;
 
 async function withDb<T>(dataDir: string, fn: (db: PgliteLike) => Promise<T>): Promise<T> {
   const db = new PGlite(dataDir, { extensions: { pgcrypto } });
@@ -474,7 +480,7 @@ describe('seed, then remove, leaves nothing of the rehearsal', () => {
 
   beforeAll(async () => {
     dataDir = join(tempDir('rehearsal-db-'), 'pg');
-    const driver = pgliteDriver({ dataDir });
+    const driver = pgliteDriver({ dataDir, engine: POSTGRESQL_18 });
     await runMigrations({ driver, logger: () => {} });
     await runManagedMigrations({ driver, logger: () => {} });
     await driver.end();

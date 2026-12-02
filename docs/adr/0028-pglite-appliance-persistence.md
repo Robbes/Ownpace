@@ -74,3 +74,14 @@ posture, and the installer is 0015's deliverable).
 - Anything opening its own connection outside the seam is a bug — 0016 found
   the sync path doing exactly that (`buildDeps` refusing to open a pool in
   PGlite mode is the guard).
+- **A PGlite release that moves PostgreSQL's major carries a directory over at
+  start** (operative rule, 2026-12-02, workplan 0181). PGlite has no
+  `pg_upgrade`, and an engine of one major cannot open another's directory. So
+  the appliance reads `PG_VERSION` before it opens the database: a directory of
+  the major before is carried over first, by the old engine read in a process
+  of its own, checked equal row for row, and swapped with the old directory
+  kept; any other major is refused by name. The old engine stays in the
+  repository for as long as `scripts/release-line.json` supports upgrading from
+  a release that wrote that major (0181 D4,
+  `scripts/the-old-engine-only-carries-over.unit.test.ts`). The first such move
+  is 0.5 to 0.6, PostgreSQL 18 to 19, in 0.2.0-alpha.28.

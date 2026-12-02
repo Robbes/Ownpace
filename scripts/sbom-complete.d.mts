@@ -10,7 +10,10 @@
 /** Imported by the apps, and missing from alpha.18's SBOM. A production set without them was not read. */
 export declare const CANARIES: ReadonlyArray<string>;
 
-/** `name@version` for every package in the output of `pnpm ls -r --prod --depth Infinity --json`, sorted. */
+/**
+ * `name@version` for every package in the output of `pnpm ls -r --prod --depth Infinity --json`,
+ * sorted; an `npm:` alias by the package it is (`from`), not the name it is installed under.
+ */
 export declare function productionSet(projects: ReadonlyArray<object> | null | undefined): string[];
 
 /** The problems with `bom` against `production`: empty when every package is listed and none excluded. */

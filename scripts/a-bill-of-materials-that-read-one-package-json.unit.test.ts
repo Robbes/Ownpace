@@ -97,6 +97,30 @@ describe('sbom-complete: every production package is in bom.json, and none marke
     expect(incompleteness(fixture, production).join('\n')).toMatch(/missing from bom\.json: jose@6\.2\.18/);
   });
 
+  it('names a package installed under a name of its own (an npm: alias) by what it is, as bom.json does', () => {
+    // packages/ledger keeps PGlite 0.5.17 as `pglite-postgres18` beside 0.6.1, for the carry-over
+    // (workplan 0181 §3.2). pnpm ls names it by the alias and says what it is in `from`; pnpm sbom
+    // lists what it is. alpha.28's first Security Scan refused it as missing.
+    const aliased = productionSet([
+      {
+        name: '@openmig/ledger',
+        dependencies: {
+          '@electric-sql/pglite': { from: '@electric-sql/pglite', version: '0.6.1' },
+          'pglite-postgres18': { from: '@electric-sql/pglite', version: '0.5.17' },
+        },
+      },
+    ]);
+    expect(aliased).toEqual(['@electric-sql/pglite@0.5.17', '@electric-sql/pglite@0.6.1']);
+    const fixture = bom();
+    fixture.components.push(
+      { group: '@electric-sql', name: 'pglite', version: '0.6.1' },
+      { group: '@electric-sql', name: 'pglite', version: '0.5.17' },
+    );
+    expect(incompleteness(fixture, [...production, ...aliased])).toEqual([]);
+    fixture.components.pop();
+    expect(incompleteness(fixture, [...production, ...aliased])).toEqual(['1 production packages missing from bom.json: @electric-sql/pglite@0.5.17']);
+  });
+
   it('refuses a production set without the four names, so an empty pnpm ls passes nothing', () => {
     expect(incompleteness(bom(), [])).toEqual([`the production set does not hold ${CANARIES.join(', ')}: pnpm ls was not read (0 packages)`]);
     expect(incompleteness(bom(), production.filter((p) => !p.startsWith('pg-boss@'))).join('\n')).toMatch(/does not hold pg-boss/);

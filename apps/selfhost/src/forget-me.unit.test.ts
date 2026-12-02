@@ -33,8 +33,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest';
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { hostname, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const revokeStoredCredentials = vi.fn();
@@ -289,6 +289,23 @@ describe('after the data is wiped: the tokens in the environment are still withd
     expect(code).toBe(2);
   });
 
+  it('withdraws them where the data root itself is gone, as after `down -v`: nothing can write there', async () => {
+    // The lock is made beside the database: with its directory gone there is nowhere to make it,
+    // and nothing that could hold it either. This is the wiped-first case forget-me is for.
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    const gone = join(dir, 'gone', 'state', 'pglite');
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', gone);
+    const code = await run();
+    expect(createPgliteDb).not.toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toContain(`There is no database in ${gone} (SELFHOST_PGLITE_DIR)`);
+    expect(out).not.toMatch(/Nothing has been withdrawn/);
+    expect(code).toBe(2);
+    expect(existsSync(join(dir, 'gone')), 'nothing made where it was gone').toBe(false);
+  });
+
   it('refuses, withdrawing nothing, when a PGlite database is there and will not open', async () => {
     // Not what a wipe leaves: the data is there, in a form this PGlite cannot
     // read (another version, a damaged or locked directory).
@@ -305,7 +322,7 @@ describe('after the data is wiped: the tokens in the environment are still withd
   it('opens a PGlite directory that holds a database, as before', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
     tempDirs.push(dir);
-    writeFileSync(join(dir, 'PG_VERSION'), '18\n');
+    writeFileSync(join(dir, 'PG_VERSION'), '19\n');
     vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
     vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
     rowsByQuery.tenants = [{ id: TENANT, name: 'Acme' }];
@@ -314,6 +331,69 @@ describe('after the data is wiped: the tokens in the environment are still withd
     expect(revokeStoredCredentials).toHaveBeenCalledTimes(1);
     expect(code).toBe(0);
     expect(out).toMatch(/You may now delete the data/);
+  });
+
+  it('withdraws what its environment holds beside a PostgreSQL 18 directory it does not read, and says the way on (0181)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, 'PG_VERSION'), '18\n');
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    const code = await run();
+    expect(createPgliteDb).not.toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toMatch(/made by PostgreSQL 18, and this release reads PostgreSQL 19\. Run the forget-me of the release before this one, 0\.2\.0-alpha\.27 or older, which reads it/);
+    expect(out).toMatch(/NOT DONE\. The appliance's database is still there/);
+    expect(out).not.toMatch(/You may now delete|already deleted the data/);
+    expect(code).toBe(1);
+    expect(existsSync(`${dir}.lock`), 'its lock let go').toBe(false);
+  });
+
+  it('withdraws what its environment holds while the database is in the middle of its move, and says to finish the move (0181)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    // A stop between the swap's two renames: the 18 directory kept, the checked one waiting.
+    const kept = `${dir}.postgresql-18-20261202T080000Z`;
+    mkdirSync(kept);
+    writeFileSync(join(kept, 'PG_VERSION'), '18\n');
+    tempDirs.push(kept);
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    const code = await run();
+    expect(createPgliteDb).not.toHaveBeenCalled();
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(out).toMatch(/in the middle of its move to PostgreSQL 19.*Start the appliance of this release once, so it finishes the move/s);
+    expect(out).toMatch(/NOT DONE/);
+    expect(out).not.toContain(`There is no database in ${dir} (SELFHOST_PGLITE_DIR).`);
+    expect(code).toBe(1);
+  });
+
+  it('refuses while the appliance holds the lock, even where it finds no database, withdrawing nothing (0181)', async () => {
+    // At its first start on PostgreSQL 19 the appliance moves its directory away and back: no
+    // database there may only mean the move is under way.
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    writeFileSync(`${dir}.lock`, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'the-appliance' }));
+    tempDirs.push(`${dir}.lock`);
+    await expect(run()).rejects.toThrow(/The database is open in process \d+ on this machine.* Nothing has been withdrawn\./s);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('refuses while the appliance holds its database open, withdrawing nothing (0181)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'ownpace-forget-me-pglite-'));
+    tempDirs.push(dir);
+    writeFileSync(join(dir, 'PG_VERSION'), '19\n');
+    vi.stubEnv('SELFHOST_PERSISTENCE', 'pglite');
+    vi.stubEnv('SELFHOST_PGLITE_DIR', dir);
+    // The appliance's lock, as a running appliance on this machine leaves it: this test's own
+    // parent process stands in for it, since it runs.
+    writeFileSync(`${dir}.lock`, JSON.stringify({ pid: process.ppid, host: hostname(), since: '2026-12-02T00:00:00.000Z', token: 'the-appliance' }));
+    tempDirs.push(`${dir}.lock`);
+    await expect(run()).rejects.toThrow(/The database is open in process \d+ on this machine.* Nothing has been withdrawn\./s);
+    expect(createPgliteDb).not.toHaveBeenCalled();
+    expect(revoke).not.toHaveBeenCalled();
   });
 
   it('still refuses, withdrawing nothing, over a database error that is not one of those', async () => {

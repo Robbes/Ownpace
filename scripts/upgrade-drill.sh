@@ -14,7 +14,11 @@
 #   1. The new image can OPEN A STATE DIRECTORY THE OLD IMAGE WROTE. PGlite is
 #      Postgres compiled to WASM, and its on-disk format is its own business —
 #      a format change between releases would break every appliance upgrade in
-#      the field, and no amount of SQL-level testing would see it coming.
+#      the field, and no amount of SQL-level testing would see it coming. One
+#      came: PGlite 0.6 (0.2.0-alpha.28) is PostgreSQL 19 and cannot open the
+#      PostgreSQL 18 directory every earlier release wrote, so the appliance
+#      carries it over at its first start (workplan 0181), and a drill from a
+#      release before alpha.28 proves that carry-over on a real volume.
 #   2. Migrations run through the APPLIANCE'S OWN STARTUP PATH (advisory lock,
 #      driver seam, the real boot sequence) rather than a test calling
 #      `runMigrations` directly.
