@@ -21,6 +21,7 @@ import { DISCOVERY_DOMAINS, log } from '@openmig/shared';
 import type { MappingId, RemovalKind, TenantId } from '@openmig/shared';
 import { buildDomainDepsFromMapping } from '@openmig/orchestration/build-deps-from-mapping';
 import { enabledDomains } from '@openmig/orchestration/enabled-domains';
+import { planeErrorFor, whatTheRowKeeps } from './what-a-run-leaves.ts';
 
 /** What an apply job is queued with: its `ApplyJobSchema`, which each job declares. */
 export interface ApplyJobPayload {
@@ -99,6 +100,11 @@ export interface ApplyJob {
   readonly apply: (deps: ApplyDeletionDeps, naturalKeyHash: string) => Promise<ApplyDeletionOutcome>;
   /** What the job logs once the copy is removed, after `<mapping>: `. */
   readonly removed: (item: string, kind: RemovalKind) => string;
+  /**
+   * What the job is doing, as a fault on our side says it on the receipt:
+   * `'removing the copy'` (workplan 0182 T6, `whatTheRowKeeps`).
+   */
+  readonly doing: string;
 }
 
 /** One item, one decision, one call: the run of an apply job, on the tenant pool it was handed. */
@@ -193,9 +199,18 @@ export async function applyOneItem(job: ApplyJob, pool: Pool, payload: ApplyJobP
     );
     return { receiptId, applied: false, code: outcome.code };
   } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    log.error(`[${job.name}] ${mappingId}: job failed: ${message}`);
-    await landReceipt(pool, tenantId, receiptId, { state: 'failed', error: message });
-    throw err;
+    // The receipt keeps a refusal's words as before (a target's, which the
+    // API's failure rule reads), and a fault of ours as our sentence with a
+    // reference: the one the log line, the operator's event and the run's
+    // own error carry (workplan 0182 T6).
+    const where = { task: job.name, tenantId, mappingId };
+    const kept = await whatTheRowKeeps(err, where, job.doing);
+    log.error(
+      kept.recorded
+        ? `[${job.name}] ${mappingId}: job failed on our side (reference ${kept.recorded.reference})`
+        : `[${job.name}] ${mappingId}: job failed: ${kept.text}`,
+    );
+    await landReceipt(pool, tenantId, receiptId, { state: 'failed', error: kept.text });
+    throw kept.recorded ? await planeErrorFor(err, where, kept.recorded) : err;
   }
 }

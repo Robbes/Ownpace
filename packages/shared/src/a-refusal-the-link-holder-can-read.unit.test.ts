@@ -58,7 +58,7 @@ function pairsIn(value: unknown, path: string, out: Array<[string, Bilingual]>):
 }
 
 /** The helpers that make no sentence of their own. */
-const HELPERS = new Set(['inLocale', 'localeOf', 'reasonPair']);
+const HELPERS = new Set(['inLocale', 'localeOf', 'messagePair', 'reasonPair']);
 
 /** Stand-ins for findings, so the Dutch check never reads a finding as English. */
 const SAID = 'SAID_VERBATIM';
@@ -200,6 +200,13 @@ describe('which language a request asked for', () => {
     expect(prose.reasonPair({ en: 'English', nl: 'Nederlands' })).toEqual({
       reason: 'English',
       reasonNl: 'Nederlands',
+    });
+  });
+
+  it('puts a pair on the wire as `message` and `messageNl`, the one shape of a refusal (0182 D1, D3)', () => {
+    expect(prose.messagePair({ en: 'English', nl: 'Nederlands' })).toEqual({
+      message: 'English',
+      messageNl: 'Nederlands',
     });
   });
 });

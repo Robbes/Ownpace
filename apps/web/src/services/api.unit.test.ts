@@ -15,6 +15,8 @@ import { forgetUnreadableAnswers } from './unreadable-answer.ts';
 import { forgetRecentErrors, recentErrors } from './recent-errors.ts';
 import { onAskServedBuild } from './served-build.ts';
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from 'axios';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { useAuthStore } from '../stores/auth-store.ts';
 
 describe('onUnauthorized (401 handler)', () => {
@@ -274,6 +276,72 @@ describe('serverMessage — a refusal with its own Dutch', () => {
     publishLocale('nl');
     expect(serverMessage(refused({ message: CAP.message }))).toBe(CAP.message);
     expect(serverMessage(refused({ message: CAP.message, messageNl: '' }))).toBe(CAP.message);
+  });
+});
+
+/**
+ * THE DUTCH BESIDE `reason` (workplan 0182 T2).
+ *
+ * The API's rate limit answers its 429 with `message`, and with `reason` and
+ * `reasonNl` beside it, and no `messageNl` (`apps/api/src/api-rate-limit.ts`).
+ * `serverMessage` read `message` first and never read `reasonNl`, so every
+ * page that says a 429 through it said it in English to a Dutch reader. The
+ * body below is the limiter's, word for word, and the first case holds it to
+ * the limiter's source, so the two cannot drift apart unseen.
+ */
+describe('serverMessage — the Dutch beside `reason` (0182 T2)', () => {
+  const config = { headers: new AxiosHeaders() };
+  const refused = (status: number, data: unknown) =>
+    new AxiosError(`Request failed with status code ${status}`, 'ERR_BAD_REQUEST', config, {}, {
+      status,
+      statusText: '',
+      headers: {},
+      config,
+      data,
+    });
+  const EN =
+    'That is more requests than we expected from one place in a minute. Wait a moment, then try again. Nothing is lost.';
+  const NL =
+    'Dat waren meer verzoeken dan wij in een minuut van één plek verwachten. Wacht even en probeer het dan opnieuw. Er gaat niets verloren.';
+  /** What the limiter answers: `{ error, message: en, ...reasonPair(API_TOO_MANY_REQUESTS) }`. */
+  const TOO_MANY = { error: 'Too many requests', message: EN, reason: EN, reasonNl: NL };
+  afterEach(() => publishLocale('en'));
+
+  it('reads the limiter\'s own sentences, in both languages', () => {
+    const limiter = readFileSync(join(import.meta.dirname, '..', '..', '..', 'api', 'src', 'api-rate-limit.ts'), 'utf8');
+    expect(limiter).toContain(`en: '${EN}'`);
+    expect(limiter).toContain(`nl: '${NL}'`);
+    expect(limiter).toContain('message: API_TOO_MANY_REQUESTS.en,');
+    expect(limiter).toContain('...reasonPair(API_TOO_MANY_REQUESTS),');
+  });
+  it('nl: the rate limit is said in Dutch', () => {
+    publishLocale('nl');
+    expect(serverMessage(refused(429, TOO_MANY))).toBe(NL);
+  });
+  it('en: the rate limit is said in English', () => {
+    publishLocale('en');
+    expect(serverMessage(refused(429, TOO_MANY))).toBe(EN);
+  });
+  it('nl: a refusal that says why in `reason` alone is said in its `reasonNl`', () => {
+    publishLocale('nl');
+    const inUse = { error: 'in_use', reason: 'In use by a migration.', reasonNl: 'In gebruik door een migratie.' };
+    expect(serverMessage(refused(409, inUse))).toBe(inUse.reasonNl);
+    publishLocale('en');
+    expect(serverMessage(refused(409, inUse))).toBe(inUse.reason);
+  });
+  it('nl: `messageNl` first, where both Dutch fields are there', () => {
+    publishLocale('nl');
+    expect(serverMessage(refused(409, { ...TOO_MANY, messageNl: 'De Nederlandse zin.' }))).toBe('De Nederlandse zin.');
+  });
+  it('nl: a `reasonNl` that is the Dutch of another sentence than `message` is not said for it', () => {
+    publishLocale('nl');
+    const two = { error: 'x', message: 'The first sentence.', reason: 'Another sentence.', reasonNl: 'Een andere zin.' };
+    expect(serverMessage(refused(409, two))).toBe(two.message);
+  });
+  it('nl, with no Dutch or an empty one: the English as said', () => {
+    publishLocale('nl');
+    expect(serverMessage(refused(429, { ...TOO_MANY, reasonNl: '' }))).toBe(EN);
+    expect(serverMessage(refused(409, { error: 'in_use', reason: 'In use.' }))).toBe('In use.');
   });
 });
 
