@@ -4,6 +4,43 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
+**2026-12-02, the fixes reviewed again at `62438c59`, and what that found fixed in #2293.**
+Both E2E lanes passed on `62438c59` (PGlite 46795717036, Postgres 46796892120). Nothing
+blocking; four important points and five smaller, all fixed:
+- **`forget-me` after the data root is gone** (`down -v`, a host run with
+  `SELFHOST_PGLITE_DIR=/data/state/pglite`): it took the lock first, the lock's file could not be
+  made, and it withdrew nothing. Where the data root is not there, or the lock cannot be made in
+  it for that reason, nothing can write there: it withdraws what its environment holds and ends
+  WITHOUT THE DATA, as before.
+- **A database named by a link.** Between the swap's two renames the link names nothing, and
+  the start, following it, put the work area, the kept prefix and the lock beside the link, and
+  took the next start for a new install. The link itself is read now (its target, against its own
+  directory, a link to a link in turn), so the layout is the same while it dangles, and the next
+  start finishes the move; the start's write check makes nothing through such a link. The case
+  showed one thing more: PGlite cannot open a directory through a link at all (it mounts the name
+  by what `lstat` says of it, and its first read fails with ENOENT), so a database named by a link
+  never opened. The appliance opens the directory the link names.
+- **The lock's age rule had no test that failed without it:** the test's note carried no boot
+  id, and the uptime rule took it on any machine up for less than a day. The note now carries
+  this boot and namespace.
+- **A paused holder kept its lock for a minute only** (SIGSTOP, Ctrl+Z, a debugger, a frozen
+  virtual machine), and after a resume from suspend or a clock set forward any lock looked old for
+  up to a refresh. On Linux the note now names when its holder started (`/proc/self/stat`, field
+  22): a process that runs under its id and started then is the holder, whatever the lock's age;
+  one started at another time took the id since. Everywhere, a lock old by the wall clock is taken
+  over only once it stays untouched for two refreshes on the taker's own clock; one touched while
+  it is watched is looked at again, until the start has waited as long as it waits.
+- **Smaller:** a lock from another boot touched after now (a clock set back at the start) is
+  taken over; the swap flushes the data root before its first rename too; a refused rename at the
+  finish gives the Windows hint and the warning not to start the release before; the way back
+  names the kept directory first and moves one directory per command, so a mistyped name can be
+  run again; and `a-carry-over-on-the-disk-in-order.unit.test.ts` watches the calls a crash would
+  expose (the copy's check, the flush before the mark, the data root around each rename, the
+  renames tried again on Windows), each of which, removed, fails it.
+
+Owed before it merges: PostgreSQL 19's release notes, read against our SQL (not read yet), and
+both E2E lanes again on the new head.
+
 **2026-12-02, #2293 reviewed independently at `3b7ab756`, and every finding fixed in it.** The
 data path held: the swap's order, the chunks, the row check, and every released schema from rc.1
 to alpha.27 carried over and passed; both E2E lanes passed on that head (the PGlite lane's gate

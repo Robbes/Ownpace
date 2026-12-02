@@ -868,13 +868,18 @@ directory as before.
 **The way back after the swap:** stop the appliance, move the new `pglite`
 directory aside, rename the kept one back to `pglite`, and start the release you
 came from. In the helper container *Backup* uses, where the state volume is
-`/data`:
+`/data`, one command at a time: the first lists the kept directory's name, to
+put in place of `YYYYMMDDTHHMMSSZ` in the last, which you can run again if a
+name was mistyped.
 
 ```sh
 docker compose $COMPOSE stop app
-docker run --rm -v ownpace-selfhost_appdata:/data alpine sh -c \
-  'mv /data/pglite /data/pglite.postgresql-19-aside &&
-   mv /data/pglite.postgresql-18-YYYYMMDDTHHMMSSZ /data/pglite'
+docker run --rm -v ownpace-selfhost_appdata:/data alpine \
+  ls -d /data/pglite.postgresql-18-*
+docker run --rm -v ownpace-selfhost_appdata:/data alpine \
+  mv /data/pglite /data/pglite.postgresql-19-aside
+docker run --rm -v ownpace-selfhost_appdata:/data alpine \
+  mv /data/pglite.postgresql-18-YYYYMMDDTHHMMSSZ /data/pglite
 # Then set SELFHOST_IMAGE back to the release you came from, check out its
 # tag, and start it:
 docker compose $COMPOSE up -d app
@@ -904,11 +909,13 @@ docker run --rm -v ownpace-selfhost_appdata:/data alpine \
 (`pglite.lock`, beside it) from its start to its clean stop: PGlite itself lets
 a second process open a directory another holds open, and both then damage it.
 So `forget-me` refuses while the appliance runs on the database; stop it first.
-A lock a stopped or crashed appliance left is taken over by itself: at once when
-the process it names has gone or the machine has started again since, otherwise
-once it is a minute untouched (a container started again after a hard stop
-waits that long). When nothing else runs on the database, you may also delete
-`pglite.lock` yourself.
+Within one container, the process that took the lock keeps it for as long as it
+runs, paused or not. A lock a stopped or crashed appliance left is taken over by
+itself: at once when the process that took it has ended or the machine has
+started again since; one left in another container, as a container started
+again after a hard stop finds it, once it has been untouched for a minute and
+stays so for 20 s more. When nothing else runs on the database, you may also
+delete `pglite.lock` yourself.
 
 Rules of the road (§22.1):
 

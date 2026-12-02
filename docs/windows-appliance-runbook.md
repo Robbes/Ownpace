@@ -869,9 +869,12 @@ one as `pglite.postgresql-18-<date and time>` (workplan 0181; the quickstart's
   directory to `pglite`, and install the payload of the release before:
 
   ```powershell
+  Get-ChildItem 'C:\ProgramData\OpenMigrate' -Filter 'pglite.postgresql-18-*'
   Rename-Item 'C:\ProgramData\OpenMigrate\pglite' 'pglite.postgresql-19-aside'
   Rename-Item 'C:\ProgramData\OpenMigrate\pglite.postgresql-18-YYYYMMDDTHHMMSSZ' 'pglite'
   ```
+
+  The first line lists the kept directory's name, for the last.
 
   Do not start the release before while a start of this one has refused
   between the swap's two renames (it says so): it would find no database and
@@ -880,9 +883,10 @@ one as `pglite.postgresql-18-<date and time>` (workplan 0181; the quickstart's
   seconds before the start refuses.
 - **The lock:** from this release the task holds `pglite.lock` beside the
   directory while it runs. One left by `Stop-Process -Force` or a reboot is
-  taken over by itself, at once after Windows started again, otherwise once it
-  is a minute untouched. When nothing else runs on the database you may delete
-  it yourself.
+  taken over by itself: at once when the process it names has ended; when
+  another process has that id since, once the lock has been untouched since
+  Windows started, or for a minute, and stays so for 20 s more. When nothing
+  else runs on the database you may delete it yourself.
 - **Once the new release runs as it should,** remove the kept directory:
 
   ```powershell

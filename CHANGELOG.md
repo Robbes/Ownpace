@@ -35,12 +35,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   test starts the staged appliance on an 18 directory. A lock whose holder died is taken over, and
   only while it is still that lock: two starts that find it at once do not both take it. Its holder
   touches it every 10 s from a thread of its own, so a long statement does not stop the touches,
-  and it is judged by that touch as well as by the process it names: one left by a process stopped
-  hard (Windows' `Stop-Process -Force`, a reboot), whose id another process may have since, is
-  taken over once it is a minute untouched, and at once when the machine has started again since;
-  one from another container that shares the hostname is judged by its touch alone, as one from
-  another host. The refusal says the lock may be deleted when nothing else runs on the database. The
-  release's bill of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
+  and it is judged by the process it names as well as by that touch. On Linux the lock names when
+  that process started: the process that took it keeps it for as long as it runs, paused or not,
+  and a process that has its id since holds nothing. Elsewhere, one left by a process stopped hard
+  (Windows' `Stop-Process -Force`, a reboot), whose id another process may have since, is taken
+  over once it is a minute untouched; one from another container that shares the hostname is
+  judged by its touch alone, as one from another host; one from before the machine last started is
+  not held. A lock is taken over by its age only once it stays untouched for two more refreshes on
+  the taker's own clock, so a resume from suspend or a clock set forward hands no lock over. The
+  refusal says the lock may be deleted when nothing else runs on the database. The release's bill
+  of materials lists PGlite twice, 0.6.1 that the appliance runs and 0.5.17 that only
   carries over; `scripts/sbom-complete.mjs` names a package installed under an alias by the package
   it is, as `bom.json` does. An independent review of the pull request found more, all fixed in it:
   the new cluster, and the mark that it was checked, are flushed to the disk before the swap, and a
@@ -52,7 +56,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   value of the ledger; the check compares, and the carry-over carries, where each sequence stands,
   every column's type and default, and every role's attributes, settings and memberships; on
   Windows a rename held up by another program is tried again; and the refusals give the command to
-  run, for the image in the quickstart's helper container.
+  run, for the image in the quickstart's helper container. A second review found more, fixed too:
+  `forget-me` withdraws what it can again where the data root itself is gone (after `down -v`); a
+  database named by a link opens (PGlite cannot open one through a link: the appliance opens the
+  directory it names), and a stop between the swap's two renames leaves the link's place, so the
+  next start finishes the move; the swap flushes the data root before its first rename too; and a
+  refused rename at the finish says what to do, and not to start the release before meanwhile.
 
 ## [0.2.0-alpha.27] - 2026-12-01
 
