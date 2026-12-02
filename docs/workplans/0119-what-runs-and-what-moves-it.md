@@ -2,7 +2,28 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-01 (update this block at the end of every session)
+## Status — 2026-12-02 (update this block at the end of every session)
+
+**2026-12-02: alpha.27 is released and live skips it; both minimatch alerts are closed; a BusyBox
+finding is new.** `v0.2.0-alpha.27` was tagged on 2026-12-02 (0146's entry of the same day).
+
+- **Live skips alpha.27**, in the owner's words (0146). So live takes the two images built here
+  with OpenSSL 3.5.10-r0, the database's and the pooler's, with alpha.28's deploy instead, which
+  builds them by name before the hold, as alpha.27's would have.
+- **The developer tools' minimatch.** The entry below left whether 11.0.10 closes Dependabot's
+  alerts #22 and #23 to be read once #2285 was on `main`. Read the same evening: npm's advisory list
+  then carried the high one, for minimatch 11.0.0 to 11.0.6, so of the two versions the tree held
+  only readdir-glob's 11.0.3 was within it, and 11.0.10 is outside it; the moderate one was not on
+  npm's list yet. With #2285 on `main`, GitHub counted no open alert on `main`: both are closed, and
+  the audit gate never needed a way past.
+- **The image scan after the tag** (Security Scan run 46872284145, 11:32 to 11:34 UTC, 19 images,
+  none past its end of life) reads one finding that is new: CVE-2026-140044, high, in BusyBox
+  1.37.0-r31 (`busybox`, `busybox-binsh` and, where it is installed, `ssl_client`), in every Alpine
+  image: the web image, the database's, the pooler's, GoAccess's and the appliance's database image,
+  built here, and the site's nginx, mailpit and Stalwart, from upstream. 1.37.0-r32 fixes it; the
+  images built here take it in a pull request of their own, under the three-day floor's
+  security-fix exception, for alpha.28. The site's nginx also keeps OpenSSL 3.5.9-r1 until upstream
+  rebuilds its tag.
 
 **2026-12-01: what alpha.27 moves: OpenSSL in the images built here, the developer tools'
 minimatch and CI's Atlas.** The fold for `v0.2.0-alpha.27` (0146's entry of the same day) carries
