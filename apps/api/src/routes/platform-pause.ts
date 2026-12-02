@@ -123,8 +123,10 @@ router.post('/', authenticateSubject, async (req: AuthenticatedRequest, res: Res
     if (!started) {
       // Not an operator. The same answer the support views give: no rows, so
       // nothing to report — and no hint that there was anything to be refused.
-      // Under the code a lift with no hold open gets, for the same reason.
-      writeRefusal(res, 404, { error: 'hold_not_found', message: 'No such resource' });
+      // The door is an operator's, so to anybody else it is not there at all:
+      // answered as an address with nothing at it, in the code and the
+      // sentence of 0182 T3's `/api` catch-all.
+      writeRefusal(res, 404, { error: 'route_not_found', message: 'There is nothing at this address.' });
       return;
     }
     res.status(201).json({

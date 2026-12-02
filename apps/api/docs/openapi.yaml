@@ -9785,7 +9785,12 @@ paths:
                   message: { type: string }
         '400': { description: '`invalid_body`: message was given and is not a string.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
-        '404': { description: '`hold_not_found`: not an operator — an absence rather than a refusal.' }
+        '404':
+          description: |
+            `route_not_found`, *There is nothing at this address.*: not an
+            operator. The door is an operator's, so to anybody else it is
+            answered as an address with nothing at it — an absence rather than
+            a refusal.
     delete:
       tags: [Platform]
       summary: Lift the hold

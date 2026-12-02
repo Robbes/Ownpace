@@ -16,8 +16,11 @@
  *
  * Through the one writer each says a code and the sentence it always said:
  * `not_signed_in`; `invalid_query` and `invalid_body`, the issues' sentences as
- * `message` and the issues as `details`; `hold_not_found`;
- * `invitation_not_found`; and `invalid_query` for the state.
+ * `message` and the issues as `details`; `hold_not_found` for a lift with no
+ * hold open; `invitation_not_found`; and `invalid_query` for the state. A hold
+ * asked for by somebody who is no operator is a door that is not there to
+ * them, so it answers as an address with nothing at it does: `route_not_found`,
+ * *There is nothing at this address.*
  *
  * Sign-in is stood in for, so a 401 met here is each door's own: a request
  * sign-in let through with nothing on it. The hold's doors run over a real
@@ -178,11 +181,13 @@ describe('the decision queue: a query or a body its schema refuses', () => {
 });
 
 describe('the platform hold: the database decides who may hold it', () => {
-  it('a hold asked for by somebody who is no operator: 404 hold_not_found, and nothing written', async () => {
+  it('a hold asked for by somebody who is no operator: 404, a door that is not there, and nothing written', async () => {
     caller = { userId: SOMEBODY };
     const res = await request(app).post('/api/platform-pause').send({ message: 'mine now' });
     expect(res.status).toBe(404);
-    expect(res.body).toEqual({ error: 'hold_not_found', message: 'No such resource' });
+    // The operator's door hides from everybody else: answered as an address
+    // with nothing at it, in the code and the sentence the API's catch-all says.
+    expect(res.body).toEqual({ error: 'route_not_found', message: 'There is nothing at this address.' });
     expect(await sql('SELECT 1 FROM platform_pause')).toEqual([]);
   });
 
