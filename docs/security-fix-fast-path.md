@@ -106,9 +106,9 @@ Rules for the whole page:
   or high finding with a fixed version (`image-scan-clear`, [release.md](./release.md) §1; the
   owner's *"Scan 2: a"* of 2026-12-02, workplan 0119). It reads the newest image scan on `main` at
   C. A pull request that changes an image fails the same way, on its check `image-gate`.
-- **Why a fix cannot always come first.** A fixed version can exist upstream and still be out of
-  our reach: inside another project's binary (Zitadel's `golang.org/x/net`), or in an image
-  upstream has not rebuilt. Moving the pin or rebuilding the image is the way out wherever it
+- **Why a fix cannot always come first.** A fixed version can exist upstream and still be out of our
+  reach: inside another project's binary (Zitadel's `golang.org/x/net`, Gatus's five), or in an
+  image upstream has not rebuilt. Moving the pin or rebuilding the image is the way out wherever it
   exists; switch 2 then covers its three days.
 - **The waiver.** One entry per finding in `scripts/image-scan-accepted.json`: the image as the scan
   names it, the CVE or advisory id, the package, the owner's reason, the day it was decided,

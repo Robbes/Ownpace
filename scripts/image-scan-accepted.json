@@ -9,6 +9,51 @@
       "decided": "2026-12-02",
       "by": "the owner",
       "expires": "2027-01-01"
+    },
+    {
+      "image": "gatus",
+      "id": "CVE-2026-116587",
+      "package": "github.com/go-jose/go-jose/v4",
+      "reason": "In Gatus's own binary (v5.38.0: go-jose v4.1.4, fixed in 4.1.6), which only a Gatus release can clear, and no Gatus release carries the fix. Linked through go-oidc for security.oidc, which our gatus.yaml does not set, so not reached (workplan 0119, read 2026-11-13). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration: our own services and public endpoints of the providers we migrate between. We wait for Gatus's release, which the pin watch raises; the owner's \"5. a\" of 2026-12-02 put it on this list.",
+      "decided": "2026-12-02",
+      "by": "the owner",
+      "expires": "2027-01-01"
+    },
+    {
+      "image": "gatus",
+      "id": "CVE-2026-63209",
+      "package": "github.com/klauspost/compress",
+      "reason": "In Gatus's own binary (v5.38.0: klauspost/compress v1.18.6, fixed in 1.18.7), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw is in the s2 package, which is not in the binary (workplan 0119, read 2026-11-13). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration: our own services and public endpoints of the providers we migrate between. We wait for Gatus's release, which the pin watch raises; the owner's \"5. a\" of 2026-12-02 put it on this list.",
+      "decided": "2026-12-02",
+      "by": "the owner",
+      "expires": "2027-01-01"
+    },
+    {
+      "image": "gatus",
+      "id": "CVE-2026-46603",
+      "package": "golang.org/x/image",
+      "reason": "In Gatus's own binary (v5.38.0: golang.org/x/image v0.40.0, fixed in 0.45.0), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw is in x/image/vp8l, which is not in the binary (workplan 0119, read 2026-11-13). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration: our own services and public endpoints of the providers we migrate between. We wait for Gatus's release, which the pin watch raises; the owner's \"5. a\" of 2026-12-02 put it on this list.",
+      "decided": "2026-12-02",
+      "by": "the owner",
+      "expires": "2027-01-01"
+    },
+    {
+      "image": "gatus",
+      "id": "CVE-2026-78661",
+      "package": "golang.org/x/net",
+      "reason": "In Gatus's own binary (v5.38.0: golang.org/x/net v0.58.0, fixed in 0.62.0), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw is in x/net/html, which is not in the binary (workplan 0119, read 2026-11-13). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration: our own services and public endpoints of the providers we migrate between. We wait for Gatus's release, which the pin watch raises; the owner's \"5. a\" of 2026-12-02 put it on this list.",
+      "decided": "2026-12-02",
+      "by": "the owner",
+      "expires": "2027-01-01"
+    },
+    {
+      "image": "gatus",
+      "id": "CVE-2026-78669",
+      "package": "golang.org/x/net",
+      "reason": "In Gatus's own binary (v5.38.0: golang.org/x/net v0.58.0, fixed in 0.60.0), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw is in x/net/http2, linked through gRPC and Google clients that no endpoint of our gatus.yaml uses (workplan 0119, read 2026-11-13, inferred). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration: our own services and public endpoints of the providers we migrate between. We wait for Gatus's release, which the pin watch raises; the owner's \"5. a\" of 2026-12-02 put it on this list.",
+      "decided": "2026-12-02",
+      "by": "the owner",
+      "expires": "2027-01-01"
     }
   ]
 }

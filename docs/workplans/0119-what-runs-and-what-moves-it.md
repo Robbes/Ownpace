@@ -4,22 +4,21 @@
 
 ## Status — 2026-12-02 (update this block at the end of every session)
 
-**2026-12-02: the owner's *"Scan 1: a, Scan 2: a"*. The image scan runs every day, a release is
-refused over a fixable high in an image it ships, and a pull request that changes an image has it
-scanned (Scan 2, all three, for alpha.28; Scan 1, the site's nginx, is a pull request of its
-own).** The owner read the code scanning page that day: 19 open alerts, all Trivy's, all uploaded
-by the image scan. Eleven were BusyBox's CVE-2026-140044 in the images built here (the databases,
-the pooler, GoAccess, the web image), which #2301 fixed the same day (the entry below). Seven
-were in the site's nginx as upstream ships it, BusyBox's three packages and OpenSSL's two QUIC
-denial-of-service CVEs in libssl3 and libcrypto3; neither is reachable there, since www serves
-plain HTTP on port 80 behind the front with no QUIC and nothing runs BusyBox's web server, and
-upstream had not rebuilt the tag.
-One was `golang.org/x/net` inside Zitadel's own binary, which only Zitadel can fix; the owner's
-standing decision is to wait for its release. Asked whether CI misses something that detects
-these, the answer given: CI detects them (the alerts are its own), but the image scan was report
-only by design (a finding never failed a check or a release), ran weekly (Monday 06:00 UTC) and by
-hand before and after each release, never scanned a pull request's image, and put no time limit on
-waiting for upstream. The options, as they were put:
+**2026-12-02: the owner's *"Scan 1: a, Scan 2: a"*, then *"5. a"* and *"6. Yes"*. The image scan
+runs every day, a release is refused over a fixable high in an image it ships, and a pull request
+that changes an image has it scanned (Scan 2, all three, for alpha.28; Scan 1, the site's nginx, is
+a pull request of its own).** The owner read the code scanning page that day: 19 open alerts, all
+Trivy's, all uploaded by the image scan. Eleven were BusyBox's CVE-2026-140044 in the images built
+here (the databases, the pooler, GoAccess, the web image), which #2301 fixed the same day (the entry
+below). Seven were in the site's nginx as upstream ships it, BusyBox's three packages and OpenSSL's
+two QUIC denial-of-service CVEs in libssl3 and libcrypto3; neither is reachable there, since www
+serves plain HTTP behind the front with no QUIC and nothing runs BusyBox's web server, and upstream
+had not rebuilt the tag. One was `golang.org/x/net` inside Zitadel's own binary, which only Zitadel
+can fix; the owner's standing decision is to wait for its release. Asked whether CI misses something
+that detects these, the answer given: CI detects them (the alerts are its own), but the image scan
+was report only by design (a finding never failed a check or a release), ran weekly (Monday 06:00
+UTC) and by hand before and after each release, never scanned a pull request's image, and put no
+time limit on waiting for upstream. The options, as they were put:
 
 - **Scan 1, www's nginx, (a):** build www from the same pinned nginx plus Alpine's fixed BusyBox and
   OpenSSL, as the web image already does. Clears the seven now, for alpha.28.
@@ -51,21 +50,39 @@ The owner, 2026-12-02: *"Scan 1: a, Scan 2: a"*. Scan 2 is built on the branch
   decided, `the owner`, and a last day at most 30 days later. It is seeded with Zitadel's
   CVE-2026-78661 in `golang.org/x/net`, decided 2026-12-02, to 2027-01-01, on the owner's standing
   decision of 2026-11-27 (of v4.20.6 keeping it: *"Keep it"*) and the words above; v4.20.7 still
-  carries x/net v0.61.0 (Security Scan run 46532209789).
+  carries x/net v0.61.0 (Security Scan run 46532209789). Gatus's five joined it the same day, by
+  the owner's *"5. a"* (below).
 - **A pull request that changes an image**, its pin line, a build context of an image built here,
   or an app's Dockerfile, has that image scanned by Security Scan (`pr-image-list`,
   `pr-image-scan`) and fails on a finding a release would refuse, naming it, by the same rule and
-  its own accept list. Its one check is `image-gate`, which blocks a merge once the owner adds it
-  to the ruleset that holds `main`'s required checks. Nothing of it goes to code scanning.
-- **Gatus, asked and not decided here.** The scan of `main` after alpha.27's tag (Security Scan run
-  46872284145) reads five highs with a fix in Gatus v5.38.0's own binary: go-jose v4.1.4
-  (CVE-2026-116587, fixed in 4.1.6), klauspost/compress v1.18.6 (CVE-2026-63209, 1.18.7),
+  its own accept list. Its one check is `image-gate`, which the owner makes a required check once
+  this merges (*"6. Yes"*, below). Nothing of it goes to code scanning.
+- **Gatus, asked, and the owner's *"5. a"* the same day.** The scan of `main` after alpha.27's tag
+  (Security Scan run 46872284145) read five highs with a fix in Gatus v5.38.0's own binary: go-jose
+  v4.1.4 (CVE-2026-116587, fixed in 4.1.6), klauspost/compress v1.18.6 (CVE-2026-63209, 1.18.7),
   `golang.org/x/image` v0.40.0 (CVE-2026-46603, 0.45.0) and `golang.org/x/net` v0.58.0
-  (CVE-2026-78661 and CVE-2026-78669, 0.62.0). Neither #2301 nor Scan 1 touches Gatus, and no Gatus
-  release carries the fixes (v5.38.0 was its newest tag at the pin watch of 2026-11-30). The
-  reading of 2026-11-13 below found three of them not in the binary and two linked and not reached.
-  The code scanning page of 2026-12-02 counted none of these five. Whether they go on the accept
-  list is the owner's to say: until then alpha.28's preflight refuses on them.
+  (CVE-2026-78661, 0.62.0, and CVE-2026-78669, 0.60.0). Neither #2301 nor Scan 1 touches Gatus, and
+  no Gatus release carries the fixes (v5.38.0 was its newest tag at the pin watch of 2026-11-30).
+  The reading of 2026-11-13 below found three of them not in the binary and two linked and not
+  reached. The code scanning page of 2026-12-02 counted none of these five. As it was put: *5 (a),
+  accept Gatus's five fixable highs until 2027-01-01, as with Zitadel, because no Gatus release
+  carries the fixes and Gatus serves a read-only status page that checks our own services.* The
+  owner: *"5. a"*. So the list holds five entries for `gatus`, one per finding, each decided
+  2026-12-02 by the owner, to 2027-01-01, with that finding's reading of 2026-11-13. What the page
+  checks, read from `deploy/compose/gatus.yaml` when they were written: our own services and, beside
+  them, six public endpoints of the providers the service migrates between, every address fixed in
+  that reviewed file; the entries say that rather than our own services alone. We wait for Gatus's
+  release, which the pin watch raises. With the five accepted, the scan of this branch after #2301
+  (Security Scan run 46929686041) leaves the site's nginx's seven alone, which Scan 1 (#2308)
+  clears; it merges after this. `a-release-preflight-that-said-yes-too-soon` reads that run's
+  document against the list: those seven refused by name, the six accepted noted, and a pass once
+  nginx is rebuilt.
+- **`image-gate` a required check, the owner's *"6. Yes"*.** As it was put: *6, make `image-gate` a
+  required check once this pull request has merged: the owner's change in the ruleset, which nothing
+  in the repository makes.* The owner: *"6. Yes"*. Once this merges, the owner adds `image-gate` to
+  the ruleset that holds `main`'s required checks, with GitHub Actions as its source, as
+  `docs/testing.md` and `security-scan.yml`'s comment on the job say; until then a red one shows on
+  a pull request without stopping its merge.
 
 **2026-12-02: BusyBox 1.37.0-r32 in the images built here, under the three-day floor's
 security-fix exception, for CVE-2026-140044, for alpha.28.** On branch

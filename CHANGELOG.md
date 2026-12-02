@@ -399,14 +399,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     not the newest release's own images, which this release replaces. A finding with no fixed
     version blocks nothing. The list holds one entry per finding, with the owner's reason, the day
     decided and a last day at most 30 days later; the day after, the entry is a refusal of its own.
-    It holds one entry: Zitadel's `golang.org/x/net` finding, the owner's standing decision to wait
-    for Zitadel's release. The scan's summary now opens with what a release from its commit would
-    refuse, image by image, and its run keeps that as the artifact `image-gate` for the preflight.
+    It holds six entries, each to 2027-01-01: Zitadel's `golang.org/x/net` finding, the owner's
+    standing decision to wait for Zitadel's release, and Gatus v5.38.0's five, inside its own
+    binary, where no Gatus release carries the fixes yet (the owner's "5. a" of 2026-12-02). The
+    scan's summary now opens with what a release from its commit would refuse, image by image, and
+    its run keeps that as the artifact `image-gate` for the preflight.
   - **A pull request's image.** A pull request that changes an image's pin line, a build context of
     an image built here, or an app's Dockerfile has that image scanned by Security Scan, which fails
     on a finding a release would refuse and names it. Nothing of it goes to code scanning. Its one
-    check, `image-gate`, stops a merge once the owner adds it to the ruleset that holds `main`'s
-    required checks.
+    check, `image-gate`, becomes a required check once this change has merged: the owner adds it to
+    the ruleset that holds `main`'s required checks ("6. Yes", the same day).
   - `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the list, the rule, the report and the
     pull request's jobs; `a-release-preflight-that-said-yes-too-soon` holds the preflight's check.
     Nothing deployed changes.

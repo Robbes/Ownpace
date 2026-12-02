@@ -183,15 +183,32 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     }
   });
 
-  it("seeds Zitadel's x/net finding, the owner's standing decision to wait for Zitadel's release", () => {
+  it("seeds Zitadel's x/net finding and Gatus's five, the owner's decisions to wait for each project's release", () => {
     // The owner, 2026-11-27, told that v4.20.6 keeps x/net's CVE: "Keep it"; and on 2026-12-02
-    // ("Scan 2: a") that its finding goes on this list. Gatus's five are not here: that is the
-    // owner's call, asked and not guessed (workplan 0119, Status of 2026-12-02).
+    // ("Scan 2: a") that its finding goes on this list. Gatus's five the same day, asked and not
+    // guessed, then answered "5. a": each inside Gatus v5.38.0's own binary, which no Gatus release
+    // has rebuilt with the fix (workplan 0119, Status of 2026-12-02).
     const zitadel = real.entries.filter((e) => e.image === 'zitadel');
     expect(zitadel.map((e) => [e.id, e.package])).toEqual([['CVE-2026-78661', 'golang.org/x/net']]);
     expect(zitadel[0]!.decided).toBe('2026-12-02');
     expect(zitadel[0]!.reason).toContain('Keep it');
-    expect(real.entries.filter((e) => e.image === 'gatus')).toEqual([]);
+    const gatus = real.entries.filter((e) => e.image === 'gatus');
+    expect(gatus.map((e) => [e.id, e.package])).toEqual([
+      ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
+      ['CVE-2026-63209', 'github.com/klauspost/compress'],
+      ['CVE-2026-46603', 'golang.org/x/image'],
+      ['CVE-2026-78661', 'golang.org/x/net'],
+      ['CVE-2026-78669', 'golang.org/x/net'],
+    ]);
+    for (const e of gatus) {
+      expect([e.decided, e.by, e.expires], e.id).toEqual(['2026-12-02', 'the owner', '2027-01-01']);
+      expect(e.reason, e.id).toContain("Gatus's own binary (v5.38.0");
+      expect(e.reason, e.id).toContain('no Gatus release carries the fix');
+      expect(e.reason, e.id).toContain('read-only status page');
+      expect(e.reason, e.id).toContain('pin watch');
+      expect(e.reason, e.id).toContain('"5. a"');
+    }
+    expect(real.entries).toHaveLength(6);
   });
 
   it.each([

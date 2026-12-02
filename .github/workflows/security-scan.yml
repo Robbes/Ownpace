@@ -1247,10 +1247,13 @@ jobs:
   #                   (image-scan.mjs `gate`). A test-only image is scanned
   #                   and said, and fails nothing.
   #   image-gate      one check of one name whatever changed: green when the
-  #                   pull request changes no image or every leg passed. Not
-  #                   a required check until the owner adds it to the ruleset
-  #                   that holds main's (docs/testing.md); until then a red
-  #                   one shows on the pull request and does not stop it.
+  #                   pull request changes no image or every leg passed. A
+  #                   required check once the change that made it has
+  #                   merged: the owner adds it to the ruleset that holds
+  #                   main's, with GitHub Actions as its source (the owner's
+  #                   "6. Yes" of 2026-12-02, workplan 0119; docs/testing.md).
+  #                   Until then a red one shows on the pull request and
+  #                   does not stop it.
   #
   # NOTHING GOES TO CODE SCANNING: a pull request uploads no per-image
   # category (ONE CATEGORY PER IMAGE, above, says why), and these jobs may

@@ -68,7 +68,8 @@ const REQUIRED_OUTSIDE_CI = new Set([
   // release would refuse. One job of one name, `if: always()` on every pull
   // request, and the workflow has no `paths:` filter, so it is reported on
   // every pull request: green when nothing changed. The INTENT again: the
-  // owner adds `image-gate` to the ruleset, and until then a red one shows
+  // owner adds `image-gate` to the ruleset once the change that made it has
+  // merged (their "6. Yes" of 2026-12-02), and until then a red one shows
   // without stopping the merge.
   'image-gate',
 ]);
