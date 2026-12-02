@@ -17,7 +17,14 @@ by. A refused token says its code's sentence, *Invalid token* or *Token expired*
 verifier refused it; the verifier's own words, which the issuer's refusals said, are in the
 API's log (§3). The writer's guard lists no refusal written in place, its ceiling 0. T5 gives the
 description one `Error`. Left: T4 (the appliance), T7 and T8 (the old fields dropped, and the
-docs), T9 and T10.
+docs), and T10, which waits for the owner; T9 is built (#2303, below).
+
+**2026-12-02: T9 built, for alpha.28** (#2303): a data type the check could not measure
+because our own database failed is said in the sentence every fault on our side is said in,
+with a reference, as `FAULT_ON_OUR_SIDE_<type>`, told by `isOurDatabaseFailing`, the rule T6's
+catch-alls ask too; the Check page says it as it says every fault of ours, `answer.fault`, in
+the reader's language. T10 waits for the owner: a category of its own needs words on every
+screen that says a category, in English and Dutch, and a side of the backoff.
 
 **2026-12-01: T6 built, for alpha.28** (#2292, merged after alpha.27's tag): the worker's two
 catch-alls keep a fault of ours as the sentence every fault on our side is said in, with a
@@ -49,8 +56,8 @@ refusals stay (D7); and the order is §7.1's, the guard and the reader first (D8
 | T6 The worker's two catch-alls: a fault of ours stored as a sentence with a reference | builder | ✅ Done 2026-12-02 in #2292, for alpha.28 | S to M. 0006 §Y's leftover. `whatTheRowKeeps`, held by `a-run-that-failed-on-our-side.unit.test.ts`. |
 | T7 The web's other readers, and the old fields dropped | builder | 🕓 alpha.28, last | M. |
 | T8 Docs and the changelog | builder | 🕓 With T7 | S. |
-| T9 A scan's data type that could not be read quotes our own database's error | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. `runVerification` in `packages/core/src/verification.ts` quotes the error into a NOT_VERIFIABLE issue on the report (*"…the target could not be read for this domain: <error>"*), and the reads it covers include our own database's (`getSourceCount`, `getLeftBehindCount`, `getSourceSamples`, the tenant's read): a statement timeout there stores `Failed query: …` and blames the target, where a scan spends most of its time. |
-| T10 The operator's category for a fault of ours | builder | 🕓 alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. The category on the operator's log page is still read off the error's words (`classifyFailure`), so our own database refusing our role (28P01) is filed `auth_expired`, whose remedy is *Reconnect*. |
+| T9 A scan's data type that could not be read quotes our own database's error | builder | ✅ Done 2026-12-02 in #2303, for alpha.28 | S. T6's follow-up under D5 (a), found in #2292's review. A data type our own database failed on is `FAULT_ON_OUR_SIDE_<type>`, said in our sentence with a reference the log and the operator's log page carry, told by `isOurDatabaseFailing`, the rule T6's catch-alls ask too; held by `a-data-type-that-failed-on-our-side.unit.test.ts` and, on a real ledger, `a-scan-whose-own-database-timed-out.integration.test.ts`. |
+| T10 The operator's category for a fault of ours | builder | ⏳ alpha.28, waits for the owner's words | S. T6's follow-up under D5 (a), found in #2292's review. The category on the operator's log page is still read off the error's words (`classifyFailure`), so our own database refusing our role (28P01) is filed `auth_expired`, whose remedy is *Reconnect*. A category of its own is a twelfth `FailureCategory`: every screen that says a category words it, in English and Dutch (`failure.*`, `view.failure.*`), and it falls on one side of the backoff. Both are the owner's, asked in #2303. |
 
 **2026-12-01: T1 and T2 built, in #2291, for alpha.28.** `writeRefusal`
 (`apps/api/src/write-refusal.ts`) writes the one shape and refuses a code that is no code or the
