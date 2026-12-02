@@ -35,11 +35,25 @@ function lockPath(): string {
   return join(d, 'pglite.lock');
 }
 
+/** This machine's boot id and this process's id namespace, where the system has them (Linux). */
+function thisBootAndNamespace(): { boot?: string; pidns?: string } {
+  const read = (f: () => string): string | undefined => {
+    try {
+      return f();
+    } catch {
+      return undefined;
+    }
+  };
+  const boot = read(() => readFileSync('/proc/sys/kernel/random/boot_id', 'utf8').trim());
+  const pidns = read(() => readlinkSync('/proc/self/ns/pid'));
+  return { ...(boot ? { boot } : {}), ...(pidns ? { pidns } : {}) };
+}
+
 /** A second process that takes the lock with the same module, says so, and keeps it until killed. */
-async function anotherProcessHolds(path: string): Promise<ChildProcess> {
+async function anotherProcessHolds(path: string, refreshMs?: number): Promise<ChildProcess> {
   const code =
     `const { holdPgliteLock } = await import(${JSON.stringify(LOCK_MODULE)});` +
-    `await holdPgliteLock(${JSON.stringify(path)}, { holder: 'the other appliance' });` +
+    `await holdPgliteLock(${JSON.stringify(path)}, { holder: 'the other appliance'${refreshMs ? `, refreshMs: ${refreshMs}` : ''} });` +
     `console.log('held'); setInterval(() => {}, 1000);`;
   const child = spawn(process.execPath, ['--input-type=module', '-e', code], { stdio: ['ignore', 'pipe', 'inherit'] });
   children.push(child);
@@ -112,7 +126,7 @@ describe('the appliance\'s lock on its PGlite database', () => {
     writeFileSync(path, JSON.stringify({ pid: 1, host: 'another-host.invalid', since: '2026-12-01T00:00:00.000Z', token: 't' }));
     const old = new Date(Date.now() - 5 * 60_000);
     utimesSync(path, old, old);
-    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    const taken = await holdPgliteLock(path, { waitMs: 0, refreshMs: 50 });
     expect(JSON.parse(readFileSync(path, 'utf8')).host).toBe(hostname());
     taken.release();
   });
@@ -147,25 +161,106 @@ describe('the appliance\'s lock on its PGlite database', () => {
 
   it('takes over a lock on this machine whose process id another, live process has since, once it is older than it may stay', async () => {
     // Windows stops the task with Stop-Process -Force and a reboot skips every exit hook, so the
-    // lock stays; and Windows hands its process id to the next process soon. A process that runs
-    // under that id is not the holder when the lock has not been touched for a minute.
+    // lock stays; and Windows hands its process id to the next process soon. The note is of this
+    // boot and this namespace, written minutes ago, and names no start time, as on Windows and
+    // macOS: its age decides, confirmed on this process's own clock.
     const path = lockPath();
-    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date(Date.now() - 86_400_000).toISOString(), token: 'day-old' }));
-    const old = new Date(Date.now() - 86_400_000);
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'quiet', ...thisBootAndNamespace() }));
+    const old = new Date(Date.now() - 5_000);
     utimesSync(path, old, old);
-    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 1_000, refreshMs: 50 });
     expect(JSON.parse(readFileSync(path, 'utf8')).pid).toBe(process.pid);
     taken.release();
   });
 
-  it('takes over at once a lock left before this machine last started, whatever runs under its id now', async () => {
+  it('takes over at once a lock whose process id a process started at another time has (Linux)', async () => {
+    if (!existsSync('/proc/self/stat')) return; // no start times here: the age decides, above
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'reused', start: '1', ...thisBootAndNamespace() }));
+    const started = Date.now();
+    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    expect(Date.now() - started).toBeLessThan(1_000);
+    taken.release();
+  });
+
+  it('keeps a lock whose holder is paused, however long it is untouched (Linux)', async () => {
+    // Stopped (SIGSTOP, Ctrl+Z, a debugger), its process is still the one that took the lock, as
+    // its start time says: never taken over by age.
+    if (!existsSync('/proc/self/stat')) return;
+    const path = lockPath();
+    const other = await anotherProcessHolds(path, 50);
+    other.kill('SIGSTOP');
+    try {
+      const old = new Date(Date.now() - 3_600_000);
+      utimesSync(path, old, old);
+      await expect(holdPgliteLock(path, { staleMs: 1_000, refreshMs: 50, waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+      expect(JSON.parse(readFileSync(path, 'utf8')).pid).toBe(other.pid);
+    } finally {
+      other.kill('SIGCONT');
+      other.kill('SIGKILL');
+    }
+  });
+
+  it('does not take over by age a lock its holder touches again, as after a resume or a clock set forward', async () => {
+    // The holder's touches run on its own clock, the judging on the wall clock: a lock that looks
+    // an hour old is confirmed quiet for two refreshes before it is taken.
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'resumed', ...thisBootAndNamespace() }));
+    const old = new Date(Date.now() - 3_600_000);
+    utimesSync(path, old, old);
+    const touching = setInterval(() => {
+      const at = new Date();
+      utimesSync(path, at, at);
+    }, 30);
+    try {
+      await expect(holdPgliteLock(path, { staleMs: 1_000, refreshMs: 50, waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+      expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('resumed');
+    } finally {
+      clearInterval(touching);
+    }
+  });
+
+  it('refuses by its deadline a lock touched all along by a holder whose clock is behind this one\'s', async () => {
+    // Every look finds it old by this clock, and every watch sees it touched: it is held, and the
+    // start refuses once it has waited as long as it waits, rather than looking for ever.
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: 1, host: 'another-host.invalid', since: '2026-12-01T00:00:00.000Z', token: 'behind' }));
+    const behind = (): void => {
+      const at = new Date(Date.now() - 3_600_000);
+      utimesSync(path, at, at);
+    };
+    behind();
+    const touching = setInterval(behind, 30);
+    try {
+      const started = Date.now();
+      await expect(holdPgliteLock(path, { staleMs: 1_000, refreshMs: 50, waitMs: 300 })).rejects.toThrow(PgliteLockHeld);
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(JSON.parse(readFileSync(path, 'utf8')).token).toBe('behind');
+    } finally {
+      clearInterval(touching);
+    }
+  }, 10_000);
+
+  it('takes over at once a lock from another boot whose last touch lies in the future (Linux)', async () => {
+    // A clock set back at the start makes a lock from before it look touched just now, or later.
+    if (thisBootAndNamespace().boot === undefined) return;
+    const path = lockPath();
+    writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: new Date().toISOString(), token: 'ahead', boot: '00000000-0000-4000-8000-000000000000' }));
+    const later = new Date(Date.now() + 3_600_000);
+    utimesSync(path, later, later);
+    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    expect(JSON.parse(readFileSync(path, 'utf8')).token).not.toBe('ahead');
+    taken.release();
+  });
+
+  it('takes over a lock left before this machine last started, whatever runs under its id now, once it stays untouched', async () => {
     const path = lockPath();
     const beforeBoot = new Date(Date.now() - uptime() * 1000 - 3_600_000);
     // A note of the release before, which wrote no boot id: the lock's age against the uptime decides.
     writeFileSync(path, JSON.stringify({ pid: process.ppid, host: hostname(), since: beforeBoot.toISOString(), token: 'last-boot' }));
     utimesSync(path, beforeBoot, beforeBoot);
     const started = Date.now();
-    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 86_400_000 * 365 });
+    const taken = await holdPgliteLock(path, { waitMs: 0, staleMs: 86_400_000 * 365, refreshMs: 50 });
     expect(Date.now() - started).toBeLessThan(1_000);
     taken.release();
   });
@@ -219,7 +314,7 @@ describe('the appliance\'s lock on its PGlite database', () => {
     expect(Date.now() - started, 'a fresh lock from another namespace is waited for, not taken').toBeGreaterThanOrEqual(250);
     const old = new Date(Date.now() - 5 * 60_000);
     utimesSync(path, old, old);
-    const taken = await holdPgliteLock(path, { waitMs: 0 });
+    const taken = await holdPgliteLock(path, { waitMs: 0, refreshMs: 50 });
     taken.release();
   });
 

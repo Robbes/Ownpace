@@ -14,23 +14,32 @@
  * The lock is a file beside the database, made with an exclusive create, which
  * is atomic on every file system the appliance runs on, Windows included. It
  * names its holder (process id, host, since when, and on Linux the machine's
- * boot and the process id namespace), and its holder touches it every
- * `LOCK_REFRESH_MS` from a thread of its own, so that a long statement on the
- * main thread does not stop the touches. A holder that died is told from one
- * that runs:
+ * boot, the process id namespace and when the process started), and its
+ * holder touches it every `LOCK_REFRESH_MS` from a thread of its own, so that
+ * a long statement on the main thread does not stop the touches. A holder
+ * that died is told from one that runs:
  *
  * - a lock left before this machine last started has no holder: on Linux, its
- *   boot id is another; elsewhere, it was last touched before the start;
+ *   boot id is another (and a touch after now is from before a clock set back
+ *   at the start); elsewhere, it was last touched before the start;
  * - on this host, in the same process id namespace, by asking whether the
- *   process it names still runs, and by its age: Windows hands a process id to
- *   the next process soon, and a lock left by `Stop-Process -Force` or a
- *   reboot can name a process that runs and is not its holder, so one
- *   untouched for `LOCK_STALE_MS` is not held either, and one untouched for
- *   two refreshes is waited for rather than refused;
+ *   process it names still runs. On Linux, whether that process started when
+ *   the holder did: if so, it is the holder, and holds the lock however long
+ *   its touches stop (paused by SIGSTOP or Ctrl+Z, a debugger, a frozen
+ *   virtual machine); if not, it took the id since. Elsewhere by its age:
+ *   Windows hands a process id to the next process soon, and a lock left by
+ *   `Stop-Process -Force` or a reboot can name a process that runs and is not
+ *   its holder, so one untouched for `LOCK_STALE_MS` is not held either, and
+ *   one untouched for two refreshes is waited for rather than refused;
  * - from another host, or another container that shares this hostname, whose
  *   processes this one cannot see, by its age alone. A fresh one is waited
  *   for that long before the start refuses, so a container restarted after a
  *   crash starts: it is another process id namespace each time.
+ *
+ * A lock is taken over by its age only once it stays untouched for two more
+ * refreshes on this process's own clock. The age is the wall clock's, which a
+ * resume from suspend or a clock set forward moves at once; a holder's touches
+ * keep its own clock, and the next comes within a refresh.
  *
  * Plain Node, no import of the workspace: a test's second process imports it
  * on its own.
@@ -74,7 +83,12 @@ interface LockNote {
   readonly boot?: string;
   /** The process id namespace (Linux): two containers can share a hostname and a pid. */
   readonly pidns?: string;
+  /** When the holder started, in clock ticks after the machine's start (Linux): ids are reused. */
+  readonly start?: string;
 }
+
+/** What a look at a lock decides. */
+type Verdict = 'stale' | 'stale-if-quiet' | 'held' | 'holder-runs' | 'wait';
 
 /** This machine's boot id, where the system has one (Linux, and its containers). */
 function bootId(): string | undefined {
@@ -92,6 +106,35 @@ function pidNamespace(): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * A process's state and start time, from Linux's `/proc/<pid>/stat` (fields 3 and 22). Its name,
+ * field 2, may hold spaces and brackets, so the fields are counted from the last `)`. None where
+ * the system has no such file, or no such process.
+ */
+function processStat(pid: number | 'self'): { readonly pid: number; readonly state: string; readonly start: string } | undefined {
+  try {
+    const text = readFileSync(`/proc/${pid}/stat`, 'utf8');
+    const close = text.lastIndexOf(')');
+    if (close < 0) return undefined;
+    const fields = text.slice(close + 1).trim().split(/\s+/);
+    const state = fields[0];
+    const start = fields[19];
+    if (state === undefined || start === undefined || !/^\d+$/.test(start)) return undefined;
+    return { pid: Number.parseInt(text, 10), state, start };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * When this process started, where `/proc` is this process's own: one of another process id
+ * namespace would name another process under this id.
+ */
+function ownStart(): string | undefined {
+  const self = processStat('self');
+  return self !== undefined && self.pid === process.pid ? self.start : undefined;
 }
 
 export interface PgliteLock {
@@ -148,6 +191,7 @@ function readNote(path: string): LockNote | 'gone' | 'unreadable' {
         token: note.token,
         ...(typeof note.boot === 'string' ? { boot: note.boot } : {}),
         ...(typeof note.pidns === 'string' ? { pidns: note.pidns } : {}),
+        ...(typeof note.start === 'string' ? { start: note.start } : {}),
       };
     }
   } catch {
@@ -170,39 +214,64 @@ function runs(pid: number): boolean {
  * Whether a note of this host has a holder. A holder touches its lock every `refreshMs` from a
  * thread of its own, so a lock untouched for two of them has none, or one in trouble.
  *
- * - Left before this machine last started: none, whatever runs under its id now. Its age decides
- *   that, not its `since`: a clock set forward after a holder took its lock (a machine without a
- *   clock of its own, a virtual machine resumed) makes a live holder's `since` look older than
- *   the start, while its touches stay current.
- * - Another boot id with a fresh touch: another kernel with this hostname, a virtual machine say,
- *   whose process ids mean nothing here. From another process id namespace: the same. Its age
- *   decides.
- * - Otherwise the process it names, and its age: a process that runs under the id of a lock
- *   untouched for `staleMs` took the id since, and one untouched for two refreshes is waited for.
+ * - Another start of this machine, by its boot id: no holder on this kernel is from then. A fresh
+ *   touch is waited for: another kernel with this hostname, a virtual machine say, whose process
+ *   ids mean nothing here. A touch after now is from before a clock set back at the start.
+ * - From another process id namespace: the same, its age decides.
+ * - Otherwise the process it names. One that does not run held nothing. On Linux, one that runs is
+ *   the holder if it started when the holder did, whatever the lock's age; if it started at
+ *   another time it took the id since.
+ * - Elsewhere, its age: one untouched since before this machine's start, or for `staleMs`, has no
+ *   holder, and the process under its id took the id since; one untouched for two refreshes is
+ *   waited for. Its age decides that, not its `since`: a clock set forward after a holder took its
+ *   lock makes a live holder's `since` look older than the start, while its touches stay current.
+ *   Taken over by age, a lock is first seen to stay untouched (`stale-if-quiet`).
  */
-function judgeOnThisHost(note: LockNote, age: number, staleMs: number, refreshMs: number): 'stale' | 'held' | 'wait' {
+function judgeOnThisHost(note: LockNote, age: number, staleMs: number, refreshMs: number): Verdict {
   const fresh = age <= 2 * refreshMs;
   const boot = bootId();
-  if (note.boot !== undefined && boot !== undefined) {
-    if (note.boot !== boot) return fresh ? 'wait' : 'stale';
-  } else if (!fresh && age > uptime() * 1000 + BOOT_SLACK_MS) {
-    return 'stale';
-  }
+  const comparableBoot = note.boot !== undefined && boot !== undefined;
+  if (comparableBoot && note.boot !== boot) return age >= 0 && fresh ? 'wait' : 'stale';
   const ns = pidNamespace();
-  if (note.pidns !== undefined && ns !== undefined && note.pidns !== ns) return age > staleMs ? 'stale' : 'wait';
+  if (note.pidns !== undefined && ns !== undefined && note.pidns !== ns) return age > staleMs ? 'stale-if-quiet' : 'wait';
   // A note with this process's own id was written by an earlier process that had it.
   if (note.pid === process.pid || !runs(note.pid)) return 'stale';
-  if (age > staleMs) return 'stale';
+  if (note.start !== undefined && comparableBoot && note.pidns !== undefined && ownStart() !== undefined) {
+    const theirs = processStat(note.pid);
+    if (theirs !== undefined) {
+      if (theirs.state === 'Z' || theirs.state === 'X') return 'stale'; // ended, not yet reaped
+      return theirs.start === note.start ? 'holder-runs' : 'stale';
+    }
+  }
+  if (age > staleMs) return 'stale-if-quiet';
+  if (!comparableBoot && !fresh && age > uptime() * 1000 + BOOT_SLACK_MS) return 'stale-if-quiet';
   return fresh ? 'held' : 'wait';
 }
 
-function ageMs(path: string, now: number): number | null {
+/**
+ * Whether the lock stays untouched for `ms` on this process's own clock. Node's timers run on the
+ * monotonic clock, which neither a clock set forward nor, on Linux, a suspend moves; a holder that
+ * runs touches its lock within a refresh of either.
+ */
+async function staysUntouched(path: string, ms: number, sleep: (ms: number) => Promise<void>): Promise<boolean> {
+  const before = mtimeMsOf(path);
+  if (before === null) return false;
+  await sleep(ms);
+  return mtimeMsOf(path) === before;
+}
+
+function mtimeMsOf(path: string): number | null {
   try {
-    return now - statSync(path).mtimeMs;
+    return statSync(path).mtimeMs;
   } catch (err) {
     if (codeOf(err) === 'ENOENT') return null;
     throw err;
   }
+}
+
+function ageMs(path: string, now: number): number | null {
+  const mtimeMs = mtimeMsOf(path);
+  return mtimeMs === null ? null : now - mtimeMs;
 }
 
 /**
@@ -293,6 +362,7 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
       try {
         const boot = bootId();
         const pidns = pidNamespace();
+        const start = ownStart();
         const note: LockNote = {
           pid: process.pid,
           host: hostname(),
@@ -300,6 +370,7 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
           token,
           ...(boot !== undefined ? { boot } : {}),
           ...(pidns !== undefined ? { pidns } : {}),
+          ...(start !== undefined ? { start } : {}),
         };
         writeSync(fd, `${JSON.stringify({ ...note, holder })}\n`);
       } finally {
@@ -313,15 +384,23 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
     const age = ageMs(lockPath, now());
     if (age === null) continue;
 
-    let verdict: 'stale' | 'held' | 'wait';
+    let verdict: Verdict;
     if (note === 'unreadable') {
-      verdict = age > staleMs ? 'stale' : 'wait';
+      verdict = age > staleMs ? 'stale-if-quiet' : 'wait';
     } else if (note.host === hostname()) {
       verdict = judgeOnThisHost(note, age, staleMs, refreshMs);
     } else {
-      verdict = age > staleMs ? 'stale' : 'wait';
+      verdict = age > staleMs ? 'stale-if-quiet' : 'wait';
     }
 
+    if (verdict === 'stale-if-quiet') {
+      // Old by the wall clock: taken over only if it stays untouched for two refreshes more. One
+      // touched meanwhile has a holder, back from a pause, or whose clock is behind this one's:
+      // looked at again until the start has waited as long as it waits.
+      if (await staysUntouched(lockPath, 2 * refreshMs, sleep)) verdict = 'stale';
+      else if (now() < deadline) continue;
+      else verdict = 'wait';
+    }
     if (verdict === 'stale') {
       moveAsideIfStillStale(lockPath, { token: note === 'unreadable' ? null : note.token }, staleMs, now());
       continue;
@@ -331,12 +410,17 @@ export async function holdPgliteLock(lockPath: string, options: HoldPgliteLockOp
       note === 'unreadable'
         ? 'another process'
         : `process ${note.pid} on ${note.host === hostname() ? 'this machine' : `"${note.host}"`}, since ${note.since}`;
-    if (verdict === 'held' || now() >= deadline) {
+    if (verdict === 'held' || verdict === 'holder-runs' || now() >= deadline) {
+      const after =
+        verdict === 'holder-runs'
+          ? `That process is the one that took the lock, and still runs, paused or not, so its lock is ` +
+            `not taken over; delete ${lockPath} only if it no longer uses this database.`
+          : `If nothing else runs on this database, the lock was left by a process that was stopped ` +
+            `hard: it is taken over by itself once it is about ` +
+            `${Math.round((staleMs + 2 * refreshMs) / 1000)} s untouched, or delete ${lockPath}.`;
       throw new PgliteLockHeld(
         `The database is open in ${who}: its lock is ${lockPath}. Two processes writing one PGlite ` +
-          `database damage it, so ${holder} does not open it. Stop the other one first. If nothing ` +
-          `else runs on this database, the lock was left by a process that was stopped hard: it is ` +
-          `taken over by itself once it is ${Math.round(staleMs / 1000)} s untouched, or delete ${lockPath}.`,
+          `database damage it, so ${holder} does not open it. Stop the other one first. ${after}`,
         lockPath,
       );
     }
