@@ -644,15 +644,22 @@ by-hand run on a Windows appliance with real data (D6 (b)) is not owed: *"no
 one runs it yet"* (the owner, 2026-12-02).
 
 - **The release it starts from:** the newest that the releases API lists to
-  the job's read-only token. It must be published, not above this build's
+  the job's read-only token, on any page of the list. It must be published, not above this build's
   version (the root `package.json`'s), and not this build itself, so on a
   release tag, and on the tagged commit, it is the one before. A release with
   no `ownpace-appliance-win-x64-<tag>.zip` attached is passed over, and the
   summary names it.
-- **Checked before anything starts it:** the zip's SHA-256 against the digest
-  the release publishes for it, the payload in it against its own
-  `SHA256SUMS.txt` with `Get-FileHash` as in Phase 1, its build stamp against
-  the release's version and its tag's commit, and its `node.exe --version`.
+- **Checked before anything from the zip runs, in this order:**
+  - The token is taken out of the step's environment, so nothing the step
+    starts inherits it.
+  - The zip's SHA-256 is held to the digest GitHub lists for the release's
+    asset, before the zip is unpacked. That digest is GitHub's hash of what
+    the release carries now, so it shows this is the zip the release carries,
+    not where that zip came from.
+  - The payload is held to its own `SHA256SUMS.txt` with `Get-FileHash`, as in
+    Phase 1.
+  - Its build stamp is held to the release's version and its tag's commit.
+  - Only then does its `node.exe --version` run.
 - **Rows its own engine wrote:** the release starts on `upgrade-data` under the
   runner's temporary directory, laid out as `install-task.ps1` lays out
   `C:\ProgramData\OpenMigrate` (`pglite`, `config`). `config` holds one mapping
@@ -665,9 +672,13 @@ one runs it yet"* (the owner, 2026-12-02).
   it, by its own handle (`TerminateProcess`, as a scheduled task is stopped).
 - **This build, on the same data root:** its first line, its migrations on top
   (`schema up to date` when the two carry the same ones), `/status` listing the
-  mapping and `/version` naming this build. Then this build's own `node.exe`
-  and PGlite read the same items, per data type and state and by a digest of
-  every one, and every migration the release had.
+  mapping and `/version` naming this build. On `/status`, this build's own
+  ledger code reports per data type what the previous release's reported.
+  Then this build's own `node.exe` and PGlite read the same items, per data
+  type and state, and every migration the release had. They are also compared
+  by a digest of every item: its id and every column it is written with,
+  among them a `bigint` and a `jsonb`. Each engine that reads the database is
+  held to the major version in the `PG_VERSION` of the directory it read.
 - **Which path ran,** in the step summary, read from `pglite\PG_VERSION` before
   and after this build's start. The same version is the plain upgrade, and then
   nothing named `pglite.postgresql-*` may be beside the database. A newer one
@@ -681,8 +692,13 @@ one runs it yet"* (the owner, 2026-12-02).
 
 It does not show an upgrade over a real ledger, the `robocopy` over an
 installed payload and the scheduled task's re-registration above (those stay
-by hand), or a clean stop. Its two steps are bounded at 4 and 13 minutes, and
-the job at 45; a run of the whole job takes a minute or two.
+by hand), or a clean stop. Once 0.2.0-alpha.28 is published, the release
+before is on PostgreSQL 19 too, so the carry-over and the way back are no
+longer tried here. A second leg from the last release on PostgreSQL 18 is a
+follow-up, with the Linux upgrade gate's own (0181 §7.1), for as long as the
+carry-over ships (D4). Its two steps are bounded at 4 and 13 minutes, the job
+at 40 and `build` at 6. With `release`, that stays inside the hour Release
+waits for the run. A run of the whole job takes about a minute.
 
 ---
 

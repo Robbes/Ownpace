@@ -771,13 +771,16 @@ Generally, **mailbox cleanup is preferred** unless you have a specific need for 
   `smoke` job runs Phases 1 and 2 of `docs/windows-appliance-runbook.md` on a hosted
   `windows-2025` runner, against the very upload `build` made. Then it upgrades the previous
   release's payload to it in place (workplan 0181 T5). It finds the newest published release not
-  above this build's version and not this build, through the releases API with the job's
-  read-only token, and holds that release's zip to the digest the release publishes. It writes
-  1,000 items beside that release's own mapping rows with that release's own `node.exe` and
-  PGlite, and has this build start on the same data root and read the same items with its own
-  engine. The step summary says which path ran, read from `PG_VERSION`: the plain upgrade, or a
-  carry-over to a newer PostgreSQL, where the kept directory and the way back are checked too.
-  Held by `scripts/a-zip-no-windows-had-started.unit.test.ts`.
+  above this build's version and not this build, on every page of the releases API, with the
+  job's read-only token. It holds that release's zip to the digest GitHub lists for it, so to the
+  zip the release carries now. It writes 1,000 items beside that release's own mapping rows with
+  that release's own `node.exe` and PGlite, and has this build start on the same data root. This
+  build reads the same items with its own engine, by a digest of every column they are written
+  with, and each engine is held to its directory's PostgreSQL version. The step summary says
+  which path ran, read from `PG_VERSION`: the plain upgrade, or a carry-over to a newer
+  PostgreSQL, where the kept directory and the way back are checked too. Held by
+  `scripts/a-zip-no-windows-had-started.unit.test.ts`, which reads the steps as they run,
+  comments left out.
 - `release.yml` — dispatch only, from `main`, on GitHub-hosted runners only; never a required
   check, since it has no pull-request trigger. It cuts a release tag and publishes it in order
   (`docs/release.md`): a preflight that reads the record, the owner's approval, Security Scan on
