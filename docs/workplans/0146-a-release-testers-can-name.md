@@ -2,7 +2,21 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-02 (update this block at the end of every session)
+## Status — 2026-12-03 (update this block at the end of every session)
+
+**2026-12-03: alpha.28 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.28`, dated
+2026-12-03, and `package.json`, the API description's `info.version` and `scripts/release-line.json`
+name it. It carries plan 0182 whole (T1 to T10: one field for a refusal's sentence, the old fields
+gone), plan 0181's move of the appliance on PGlite to PostgreSQL 19 and the Windows payload's
+upgrade in place, the job runner's own pool that survives a connection the database ends, the
+three tests that failed on timing, and the images' BusyBox and the website's nginx (0119). No
+ledger or managed migration and no job schema version (48) moved since alpha.26: live's deploy of
+it from alpha.26, the release live runs, is reversible. **C is this fold's squash**, and `main`
+is frozen from it to the tag but for alpha.28's waiver, which the owner's words of 2026-12-01
+already name, *"I waive nights and waiting for both alphas"*: a pull request of its own after C,
+as for alpha.27. Owed at C before the dispatch: its push runs, the Windows run of C, the three E2E
+lanes, the image scan dispatched on `main` at C after C's Images run, and the upgrade drill from
+alpha.27 on the box from a clean clone (docs/release.md §1).
 
 **2026-12-02: `v0.2.0-alpha.27` is released, its nights waived (T2, T4); live skips it.** Read
 from GitHub on 2026-12-02. Times are UTC.

@@ -2,7 +2,16 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-02 (update this block at the end of every session)
+## Status — 2026-12-03 (update this block at the end of every session)
+
+**2026-12-03: `image-gate` is a required check, and `main`'s image scan at `2b8efb55` clears a
+release.** The owner added `image-gate` to the ruleset that holds `main`'s required checks on
+2026-12-02, after #2307 merged (*"6. Yes"*), and the ruleset read the same evening lists it with
+GitHub Actions as its source, beside `ci-complete`, `security-scan`, Trivy, *Check for committed
+artifacts* and Semgrep. Every pull request merged since passed it. The scan dispatched on `main` at
+`2b8efb55` (Security Scan run 46977987939, image scans on) said *"Nothing blocks a release from
+this commit: 6 findings are accepted"*: the six of the accept list, Zitadel's one and Gatus's five,
+to 2027-01-01. BusyBox's CVE-2026-140044 and the website's nginx findings are no longer among them.
 
 **2026-12-02: the owner's decision on the image scan's open findings, *"Scan 1: a, Scan 2: a"*;
 Scan 1, the website's nginx built here with Alpine's fixed BusyBox and OpenSSL, for alpha.28.**

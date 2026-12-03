@@ -4,6 +4,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.28] - 2026-12-03
+
+Every refusal says why in one field (plan 0182): an answer that refuses carries a code in `error`
+and a sentence of ours in `message`, with `messageNl` where the server has the Dutch, on both
+editions; the old fields `reason`, `reasonNl` and `hint` are gone, and a fault of ours is said in
+a sentence of ours with a reference, never the raw error. The appliance on PGlite moves to
+PostgreSQL 19 and carries its database over by itself at its first start (plan 0181), and the
+Windows payload is upgraded in place from the previous release on every release. A job runner
+survives a connection the database ends. The images built here take Alpine's fixed BusyBox, the
+website's nginx its fixed BusyBox and OpenSSL, and a release is refused over a fixable high in an
+image it ships. No migration and no job schema moves since alpha.26, so live's deploy of this
+release from alpha.26 is reversible.
+
 ### Added
 
 - **The Windows payload is upgraded in place from the previous release on GitHub's Windows
