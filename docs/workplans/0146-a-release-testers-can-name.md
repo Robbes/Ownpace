@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-03 (update this block at the end of every session)
 
+**2026-12-03: `v0.2.0-alpha.28` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-12-03. Times are UTC.
+
+- **C is `a9e97bf1`**, the squash of the fold #2313, merged at 07:04:22, with the drill that reads
+  the PGlite carry-over (#2314) merged just before it. The waiver (#2315, `c4ab735a`) merged at
+  07:28:04, after the third E2E lane had been dispatched on `main` at C, and nothing else merged
+  before the tag. On C, all green: CI run 47054954447 on its second attempt (the first ran every
+  test green, 26,377 of them, and failed uploading its coverage artifact, *ECONNRESET*; its failed
+  jobs were run again once), Security Scan run 47054954459, Images run 47054954557, Semgrep,
+  CodeQL and Dockerfile lint. The image scan dispatched on `main` at C after its Images run,
+  47055522055, said *"Nothing blocks a release from this commit: 6 findings are accepted"*. The
+  Windows run of C, 47055086654, green.
+- **In the counted nights' place**, waived for alpha.28 in the owner's words of 2026-12-01 (*"I
+  waive nights and waiting for both alphas"*), the three E2E lanes on C, one at a time from 07:04:
+  E2E (managed) run 47054975242, E2E (self-hosted) on Postgres 47055954663 and on PGlite
+  47057220854, each green on its first attempt.
+- **The upgrade drill from `v0.2.0-alpha.27`**, run by the owner on the box from a clean clone at
+  C the same morning (docs/release.md §1), passed, and not as mechanics only: the upgraded
+  appliance carried its database over from PostgreSQL 18 to 19 with every row checked equal, kept
+  its mapping, came back healthy after a restart, and said where the PostgreSQL 18 directory is
+  kept, the way back to alpha.27.
+- **The Release**, run 47133362319 (#67), dispatched by the owner from their own account at
+  15:00:40 with C and the waiver's words: preflight green at 15:01:53, the owner's approval at
+  15:02:10, the gate scan on exactly C green at 15:04:18, the tag at 15:04:51, the Security Scan,
+  the Windows zip and the images published on the tag, and verify green at 15:13:13.
+- **The tag.** `v0.2.0-alpha.28` is tag object `296dc795…` on `a9e97bf1`, made by Release; the
+  release page is a pre-release, published at 15:06:39.
+- **After the tag**, the image scan dispatched on `main` (`c4ab735a`), run 47136131467, green.
+- **Live** goes from alpha.26 to alpha.28, past alpha.27; no migration and no job schema moved
+  since alpha.26, so that deploy is reversible.
+
 **2026-12-03: alpha.28's counted nights waived, in the owner's words (T4).** The owner wrote, on
 2026-12-01, of alpha.27 and alpha.28: *"I waive nights and waiting for both alphas"*; alpha.27's
 waiver (#2287) took it for alpha.27, and said alpha.28's would be a pull request of its own after
