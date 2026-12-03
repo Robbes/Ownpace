@@ -267,16 +267,16 @@ afterAll(async () => {
   await pool?.end();
 
   // Drop the whole database rather than the rows: nothing else in the suite
-  // shares it. The terminate stays as a backstop for anything that outlived
-  // its owner — Postgres refuses to drop a database somebody is attached to —
-  // and by this point it should find nothing to kill.
+  // shares it. Cleanup only, with no terminate before it any more. Closing the
+  // pools first was not enough: a pool's end() resolves once it has asked its
+  // connections to close, not once they are closed, so the terminate that
+  // stood here "as a backstop" could still find one of ours on its way out and
+  // end it, with the same unhandled error as above (`docs/testing.md`, *Tests
+  // that failed on timing*). The drop alone waits up to five seconds for each
+  // connection to end by itself, and refuses, failing this hook, when one
+  // outlived its owner: a leak is named rather than cut.
   const cleanup = new Pool({ connectionString: ADMIN_URL });
   try {
-    await cleanup.query(
-      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-        WHERE datname = $1 AND pid <> pg_backend_pid()`,
-      [DB_NAME],
-    );
     await cleanup.query(`DROP DATABASE IF EXISTS ${DB_NAME}`);
   } finally {
     await cleanup.end();

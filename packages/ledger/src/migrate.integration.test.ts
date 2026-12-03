@@ -39,11 +39,14 @@ async function withFreshDb<T>(fn: (connectionString: string) => Promise<T>): Pro
   } finally {
     const cleanup = new Pool({ connectionString: ADMIN_URL });
     try {
-      // Terminate stragglers, then drop.
-      await cleanup.query(
-        `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
-        [dbName],
-      );
+      // Cleanup only: a case here waits on a lock, and none ends a connection on purpose. Every
+      // pool on the database, the runner's own included, is ended by now. A pool's end() resolves
+      // once it has asked its connections to close, not once they are closed, and terminating the
+      // "stragglers" before this drop ended any still on its way out; its pool, with no 'error'
+      // listener, would then throw "terminating connection due to administrator command" past
+      // every test (`docs/testing.md`, *Tests that failed on timing*). The drop alone waits up to
+      // five seconds for each connection to end by itself, and refuses, failing the case, when
+      // one was left open.
       await cleanup.query(`DROP DATABASE IF EXISTS ${dbName}`);
     } finally {
       await cleanup.end();

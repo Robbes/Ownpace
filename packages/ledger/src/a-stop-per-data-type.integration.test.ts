@@ -81,11 +81,14 @@ async function withAMigration(test: (url: string, pool: Pool) => Promise<void>):
     await test(url.toString(), pool);
   } finally {
     await pool.end();
+    // Cleanup only: the presses race on locks, and no connection is ended on purpose. A pool's
+    // end() resolves once it has asked its connections to close, not once they are closed, and a
+    // pg_terminate_backend before this drop ended any still on its way out; the pool, with no
+    // 'error' listener, would then throw "terminating connection due to administrator command"
+    // past every test (`docs/testing.md`, *Tests that failed on timing*). The drop alone waits up
+    // to five seconds for each connection to end by itself, and refuses, failing the case, when
+    // one was left open.
     const cleanup = new Pool({ connectionString: ADMIN_URL });
-    await cleanup.query(
-      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
-      [dbName],
-    );
     await cleanup.query(`DROP DATABASE IF EXISTS ${dbName}`);
     await cleanup.end();
   }
