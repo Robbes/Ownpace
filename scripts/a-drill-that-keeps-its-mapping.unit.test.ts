@@ -82,7 +82,7 @@ case " $* " in
     else
       echo down >"$STUB_HEALTH"
     fi ;;
-  *" logs "*) echo "app  | [selfhost] applying migrations" ;;
+  *" logs "*) echo "app  | [selfhost] applying migrations"; [ -z "\${STUB_APP_LOG:-}" ] || printf '%s\n' "\${STUB_APP_LOG}" ;;
 esac
 exit 0
 `;
@@ -151,7 +151,13 @@ function makeRepo(name: string, script: string, drillYml: string): string {
   return repo;
 }
 
-function runDrill(name: string, script: string, drillYml: string = DRILL_YML, prepare?: (repo: string) => void) {
+function runDrill(
+  name: string,
+  script: string,
+  drillYml: string = DRILL_YML,
+  prepare?: (repo: string) => void,
+  env: NodeJS.ProcessEnv = {},
+) {
   const repo = makeRepo(name, script, drillYml);
   prepare?.(repo);
   const bin = join(root, `${name}-bin`);
@@ -177,6 +183,7 @@ function runDrill(name: string, script: string, drillYml: string = DRILL_YML, pr
       STUB_LOG: join(root, `${name}-docker.log`),
       STUB_STATE: state,
       STUB_HEALTH: join(root, `${name}-health`),
+      ...env,
     }),
   });
   let configured: string;
@@ -268,5 +275,67 @@ describe('the upgrade drill keeps the mapping it wrote, where both appliances ca
     expect(r.configured).toBe(TAG_MAPPING_ID);
     expect(r.status).not.toBe(0);
     expect(r.out).toContain('upgraded appliance never became healthy');
+  }, 30_000);
+});
+
+/**
+ * THE CARRY-OVER, READ RATHER THAN ASSUMED (workplan 0181, alpha.28).
+ *
+ * From a release before 0.2.0-alpha.28 the appliance on PGlite moves from PostgreSQL 18 to 19 and
+ * carries its database over at its first start. That is the upgrade a drill from alpha.27 exists
+ * for, though no migration moves: before, the drill called such a run "mechanics only", which
+ * `docs/release.md` says does not count, and never looked for the carry-over. Here the working
+ * tree carries `pglite-directory.ts` at 19 and the tag has none, as alpha.27 has none.
+ */
+describe('the upgrade drill reads the carry-over from PostgreSQL 18 to 19', () => {
+  const CARRIED = '[pglite] carried over from PostgreSQL 18.7 to 19.0: 2 rows in 1 tables and 1 migrations, every row checked equal, in 1 s. The PostgreSQL 18 directory is kept as pglite.postgresql-18-x';
+  const KEPT = '[pglite] the PostgreSQL 18 directory from before the carry-over is kept at /data/state/pglite.postgresql-18-x (1 MB): the way back to the release before.';
+  /** The working tree on PGlite 0.6, the tag without the file, and no new migration either way. */
+  const onNineteen = (repo: string): void => {
+    mkdirSync(join(repo, 'packages/ledger/src'), { recursive: true });
+    writeFileSync(
+      join(repo, 'packages/ledger/src/pglite-directory.ts'),
+      "export const PGLITE_POSTGRES_MAJOR = '19';\nexport const CARRIED_FROM_POSTGRES_MAJOR = '18';\n",
+    );
+    rmSync(join(repo, 'packages/ledger/migrations/0002_second.sql'));
+  };
+
+  it('passes, and says so, when the upgraded appliance carried its database over and keeps the old one', () => {
+    const r = runDrill('carried', DRILL, DRILL_YML, onNineteen, { STUB_APP_LOG: `${CARRIED}\n${KEPT}` });
+    expect(r.out).not.toContain('DRILL FAILED');
+    expect(r.status).toBe(0);
+    expect(r.out).toContain("Carrying the appliance's database over from PostgreSQL 18 to 19");
+    expect(r.out).toContain('carried over from PostgreSQL 18 to 19, every row checked equal');
+    expect(r.out).toContain('Carried over from PostgreSQL 18 to 19, in place, on the released artifact.');
+    // The same schema either side, and still not "mechanics only": the carry-over is the upgrade.
+    expect(r.out).not.toContain('Mechanics only');
+  }, 30_000);
+
+  it('fails when the upgraded appliance logged no carry-over', () => {
+    const r = runDrill('not-carried', DRILL, DRILL_YML, onNineteen);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('the upgraded appliance logged no carry-over from PostgreSQL 18 to 19');
+  }, 30_000);
+
+  it('fails when the restarted appliance does not say where the PostgreSQL 18 directory is kept', () => {
+    const r = runDrill('not-kept', DRILL, DRILL_YML, onNineteen, { STUB_APP_LOG: CARRIED });
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('the restarted appliance did not say where the PostgreSQL 18 directory is kept');
+  }, 30_000);
+
+  it('reads no carry-over where the tag and the working tree are on one major, as before', () => {
+    const r = runDrill('same-major', DRILL, DRILL_YML, (repo) => {
+      // The file at the tag too, and no new migration: one major on both sides, nothing to carry.
+      rmSync(join(repo, 'packages/ledger/migrations/0002_second.sql'));
+      mkdirSync(join(repo, 'packages/ledger/src'), { recursive: true });
+      writeFileSync(join(repo, 'packages/ledger/src/pglite-directory.ts'), "export const PGLITE_POSTGRES_MAJOR = '19';\n");
+      git(repo, 'add', '-A');
+      git(repo, 'commit', '-q', '-m', 'on 19');
+      git(repo, 'tag', '-f', TAG);
+    });
+    expect(r.out).not.toContain('DRILL FAILED');
+    expect(r.status).toBe(0);
+    expect(r.out).not.toContain('Carrying');
+    expect(r.out).toContain('Mechanics only');
   }, 30_000);
 });

@@ -416,6 +416,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **The upgrade drill reads the appliance's carry-over from PostgreSQL 18 to 19, and counts it**
+  (workplan 0181). `scripts/upgrade-drill.sh` from alpha.27 moves no migration, so it called its
+  run *mechanics only*, which does not count before a tag (`docs/release.md` §1), and never looked
+  for the carry-over that is the point of drilling this release. It now reads the PostgreSQL major
+  each side's PGlite writes (`pglite-directory.ts`, or 18 before the file), and on a change it
+  fails unless the upgraded appliance logged the carry-over with every row checked equal and the
+  restarted one says where the PostgreSQL 18 directory is kept.
+  `scripts/a-drill-that-keeps-its-mapping.unit.test.ts` holds it with three cases that failed on
+  the old drill, and a fourth that a run on one major still reads as mechanics only.
+
 - **A job runner no longer stops when the database ends one of its own connections** (the owner,
   2026-12-03, *"a"*). Beside pg-boss's pool, a runner keeps a small pool of its own
   (`ownpace-jobs-enqueue`), for reading which queue a run is on and for an enqueue with a key,
