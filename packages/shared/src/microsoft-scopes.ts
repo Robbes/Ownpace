@@ -37,7 +37,7 @@ const AUTHORITY = 'https://login.microsoftonline.com';
  * The sentence never quotes the value it refused.
  */
 export const MICROSOFT_TENANT_FORMS =
-  'A Microsoft tenant id is a GUID, a domain name such as contoso.onmicrosoft.com, or ' +
+  'A Microsoft tenant id is a GUID, a domain name such as somename.onmicrosoft.com, or ' +
   '"common", "organizations" or "consumers", and this one is none of those.';
 
 // Without the `u` flag on purpose: `i` then never folds a letter outside ASCII

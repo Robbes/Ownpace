@@ -4,6 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A Microsoft 365 tenant ID field says what to type** (the owner, 2026-12-03, *"a, but with a
+  different example then contoso.onmicrosoft.com. why not somename.onmicrosoft.com?"*, then *"a"*).
+  Since alpha.27 a tenant ID is taken only in a form Microsoft takes, and the refusal named the
+  forms, but the form did not. A connection's tenant ID now has a line under it, *Your tenant ID
+  from Microsoft Entra, or a domain such as somename.onmicrosoft.com.* (Dutch: *Uw tenant-ID uit
+  Microsoft Entra, of een domein zoals somename.onmicrosoft.com.*), and the consent's says what to
+  type when not left empty: *Empty unless the app is single-tenant; then its tenant ID or domain.*
+  (*Leeg laten, behalve bij één tenant: dan de tenant-ID of het domein.*). Both fields show
+  `somename.onmicrosoft.com` as their example, and so does the refusal, where they showed
+  Microsoft's sample company. `apps/web/src/i18n/a-tenant-id-said-in-the-forms-a-person-types.unit.test.ts`
+  holds the words; its six cases failed on the old ones.
+
 ### Fixed
 
 - **Two kinds of test that could fail a green run on timing no longer can** (the owner,

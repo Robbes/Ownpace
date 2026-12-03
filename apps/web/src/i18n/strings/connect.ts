@@ -149,7 +149,8 @@ export const en = {
   // The tenant, which is the field Google and Dropbox have no equivalent of.
   // Empty is the RIGHT answer for almost everybody, and a hint that only said
   // "optional" would leave the one person it matters to guessing.
-  'account.microsoft.tenantId.hint': 'Leave empty unless your app registration is single-tenant.',
+  'account.microsoft.tenantId.hint':
+    'Empty unless the app is single-tenant; then its tenant ID or domain.',
   'account.microsoft.tenantId.why':
     'Empty means Ownpace’s own setting, which accepts any work, school or personal Microsoft account. A single-tenant registration sent to the wrong directory fails with a message about the application not being found, which reads like a typo and is not one.',
   // Apple's ONE credential field, and the hint carries the whole setup
@@ -390,6 +391,8 @@ export const en = {
   // 0037 T6, answered 2026-08-10: oauth2/graph collect the per-customer
   // Entra app registration (ADR-0006's row-14 model).
   'account.tenantId': 'Tenant ID',
+  'account.tenantId.hint':
+    'Your tenant ID from Microsoft Entra, or a domain such as somename.onmicrosoft.com.',
   'account.clientId': 'Client ID (application ID)',
   'account.sourceClientSecret': 'Client secret',
   'docs.title': 'Setup guides',
@@ -889,7 +892,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Registreer dit exacte adres in uw appregistratie onder Verificatie → redirect/callback-URI’s:',
   'account.microsoft.orgApproval':
     'Voor een werk- of schoolaccount kan eerst goedkeuring nodig zijn van uw beheerder. Voor een persoonlijk Microsoft-account is dat niet nodig.',
-  'account.microsoft.tenantId.hint': 'Laat leeg tenzij uw appregistratie voor één specifieke tenant is.',
+  'account.microsoft.tenantId.hint':
+    'Leeg laten, behalve bij één tenant: dan de tenant-ID of het domein.',
   'account.microsoft.tenantId.why':
     'Leeg betekent de eigen instelling van Ownpace, die elk werk-, school- of persoonlijk Microsoft-account accepteert. Een registratie voor één specifieke tenant die naar de verkeerde wordt gestuurd, mislukt met een melding dat de toepassing niet is gevonden, wat op een typefout lijkt, maar het niet is.',
   'account.proto.apple.hint':
@@ -1054,6 +1058,8 @@ export const nl: Record<keyof typeof en, string> = {
   'account.next': 'Volgende',
   'account.missing.lead': 'Nog invullen om verder te gaan:',
   'account.tenantId': 'Tenant-ID',
+  'account.tenantId.hint':
+    'Uw tenant-ID uit Microsoft Entra, of een domein zoals somename.onmicrosoft.com.',
   'account.clientId': 'Client-ID (applicatie-ID)',
   'account.sourceClientSecret': 'Clientsecret',
   'docs.title': 'Handleidingen',
