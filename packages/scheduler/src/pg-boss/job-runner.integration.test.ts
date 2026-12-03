@@ -23,7 +23,7 @@
  * Postgres through it. The workplan records both runs.
  */
 
-import { describe, it, expect, beforeAll, afterAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach } from 'vitest';
 import { fork, type ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -77,6 +77,8 @@ let rlsBefore: Array<{ relname: string; relrowsecurity: boolean; relforcerowsecu
 let extensionsBefore: string[];
 const EXTENSIONS = 'SELECT extname FROM pg_extension ORDER BY 1';
 const runners: Array<PgBossJobRunner | PgBossProducer> = [];
+/** The worker processes the cases fork. */
+const forked: ChildProcess[] = [];
 
 function newRunner(): PgBossJobRunner {
   const r = new PgBossJobRunner({
@@ -147,8 +149,24 @@ async function stopAgain(r: { stop(opts: { graceful?: boolean }): Promise<void> 
   }
 }
 
+/**
+ * What a case started is stopped when the case ends, passed or failed, before the next case
+ * starts. On 2026-12-02 point 1 failed an assertion before its own stop() of two workers, which
+ * went on working, supervising and firing the schema's schedules through the cases after it, and
+ * E2, which counts what a producer sends while no worker runs, counted what they sent: one
+ * failure, read as two.
+ */
+afterEach(async () => {
+  for (const r of runners.splice(0)) await stopAgain(r);
+  for (const child of forked.splice(0)) {
+    if (child.exitCode !== null || child.signalCode !== null) continue;
+    const exited = new Promise((resolve) => child.once('exit', resolve));
+    child.kill('SIGKILL');
+    await exited;
+  }
+});
+
 afterAll(async () => {
-  for (const r of runners) await stopAgain(r);
   await jobsPool?.end();
   if (admin) {
     await admin.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
@@ -208,7 +226,10 @@ describe('point 1: a tick racing a manual start still runs one pass per mapping'
     const maxActive = new Map<string, number>();
     let globalActive = 0;
     let globalMax = 0;
+    /** Each pass as it ran: its own start and end, on this process's clock, which both workers share. */
+    const passes: Array<{ mappingId: string; start: number; end: number }> = [];
     const handler = async (p: { mappingId: string }): Promise<string> => {
+      const start = performance.now();
       const now = (active.get(p.mappingId) ?? 0) + 1;
       active.set(p.mappingId, now);
       maxActive.set(p.mappingId, Math.max(maxActive.get(p.mappingId) ?? 0, now));
@@ -217,6 +238,7 @@ describe('point 1: a tick racing a manual start still runs one pass per mapping'
       await sleep(1200);
       active.set(p.mappingId, (active.get(p.mappingId) ?? 1) - 1);
       globalActive--;
+      passes.push({ mappingId: p.mappingId, start, end: performance.now() });
       return p.mappingId;
     };
     await a.work(queue, handler, { concurrency: 4 });
@@ -235,9 +257,16 @@ describe('point 1: a tick racing a manual start still runs one pass per mapping'
     expect(maxActive.get('m1')).toBe(1);
     expect(maxActive.get('m2')).toBe(1);
     expect(globalMax).toBeGreaterThanOrEqual(2);
-    const m1Runs = finals.slice(0, 6).sort((x, y) => x.startedAt!.getTime() - y.startedAt!.getTime());
-    for (let i = 1; i < m1Runs.length; i++) {
-      expect(m1Runs[i]!.startedAt!.getTime()).toBeGreaterThanOrEqual(m1Runs[i - 1]!.completedAt!.getTime());
+    // Each pass of m1 began after the one before it had ended, read where the passes run. Not from
+    // the runs' rows: pg-boss stamps `started_on` and `completed_on` with `now()`, which is when the
+    // stamping statement's transaction began, and a fetch begins before it waits for its locks and
+    // takes the snapshot in which it finds the key free. On 2026-12-02 a fetch that had begun before
+    // the previous run's completion claimed the next run once that completion had committed (the
+    // singleton index lets it claim nothing sooner), and was stamped 188 ms before the other's end.
+    const m1Passes = passes.filter((x) => x.mappingId === 'm1').sort((x, y) => x.start - y.start);
+    expect(m1Passes).toHaveLength(6);
+    for (let i = 1; i < m1Passes.length; i++) {
+      expect(m1Passes[i]!.start).toBeGreaterThanOrEqual(m1Passes[i - 1]!.end);
     }
     await a.stop();
     await b.stop();
@@ -254,6 +283,7 @@ describe('point 2: a pass killed with SIGKILL is picked up again and converges',
       [JOBS_URL, SCHEMA, queue],
       { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] },
     );
+    forked.push(worker);
     await new Promise<void>((resolve, reject) => {
       worker.once('message', () => resolve());
       worker.once('exit', (code) => reject(new Error(`The worker exited early with code ${String(code)}.`)));
@@ -324,8 +354,12 @@ describe("point 4: discovery's join window keeps its semantics", () => {
     const queue = 'p4-run-discovery';
     const r = newRunner();
     await r.start([{ name: queue, policy: 'singleton', heartbeatSeconds: 10 }]);
-    await r.work(queue, async () => {
+    /** Each pass as it ran, by its run: its own start and end, read as point 1 reads them. */
+    const passes = new Map<string, { start: number; end: number }>();
+    await r.work(queue, async (_p, ctx) => {
+      const start = performance.now();
       await sleep(1500);
+      passes.set(ctx.runId, { start, end: performance.now() });
       return 'counted';
     }, { concurrency: 4 });
     const key = 'discovery:m4:2026-11-22T12:00:00.000Z:its-own';
@@ -349,10 +383,10 @@ describe("point 4: discovery's join window keeps its semantics", () => {
       { serializeBy: 'm4', idempotency: { key: `${key}:edited`, ttlSeconds: 6 }, tags: ['mapping:m4'] },
     );
     expect(other.joined).toBe(false);
-    const firstDone = await settled(r, queue, first);
-    const otherDone = await settled(r, queue, other.runId!);
-    const [earlier, later_] = [firstDone, otherDone].sort((x, y) => x.startedAt!.getTime() - y.startedAt!.getTime());
-    expect(later_!.startedAt!.getTime()).toBeGreaterThanOrEqual(earlier!.completedAt!.getTime());
+    await settled(r, queue, first);
+    await settled(r, queue, other.runId!);
+    const [earlier, later_] = [passes.get(first)!, passes.get(other.runId!)!].sort((x, y) => x.start - y.start);
+    expect(later_!.start).toBeGreaterThanOrEqual(earlier!.end);
 
     // Finished but inside the window: a reload still joins it.
     const reload = await r.enqueue(queue, { mappingId: 'm4' }, { serializeBy: 'm4', idempotency: { key, ttlSeconds: 6 } });
@@ -382,13 +416,17 @@ describe("point 5: cutover waits for its final sync without an await primitive",
       { name: cutover, policy: 'standard', heartbeatSeconds: 10 },
     ]);
     const attemptsSeen = new Map<string, number>();
+    /** Each delta pass that synced, by its run: its own start and end, read as point 1 reads them. */
+    const synced = new Map<string, { start: number; end: number }>();
     await r.work<{ mappingId: string; how: 'slow' | 'ok' | 'refuse' | 'flaky' }, string>(
       delta,
       async (p, ctx) => {
+        const start = performance.now();
         attemptsSeen.set(`${p.mappingId}:${p.how}`, ctx.attempt);
         if (p.how === 'slow') await sleep(2500);
         if (p.how === 'refuse') throw new RunNotRetried('The source refused the final sync: quota exhausted for today.');
         if (p.how === 'flaky' && ctx.attempt < 3) throw new Error(`transient failure on attempt ${ctx.attempt}`);
+        synced.set(ctx.runId, { start, end: performance.now() });
         return `synced ${p.mappingId}`;
       },
       { concurrency: 4 },
@@ -409,12 +447,13 @@ describe("point 5: cutover waits for its final sync without an await primitive",
     await until('the scheduled pass to be running', async () => (await r.status(delta, blocker.runId!))?.state === 'running', 20_000);
     const ok = await r.enqueue(cutover, { mappingId: 'm5', how: 'ok' });
     const okDone = await settled(r, cutover, ok.runId!);
-    const blockerDone = await settled(r, delta, blocker.runId!);
+    await settled(r, delta, blocker.runId!);
     const outcome = (okDone.output as { value: { ok: boolean; runId: string; output: string } }).value;
     expect(outcome.ok).toBe(true);
     expect(outcome.output).toBe('synced m5');
     const child = (await r.status(delta, outcome.runId))!;
-    expect(child.startedAt!.getTime()).toBeGreaterThanOrEqual(blockerDone.completedAt!.getTime());
+    // It waited behind the pass already running on its mapping, read as point 1 reads it.
+    expect(synced.get(outcome.runId)!.start).toBeGreaterThanOrEqual(synced.get(blocker.runId!)!.end);
     expect(child.tags).toEqual(['mapping:m5', 'cutover-final-sync']);
 
     const refused = await r.enqueue(cutover, { mappingId: 'm5b', how: 'refuse' });
@@ -837,6 +876,7 @@ describe("E5: a run's process is killed at its time limit and on a lost claim, b
       [JOBS_URL, SCHEMA, queue, 'in-child'],
       { stdio: ['ignore', 'inherit', 'inherit', 'ipc'] },
     );
+    forked.push(worker);
     await new Promise<void>((resolve, reject) => {
       worker.once('message', () => resolve());
       worker.once('exit', (code) => reject(new Error(`The worker exited early with code ${String(code)}.`)));

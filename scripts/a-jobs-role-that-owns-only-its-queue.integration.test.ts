@@ -200,7 +200,15 @@ afterAll(async () => {
   for (const r of runners) await stopAgain(r);
   await jobs?.end();
   if (admin) {
-    await admin.query(`DROP DATABASE IF EXISTS ${COPY_DB} WITH (FORCE)`);
+    // Every connection to item 7's database is closed by its owner by now, and the drop waits for
+    // the server to let each one go. A pool's end() resolves once it has asked its connections to
+    // close, not once they are closed, and this drop was WITH (FORCE), which ends any connection
+    // still there: on 2026-12-02 the last runner's own pool was, a moment after its stop(). Its
+    // connection was told "terminating connection due to administrator command" on its way out,
+    // and that pool, which has no 'error' listener, threw it past every test, all of them green.
+    // Without FORCE, Postgres waits up to five seconds for each connection to end by itself, and
+    // refuses the drop, failing this hook, when one was left open.
+    await admin.query(`DROP DATABASE IF EXISTS ${COPY_DB}`);
     await dropTheRoleAndItsSchema(admin);
     // What asTheDataPhaseDoes made in the shared database, and only that.
     if (madeHere?.extension) await admin.query('DROP EXTENSION IF EXISTS pg_stat_statements');

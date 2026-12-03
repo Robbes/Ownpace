@@ -526,6 +526,43 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `apps/web/src/i18n/a-fault-of-ours-in-the-owners-words.unit.test.ts` the words. All failed on
   the old code.
 
+- **Three tests that failed once each on timing hold under load** (the owner, 2026-12-02,
+  *"3 and 4: yes"*). Each cause was found and reproduced before the test was changed
+  (`docs/testing.md`, *Tests that failed on timing*); no product code changes.
+  - **The jobs role's test no longer fails a green run on its own teardown.**
+    `scripts/a-jobs-role-that-owns-only-its-queue.integration.test.ts` dropped the database it
+    restores a copy into `WITH (FORCE)` straight after stopping its last job runner. A pool's
+    `end()` resolves before the server has let its connections go, so FORCE could end the
+    runner's own connection on its way out, and *terminating connection due to administrator
+    command* reached a pool with no `'error'` listener: every test passed and the run failed
+    (integration-tests on arm64, once). Under CPU load the old drop failed 6 runs of 40, and 2 of 2
+    with that connection's server process held still until the drop. It drops without FORCE
+    now, so Postgres waits for each connection to end by itself, and one left open fails the
+    test instead of being cut: none of 40 under the same load, and 2 of 2 held runs passed.
+  - **The job runner's test reads a pass's start and end where the pass runs.** Points 1, 4 and 5
+    of `packages/scheduler/src/pg-boss/job-runner.integration.test.ts` compared one run's
+    `started_on` with the previous run's `completed_on`, which pg-boss writes with `now()`, the
+    start of the writing statement's transaction. A fetch is stamped when it arrives, before it
+    waits for its locks and its snapshot, so one that arrived before the other run's completion
+    claimed its run after that completion had committed, as the singleton index requires, and
+    read as started 188 ms before the other ended (integration-tests on arm64, once). With every
+    fetch held at its parse while one pass completed, point 1 failed the same way (896 ms), while
+    the database's own order of the changes showed no overlap. Each pass now records its own
+    start and end, on one clock; held, the file passes, and a pass that starts before another of
+    its key has ended still fails it. The same run's E2 failure (`expected 1 to be +0`) followed
+    from point 1's, whose assertion skipped the stop of its two workers: they went on firing the
+    schema's schedules, and E2 counted what they sent as the producer's; the held run failed E2
+    too. Every case now stops what it started, passed or failed, in an `afterEach`.
+  - **The test that a run at the end of a text is read in linear time no longer holds a
+    wall-clock budget.** `packages/shared/src/runs-at-the-ends.unit.test.ts` held one call on a
+    50,000 character run under 50 ms, and a shared runner took 90 ms once (unit-tests, once),
+    for work well under a millisecond. With the test's process stopped 80 ms out of every 90 the
+    old case failed 2 runs of 30 (82 ms). It now compares the time on runs of 500 and 8,000
+    characters, each the least of five tries, and holds the growth under 64, between linear (16)
+    and quadratic (256); a second case shows the same measure reads a scan that backtracks as the
+    pattern does as quadratic. None of 30 under the same stops failed (the growth read at most
+    12 under load), and with the functions put back to a backtracking scan the case fails.
+
 ### Security
 
 - **BusyBox's CVE-2026-140044 leaves the images built here: the databases, the pooler, the web
