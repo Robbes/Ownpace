@@ -151,9 +151,11 @@ one line per check, `pass` or `refuse`, every reason at once):
       it is vacuous (tag == HEAD, or the chain has no new migration), and a
       vacuous pass does not count. Release lists it as not checked. From a
       release before 0.2.0-alpha.28 the upgraded appliance carries its
-      PostgreSQL 18 directory over to 19 at its first start (workplan 0181):
-      its log says so, and the kept `pglite.postgresql-18-…` directory is
-      beside the new one in the drill's volume.
+      PostgreSQL 18 directory over to 19 at its first start (workplan 0181),
+      and the kept `pglite.postgresql-18-…` directory is beside the new one in
+      the drill's volume. The drill reads both from the appliance's log and
+      fails without either; a carry-over is an upgrade of its own, so such a
+      run is not vacuous though no migration moves.
 - [ ] **Before the first non-demo tenant beyond the alpha** (not per release,
       but check it here because this list is what gets read): CI and the live
       managed stack are not on the same machine — see the operator runbook,

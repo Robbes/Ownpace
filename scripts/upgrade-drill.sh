@@ -141,6 +141,32 @@ else
   say "Upgrading across $((HEAD_MIGRATIONS - FROM_MIGRATIONS)) new migration(s)."
 fi
 
+# The PostgreSQL major the appliance's PGlite writes: the constant in a tree's
+# `pglite-directory.ts`, or nothing where the file is not there (every release
+# before 0.2.0-alpha.28, on PostgreSQL 18).
+pglite_major() {
+  local text
+  if [ "$1" = HEAD ]; then
+    text="$(cat packages/ledger/src/pglite-directory.ts 2>/dev/null || true)"
+  else
+    text="$(git show "$1:packages/ledger/src/pglite-directory.ts" 2>/dev/null || true)"
+  fi
+  sed -n "s/^export const ${2:-PGLITE_POSTGRES_MAJOR} = '\([0-9][0-9]*\)';\$/\1/p" <<<"$text"
+}
+# From a release on another major, the upgraded appliance carries its database
+# over at its first start (workplan 0181): an upgrade in its own right, with
+# or without a migration, and the one a format change makes. Step 4 reads it.
+CARRY=0
+HEAD_PG="$(pglite_major HEAD)"
+if [ -n "$HEAD_PG" ]; then
+  FROM_PG="$(pglite_major "$FROM_TAG")"
+  [ -n "$FROM_PG" ] || FROM_PG="$(pglite_major HEAD CARRIED_FROM_POSTGRES_MAJOR)"
+  if [ -n "$FROM_PG" ] && [ "$FROM_PG" != "$HEAD_PG" ]; then
+    CARRY=1
+    say "Carrying the appliance's database over from PostgreSQL $FROM_PG to $HEAD_PG: step 4 reads it."
+  fi
+fi
+
 # One real mapping. The appliance has to CONFIGURE it and keep reporting it
 # across the upgrade; it never has to reach anything, because this drills an
 # appliance upgrade, not a migration. It is the example FROM_TAG shipped, the
@@ -253,6 +279,16 @@ if ! grep -qi 'migrat' <<<"$app_log"; then
 fi
 say "    startup migration path ran"
 
+# The carry-over, read from what the upgraded appliance logged, never assumed:
+# the line its start writes once every row was checked equal.
+if [ "$CARRY" = "1" ]; then
+  if ! grep -Eq "carried over from PostgreSQL ${FROM_PG}(\.[0-9]+)* to ${HEAD_PG}(\.[0-9]+)*:" <<<"$app_log"; then
+    "${COMPOSE[@]}" logs app --no-color --tail 60
+    fail "the upgraded appliance logged no carry-over from PostgreSQL $FROM_PG to $HEAD_PG"
+  fi
+  say "    carried over from PostgreSQL $FROM_PG to $HEAD_PG, every row checked equal"
+fi
+
 # The mappings it knew about are still there. Comparing the mapping id set
 # rather than the whole payload: counters legitimately move between two reads,
 # the set of configured migrations does not.
@@ -272,11 +308,25 @@ say "5/5  Restarting the upgraded appliance (migrations must be a no-op)"
 "${COMPOSE[@]}" restart app >/dev/null
 wait_healthy "restarted appliance"
 curl -sf "${BASE}/status" >/dev/null || fail "restarted appliance served no /status"
+# The way back stays: the PostgreSQL directory from before the carry-over is
+# kept beside the new one, and every start says where.
+if [ "$CARRY" = "1" ]; then
+  if ! grep -q "the PostgreSQL ${FROM_PG} directory from before the carry-over is kept at" \
+    <<<"$("${COMPOSE[@]}" logs app --no-color --tail 200)"; then
+    fail "the restarted appliance did not say where the PostgreSQL $FROM_PG directory is kept"
+  fi
+  say "    the PostgreSQL $FROM_PG directory is kept, the way back to $FROM_TAG"
+fi
 
 say "DRILL PASSED"
-if [ "$VACUOUS" = "1" ]; then
+if [ "$VACUOUS" = "1" ] && [ "$CARRY" = "0" ]; then
   echo "    Mechanics only: $FROM_TAG and HEAD are the same schema."
   echo "    Re-run this after the next release for the real thing."
 else
-  echo "    Upgraded across $((HEAD_MIGRATIONS - FROM_MIGRATIONS)) migration(s), in place, on the released artifact."
+  if [ "$CARRY" = "1" ]; then
+    echo "    Carried over from PostgreSQL $FROM_PG to $HEAD_PG, in place, on the released artifact."
+  fi
+  if [ "$VACUOUS" = "0" ]; then
+    echo "    Upgraded across $((HEAD_MIGRATIONS - FROM_MIGRATIONS)) migration(s), in place, on the released artifact."
+  fi
 fi
