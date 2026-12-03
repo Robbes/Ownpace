@@ -2,7 +2,16 @@
 
 > **In one line:** PGlite 0.6 is PostgreSQL 19, and it cannot open the PostgreSQL 18 directory every PGlite appliance holds today: how that data is carried over at the appliance's first start, how that is proved on Linux and Windows, the way back, and the owner's six decisions.
 
-## Status — 2026-12-02 (update this block at the end of every session)
+## Status — 2026-12-03 (update this block at the end of every session)
+
+**2026-12-03: released in `v0.2.0-alpha.28`.** The move (#2293), T5's upgrade in place on Windows
+(#2296) and the drill that reads the carry-over (#2314) are in alpha.28, tagged on `a9e97bf1` at
+15:04:51 UTC (0146). Before the tag the owner ran `scripts/upgrade-drill.sh v0.2.0-alpha.27` on the
+box from a clean clone at C, and it passed as a carry-over, not as mechanics only: PostgreSQL 18 to
+19 with every row checked equal, the mapping kept, healthy after a restart, and the PostgreSQL 18
+directory kept beside the new one. The Windows run of C (47055086654) upgraded alpha.27's payload
+in place, green. What is left of the plan is the servers' own move to 19 (§6, *Two majors at
+once*), a plan of its own when the owner names it.
 
 **2026-12-02, T5 built in #2296, for alpha.28, to merge before #2293.** D6 (b) is not owed: asked
 whether a Windows appliance with data still runs, the owner answered *"no one runs it yet"*. So
