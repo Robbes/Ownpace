@@ -130,12 +130,15 @@ afterAll(async () => {
   await pool?.end();
   if (configDir) rmSync(configDir, { recursive: true, force: true });
   delete process.env.OPENMIG_TEST_NOPE;
+  // Cleanup only: nothing here ends a connection on purpose, and the appliance's pool and ours are
+  // ended above. A pool's end() resolves once it has asked its connections to close, not once they
+  // are closed, and a pg_terminate_backend before this drop ended any still on its way out; either
+  // pool, with no 'error' listener, would then throw "terminating connection due to administrator
+  // command" past every test (`docs/testing.md`, *Tests that failed on timing*). The drop alone
+  // waits up to five seconds for each connection to end by itself, and refuses, failing this hook,
+  // when one was left open.
   const cleanup = new Pool({ connectionString: ADMIN_URL });
   try {
-    await cleanup.query(
-      `SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()`,
-      [DB_NAME],
-    );
     await cleanup.query(`DROP DATABASE IF EXISTS ${DB_NAME}`);
   } finally {
     await cleanup.end();

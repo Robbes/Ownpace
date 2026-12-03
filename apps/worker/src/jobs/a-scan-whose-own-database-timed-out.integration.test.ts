@@ -199,8 +199,16 @@ afterAll(async () => {
   await scanPool?.end();
   await lockers?.end();
   await db?.close();
+  // Cleanup only: what this file ends on purpose is a statement, which Postgres cancels, never a
+  // connection. The three pools' end() resolves once each has asked its connections to close, not
+  // once they are closed, and a drop WITH (FORCE) ended any still on its way out; the scan's pool
+  // or the lockers', neither with an 'error' listener, would then throw "terminating connection
+  // due to administrator command" past every test (`docs/testing.md`, *Tests that failed on
+  // timing*). Without FORCE, Postgres waits up to five seconds for each connection to end by
+  // itself, and refuses the drop, failing this hook, when one was left open: a locker the
+  // afterEach did not give back, say.
   const admin = new Pool({ connectionString: ADMIN_URL });
-  await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+  await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
   await admin.end();
 });
 

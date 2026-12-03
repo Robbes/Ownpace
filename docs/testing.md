@@ -412,6 +412,29 @@ test says why.
   the 16 of linear time and the 256 of quadratic): none of 30 runs failed under either load, the
   growth read at most 12, and a scan that backtracks as the pattern does reads about 200 to 300.
   With the functions put back to such a scan, the case fails (247).
+- **2026-12-03, the nine files the first entry left open** (not seen to fail in CI; examined for
+  the same race). None of them ends a connection on purpose: each drop or terminate only cleaned
+  up, after the file had ended its own pools. With each connection's server process stopped from
+  its pool's `end()` until 300 ms after the drop or terminate was sent, all nine failed with every
+  test passing: 2 to 18 unhandled *terminating connection due to administrator command* each,
+  FORCE and terminate alike. Each now drops without either; held the same way, all nine pass, and
+  a pool left open fails the drop (*is being accessed by other users*).
+  `scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts` keeps it so: no integration
+  test drops `WITH (FORCE)`, and only `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`,
+  which ends its runner's connections on purpose on a pool that listens for the error, calls
+  `pg_terminate_backend`.
+- **2026-12-03, `scripts/a-pattern-that-reads-in-proportion.unit.test.ts`** (not seen to fail in
+  CI; the last wall-clock bound). It held one read of a 100,000 character text under 1,500 ms,
+  for reads of about a millisecond. With its process stopped for 1.6 s out of every 1.625 s it
+  failed 7 runs of 8 (1,600 to 1,610 ms). It now measures growth as `runs-at-the-ends` does,
+  between texts of 500 and 8,000, each try the least of five and each timing enough calls to take
+  the shorter text 0.02 ms, and holds it under 64; a case shows the measure reads a scan that
+  backtracks as the runtime sums' old pattern did as quadratic (about 250 unloaded). Under the
+  same stops none of 8 runs failed, nor any of 30 stopped for 80 ms out of every 90, nor of 20
+  sharing one core with three busy processes; the linear reads grew at most 24. A first draft
+  that timed tries of a few milliseconds read 1,474 once for a process given a small share of four
+  busy cores: a try longer than the slice a busy machine hands out can be cut in all five tries,
+  so each try now stays well under a millisecond.
 
 What they teach, for any test against a database or a clock:
 
@@ -420,16 +443,8 @@ What they teach, for any test against a database or a clock:
   waits up to five seconds for each connection to end by itself, and refuses when one was left
   open, which names a leak instead of hiding it. A FATAL sent to a connection on its way out
   becomes its pool's `'error'` event, and a pool with no listener throws it past every test.
-  These still drop with FORCE or end connections with `pg_terminate_backend`, and were not
-  examined for the same race: `apps/api/src/a-job-on-pg-boss.integration.test.ts`,
-  `apps/api/src/routes/address-changes.integration.test.ts`,
-  `apps/worker/src/jobs/a-scan-whose-own-database-timed-out.integration.test.ts` and
-  `packages/ledger/src/two-presses-of-the-address-table-at-once.integration.test.ts` (FORCE), and
-  `apps/selfhost/src/an-apply-pressed-after-cutover.integration.test.ts`,
-  `apps/selfhost/src/selfhost-queues.integration.test.ts`,
-  `packages/ledger/src/a-stop-per-data-type.integration.test.ts`,
-  `packages/ledger/src/migrate.integration.test.ts` and
-  `packages/managed/src/migrate-upgrade.integration.test.ts` (`pg_terminate_backend`).
+  None is left open: a test ends a connection only on purpose, as what it tests, on a pool that
+  listens for the error (`scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts`).
 - **A timestamp written with `now()` is when its transaction began,** not when the row changed. Two
   such stamps do not order the changes they stand for; a test orders passes by what each pass reads
   of itself, on one clock.

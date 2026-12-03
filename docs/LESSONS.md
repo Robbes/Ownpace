@@ -2298,6 +2298,7 @@ reading a file drops off its entry by itself.
 
 - [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
+- [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
@@ -2930,6 +2931,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`
 
+- [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
 - [a-job-schema-the-runner-was-not-proved-on](../scripts/a-job-schema-the-runner-was-not-proved-on.unit.test.ts) — A JOB SCHEMA THE RUNNER WAS NOT PROVED ON (ADR-0054; workplan 0167 §5).
 
 ### `packages/scheduler/src/pg-boss/job-runner.ts`
@@ -3131,6 +3133,10 @@ reading a file drops off its entry by itself.
 
 - [a-refusal-that-pastes-its-envelope](../scripts/a-refusal-that-pastes-its-envelope.unit.test.ts) — A FIX WRITTEN ONCE AND APPLIED TO ONE OF THIRTEEN SITES.
 
+### `packages/shared/src/runs-at-the-ends.unit.test.ts`
+
+- [a-pattern-that-reads-in-proportion](../scripts/a-pattern-that-reads-in-proportion.unit.test.ts) — A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only check).
+
 ### `packages/shared/src/share-announcement.ts`
 
 - [a-word-the-owner-retired](../scripts/a-word-the-owner-retired.unit.test.ts) — A WORD THE OWNER RETIRED: NO FORM OF *VERHUIZEN* WHERE THE PRODUCT SPEAKS DUTCH (workplan 0152 D6, 0153 T6 (b)), AND NO *DRAAGT* FOR WHAT AN ACCOUNT HOLDS (the owner, 2026-10-05).
@@ -3236,6 +3242,10 @@ reading a file drops off its entry by itself.
 
 - [a-domain-the-fan-outs-forgot](../scripts/a-domain-the-fan-outs-forgot.unit.test.ts) — Every place that asks "is this domain switched on?" asks it about EVERY domain (workplan 0113 T5).
 - [a-domain-union-typed-out-by-hand](../scripts/a-domain-union-typed-out-by-hand.unit.test.ts) — The sync domains are ONE list — nobody types the four out again (workplan 0113 T1).
+
+### `scripts/a-jobs-role-that-owns-only-its-queue.integration.test.ts`
+
+- [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
 
 ### `scripts/a-pass-that-opened-the-owners-pool.unit.test.ts`
 
@@ -4729,6 +4739,16 @@ Reads:
 - `packages/ledger/src/pglite-directory.ts`
 - `scripts/upgrade-drill.sh`
 
+### [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts)
+
+A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
+
+Reads:
+
+- `docs/testing.md`
+- `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`
+- `scripts/a-jobs-role-that-owns-only-its-queue.integration.test.ts`
+
 ### [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts)
 
 A DUTY THE GATE USED TO DO (workplan 0132 T7).
@@ -5520,6 +5540,7 @@ A PATTERN THAT READS IN PROPORTION TO ITS TEXT (JS-04, an outside, read-only che
 Reads:
 
 - `docs/testing.md`
+- `packages/shared/src/runs-at-the-ends.unit.test.ts`
 - `scripts/release-verify.mjs`
 
 ### [a-pause-a-dispatcher-called-a-finish](../scripts/a-pause-a-dispatcher-called-a-finish.unit.test.ts)

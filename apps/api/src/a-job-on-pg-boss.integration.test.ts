@@ -207,7 +207,15 @@ afterAll(async () => {
   __setPoolForTests(null);
   await driver?.end();
   if (admin) {
-    for (const db of [DB, EMPTY_DB]) await admin.query(`DROP DATABASE IF EXISTS ${db} WITH (FORCE)`);
+    // Cleanup only: nothing here ends a connection on purpose, and every pool on these databases
+    // is ended above. A pool's end() resolves once it has asked its connections to close, not once
+    // they are closed, and this drop was WITH (FORCE), which ends any connection still there: the
+    // jobs pool's, the producer's or the worker's, on its way out. Told "terminating connection due
+    // to administrator command", jobsDb, which has no 'error' listener, would throw it past every
+    // test, all of them green (`docs/testing.md`, *Tests that failed on timing*). Without FORCE,
+    // Postgres waits up to five seconds for each connection to end by itself, and refuses the drop,
+    // failing this hook, when one was left open.
+    for (const db of [DB, EMPTY_DB]) await admin.query(`DROP DATABASE IF EXISTS ${db}`);
     await admin.end();
   }
   for (const [k, v] of Object.entries(saved)) {

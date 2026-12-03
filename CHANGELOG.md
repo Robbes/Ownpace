@@ -4,6 +4,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **Two kinds of test that could fail a green run on timing no longer can** (the owner,
+  2026-12-03, *"Continue with alpha.29"*). Each cause was reproduced before the tests were changed
+  (`docs/testing.md`, *Tests that failed on timing*); no product code changes.
+  - **Nine integration files drop their databases without cutting a connection.** Four dropped
+    the database they made `WITH (FORCE)` and five ran `pg_terminate_backend` over it first, all
+    after ending their own pools: the race #2311 found in the jobs role's test. A pool's `end()`
+    resolves once it has asked its connections to close, not once they are closed, so FORCE or a
+    terminate could end one on its way out, and *terminating connection due to administrator
+    command* reached a pool with no `'error'` listener, past every test. With each connection's
+    server process held still from its pool's `end()` until the drop, all nine failed so, every
+    test green (2 to 18 unhandled errors each). None of them ends a connection on purpose, so each
+    now drops without FORCE and without terminating: Postgres waits up to five seconds for each
+    connection to end by itself, and refuses the drop when one was left open, which names a leak
+    (a pool left open in one of them fails its hook: *is being accessed by other users*). Held the
+    same way, all nine pass. A guard,
+    `scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts`, refuses a forced drop in
+    any integration test, and a terminate outside the one file that ends its runner's connections
+    on purpose and listens for the error; it failed on these nine first.
+  - **The last wall-clock bound measures growth.** `scripts/a-pattern-that-reads-in-proportion.unit.test.ts`
+    held one read of a 100,000 character text under 1,500 ms; with the test's process stopped for
+    1.6 s out of every 1.625 s it failed 7 runs of 8 (1,600 to 1,610 ms), for reads of about a
+    millisecond. It now measures as `packages/shared/src/runs-at-the-ends.unit.test.ts` does: the
+    least of five tries on texts of 500 and 8,000, the growth held under 64, between linear (16)
+    and quadratic (256), and a case shows the measure reads a scan that backtracks as the runtime
+    sums' old pattern did as quadratic. None of 8 runs under the same stops failed, nor of 30
+    stopped 80 ms out of every 90, nor of 20 sharing one core with three busy processes (growth at
+    most 24).
+
 ## [0.2.0-alpha.28] - 2026-12-03
 
 Every refusal says why in one field (plan 0182): an answer that refuses carries a code in `error`

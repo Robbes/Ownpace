@@ -15,9 +15,19 @@
  *
  * This holds each one to the pattern it replaced, kept here as the
  * reference, on a table of examples and on thousands of generated texts, and
- * holds its time in proportion to its text: each crafted text is 100,000
- * characters or lines, and the bound is generous, so a slow runner does not
- * fail it.
+ * holds its time in proportion to its text: on each crafted text, one sixteen
+ * times as long takes less than 64 times as long, between linear time (16)
+ * and quadratic (256). It used to hold one read of a 100,000 character text
+ * under 1,500 ms of wall clock, which also measured whatever the machine did
+ * meanwhile: with the test's process stopped for 1.6 s out of every 1.625 s,
+ * as a runner whose processor is taken away stops it, 7 runs of 8 failed
+ * (1,600 to 1,610 ms, for reads of about a millisecond). A ratio of two times
+ * taken a moment apart on one machine does not depend on the machine: under
+ * the same stops none of 8 runs failed, nor any of 30 stopped for 80 ms out of
+ * every 90, nor of 20 sharing one core with three busy processes, and the
+ * linear reads grew at most 24. A case below shows the same measure reads a
+ * scan that backtracks as quadratic (`docs/testing.md`, *Tests that failed on
+ * timing*).
  */
 import { describe, it, expect } from 'vitest';
 import { shownHost, shownIssuer } from './exposure-probe.mjs';
@@ -29,18 +39,55 @@ import { parseSemVer, restOfLineAfter } from './release-names-agree.mjs';
 import { pinnedRuntimeIn } from './release-verify.mjs';
 import { isSeparator } from './workplan-index.mjs';
 
-/** A bound far above the milliseconds a linear read takes. */
-const GENEROUS_MS = 1500;
-const LONG = 100_000;
+/**
+ * How much longer `read` takes on a text `GROWTH` times as long, as
+ * `packages/shared/src/runs-at-the-ends.unit.test.ts` measures it: the least
+ * time of five tries on the text `textOf(RUN)` makes, against the least of
+ * five on `textOf(GROWTH × RUN)`. Time that grows with the text takes at most
+ * about `GROWTH` times as long; time quadratic in it, about `GROWTH²` times.
+ *
+ * Each is the least of its tries because load on the machine only ever adds
+ * to a try: the least is the one nearest the work itself. A try times as many
+ * calls as it takes the shorter text to fill `SHORTEST_MS`, and the same
+ * number on the longer one, so that a read of a microsecond is not lost in
+ * the clock's own resolution; and no more, so that a try of the longer text
+ * stays well under a millisecond, shorter than the share of a processor a busy
+ * machine hands out at a time. Tries of a few milliseconds each read 1,474
+ * once, for a process given a small share of four busy cores.
+ */
+const RUN = 500;
+const GROWTH = 16;
+/** Halfway between linear and quadratic, on a log scale: `GROWTH` ** 1.5, 64. */
+const LINEAR_AT_MOST = GROWTH ** 1.5;
+const TRIES = 5;
+const SHORTEST_MS = 0.02;
 
-function timed(read: () => unknown): number {
-  const started = performance.now();
-  try {
-    read();
-  } catch {
-    // A refusal is an answer too: what is timed is how long it took.
-  }
-  return performance.now() - started;
+function growth(read: (text: string) => unknown, textOf: (n: number) => string): number {
+  const short = textOf(RUN);
+  const long = textOf(GROWTH * RUN);
+  const timed = (text: string, calls: number): number => {
+    const started = performance.now();
+    for (let i = 0; i < calls; i++) {
+      try {
+        read(text);
+      } catch {
+        // A refusal is an answer too: what is timed is how long it took.
+      }
+    }
+    return performance.now() - started;
+  };
+  // Once untimed each: a string built by concatenation is flattened when first read.
+  timed(short, 1);
+  timed(long, 1);
+  let calls = 1;
+  while (timed(short, calls) < SHORTEST_MS) calls *= 2;
+  const least = (text: string): number => {
+    let best = Infinity;
+    for (let i = 0; i < TRIES; i++) best = Math.min(best, timed(text, calls));
+    return best;
+  };
+  const shortest = least(short);
+  return least(long) / shortest;
 }
 
 /** Texts from `alphabet`, seeded, so a failure names texts that can be made again. */
@@ -103,12 +150,12 @@ describe('exposure-probe: the names it prints', () => {
   });
 
   it.each([
-    ['many labels', `${'a.'.repeat(LONG / 2)}!`],
-    ['one long label', `${'a'.repeat(LONG)}.!`],
-    ['many ownpace labels', `${'ownpace.'.repeat(LONG / 8)}eux`],
+    ['many labels', (n: number) => `${'a.'.repeat(n / 2)}!`],
+    ['one long label', (n: number) => `${'a'.repeat(n)}.!`],
+    ['many ownpace labels', (n: number) => `${'ownpace.'.repeat(n / 8)}eux`],
   ])('reads %s in proportion to the name', (_what, name) => {
-    expect(timed(() => shownIssuer(`https://${name}`))).toBeLessThan(GENEROUS_MS);
-    expect(timed(() => shownHost(name))).toBeLessThan(GENEROUS_MS);
+    expect(growth(shownIssuer, (n) => `https://${name(n)}`)).toBeLessThan(LINEAR_AT_MOST);
+    expect(growth(shownHost, name)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -180,11 +227,11 @@ describe('idp-pin-watch: a workflow and an action read without building a patter
   });
 
   it.each([
-    ['a long path of parts', `${'a/'.repeat(LONG / 2)}!`],
-    ['a long `uses:` line', `      - uses: ${'a'.repeat(LONG)}@x`],
+    ['a long path of parts', (n: number) => `${'a/'.repeat(n / 2)}!`],
+    ['a long `uses:` line', (n: number) => `      - uses: ${'a'.repeat(n)}@x`],
   ])('reads %s in proportion to it', (_what, text) => {
-    expect(timed(() => releaseKeysPin(`export const NODE_RELEASE_KEYS = {\n  path: '${text}',\n};`))).toBeLessThan(GENEROUS_MS);
-    expect(timed(() => stepsUsing(text, 'actions/checkout'))).toBeLessThan(GENEROUS_MS);
+    expect(growth(releaseKeysPin, (n) => `export const NODE_RELEASE_KEYS = {\n  path: '${text(n)}',\n};`)).toBeLessThan(LINEAR_AT_MOST);
+    expect(growth((t) => stepsUsing(t, 'actions/checkout'), text)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -214,11 +261,11 @@ describe('llms-docs: a plain Markdown path', () => {
   });
 
   it.each([
-    ['segments', `${'a/'.repeat(LONG / 2)}!`],
-    ['dots', `${'a.'.repeat(LONG / 2)}!`],
-    ['many .md', `${'a.md'.repeat(LONG / 4)}x`],
+    ['segments', (n: number) => `${'a/'.repeat(n / 2)}!`],
+    ['dots', (n: number) => `${'a.'.repeat(n / 2)}!`],
+    ['many .md', (n: number) => `${'a.md'.repeat(n / 4)}x`],
   ])('reads %s in proportion to the path', (_what, path) => {
-    expect(timed(() => isPlainMarkdownPath(path))).toBeLessThan(GENEROUS_MS);
+    expect(growth(isPlainMarkdownPath, path)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -246,10 +293,10 @@ describe("migration-locks-report: a squawk rule's name", () => {
   });
 
   it.each([
-    ['a long word', `${'a'.repeat(LONG)}!`],
-    ['many words', `${'a-'.repeat(LONG / 2)}!`],
+    ['a long word', (n: number) => `${'a'.repeat(n)}!`],
+    ['many words', (n: number) => `${'a-'.repeat(n / 2)}!`],
   ])('reads %s in proportion to it', (_what, word) => {
-    expect(timed(() => isRuleName(word))).toBeLessThan(GENEROUS_MS);
+    expect(growth(isRuleName, word)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -296,7 +343,7 @@ describe("nginx-config: a regex location's match", () => {
   });
 
   it('reads a long URI in proportion to it', () => {
-    expect(timed(() => regexLocationMatches('^/API/X$', true, `/${'a'.repeat(LONG)}`))).toBeLessThan(GENEROUS_MS);
+    expect(growth((uri) => regexLocationMatches('^/API/X$', true, uri), (n) => `/${'a'.repeat(n)}`)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -346,13 +393,13 @@ describe('release-names-agree: SemVer, by its parts', () => {
   });
 
   it.each([
-    ['a long number', `1.2.3-${'1'.repeat(LONG)}!`],
-    ['many identifiers', `1.2.3-${'a.'.repeat(LONG / 2)}!`],
-    ['digits then letters', `1.2.3-${'1a'.repeat(LONG / 2)}!`],
-    ['hyphens', `1.2.3-${'-'.repeat(LONG)}!`],
-    ['many build identifiers', `1.2.3+${'a.'.repeat(LONG / 2)}!`],
+    ['a long number', (n: number) => `1.2.3-${'1'.repeat(n)}!`],
+    ['many identifiers', (n: number) => `1.2.3-${'a.'.repeat(n / 2)}!`],
+    ['digits then letters', (n: number) => `1.2.3-${'1a'.repeat(n / 2)}!`],
+    ['hyphens', (n: number) => `1.2.3-${'-'.repeat(n)}!`],
+    ['many build identifiers', (n: number) => `1.2.3+${'a.'.repeat(n / 2)}!`],
   ])('reads %s in proportion to the text', (_what, text) => {
-    expect(timed(() => parseSemVer(text))).toBeLessThan(GENEROUS_MS);
+    expect(growth(parseSemVer, text)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -411,16 +458,34 @@ describe("the release scripts' CHANGELOG headings and runtime sums, a line at a 
     expect(sumNow(text, '26.1.0', 'win-x64')).toBe(sumBefore(text, '26.1.0', 'win-x64'));
   });
 
-  it('reads a text that opens the version a hundred thousand times and never closes it in proportion to it', () => {
+  /** A text that opens the version on each of its `n` lines and never closes it. */
+  const neverClosed = (n: number) => packager("  '26.1.0': {\n".repeat(n));
+
+  it('reads a text that opens the version on every line and never closes it in proportion to it', () => {
     // The entry's pattern scanned from every opening line to the end: time in
     // the square of the text's length.
-    const text = packager("  '26.1.0': {\n".repeat(LONG));
-    expect(timed(() => pinnedRuntimeIn(text, '26.1.0', 'win-x64'))).toBeLessThan(GENEROUS_MS);
-    expect(() => pinnedRuntimeIn(text, '26.1.0', 'win-x64')).toThrow(/pins no win-x64 sum/);
+    expect(growth((text) => pinnedRuntimeIn(text, '26.1.0', 'win-x64'), neverClosed)).toBeLessThan(LINEAR_AT_MOST);
+    expect(() => pinnedRuntimeIn(neverClosed(GROWTH * RUN), '26.1.0', 'win-x64')).toThrow(/pins no win-x64 sum/);
+  });
+
+  it('the same measure reads a scan that backtracks as the entry\'s pattern did as quadratic', () => {
+    // So the measure is seen to tell the two apart, and not to pass for want of resolution. What
+    // the entry's pattern did on that text, written out rather than left to the engine, which a
+    // later engine may do otherwise: from each line that opens the version, read every line after
+    // it for the one that closes it.
+    const backtracking = (text: string): boolean => {
+      const lines = text.split('\n');
+      for (let open = 0; open < lines.length; open++) {
+        if (lines[open] !== "  '26.1.0': {") continue;
+        for (let line = open + 1; line < lines.length; line++) if (lines[line] === '  },' || lines[line] === '  }') return true;
+      }
+      return false;
+    };
+    expect(growth(backtracking, neverClosed)).toBeGreaterThan(LINEAR_AT_MOST);
   });
 
   it('reads a long heading line in proportion to it', () => {
-    expect(timed(() => restOfLineAfter(`${'## [0.2.0'.repeat(LONG / 9)}\n`, '## [0.2.0]'))).toBeLessThan(GENEROUS_MS);
+    expect(growth((text) => restOfLineAfter(text, '## [0.2.0]'), (n) => `${'## [0.2.0'.repeat(n / 9)}\n`)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
 
@@ -455,11 +520,11 @@ describe("workplan-index: a table's separator row", () => {
   });
 
   it.each([
-    ['cells', `|${'--|'.repeat(LONG / 3)}x`],
-    ['spaces', `|${' '.repeat(LONG)}x`],
-    ['dashes then spaces', `|--${' '.repeat(LONG)}x`],
-    ['spaced cells', `|${' --  |'.repeat(LONG / 6)}x`],
+    ['cells', (n: number) => `|${'--|'.repeat(n / 3)}x`],
+    ['spaces', (n: number) => `|${' '.repeat(n)}x`],
+    ['dashes then spaces', (n: number) => `|--${' '.repeat(n)}x`],
+    ['spaced cells', (n: number) => `|${' --  |'.repeat(n / 6)}x`],
   ])('reads %s in proportion to the line', (_what, line) => {
-    expect(timed(() => isSeparator(line))).toBeLessThan(GENEROUS_MS);
+    expect(growth(isSeparator, line)).toBeLessThan(LINEAR_AT_MOST);
   });
 });
