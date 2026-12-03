@@ -377,7 +377,8 @@ test says why.
   *terminating connection due to administrator command*. The file dropped the database it copies
   into `WITH (FORCE)` straight after stopping its last job runner, whose pool's `end()` had
   resolved before the server let the connection go. FORCE ended that connection on its way out,
-  and the error reached the runner's own pool, which has no `'error'` listener. Reproduced in 6 of
+  and the error reached the runner's own pool, which had no `'error'` listener then (it has since
+  2026-12-03: a connection the server ends is logged, and the runner goes on). Reproduced in 6 of
   40 runs under CPU load, and in 2 of 2 with that connection's server process held still
   (SIGSTOP) until the drop. It drops the database without FORCE now: none of 40 runs under the
   same load failed, and 2 of 2 held runs passed.

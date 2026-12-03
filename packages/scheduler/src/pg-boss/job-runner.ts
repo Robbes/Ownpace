@@ -405,6 +405,48 @@ abstract class PgBossClient {
       log.error('[jobs] pg-boss error:', err);
     });
     this.pool = new pg.Pool({ connectionString: opts.connectionString, max: 2, application_name: poolName });
+    // The same for this runner's own pool (the owner, 2026-12-03): a connection the server ends
+    // while it is idle (a restart, an operator's pg_terminate_backend) comes as the pool's
+    // 'error' event, which with no listener ends the process. pg-pool has already let that
+    // connection go, and the next query opens another. One in use comes on the client itself:
+    // `checkout`.
+    this.pool.on('error', (err: unknown) => {
+      log.error("[jobs] an idle connection of the runner's own pool ended:", err);
+    });
+  }
+
+  /**
+   * A connection of the runner's own pool for a transaction, with an 'error' listener for as
+   * long as it is held: pg-pool listens on a connection only while it is idle, and an error the
+   * server sends to one in use comes on the client as well as on the query it was running, where
+   * with no listener it would end the process. The query rejects with it, and the caller answers
+   * it; the listener only logs it. `release` takes the listener off again.
+   */
+  protected async checkout(): Promise<pg.PoolClient> {
+    const client = await this.pool.connect();
+    const onError = (err: unknown): void => {
+      log.error("[jobs] a connection of the runner's own pool ended while in use:", err);
+    };
+    client.on('error', onError);
+    const release = client.release.bind(client);
+    client.release = (err?: Error | boolean): void => {
+      client.removeListener('error', onError);
+      release(err);
+    };
+    return client;
+  }
+
+  /**
+   * Roll a held transaction back after `err`, and answer `err`. A rollback that cannot be sent,
+   * because the connection is what failed, is logged beside it, never answered instead of it.
+   */
+  protected async rollBack(client: pg.PoolClient, err: unknown): Promise<never> {
+    try {
+      await client.query('ROLLBACK');
+    } catch (rollbackErr) {
+      log.error('[jobs] the rollback after a failed transaction could not be sent:', rollbackErr);
+    }
+    throw err;
   }
 
   /** The pg-boss instance; only this class makes it. */
@@ -505,7 +547,7 @@ abstract class PgBossClient {
       return { runId, joined: false };
     }
     const { key, ttlSeconds } = opts.idempotency;
-    const client = await this.pool.connect();
+    const client = await this.checkout();
     try {
       await client.query('BEGIN');
       // Two requests with one key queue here, one after the other, until COMMIT.
@@ -525,8 +567,7 @@ abstract class PgBossClient {
       await client.query('COMMIT');
       return { runId, joined: false };
     } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
+      return await this.rollBack(client, err);
     } finally {
       client.release();
     }
@@ -872,7 +913,7 @@ export class PgBossJobRunner extends PgBossClient {
       await this.boss.fail(queue, claim, settlement.output);
       return;
     }
-    const client = await this.pool.connect();
+    const client = await this.checkout();
     try {
       await client.query('BEGIN');
       await client.query(
@@ -884,8 +925,7 @@ export class PgBossJobRunner extends PgBossClient {
       await this.boss.fail(queue, claim, settlement.output, { db });
       await client.query('COMMIT');
     } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
+      return await this.rollBack(client, err);
     } finally {
       client.release();
     }
