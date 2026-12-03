@@ -416,6 +416,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **A job runner no longer stops when the database ends one of its own connections** (the owner,
+  2026-12-03, *"a"*). Beside pg-boss's pool, a runner keeps a small pool of its own
+  (`ownpace-jobs-enqueue`), for reading which queue a run is on and for an enqueue with a key,
+  which it holds in one transaction. pg-boss's pool had an `'error'` listener and this one had
+  none, so a connection the server ended (a database restart, an operator's
+  `pg_terminate_backend`) was thrown past everything and could end the worker's or the API's
+  process: an idle one through the pool, one in use through the connection itself. Both are now
+  logged, and the next query opens a new connection; an enqueue that held the ended connection
+  answers the server's own error, where the rollback that could not be sent after it used to
+  answer instead. `packages/scheduler/src/pg-boss/job-runner.integration.test.ts` ends each kind
+  on purpose; both cases failed on the old code with the error unhandled.
+
 - **A Dutch reader reads the API's rate limit in Dutch, on the app's pages and a link's**
   (workplan 0182 T2). The rate limit answers its 429 with `message`, and with `reason` and its
   Dutch, `reasonNl`, beside it. The web's one reader of a refusal (`serverMessage`) read `message`

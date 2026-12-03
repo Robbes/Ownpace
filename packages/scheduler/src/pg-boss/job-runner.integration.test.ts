@@ -1232,3 +1232,102 @@ describe("the worker's limit on runs at once: a claim that lands as the stop com
     await p.stop();
   }, 60_000);
 });
+
+/**
+ * A CONNECTION OF THE RUNNER'S OWN POOL THAT THE SERVER ENDS (the owner, 2026-12-03, "a").
+ *
+ * Beside pg-boss's pool, a runner keeps a small pool of its own (`ownpace-jobs-enqueue`): it
+ * reads which queue a run is on, and holds an enqueue with a key in one transaction. pg-boss's
+ * pool had an 'error' listener and this one had none, so a connection the server ended (a
+ * restart, an operator's `pg_terminate_backend`, an idle timeout) was thrown past everything and
+ * could end the process: an idle one through the pool's 'error' event, one in use through the
+ * client's own. On 2026-12-02 it ended a test run that way (`docs/testing.md`, *Tests that failed
+ * on timing*). Each case ends the connection on purpose, and holds that nothing is thrown past
+ * the runner and that it goes on working.
+ */
+describe("a connection of the runner's own pool that the server ends", () => {
+  /** What reached the process unhandled while `body` ran; the process's own listeners still see it. */
+  async function unhandledDuring(body: () => Promise<void>): Promise<unknown[]> {
+    const seen: unknown[] = [];
+    const onError = (err: unknown): void => {
+      seen.push(err);
+    };
+    process.on('uncaughtException', onError);
+    process.on('unhandledRejection', onError);
+    try {
+      await body();
+      // A pool's 'error' event comes on a later turn than the termination's answer.
+      await sleep(500);
+    } finally {
+      process.off('uncaughtException', onError);
+      process.off('unhandledRejection', onError);
+    }
+    return seen;
+  }
+
+  /** End every connection of a runner's own pool, as an operator or a restart would. */
+  async function endTheOwnPool(): Promise<number> {
+    const { rows } = await admin.query<{ ended: boolean }>(
+      `SELECT pg_terminate_backend(pid) AS ended FROM pg_stat_activity
+       WHERE usename = $1 AND application_name = 'ownpace-jobs-enqueue'`,
+      [ROLE],
+    );
+    return rows.filter((row) => row.ended).length;
+  }
+
+  it('an idle one: nothing is thrown, and the runner reads on a new one', async () => {
+    const queue = 'pool-idle';
+    const r = newRunner();
+    await r.start([{ name: queue, policy: 'standard' }]);
+    const { runId } = await r.enqueue(queue, {});
+    // `status` by the run's id alone reads through the runner's own pool, which keeps it idle after.
+    expect(await r.status(runId!)).toMatchObject({ runId, queue });
+    const seen = await unhandledDuring(async () => {
+      expect(await endTheOwnPool()).toBeGreaterThan(0);
+    });
+    expect(seen).toEqual([]);
+    expect(await r.status(runId!)).toMatchObject({ runId, queue });
+    await r.stop();
+  }, 30_000);
+
+  it('one in use: the enqueue it held refuses with the server\'s own error, nothing else is thrown, and the next enqueue is taken', async () => {
+    const queue = 'pool-in-use';
+    const key = 'held-by-the-test';
+    const r = newRunner();
+    await r.start([{ name: queue, policy: 'standard' }]);
+    // The enqueue waits on the key's lock inside its transaction while the test holds it.
+    const holder = await admin.connect();
+    try {
+      await holder.query('SELECT pg_advisory_lock(hashtextextended($1, 0))', [`ownpace-jobs:${queue}:${key}`]);
+      let refused: unknown;
+      const seen = await unhandledDuring(async () => {
+        const held = r.enqueue(queue, {}, { idempotency: { key, ttlSeconds: 60 } }).catch((err: unknown) => {
+          refused = err;
+        });
+        await until(
+          'the enqueue to wait on its key',
+          async () =>
+            (
+              await admin.query(
+                `SELECT 1 FROM pg_stat_activity WHERE usename = $1 AND application_name = 'ownpace-jobs-enqueue' AND wait_event_type = 'Lock'`,
+                [ROLE],
+              )
+            ).rowCount,
+          10_000,
+        );
+        expect(await endTheOwnPool()).toBeGreaterThan(0);
+        await held;
+      });
+      expect(seen).toEqual([]);
+      // The error the enqueue answers is the one that ended it, not the rollback that could not be sent after.
+      expect(refused).toMatchObject({ code: '57P01' });
+    } finally {
+      await holder.query('SELECT pg_advisory_unlock_all()');
+      holder.release();
+    }
+    const next = await r.enqueue(queue, {}, { idempotency: { key, ttlSeconds: 60 } });
+    expect(next.joined).toBe(false);
+    expect(next.runId).toBeTruthy();
+    await r.stop();
+  }, 30_000);
+});
