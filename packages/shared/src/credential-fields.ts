@@ -345,7 +345,7 @@ function microsoftAccountFields(): ReadonlyArray<CredentialField> {
     {
       key: 'tenantId',
       labelKey: 'account.tenantId',
-      placeholder: 'contoso.onmicrosoft.com',
+      placeholder: 'somename.onmicrosoft.com',
       hintKey: 'account.microsoft.tenantId.hint',
     },
   ];
@@ -515,7 +515,8 @@ function o365Fields(): ReadonlyArray<CredentialField> {
       key: 'tenantId',
       labelKey: 'account.tenantId',
       required: true,
-      placeholder: 'contoso.onmicrosoft.com',
+      placeholder: 'somename.onmicrosoft.com',
+      hintKey: 'account.tenantId.hint',
     },
     {
       key: 'clientId',
