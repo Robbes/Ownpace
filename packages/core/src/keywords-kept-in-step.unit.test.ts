@@ -30,6 +30,7 @@ import {
   setLogLevel,
   resetLogLevel,
   keywordCursorKey,
+  windowCursorKey,
   naturalKeyHash,
   log,
   type ListOptions,
@@ -236,6 +237,39 @@ describe('what it never does (0171 §5.3)', () => {
   });
 });
 
+describe('idempotent with a keyword change (hard rule 1)', () => {
+  it('with a lost cursor store, the full re-list patches once and copies nothing twice', async () => {
+    const source = seeded({ id: 'a' }, { id: 'b', keywords: ['$seen'] });
+    const [target, ledger] = [new MemoryTarget(), new MemoryLedger()];
+    await pass(source, target, ledger, new MemoryCursorStore());
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$flagged']);
+
+    const lost = new MemoryCursorStore();
+    const second = await pass(source, target, ledger, lost);
+    expect(second.created).toBe(0);
+    expect(target.size()).toBe(2);
+    expect(target.keywordPatches.map((p) => [p.add, p.remove])).toEqual([[['$flagged'], []]]);
+
+    const third = await pass(source, target, ledger, lost);
+    expect(third.created).toBe(0);
+    expect(target.keywordPatches).toHaveLength(1);
+  });
+
+  it('with a wiped ledger, every copy is found already there: adopted, nothing patched, nothing copied twice', async () => {
+    const source = seeded({ id: 'a' }, { id: 'b' });
+    const target = new MemoryTarget();
+    await pass(source, target, new MemoryLedger(), new MemoryCursorStore());
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$seen']);
+
+    const wiped = new MemoryLedger();
+    const second = await pass(source, target, wiped, new MemoryCursorStore());
+    expect(second.created).toBe(0);
+    expect(second.adopted).toBe(2);
+    expect(target.size()).toBe(2);
+    expect(target.keywordPatches).toEqual([]);
+  });
+});
+
 describe('a destination that cannot change a keyword', () => {
   it('leaves the copies and their records as they were, and says so once per pass', async () => {
     const source = seeded({ id: 'a' }, { id: 'b' });
@@ -262,15 +296,12 @@ describe('a destination that cannot change a keyword', () => {
     expect(target.keywordPatches.map((p) => p.add)).toEqual([['$seen'], ['$seen']]);
   });
 
-  it('leaves a copy whose patch was refused, and tries again when it is seen next', async () => {
+  it('leaves a copy whose patch was refused, and tries again on the next pass', async () => {
     const source = seeded({ id: 'a' });
     const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
     await pass(source, target, ledger, cursors);
     source.setKeywords('<a@dev.local>', 'INBOX', ['$flagged']);
-    const refusing = Object.assign(Object.create(target) as MemoryTarget, {
-      updateKeywords: () => Promise.reject(new Error('refused')),
-    });
-    const second = await pass(source, refusing, ledger, cursors);
+    const second = await pass(source, refusing(target), ledger, cursors);
     expect(second.keywordsLeft).toBe(1);
     expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:');
     await pass(source, target, ledger, cursors);
@@ -326,6 +357,102 @@ describe('the keyword cursor (0171 §5.3)', () => {
     await pass(condstore, target, ledger, cursors);
     expect(given).toEqual([undefined, { value: 'kw:42:1001' }]);
   });
+
+  it('is held where a patch was refused, so the next pass is listed the change again and tries it', async () => {
+    const source = seeded({ id: 'a' });
+    const { connector, setKeywords, given } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+
+    setKeywords('a', 'INBOX', ['$flagged']);
+    const second = await pass(connector, refusing(target), ledger, cursors);
+    expect(second.keywordsLeft).toBe(1);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+
+    // Asked from the held cursor, the source lists the change again, and a
+    // destination that takes it gets it; only then does the cursor move.
+    const third = await pass(connector, target, ledger, cursors);
+    expect(given).toEqual([undefined, 'kw:42:1000', 'kw:42:1000']);
+    expect(third.keywordsUpdated).toBe(1);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$flagged']);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1001' });
+  });
+
+  it('is held only in the collection where a patch was refused', async () => {
+    const source = seeded({ id: 'a' });
+    source.add({
+      folderPath: 'Archive',
+      messageId: '<b@dev.local>',
+      rfc822: 'Message-ID: <b@dev.local>\r\nSubject: b\r\n\r\nbody',
+    });
+    const { connector, setKeywords } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+
+    // Listed first, INBOX's refusal holds INBOX's cursor and not Archive's.
+    setKeywords('a', 'INBOX', ['$flagged']);
+    await pass(connector, refusing(target), ledger, cursors);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('Archive'))).toEqual({ value: 'kw:42:1001' });
+  });
+
+  it('is held as well where the refused patch was on a known message listed again as an item', async () => {
+    const source = seeded({ id: 'a' });
+    const { connector, setKeywords } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+
+    setKeywords('a', 'INBOX', ['$flagged']);
+    // The content cursor lost (ADR-0020): the message is listed whole again,
+    // and its change is compared on the way, before the known messages.
+    await cursors.set(TENANT, MAPPING, 'INBOX', { value: '0' });
+    const second = await pass(connector, refusing(target), ledger, cursors);
+    expect(second.keywordsLeft).toBe(1);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+  });
+
+  it('is a 90-day window’s own, so a later pass of everything starts from the cursor it kept itself', async () => {
+    const source = seeded(
+      { id: 'old', receivedAt: '2026-01-15T10:00:00Z' },
+      { id: 'new', receivedAt: '2026-10-15T10:00:00Z' },
+    );
+    const { connector, setKeywords, given } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    expect((await pass(connector, target, ledger, cursors)).created).toBe(2);
+
+    // Then only the last 90 days: a change older than the window is not its
+    // pass's to compare, and the cursor that pass keeps says nothing of it.
+    setKeywords('old', 'INBOX', ['$seen']);
+    const window = { since: new Date('2026-09-01T00:00:00Z'), only: true };
+    await pass(connector, target, ledger, cursors, { window });
+    expect(target.keywordPatches).toEqual([]);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey(windowCursorKey('INBOX')))).toEqual({
+      value: 'kw:42:1001',
+    });
+
+    // Everything again: asked from its own cursor, the change is still ahead.
+    await pass(connector, target, ledger, cursors);
+    expect(given).toEqual([undefined, undefined, 'kw:42:1000']);
+    expect(target.keywordsOf('<old@dev.local>')).toEqual(['$seen']);
+  });
+
+  it('kept by a window-only pass is not given to a later pass of everything, which starts with none', async () => {
+    const source = seeded({ id: 'new', receivedAt: '2026-10-15T10:00:00Z' });
+    const { connector, given } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    const window = { since: new Date('2026-09-01T00:00:00Z'), only: true };
+    await pass(connector, target, ledger, cursors, { window });
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey(windowCursorKey('INBOX')))).toEqual({
+      value: 'kw:42:1000',
+    });
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toBeUndefined();
+
+    // Broadened to everything: that pass is given no keyword cursor, and keeps its own.
+    await pass(connector, target, ledger, cursors);
+    expect(given).toEqual([undefined, undefined]);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+  });
 });
 
 /** The source, with each listed item (new or known) changed by `change`. */
@@ -353,4 +480,47 @@ function withListing(
     },
     fetch: (item) => source.fetch(item),
   };
+}
+
+/** The target, refusing every keyword patch. */
+function refusing(target: MemoryTarget): MemoryTarget {
+  return Object.assign(Object.create(target) as MemoryTarget, {
+    updateKeywords: () => Promise.reject(new Error('refused')),
+  });
+}
+
+/**
+ * The source with CONDSTORE, answering as the IMAP source does with it: each
+ * change raises the MODSEQ, a listing given a keyword cursor lists only the
+ * known messages changed after it, and every listing hands back the highest
+ * MODSEQ as the next keyword cursor. `given` is the keyword cursor each
+ * listing was asked with.
+ */
+function withCondstore(source: MemorySource) {
+  let highest = 1000;
+  const changedAt = new Map<string, number>();
+  const given: Array<string | undefined> = [];
+  const connector: SourceConnector = {
+    listFolders: () => source.listFolders(),
+    listSince: async (folder, cursor, options) => {
+      given.push(options?.keywordCursor?.value);
+      const { keywordChanges, ...listed } = await source.listSince(folder, cursor);
+      const since = options?.keywordCursor ? Number(options.keywordCursor.value.split(':')[2]) : undefined;
+      const changed = (keywordChanges ?? []).filter(
+        (item) => since === undefined || (changedAt.get(item.messageId) ?? 0) > since,
+      );
+      return {
+        ...listed,
+        ...(changed.length > 0 ? { keywordChanges: changed } : {}),
+        nextKeywordCursor: { value: `kw:42:${highest}` },
+      };
+    },
+    fetch: (item) => source.fetch(item),
+  };
+  const setKeywords = (id: string, folderPath: string, keywords: MailKeyword[]): void => {
+    highest += 1;
+    changedAt.set(`<${id}@dev.local>`, highest);
+    expect(source.setKeywords(`<${id}@dev.local>`, folderPath, keywords)).toBe(true);
+  };
+  return { connector, setKeywords, given };
 }

@@ -1540,6 +1540,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // those left as they were because the destination could not or would not.
   let keywordsUpdated = 0;
   let keywordsLeft = 0;
+  // Of those left, the patches the destination refused: each holds its
+  // collection's keyword cursor, so the next pass is listed the change again.
+  // Not one the destination cannot make at all, which no retry would help.
+  let keywordRefusals = 0;
   let firstKeywordRefusal: string | undefined;
   let addressChanged = 0;
   let addressChangesWaiting = 0;
@@ -1944,7 +1948,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    *   records any other; nothing is written, counted or compared.
    * - A destination that cannot change a keyword (`updateKeywords` absent),
    *   or refuses, leaves the copy and its record as they were, so the change
-   *   is still owed and is tried again whenever it is seen; said once per pass.
+   *   is still owed; said once per pass. A refusal holds the collection's
+   *   keyword cursor (below), so the next pass is listed the change again and
+   *   tries it. A source that keeps no keyword cursor and lists only what
+   *   changed (Graph's delta) lists the message again when it next changes.
    */
   let saidKeywordsUnchangeable = false;
   const keepKeywordsInStep = async (
@@ -2009,6 +2016,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       );
     } catch (err) {
       keywordsLeft += 1;
+      keywordRefusals += 1;
       firstKeywordRefusal ??= (err as Error)?.message ?? String(err);
       return;
     }
@@ -2052,6 +2060,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // nowhere at all (workplan 0170 §3.2 3).
     const cursorKey = cursorKeyFor(collectionPath, window);
     const prev = cursors && cursorKey !== undefined ? await cursors.get(tenantId, mappingId, cursorKey) : undefined;
+    // Mail's keyword cursor (workplan 0171 §5.3) is kept beside the content
+    // cursor, under that cursor's own key: a 90-day migration's window keeps
+    // its own, so a pass of everything never starts from a cursor whose pass
+    // compared only the window. Nowhere in phase A, which keeps no cursor.
+    const keywordKey = versionIsKeywords && cursorKey !== undefined ? keywordCursorKey(cursorKey) : undefined;
+    // The keyword patches refused so far, before this collection's items, any
+    // of which can reach `keepKeywordsInStep` too: one refused here holds this
+    // collection's keyword cursor, and no other's.
+    const keywordRefusalsBefore = keywordRefusals;
     // Gmail's All Mail (`catchAll`): what it lists that another collection
     // already carried is left as it is, below.
     const catchAllHere = catchAll?.(folder) === true;
@@ -2096,12 +2113,10 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // and not a folder, and ends the pass as before.
     let listing: Awaited<ReturnType<typeof listSince>>;
     try {
-      // Mail's keyword cursor (workplan 0171 §5.3), beside the content
-      // cursor and never in its place; only where a content cursor is kept.
+      // The keyword cursor, given to the source beside the content cursor and
+      // never in its place.
       const keywordCursor =
-        versionIsKeywords && cursors && cursorKey !== undefined
-          ? await cursors.get(tenantId, mappingId, keywordCursorKey(collectionPath))
-          : undefined;
+        cursors && keywordKey !== undefined ? await cursors.get(tenantId, mappingId, keywordKey) : undefined;
       const options: ListOptions | undefined =
         window || keywordCursor
           ? {
@@ -3261,18 +3276,20 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (keywordAction(action)) await keepKeywordsInStep(known, item, version, key, collectionIdOf);
       });
     }
-    // The keyword cursor moves once the changes it covers were all looked at:
-    // apart from the content cursor, which it never touches. Not in phase A,
-    // which keeps no cursor at all.
+    // The keyword cursor moves once the changes it covers were all looked at
+    // and none of their patches was refused: apart from the content cursor,
+    // which it never touches. A refusal holds it, so the next pass is listed
+    // the change again (and the ones after it, compared and passed over as
+    // recorded). Not in phase A, which keeps no cursor at all.
     if (
       cursors &&
-      cursorKey !== undefined &&
+      keywordKey !== undefined &&
       listing.nextKeywordCursor !== undefined &&
-      versionIsKeywords &&
       keywordsSeenToTheEnd &&
+      keywordRefusals === keywordRefusalsBefore &&
       !paused()
     ) {
-      await cursors.set(tenantId, mappingId, keywordCursorKey(collectionPath), listing.nextKeywordCursor);
+      await cursors.set(tenantId, mappingId, keywordKey, listing.nextKeywordCursor);
     }
 
     // Persist the cursor only when nothing in this folder is still awaiting a
@@ -3768,12 +3785,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   }
 
   if (keywordsLeft > 0 && firstKeywordRefusal !== undefined) {
-    // Once per pass, not once per message: the copies stay as they were and
-    // the change is tried again whenever the source's listing shows it.
+    // Once per pass, not once per message: the copies stay as they were, and
+    // their collections' keyword cursors were held for the next pass.
     log.warn(
       `[sync] ${domain}: ${keywordsLeft} cop${keywordsLeft === 1 ? 'y keeps' : 'ies keep'} the keywords last ` +
         `written, because the destination would not take the source's change; it is tried again ` +
-        `when the source shows it next. First refusal: ${firstKeywordRefusal}`,
+        `on the next pass (from a source that lists only what changed, when the message next changes). ` +
+        `First refusal: ${firstKeywordRefusal}`,
     );
   }
 

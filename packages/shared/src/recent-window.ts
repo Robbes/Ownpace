@@ -152,14 +152,16 @@ export function windowCursorKey(collectionPath: string): string {
 }
 
 /**
- * Where an IMAP source's keyword cursor for a collection is kept (workplan
- * 0171 §5.3): the highest MODSEQ whose keyword changes a pass has compared,
- * where the server has CONDSTORE. Apart from the content cursor
- * (`uidValidity:uidNext`), which it never touches, and built as
+ * Where an IMAP source's keyword cursor is kept (workplan 0171 §5.3): the
+ * highest MODSEQ whose keyword changes a pass has compared, where the server
+ * has CONDSTORE. Keyed by the key of the content cursor it is kept beside
+ * (`uidValidity:uidNext`), which it never touches: the collection's path, or
+ * a 90-day migration's `windowCursorKey`, whose pass compares only what its
+ * window holds, so a pass of everything never starts from that one. Built as
  * `windowCursorKey` is, so no real collection path can produce it.
  */
-export function keywordCursorKey(collectionPath: string): string {
-  return `\u0001keywords\u0001${collectionPath}`;
+export function keywordCursorKey(cursorKey: string): string {
+  return `\u0001keywords\u0001${cursorKey}`;
 }
 
 /** The record's value, JSON in `SyncCursor.value`. */

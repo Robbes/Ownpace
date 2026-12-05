@@ -17,10 +17,16 @@ and §5.4 as written, and §5.5's three lines and the ledger README. Where the b
   its MODSEQ (imapflow enables CONDSTORE and asks MODSEQ on every fetch), so it compares that with
   the keyword cursor instead of asking again; a window's listing, which fetches only its new
   messages, asks for its known ones with `CHANGEDSINCE`. The keyword cursor moves once a folder's
-  changes were all looked at.
-- **A refused patch is not held.** A destination that cannot change a keyword, or refuses, leaves
-  the copy and its row as they were, said once per pass; the change is tried again whenever the
-  source shows it next. Neither cursor is held back for it.
+  changes were all looked at and none of their patches was refused.
+- **A refused patch holds its collection's keyword cursor.** A destination that cannot change a
+  keyword, or refuses, leaves the copy and its row as they were, said once per pass. A refusal
+  holds the keyword cursor of the collection it happened in, no other's and never the content
+  cursor, so the next pass is listed the change again and tries it. Graph keeps no keyword cursor:
+  its delta lists the message again when it next changes. A destination that cannot change a
+  keyword at all holds nothing, as no retry would help.
+- **A 90-day window keeps its own keyword cursor**, under its own content cursor's key
+  (`keywordCursorKey(windowCursorKey(path))`; an ordinary pass's is `keywordCursorKey(path)`, as
+  §5.3 says), so a pass of everything never starts from one whose pass compared only the window.
 - **Counts.** A patched copy is counted as skipped, as a recorded version always was, and the pass
   result adds `keywordsUpdated` and `keywordsLeft`. A change on an adopted copy is counted with
   `changedButAdopted`; a change after the cutover is not counted as one left after the switch:
