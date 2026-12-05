@@ -23,7 +23,7 @@
     "workplans:index": "node scripts/workplan-index.mjs --write"
   },
   "dependencies": {
-    "@azure/msal-node": "^7.2.3",
+    "@azure/msal-node": "^7.2.4",
     "croner": "^11.0.1",
     "jmap-jam": "^0.13.9"
   },
@@ -43,9 +43,9 @@
     "eslint": "10.16.0",
     "imapflow": "^2.12.2",
     "jsdom": "^31.0.1",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.3",
     "pg": "catalog:",
-    "playwright-core": "^1.65.1",
+    "playwright-core": "^1.65.2",
     "supertest": "^7.3.2",
     "testcontainers": "^12.2.2",
     "tsx": "^4.23.15",
