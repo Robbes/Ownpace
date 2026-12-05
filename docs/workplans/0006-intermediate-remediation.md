@@ -30,7 +30,7 @@
 | W — The appliance's own body reader held whatever a request sent: the class of EX-06 (an outside, read-only check on `c839c7a7`, 2026-11-30), which named the API's parsers | ✅ Done 2026-11-30 on branch `claude/ownpace-public-readiness-y7orc6-a25-selfhost-body` (§W): `readJson` reads at most 100 kB, as the API's `API_BODY_LIMIT`, stops collecting past it, and the appliance answers 413 and closes the connection; every door that read an unusable body as empty or as none still refuses one over the limit | asked for, 2026-11-30 |
 | X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
 | Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
-| Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed on branch `claude/ownpace-public-readiness-y7orc6-a29-site-nginx-ordinary-user`, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) and Stalwart `v1.2.3-alpine` for the test-only image go into alpha.29 in pull requests of their own | asked for, 2026-12-05; E1's start-up and Stalwart decided the same day: *"Yes, I am happy with that"* |
+| Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed on branch `claude/ownpace-public-readiness-y7orc6-a29-site-nginx-ordinary-user`, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) goes into alpha.29 in a pull request of its own; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1233,11 +1233,13 @@ rebuilt either base (Docker Hub, read 2026-12-05): `nginx:1.31.10-alpine-slim` w
 digest GoAccess's runtime stage pins; there is no 3.24.5. Each of those RUNs refuses a base that
 carries its fix already, so the build says when it can go. The Stalwart fixture's Dockerfile is
 built by nothing: the integration tests and `setup-stalwart.sh` start the upstream image, which
-the image scan reads as test-only. Stalwart `v1.2.3-alpine` was published on 2026-12-03 at 20:25
-UTC; its three-day floor ends on 2026-12-06 at 20:25 UTC, and moving it, every copy together, is
-the owner's call (ADR-0022). The owner, 2026-12-05, moves it in alpha.29 if its image reads
-cleaner, the floor waived (*"And i waive the nights and all waiting"*), in a pull request of its
-own.
+the image scan reads as test-only. Stalwart `v1.2.3-alpine` (index `sha256:17c7530fe32c…`, pushed 2026-12-03 at
+20:25:19 UTC), read on 2026-12-05 from Docker Hub's own package lists, carries the same 32
+packages as `v1.2.2-alpine`, version for version, on the same Alpine 3.24.4 base: busybox,
+busybox-binsh and ssl_client 1.37.0-r31, libcrypto3 and libssl3 3.5.9-r0. Only the Stalwart
+binary is new. It is not cleaner, so by the owner's condition of 2026-12-05 (move it if its scan
+is cleaner) the pin stays at `v1.2.2-alpine`, and the five wait for upstream to rebuild on a
+fixed Alpine.
 
 **GEN-28.** Lines 1129 and 1130 of the Windows workflow write the mapping its in-place upgrade
 test starts the previous release with: a source on `imap.upgrade.invalid` and a target on
@@ -1305,7 +1307,8 @@ None of the nine is true at `ed35a459`, and nothing changes for them here.
 GEN-21's fix goes into alpha.29. The same day, offered the appliance's start-up that clears
 `app_user`'s password (E1) and Stalwart `v1.2.3-alpine` for the test-only image if it reads
 cleaner, the owner wrote *"Yes, I am happy with that"*, and *"And i waive the nights and all
-waiting"*: both go into alpha.29, each in a pull request of its own.
+waiting"*: the start-up goes into alpha.29 in a pull request of its own; Stalwart `v1.2.3-alpine`
+reads no cleaner (IMG-1 above), so its pin stays.
 
 ---
 
