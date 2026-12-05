@@ -68,6 +68,7 @@ import type {
   MailFolder,
   RawMessage,
   MailKeyword,
+  KeywordChange,
   RemovalResult,
   UpsertResult,
 } from '@openmig/shared';
@@ -77,6 +78,7 @@ import { reachableHost } from '@openmig/shared/reachable-host';
 import {
   mapImapSpecialUse,
   KEYWORD_TO_FLAG,
+  isSystemFlag,
   extractMessageIdFromRfc822,
   type ImapDavTargetConfig,
 } from './imap-conventions.ts';
@@ -100,6 +102,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
   private readonly config: ImapDavTargetConfig;
   private client: ImapFlow | null = null;
   private connectPromise: Promise<void> | null = null;
+  /**
+   * Per mailbox, whether it keeps a keyword (`$Forwarded`, `$Junk`,
+   * `$NotJunk`), from its PERMANENTFLAGS, asked once per connection. The
+   * mailboxes that keep none are said once each.
+   */
+  private readonly keepsKeywords = new Map<string, (flag: string) => boolean>();
 
   constructor(config: ImapDavTargetConfig) {
     this.config = config;
@@ -189,6 +197,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     const client = this.client;
     this.client = null;
     this.connectPromise = null;
+    this.keepsKeywords.clear();
     if (!client) return;
     try {
       await client.logout();
@@ -409,27 +418,24 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
 
     const targetVersion = await this.uidValidityOf(mailboxId);
 
-    const flags: string[] = [];
-    for (const keyword of keywords) {
-      const flag = KEYWORD_TO_FLAG[keyword];
-      if (flag) flags.push(flag);
-    }
+    // THE SOURCE'S OWN FLAGS, EMPTY OR NOT (workplan 0171 §5.3). This sent
+    // `\Seen` whenever the list was empty, so a message unread at the source
+    // with no other flag landed READ, while an unread flagged one landed
+    // unread. The worry that default answered, a migration handing the owner
+    // thousands of "new" messages on cutover day, is answered by the sources
+    // now: every one reports read state (`MailItem.keywords`), so an empty
+    // list is a message the person has not read at the source, and the
+    // destination shows exactly as many unread as the source does. A source
+    // that cannot tell lists `$seen` itself (`MailItem.readStateUnknown`), so
+    // its messages land read, as every message did before.
+    const flags = await this.flagsKeptIn(mailboxId, keywords);
 
-    // `\Seen` by default, matching `ImapDavMailTarget`. Not a preference: a
-    // migration that silently marked a mailbox unread would hand the owner
-    // thousands of "new" messages on cutover day.
-    //
     // And the message's own arrival time, as its INTERNALDATE: without it the
     // server records the moment of copying, which is what a mail app sorts
     // "received" by and what a webmail shows when the `Date:` line is missing
     // (`arrivalTimeOf`, which says where the time comes from). Undefined when
     // there is none to give, and then the server's clock, as before.
-    const appended = await client.append(
-      mailboxId,
-      Buffer.from(raw.rfc822),
-      flags.length > 0 ? flags : ['\\Seen'],
-      arrivalTimeOf(raw),
-    );
+    const appended = await client.append(mailboxId, Buffer.from(raw.rfc822), flags, arrivalTimeOf(raw));
 
     if (!appended) {
       throw new Error(`APPEND of ${messageId} to ${mailboxId} was refused by the server.`);
@@ -478,6 +484,45 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * would compare unequal to the `42` written by the other writer, and every
    * removal would then refuse with a stale-handle error.
    */
+  /**
+   * The IMAP flags for `keywords` that `mailbox` keeps. The four system flags
+   * always; a keyword (`$Forwarded`, `$Junk`, `$NotJunk`) only where the
+   * mailbox's PERMANENTFLAGS name it or allow any (`\\*`), since a server may
+   * refuse a whole APPEND or STORE over one keyword it does not keep. Where
+   * the server sends no PERMANENTFLAGS, every flag is kept (RFC 3501 §7.1).
+   */
+  private async flagsKeptIn(mailbox: string, keywords: ReadonlyArray<MailKeyword>): Promise<string[]> {
+    const flags = keywords.map((k) => KEYWORD_TO_FLAG[k]).filter((f): f is string => f !== undefined);
+    if (flags.every(isSystemFlag)) return flags;
+    const keeps = await this.keywordsKeptIn(mailbox);
+    return flags.filter((flag) => isSystemFlag(flag) || keeps(flag));
+  }
+
+  /** Whether `mailbox` keeps a keyword, read from a read-write SELECT and remembered. */
+  private async keywordsKeptIn(mailbox: string): Promise<(flag: string) => boolean> {
+    const known = this.keepsKeywords.get(mailbox);
+    if (known) return known;
+    const client = await this.live();
+    const lock = await client.getMailboxLock(mailbox);
+    let keeps: (flag: string) => boolean;
+    try {
+      const box = client.mailbox;
+      if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
+      keeps = keptByPermanentFlags(box.permanentFlags);
+    } finally {
+      lock.release();
+    }
+    if (!keeps('$Forwarded')) {
+      log.warn(
+        `[imapflow-dav-target] ${mailbox} keeps no keywords of its own (PERMANENTFLAGS), so ` +
+          '$Forwarded, $Junk and $NotJunk are left off the messages written there; their read, ' +
+          'flagged, draft and answered state is written as ever.',
+      );
+    }
+    this.keepsKeywords.set(mailbox, keeps);
+    return keeps;
+  }
+
   private async uidValidityOf(mailbox: string): Promise<string> {
     const client = await this.live();
     const lock = await client.getMailboxLock(mailbox);
@@ -616,6 +661,67 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
         throw new Error(`UID search in ${mailbox} was refused, so presence could not be checked.`);
       }
       return found.includes(uid);
+    } finally {
+      lock.release();
+    }
+  }
+
+  /**
+   * Patch one copy's flags (workplan 0171 §5.3): `STORE +FLAGS` for what the
+   * source set and `STORE -FLAGS` for what it took off, by UID, and nothing
+   * else. Every other flag on the message stays as the person left it.
+   *
+   * The same handle rules as `removeItem`, for the same reason: a UID names a
+   * message only within its mailbox and only under the UIDVALIDITY it was
+   * written under. A row that recorded none, a mailbox recreated since, or a
+   * UID no longer there is refused, and nothing is changed.
+   */
+  async updateKeywords(
+    mailboxId: string,
+    targetId: string,
+    change: KeywordChange,
+    options?: { readonly expectedTargetVersion?: string },
+  ): Promise<void> {
+    const uid = Number(targetId);
+    if (!Number.isInteger(uid) || uid <= 0) {
+      throw new Error(`Cannot change the flags of IMAP message "${targetId}": it is not a UID. Nothing was changed.`);
+    }
+    const expected = options?.expectedTargetVersion;
+    if (expected === undefined) {
+      throw new Error(
+        `Cannot change the flags of UID ${uid} in ${mailboxId}: no UIDVALIDITY was recorded when it ` +
+          'was written, so the UID cannot be trusted to name that message. Nothing was changed.',
+      );
+    }
+    const add = await this.flagsKeptIn(mailboxId, change.add);
+    const remove = await this.flagsKeptIn(mailboxId, change.remove);
+    if (add.length === 0 && remove.length === 0) return;
+
+    const client = await this.live();
+    const lock = await client.getMailboxLock(mailboxId);
+    try {
+      const box = client.mailbox;
+      if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
+      if (String(box.uidValidity) !== expected) {
+        throw new Error(
+          `Refusing to change the flags of UID ${uid} in ${mailboxId}: the mailbox reports ` +
+            `UIDVALIDITY ${String(box.uidValidity)} but the message was written under ${expected}, ` +
+            'so the UID now names another message. Nothing was changed.',
+        );
+      }
+      const found = await client.search({ uid: String(uid) }, { uid: true });
+      if (!Array.isArray(found)) {
+        throw new Error(`UID search in ${mailboxId} was refused, so the message's flags were not changed.`);
+      }
+      if (!found.includes(uid)) {
+        throw new Error(`UID ${uid} is no longer in ${mailboxId}; its flags were not changed.`);
+      }
+      if (add.length > 0 && !(await client.messageFlagsAdd(String(uid), add, { uid: true }))) {
+        throw new Error(`The server refused to set ${add.join(' ')} on UID ${uid} in ${mailboxId}.`);
+      }
+      if (remove.length > 0 && !(await client.messageFlagsRemove(String(uid), remove, { uid: true }))) {
+        throw new Error(`The server refused to take ${remove.join(' ')} off UID ${uid} in ${mailboxId}.`);
+      }
     } finally {
       lock.release();
     }
@@ -846,4 +952,15 @@ function normaliseKey(value: string): string {
 /** An unknown thrown value as text, without losing a non-Error. */
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * Whether a mailbox keeps a keyword, by its PERMANENTFLAGS (RFC 3501 §7.1):
+ * named, or any (`\\*`). Sent none at all, every flag is kept.
+ */
+function keptByPermanentFlags(permanentFlags: ReadonlySet<string> | undefined): (flag: string) => boolean {
+  if (permanentFlags === undefined) return () => true;
+  const named = new Set([...permanentFlags].map((f) => f.toLowerCase()));
+  if (named.has('\\*')) return () => true;
+  return (flag) => named.has(flag.toLowerCase());
 }

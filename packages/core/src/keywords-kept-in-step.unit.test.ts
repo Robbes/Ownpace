@@ -1,0 +1,356 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * FLAGS KEPT IN STEP (workplan 0171 §5.3, §5.4; the owner's D2 (a)).
+ *
+ * A person reads mail at the old provider during a shadow run and expects the
+ * new mailbox to show it read. Until 0171 a message's keywords were written
+ * once, at its first copy, and every later pass skipped it whatever its flags.
+ * These tests pin the rules the pass keeps now, through the mail wrapper
+ * (`runShadowPass`) and the in-memory doubles:
+ *
+ * - the source's change is applied as a difference, never as the whole set,
+ *   so a keyword changed only at the destination is left alone;
+ * - a row that recorded no keywords (every row before 0171) is given the
+ *   source's whole set once, then recorded;
+ * - nothing after the data type's cutover, and nothing on a copy found already
+ *   there (hard rule 2);
+ * - a destination that cannot change a keyword leaves the copy, and says so
+ *   once per pass;
+ * - a known message's keywords are compared, never copied;
+ * - a window's pass compares only what its window holds (§5.4).
+ */
+
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { runShadowPass } from './reconcile.ts';
+import { MemorySource, MemoryTarget, MemoryLedger, MemoryCursorStore } from './__testing__/memory.ts';
+import {
+  asTenantId,
+  asMappingId,
+  setLogLevel,
+  resetLogLevel,
+  keywordCursorKey,
+  naturalKeyHash,
+  log,
+  type ListOptions,
+  type MailFolder,
+  type MailItem,
+  type MailKeyword,
+  type SourceConnector,
+  type SyncCursor,
+  type TargetWriter,
+} from '@openmig/shared';
+
+const TENANT = asTenantId('c0171000-e29b-41d4-a716-4466554410aa');
+const MAPPING = asMappingId('c0171000-e29b-41d4-a716-4466554410bb');
+const INBOX: MailFolder = { path: 'INBOX', specialUse: 'inbox' };
+
+beforeEach(() => setLogLevel('error'));
+afterEach(() => {
+  resetLogLevel();
+  vi.restoreAllMocks();
+});
+
+function seeded(...messages: Array<{ id: string; keywords?: MailKeyword[]; receivedAt?: string }>) {
+  const source = new MemorySource();
+  for (const m of messages) {
+    source.add({
+      folderPath: 'INBOX',
+      messageId: `<${m.id}@dev.local>`,
+      rfc822: `Message-ID: <${m.id}@dev.local>\r\nSubject: ${m.id}\r\n\r\nbody`,
+      ...(m.keywords ? { keywords: m.keywords } : {}),
+      ...(m.receivedAt ? { receivedAt: m.receivedAt } : {}),
+    });
+  }
+  return source;
+}
+
+function pass(
+  source: SourceConnector,
+  target: TargetWriter,
+  ledger: MemoryLedger,
+  cursors: MemoryCursorStore,
+  extra: { readonly beforeCutover?: boolean; readonly window?: { since: Date; only: boolean } } = {},
+) {
+  const before = extra.beforeCutover ?? true;
+  return runShadowPass({
+    sourceIsAuthorityOnExistence: before,
+    stillTheAuthority: async () => before,
+    tenantId: TENANT,
+    mappingId: MAPPING,
+    source,
+    target,
+    ledger,
+    cursors,
+    ...(extra.window ? { window: extra.window } : {}),
+  });
+}
+
+async function rowOf(ledger: MemoryLedger, id: string) {
+  return ledger.find(TENANT, MAPPING, 'email', naturalKeyHash(`<${id}@dev.local>`));
+}
+
+/** What a person does at the destination: the copy's own keywords, changed there. */
+async function changedAtTheDestination(target: MemoryTarget, ledger: MemoryLedger, id: string, add: MailKeyword[], remove: MailKeyword[]) {
+  const row = await rowOf(ledger, id);
+  const mailboxId = await target.ensureMailbox(INBOX);
+  await target.updateKeywords(mailboxId, row!.targetId, { add, remove });
+  target.keywordPatches.length = 0;
+}
+
+describe('the source’s change, as a difference (0171 §5.3)', () => {
+  it('records the keywords a copy was written with', async () => {
+    const source = seeded({ id: 'a', keywords: ['$seen'] }, { id: 'b' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    expect((await pass(source, target, ledger, cursors)).created).toBe(2);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:$seen');
+    // No keywords is a message nobody has read: recorded as such, not as unknown.
+    expect((await rowOf(ledger, 'b'))?.sourceVersion).toBe('kw:');
+  });
+
+  it('patches what the source changed, and only that, keeping what the person changed at the destination', async () => {
+    const source = seeded({ id: 'a', keywords: ['$seen'] });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    await changedAtTheDestination(target, ledger, 'a', ['$answered'], []);
+
+    expect(source.setKeywords('<a@dev.local>', 'INBOX', ['$seen', '$flagged'])).toBe(true);
+    const second = await pass(source, target, ledger, cursors);
+
+    expect(target.keywordPatches).toEqual([{ targetId: (await rowOf(ledger, 'a'))!.targetId, add: ['$flagged'], remove: [] }]);
+    expect([...target.keywordsOf('<a@dev.local>')!].sort()).toEqual(['$answered', '$flagged', '$seen']);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:$flagged $seen');
+    expect(second.created).toBe(0);
+    expect(target.size()).toBe(1);
+
+    // A third pass with nothing changed writes nothing.
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches).toHaveLength(1);
+  });
+
+  it('takes off what the source took off', async () => {
+    const source = seeded({ id: 'a', keywords: ['$seen', '$flagged'] });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$seen']);
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches.map((p) => [p.add, p.remove])).toEqual([[[], ['$flagged']]]);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$seen']);
+  });
+
+  it('leaves alone a keyword changed only at the destination', async () => {
+    const source = seeded({ id: 'a', keywords: ['$seen'] });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    // Marked unread at the destination; the source did not change.
+    await changedAtTheDestination(target, ledger, 'a', [], ['$seen']);
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches).toEqual([]);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual([]);
+  });
+
+  it('gives a row that recorded no keywords the source’s whole set once, then records it', async () => {
+    const source = seeded({ id: 'a', keywords: ['$seen'] });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    // Copied as every message was before 0171: no keywords recorded.
+    const unrecorded = withItems(source, (item) => ({ ...item, readStateUnknown: true as const }));
+    await pass(unrecorded, target, ledger, cursors);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBeUndefined();
+    await changedAtTheDestination(target, ledger, 'a', ['$flagged'], []);
+
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches).toEqual([
+      {
+        targetId: (await rowOf(ledger, 'a'))!.targetId,
+        add: ['$seen'],
+        remove: ['$flagged', '$draft', '$answered', '$forwarded', '$junk', '$notjunk'],
+      },
+    ]);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$seen']);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:$seen');
+
+    // Once: the next pass finds it recorded and writes nothing.
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches).toHaveLength(1);
+  });
+
+  it('compares nothing for a message whose read state the source could not tell', async () => {
+    const source = seeded({ id: 'a', keywords: ['$seen'] });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$seen', '$flagged']);
+    const unknown = withItems(source, (item) => ({ ...item, readStateUnknown: true as const }));
+    await pass(unknown, target, ledger, cursors);
+    expect(target.keywordPatches).toEqual([]);
+  });
+});
+
+describe('what it never does (0171 §5.3)', () => {
+  it('writes nothing after the cutover', async () => {
+    const source = seeded({ id: 'a' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$seen']);
+    const after = await pass(source, target, ledger, cursors, { beforeCutover: false });
+    expect(target.keywordPatches).toEqual([]);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual([]);
+    expect(after.keywordsLeft).toBeUndefined();
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:');
+  });
+
+  it('leaves a copy found already at the destination as it is (hard rule 2)', async () => {
+    const source = seeded({ id: 'a' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    // The destination already holds it: the pass adopts it rather than copying.
+    const mailboxId = await target.ensureMailbox(INBOX);
+    const listed = await source.listSince(INBOX);
+    await target.upsertEmail(mailboxId, await source.fetch(listed.items[0]!), ['$draft']);
+    expect((await pass(source, target, ledger, cursors)).adopted).toBe(1);
+
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$seen']);
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches).toEqual([]);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$draft']);
+  });
+
+  it('copies nothing from the keywords of a message the ledger does not hold', async () => {
+    const source = seeded({ id: 'a' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    const stranger: MailItem = {
+      messageId: '<stranger@dev.local>',
+      folder: INBOX,
+      keywords: ['$seen'],
+      receivedAt: new Date(0).toISOString(),
+      sourceRef: 'INBOX:999',
+    };
+    const withStranger = withListing(source, (listed) => ({
+      ...listed,
+      keywordChanges: [...(listed.keywordChanges ?? []), stranger],
+    }));
+    const second = await pass(withStranger, target, ledger, cursors);
+    expect(second.created).toBe(0);
+    expect(target.size()).toBe(1);
+    expect(await rowOf(ledger, 'stranger')).toBeUndefined();
+    expect(target.keywordPatches).toEqual([]);
+  });
+});
+
+describe('a destination that cannot change a keyword', () => {
+  it('leaves the copies and their records as they were, and says so once per pass', async () => {
+    const source = seeded({ id: 'a' }, { id: 'b' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$seen']);
+    source.setKeywords('<b@dev.local>', 'INBOX', ['$seen']);
+
+    const plain: TargetWriter = {
+      ensureMailbox: (folder) => target.ensureMailbox(folder),
+      upsertEmail: (mailboxId, raw, keywords) => target.upsertEmail(mailboxId, raw, keywords),
+      findByNaturalKey: (mailboxId, key) => target.findByNaturalKey(mailboxId, key),
+    };
+    setLogLevel('warn');
+    const warn = vi.spyOn(log, 'warn');
+    const second = await pass(source, plain, ledger, cursors);
+    const said = warn.mock.calls.filter((c) => String(c[0]).includes('cannot change a message'));
+    expect(said).toHaveLength(1);
+    expect(second.keywordsLeft).toBe(2);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:');
+
+    // Still owed: a destination that can, on the next pass, gets the change.
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordPatches.map((p) => p.add)).toEqual([['$seen'], ['$seen']]);
+  });
+
+  it('leaves a copy whose patch was refused, and tries again when it is seen next', async () => {
+    const source = seeded({ id: 'a' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    source.setKeywords('<a@dev.local>', 'INBOX', ['$flagged']);
+    const refusing = Object.assign(Object.create(target) as MemoryTarget, {
+      updateKeywords: () => Promise.reject(new Error('refused')),
+    });
+    const second = await pass(source, refusing, ledger, cursors);
+    expect(second.keywordsLeft).toBe(1);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe('kw:');
+    await pass(source, target, ledger, cursors);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$flagged']);
+  });
+});
+
+describe('0170’s window (0171 §5.4)', () => {
+  it('compares the known messages its window holds, and nothing it set aside', async () => {
+    const since = new Date('2026-09-01T00:00:00Z');
+    const source = seeded(
+      { id: 'old', receivedAt: '2026-01-15T10:00:00Z' },
+      { id: 'new', receivedAt: '2026-10-15T10:00:00Z' },
+    );
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    const window = { since, only: true };
+    expect((await pass(source, target, ledger, cursors, { window })).created).toBe(1);
+
+    source.setKeywords('<old@dev.local>', 'INBOX', ['$seen']);
+    source.setKeywords('<new@dev.local>', 'INBOX', ['$seen']);
+    const asked: string[] = [];
+    const watched = withListing(source, (listed) => {
+      for (const item of listed.keywordChanges ?? []) asked.push(item.messageId);
+      return listed;
+    });
+    await pass(watched, target, ledger, cursors, { window });
+
+    expect(asked, 'the fixture listed both as known, so the window had something to set aside').toEqual([
+      '<old@dev.local>',
+      '<new@dev.local>',
+    ]);
+    expect(target.keywordPatches.map((p) => p.add)).toEqual([['$seen']]);
+    expect(target.keywordsOf('<new@dev.local>')).toEqual(['$seen']);
+    expect(await rowOf(ledger, 'old')).toBeUndefined();
+    expect(target.size()).toBe(1);
+  });
+});
+
+describe('the keyword cursor (0171 §5.3)', () => {
+  it('is kept under its own key, given back to the next listing, and never in the content cursor’s place', async () => {
+    const source = seeded({ id: 'a' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    const given: Array<SyncCursor | undefined> = [];
+    const condstore = withListing(
+      source,
+      (listed) => ({ ...listed, nextKeywordCursor: { value: 'kw:42:1001' } }),
+      (options) => given.push(options?.keywordCursor),
+    );
+    await pass(condstore, target, ledger, cursors);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1001' });
+    expect((await cursors.get(TENANT, MAPPING, 'INBOX'))?.value).toBe('1');
+
+    await pass(condstore, target, ledger, cursors);
+    expect(given).toEqual([undefined, { value: 'kw:42:1001' }]);
+  });
+});
+
+/** The source, with each listed item (new or known) changed by `change`. */
+function withItems(source: MemorySource, change: (item: MailItem) => MailItem): SourceConnector {
+  return withListing(source, (listed) => ({
+    ...listed,
+    items: listed.items.map(change),
+    ...(listed.keywordChanges ? { keywordChanges: listed.keywordChanges.map(change) } : {}),
+  }));
+}
+
+type Listing = Awaited<ReturnType<SourceConnector['listSince']>>;
+
+/** The source, with its listing changed by `change`, and the options it was asked with seen by `asked`. */
+function withListing(
+  source: MemorySource,
+  change: (listed: Listing) => Listing,
+  asked?: (options: ListOptions | undefined) => void,
+): SourceConnector {
+  return {
+    listFolders: () => source.listFolders(),
+    listSince: async (folder, cursor, options) => {
+      asked?.(options);
+      return change(await source.listSince(folder, cursor));
+    },
+    fetch: (item) => source.fetch(item),
+  };
+}

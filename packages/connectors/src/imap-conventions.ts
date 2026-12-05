@@ -109,6 +109,29 @@ export function decodeImapCursor(cursor: SyncCursor): {
 }
 
 /**
+ * The keyword cursor (workplan 0171 §5.3): `kw:UIDVALIDITY:HIGHESTMODSEQ`,
+ * kept under `keywordCursorKey`, apart from the content cursor above. MODSEQ
+ * is a 63-bit number, so it is kept as decimal text and compared as a bigint.
+ */
+export function encodeKeywordCursor(uidValidity: number, highestModseq: bigint): string {
+  return `kw:${uidValidity}:${highestModseq.toString()}`;
+}
+
+/**
+ * The MODSEQ a keyword cursor holds for this mailbox, or `undefined` when
+ * there is none, it does not read as one, or it was kept under another
+ * UIDVALIDITY: then the mailbox was renumbered, the MODSEQ names nothing in it
+ * any more, and every known message is compared again.
+ */
+export function readKeywordCursor(cursor: SyncCursor | undefined, uidValidity: number): bigint | undefined {
+  if (cursor === undefined) return undefined;
+  const match = /^kw:(\d+):(\d+)$/.exec(cursor.value);
+  if (!match) return undefined;
+  if (Number(match[1]) !== uidValidity) return undefined;
+  return BigInt(match[2]!);
+}
+
+/**
  * Map IMAP system flags to our MailKeyword type.
  *
  * The read half of the same table `KEYWORD_TO_FLAG` writes. A second copy of
@@ -119,11 +142,17 @@ export function decodeImapCursor(cursor: SyncCursor): {
 export function mapImapFlagsToKeywords(flags: string[]): MailKeyword[] {
   const keywords: MailKeyword[] = [];
   for (const flag of flags) {
+    // Flags and keywords are case-insensitive (RFC 3501 §2.3.2), so `$junk`
+    // and `$Junk` are one keyword.
     const lower = flag.toLowerCase();
     if (lower === '\\seen') keywords.push('$seen');
     else if (lower === '\\flagged') keywords.push('$flagged');
     else if (lower === '\\draft') keywords.push('$draft');
     else if (lower === '\\answered') keywords.push('$answered');
+    // Passed through as keywords, nothing else (workplan 0171 §5.3).
+    else if (lower === '$forwarded') keywords.push('$forwarded');
+    else if (lower === '$junk') keywords.push('$junk');
+    else if (lower === '$notjunk') keywords.push('$notjunk');
   }
   return keywords;
 }
@@ -138,7 +167,18 @@ export const KEYWORD_TO_FLAG: Record<MailKeyword, string> = {
   $flagged: '\\Flagged',
   $draft: '\\Draft',
   $answered: '\\Answered',
+  // Keywords, not system flags: a mailbox keeps them only where its
+  // PERMANENTFLAGS allow (`\\*`, or the keyword by name), which a writer
+  // asks before it sends one (`ImapFlowDavMailTarget`).
+  $forwarded: '$Forwarded',
+  $junk: '$Junk',
+  $notjunk: '$NotJunk',
 };
+
+/** The IMAP system flags (RFC 3501 §2.3.2): every mailbox a person can write keeps them. */
+export function isSystemFlag(flag: string): boolean {
+  return flag.startsWith('\\');
+}
 
 /**
  * Map IMAP special-use attributes to our SpecialUse type.
