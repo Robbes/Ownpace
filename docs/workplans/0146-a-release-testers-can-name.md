@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-05 (update this block at the end of every session)
 
+**2026-12-05: alpha.29's C moves to the four Dependabot updates (T2).** After C (`99debb7a`,
+#2329) and every run owed on it was green, and the waiver had merged (#2322), the owner wrote the
+same evening: *"Those are 4 dependabot pr's. I give you time to add those to alpha 29."* This pull
+request carries #2325 to #2328 into alpha.29's section of the changelog: Node 26.14.0 in the four
+build stages and the Windows payload, whose `node.exe` sums come from the release's signed list;
+pg-boss 12.40.1, job schema 48 as before; the npm minor-and-patch group's 8 updates; and
+actions/setup-node 7.2.0. **C is now this pull request's squash**, and `main` is frozen from it to
+the tag. The waiver stands as merged: it names the version, and the Release is given C as
+`commit`. Owed at the new C before the dispatch, as at the old one: its push runs, the Windows run
+of C, the three E2E lanes, and the image scan dispatched on `main` at C after C's Images run; the
+release's entry names each. Still no ledger or managed migration and no job schema move since
+alpha.28, so live's deploy of alpha.29 from alpha.28 stays reversible.
+
 **2026-12-05: alpha.29's counted nights waived, in the owner's words (T4).** The owner wrote, on
 2026-12-05, of alpha.29: *"And i waive the nights and all waiting."*, with the release asked for
 before the next morning; the fold said its waiver would be a pull request of its own after C, with

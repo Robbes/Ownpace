@@ -292,9 +292,9 @@ export function verifySha256(bytes, expected, what) {
  * same for a maintainer.
  */
 export const NODE_RUNTIME_SHA256 = {
-  'v26.13.1': {
-    'win-x64': 'f5109dc868ec38703ad8f305e0aceece717cb60d4889873f434017af4e96cccb',
-    'win-arm64': '00edc356a01d7fe586beebe7519bb1acdff9dd62064ce4cf12ff1ed4a8d1810e',
+  'v26.14.0': {
+    'win-x64': '14c768f33959dd5678c37be4d8c31784f6821dedd3b7fe49831858d6d1345623',
+    'win-arm64': '9293a4d810886722876081fb58cbc0eef998dbc680e49dbe05d7a38af5b909b3',
   },
 };
 

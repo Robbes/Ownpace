@@ -2,7 +2,35 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-03 (update this block at the end of every session)
+## Status — 2026-12-05 (update this block at the end of every session)
+
+**2026-12-05: Node 26.14.0, pg-boss 12.40.1, Dependabot's npm group and setup-node 7.2.0, in
+alpha.29.** The owner, after alpha.29's first commit: *"Those are 4 dependabot pr's. I give you
+time to add those to alpha 29."* One pull request carries #2325 to #2328.
+- **Node 26.14.0** (#2325): `node:26.14.0-trixie-slim@sha256:0266f6c9…`, pushed 2026-12-01 02:42,
+  in the four `FROM node:` lines. nodejs.org's minor release of 2026-11-30 names no security fix
+  and no CVE. **The Windows payload's `node.exe`.** `SHASUMS256.txt` and `SHASUMS256.txt.sig` from
+  `https://nodejs.org/dist/v26.14.0/`: `gpgv --status-fd 1` with
+  `scripts/node-release/release-keys.kbx` alone prints `[GNUPG:] GOODSIG` and one `VALIDSIG` whose
+  primary key is `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356`, the key that signed 26.13.1's list,
+  so the keyring pinned at nodejs/release-keys `481637f8` does not move; signature made 2026-11-30
+  23:02:02. The list's 34 lines name v26.14.0 and no other version, and give win-x64 `14c768f3…`
+  and win-arm64 `9293a4d8…`, `NODE_RUNTIME_SHA256`'s new entry. Read twice more: the clear-signed
+  list in the release announcement, read from nodejs.org's own page for v26.14.0, good by the same
+  key and the same 34 lines; and each `node.exe` downloaded and hashed, never run: 99,791,176 bytes
+  for win-x64 (100,089,160 at 26.13.1) and 87,718,728 for win-arm64 (88,396,104), the first naming
+  `v26.14.0` in its strings. `apps/api/Dockerfile`'s comment by its `FROM` line says what moved.
+- **pg-boss 12.40.1** (#2328), published 2026-12-01 20:11: `pgboss.schema` 48, as 12.40.0's, so
+  `PG_BOSS_SCHEMA_VERSION` stays and `a-job-schema-the-runner-was-not-proved-on` passes unchanged.
+  It fixes GHSA-p8x9-v595-qp53, quotes in `createQueue()`'s options written into SQL; the runner
+  passes only its own queue specs there (`job-runner.ts`), so nothing here passed outside input.
+- **The npm minor-and-patch group** (#2327), each published between 2026-11-30 18:06 (jose 6.2.19)
+  and 2026-12-02 13:13 (nodemailer 10.6.3), so past the three-day floor: `@azure/msal-node` 7.2.4,
+  nodemailer 10.6.3, `playwright-core` 1.65.2, jose 6.2.19, lucide-react 1.86.0,
+  `@testing-library/user-event` 14.6.14, `@vitejs/plugin-react` 6.3.1, vite 8.4.1. The lockfile is
+  Dependabot's two, merged without a conflict, and `pnpm install --frozen-lockfile` takes it.
+- **actions/setup-node 7.2.0** (#2326) in eighteen workflows. Its release date was not read; the
+  owner waived the floor with alpha.29's nights (*"And i waive the nights and all waiting."*).
 
 **2026-12-03: `image-gate` is a required check, and `main`'s image scan at `2b8efb55` clears a
 release.** The owner added `image-gate` to the ruleset that holds `main`'s required checks on
