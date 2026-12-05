@@ -30,7 +30,7 @@
 | W — The appliance's own body reader held whatever a request sent: the class of EX-06 (an outside, read-only check on `c839c7a7`, 2026-11-30), which named the API's parsers | ✅ Done 2026-11-30 on branch `claude/ownpace-public-readiness-y7orc6-a25-selfhost-body` (§W): `readJson` reads at most 100 kB, as the API's `API_BODY_LIMIT`, stops collecting past it, and the appliance answers 413 and closes the connection; every door that read an unusable body as empty or as none still refuses one over the limit | asked for, 2026-11-30 |
 | X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
 | Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
-| Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed on branch `claude/ownpace-public-readiness-y7orc6-a29-site-nginx-ordinary-user`, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) goes into alpha.29 in a pull request of its own; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
+| Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1187,11 +1187,11 @@ read and left: §Y's D1, D4 and D5, and four of the same kinds.
 | IMG-1 ×5 | `deploy/compose/goaccess/Dockerfile:116` | Fixed in the build; its base not rebuilt upstream | nothing changed |
 | IMG-1 ×5 | `packages/testing/fixtures/stalwart/Dockerfile:8` | Test-only, and nothing builds it | nothing changed |
 | GEN-28 ×2 | `.github/workflows/windows-payload.yml:1129`, `:1130` | Not a secret: two settings' names | nothing changed |
-| GEN-21 | `deploy/compose/nginx/Dockerfile` | True: the website's image ended as root | branch `claude/ownpace-public-readiness-y7orc6-a29-site-nginx-ordinary-user` |
+| GEN-21 | `deploy/compose/nginx/Dockerfile` | True: the website's image ended as root | #2321 (alpha.29) |
 | RSK-02 | `apps/api/src/middleware/auth.ts:1033` | Fixed before the check (§X AUTH, alpha.26) | nothing changed |
 | RSK-01 | `apps/selfhost/src/forget-me.ts:154` | Not so since alpha.27 | nothing changed |
 | RSK-01 | `apps/web/src/i18n/strings/confirmed.ts:162` | Aligned before the check (§X F2, alpha.26) | nothing changed |
-| E1 | `packages/ledger/migrations/0001_baseline.sql:19` | §Y D1: not a risk on live | nothing changed here; the appliance's start-up, alpha.29 |
+| E1 | `packages/ledger/migrations/0001_baseline.sql:19` | §Y D1: not a risk on live | nothing changed here; the appliance's start-up, #2324 (alpha.29) |
 | E2 | `apps/api/src/routes/migrations/operating-routes.ts:1508` | §Y D2: fixed before the check | #2288 |
 | E3 | `apps/api/src/routes/migrations/operating-routes.ts:2194` | §Y D3: fixed before the check | #2276 |
 | E4 | `packages/ledger/migrations/0045_the_answer_the_target_gave.sql:88` | §Y D4: not a risk | nothing changed |
@@ -1277,7 +1277,7 @@ and no value; nothing in it sets either.
   transaction (`SERVING_ROLE` in `apps/selfhost/src/index.ts`). A start-up step that clears `app_user`'s
   password on the appliance, so that a port somebody opens still takes no published password, the
   owner asked for on 2026-12-05 (*"Yes, I am happy with that"*); it is made in a pull request of
-  its own for alpha.29, not here.
+  its own for alpha.29, #2324.
 - **E2**, `operating-routes.ts:1508`, a failed scan's start answering the queue's own words: §Y
   D2, fixed in #2288 (alpha.27). The quoted line is not in the code at `ed35a459`: line 1508 asks
   the queue through `enqueueUnlessHeld`.
@@ -1307,7 +1307,7 @@ None of the nine is true at `ed35a459`, and nothing changes for them here.
 GEN-21's fix goes into alpha.29. The same day, offered the appliance's start-up that clears
 `app_user`'s password (E1) and Stalwart `v1.2.3-alpine` for the test-only image if it reads
 cleaner, the owner wrote *"Yes, I am happy with that"*, and *"And i waive the nights and all
-waiting"*: the start-up goes into alpha.29 in a pull request of its own; Stalwart `v1.2.3-alpine`
+waiting"*: the start-up goes into alpha.29 in a pull request of its own, #2324; Stalwart `v1.2.3-alpine`
 reads no cleaner (IMG-1 above), so its pin stays.
 
 ---
