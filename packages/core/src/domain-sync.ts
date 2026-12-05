@@ -1966,8 +1966,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       });
     const ours = (known.status === 'copied' || known.status === 'updated') && known.targetId !== '';
     if (!ours && written !== undefined) {
-      // As `leave-adopted` is for any other data type: counted, not skipped.
-      changedButAdopted += 1;
+      // An adopted copy's change is counted as `leave-adopted` counts one for
+      // any other data type; any other row this product did not write is
+      // passed over.
+      if (known.status === 'adopted') changedButAdopted += 1;
+      else skipped += 1;
       return;
     }
     // Already there, so counted as skipped whatever follows: patching a
@@ -3249,7 +3252,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         if (readAhead && quietSkip(readAhead, version, collectionPath)) return;
         const known =
           readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
-        if (!known || (known.collection ?? '') !== collectionPath) return;
+        // A row that names another collection: the listing of that one decides
+        // (a move, or Gmail's second label), as `classifyKnownItem` does.
+        if (!known || (known.collection !== undefined && known.collection !== '' && known.collection !== collectionPath)) {
+          return;
+        }
         const action = classifyKnownItem(known, version, collectionPath);
         if (keywordAction(action)) await keepKeywordsInStep(known, item, version, key, collectionIdOf);
       });
