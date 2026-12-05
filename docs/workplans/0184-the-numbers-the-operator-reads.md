@@ -13,12 +13,12 @@ autonomous"*. That settles decisions 1, 3, 4 and 5 below as advised. Decision 6,
 of the visit totals, is not decided: it stays question 21 of the lawyer's briefing (privacy, §4.5
 and §9), asked when the briefing goes out.
 
-| Task | Owner | State | Note |
-|---|---|---|---|
-| T0 This plan | planner | ✅ Written | This file. |
-| T1 `operator.sh numbers` | builder | ✅ Built 2026-12-05 (alpha.29) | S. Decision 1. `apps/api/src/scripts/operator-numbers.ts`; `an-operator-reads-the-numbers.unit.test.ts`. |
-| T2 The decisions written down | builder | ✅ Written 2026-12-05 | S. Decisions 3, 4 and 5, here and in the runbook. |
-| T3 The runbook and the changelog | builder | ✅ Written 2026-12-05 | S. docs/operator-runbook.md, *The service's own numbers*. |
+| Task | State | Note |
+|---|---|---|
+| T0 This plan | ✅ Written | This file. |
+| T1 `operator.sh numbers` | ✅ Built 2026-12-05 (alpha.29) | S. Decision 1. `apps/api/src/scripts/operator-numbers.ts`; `an-operator-reads-the-numbers.unit.test.ts`. |
+| T2 The decisions written down | ✅ Written 2026-12-05 | S. Decisions 3, 4 and 5, here and in the runbook. |
+| T3 The runbook and the changelog | ✅ Written 2026-12-05 | S. docs/operator-runbook.md, *The service's own numbers*. |
 
 ## 1. The decisions
 
@@ -89,5 +89,7 @@ both migration chains: the counts per state and window on a fixture placed in da
 moment; the operators' own organisations and memberships, by subject and by address; the printed
 lines; no name, address, organisation or id in the output, nor in any column a statement selects;
 a write refused inside the command's transaction; an empty database said plainly; `app_user`
-refused before anything is counted; an argument refused before anything is read. The guards that
-read the operator's three files (`a-verb-three-files-have-to-agree-on` and thirteen more) pass.
+refused before anything is counted; an argument refused before anything is read. Every guard
+under `scripts/` passes, among them `a-verb-three-files-have-to-agree-on`, which reads the
+operator's three files, and `sql-a-value-is-put-into` (0178 G2): each statement is written out
+whole, and the moment of the read goes as a parameter.
