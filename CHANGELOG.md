@@ -4,6 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The website's visits over time** (workplan 0183; the owner, 2026-12-05, *"Yes, build
+  that."*). The daily visit count kept one GoAccess report per release of the site, so nothing
+  joined them across deploys. The same run now also keeps totals per day (visits, page views,
+  pages not found) and per ISO week (page views per page; visits per site, browser and system) in
+  `~/.persistent/ownpace-live/site-visits/totals.tsv`, and draws `trends.html` beside it from the
+  whole file: visits a day against the week before, each day of the last 8 weeks with a 7-day
+  average and every release marked, week by week, pages and sources over 8 weeks, phone or
+  computer, and Dutch or English. Totals only: no address, no visitor's number, no browser string
+  and no hour; a name under 3 in a week is counted under "other", and a day the log no longer
+  holds keeps its count. `scripts/a-visit-count-that-kept-the-visitor.unit.test.ts` holds it; 13
+  of its cases failed on the script before.
+
 ### Changed
 
 - **A Microsoft 365 tenant ID field says what to type** (the owner, 2026-12-03, *"a, but with a
