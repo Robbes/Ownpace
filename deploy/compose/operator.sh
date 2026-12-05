@@ -44,6 +44,7 @@
 #   ./deploy/compose/operator.sh clean <kind> [--confirm]
 #   ./deploy/compose/operator.sh secrets
 #   ./deploy/compose/operator.sh testers [--list]
+#   ./deploy/compose/operator.sh numbers
 #   ./deploy/compose/operator.sh moneybird check
 #   ./deploy/compose/operator.sh moneybird proof
 #   ./deploy/compose/operator.sh moneybird nightly
@@ -85,6 +86,15 @@
 # deployment no longer holds looks perfect to every query — it fails only when
 # AES-GCM checks the tag, inside somebody's sync pass. It prints no plaintext:
 # a verdict, a name, and what to do.
+#
+# `numbers` is the service's own totals for the operator's eyes (workplan
+# 0184): access requests, organisations, members, migration runs and checks,
+# each by state, in all and over the last 30 and 7 days, with the
+# organisations and memberships an operator is in counted beside them. Counts
+# only: it selects no name, address or id, so it prints none. It reads in one
+# READ ONLY transaction and rolls it back, so it writes nothing. The numbers are
+# private: they stay out of every issue, pull request, commit and repository.
+# See operator-numbers.ts.
 #
 # `links` says how many live grant links an organisation may hold (its tier's
 # migrations at the same time, workplan 0108 T8 (d)) and sets another number
@@ -163,6 +173,7 @@ if [ "$#" -eq 0 ]; then
   echo "  ./deploy/compose/operator.sh clean <kind> [--confirm]" >&2
   echo "  ./deploy/compose/operator.sh secrets" >&2
   echo "  ./deploy/compose/operator.sh testers [--list]" >&2
+  echo "  ./deploy/compose/operator.sh numbers" >&2
   echo "  ./deploy/compose/operator.sh links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]" >&2
   echo "  ./deploy/compose/operator.sh ceilings <tenant-id> [<migrations> <data> [--until YYYY-MM-DD] [note] | --tier]" >&2
   echo "  ./deploy/compose/operator.sh close <tenant-id> <window-days> --by <your-subject> --reference <the tester's request>" >&2

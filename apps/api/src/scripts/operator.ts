@@ -108,6 +108,7 @@ const USAGE = `Usage:
   operator:clean <kind> [--confirm]
   operator:secrets
   operator:testers [--list]
+  operator:numbers
   operator:links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]
   operator:ceilings <tenant-id> [<migrations> <data> [--until YYYY-MM-DD] [note] | --tier]
   operator:close <tenant-id> <window-days> --by <your-subject> --reference <the tester's request>
@@ -1081,6 +1082,36 @@ async function main(): Promise<void> {
         const report = await runTestersVerb(rest, async (text, params) =>
           (await pool.query(text, params === undefined ? undefined : [...params])).rows,
         );
+        for (const line of report.lines) {
+          if (report.exitCode === 0) log.info(line);
+          else log.error(line);
+        }
+        if (report.exitCode !== 0) process.exitCode = report.exitCode;
+        break;
+      }
+
+      case 'numbers': {
+        // The service's own totals, counts only, for the operator's eyes
+        // (operator-numbers.ts, workplan 0184). Every statement on one
+        // connection, in one READ ONLY transaction that is rolled back:
+        // Postgres itself refuses a write, and every count is read from one
+        // snapshot.
+        const { NUMBERS_TRANSACTION, runNumbersVerb } = await import('./operator-numbers.ts');
+        const client = await pool.connect();
+        const report = await (async () => {
+          try {
+            await client.query(NUMBERS_TRANSACTION);
+            return await runNumbersVerb(
+              rest,
+              async (text, params) =>
+                (await client.query(text, params === undefined ? undefined : [...params])).rows,
+              new Date(),
+            );
+          } finally {
+            await client.query('ROLLBACK');
+            client.release();
+          }
+        })();
         for (const line of report.lines) {
           if (report.exitCode === 0) log.info(line);
           else log.error(line);
