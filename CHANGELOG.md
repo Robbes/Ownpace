@@ -57,7 +57,9 @@ no job schema moves since alpha.28, so live's deploy of this release from alpha.
   sorted keywords (`item_ledger.source_version`, no database change); a row from before this
   release is given the source's whole set once, then recorded. Never after the data type's
   cutover, never on a copy found already at the destination, and nothing is moved, deleted or
-  copied again. The IMAP source reads the known messages' flags from the fetch it already makes;
+  copied again. Left as written: a copy whose row names no folder (from before folders were
+  recorded), two messages one folder lists under one Message-ID, and a message moved or archived
+  since its copy. The IMAP source reads the known messages' flags from the fetch it already makes;
   where the server has CONDSTORE, only those changed since the keyword cursor it keeps beside the
   content cursor (`keywordCursorKey`, dropped when UIDVALIDITY changes). Graph's delta lists a
   changed message again; Gmail over IMAP is IMAP. A 90-day migration compares only what its window

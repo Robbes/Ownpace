@@ -33,6 +33,19 @@ and §5.4 as written, and §5.5's three lines and the ledger README. Where the b
   keywords are not content.
 - **The first pass after the upgrade** gives every copy of a migration still before its cutover
   the source's whole set once, one patch a message; the pass deadline spreads it over passes.
+- **What it cannot tell, it leaves** (an independent review of the pull request, 2026-12-05). A
+  row that names no collection (written before collections were recorded) is not kept in step:
+  where its copy is cannot be told, and the IMAP writer's patch by UID in the mailbox of the
+  folder that lists the message now could reach another message. A key one listing shows twice
+  (two messages with one Message-ID in one folder: a list's copy and a direct one) is compared for
+  neither, or the copy's flag would be set and taken off on alternate passes.
+- **Left for later** (the same review): a message read and then moved or archived between two
+  passes keeps the flags its copy has, as the move is the owner's to decide (§11.1) and the
+  listing that now has it passes it over, Gmail's All Mail included. A pass that was running when
+  the cutover was pressed finishes as it started, as a content rewrite does. A patch Graph's
+  destination refused is tried again when the message next changes. A server without CONDSTORE
+  costs a ledger read of every known message on every pass, and a window's pass now fetches its
+  known messages too.
 
 **2026-11-25: T4 and T5 move to workplan 0174.** Dropbox's grant link and Apple's page did not
 make alpha.20. The owner then asked for grant links for every account a person can grant,

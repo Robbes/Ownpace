@@ -1952,6 +1952,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    *   keyword cursor (below), so the next pass is listed the change again and
    *   tries it. A source that keeps no keyword cursor and lists only what
    *   changed (Graph's delta) lists the message again when it next changes.
+   * - A row that names no collection (written before collections were
+   *   recorded) is left as it was before 0171: where its copy is cannot be
+   *   told, and a patch by UID in the mailbox of the folder that lists it now
+   *   could reach another message.
+   * - A key one listing shows twice (`listedTwice`) is compared for neither.
    */
   let saidKeywordsUnchangeable = false;
   const keepKeywordsInStep = async (
@@ -1961,6 +1966,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     key: string,
     collectionIdOf: () => Promise<string>,
   ): Promise<void> => {
+    if (known.collection === undefined || known.collection === '') {
+      // Counted as the skip it was before 0171; nothing written or recorded.
+      skipped += 1;
+      return;
+    }
     const now = keywordsOfVersion(version);
     const written = keywordsOfVersion(known.sourceVersion);
     const record = (): Promise<void> =>
@@ -2168,6 +2178,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // does not carry it (workplan 0170 §3.2 1). A source may ignore `since`;
     // this check is the one that decides.
     const { items, unmarked } = window ? splitByWindow(listing.items, listing.unmarked, window.holds) : listing;
+    // Mail (workplan 0171 §5.3): the known messages this listing saw, with
+    // their keywords now, compared after the items below. A window's pass
+    // compares only what its window holds (§5.4): nothing it set aside.
+    const keywordChanges =
+      versionIsKeywords && sourceVersion && listing.keywordChanges
+        ? window
+          ? listing.keywordChanges.filter((item) => window.holds(item))
+          : listing.keywordChanges
+        : [];
+    // A key this listing shows twice (two messages with one Message-ID in one
+    // folder: a list's copy and a direct one) names one copy at the
+    // destination and two sets of keywords at the source. Which one the person
+    // means cannot be told, and comparing both would set and take off the same
+    // flag on alternate passes, so neither is compared: the copy keeps what it
+    // was written with.
+    const listedTwice = versionIsKeywords ? keysListedTwice([...items, ...keywordChanges], naturalKey) : new Set<string>();
     const seenHere = seenByCollection.get(collectionPath) ?? new Set<string>();
     seenByCollection.set(collectionPath, seenHere);
     // Whether an item of this collection waited at the data ceiling: then its
@@ -2506,7 +2532,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           if (versionIsKeywords && version !== undefined && keywordAction(action)) {
             // Mail: the version is its keywords, so a change is patched, never
             // rewritten (workplan 0171 §5.3). Graph's delta lists a changed
-            // message here again.
+            // message here again. A key listed twice here: neither compared.
+            if (listedTwice.has(key)) {
+              skipped += 1;
+              return;
+            }
             await keepKeywordsInStep(known, item, version, key, collectionIdOf);
             return;
           }
@@ -3240,13 +3270,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // with the row's record and patched where the source changed them; never
     // copied, so one the ledger does not hold, or holds in another collection
     // (the listing that has it there decides), is passed over. A window's pass
-    // compares only what its window holds (§5.4): nothing it set aside.
-    const keywordChanges =
-      versionIsKeywords && sourceVersion && listing.keywordChanges
-        ? window
-          ? listing.keywordChanges.filter((item) => window.holds(item))
-          : listing.keywordChanges
-        : [];
+    // compares only what its window holds (§5.4): nothing it set aside
+    // (`keywordChanges`, above).
     let keywordsSeenToTheEnd = true;
     if (keywordChanges.length > 0) {
       const aheadOfChanges = findMany
@@ -3260,7 +3285,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }
         const key = naturalKey(item);
         const version = sourceVersion!(item);
-        if (key === undefined || version === undefined) return;
+        if (key === undefined || version === undefined || listedTwice.has(key)) return;
         const readAhead = aheadOfChanges
           ? await timed(phases, 'ledgerReadMs', () => aheadOfChanges.get(index, key))
           : undefined;
@@ -3268,8 +3293,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const known =
           readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
         // A row that names another collection: the listing of that one decides
-        // (a move, or Gmail's second label), as `classifyKnownItem` does.
-        if (!known || (known.collection !== undefined && known.collection !== '' && known.collection !== collectionPath)) {
+        // (Gmail's second label); a message moved since keeps the keywords its
+        // copy has (0171's Status). A row that names none (written before
+        // collections were recorded) is passed over: where its copy is cannot
+        // be told.
+        if (!known || known.collection === undefined || known.collection === '' || known.collection !== collectionPath) {
           return;
         }
         const action = classifyKnownItem(known, version, collectionPath);
@@ -4448,6 +4476,26 @@ async function detectPathKeyedMoves(args: {
   }
 
   return { moves, deletions, drift };
+}
+
+/**
+ * The natural keys `items` holds more than once (workplan 0171 §5.3): two
+ * messages one listing shows under one Message-ID, whose keywords are then
+ * compared for neither.
+ */
+function keysListedTwice<Item>(
+  items: ReadonlyArray<Item>,
+  naturalKey: (item: Item) => string | undefined,
+): Set<string> {
+  const once = new Set<string>();
+  const twice = new Set<string>();
+  for (const item of items) {
+    const key = naturalKey(item);
+    if (key === undefined) continue;
+    if (once.has(key)) twice.add(key);
+    else once.add(key);
+  }
+  return twice;
 }
 
 /**

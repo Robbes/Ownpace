@@ -40,6 +40,7 @@ import {
   type SourceConnector,
   type SyncCursor,
   type TargetWriter,
+  type LedgerRecord,
 } from '@openmig/shared';
 
 const TENANT = asTenantId('c0171000-e29b-41d4-a716-4466554410aa');
@@ -234,6 +235,51 @@ describe('what it never does (0171 §5.3)', () => {
     expect(target.size()).toBe(1);
     expect(await rowOf(ledger, 'stranger')).toBeUndefined();
     expect(target.keywordPatches).toEqual([]);
+  });
+});
+
+describe('what it cannot tell, it leaves (the review of 2026-12-05)', () => {
+  it('passes over a row that names no collection: where its copy is cannot be told', async () => {
+    const source = seeded({ id: 'a' });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    writtenBeforeCollections(ledger, 'a');
+    expect(source.setKeywords('<a@dev.local>', 'INBOX', ['$seen'])).toBe(true);
+
+    // Among the known messages: passed over, nothing patched or recorded.
+    const second = await pass(source, target, ledger, cursors);
+    expect(second.keywordsUpdated).toBeUndefined();
+    expect(target.keywordPatches).toEqual([]);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBeUndefined();
+
+    // Listed again whole (the content cursor lost): skipped, as before 0171.
+    const third = await pass(source, target, ledger, new MemoryCursorStore());
+    expect(third.created).toBe(0);
+    expect(target.keywordPatches).toEqual([]);
+    expect((await rowOf(ledger, 'a'))?.sourceVersion).toBeUndefined();
+  });
+
+  it('compares neither of two messages one folder lists under one Message-ID', async () => {
+    const source = seeded({ id: 'a' });
+    source.add({
+      folderPath: 'INBOX',
+      messageId: '<a@dev.local>',
+      rfc822: 'Message-ID: <a@dev.local>\r\nSubject: a\r\n\r\nbody',
+      keywords: ['$seen'],
+    });
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(source, target, ledger, cursors);
+    expect(target.size()).toBe(1);
+    expect(target.keywordPatches).toEqual([]);
+    const written = (await rowOf(ledger, 'a'))?.sourceVersion;
+
+    // Pass after pass: the copy keeps what it was written with, among the
+    // known messages and listed again whole alike.
+    for (const store of [cursors, cursors, new MemoryCursorStore()]) {
+      await pass(source, target, ledger, store);
+      expect(target.keywordPatches).toEqual([]);
+      expect((await rowOf(ledger, 'a'))?.sourceVersion).toBe(written);
+    }
   });
 });
 
@@ -480,6 +526,17 @@ function withListing(
     },
     fetch: (item) => source.fetch(item),
   };
+}
+
+/** The row as one written before collections were recorded, and before 0171. */
+function writtenBeforeCollections(ledger: MemoryLedger, id: string): void {
+  const rows = (ledger as unknown as { rows: Map<string, LedgerRecord> }).rows;
+  const hash = naturalKeyHash(`<${id}@dev.local>`);
+  for (const [k, row] of rows) {
+    if (row.naturalKeyHash !== hash) continue;
+    const { sourceVersion: _recorded, ...rest } = row;
+    rows.set(k, { ...rest, collection: '' });
+  }
 }
 
 /** The target, refusing every keyword patch. */
