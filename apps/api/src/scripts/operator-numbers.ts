@@ -81,45 +81,72 @@ export interface NumbersReport {
 }
 
 /**
- * The counts of one table by one state column, in all and in the two windows
- * by one time column. Table and column names are this file's constants, never
- * input. `$1` is the moment of the read.
+ * Every statement the command runs, in the order it runs them, each written
+ * out whole: no value is put into the text (workplan 0178, G2), and the one
+ * value, the moment of the read, goes as `$1`. A state and three counts (in
+ * all, and how many of those fall in the last 30 and 7 days), or a single
+ * count. An operator is one by subject or by address, as `operator.sh testers`
+ * recognises one. Exported for the test that reads them.
  */
-function byState(table: string, state: string, when: string): string {
-  return `
-SELECT ${state} AS state,
-       count(*)::int AS in_all,
-       (count(*) FILTER (WHERE ${when} >= $1::timestamptz - interval '30 days'))::int AS last_30,
-       (count(*) FILTER (WHERE ${when} >= $1::timestamptz - interval '7 days'))::int AS last_7
-  FROM ${table}
- GROUP BY ${state}
- ORDER BY ${state}`;
-}
-
-/** An operator, by subject or by address, as `operator.sh testers` recognises one. */
-const IS_OPERATOR = `EXISTS (SELECT 1 FROM platform_operator p
-                WHERE p.user_id = m.user_id
-                   OR lower(btrim(p.email)) = lower(btrim(m.email)))`;
-
-/** Every statement the command runs, in the order it runs them. Exported for the test that reads them. */
 export const NUMBERS_SQL = {
-  accessRequests: byState('access_request', 'state', 'created_at'),
-  organisations: byState('tenant t', 't.status', 't.created_at'),
+  accessRequests: `
+SELECT state AS state,
+       count(*)::int AS in_all,
+       (count(*) FILTER (WHERE created_at >= $1::timestamptz - interval '30 days'))::int AS last_30,
+       (count(*) FILTER (WHERE created_at >= $1::timestamptz - interval '7 days'))::int AS last_7
+  FROM access_request
+ GROUP BY state
+ ORDER BY state`,
+  organisations: `
+SELECT t.status AS state,
+       count(*)::int AS in_all,
+       (count(*) FILTER (WHERE t.created_at >= $1::timestamptz - interval '30 days'))::int AS last_30,
+       (count(*) FILTER (WHERE t.created_at >= $1::timestamptz - interval '7 days'))::int AS last_7
+  FROM tenant t
+ GROUP BY t.status
+ ORDER BY t.status`,
   organisationsWithAnOperator: `
 SELECT count(*)::int AS n
   FROM tenant t
  WHERE EXISTS (SELECT 1 FROM tenant_member m
                 WHERE m.tenant_id = t.id
                   AND m.status IN ('active', 'invited')
-                  AND ${IS_OPERATOR})`,
-  members: byState('tenant_member m', 'm.status', 'COALESCE(m.joined_at, m.invited_at, m.created_at)'),
+                  AND EXISTS (SELECT 1 FROM platform_operator p
+                               WHERE p.user_id = m.user_id
+                                  OR lower(btrim(p.email)) = lower(btrim(m.email))))`,
+  members: `
+SELECT m.status AS state,
+       count(*)::int AS in_all,
+       (count(*) FILTER (WHERE COALESCE(m.joined_at, m.invited_at, m.created_at)
+                               >= $1::timestamptz - interval '30 days'))::int AS last_30,
+       (count(*) FILTER (WHERE COALESCE(m.joined_at, m.invited_at, m.created_at)
+                               >= $1::timestamptz - interval '7 days'))::int AS last_7
+  FROM tenant_member m
+ GROUP BY m.status
+ ORDER BY m.status`,
   operatorMemberships: `
 SELECT count(*)::int AS n
   FROM tenant_member m
  WHERE m.status IN ('active', 'invited')
-   AND ${IS_OPERATOR}`,
-  runs: byState('run r', 'r.status', 'r.created_at'),
-  checks: byState('verification_run v', 'v.state', 'v.started_at'),
+   AND EXISTS (SELECT 1 FROM platform_operator p
+                WHERE p.user_id = m.user_id
+                   OR lower(btrim(p.email)) = lower(btrim(m.email)))`,
+  runs: `
+SELECT r.status AS state,
+       count(*)::int AS in_all,
+       (count(*) FILTER (WHERE r.created_at >= $1::timestamptz - interval '30 days'))::int AS last_30,
+       (count(*) FILTER (WHERE r.created_at >= $1::timestamptz - interval '7 days'))::int AS last_7
+  FROM run r
+ GROUP BY r.status
+ ORDER BY r.status`,
+  checks: `
+SELECT v.state AS state,
+       count(*)::int AS in_all,
+       (count(*) FILTER (WHERE v.started_at >= $1::timestamptz - interval '30 days'))::int AS last_30,
+       (count(*) FILTER (WHERE v.started_at >= $1::timestamptz - interval '7 days'))::int AS last_7
+  FROM verification_run v
+ GROUP BY v.state
+ ORDER BY v.state`,
 } as const;
 
 interface StateRow {
