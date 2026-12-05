@@ -288,7 +288,8 @@ updates:
   # stops where the new base already carries one of the five, and says which:
   # take it out of the RUN and out of PINS in
   # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, which otherwise
-  # asks for it back, and the whole build out once the RUN names none. A
+  # asks for it back, and the RUN itself once it names none; the build stays,
+  # for nginx's own user (since alpha.29, the Dockerfile's header). A
   # changed instruction moves the name, and that guard fails until www.yml's
   # image line moves too; the failure prints the `sed`. Push both to the pull
   # request's branch; its checks build it (images.yml, `build (nginx, …)`). An

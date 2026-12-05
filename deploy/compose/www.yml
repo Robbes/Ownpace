@@ -156,7 +156,9 @@ services:
     # -alpine adds (njs, xslt, geoip, image-filter, acme, curl), which
     # www-nginx.conf never loads. 1.31.8-alpine read 0 critical and 1 high
     # (brotli-libs), 1.31.8-alpine-slim 0 and 0.
-    image: localhost/nginx:1.31.10-alpine-slim-15f319ce6ae4
+    # Since alpha.29 the build also runs nginx as its own user, uid 101, from
+    # its first process (HOW IT RUNS, below).
+    image: localhost/nginx:1.31.10-alpine-slim-69a6ede16568
     build: ./nginx
     pull_policy: never
     # THE PROJECT'S NAME, NOT A FIXED ONE (workplan 0139 T10). Under the
@@ -165,22 +167,25 @@ services:
     # fixed one stopped a second copy starting beside the OTA site.
     container_name: ${COMPOSE_PROJECT_NAME}
     restart: unless-stopped
-    # HOW IT RUNS (2026-11-03, workplan 0119): the nginx image the web app's
-    # build in managed.yml starts from, as it ships but for the five packages
-    # above (the web app's build runs nginx as its own user since 2026-11-19).
-    # The build keeps upstream's user, entrypoint and command, so the master
-    # is root, binds port 80 (NET_BIND_SERVICE; Docker's own sysctl makes it
-    # redundant today, and it is kept so that port 80 does not rest on a
-    # daemon default), chowns its temp directories to nginx (CHOWN), and its
-    # workers become nginx (SETUID, SETGID). Measured on upstream's image with
-    # this file's www-nginx.conf;
-    # without CHOWN, SETUID or SETGID nginx does not serve. images.yml's
-    # `build (nginx, …)` starts the build with these four and no other, and
-    # reads process 1 as root and its workers as nginx, on both platforms.
+    # HOW IT RUNS (since alpha.29: an outside, read-only check of 2026-12-05,
+    # GEN-21, workplan 0006 §Z): as nginx's own user, uid 101, from its first
+    # process, master and workers alike, with no capability, as the web app
+    # runs in managed.yml (since 2026-11-19). The build's last RUN and USER
+    # make it so (deploy/compose/nginx/Dockerfile's header, AS NGINX'S OWN
+    # USER). It binds port 80 as that user by the sysctl below, which Docker
+    # sets the same by default; it is said here so that port 80 does not rest
+    # on a daemon default. From 2026-11-03 until then the master ran as root,
+    # bound port 80, chowned its temp directories to nginx and started its
+    # workers as nginx, and kept CHOWN, NET_BIND_SERVICE, SETGID and SETUID for
+    # that, measured on upstream's image with this file's www-nginx.conf.
+    # images.yml's `build (nginx, …)` starts the build as this service runs
+    # it, and reads process 1 and its workers as uid 101, on both platforms.
     # scripts/a-privilege-no-service-uses.unit.test.ts holds it.
     security_opt: ["no-new-privileges:true"]
     cap_drop: [ALL]
-    cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
+    cap_add: []
+    sysctls:
+      net.ipv4.ip_unprivileged_port_start: 0
     ports:
       # LOOPBACK, AND THE FRONT'S ADDRESS ONLY WHEN IT IS SET (workplan 0132
       # T3). This published on every interface before that, which Docker's
