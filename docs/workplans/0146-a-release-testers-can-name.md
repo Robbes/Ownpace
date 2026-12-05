@@ -2,7 +2,21 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-03 (update this block at the end of every session)
+## Status — 2026-12-05 (update this block at the end of every session)
+
+**2026-12-05: alpha.29 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.29`, dated
+2026-12-05, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries the website's visits over time (0183), the
+website's nginx as an ordinary user and the outside check of 2026-12-05 (0006 §Z), an appliance's
+`app_user` without the baseline's password, `operator.sh numbers` (0184), the tenant ID field's
+words and the two timing fixes. No ledger or managed migration and no job schema version (48)
+moved since alpha.28: live's deploy of it from alpha.28 is reversible. **C is this fold's squash**,
+and `main` is frozen from it to the tag but for alpha.29's waiver, in the owner's words of
+2026-12-05, *"And i waive the nights and all waiting."*: a pull request of its own after C (#2322).
+Owed at C before the dispatch: its push runs, the Windows run of C, the three E2E lanes, and the
+image scan dispatched on `main` at C after C's Images run. The upgrade drill from alpha.28 would be
+vacuous (no migration since alpha.28, and no carry-over), so Release lists it as not checked
+(docs/release.md §1).
 
 **2026-12-03: `v0.2.0-alpha.28` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-12-03. Times are UTC.

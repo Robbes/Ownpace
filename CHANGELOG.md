@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.29] - 2026-12-05
+
+The website's visits over time (plan 0183): the daily count keeps totals per day and per week
+beside each release's report, and draws one page from them, `trends.html`, a line that runs on
+through every release; totals only. The website's nginx runs as an ordinary user with no
+capability (an outside, read-only check of 2026-12-05, 0006 §Z), and an appliance clears the
+password the baseline migration gives `app_user` at every start. `operator.sh numbers` gives live's
+operator the service's own totals, for their eyes only (plan 0184). A Microsoft 365 tenant ID field
+says what to type, and two kinds of test that could fail a green run on timing no longer can. No
+migration and no job schema moves since alpha.28, so live's deploy of this release from alpha.28 is
+reversible.
+
 ### Added
 
 - **The website's visits over time** (workplan 0183; the owner, 2026-12-05, *"Yes, build
