@@ -171,9 +171,15 @@ function bareId(id: string | undefined | null): string {
 }
 
 /**
- * The flags each message in `messageIds` carries in an account's INBOX, sorted,
- * read with a client of the test's own. `\Recent` is the server's note about
- * the connection, not a flag anybody set.
+ * The flags Ownpace writes (0171 §5.3), lower-cased. A server keeps others
+ * nobody set: `\Recent` is its note about a connection, and Stalwart adds
+ * `$hasnoattachment` to a message it stores without an attachment.
+ */
+const OWNPACE_FLAGS = new Set(['\\seen', '\\flagged', '\\draft', '\\answered', '$forwarded', '$junk', '$notjunk']);
+
+/**
+ * The flags Ownpace writes that each message in `messageIds` carries in an
+ * account's INBOX, sorted, read with a client of the test's own.
  */
 async function flagsIn(config: ImapTestClientConfig, messageIds: ReadonlyArray<string>): Promise<Record<string, string[][]>> {
   return withImapTestClient(config, async (client) => {
@@ -184,7 +190,7 @@ async function flagsIn(config: ImapTestClientConfig, messageIds: ReadonlyArray<s
       for (const id of messageIds) {
         found[id] = messages
           .filter((m) => bareId(m.envelope?.messageId) === bareId(id))
-          .map((m) => [...(m.flags ?? new Set<string>())].filter((f) => f !== '\\Recent').sort());
+          .map((m) => [...(m.flags ?? new Set<string>())].filter((f) => OWNPACE_FLAGS.has(f.toLowerCase())).sort());
       }
       return found;
     } finally {

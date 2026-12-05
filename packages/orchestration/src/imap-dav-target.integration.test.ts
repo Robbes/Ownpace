@@ -225,10 +225,16 @@ if (!STALWART_IMAP_HOST) {
   }
 
   /**
-   * The flags the server keeps on each copy of `MESSAGE_ID`, sorted, read the
-   * way `countOnServer` reads, through its own connection. `\Recent` is the
-   * server's note about this connection, not a flag anybody set, so it is left
-   * out.
+   * The flags Ownpace writes (0171 §5.3), lower-cased. A server keeps others
+   * nobody set: `\Recent` is its note about a connection, and Stalwart adds
+   * `$hasnoattachment` to a message it stores without an attachment.
+   */
+  const OWNPACE_FLAGS = new Set(['\\seen', '\\flagged', '\\draft', '\\answered', '$forwarded', '$junk', '$notjunk']);
+
+  /**
+   * The flags Ownpace writes that the server keeps on each copy of
+   * `MESSAGE_ID`, sorted, read the way `countOnServer` reads, through its own
+   * connection.
    */
   async function flagsOnServer(): Promise<string[][]> {
     return withClient(async (client) => {
@@ -237,7 +243,7 @@ if (!STALWART_IMAP_HOST) {
         const messages = await client.fetchAll('1:*', { uid: true, envelope: true, flags: true }, { uid: true });
         return messages
           .filter((m) => bareId(m.envelope?.messageId) === bareId(MESSAGE_ID))
-          .map((m) => [...(m.flags ?? new Set<string>())].filter((f) => f !== '\\Recent').sort());
+          .map((m) => [...(m.flags ?? new Set<string>())].filter((f) => OWNPACE_FLAGS.has(f.toLowerCase())).sort());
       } finally {
         lock.release();
       }
