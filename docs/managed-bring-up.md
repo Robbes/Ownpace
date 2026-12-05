@@ -2996,6 +2996,23 @@ report, from `~/ownpace-live`:
   User-Agent, joined to a browser's or a system's name, shows as they wrote it;
   and a Referer's host, which the visitor sets too, shows as it was sent when it
   is letters, digits, dots and hyphens (`https://jan.devries.example.nl`).
+- **And totals over time, beside the reports** (workplan 0183). The same run
+  reads the log a second time, through the same filter, into a counter that
+  keeps totals and nothing else, in `totals.tsv`: per day of the log, the
+  visits (one of the filter's numbers with one browser string, on one day,
+  that opened a page), the page views (a GET answered 200 or 304 of a path
+  ending in `/` or `.html`) and the pages not found; per ISO week, the page
+  views per page and the visits per site, browser and system, a browser and a
+  system by a fixed list of names, and any name under 3 in a week under
+  `(other)`. Robots count nowhere. Each line names the report it came from, so
+  a deploy's day adds up from two reports; a run replaces what its own
+  containers counted and nothing else, and never a total that went down, so a
+  day the log no longer holds keeps its count. `trends.html`, drawn from the
+  whole file at every run, is the trend across releases: visits a day against
+  the week before, each day of the last 8 weeks with a 7-day average and every
+  release marked, week by week, pages and sources over 8 weeks, phone or
+  computer, Dutch or English, and pages not found. It counts from the first
+  run that carries it; the reports hold the days before.
 - **While `WWW_LIVE` is not true** it reads nothing, says so, and exits 0.
 
 **Reading the report,** from the mesh only: it is a file on the machine, and
@@ -3006,7 +3023,8 @@ mkdir -p ~/ownpace-visits
 scp 'you@the-box:.persistent/ownpace-live/site-visits/*.html' ~/ownpace-visits/
 ```
 
-and open the newest file in a browser. It loads nothing from anywhere: its
+and open the newest report in a browser, or `trends.html` for the trend across
+releases. It loads nothing from anywhere: its
 scripts, styles and map are inside the file. The run's own lines (how many
 requests came through the public name, and from how many addresses) are in the
 journal with the other duties' (`journalctl --user -u ownpace-box-duties`).
