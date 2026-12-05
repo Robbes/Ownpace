@@ -18,6 +18,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   holds keeps its count. `scripts/a-visit-count-that-kept-the-visitor.unit.test.ts` holds it; 13
   of its cases failed on the script before.
 
+- **`operator.sh numbers`: the service's own totals, for the operator's eyes** (workplan 0184,
+  decision 1; the owner, 2026-12-05, *"Yes, I am happy with that"*). How many people asked to be
+  let in, how many organisations and members there are, and how many migration runs and checks
+  ran, each by state, in all and over the last 30 and 7 days, with the organisations and
+  memberships an operator is in counted beside them, from live's own checkout. Counts only: it
+  selects no name, address or id, so it prints none. It reads in one READ ONLY transaction over
+  the owner connection and writes nothing, and it refuses a connection row level security applies
+  to, which would count nothing. The numbers are private, and its output says so (decision 5).
+  0184 also writes down that nothing counts in the app's or the website's pages (decision 3), and
+  what `/metrics` is: both editions serve it, the managed API only on the machine's loopback, and
+  it is no analytics source (decision 4). `apps/api/src/scripts/an-operator-reads-the-numbers.unit.test.ts`.
+
 ### Changed
 
 - **A Microsoft 365 tenant ID field says what to type** (the owner, 2026-12-03, *"a, but with a
