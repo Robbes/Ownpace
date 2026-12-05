@@ -12,9 +12,9 @@ through every release; totals only. The website's nginx runs as an ordinary user
 capability (an outside, read-only check of 2026-12-05, 0006 §Z), and an appliance clears the
 password the baseline migration gives `app_user` at every start. `operator.sh numbers` gives live's
 operator the service's own totals, for their eyes only (plan 0184). A Microsoft 365 tenant ID field
-says what to type, and two kinds of test that could fail a green run on timing no longer can. No
-migration and no job schema moves since alpha.28, so live's deploy of this release from alpha.28 is
-reversible.
+says what to type, and two kinds of test that could fail a green run on timing no longer can. Node
+moves to 26.14.0 and pg-boss to 12.40.1, with Dependabot's npm and actions groups. No migration and
+no job schema moves since alpha.28, so live's deploy of this release from alpha.28 is reversible.
 
 ### Added
 
@@ -55,6 +55,32 @@ reversible.
   `somename.onmicrosoft.com` as their example, and so does the refusal, where they showed
   Microsoft's sample company. `apps/web/src/i18n/a-tenant-id-said-in-the-forms-a-person-types.unit.test.ts`
   holds the words; its six cases failed on the old ones.
+- **Node 26.14.0, pg-boss 12.40.1, and Dependabot's npm and actions groups** (Dependabot, #2325 to
+  #2328; the owner, 2026-12-05, after alpha.29's first commit and its runs: *"Those are 4
+  dependabot pr's. I give you time to add those to alpha 29."*). Every release here is past the
+  three-day floor but setup-node's, which the owner waived with alpha.29's nights (*"And i waive
+  the nights and all waiting."*).
+  - **Node 26.14.0** (#2325), nodejs.org's minor release of 2026-11-30, which names no security
+    fix, in the api's, worker's, appliance's and web build's `FROM node:` line
+    (`node:26.14.0-trixie-slim`, pushed 2026-12-01). The Windows payload's `node.exe` moves with
+    it: `NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs` holds the two sums the release's
+    `SHASUMS256.txt` gives, and `scripts/node-release/` that list and its signature, which `gpgv`
+    reads as good with the pinned keyring, by the key that signed 26.13.1's. The clear-signed copy
+    in nodejs.org's release announcement is good by the same key and gives the same 34 lines, and
+    each `node.exe`, downloaded and hashed, has its sum.
+  - **pg-boss 12.40.1** (#2328), job schema 48 as before, so nothing moves one way. Its release
+    fixes GHSA-p8x9-v595-qp53: `createQueue()` wrote its options into SQL without escaping quotes.
+    The job runner passes only its own queue specs there, never outside input, so nothing here was
+    open to it. It also fixes a group's freed slot waiting out the polling interval, a redriven flow
+    parent leaving its dependents blocked, and two supervisors racing to create the next day's
+    stats partition.
+  - **The npm minor-and-patch group, 8 updates** (#2327): `@azure/msal-node` 7.2.4, nodemailer
+    10.6.3, `playwright-core` 1.65.2, jose 6.2.19, lucide-react 1.86.0,
+    `@testing-library/user-event` 14.6.14, `@vitejs/plugin-react` 6.3.1 and vite 8.4.1. nodemailer
+    10.6.2 reports a message that cannot be built through its callback instead of ending the
+    process, and 10.6.3 gives each message its own copy of an attachment list that a transporter's
+    defaults or a caller shares between messages; both senders here build a new list per message.
+  - **actions/setup-node 7.2.0** (#2326) in every workflow that sets up Node.
 
 ### Fixed
 
