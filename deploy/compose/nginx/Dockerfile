@@ -1,7 +1,9 @@
 # The website's nginx (www.yml's `www`) as upstream builds it, with five of
 # Alpine's packages at the versions that carry their fixes, until upstream's
 # image carries them (workplan 0119, 2026-12-02, for alpha.28; the owner's
-# decision of that day, "Scan 1: a").
+# decision of that day, "Scan 1: a"), and run as nginx's own user from its
+# first process (an outside, read-only check of 2026-12-05, GEN-21, for
+# alpha.29; workplan 0006 §Z): AS NGINX'S OWN USER, below.
 #
 # WHY. www.yml ran `nginx:1.31.10-alpine-slim`, at the digest the web image's
 # runtime stage pins (apps/web/Dockerfile), as it ships. The image scan of
@@ -36,8 +38,10 @@
 # So none of the seven is within anybody's reach here. They go all the same: a
 # finding nobody can reach still hides the next one that somebody can.
 #
-# WHAT IT IS. Upstream's image as it is, and one RUN. It runs as the image's
-# own user, root, and takes the five from Alpine's own repository, the base's
+# WHAT IT IS. Upstream's image as it is, one RUN for the packages, and one RUN
+# and a USER for nginx's own user (AS NGINX'S OWN USER, below). The packages'
+# RUN runs as the image's own user, root, before the USER line, and takes the
+# five from Alpine's own repository, the base's
 # /etc/apk/repositories, which apk checks against the index Alpine signs with
 # the keys in the base, at the exact versions it names: never a floor, so a
 # later day cannot build anything else under the same name. It fails loudly
@@ -51,14 +55,40 @@
 #   - after it installs, unless exactly those five packages changed, to
 #     exactly those versions, and nothing else was installed, upgraded or
 #     removed.
-# It pipes nothing, so it needs no SHELL of its own, and the image keeps
-# upstream's shell, user, entrypoint (/docker-entrypoint.sh), command
+# Neither RUN pipes anything, so they need no SHELL of their own, and the
+# image keeps upstream's shell, entrypoint (/docker-entrypoint.sh), command
 # (nginx -g 'daemon off;'), stop signal (SIGQUIT), working directory, port and
 # environment: this file sets none of them, and images.yml's
-# `build (nginx, …)` holds each to the base's. So www runs as it ran: nginx's
-# master as root, which binds port 80, chowns its temp directories and starts
-# its workers as nginx (uid 101), with the four capabilities www.yml keeps for
-# that and no other.
+# `build (nginx, …)` holds each to the base's. Its user is the one thing of
+# upstream's interface it changes, and that job holds it to 101:101.
+#
+# AS NGINX'S OWN USER, FROM ITS FIRST PROCESS (an outside, read-only check of
+# 2026-12-05, GEN-21, which named this file's last user, root; workplan 0006
+# §Z). Until then www ran upstream's user model: nginx's master as root, which
+# binds port 80, chowns its temp directories to nginx and starts its workers
+# as nginx, and www.yml kept CHOWN, NET_BIND_SERVICE, SETGID and SETUID for it.
+# The web image runs all of nginx as `nginx` since 2026-11-19
+# (apps/web/Dockerfile's runtime stage, the same base), and so does this one
+# now, the same way: uid and gid 101 in the image's /etc/passwd, master and
+# workers alike, with no capability. It writes in two places, and only those
+# become its own:
+#   - /var/cache/nginx, where nginx makes its temp directories at start;
+#   - its pid file, which the image's nginx.conf puts in /run, root's: it moves
+#     to /tmp.
+# nginx.conf's `user  nginx;` goes too: a master that is not root ignores it,
+# and says so at every start. Each line is read before it is changed, and the
+# user is read by its number, so a base whose nginx.conf or /etc/passwd moved
+# stops the build here. The rest of nginx.conf is the image's. Nothing else
+# is written: www.yml mounts www-nginx.conf over conf.d/default.conf
+# read-only, so the entrypoint renders no template (the image has none) and
+# says it cannot add IPv6 to a read-only file, as it did as root; the logs
+# are the image's links to the container's output, where they were. Port 80
+# stays the container's: www.yml sets net.ipv4.ip_unprivileged_port_start=0,
+# as Docker does by default and managed.yml does for the web app, so uid 101
+# binds it. What changes for the machine: the master reads www-nginx.conf as
+# uid 101 now, as the workers always read the site's build, so both must be
+# readable by others, which a checkout under the usual umask (022) leaves
+# them.
 #
 # WHY EXACT VERSIONS, AND NOT THE WEB IMAGE'S FLOORS. The web image names a
 # floor because live builds it at every deploy, and Alpine's mirror keeps
@@ -85,10 +115,10 @@
 # package the new base carries already. Take it out of the RUN, its list, its
 # apk add and the messages that name the five, and out of PINS in
 # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, in one change. Once
-# the RUN names none, upstream's image carries all five, and the whole build
-# goes: www.yml's www runs `nginx:<tag>@<digest>` again, the web image's own,
-# without `build:` and `pull_policy:`, and this file, its job in images.yml,
-# its Dependabot entry and that guard are deleted.
+# the RUN names none, upstream's image carries all five, and the packages'
+# RUN goes, with PINS and that guard's reading of it, and images.yml's check of
+# the five. The build stays, for nginx's own user (AS NGINX'S OWN USER,
+# above), as the web image's runtime stage does on the same base.
 #
 # THE NAME. www.yml builds this as `localhost/nginx:<base tag>-<12 hex>`, a
 # name no registry serves, with `pull_policy: never`, as
@@ -116,7 +146,7 @@ RUN set -eu; \
       name="${pin%%=*}"; fixed="${pin#*=}"; \
       have="$(awk -F= -v name="$name" '$1 == name { print $2 }' /tmp/apk-before)"; \
       if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
-        echo "The base's ${name} is '${have}', not older than ${fixed}: upstream's image carries that fix. Take ${name} out of this RUN, and the whole build out once it names none (this file's header, THE WAY OUT)." >&2; \
+        echo "The base's ${name} is '${have}', not older than ${fixed}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none (this file's header, THE WAY OUT)." >&2; \
         exit 1; \
       fi; \
     done; \
@@ -133,3 +163,16 @@ RUN set -eu; \
       exit 1; \
     fi; \
     echo "Taken from Alpine's mirror: ${added}"
+
+# nginx as its own user, uid and gid 101, from its first process, and nothing
+# else changed (this file's header, AS NGINX'S OWN USER).
+RUN set -eu; \
+    conf=/etc/nginx/nginx.conf; \
+    for line in 'user  nginx;' 'pid        /run/nginx.pid;'; do \
+      grep -qxF "$line" "$conf" || { echo "$conf has no line '$line': read deploy/compose/nginx/Dockerfile's header (AS NGINX'S OWN USER) again against this nginx" >&2; exit 1; }; \
+    done; \
+    sed -i -e '/^user  nginx;$/d' -e 's|^pid        /run/nginx\.pid;$|pid        /tmp/nginx.pid;|' "$conf"; \
+    if grep -q '^user[[:space:]]' "$conf" || ! grep -qxF 'pid        /tmp/nginx.pid;' "$conf"; then echo "$conf still names a user, or no pid file in /tmp" >&2; exit 1; fi; \
+    [ "$(id -u nginx):$(id -g nginx)" = 101:101 ] || { echo "the image's nginx is $(id -u nginx):$(id -g nginx), not 101:101" >&2; exit 1; }; \
+    chown 101:101 /var/cache/nginx
+USER 101:101

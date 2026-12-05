@@ -101,9 +101,6 @@ export interface Policy {
   readonly readOnly?: readonly string[];
 }
 
-/** nginx's master as root, as the image ships it: port 80, its temp directories chowned to nginx, workers that become nginx. */
-const NGINX: Policy = { caps: ['CHOWN', 'NET_BIND_SERVICE', 'SETGID', 'SETUID'] };
-
 export const POLICIES: Readonly<Record<string, Readonly<Record<string, Policy>>>> = {
   [MANAGED]: {
     postgres: { caps: [] },
@@ -119,7 +116,10 @@ export const POLICIES: Readonly<Record<string, Readonly<Record<string, Policy>>>
     mailpit: { caps: [], readOnly: ['/tmp'] },
     nextcloud: { caps: 'docker-default' },
   },
-  [WWW]: { www: NGINX },
+  // nginx as its own user, uid 101, from its first process since alpha.29 (deploy/compose/nginx/Dockerfile;
+  // an outside, read-only check of 2026-12-05, GEN-21, workplan 0006 §Z). Until then root, then nginx, with
+  // CHOWN, NET_BIND_SERVICE, SETGID and SETUID.
+  [WWW]: { www: { caps: [] } },
   [APPLIANCE]: { postgres: { caps: [] }, app: { caps: [] } },
 };
 
@@ -580,8 +580,8 @@ export const TARGETS: Readonly<Record<string, string | null>> = {
   // And the pooler's (0119, 2026-11-13): the build started as managed.yml runs pgbouncer, with
   // no capability, as a container of its own; what it execs there (sh, awk, cat, psql) runs as uid 70.
   '.github/workflows/images.yml|pooler-built': null,
-  // And the site's nginx (0119, 2026-12-02): the build started as www.yml runs www, with its four
-  // capabilities, as a container of its own; what it execs there (wget, awk, cat, sh) reads and asks only.
+  // And the site's nginx (0119, 2026-12-02): the build started as www.yml runs www, with no capability
+  // since alpha.29, as a container of its own; what it execs there (wget, awk, cat, sh) reads and asks only.
   '.github/workflows/images.yml|site-built': null,
   // The managed smoke asks the worker (workplan 0167 T7) by `${COMPOSE_PROJECT}-worker`, the
   // container_name its compose service is to carry; until that service is in managed.yml no
@@ -736,10 +736,10 @@ describe('each rule fails when it is broken', () => {
     }
   });
 
-  it("the site's nginx with a capability beyond nginx's, and the appliance's app without no-new-privileges", () => {
+  it("root's nginx set back on the site, and the appliance's app without no-new-privileges", () => {
     const www = copy(WWW);
-    svc(www, 'www').cap_add = ['CHOWN', 'NET_BIND_SERVICE', 'SETGID', 'SETUID', 'NET_RAW'];
-    expect(privilegeProblems(WWW, www, POLICIES[WWW]!).join('\n')).toMatch(/www adds NET_RAW, beyond its list/);
+    svc(www, 'www').cap_add = ['CHOWN', 'NET_BIND_SERVICE', 'SETGID', 'SETUID'];
+    expect(privilegeProblems(WWW, www, POLICIES[WWW]!).join('\n')).toMatch(/www adds CHOWN, NET_BIND_SERVICE, SETGID, SETUID, beyond its list \(none\)/);
     const app = copy(APPLIANCE);
     delete svc(app, 'app').security_opt;
     expect(privilegeProblems(APPLIANCE, app, POLICIES[APPLIANCE]!).join('\n')).toMatch(/app does not set security_opt/);
@@ -775,8 +775,8 @@ describe('each rule fails when it is broken', () => {
       guideProblems(guide.replace(/^(\| `gatus` \|.*\n)/m, '$1| `poller` | root | none | no | read |\n'), POLICIES).join('\n'),
     ).toMatch(/has a row for poller, which is not a service/);
     expect(
-      guideProblems(guide.replace(/^(\| `www` \(www\.yml\) \|[^|]*\|) CHOWN, NET_BIND_SERVICE, SETGID, SETUID \|/m, '$1 CHOWN |'), POLICIES).join('\n'),
-    ).toMatch(/says www \(www\.yml\) keeps CHOWN, the policy CHOWN, NET_BIND_SERVICE, SETGID, SETUID/);
+      guideProblems(guide.replace(/^(\| `www` \(www\.yml\) \|[^|]*\|) none \|/m, '$1 CHOWN |'), POLICIES).join('\n'),
+    ).toMatch(/says www \(www\.yml\) keeps CHOWN, the policy none/);
     expect(guideProblems(guide.replace(/^\| `app` \(appliance\) \|.*\n/m, ''), POLICIES).join('\n')).toMatch(/has no row for app \(appliance\)/);
     expect(
       guideProblems(guide.replace(/^(\| `postgres` \(appliance\) \|[^|]*\|) none \|/m, '$1 CHOWN |'), POLICIES).join('\n'),

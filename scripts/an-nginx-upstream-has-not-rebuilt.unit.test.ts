@@ -23,17 +23,21 @@
  * (`a-rebuild-upstream-has-not-made`), until upstream's image carries them.
  * Its header says what was read, the risk taken and the way out. This holds:
  *
- *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND ONE RUN. One FROM, the slim
- *    variant of an exact nginx release by tag and index digest
- *    (`an-nginx-that-carries-only-what-it-loads`), and one RUN, as the
- *    image's own user; no other instruction: no parser directive, no COPY,
- *    ADD or `--mount` (the name hashes the instruction lines and nothing
- *    else), and no USER, SHELL, ENTRYPOINT, CMD, ENV, STOPSIGNAL or
- *    HEALTHCHECK, which would make the image's interface, and so www's user
- *    model, other than upstream's. Its RUN pipes nothing, so it needs no
- *    SHELL to fail on a pipe (`a-dockerfile-that-ends-as-root`, pipefail).
- *    That the image ends as root, the user nginx's master starts as, is that
- *    guard's one exception for this file, with its reason;
+ *  - THE DOCKERFILE IS UPSTREAM'S IMAGE, THE PACKAGES' RUN, AND NGINX'S OWN
+ *    USER. One FROM, the slim variant of an exact nginx release by tag and
+ *    index digest (`an-nginx-that-carries-only-what-it-loads`); the packages'
+ *    RUN, as the image's own user, root; then one RUN that makes nginx's own
+ *    user, uid and gid 101, the one it runs as, as the web image's runtime
+ *    stage does (since alpha.29: an outside, read-only check of 2026-12-05,
+ *    GEN-21, workplan 0006 §Z), and `USER 101:101`. No other instruction: no
+ *    parser directive, no COPY, ADD or `--mount` (the name hashes the
+ *    instruction lines and nothing else), and no SHELL, ENTRYPOINT, CMD, ENV,
+ *    STOPSIGNAL or HEALTHCHECK, which would make the image's interface other
+ *    than upstream's. Neither RUN pipes anything, so neither needs a SHELL to
+ *    fail on a pipe (`a-dockerfile-that-ends-as-root`, pipefail). The user's
+ *    RUN is run here too, on a stand-in nginx.conf: it takes out
+ *    `user  nginx;`, moves the pid file to /tmp, makes /var/cache/nginx uid
+ *    101's, and refuses a base whose nginx.conf or nginx user moved;
  *  - THE RUN TAKES EXACTLY THE VERSIONS IT NAMES. apk is asked for
  *    `add --no-cache name=version …` and `version -t` and nothing else:
  *    never a floor, an upgrade or another repository. The RUN is run here,
@@ -43,8 +47,10 @@
  *    its way out), says what to do when apk cannot install them, and refuses
  *    an install that moved anything else;
  *  - www.yml runs it as `localhost/nginx:<builtTag>`, with `build: ./nginx`
- *    and `pull_policy: never`, no `user:`, and its healthcheck, busybox's
- *    wget, unchanged; no other service runs nginx, pulled or built. A name the
+ *    and `pull_policy: never`, no `user:` (the image's USER is nginx's own),
+ *    `net.ipv4.ip_unprivileged_port_start=0` so that uid 101 binds port 80,
+ *    and its healthcheck, busybox's wget, unchanged; no other service runs
+ *    nginx, pulled or built. A name the
  *    Dockerfile moved past is one failure that prints the `sed` that moves
  *    it, and the `sed` is run here to show that it does. The name keeps the
  *    image scan's name for the site, `nginx`, so its code scanning category
@@ -52,14 +58,15 @@
  *    (`an-image-nobody-scanned`);
  *  - images.yml's `build (nginx, <arch>)` builds this directory under that
  *    name on a pull request, on both platforms, holds the image's
- *    configuration to upstream's, starts it as www.yml runs www (its four
- *    capabilities and no other, no new privileges, its www-nginx.conf) and
- *    asks it with www.yml's healthcheck, word for word. Its verdict is the
- *    checks': the step is run here against a stub docker that answers as the
- *    build should, and then wrongly in turn (another user, command,
- *    entrypoint or stop signal, another platform, a site that never
- *    answers, a package at its old version, process 1 not nginx or not root,
- *    workers that are not nginx), and must fail each;
+ *    configuration to upstream's and its user to 101:101, starts it as
+ *    www.yml runs www (no capability, no new privileges, port 80 open to an
+ *    ordinary user, its www-nginx.conf) and asks it with www.yml's
+ *    healthcheck, word for word. Its verdict is the checks': the step is run
+ *    here against a stub docker that answers as the build should, and then
+ *    wrongly in turn (another user, upstream's root among them, another
+ *    command, entrypoint or stop signal, another platform, a site that never
+ *    answers, a package at its old version, process 1 not nginx or as root,
+ *    workers that are not uid 101), and must fail each;
  *  - Dependabot reads the directory in an entry of its own, the one way out
  *    it proposes (upstream's rebuild: a new digest of the tag, or a newer
  *    nginx). The web image's base moves in the apps' entry, and the pin
@@ -68,9 +75,9 @@
  * TAKING A PACKAGE OUT, once upstream's image carries it (the Dockerfile's
  * header, THE WAY OUT): out of the RUN and out of PINS below in one change.
  * With the RUN alone changed, the Dockerfile's checks here ask for the
- * package back; they say so now. Once the RUN names none, the build, its job
- * in images.yml, its Dependabot entry and this file go, and www.yml runs
- * upstream's image again.
+ * package back; they say so now. Once the RUN names none, it goes, with PINS,
+ * this file's reading of it and images.yml's check of the five; the build
+ * stays, for nginx's own user.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -92,6 +99,12 @@ const IMAGES_WORKFLOW = '.github/workflows/images.yml';
 const SERVICE = 'www';
 const UPSTREAM = 'nginx';
 const NAME = 'localhost/nginx';
+/** nginx's own user and group in the base's /etc/passwd, which the image runs as (the Dockerfile's header, AS NGINX'S OWN USER). */
+const OWN_USER = '101:101';
+/** What lets an ordinary user bind port 80, set by www.yml as by managed.yml's web app. */
+const PORT_SYSCTL = 'net.ipv4.ip_unprivileged_port_start';
+/** The Dockerfile's instructions, in order. */
+const KINDS = ['FROM', 'RUN', 'RUN', 'USER'] as const;
 
 /** What the RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
 const PINS: Readonly<Record<string, string>> = {
@@ -210,11 +223,19 @@ function dockerfileProblems(text: string): string[] {
   }
   const instructions = instructionsOf(text);
   const kinds = instructions.map((i) => /^\s*(\S+)/.exec(i)?.[1]?.toUpperCase() ?? '');
-  if (JSON.stringify(kinds) !== JSON.stringify(['FROM', 'RUN'])) {
-    return [...problems, `its instructions are ${JSON.stringify(kinds)}, not FROM, RUN: anything else reads files the name does not cover, or changes upstream's interface and the user nginx's master starts as`];
+  if (JSON.stringify(kinds) !== JSON.stringify(KINDS)) {
+    return [...problems, `its instructions are ${JSON.stringify(kinds)}, not ${KINDS.join(', ')}: anything else reads files the name does not cover, or changes upstream's interface or the user nginx runs as`];
   }
-  const packages = instructions[1]!;
-  if (/--mount\b/i.test(packages)) problems.push(`\`${packages.split('\n')[0]}\` mounts something the name does not cover`);
+  const [, packages, user, last] = instructions as [string, string, string, string];
+  for (const run of [packages, user]) {
+    if (/--mount\b/i.test(run)) problems.push(`\`${run.split('\n')[0]}\` mounts something the name does not cover`);
+  }
+  // nginx's own user (the Dockerfile's header, AS NGINX'S OWN USER): the RUN that makes it so, run below, and the USER after it.
+  if (!/^RUN set -eu;/.test(user)) problems.push("nginx's user's RUN does not start with `set -eu;`: a check that fails could be passed by");
+  if (!user.includes(`sed -i -e '/^user  nginx;$/d' -e 's|^pid        /run/nginx\\.pid;$|pid        /tmp/nginx.pid;|' "$conf"`)) problems.push("nginx's user's RUN does not take `user  nginx;` out of nginx.conf and move its pid file to /tmp, and nothing else, as the web image's does");
+  const chowns = [...user.matchAll(/\bchown\b[^;\n]*/g)].map((m) => m[0].trim());
+  if (JSON.stringify(chowns) !== JSON.stringify([`chown ${OWN_USER} /var/cache/nginx`])) problems.push(`nginx's user's RUN chowns ${JSON.stringify(chowns)}, not /var/cache/nginx alone to ${OWN_USER}: nginx writes its temp directories there and nowhere else here`);
+  if (last.trim() !== `USER ${OWN_USER}`) problems.push(`its last instruction is \`${last.trim()}\`, not \`USER ${OWN_USER}\`: nginx's own user, by number (the Dockerfile's header, AS NGINX'S OWN USER)`);
   problems.push(...apkProblems(instructions));
   // The RUN names the five once, the same in its checks and in its apk add.
   if (!/^RUN set -eu;/.test(packages)) problems.push("the packages' RUN does not start with `set -eu;`: a check that fails could be passed by");
@@ -257,11 +278,85 @@ process.stderr.write('the stand-in apk has no ' + command + '\n');
 process.exit(2);
 `;
 
-/** The Dockerfile's one RUN, as a build hands it to the base's /bin/sh. */
+/** The Dockerfile's RUN that asks apk for the five, as a build hands it to the base's /bin/sh. */
 function runOf(dockerfile: string): string {
-  const runs = instructionsOf(dockerfile).filter((i) => /^RUN\s/.test(i)).map((i) => i.replace(/^RUN\s+/, ''));
-  expect(runs, 'the Dockerfile has not one RUN').toHaveLength(1);
+  const runs = instructionsOf(dockerfile).filter((i) => /^RUN\s/.test(i) && /\bapk add\b/.test(i)).map((i) => i.replace(/^RUN\s+/, ''));
+  expect(runs, 'the Dockerfile has not one RUN that asks apk for the packages').toHaveLength(1);
   return runs[0]!;
+}
+
+/** The Dockerfile's RUN that makes nginx's own user the one it runs as: the one that names nginx.conf. */
+function userRunOf(dockerfile: string): string {
+  const runs = instructionsOf(dockerfile).filter((i) => /^RUN\s/.test(i) && i.includes('/etc/nginx/nginx.conf')).map((i) => i.replace(/^RUN\s+/, ''));
+  expect(runs, 'the Dockerfile has not one RUN that names nginx.conf').toHaveLength(1);
+  return runs[0]!;
+}
+
+/**
+ * The base's /etc/nginx/nginx.conf, upstream's for the slim variant. The RUN
+ * reads two of its lines, `user  nginx;` and `pid        /run/nginx.pid;`,
+ * which the web image's runtime stage reads on the same digest
+ * (apps/web/Dockerfile) and every build of it proves are there.
+ */
+const BASE_NGINX_CONF = [
+  'user  nginx;',
+  'worker_processes  auto;',
+  '',
+  'error_log  /var/log/nginx/error.log notice;',
+  'pid        /run/nginx.pid;',
+  '',
+  '',
+  'events {',
+  '    worker_connections  1024;',
+  '}',
+  '',
+  '',
+  'http {',
+  '    include       /etc/nginx/mime.types;',
+  '    default_type  application/octet-stream;',
+  '',
+  "    log_format  main  '$remote_addr - $remote_user [$time_local] \"$request\" '",
+  "                      '$status $body_bytes_sent \"$http_referer\" '",
+  "                      '\"$http_user_agent\" \"$http_x_forwarded_for\"';",
+  '',
+  '    access_log  /var/log/nginx/access.log  main;',
+  '',
+  '    sendfile        on;',
+  '',
+  '    keepalive_timeout  65;',
+  '',
+  '    include /etc/nginx/conf.d/*.conf;',
+  '}',
+  '',
+].join('\n');
+
+/**
+ * Runs nginx's user's RUN on a stand-in nginx.conf and /var/cache/nginx, with
+ * `id` answering `ids` for nginx and `chown` written down, not done: what it
+ * exited with, what it said, the nginx.conf it left and what it chowned.
+ */
+function runUser(dockerfile: string, conf: string = BASE_NGINX_CONF, ids: readonly [string, string] = ['101', '101']) {
+  const dir = mkdtempSync(join(tmpdir(), 'site-user-'));
+  try {
+    mkdirSync(join(dir, 'etc/nginx'), { recursive: true });
+    mkdirSync(join(dir, 'var/cache/nginx'), { recursive: true });
+    writeFileSync(join(dir, 'etc/nginx/nginx.conf'), conf);
+    writeFileSync(join(dir, 'chowned'), '');
+    const stubs = [
+      `id() { case "$1 $2" in '-u nginx') echo ${ids[0]} ;; '-g nginx') echo ${ids[1]} ;; *) echo "unexpected: id $*" >&2; return 2 ;; esac; }`,
+      `chown() { printf '%s\\n' "$*" >> '${join(dir, 'chowned')}'; }`,
+    ].join('\n');
+    const script = userRunOf(dockerfile).replaceAll('/etc/nginx/', `${join(dir, 'etc/nginx')}/`).replaceAll('/var/cache/nginx', join(dir, 'var/cache/nginx'));
+    const ran = spawnSync('sh', ['-c', `${stubs}\n${script}`], { encoding: 'utf8', env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', LC_ALL: 'C' } });
+    return {
+      status: ran.status,
+      stderr: ran.stderr,
+      conf: readFileSync(join(dir, 'etc/nginx/nginx.conf'), 'utf8'),
+      chowned: readFileSync(join(dir, 'chowned'), 'utf8').split('\n').filter(Boolean).map((l) => l.replaceAll(dir, '')),
+    };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -302,11 +397,23 @@ interface Service {
   security_opt?: string[];
   cap_drop?: string[];
   cap_add?: string[];
+  sysctls?: Record<string, string | number> | string[];
   healthcheck?: { test?: string | string[] };
   volumes?: string[];
 }
 
 const servicesOf = (text: string) => (parseYaml(text) as { services: Record<string, Service> }).services;
+
+/** A service's value of one sysctl, in either of Compose's forms, as text; undefined where it sets none. */
+function sysctlOf(svc: Service, name: string): string | undefined {
+  const set = svc.sysctls;
+  if (Array.isArray(set)) {
+    const entry = set.find((s) => s.split('=')[0]?.trim() === name);
+    return entry === undefined ? undefined : entry.slice(entry.indexOf('=') + 1).trim();
+  }
+  const value = set?.[name];
+  return value === undefined ? undefined : String(value);
+}
 
 /** The words of www's healthcheck, as the container runs them, without the `CMD` before them; null for any other form. */
 function healthcheckOf(svc: Service): string[] | null {
@@ -351,7 +458,9 @@ function composeProblems(www: string, dockerfile: string, others: Readonly<Recor
   }
   if (svc.build !== './nginx') problems.push(`${SERVICE}'s build: is ${JSON.stringify(svc.build)}, not the bare \`./nginx\`: args, a target or a Dockerfile of its own are inputs the name does not carry`);
   if (svc.pull_policy !== 'never') problems.push(`${SERVICE} has pull_policy ${String(svc.pull_policy)}, not never: no registry serves ${want}`);
-  if (svc.user !== undefined) problems.push(`${SERVICE} sets user: ${String(svc.user)}; the image's own user is upstream's, root for nginx's master, which the build keeps`);
+  if (svc.user !== undefined) problems.push(`${SERVICE} sets user: ${String(svc.user)}; the image's own user is nginx's, ${OWN_USER}, its Dockerfile's USER, which images.yml's job reads: a user here would run something else`);
+  const port = sysctlOf(svc, PORT_SYSCTL);
+  if (port !== '0') problems.push(`${SERVICE} sets ${PORT_SYSCTL} to ${String(port)}, not 0: nginx runs as uid 101 and binds port 80 by it. Docker's default is the same, and the file says it so that port 80 does not rest on a daemon default`);
   const check = healthcheckOf(svc);
   if (!check || check[0] !== 'wget') problems.push(`${SERVICE}'s healthcheck is not an exec-form busybox wget any more: images.yml's job asks the build with it, word for word`);
   return problems;
@@ -407,6 +516,7 @@ function workflowProblems(workflow: string, www: string): string[] {
     [(svc.tmpfs ?? []).length > 0, '--tmpfs'],
     [JSON.stringify(svc.security_opt) === '["no-new-privileges:true"]', '--security-opt no-new-privileges:true'],
     [JSON.stringify(svc.cap_drop) === '["ALL"]', '--cap-drop ALL'],
+    [sysctlOf(svc, PORT_SYSCTL) === '0', `--sysctl ${PORT_SYSCTL}=0`],
   ] as const;
   for (const [inCompose, flag] of flags) {
     if (inCompose !== start.includes(`${flag} `)) problems.push(`it starts the site ${start.includes(`${flag} `) ? 'with' : 'without'} ${flag}, and ${SERVICE} in www.yml does the other: the two move together`);
@@ -442,12 +552,12 @@ const STUBS = String.raw`docker() {
     image)
       case "$4" in
         '{{.Os}}/{{.Architecture}}') echo "$PLATFORM" ;;
-        '{{.Id}}, user "{{.Config.User}}"') echo 'sha256:stub, user ""' ;;
+        '{{.Id}}, user "{{.Config.User}}"') echo 'sha256:stub, user "101:101"' ;;
         '{{json .Config.'*'}}')
           field="$(printf '%s' "$4" | sed -e 's/^{{json \.Config\.//' -e 's/}}$//')"
           case "$5" in localhost/*) if [ "$field" = "$WRONG_FIELD" ]; then echo '"not upstream"'; return 0; fi ;; esac
           case "$field" in
-            User) echo '""' ;;
+            User) case "$5" in localhost/*) echo "$BUILT_USER" ;; *) echo '""' ;; esac ;;
             Entrypoint) echo '["/docker-entrypoint.sh"]' ;;
             Cmd) echo '["nginx","-g","daemon off;"]' ;;
             StopSignal) echo '"SIGQUIT"' ;;
@@ -484,17 +594,19 @@ sleep() { :; }
 /** What the stub docker answers when the build is as it should be. */
 const RIGHT: Readonly<Record<string, string>> = {
   WRONG_FIELD: '',
+  BUILT_USER: `"${OWN_USER}"`,
   PLATFORM: 'linux/amd64',
   HEALTH: '0',
   PACKAGES: [...Object.entries({ ...BASE_PACKAGES, ...PINS })].map(([name, version]) => `${name}=${version}`).join('\n'),
-  PID1_UID: '0',
+  PID1_UID: '101',
   PID1_COMM: 'nginx',
   WORKER_UIDS: '101 101',
 };
 
 /** Wrong answers, each given to the step in a run of its own: none may pass. */
 const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, string>]> = [
-  ["a build whose user is not upstream's", { WRONG_FIELD: 'User' }],
+  ['a build whose user is another', { WRONG_FIELD: 'User' }],
+  ["a build that keeps upstream's user, root", { BUILT_USER: '""' }],
   ["a build whose command is not upstream's", { WRONG_FIELD: 'Cmd' }],
   ["a build whose entrypoint is not upstream's", { WRONG_FIELD: 'Entrypoint' }],
   ["a build whose stop signal is not upstream's", { WRONG_FIELD: 'StopSignal' }],
@@ -502,7 +614,7 @@ const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, strin
   ['a site that never passes the healthcheck', { HEALTH: '1' }],
   ["a package still at the base's version", { PACKAGES: RIGHT['PACKAGES']!.replace('libssl3=3.5.10-r0', 'libssl3=3.5.9-r1') }],
   ['an exec that reads no package database', { PACKAGES: '' }],
-  ['process 1 not root', { PID1_UID: '101' }],
+  ['process 1 as root', { PID1_UID: '0' }],
   ['process 1 a shell, not nginx', { PID1_COMM: 'sh' }],
   ['a worker as root', { WORKER_UIDS: '101 0' }],
   ['no worker at all', { WORKER_UIDS: '' }],
@@ -550,8 +662,35 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     return text;
   };
 
-  it("the Dockerfile is a FROM by tag and digest and the packages' RUN, as the image's own user", () => {
+  it("the Dockerfile is a FROM by tag and digest, the packages' RUN as the image's own user, and nginx's own user after it", () => {
     expect(dockerfileProblems(dockerfile)).toEqual([]);
+  });
+
+  it("nginx's user's RUN takes the user line out, moves the pid file to /tmp and gives uid 101 nginx's cache, and refuses a base that moved", () => {
+    const ok = runUser(dockerfile);
+    expect(ok.stderr).toBe('');
+    expect(ok.status).toBe(0);
+    // nginx.conf as the base has it, but for those two lines.
+    expect(ok.conf).toBe(BASE_NGINX_CONF.replace('user  nginx;\n', '').replace('pid        /run/nginx.pid;', 'pid        /tmp/nginx.pid;'));
+    expect(ok.chowned).toEqual([`${OWN_USER} /var/cache/nginx`]);
+    // A base whose nginx.conf no longer has either line, or names a second user: refused before anything is chowned.
+    for (const [conf, said] of [
+      [BASE_NGINX_CONF.replace('user  nginx;\n', ''), "has no line 'user  nginx;'"],
+      [BASE_NGINX_CONF.replace('pid        /run/nginx.pid;', 'pid        /var/run/nginx.pid;'), "has no line 'pid        /run/nginx.pid;'"],
+      [`user  www-data;\n${BASE_NGINX_CONF}`, 'still names a user'],
+    ] as const) {
+      const moved = runUser(dockerfile, conf);
+      expect(moved.status, said).toBe(1);
+      expect(moved.stderr, said).toContain(said);
+      expect(moved.chowned, said).toEqual([]);
+    }
+    // A base whose nginx is another uid or gid: refused too.
+    for (const ids of [['102', '101'], ['101', '102']] as const) {
+      const other = runUser(dockerfile, BASE_NGINX_CONF, ids);
+      expect(other.status, ids.join(':')).toBe(1);
+      expect(other.stderr).toContain(`the image's nginx is ${ids.join(':')}, not 101:101`);
+      expect(other.chowned).toEqual([]);
+    }
   });
 
   it('refuses each way the Dockerfile could drift from its name, from upstream, or from what it names', () => {
@@ -579,6 +718,13 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
       expect(dockerfileProblems(`${dockerfile}${line}\n`), line).toEqual([expect.stringContaining('not FROM, RUN')]);
     }
     expect(problems(/^RUN set -eu; \\$/m, 'RUN --mount=type=bind,target=/src set -eu; \\')).toEqual(expect.arrayContaining([expect.stringContaining('mounts something')]));
+    // nginx's own user: gone, another, by name, or root's; its RUN changed past what it is for.
+    expect(problems(/^USER 101:101\n/m, '')).toEqual([expect.stringContaining('not FROM, RUN, RUN, USER')]);
+    for (const user of ['USER nginx', 'USER 101', 'USER 0:0']) {
+      expect(problems(/^USER 101:101$/m, user), user).toEqual([expect.stringContaining('not `USER 101:101`')]);
+    }
+    expect(problems('    chown 101:101 /var/cache/nginx\n', '    chown -R 101:101 /etc/nginx /var/cache/nginx\n')).toEqual([expect.stringContaining('not /var/cache/nginx alone')]);
+    expect(problems(" -e 's|^pid        /run/nginx\\.pid;$|pid        /tmp/nginx.pid;|'", '')).toEqual([expect.stringContaining('move its pid file to /tmp')]);
     // apk asked for more than the versions the line names.
     expect(problems('apk add --no-cache busybox=', 'apk add --no-cache --upgrade busybox=')).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
     expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r32 \|\|/, '$1ssl_client ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
@@ -622,7 +768,7 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     for (const [name, version] of Object.entries(PINS)) {
       const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: version });
       expect(fixed.status, name).toBe(1);
-      expect(fixed.stderr, name).toContain(`The base's ${name} is '${version}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the whole build out once it names none`);
+      expect(fixed.stderr, name).toContain(`The base's ${name} is '${version}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none`);
       expect(fixed.asked, `${name}: it installed before it refused`).not.toMatch(/^add /m);
     }
     // A base without one of the five at all: refused too, rather than installing it.
@@ -688,6 +834,8 @@ describe('www.yml runs that build, by the name its instructions give it', () => 
     expect(problems(/^(\s*)build: \.\/nginx$/m, '$1build:\n$1  context: ./nginx')).toEqual([expect.stringContaining('not the bare `./nginx`')]);
     expect(problems(/^(\s*build: \.\/nginx\n)\s*pull_policy: never\n/m, '$1')).toEqual([expect.stringContaining('not never')]);
     expect(problems(/^(\s*build: \.\/nginx\n)/m, '$1    user: "101"\n')).toEqual([expect.stringContaining('sets user: 101')]);
+    expect(problems(/^\s*sysctls:\n\s*net\.ipv4\.ip_unprivileged_port_start: 0\n/m, '')).toEqual([expect.stringContaining('sets net.ipv4.ip_unprivileged_port_start to undefined, not 0')]);
+    expect(problems(/(net\.ipv4\.ip_unprivileged_port_start:) 0$/m, '$1 1024')).toEqual([expect.stringContaining('to 1024, not 0')]);
     expect(problems(/test: \["CMD", "wget", [^\n]*\]/, 'test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:80/ || exit 1"]')).toEqual([expect.stringContaining('not an exec-form busybox wget')]);
     const second = { ...others, 'deploy/compose/managed.yml': others['deploy/compose/managed.yml']!.replace(/^services:\n/m, `services:\n  site:\n    image: ${base.ref}\n`) };
     expect(composeProblems(www, dockerfile, second)).toEqual([expect.stringContaining("deploy/compose/managed.yml:site runs nginx:")]);
@@ -721,8 +869,10 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
   it('refuses a job that drifted from www.yml, or stopped asking', () => {
     const problems = (wf: string, w = www) => workflowProblems(wf, w);
     expect(problems(workflow, swapped(www, '"http://127.0.0.1:80/"]', '"http://127.0.0.1:80/index.html"]'))).toEqual([expect.stringContaining('the two move together')]);
-    expect(problems(workflow, swapped(www, 'cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]', 'cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID, DAC_OVERRIDE]'))).toEqual([expect.stringContaining('the capabilities')]);
-    expect(problems(inJob('--cap-add CHOWN --cap-add NET_BIND_SERVICE', '--cap-add NET_BIND_SERVICE'))).toEqual([expect.stringContaining('the capabilities')]);
+    expect(problems(workflow, swapped(www, 'cap_add: []', 'cap_add: [NET_BIND_SERVICE]'))).toEqual([expect.stringContaining('the capabilities')]);
+    expect(problems(inJob('            --sysctl net.ipv4.ip_unprivileged_port_start=0 \\\n', '            --sysctl net.ipv4.ip_unprivileged_port_start=0 --cap-add NET_BIND_SERVICE \\\n'))).toEqual([expect.stringContaining('the capabilities')]);
+    expect(problems(inJob('            --sysctl net.ipv4.ip_unprivileged_port_start=0 \\\n', ''))).toEqual([expect.stringContaining('without --sysctl net.ipv4.ip_unprivileged_port_start=0')]);
+    expect(problems(workflow, swapped(www, /^\s*sysctls:\n\s*net\.ipv4\.ip_unprivileged_port_start: 0\n/m, ''))).toEqual([expect.stringContaining('with --sysctl net.ipv4.ip_unprivileged_port_start=0')]);
     expect(problems(inJob('            --security-opt no-new-privileges:true --cap-drop ALL \\\n', '            --cap-drop ALL \\\n'))).toEqual([expect.stringContaining('without --security-opt no-new-privileges:true')]);
     expect(problems(inJob('            --security-opt no-new-privileges:true --cap-drop ALL \\\n', '            --security-opt no-new-privileges:true --cap-drop ALL --read-only \\\n'))).toEqual([expect.stringContaining('with --read-only')]);
     expect(problems(inJob('            --security-opt no-new-privileges:true --cap-drop ALL \\\n', '            --security-opt no-new-privileges:true --cap-drop ALL --user 0:0 \\\n'))).toEqual([expect.stringContaining('privileges or a user')]);
@@ -735,10 +885,11 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
 
   it('refuses a step that passes a build it should not', () => {
     const verdict = (wf: string) => verdictProblems(wf, dockerfile);
-    expect(verdict(inJob('for field in User Entrypoint Cmd StopSignal WorkingDir ExposedPorts Env; do', 'for field in Entrypoint Cmd StopSignal WorkingDir ExposedPorts Env; do'))).toEqual([
-      expect.stringMatching(/^with a build whose user is not upstream's, the step exits 0/),
+    expect(verdict(inJob(`if [ "$user" != '"101:101"' ]; then`, 'if false; then'))).toEqual([expect.stringMatching(/^with a build whose user is another, the step exits 0/)]);
+    expect(verdict(inJob('for field in Entrypoint Cmd StopSignal WorkingDir ExposedPorts Env; do', 'for field in Entrypoint StopSignal WorkingDir ExposedPorts Env; do'))).toEqual([
+      expect.stringMatching(/^with a build whose command is not upstream's, the step exits 0/),
     ]);
-    expect(verdict(inJob('if [ "$uid" != 0 ] || [ "$comm" != nginx ]; then', 'if [ "$comm" != nginx ]; then'))).toEqual([expect.stringMatching(/^with process 1 not root, the step exits 0/)]);
+    expect(verdict(inJob('if [ "$uid" != 101 ] || [ "$comm" != nginx ]; then', 'if [ "$comm" != nginx ]; then'))).toEqual([expect.stringMatching(/^with process 1 as root, the step exits 0/)]);
     expect(verdict(inJob('if ! grep -qxF "$pin" <<<"$have"; then', 'if false; then'))).toEqual([expect.stringMatching(/^with a package still at the base's version, the step exits 0/)]);
     expect(verdict(inJob('if [ "$healthy" != yes ]; then', 'if false; then'))).toEqual([expect.stringMatching(/^with a site that never passes the healthcheck, the step exits 0/)]);
     expect(verdict(inJob('if [ -z "$workers" ] || grep -qvxF 101 <<<"$workers"; then', 'if [ -z "$workers" ]; then'))).toEqual([expect.stringMatching(/^with a worker as root, the step exits 0/)]);
