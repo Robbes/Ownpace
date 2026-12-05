@@ -21,6 +21,7 @@ import { applyTargetFolderPrefix,
   DEFAULT_EXCLUDE_SPECIAL_USE,
   DEFAULT_CONCURRENCY,
   discardedScanCursorKey,
+  keywordVersion,
   passClock,
 } from '@openmig/shared';
 import { runDomainSync, type DomainSyncDeps as _DomainSyncDeps } from './domain-sync.ts';
@@ -112,6 +113,24 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // other pass asks exactly what it always asked (workplan 0170 §3.5).
     listSince: (folder, cursor, options) =>
       options ? source.listSince(folder, cursor, options) : source.listSince(folder, cursor),
+    // KEPT IN STEP (workplan 0171 §5.3). A message's version is its keywords,
+    // `kw:` and the sorted keywords, recorded in the row's `source_version`
+    // when it is written; a known message whose keywords changed at the source
+    // is patched at the destination, never rewritten. None for a message whose
+    // read state the source could not tell: its keywords are a guess.
+    sourceVersion: (item) => ((item as MailItem).readStateUnknown ? undefined : keywordVersion((item as MailItem).keywords)),
+    versionIsKeywords: true,
+    ...(target.updateKeywords
+      ? {
+          updateKeywords: (targetId: string, _item: MailItem, change, where) =>
+            target.updateKeywords!(
+              where.collectionId,
+              targetId,
+              change,
+              where.targetVersion !== undefined ? { expectedTargetVersion: where.targetVersion } : undefined,
+            ),
+        }
+      : {}),
     ...(deps.window
       ? { window: { ...deps.window, holds: (item: MailItem) => mailInWindow(item, deps.window!.since) } }
       : {}),
@@ -317,6 +336,10 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // And the stop it was told to make (2026-09-29). Dropped here, a mail pass
     // the owner paused would reach its dispatcher looking finished.
     ...(result.haltPause ? { haltPause: result.haltPause } : {}),
+    // The copies whose flags this pass brought in step with the source, and
+    // those it had to leave (workplan 0171 §5.3).
+    ...(result.keywordsUpdated ? { keywordsUpdated: result.keywordsUpdated } : {}),
+    ...(result.keywordsLeft ? { keywordsLeft: result.keywordsLeft } : {}),
   };
 };
 

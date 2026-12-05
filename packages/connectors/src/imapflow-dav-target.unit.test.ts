@@ -69,6 +69,12 @@ let failFetch: Error | null;
 let searchNonAnswer: { value: false | undefined; afterCalls: number } | null;
 /** What `exists` was when each mailbox was first SELECTed — see getMailboxLock. */
 let selectedExists: Map<string, number>;
+/**
+ * The PERMANENTFLAGS each mailbox's SELECT answers, when it answers any
+ * (workplan 0171 §5.3). Absent, the fake sends none, which RFC 3501 reads as
+ * every flag kept.
+ */
+let permanentFlags: Map<string, Set<string>>;
 /** The options the LAST client was built with: where it connects, and its TLS name. */
 let lastOptions: Record<string, unknown> | undefined;
 
@@ -124,7 +130,13 @@ vi.mock('imapflow', () => {
       // its first run. A fake that is kinder than the library cannot catch what
       // the library does.
       if (!selectedExists.has(path)) selectedExists.set(path, boxes.get(path)!.length);
-      this.mailbox = { path, uidValidity, uidNext: nextUid, exists: selectedExists.get(path) };
+      this.mailbox = {
+        path,
+        uidValidity,
+        uidNext: nextUid,
+        exists: selectedExists.get(path),
+        ...(permanentFlags.has(path) ? { permanentFlags: permanentFlags.get(path) } : {}),
+      };
       return { path, release: () => calls.push(`release(${path})`) };
     }
     async fetchAll(range: string, query: Record<string, unknown>, options?: Record<string, unknown>) {
@@ -170,6 +182,22 @@ vi.mock('imapflow', () => {
       }
       const uid = Number(query.uid);
       return (boxes.get(box) ?? []).filter((m) => m.uid === uid).map((m) => m.uid);
+    }
+    /** `UID STORE +FLAGS`: the flags set, every other flag kept. */
+    async messageFlagsAdd(range: string, flags: string[], options: { uid?: boolean }) {
+      calls.push(`messageFlagsAdd(${range},[${flags.join(',')}],uid=${String(options.uid ?? false)})`);
+      const box = (this.mailbox as { path: string }).path;
+      const m = (boxes.get(box) ?? []).find((x) => String(x.uid) === range);
+      if (m) m.flags = [...new Set([...(m.flags ?? []), ...flags])];
+      return true;
+    }
+    /** `UID STORE -FLAGS`: the flags taken off, every other flag kept. */
+    async messageFlagsRemove(range: string, flags: string[], options: { uid?: boolean }) {
+      calls.push(`messageFlagsRemove(${range},[${flags.join(',')}],uid=${String(options.uid ?? false)})`);
+      const box = (this.mailbox as { path: string }).path;
+      const m = (boxes.get(box) ?? []).find((x) => String(x.uid) === range);
+      if (m) m.flags = (m.flags ?? []).filter((f) => !flags.includes(f));
+      return true;
     }
     async messageMove(range: string, destination: string, _o: Record<string, unknown>) {
       calls.push(`messageMove(${range}->${destination})`);
@@ -245,6 +273,7 @@ beforeEach(() => {
   connectError = null;
   lastErrorHandler = undefined;
   selectedExists = new Map();
+  permanentFlags = new Map();
   lastOptions = undefined;
 });
 
@@ -545,11 +574,93 @@ describe('upsertEmail', () => {
     expect(boxes.get('INBOX')).toHaveLength(1);
   });
 
-  it('marks a message \\Seen by default rather than leaving it unread', async () => {
+  // THE DEFECT 0171 §5.1 FOUND (workplan 0171 §5.3). The writer sent `\Seen`
+  // whenever the flags were empty, so a message unread at the source with no
+  // other flag landed READ, while an unread flagged one landed unread. Every
+  // mail source reports read state (`MailItem.keywords`), so no flags is a
+  // message the person has not read, and it lands unread; a source that cannot
+  // tell lists `$seen` itself.
+  it('writes a message unread at the source, with no other flag, unread', async () => {
     await target().upsertEmail('INBOX', rawMessage(), []);
-    // A migration that silently marked a mailbox unread would hand the owner
-    // thousands of "new" messages on cutover day.
+    expect(calls).toContain('append(INBOX,[])');
+    expect(calls.some((c) => c.startsWith('append(') && c.includes('Seen'))).toBe(false);
+  });
+
+  it('writes a read message read, and an unread flagged one unread and flagged', async () => {
+    const t = target();
+    await t.upsertEmail('INBOX', rawMessage('read@dev.local'), ['$seen']);
+    await t.upsertEmail('INBOX', rawMessage('flagged@dev.local'), ['$flagged']);
     expect(calls).toContain('append(INBOX,[\\Seen])');
+    expect(calls).toContain('append(INBOX,[\\Flagged])');
+  });
+
+  it("passes $Forwarded, $Junk and $NotJunk through where the mailbox keeps keywords", async () => {
+    permanentFlags.set('INBOX', new Set(['\\Seen', '\\Flagged', '\\*']));
+    await target().upsertEmail('INBOX', rawMessage(), ['$seen', '$forwarded', '$junk']);
+    expect(calls).toContain('append(INBOX,[\\Seen,$Forwarded,$Junk])');
+  });
+
+  it('leaves the keywords off, and writes the flags, where the mailbox keeps none', async () => {
+    // A server may refuse a whole APPEND over one keyword it does not keep.
+    permanentFlags.set('INBOX', new Set(['\\Seen', '\\Flagged', '\\Answered', '\\Draft', '\\Deleted']));
+    await target().upsertEmail('INBOX', rawMessage(), ['$seen', '$notjunk']);
+    expect(calls).toContain('append(INBOX,[\\Seen])');
+  });
+});
+
+// =======================================================================
+// 4b. Keywords kept in step: STORE +FLAGS / -FLAGS by UID (workplan 0171)
+// =======================================================================
+
+describe('updateKeywords', () => {
+  beforeEach(() => {
+    boxes.set('INBOX', [{ uid: 5, messageId: 'a@dev.local', flags: ['\\Seen', '\\Answered'] }]);
+  });
+
+  it('sets what the source set and takes off what it took off, by UID, and keeps every other flag', async () => {
+    await target().updateKeywords('INBOX', '5', { add: ['$flagged'], remove: ['$seen'] }, { expectedTargetVersion: '42' });
+    expect(calls).toContain('messageFlagsAdd(5,[\\Flagged],uid=true)');
+    expect(calls).toContain('messageFlagsRemove(5,[\\Seen],uid=true)');
+    // `\Answered`, set by the person at the destination, is not named and stays.
+    expect(boxes.get('INBOX')![0]!.flags).toEqual(['\\Answered', '\\Flagged']);
+  });
+
+  it('sends nothing for a change with nothing in it', async () => {
+    await target().updateKeywords('INBOX', '5', { add: [], remove: [] }, { expectedTargetVersion: '42' });
+    expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
+  });
+
+  it('refuses a row that recorded no UIDVALIDITY, and changes nothing', async () => {
+    await expect(target().updateKeywords('INBOX', '5', { add: ['$flagged'], remove: [] })).rejects.toThrow(
+      /no UIDVALIDITY was recorded/,
+    );
+    expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
+  });
+
+  it('refuses when the mailbox was recreated since the copy was written', async () => {
+    await expect(
+      target().updateKeywords('INBOX', '5', { add: ['$flagged'], remove: [] }, { expectedTargetVersion: '41' }),
+    ).rejects.toThrow(/UIDVALIDITY 42 but the message was written under 41/);
+    expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
+  });
+
+  it('refuses a UID that is no longer there', async () => {
+    await expect(
+      target().updateKeywords('INBOX', '6', { add: ['$flagged'], remove: [] }, { expectedTargetVersion: '42' }),
+    ).rejects.toThrow(/no longer in INBOX/);
+    expect(calls.some((c) => c.startsWith('messageFlags'))).toBe(false);
+  });
+
+  it('refuses a target id that is not a UID', async () => {
+    await expect(
+      target().updateKeywords('INBOX', 'email-1', { add: ['$seen'], remove: [] }, { expectedTargetVersion: '42' }),
+    ).rejects.toThrow(/not a UID/);
+  });
+
+  it('leaves a keyword off where the mailbox keeps none, and still writes the flags', async () => {
+    permanentFlags.set('INBOX', new Set(['\\Seen', '\\Flagged']));
+    await target().updateKeywords('INBOX', '5', { add: ['$junk', '$flagged'], remove: [] }, { expectedTargetVersion: '42' });
+    expect(calls).toContain('messageFlagsAdd(5,[\\Flagged],uid=true)');
   });
 });
 

@@ -94,7 +94,8 @@ checked against its digest), upstream's changelog, and the source at the tags (a
   - IMAP: `COMPRESS=DEFLATE` (RFC 4978) is offered by default, and imapflow, which the sources,
     the targets and the tests use, takes it after login unless told not to, so every IMAP session
     to this Stalwart is compressed from now on. `APPEND` and `STORE` refuse `\Recent`, which
-    nothing here sends (`KEYWORD_TO_FLAG` writes `\Seen`, `\Flagged`, `\Draft` and `\Answered`).
+    nothing here sends (`KEYWORD_TO_FLAG` writes `\Seen`, `\Flagged`, `\Draft` and `\Answered`, and,
+    since workplan 0171 T8, the keywords `$Forwarded`, `$Junk` and `$NotJunk` where a mailbox keeps them).
     STARTTLS is answered only before login, on port 143, which is not bound.
     `SEARCH HEADER Message-ID` with its angle brackets finds messages, and nothing here searches by
     header. Strings with CR or LF are sent as literals;

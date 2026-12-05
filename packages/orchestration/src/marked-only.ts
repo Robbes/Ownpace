@@ -345,11 +345,19 @@ export class MarkedOnlyMail implements SourceConnector {
     // The window's `since` passes through (workplan 0170 §3.5): the marker
     // selects from whatever the inner source lists.
     const listed = await this.inner.listSince(folder, cursor, options);
-    const { items: _all, unkeyable: _counted, unmarked, ...rest } = listed;
+    const { items: _all, unkeyable: _counted, unmarked, keywordChanges: _seen, ...rest } = listed;
     const split = byMarker(listed.items, (item) => carriesMarker(item.subject, this.marker), unmarked);
     // Promised a copy under a generated id: only what is kept will get one.
     const unkeyable = split.items.filter((item) => !item.messageId).length;
-    return { ...rest, ...split, ...(unkeyable > 0 ? { unkeyable } : {}) };
+    // The known messages' keywords (workplan 0171 §5.3), only for what the
+    // marker selects: nothing else was copied, so nothing else is compared.
+    const keywordChanges = listed.keywordChanges?.filter((item) => carriesMarker(item.subject, this.marker));
+    return {
+      ...rest,
+      ...split,
+      ...(unkeyable > 0 ? { unkeyable } : {}),
+      ...(keywordChanges && keywordChanges.length > 0 ? { keywordChanges } : {}),
+    };
   }
 
   fetch(item: MailItem): Promise<RawMessage> {

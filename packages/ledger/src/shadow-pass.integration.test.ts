@@ -157,6 +157,59 @@ async function seedSourceMessages(): Promise<void> {
   });
 }
 
+/** The destination account, as a test observer reaches it over IMAP (workplan 0171). */
+const TARGET_IMAP: ImapTestClientConfig = {
+  host: STALWART_IMAP_HOST,
+  port: STALWART_IMAP_PORT,
+  user: STALWART_JMAP_USERNAME,
+  password: STALWART_JMAP_PASSWORD,
+};
+
+/** `<id@host>` and `id@host` are one Message-ID, and servers return either. */
+function bareId(id: string | undefined | null): string {
+  return (id ?? '').trim().replace(/^</, '').replace(/>$/, '');
+}
+
+/**
+ * The flags each message in `messageIds` carries in an account's INBOX, sorted,
+ * read with a client of the test's own. `\Recent` is the server's note about
+ * the connection, not a flag anybody set.
+ */
+async function flagsIn(config: ImapTestClientConfig, messageIds: ReadonlyArray<string>): Promise<Record<string, string[][]>> {
+  return withImapTestClient(config, async (client) => {
+    const lock = await client.getMailboxLock('INBOX');
+    try {
+      const messages = await client.fetchAll('1:*', { uid: true, envelope: true, flags: true }, { uid: true });
+      const found: Record<string, string[][]> = {};
+      for (const id of messageIds) {
+        found[id] = messages
+          .filter((m) => bareId(m.envelope?.messageId) === bareId(id))
+          .map((m) => [...(m.flags ?? new Set<string>())].filter((f) => f !== '\\Recent').sort());
+      }
+      return found;
+    } finally {
+      lock.release();
+    }
+  });
+}
+
+/** What a person does at the source: sets a flag on one message, by its Message-ID. */
+async function flagAtSource(messageId: string, flags: string[]): Promise<void> {
+  await withImapTestClient(SOURCE_IMAP, async (client) => {
+    const lock = await client.getMailboxLock('INBOX');
+    try {
+      const messages = await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true });
+      const uid = messages.find((m) => bareId(m.envelope?.messageId) === bareId(messageId))?.uid;
+      if (uid === undefined) throw new Error(`${messageId} is not in the source INBOX`);
+      if (!(await client.messageFlagsAdd(String(uid), flags, { uid: true }))) {
+        throw new Error(`the source refused to set ${flags.join(' ')} on ${messageId}`);
+      }
+    } finally {
+      lock.release();
+    }
+  });
+}
+
 /** Read the source INBOX's message count, from the server, not the connector. */
 async function sourceInboxCount(): Promise<number> {
   return withImapTestClient(SOURCE_IMAP, (client) => countMessages(client, 'INBOX'));
@@ -391,6 +444,68 @@ describe('Shadow Pass Integration (T4)', () => {
     // REGRESSION GUARD: Verify source INBOX still has exactly 4 messages after delta (no cross-account pollution)
     expect(await sourceInboxCount()).toBe(4);
     console.log('[REGRESSION GUARD] Source INBOX count after delta run: 4 ✓');
+  }, 120000);
+
+  // FLAGS KEPT IN STEP (workplan 0171 §5.3): read and flagged at the source
+  // after the first copy, and both reach the destination on the next pass, as
+  // a patch; a third pass writes nothing; and no pass copies a message twice.
+  // Stalwart announces CONDSTORE, so the second pass finds the change by the
+  // keyword cursor the first one kept.
+  it('carries a read and a flag made at the source after the first copy, and writes nothing more after', async () => {
+    const pass = () =>
+      runShadowPass({
+        sourceIsAuthorityOnExistence: true,
+        stillTheAuthority: async () => true,
+        tenantId: TEST_TENANT_ID,
+        mappingId: TEST_MAPPING_ID,
+        source,
+        target,
+        ledger,
+        cursors: cursorStore,
+        concurrency: 2,
+      });
+
+    // Two messages no earlier test or run wrote, so they are copied here, not
+    // found already at the destination (which would leave them alone).
+    const stamp = `${Date.now()}-${process.pid}`;
+    const read = `<kw-read-${stamp}@dev.local>`;
+    const flagged = `<kw-flagged-${stamp}@dev.local>`;
+    const { uidValidity, maxUid } = await withImapTestClient(SOURCE_IMAP, (client) => mailboxState(client, 'INBOX'));
+    await cursorStore.set(TEST_TENANT_ID, TEST_MAPPING_ID, 'INBOX', { value: `${uidValidity}:${maxUid + 1}` });
+    await withImapTestClient(SOURCE_IMAP, (client) =>
+      seedMailbox(
+        client,
+        [
+          { messageId: read, subject: 'Read at the source later', body: 'Kept in step.' },
+          { messageId: flagged, subject: 'Flagged at the source later', body: 'Kept in step.' },
+        ],
+        'INBOX',
+      ),
+    );
+
+    const first = await pass();
+    expect(first.created).toBe(2);
+    // Unread at the source, unread here.
+    expect(await flagsIn(TARGET_IMAP, [read, flagged])).toEqual({ [read]: [[]], [flagged]: [[]] });
+
+    await flagAtSource(read, ['\\Seen']);
+    await flagAtSource(flagged, ['\\Flagged']);
+
+    const second = await pass();
+    expect(second.created).toBe(0);
+    expect(second.keywordsUpdated).toBe(2);
+    expect(await flagsIn(TARGET_IMAP, [read, flagged])).toEqual({
+      [read]: [['\\Seen']],
+      [flagged]: [['\\Flagged']],
+    });
+
+    const third = await pass();
+    expect(third.created).toBe(0);
+    expect(third.keywordsUpdated).toBeUndefined();
+    expect(await flagsIn(TARGET_IMAP, [read, flagged])).toEqual({
+      [read]: [['\\Seen']],
+      [flagged]: [['\\Flagged']],
+    });
   }, 120000);
 });
 }

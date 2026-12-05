@@ -283,10 +283,13 @@ export class GraphMailSource implements SourceConnector {
           unlisted += 1;
           continue;
         }
+        // A changed message comes back here as well as a new one (workplan
+        // 0171 §5.3): the loop compares its keywords with what it last wrote.
         items.push({
           messageId: m.internetMessageId,
           folder,
           keywords: keywordsFrom(m),
+          ...(typeof m.isRead === 'boolean' ? {} : { readStateUnknown: true as const }),
           receivedAt: m.receivedDateTime ?? new Date(0).toISOString(),
           sourceRef: m.id,
         });
@@ -394,9 +397,18 @@ function hostnameOf(baseUrl: string): string {
   }
 }
 
+/**
+ * A message's keywords from the fields the delta selects (`DELTA_SELECT`).
+ *
+ * Read state is `isRead`, which Graph gives on every message it lists, so a
+ * message without `$seen` here is one the person has not read (workplan 0171
+ * §5.3). Should a listing ever leave `isRead` out, the read state is not
+ * known: the message is listed `$seen` and `readStateUnknown`, so it lands
+ * read as every message did before 0171, and its keywords are not compared.
+ */
 function keywordsFrom(m: GraphMessage): ReadonlyArray<MailKeyword> {
   const keywords: MailKeyword[] = [];
-  if (m.isRead) keywords.push('$seen');
+  if (m.isRead !== false) keywords.push('$seen');
   if (m.flag?.flagStatus === 'flagged') keywords.push('$flagged');
   if (m.isDraft) keywords.push('$draft');
   // '$answered' has no Graph message field; omitted rather than guessed.

@@ -151,6 +151,17 @@ export function windowCursorKey(collectionPath: string): string {
   return `\u0001window\u0001${collectionPath}`;
 }
 
+/**
+ * Where an IMAP source's keyword cursor for a collection is kept (workplan
+ * 0171 §5.3): the highest MODSEQ whose keyword changes a pass has compared,
+ * where the server has CONDSTORE. Apart from the content cursor
+ * (`uidValidity:uidNext`), which it never touches, and built as
+ * `windowCursorKey` is, so no real collection path can produce it.
+ */
+export function keywordCursorKey(collectionPath: string): string {
+  return `\u0001keywords\u0001${collectionPath}`;
+}
+
 /** The record's value, JSON in `SyncCursor.value`. */
 export interface WindowRecord {
   /** ISO 8601, UTC midnight. */

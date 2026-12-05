@@ -15,6 +15,7 @@ import type {
   MoveAction,
   MailItem,
   MailKeyword,
+  KeywordChange,
   RawMessage,
   SetupStepRow,
   ShareGrantRow,
@@ -63,6 +64,8 @@ export interface SeedMessage {
    * that. A real IMAP source reads it from the LIST flags, never from the name.
    */
   readonly specialUse?: MailFolder['specialUse'];
+  /** When it arrived, ISO 8601; the epoch when not given. A window reads it (0170). */
+  readonly receivedAt?: string;
 }
 
 let idCounter = 0;
@@ -103,7 +106,7 @@ export class MemorySource implements SourceConnector {
       messageId: seed.messageId,
       folder,
       keywords: seed.keywords ?? [],
-      receivedAt: new Date(0).toISOString(),
+      receivedAt: seed.receivedAt ?? new Date(0).toISOString(),
       sourceRef,
     };
     const list = this.byFolder.get(seed.folderPath) ?? [];
@@ -169,6 +172,19 @@ export class MemorySource implements SourceConnector {
     return Promise.resolve([...this.folders.values()]);
   }
 
+  /**
+   * What a person does at the source after a message was copied: reads it,
+   * flags it (workplan 0171 §5.3). The message keeps its place and its id.
+   * Returns false when it is not in `folderPath`.
+   */
+  setKeywords(messageId: string, folderPath: string, keywords: ReadonlyArray<MailKeyword>): boolean {
+    const list = this.byFolder.get(folderPath) ?? [];
+    const at = list.findIndex((i) => i.messageId === messageId);
+    if (at < 0) return false;
+    list[at] = { ...list[at]!, keywords };
+    return true;
+  }
+
   listSince(
     folder: MailFolder,
     cursor?: SyncCursor,
@@ -176,6 +192,7 @@ export class MemorySource implements SourceConnector {
     items: ReadonlyArray<MailItem>;
     nextCursor: SyncCursor;
     removed?: ReadonlyArray<string>;
+    keywordChanges?: ReadonlyArray<MailItem>;
   }> {
     const all = this.byFolder.get(folder.path) ?? [];
     // Cursor = "items already seen" offset; malformed/absent -> full scan (non-authoritative, ADR-0020).
@@ -184,10 +201,14 @@ export class MemorySource implements SourceConnector {
     // omitted (not []) when there is nothing, matching the port's contract.
     const removed = this.pendingRemovals.get(folder.path);
     this.pendingRemovals.delete(folder.path);
+    // The messages already listed, with their keywords now, as the IMAP
+    // source returns them (0171 §5.3): to compare, never to copy.
+    const known = all.slice(0, start);
     return Promise.resolve({
       items: all.slice(start),
       nextCursor: { value: String(all.length) },
       ...(removed && removed.length > 0 ? { removed } : {}),
+      ...(known.length > 0 ? { keywordChanges: known } : {}),
     });
   }
 
@@ -253,6 +274,27 @@ export class MemoryTarget implements TargetWriter, TargetReindexer {
 
   findByNaturalKey(mailboxId: string, naturalKey: string): Promise<string | undefined> {
     return Promise.resolve(this.store.get(this.key(mailboxId, naturalKey))?.targetId);
+  }
+
+  /** Test window: every keyword patch asked of this target, in order (0171 §5.3). */
+  readonly keywordPatches: Array<{ readonly targetId: string; readonly add: string[]; readonly remove: string[] }> = [];
+
+  /** Patches one copy's keywords: what is added set, what is removed taken off, the rest kept. */
+  updateKeywords(mailboxId: string, targetId: string, change: KeywordChange): Promise<void> {
+    const entry = [...this.store.entries()].find(([, v]) => v.targetId === targetId && v.mailboxId === mailboxId);
+    if (!entry) return Promise.reject(new Error(`MemoryTarget: no copy ${targetId} in ${mailboxId}`));
+    const [k, v] = entry;
+    const kept = new Set<MailKeyword>(v.keywords);
+    for (const keyword of change.add) kept.add(keyword);
+    for (const keyword of change.remove) kept.delete(keyword);
+    this.store.set(k, { ...v, keywords: [...kept] });
+    this.keywordPatches.push({ targetId, add: [...change.add], remove: [...change.remove] });
+    return Promise.resolve();
+  }
+
+  /** Test window: a copy's keywords as the target holds them now. */
+  keywordsOf(messageId: string): ReadonlyArray<MailKeyword> | undefined {
+    return [...this.store.values()].find((v) => v.messageId === messageId)?.keywords;
   }
 
   async *listEntries(_mailboxId?: string): AsyncIterable<TargetEntry> {

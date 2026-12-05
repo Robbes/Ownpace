@@ -4,6 +4,30 @@
 
 ## Status — 2026-11-24 (update this block at the end of every session)
 
+**2026-12-05, T8 built, in review (a draft pull request for alpha.29).** Planned for alpha.20 and
+never built; the owner, the same day: *"Take on other parked/waiting work into alpha 29."* §5.3
+and §5.4 as written, and §5.5's three lines and the ledger README. Where the build had to choose:
+
+- **Every mail source reports read state**, checked source by source before `\Seen` stopped being
+  the IMAP destination's default: the IMAP source fetches FLAGS with every message it lists (the
+  full listing and a window's), Gmail's view and the Graph fallback list through it, and Graph
+  selects `isRead`. A Graph message listed without `isRead` is said to be of unknown read state
+  (`MailItem.readStateUnknown`): it lands read, as before, and its keywords are not compared.
+- **CHANGEDSINCE where it saves a request.** The full listing already fetches every message with
+  its MODSEQ (imapflow enables CONDSTORE and asks MODSEQ on every fetch), so it compares that with
+  the keyword cursor instead of asking again; a window's listing, which fetches only its new
+  messages, asks for its known ones with `CHANGEDSINCE`. The keyword cursor moves once a folder's
+  changes were all looked at.
+- **A refused patch is not held.** A destination that cannot change a keyword, or refuses, leaves
+  the copy and its row as they were, said once per pass; the change is tried again whenever the
+  source shows it next. Neither cursor is held back for it.
+- **Counts.** A patched copy is counted as skipped, as a recorded version always was, and the pass
+  result adds `keywordsUpdated` and `keywordsLeft`. A change on an adopted copy is counted with
+  `changedButAdopted`; a change after the cutover is not counted as one left after the switch:
+  keywords are not content.
+- **The first pass after the upgrade** gives every copy of a migration still before its cutover
+  the source's whole set once, one patch a message; the pass deadline spreads it over passes.
+
 **2026-11-25: T4 and T5 move to workplan 0174.** Dropbox's grant link and Apple's page did not
 make alpha.20. The owner then asked for grant links for every account a person can grant,
 sources and destinations, in alpha.21 (*"1: b"*, *"2: a"*). [Workplan 0174](./0174-grant-links-for-every-account.md) supersedes T4 (its T2) and T5 (its
@@ -66,7 +90,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
 | T6 Shared calendars: whose calendar it is | builder | 📋 Planned | §4.2–4.4. Ownership read from CalDAV, Google and Graph; a calendar the account does not own is left out by default, listed on *Review and start*. L. |
 | T7 Shared calendars: their sharing carried over | builder | 📋 Planned | §4.5–4.6. Google's ACL and CalDAV's invite list become share rows; Nextcloud calendar shares applied over CalDAV; the files-share defect fixed. L. After T6's interface. |
-| T8 Flags and read state kept in step | builder | 📋 Planned | §5. A keyword pass on every later pass; CONDSTORE where the server has it; the IMAP target's `\Seen` default fixed; the architecture's line corrected to what is built. L. |
+| T8 Flags and read state kept in step | builder | 🔨 **Built 2026-12-05**, in review (draft, for alpha.29) | §5. The source's keyword changes patched as a difference until the cutover (`updateKeywords` on both targets, `kw:` in `source_version`), the IMAP source's `keywordChanges` with CONDSTORE under `keywordCursorKey`, the window rule (§5.4), the IMAP target's `\Seen` default fixed, the architecture's lines corrected (§5.5). L. |
 | T9 Free space before Start | builder | 🔨 **Built 2026-11-24**, in review | §6. `capacity()` on WebDAV, IMAP, JMAP (mail and files) and Cirrux Drive; `GET …/destination-space` on managed and the appliance; one line per pool on *Start a migration*, *Review and start* and the appliance's confirm page; *Start anyway* when short (D4 (a)), Start allowed when unknown (D3 (a)). Unit-proved over recorded answers; the Stalwart and Nextcloud integration cases not run (no container runtime in the building session), left to T11. M. |
 | T10 Finish: aliases and the MX check | builder | 🔄 In review | §7. Built on its own branch, a draft pull request; not merged before alpha.19 is tagged. Unit-proved; a real MX change is not (§10). |
 | T11 Proofs | builder | 📋 Planned | §10. The integration cases on Stalwart, Nextcloud and `local-pg.sh`, and the managed E2E smoke's cases. M. Last. |
