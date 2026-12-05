@@ -74,6 +74,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     stopped 80 ms out of every 90, nor of 20 sharing one core with three busy processes (growth at
     most 24).
 
+### Security
+
+- **The website's nginx runs as its own user from its first process, with no capability** (0006
+  §Z: an outside, read-only check of 2026-12-05, GEN-21, read the site's image as one that ends as
+  root, which it did). The site ran upstream's model: nginx's master as root, which bound port 80
+  and started its workers as nginx, and `www.yml` kept CHOWN, NET_BIND_SERVICE, SETGID and SETUID
+  for it. The web image runs all of nginx as uid 101 on the same base (workplan 0119); the site's
+  build now does the same, the same way.
+  - `deploy/compose/nginx/Dockerfile` adds a RUN and a USER: the RUN takes `user  nginx;` out of
+    nginx.conf, moves the pid file to `/tmp` and gives uid 101 `/var/cache/nginx`, reading each
+    line before it changes it, and the image ends `USER 101:101`. nginx itself, its entrypoint and
+    command, `www-nginx.conf`, the port and the healthcheck are as they were.
+  - `www.yml` keeps no capability (`cap_drop: [ALL]`, `cap_add: []`, `no-new-privileges`), and
+    opens port 80 to an ordinary user with `net.ipv4.ip_unprivileged_port_start=0`, as
+    `managed.yml` does for the web app.
+  - `www` runs it as `localhost/nginx:1.31.10-alpine-slim-69a6ede16568`, which a machine builds at
+    the site's next `up`, restarting the site once: the OTA site at the next
+    `docker compose -f deploy/compose/www.yml up -d` from an updated checkout, live's copy at its
+    next deploy's site step. nginx's master now reads `www-nginx.conf` as uid 101, as its workers
+    always read the site's build, so both must be readable by others, as a checkout under the
+    usual umask (022) leaves them.
+  - A pull request that changes it builds it on amd64 and arm64, starts it as `www.yml` runs it,
+    and now also reads its user as `101:101` and process 1 and its workers as uid 101
+    (`images.yml`, `build (nginx, …)`). `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`
+    runs the new RUN on a stand-in nginx.conf, `scripts/a-privilege-no-service-uses.unit.test.ts`
+    holds `www` to no capability, and `scripts/a-dockerfile-that-ends-as-root.unit.test.ts` no
+    longer excuses the file (`scripts/hadolint-report.mjs`, EXCEPTIONS).
+  - The check's other twenty-nine places, on `ed35a459`, are read in 0006 §Z, one by one; none
+    needs a change here.
+
 ## [0.2.0-alpha.28] - 2026-12-03
 
 Every refusal says why in one field (plan 0182): an answer that refuses carries a code in `error`
