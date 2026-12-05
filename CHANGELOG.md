@@ -91,6 +91,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     longer excuses the file (`scripts/hadolint-report.mjs`, EXCEPTIONS).
   - The check's other twenty-nine places, on `ed35a459`, are read in 0006 §Z, one by one; none
     needs a change here.
+- **An appliance clears the password the baseline gives `app_user`, at every start** (0006 §Z,
+  E1: an outside, read-only check of 2026-12-05 quoted the baseline's `CREATE ROLE`, and the
+  owner, the same day: *"Yes, I am happy with that"*). `0001_baseline.sql` creates `app_user` with a password this
+  repository publishes; live sets the role from `.env` before it migrates (workplan 0006 §Y, D1),
+  but an appliance migrates itself, so on its own database server the role kept that password.
+  The appliance never signs in as `app_user`: it drops to it with `SET LOCAL ROLE` inside each
+  transaction. So it now runs `ALTER ROLE app_user PASSWORD NULL` after its migrations and before
+  it serves, on Postgres and PGlite alike, and a database port published by hand no longer takes
+  the published password. A server that refuses the statement gets a warning naming it, and the
+  start goes on (`apps/selfhost/src/serving-role-password.ts`).
+  `apps/selfhost/src/a-password-nobody-signs-in-with.unit.test.ts` reads the role's password before
+  and after a start on PGlite; the integration test of the same name signs in over a real server's
+  port before (it opens) and after (`28P01`), and the appliance still serves as `app_user`; both
+  failed without the change. The integration tests that start an appliance on the server the
+  others share give `app_user` its password back afterwards, since roles are the server's.
 
 ## [0.2.0-alpha.28] - 2026-12-03
 

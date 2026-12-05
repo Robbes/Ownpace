@@ -27,6 +27,7 @@ import { join } from 'node:path';
 import { DISCOVERY_DOMAINS } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 import { uuidFromString } from './config-dir.ts';
+import { giveAppUserItsPasswordBack } from './__tests__/app-user-password-fixture.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL;
 if (!ADMIN_URL) {
@@ -130,6 +131,8 @@ afterAll(async () => {
   await pool?.end();
   if (configDir) rmSync(configDir, { recursive: true, force: true });
   delete process.env.OPENMIG_TEST_NOPE;
+  // The appliance cleared app_user's password on this shared server at its start.
+  await giveAppUserItsPasswordBack(ADMIN_URL);
   // Cleanup only: nothing here ends a connection on purpose, and the appliance's pool and ours are
   // ended above. A pool's end() resolves once it has asked its connections to close, not once they
   // are closed, and a pg_terminate_backend before this drop ended any still on its way out; either
