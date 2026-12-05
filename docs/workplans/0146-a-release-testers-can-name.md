@@ -4,6 +4,23 @@
 
 ## Status — 2026-12-05 (update this block at the end of every session)
 
+**2026-12-05: alpha.29's C moves to 0171 T8, flags kept in step (T2).** After C (`36b01aec`,
+#2330) and every run owed on it was green, the owner's words of the same evening, *"Take on other
+parked/waiting work into alpha 29."*, brought in the one parked task that was decided and ready:
+workplan 0171 T8. This pull request carries it into alpha.29's section of the changelog: a known
+message whose read, flagged or other carried keywords changed at the source is patched at the
+destination, only what the source changed, and only before the data type's cutover; the IMAP
+source finds the changes with CONDSTORE where the server has it; and a message unread at the
+source no longer lands read at an IMAP destination. **C is now this pull request's squash**, and
+`main` is frozen from it to the tag. The waiver stands as merged: it names the version, and the
+Release is given C as `commit`. Owed at the new C before the dispatch, as at the old one: its push
+runs, the Windows run of C, the three E2E lanes, and the image scan dispatched on `main` at C after
+C's Images run; the release's entry names each. No database change (the keywords last written go
+in `item_ledger.source_version`), no ledger or managed migration and no job schema move since
+alpha.28, so live's deploy of alpha.29 from alpha.28 stays reversible: alpha.28 reads no mail
+version and no keyword cursor. The first pass after the deploy gives every copy of a migration
+still before its cutover the source's keywords once, one patch a message.
+
 **2026-12-05: alpha.29's C moves to the four Dependabot updates (T2).** After C (`99debb7a`,
 #2329) and every run owed on it was green, and the waiver had merged (#2322), the owner wrote the
 same evening: *"Those are 4 dependabot pr's. I give you time to add those to alpha 29."* This pull
