@@ -114,6 +114,7 @@ import {
 } from './config-dir.ts';
 import { anchorRecentOnly } from './recent-only-anchor.ts';
 import { BodyTooLarge, readJson, readJsonOrNone, unlessTooLarge } from './request-body.ts';
+import { clearServingRolePassword } from './serving-role-password.ts';
 import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddressChanges } from './address-changes.ts';
 import { buildStatusReport, type MappingStatusInput } from './status.ts';
 import { startTransition, finishTransition, updateTransition } from './lifecycle.ts';
@@ -498,6 +499,10 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
     driver: persistenceBackend.driver,
     migrationsDir: options.migrationsDir ?? process.env.SELFHOST_MIGRATIONS_DIR,
   });
+  // The password the baseline gives `app_user`, which this repository
+  // publishes and the appliance never signs in with: cleared before anything
+  // is served (serving-role-password.ts).
+  await clearServingRolePassword(persistenceBackend.driver, (line) => log.warn(line));
   // Errors and warnings to the log page (0129 T1), in the appliance's own
   // database and nowhere else (0129 D5).
   setAppEventSink(appEventSinkOn(persistenceBackend.driver));

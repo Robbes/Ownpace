@@ -870,18 +870,21 @@ jobs:
   # arm64, GitHub's runners amd64. This job is also where it shows that
   # Alpine's mirror serves the versions the Dockerfile names, to both.
   #
-  # It builds the directory under the name www.yml gives it, whose RUN takes
-  # the five at their exact versions and refuses a base that carries one
-  # already and anything else that moved. It checks the image's user,
-  # entrypoint, command, stop signal, working directory, ports and
-  # environment are upstream's. Then it starts the image as www.yml runs www:
-  # no new privileges, every capability dropped but the four nginx's master
-  # uses, www.yml's www-nginx.conf mounted where nginx reads it, and a page
-  # made here where the site's build goes. It asks the site with www.yml's
-  # healthcheck, word for word. Then it reads the five from the running
-  # image's package database, at the versions the Dockerfile names; process 1
-  # must be nginx, as root, and its workers nginx, uid 101: www's user model,
-  # unchanged. The job exits with the verdict of every check, and the guard
+  # It builds the directory under the name www.yml gives it, whose first RUN
+  # takes the five at their exact versions and refuses a base that carries
+  # one already and anything else that moved, and whose last RUN and USER make
+  # nginx's own user the image's. It checks the image's entrypoint, command,
+  # stop signal, working directory, ports and environment are upstream's, and
+  # its user 101:101, nginx's own (since alpha.29: an outside, read-only check
+  # of 2026-12-05, GEN-21, workplan 0006 §Z). Then it starts the image as
+  # www.yml runs www: no new privileges, every capability dropped and none
+  # added, port 80 open to an ordinary user by
+  # net.ipv4.ip_unprivileged_port_start=0, www.yml's www-nginx.conf mounted
+  # where nginx reads it, and a page made here where the site's build goes. It
+  # asks the site with www.yml's healthcheck, word for word. Then it reads the
+  # five from the running image's package database, at the versions the
+  # Dockerfile names; process 1 must be nginx, and it and its workers uid 101:
+  # www's user model. The job exits with the verdict of every check, and the guard
   # runs this step against a stub docker that answers each check wrongly in
   # turn. On a pull request only, publishing nothing. Held by
   # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts.
@@ -930,8 +933,8 @@ jobs:
           docker pull --quiet "$base"
           docker build --pull --progress=plain --tag "$ref" deploy/compose/nginx
           echo "::endgroup::"
-          # The image's configuration is upstream's: the user nginx's master starts as above all, what it starts, and how it stops.
-          for field in User Entrypoint Cmd StopSignal WorkingDir ExposedPorts Env; do
+          # The image's configuration is upstream's, what it starts and how it stops, but for its user: nginx's own, 101:101.
+          for field in Entrypoint Cmd StopSignal WorkingDir ExposedPorts Env; do
             built="$(docker image inspect --format "{{json .Config.${field}}}" "$ref")"
             upstream="$(docker image inspect --format "{{json .Config.${field}}}" "$base")"
             if [ "$built" != "$upstream" ]; then
@@ -939,6 +942,11 @@ jobs:
               exit 1
             fi
           done
+          user="$(docker image inspect --format '{{json .Config.User}}' "$ref")"
+          if [ "$user" != '"101:101"' ]; then
+            echo "::error::${ref}'s User is ${user}, not \"101:101\": the build runs nginx as its own user from its first process"
+            exit 1
+          fi
           platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$ref")"
           if [ "$platform" != "linux/${ARCH}" ]; then
             echo "::error::${ref} is ${platform}, not linux/${ARCH}: this leg did not take its own platform's packages"
@@ -948,10 +956,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/site"
           printf '<!doctype html><title>build (nginx)</title>\n' > "$RUNNER_TEMP/site/index.html"
           chmod -R a+rX "$RUNNER_TEMP/site"
-          # As www.yml runs www: no new privileges, and every capability dropped but the four nginx's master uses.
+          # As www.yml runs www: no new privileges, every capability dropped and none added, and port 80 open to an ordinary user.
           docker run -d --name site-built \
             --security-opt no-new-privileges:true --cap-drop ALL \
-            --cap-add CHOWN --cap-add NET_BIND_SERVICE --cap-add SETGID --cap-add SETUID \
+            --sysctl net.ipv4.ip_unprivileged_port_start=0 \
             -v "$PWD/deploy/compose/www-nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
             -v "$RUNNER_TEMP/site:/usr/share/nginx/html:ro" \
             "$ref" >/dev/null
@@ -977,14 +985,14 @@ jobs:
               exit 1
             fi
           done
-          # Process 1 is nginx's master, as root, as upstream's image starts it.
+          # Process 1 is nginx's master, as uid 101: nginx's own user from its first process.
           uid="$(docker exec site-built awk '/^Uid:/ { print $2 }' /proc/1/status || true)"
           comm="$(docker exec site-built cat /proc/1/comm || true)"
-          if [ "$uid" != 0 ] || [ "$comm" != nginx ]; then
-            echo "::error::process 1 is '${comm}' as uid '${uid}', not nginx as root, as upstream's image starts it"
+          if [ "$uid" != 101 ] || [ "$comm" != nginx ]; then
+            echo "::error::process 1 is '${comm}' as uid '${uid}', not nginx as uid 101, nginx's own user from its first process"
             exit 1
           fi
-          # Its workers are nginx, uid 101: the user upstream's nginx.conf names, which the master dropped them to.
+          # Its workers are nginx, uid 101, as the master is.
           status="$(docker exec site-built sh -c 'cat /proc/[0-9]*/status' || true)"
           workers="$(awk '/^Name:/ { name = $2 } /^PPid:/ { ppid = $2 } /^Uid:/ { if (name == "nginx" && ppid == 1) print $2 }' <<<"$status")"
           if [ -z "$workers" ] || grep -qvxF 101 <<<"$workers"; then

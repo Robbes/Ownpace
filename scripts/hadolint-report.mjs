@@ -115,15 +115,6 @@ export const RULE_CODES = {
  * file is known, with this reason.
  */
 export const EXCEPTIONS = {
-  // The site's nginx (workplan 0119, 2026-12-02): upstream's image with five of Alpine's packages moved, and
-  // nothing else, until upstream rebuilds it (the Dockerfile's header).
-  'deploy/compose/nginx/Dockerfile': {
-    'non-root':
-      "upstream's nginx image with five of Alpine's packages moved, and no USER of its own: nginx's master starts as root, " +
-      'binds port 80, chowns its temp directories and starts its workers as nginx (uid 101), which is what the four capabilities ' +
-      "www.yml keeps were measured for (a-privilege-no-service-uses); images.yml's build (nginx) holds the built image's User to " +
-      "upstream's, starts it with those four alone and reads process 1 as root and its workers as uid 101",
-  },
   'deploy/compose/pgbouncer/Dockerfile': {
     'numeric-user':
       "`USER root` for the one RUN apk needs and `USER postgres` after it, by the name upstream's config gives its user: " +

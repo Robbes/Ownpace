@@ -4,6 +4,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.29] - 2026-12-05
+
+The website's visits over time (plan 0183): the daily count keeps totals per day and per week
+beside each release's report, and draws one page from them, `trends.html`, a line that runs on
+through every release; totals only. The website's nginx runs as an ordinary user with no
+capability (an outside, read-only check of 2026-12-05, 0006 §Z), and an appliance clears the
+password the baseline migration gives `app_user` at every start. `operator.sh numbers` gives live's
+operator the service's own totals, for their eyes only (plan 0184). A Microsoft 365 tenant ID field
+says what to type, and two kinds of test that could fail a green run on timing no longer can. No
+migration and no job schema moves since alpha.28, so live's deploy of this release from alpha.28 is
+reversible.
+
+### Added
+
+- **The website's visits over time** (workplan 0183; the owner, 2026-12-05, *"Yes, build
+  that."*). The daily visit count kept one GoAccess report per release of the site, so nothing
+  joined them across deploys. The same run now also keeps totals per day (visits, page views,
+  pages not found) and per ISO week (page views per page; visits per site, browser and system) in
+  `~/.persistent/ownpace-live/site-visits/totals.tsv`, and draws `trends.html` beside it from the
+  whole file: visits a day against the week before, each day of the last 8 weeks with a 7-day
+  average and every release marked, week by week, pages and sources over 8 weeks, phone or
+  computer, and Dutch or English. Totals only: no address, no visitor's number, no browser string
+  and no hour; a name under 3 in a week is counted under "other", and a day the log no longer
+  holds keeps its count. `scripts/a-visit-count-that-kept-the-visitor.unit.test.ts` holds it; 13
+  of its cases failed on the script before.
+
+- **`operator.sh numbers`: the service's own totals, for the operator's eyes** (workplan 0184,
+  decision 1; the owner, 2026-12-05, *"Yes, I am happy with that"*). How many people asked to be
+  let in, how many organisations and members there are, and how many migration runs and checks
+  ran, each by state, in all and over the last 30 and 7 days, with the organisations and
+  memberships an operator is in counted beside them, from live's own checkout. Counts only: it
+  selects no name, address or id, so it prints none. It reads in one READ ONLY transaction over
+  the owner connection and writes nothing, and it refuses a connection row level security applies
+  to, which would count nothing. The numbers are private, and its output says so (decision 5).
+  0184 also writes down that nothing counts in the app's or the website's pages (decision 3), and
+  what `/metrics` is: both editions serve it, the managed API only on the machine's loopback, and
+  it is no analytics source (decision 4). `apps/api/src/scripts/an-operator-reads-the-numbers.unit.test.ts`.
+
 ### Changed
 
 - **A Microsoft 365 tenant ID field says what to type** (the owner, 2026-12-03, *"a, but with a
@@ -47,6 +85,51 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     sums' old pattern did as quadratic. None of 8 runs under the same stops failed, nor of 30
     stopped 80 ms out of every 90, nor of 20 sharing one core with three busy processes (growth at
     most 24).
+
+### Security
+
+- **The website's nginx runs as its own user from its first process, with no capability** (0006
+  §Z: an outside, read-only check of 2026-12-05, GEN-21, read the site's image as one that ends as
+  root, which it did). The site ran upstream's model: nginx's master as root, which bound port 80
+  and started its workers as nginx, and `www.yml` kept CHOWN, NET_BIND_SERVICE, SETGID and SETUID
+  for it. The web image runs all of nginx as uid 101 on the same base (workplan 0119); the site's
+  build now does the same, the same way.
+  - `deploy/compose/nginx/Dockerfile` adds a RUN and a USER: the RUN takes `user  nginx;` out of
+    nginx.conf, moves the pid file to `/tmp` and gives uid 101 `/var/cache/nginx`, reading each
+    line before it changes it, and the image ends `USER 101:101`. nginx itself, its entrypoint and
+    command, `www-nginx.conf`, the port and the healthcheck are as they were.
+  - `www.yml` keeps no capability (`cap_drop: [ALL]`, `cap_add: []`, `no-new-privileges`), and
+    opens port 80 to an ordinary user with `net.ipv4.ip_unprivileged_port_start=0`, as
+    `managed.yml` does for the web app.
+  - `www` runs it as `localhost/nginx:1.31.10-alpine-slim-69a6ede16568`, which a machine builds at
+    the site's next `up`, restarting the site once: the OTA site at the next
+    `docker compose -f deploy/compose/www.yml up -d` from an updated checkout, live's copy at its
+    next deploy's site step. nginx's master now reads `www-nginx.conf` as uid 101, as its workers
+    always read the site's build, so both must be readable by others, as a checkout under the
+    usual umask (022) leaves them.
+  - A pull request that changes it builds it on amd64 and arm64, starts it as `www.yml` runs it,
+    and now also reads its user as `101:101` and process 1 and its workers as uid 101
+    (`images.yml`, `build (nginx, …)`). `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`
+    runs the new RUN on a stand-in nginx.conf, `scripts/a-privilege-no-service-uses.unit.test.ts`
+    holds `www` to no capability, and `scripts/a-dockerfile-that-ends-as-root.unit.test.ts` no
+    longer excuses the file (`scripts/hadolint-report.mjs`, EXCEPTIONS).
+  - The check's other twenty-nine places, on `ed35a459`, are read in 0006 §Z, one by one; none
+    needs a change here.
+- **An appliance clears the password the baseline gives `app_user`, at every start** (0006 §Z,
+  E1: an outside, read-only check of 2026-12-05 quoted the baseline's `CREATE ROLE`, and the
+  owner, the same day: *"Yes, I am happy with that"*). `0001_baseline.sql` creates `app_user` with a password this
+  repository publishes; live sets the role from `.env` before it migrates (workplan 0006 §Y, D1),
+  but an appliance migrates itself, so on its own database server the role kept that password.
+  The appliance never signs in as `app_user`: it drops to it with `SET LOCAL ROLE` inside each
+  transaction. So it now runs `ALTER ROLE app_user PASSWORD NULL` after its migrations and before
+  it serves, on Postgres and PGlite alike, and a database port published by hand no longer takes
+  the published password. A server that refuses the statement gets a warning naming it, and the
+  start goes on (`apps/selfhost/src/serving-role-password.ts`).
+  `apps/selfhost/src/a-password-nobody-signs-in-with.unit.test.ts` reads the role's password before
+  and after a start on PGlite; the integration test of the same name signs in over a real server's
+  port before (it opens) and after (`28P01`), and the appliance still serves as `app_user`; both
+  failed without the change. The integration tests that start an appliance on the server the
+  others share give `app_user` its password back afterwards, since roles are the server's.
 
 ## [0.2.0-alpha.28] - 2026-12-03
 

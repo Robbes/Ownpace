@@ -2748,6 +2748,15 @@ within reach here, and upstream had not rebuilt it. nginx itself, its user
 (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
 capabilities, the ports and the healthcheck are as they were.
 
+**From `v0.2.0-alpha.29` the build runs nginx as its own user**, uid 101,
+from its first process, as the web image does (an outside, read-only check
+of 2026-12-05, GEN-21; workplan 0006 §Z): `www` keeps no capability, binds
+port 80 by `net.ipv4.ip_unprivileged_port_start=0`, and the image's name
+moves, so the first `up` builds it again, as below. Its master now reads
+`www-nginx.conf` as uid 101, as its workers always read the site's build:
+both must be readable by others, which a checkout under the usual umask
+(022) leaves them (`stat -c %a deploy/compose/www-nginx.conf` says `644`).
+
 - **The first `up` builds it, and the site restarts once.** `up` finds no
   image of that name, builds it, pulling the base from Docker Hub where the
   machine does not have it (the web image builds on the same digest) and the
@@ -2777,11 +2786,10 @@ capabilities, the ports and the healthcheck are as they were.
   when the two differ). That build stops where the new base already carries
   one of the five, and names it: take it out of the Dockerfile's RUN, and out
   of `PINS` in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which
-  otherwise asks for it back. Once the RUN names none, `www` runs
-  `nginx:<tag>@<digest>` in `www.yml` again, and the Dockerfile, its job in
-  `images.yml`, its Dependabot entry and its guard go (the Dockerfile's
-  header, THE WAY OUT). Until then the guard prints the `sed` that moves
-  `www.yml`'s image line when an instruction changed.
+  otherwise asks for it back. Once the RUN names none, it goes, and the
+  build stays, for nginx's own user (the Dockerfile's header, THE WAY OUT).
+  The guard prints the `sed` that moves `www.yml`'s image line when an
+  instruction changed.
 
 ### `www.ownpace.eu`: live's copy
 
@@ -2996,6 +3004,23 @@ report, from `~/ownpace-live`:
   User-Agent, joined to a browser's or a system's name, shows as they wrote it;
   and a Referer's host, which the visitor sets too, shows as it was sent when it
   is letters, digits, dots and hyphens (`https://jan.devries.example.nl`).
+- **And totals over time, beside the reports** (workplan 0183). The same run
+  reads the log a second time, through the same filter, into a counter that
+  keeps totals and nothing else, in `totals.tsv`: per day of the log, the
+  visits (one of the filter's numbers with one browser string, on one day,
+  that opened a page), the page views (a GET answered 200 or 304 of a path
+  ending in `/` or `.html`) and the pages not found; per ISO week, the page
+  views per page and the visits per site, browser and system, a browser and a
+  system by a fixed list of names, and any name under 3 in a week under
+  `(other)`. Robots count nowhere. Each line names the report it came from, so
+  a deploy's day adds up from two reports; a run replaces what its own
+  containers counted and nothing else, and never a total that went down, so a
+  day the log no longer holds keeps its count. `trends.html`, drawn from the
+  whole file at every run, is the trend across releases: visits a day against
+  the week before, each day of the last 8 weeks with a 7-day average and every
+  release marked, week by week, pages and sources over 8 weeks, phone or
+  computer, Dutch or English, and pages not found. It counts from the first
+  run that carries it; the reports hold the days before.
 - **While `WWW_LIVE` is not true** it reads nothing, says so, and exits 0.
 
 **Reading the report,** from the mesh only: it is a file on the machine, and
@@ -3006,7 +3031,8 @@ mkdir -p ~/ownpace-visits
 scp 'you@the-box:.persistent/ownpace-live/site-visits/*.html' ~/ownpace-visits/
 ```
 
-and open the newest file in a browser. It loads nothing from anywhere: its
+and open the newest report in a browser, or `trends.html` for the trend across
+releases. It loads nothing from anywhere: its
 scripts, styles and map are inside the file. The run's own lines (how many
 requests came through the public name, and from how many addresses) are in the
 journal with the other duties' (`journalctl --user -u ownpace-box-duties`).
@@ -3169,7 +3195,7 @@ whose program needs a capability its service does not keep.
 | `gatus` | root | none | no | read: an image of one binary, writing only its own volume |
 | `mailpit` | root | none | yes, `/tmp` in memory | measured: a message in, and a restart |
 | `nextcloud` | root, then www-data | Docker's default | no | read: its entrypoint rsyncs and chowns as root and runs occ through `su`, a set not measured |
-| `www` (www.yml) | root, then nginx | CHOWN, NET_BIND_SERVICE, SETGID, SETUID | no | measured: the nginx image `web` builds on, with `www-nginx.conf`; since 2026-12-02 a build of it here with five Alpine packages moved and upstream's user, entrypoint and command kept (`deploy/compose/nginx`), which `build (nginx, …)` starts with these four alone on a pull request |
+| `www` (www.yml) | uid 101 (nginx) | none | no | read (2026-12-05, an outside, read-only check's GEN-21, workplan 0006 §Z): since alpha.29 its build (`deploy/compose/nginx`) runs nginx as its own user from its first process, as `web`'s image does, with nginx's cache its own and its pid file in `/tmp`, and binds port 80 by the service's `net.ipv4.ip_unprivileged_port_start=0`; `build (nginx, …)` starts it so on a pull request and reads process 1 and its workers as uid 101. Until then measured as root, then nginx, keeping CHOWN, NET_BIND_SERVICE, SETGID and SETUID |
 | `postgres` (appliance) | uid 70 | none | no | measured: the same image as `postgres` above; its rootless `chown` is a `run` with its own `--cap-add` |
 | `app` (appliance) | uid 10001 | none | no | measured (2026-11-06): distroless, with nothing to run but `/nodejs/bin/node`, as uid 10001 from its first process; on PGlite on a new volume and on one the image before it wrote, and on Postgres |
 

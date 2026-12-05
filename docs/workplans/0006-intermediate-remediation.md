@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-01: A to Y done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-05: A to Z done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -30,6 +30,7 @@
 | W — The appliance's own body reader held whatever a request sent: the class of EX-06 (an outside, read-only check on `c839c7a7`, 2026-11-30), which named the API's parsers | ✅ Done 2026-11-30 on branch `claude/ownpace-public-readiness-y7orc6-a25-selfhost-body` (§W): `readJson` reads at most 100 kB, as the API's `API_BODY_LIMIT`, stops collecting past it, and the appliance answers 413 and closes the connection; every door that read an unusable body as empty or as none still refuses one over the limit | asked for, 2026-11-30 |
 | X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
 | Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
+| Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1162,6 +1163,152 @@ in 10 files), and `serverFault`, which the other 5xx answers go through. Each wa
 **Decided.** The owner, 2026-12-01, asked *"A: release alpha.27 now, B: park alpha.27 and add the
 fix now"*: *"B"*. alpha.27 was parked at its first C, the fold's squash `6d1dc39d`; its C is now
 #2288's squash (0146).
+
+## Z — Thirty places an outside, read-only check named, read one by one (2026-12-05)
+
+**Evidence.** An outside, read-only check of 2026-12-05 at 12:57 read `main` at `ed35a459`
+(#2317's squash, 2026-12-03 at 23:15 UTC) and named thirty places: fifteen under IMG-1 (a
+vulnerability in a base image that has a fix), two under GEN-28 (a secret in a workflow file),
+one under GEN-21 (a container that works as root), one under RSK-02 and two under RSK-01 (risks
+found by reading the code), and nine under its "data" heading, RSK-09. Each was read on `main` at `36cf00bb`, where
+nothing it names had changed since `ed35a459` (#2319 brought documents only). The nine under
+"data" are numbered E1 to E9 here, in the check's own order; five are §Y's D1 to D5 again.
+
+**Read.** One is true, GEN-21, and it is fixed: the website's image ended as root. Ten of IMG-1's
+fifteen are fixed in the images built here, and the check reads only the public base they start
+from; the other five are in a test-only image nothing builds. GEN-28's two are the names of two
+settings, not their values. RSK-02 and both RSK-01 were fixed before the check read them, in
+alpha.26 and alpha.27. Of the nine under "data", two were fixed before (§Y D2, D3), and seven are
+read and left: §Y's D1, D4 and D5, and four of the same kinds.
+
+| # | Where (at `ed35a459`) | Read | Done in |
+|---|---|---|---|
+| IMG-1 ×5 | `apps/web/Dockerfile:100` | Fixed in the build; its base not rebuilt upstream | nothing changed |
+| IMG-1 ×5 | `deploy/compose/goaccess/Dockerfile:116` | Fixed in the build; its base not rebuilt upstream | nothing changed |
+| IMG-1 ×5 | `packages/testing/fixtures/stalwart/Dockerfile:8` | Test-only, and nothing builds it | nothing changed |
+| GEN-28 ×2 | `.github/workflows/windows-payload.yml:1129`, `:1130` | Not a secret: two settings' names | nothing changed |
+| GEN-21 | `deploy/compose/nginx/Dockerfile` | True: the website's image ended as root | #2321 (alpha.29) |
+| RSK-02 | `apps/api/src/middleware/auth.ts:1033` | Fixed before the check (§X AUTH, alpha.26) | nothing changed |
+| RSK-01 | `apps/selfhost/src/forget-me.ts:154` | Not so since alpha.27 | nothing changed |
+| RSK-01 | `apps/web/src/i18n/strings/confirmed.ts:162` | Aligned before the check (§X F2, alpha.26) | nothing changed |
+| E1 | `packages/ledger/migrations/0001_baseline.sql:19` | §Y D1: not a risk on live | nothing changed here; the appliance's start-up, #2324 (alpha.29) |
+| E2 | `apps/api/src/routes/migrations/operating-routes.ts:1508` | §Y D2: fixed before the check | #2288 |
+| E3 | `apps/api/src/routes/migrations/operating-routes.ts:2194` | §Y D3: fixed before the check | #2276 |
+| E4 | `packages/ledger/migrations/0045_the_answer_the_target_gave.sql:88` | §Y D4: not a risk | nothing changed |
+| E5 | `packages/managed/migrations/0045_the_invoice_mirrors_the_books.sql:60` | §Y D5: not a risk as quoted | nothing changed |
+| E6 | `packages/ledger/migrations/0023_the_tick_stops_reading_all_of_history.sql:70` | As D4 | nothing changed |
+| E7 | `packages/managed/migrations/0025_a_log_the_operator_can_read.sql:69` | On purpose: the owner's decision | nothing changed |
+| E8 | `packages/ledger/migrations/0027_the_target_handle_was_a_string_of_itself.sql:22` | A repair that ran once everywhere | nothing changed |
+| E9 | `packages/ledger/migrations/0045_the_answer_the_target_gave.sql:65` | As D4 | nothing changed |
+
+**GEN-21, done on its branch, for alpha.29.** `www` ran upstream's user model: nginx's master
+as root, which bound port 80, chowned its temp directories to nginx and started its workers as
+nginx, and `www.yml` kept CHOWN, NET_BIND_SERVICE, SETGID and SETUID for it. The web app's image
+runs all of nginx as `nginx` on the same base (workplan 0119, 2026-11-19), and the website's build
+now does the same, the same way (`deploy/compose/nginx/Dockerfile`'s header, AS NGINX'S OWN
+USER): a RUN after the packages' one takes `user  nginx;` out of nginx.conf, moves its pid file
+to `/tmp` and gives uid 101 `/var/cache/nginx`, each line read before it is changed, and the file
+ends `USER 101:101`. `www.yml` keeps no capability, and opens port 80 to an ordinary user with
+`net.ipv4.ip_unprivileged_port_start=0`, as `managed.yml` does for the web app. The image's name
+moves with its instructions, so each machine builds it at its next `up` and the site restarts
+once. images.yml's `build (nginx, amd64)` and `build (nginx, arm64)` start the build on the pull
+request as `www.yml` runs it, ask it with `www.yml`'s healthcheck, and read process 1 and its
+workers as uid 101; nothing else starts the site before live's deploy. One thing changes for a
+machine: the master now reads `www-nginx.conf` as uid 101, as the workers always read the site's
+build, so both must be readable by others, which a checkout under the usual umask (022) leaves
+them. `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts` runs the new RUN on a stand-in
+nginx.conf, and `a-privilege-no-service-uses` holds `www` to no capability.
+
+**IMG-1.** The check reads the public base each Dockerfile names on the quoted `FROM` line, not
+the images built from it. Both bases carry Alpine's busybox, busybox-binsh and ssl_client
+1.37.0-r31 and OpenSSL's libcrypto3 and libssl3 3.5.9, with fixes in 1.37.0-r32 and 3.5.10-r0;
+the builds take them. The web image's runtime stage installs busybox, busybox-binsh and ssl_client
+at 1.37.0-r32 or later, and libcrypto3 and libssl3 at 3.5.9-r2 or later, which Alpine's mirror
+serves as 3.5.10-r0 since 2026-12-01. GoAccess's runtime stage installs busybox and busybox-binsh
+at 1.37.0-r32 or later and removes OpenSSL, ssl_client and apk altogether. The scheduled image
+scan of 2026-12-04 on `ed35a459` itself (Security Scan run 47283256360), which builds and reads
+the images, lists nothing a newer package fixes in the web images or GoAccess. Upstream has not
+rebuilt either base (Docker Hub, read 2026-12-05): `nginx:1.31.10-alpine-slim` was last pushed on
+2026-11-24, at the digest both nginx Dockerfiles pin, and `alpine:3.24.4` on 2026-11-08, at the
+digest GoAccess's runtime stage pins; there is no 3.24.5. Each of those RUNs refuses a base that
+carries its fix already, so the build says when it can go. The Stalwart fixture's Dockerfile is
+built by nothing: the integration tests and `setup-stalwart.sh` start the upstream image, which
+the image scan reads as test-only. Stalwart `v1.2.3-alpine` (index `sha256:17c7530fe32c…`, pushed 2026-12-03 at
+20:25:19 UTC), read on 2026-12-05 from Docker Hub's own package lists, carries the same 32
+packages as `v1.2.2-alpine`, version for version, on the same Alpine 3.24.4 base: busybox,
+busybox-binsh and ssl_client 1.37.0-r31, libcrypto3 and libssl3 3.5.9-r0. Only the Stalwart
+binary is new. It is not cleaner, so by the owner's condition of 2026-12-05 (move it if its scan
+is cleaner) the pin stays at `v1.2.2-alpine`, and the five wait for upstream to rebuild on a
+fixed Alpine.
+
+**GEN-28.** Lines 1129 and 1130 of the Windows workflow write the mapping its in-place upgrade
+test starts the previous release with: a source on `imap.upgrade.invalid` and a target on
+`jmap.upgrade.invalid`, whose credentials the appliance reads from the environment variables
+named there, `UPGRADE_SOURCE_TOKEN` and `UPGRADE_TARGET_PASSWORD`. The file holds those two names
+and no value; nothing in it sets either.
+
+**RSK-02 and the two RSK-01.**
+
+- **RSK-02**, `auth.ts:1033`, the server reading tokens without a check. Fixed in alpha.26 (§X
+  AUTH, #2277): a server with no verifier reads a token unverified only under `NODE_ENV` exactly
+  `development` or `test` (`READS_UNVERIFIED_UNDER`); under any other value, unset or written
+  another way, it refuses to start (`assertTokenVerifierConfigured`, which `index.ts` calls) and
+  refuses every token at the door. The API's and the appliance's images set `NODE_ENV=production`,
+  and `managed.yml` requires `JWT_SECRET` and sets `JWT_ISSUER`, so live and the test stack always
+  verify. Line 1033 is the blank line after `__setMembershipLookupForTests`, a seam only the unit
+  tests call.
+- **RSK-01**, `forget-me.ts:154`, that the tool always says the data may go. Not so since
+  alpha.27 (#2282): when any withdrawal failed, it says `NOT DONE`, *Do not delete the data yet*,
+  and exits 1; *Done. You may now delete the data* comes only when nothing failed, and it still
+  names what only the person can remove. Line 154 is `messageOf`, a helper.
+- **RSK-01**, `confirmed.ts:162`, the Dutch for *Missing* saying an item is gone. Aligned in
+  alpha.26 (§X F2) with the owner's Dutch: *Wij hebben het geplaatst, maar bij het teruglezen is het
+  niet gevonden. Bewaar uw origineel.*, beside *We placed it and the re-read cannot find it. Keep
+  your original.* Line 162 is the comment that quotes the old words to say they are not used.
+
+**The nine under "data" (RSK-09).** Each was quoted with *since 1 Dec*.
+
+- **E1**, `0001_baseline.sql:19–23`, `app_user`'s published password: §Y D1, and not a risk on
+  live, for D1's reasons, which hold: the roles are set from `.env` before anything migrates, a
+  published password is refused on a real address, and the file cannot change. On the appliance
+  nothing sets the role first, so 0001 makes it with that password, and nothing logs in with it:
+  the appliance's database publishes no port (`deploy/selfhost/compose.yml`), and the app reaches
+  it as the database's owner and drops to `app_user` with `SET LOCAL ROLE` in each request's
+  transaction (`SERVING_ROLE` in `apps/selfhost/src/index.ts`). A start-up step that clears `app_user`'s
+  password on the appliance, so that a port somebody opens still takes no published password, the
+  owner asked for on 2026-12-05 (*"Yes, I am happy with that"*); it is made in a pull request of
+  its own for alpha.29, #2324.
+- **E2**, `operating-routes.ts:1508`, a failed scan's start answering the queue's own words: §Y
+  D2, fixed in #2288 (alpha.27). The quoted line is not in the code at `ed35a459`: line 1508 asks
+  the queue through `enqueueUnlessHeld`.
+- **E3**, `operating-routes.ts:2194–2196`, the export waiting for `drain` alone: §Y D3, fixed in
+  #2276 (alpha.26) with `writeWithBackpressure`. The quoted wait is not in the code; the lines are
+  the comment that says why.
+- **E4**, ledger 0045's `ix_item_mapping_confirmed` without `CONCURRENTLY`: §Y D4.
+- **E5**, managed 0045's `credited_invoice_id … ON DELETE CASCADE`: §Y D5.
+- **E6**, ledger 0023's `ix_item_last_synced` without `CONCURRENTLY`: as D4. The file shipped in
+  `v0.2.0-alpha.1`, byte for byte as it is, every database has applied it, and it cannot change; a
+  new migration that builds an index this way is named in the lock report.
+- **E7**, managed 0025's `support_log` showing a member's address as the actor: on purpose. The
+  owner decided what the operator's log page shows (0129 D1, D3): metadata only, and for the audit
+  log, *"do add the actor in auditlog page"*. The view reads nothing of `audit_log.detail` but a
+  migration's id, checked to be one, and shows an actor that is not a member's address only when it
+  is an identifier, the identity provider's subject or a process's own name; anything else, as
+  nothing.
+- **E8**, ledger 0027's one-time repair of target handles stored as a string of themselves:
+  shipped in `v0.2.0-alpha.1` and applied everywhere. It touches only rows that hold a string whose
+  decoded text starts with `{`, so running it again changes nothing, and the file cannot change.
+- **E9**, ledger 0045's `item_confirmed_answer_check`: as D4, shipped in `v0.2.0-alpha.1`, applied,
+  and the file cannot change.
+
+None of the nine is true at `ed35a459`, and nothing changes for them here.
+
+**Decided.** The owner fetched the check's findings on 2026-12-05 and asked for each to be checked;
+GEN-21's fix goes into alpha.29. The same day, offered the appliance's start-up that clears
+`app_user`'s password (E1) and Stalwart `v1.2.3-alpine` for the test-only image if it reads
+cleaner, the owner wrote *"Yes, I am happy with that"*, and *"And i waive the nights and all
+waiting"*: the start-up goes into alpha.29 in a pull request of its own, #2324; Stalwart `v1.2.3-alpine`
+reads no cleaner (IMG-1 above), so its pin stays.
 
 ---
 

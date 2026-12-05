@@ -237,7 +237,10 @@ of a request that found no page (`/(not shown)`), the Referer cut to its site an
 the browser string to its versions, and keeps GoAccess's HTML report of totals,
 one per container of the site, in `~/.persistent/ownpace-live/site-visits/`: no
 address, no database, and no copy of the log at all, since the log streams
-through the filter into GoAccess. It refuses while the checkout's privacy text
+through the filter into GoAccess. Beside the reports it keeps `totals.tsv`, the
+same visits as totals per day and per ISO week, and draws `trends.html` from it at
+every run: open that page for the trend across releases (workplan 0183). It
+refuses while the checkout's privacy text
 does not yet say visits are counted (privacy 1.2). Reading it, and why GoAccess
 keeps no database of its own: [managed-bring-up.md](managed-bring-up.md),
 *Counting its visits*. Never point GoAccess, or anything else, at this log in
@@ -845,6 +848,28 @@ suspended members, are not read. It reads only, over the owner connection, and w
 
 Write Dutch first, then English. If live is lost, the command cannot run, and the support mailbox
 is the list (the next section).
+
+## The service's own numbers
+
+How many people asked to be let in, how many organisations and members there are, and how many
+migrations and checks ran, in all and over the last 30 and 7 days, from live's own checkout
+(workplan 0184):
+
+```bash
+cd ~/ownpace-live && ./deploy/compose/operator.sh numbers
+```
+
+Each block counts one kind of thing by its state, and the windows count from the moment you run
+it: an access request by when it was sent, an organisation by when it was made, a member by when
+they joined (or were let in or invited), a migration run by when it was queued, and a check by
+when it started. The organisations and memberships an operator is in are counted beside them, so
+your own tests are not read as testers. It prints counts only, no name, address or id; it reads
+in one READ ONLY transaction over the owner connection and writes nothing.
+
+**The numbers are private** (0184, decision 5): keep them out of every issue, pull request,
+commit, the public repository and the business repository. A public record may say that you
+read them, and when, never what they were. The website's visits are counted from the site's own
+log instead (*Counting visits to the website*, above).
 
 ## If the machine is lost during the alpha
 
