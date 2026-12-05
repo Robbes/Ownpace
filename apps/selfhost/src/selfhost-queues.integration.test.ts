@@ -37,6 +37,7 @@ import {
   wantsAttention,
 } from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
+import { giveAppUserItsPasswordBack } from './__tests__/app-user-password-fixture.ts';
 import { uuidFromString } from './config-dir.ts';
 import { collectAttention } from './digest-collect.ts';
 
@@ -265,6 +266,8 @@ afterAll(async () => {
   await handle?.stop(); // ends the appliance's own pool
   await db?.close();
   await pool?.end();
+  // The appliance cleared app_user's password on this shared server at its start.
+  await giveAppUserItsPasswordBack(ADMIN_URL);
 
   // Drop the whole database rather than the rows: nothing else in the suite
   // shares it. Cleanup only, with no terminate before it any more. Closing the
