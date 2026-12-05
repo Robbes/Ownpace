@@ -227,7 +227,7 @@ if (!STALWART_IMAP_HOST) {
   /**
    * The flags the server keeps on each copy of `MESSAGE_ID`, sorted, read the
    * way `countOnServer` reads, through its own connection. `\Recent` is the
-   * server's note about this session, not a flag anybody set, so it is left
+   * server's note about this connection, not a flag anybody set, so it is left
    * out.
    */
   async function flagsOnServer(): Promise<string[][]> {

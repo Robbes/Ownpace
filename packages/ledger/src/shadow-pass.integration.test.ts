@@ -173,7 +173,7 @@ function bareId(id: string | undefined | null): string {
 /**
  * The flags each message in `messageIds` carries in an account's INBOX, sorted,
  * read with a client of the test's own. `\Recent` is the server's note about
- * the session, not a flag anybody set.
+ * the connection, not a flag anybody set.
  */
 async function flagsIn(config: ImapTestClientConfig, messageIds: ReadonlyArray<string>): Promise<Record<string, string[][]>> {
   return withImapTestClient(config, async (client) => {
