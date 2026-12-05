@@ -18,11 +18,11 @@
     "./graph-contacts-source.types": "./src/graph-contacts-source.types.ts"
   },
   "dependencies": {
-    "@azure/msal-node": "^7.2.3",
+    "@azure/msal-node": "^7.2.4",
     "@openmig/core": "workspace:*",
     "@openmig/shared": "workspace:*",
     "imapflow": "^2.12.2",
     "jmap-jam": "^0.13.9",
-    "nodemailer": "^10.6.1"
+    "nodemailer": "^10.6.3"
   }
 }
