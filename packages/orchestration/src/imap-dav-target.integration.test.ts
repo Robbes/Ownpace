@@ -43,6 +43,10 @@
 //      INTERNALDATE, not the moment of copying, read with the same independent
 //      client. Until 2026-11-20 the APPEND named no date, so every copied
 //      message showed the moment it was copied (workplan 0002).
+//   6. A message unread at the source, with no other flag, lands UNREAD
+//      (workplan 0171 §5.3): the writer appended `\Seen` whenever the flags
+//      were empty. And its flags are then patched by UID, `+FLAGS` and
+//      `-FLAGS`, each read back with the same independent client.
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { ImapFlow } from 'imapflow';
@@ -220,6 +224,26 @@ if (!STALWART_IMAP_HOST) {
     });
   }
 
+  /**
+   * The flags the server keeps on each copy of `MESSAGE_ID`, sorted, read the
+   * way `countOnServer` reads, through its own connection. `\Recent` is the
+   * server's note about this session, not a flag anybody set, so it is left
+   * out.
+   */
+  async function flagsOnServer(): Promise<string[][]> {
+    return withClient(async (client) => {
+      const lock = await client.getMailboxLock(MAILBOX);
+      try {
+        const messages = await client.fetchAll('1:*', { uid: true, envelope: true, flags: true }, { uid: true });
+        return messages
+          .filter((m) => bareId(m.envelope?.messageId) === bareId(MESSAGE_ID))
+          .map((m) => [...(m.flags ?? new Set<string>())].filter((f) => f !== '\\Recent').sort());
+      } finally {
+        lock.release();
+      }
+    });
+  }
+
   function mappingJson(): string {
     return JSON.stringify({
       mappingId: '00000000-0000-4000-8000-00000000da01',
@@ -298,6 +322,28 @@ if (!STALWART_IMAP_HOST) {
       expect(mailboxId, 'the landing test must have run first').toBeTruthy();
       await deps!.target.upsertEmail(mailboxId, MESSAGE, []);
       expect(await countOnServer(), 'a second upsert duplicated the message').toBe(1);
+    });
+
+    it('landed unread: a message with no flags at the source gets none here (0171 §5.3)', async () => {
+      expect(mailboxId, 'the landing test must have run first').toBeTruthy();
+      expect(await flagsOnServer(), 'an unread message landed read').toEqual([[]]);
+    });
+
+    it('patches its flags by UID: what the source set, and what it took off (0171 §5.3)', async () => {
+      expect(mailboxId, 'the landing test must have run first').toBeTruthy();
+      const updateKeywords = deps!.target.updateKeywords?.bind(deps!.target);
+      expect(updateKeywords, 'the imap-dav target cannot change a flag').toBeTruthy();
+      // The copy's UID and UIDVALIDITY, as the ledger would hold them.
+      const copy = await deps!.target.upsertEmail(mailboxId, MESSAGE, []);
+      expect(copy.adopted).toBe(true);
+      const written = copy.targetVersion !== undefined ? { expectedTargetVersion: copy.targetVersion } : {};
+
+      await updateKeywords!(mailboxId, copy.targetId, { add: ['$seen', '$flagged'], remove: [] }, written);
+      expect(await flagsOnServer()).toEqual([['\\Flagged', '\\Seen']]);
+
+      await updateKeywords!(mailboxId, copy.targetId, { add: [], remove: ['$flagged'] }, written);
+      expect(await flagsOnServer()).toEqual([['\\Seen']]);
+      expect(await countOnServer(), 'a flag change moved, copied or removed the message').toBe(1);
     });
   });
 }
