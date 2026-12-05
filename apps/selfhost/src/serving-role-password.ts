@@ -1,9 +1,9 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * The serving role's password, cleared at every start (the owner, 2026-12-05,
- * after an outside, read-only check of that day quoted the baseline's
- * `CREATE ROLE`: *"Yes, I am happy with that"*).
+ * The serving role's password, cleared at every start (workplan 0006 §Z, E1:
+ * an outside, read-only check of 2026-12-05 quoted the baseline's
+ * `CREATE ROLE`, and the owner, the same day: *"Yes, I am happy with that"*).
  *
  * `0001_baseline.sql` creates `app_user` with `LOGIN PASSWORD 'app_password'`
  * when no role of that name exists: a password this repository publishes. On

@@ -91,9 +91,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     longer excuses the file (`scripts/hadolint-report.mjs`, EXCEPTIONS).
   - The check's other twenty-nine places, on `ed35a459`, are read in 0006 §Z, one by one; none
     needs a change here.
-- **An appliance clears the password the baseline gives `app_user`, at every start** (the owner,
-  2026-12-05, after an outside, read-only check of that day quoted the baseline's `CREATE ROLE`:
-  *"Yes, I am happy with that"*). `0001_baseline.sql` creates `app_user` with a password this
+- **An appliance clears the password the baseline gives `app_user`, at every start** (0006 §Z,
+  E1: an outside, read-only check of 2026-12-05 quoted the baseline's `CREATE ROLE`, and the
+  owner, the same day: *"Yes, I am happy with that"*). `0001_baseline.sql` creates `app_user` with a password this
   repository publishes; live sets the role from `.env` before it migrates (workplan 0006 §Y, D1),
   but an appliance migrates itself, so on its own database server the role kept that password.
   The appliance never signs in as `app_user`: it drops to it with `SET LOCAL ROLE` inside each
