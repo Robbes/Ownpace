@@ -752,7 +752,8 @@ docker compose -f deploy/selfhost/compose.yml exec -T postgres \
   psql -U openmigrate -d openmigrate -v ON_ERROR_STOP=1 < openmigrate-YYYY-MM-DD.sql
 
 # 4. Now start the app. Its startup migration run finds the schema current and
-#    applies nothing.
+#    applies nothing, and it clears app_user's password, which step 2 set:
+#    the appliance never signs in as app_user, it only switches to it.
 docker compose -f deploy/selfhost/compose.yml up -d app
 ```
 
