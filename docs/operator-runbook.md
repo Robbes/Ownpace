@@ -237,7 +237,10 @@ of a request that found no page (`/(not shown)`), the Referer cut to its site an
 the browser string to its versions, and keeps GoAccess's HTML report of totals,
 one per container of the site, in `~/.persistent/ownpace-live/site-visits/`: no
 address, no database, and no copy of the log at all, since the log streams
-through the filter into GoAccess. It refuses while the checkout's privacy text
+through the filter into GoAccess. Beside the reports it keeps `totals.tsv`, the
+same visits as totals per day and per ISO week, and draws `trends.html` from it at
+every run: open that page for the trend across releases (workplan 0183). It
+refuses while the checkout's privacy text
 does not yet say visits are counted (privacy 1.2). Reading it, and why GoAccess
 keeps no database of its own: [managed-bring-up.md](managed-bring-up.md),
 *Counting its visits*. Never point GoAccess, or anything else, at this log in

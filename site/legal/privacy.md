@@ -1104,6 +1104,10 @@ you register with when you arrive from the mail that grants you access.
        reads from the same User-Agent as the browser: "the kind of browser" is read to include
        it. With very few visitors a total of one still describes one visit; the briefing asks
        the lawyer (question 21).
+     - And beside the reports, kept as long (workplan 0183, 2026-12-05): totals.tsv, the same
+       visits as totals per day and per ISO week, and trends.html, drawn from it. A page, site,
+       browser or system is counted per week only, one under 3 in a week under "(other)", and
+       neither file holds a visitor's number, a browser string or an hour.
      - The log is read where Docker keeps it and streamed to GoAccess; no copy of it is written,
        so §9's Server logs row holds.
      - The run counts on live only once the site publishes this sentence and §5's purpose "and

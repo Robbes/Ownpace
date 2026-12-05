@@ -135,6 +135,16 @@
  *   - The site's take-down in `docs/managed-bring-up.md` deletes the reports
  *     (privacy §9 on 0139's branch: the totals are kept "as long as we run
  *     this website").
+ *   - Beside the reports, totals by day and by week (workplan 0183; the
+ *     owner, 2026-12-05: *"Yes, build that."*): `totals.tsv`, counted from
+ *     the same filtered lines, read a second time, and `trends.html`, drawn
+ *     from it. Exactly the totals this file's log makes, robots left out and a
+ *     name under 3 in a week under `(other)`; no address, no visitor's number,
+ *     no browser string and no query string in either; a run again writes
+ *     both byte for byte the same; two containers' lines for one day add up on
+ *     the page, and a day the log lost keeps its count; ISO weeks at the turn
+ *     of a year; a page with one day counted says so; and a file it cannot
+ *     read is not written over.
  *
  * WHAT THIS CANNOT SEE. Docker, and GoAccess's reading of the lines. On
  * 2026-10-06 the pinned digest was read back from Docker Hub (a HEAD of the
@@ -437,6 +447,16 @@ const DOCKER_STUB = [
   'esac',
 ].join('\n');
 
+/**
+ * `date`, as the script asks it for today's date in UTC (`date -u +%Y-%m-%d`):
+ * the test's day when STUB_TODAY says one, the machine's own otherwise.
+ */
+const DATE_STUB = [
+  '#!/usr/bin/env bash',
+  'if [ -n "${STUB_TODAY:-}" ] && [ "$*" = "-u +%Y-%m-%d" ]; then echo "$STUB_TODAY"; exit 0; fi',
+  'PATH=/usr/bin:/bin exec date "$@"',
+].join('\n');
+
 interface Stage {
   root: string;
   checkout: string;
@@ -476,6 +496,8 @@ function stage(dotEnv: string = LIVE_ENV, privacy: { en?: string | null; nl?: st
   mkdirSync(bin);
   writeFileSync(join(bin, 'docker'), `${DOCKER_STUB}\n`);
   chmodSync(join(bin, 'docker'), 0o755);
+  writeFileSync(join(bin, 'date'), `${DATE_STUB}\n`);
+  chmodSync(join(bin, 'date'), 0o755);
   const s = { root, checkout, compose, home, stub, bin };
   container(s, ID_FIRST, '2026-10-07T03:12:45.123456789Z', LOG);
   return s;
@@ -496,6 +518,8 @@ function run(s: Stage, extra: NodeJS.ProcessEnv = {}, args: string[] = []) {
       HOME: s.home,
       STUB_DIR: s.stub,
       STUB_IDS: ID_FIRST,
+      // The day after the log's last: both of its days are whole.
+      STUB_TODAY: '2026-10-09',
       ...extra,
     },
     cwd: s.root,
@@ -628,8 +652,11 @@ describe('site-visits.sh gives GoAccess the visits, and nobody', () => {
     expect(r.status, r.out).toBe(0);
     expect(r.copies, 'GoAccess was not run').not.toBeNull();
     expect(r.copies, 'a file under HOME held requests while GoAccess ran').toEqual([]);
-    const left = filesUnder(s.home).filter((f) => !f.path.endsWith('.html'));
-    expect(left, 'something beside the reports was left').toEqual([]);
+    const left = filesUnder(s.home).filter((f) => !f.path.endsWith('.html') && !f.path.endsWith('/totals.tsv'));
+    expect(left, 'something beside the reports and the totals was left').toEqual([]);
+    for (const f of filesUnder(s.home).filter((f) => /\/(totals\.tsv|trends\.html)$/.test(f.path))) {
+      expect(f.text, `~/${f.path} holds a request`).not.toMatch(/HTTP\/1/);
+    }
   });
 
   it('reads the site container of live’s project only, through Docker, and never with a timestamp cursor of its own', () => {
@@ -640,7 +667,8 @@ describe('site-visits.sh gives GoAccess the visits, and nobody', () => {
     expect(ps).toEqual([
       `ps -a --filter label=com.docker.compose.project=ownpace-live-www --filter label=com.docker.compose.service=www --format {{.ID}}`,
     ]);
-    expect(r.asked.filter((a) => a.startsWith('logs '))).toEqual([`logs ${ID_FIRST}`]);
+    // Twice: once into GoAccess, once into the counter of the totals by day and by week.
+    expect(r.asked.filter((a) => a.startsWith('logs '))).toEqual([`logs ${ID_FIRST}`, `logs ${ID_FIRST}`]);
   });
 });
 
@@ -736,15 +764,16 @@ describe('GoAccess keeps totals: the flags, the image and what it may touch', ()
 });
 
 describe('one report per container of the site, kept under live’s persistent directory', () => {
-  it('writes the report for the container in ~/.persistent/<project>/site-visits, named after when the container was made, and nothing else', () => {
+  it('writes the report for the container in ~/.persistent/<project>/site-visits, named after when the container was made, the totals and their page, and nothing else', () => {
     const s = stage();
     const r = run(s);
     expect(r.status, r.out).toBe(0);
     const files = filesUnder(visitsDir(s));
-    expect(files.map((f) => f.path)).toEqual([`2026-10-07-031245-${ID_FIRST.slice(0, 12)}.html`]);
-    expect(files[0]?.text).toMatch(/^<!DOCTYPE html>/);
+    const report = `2026-10-07-031245-${ID_FIRST.slice(0, 12)}.html`;
+    expect(files.map((f) => f.path).sort()).toEqual([report, 'totals.tsv', 'trends.html'].sort());
+    expect(files.find((f) => f.path === report)?.text).toMatch(/^<!DOCTYPE html>/);
     expect(statSync(visitsDir(s)).mode & 0o077, 'the directory is the owner’s alone').toBe(0);
-    expect(statSync(join(visitsDir(s), files[0]?.path ?? '')).mode & 0o077, 'the report is the owner’s alone').toBe(0);
+    for (const f of files) expect(statSync(join(visitsDir(s), f.path)).mode & 0o077, `${f.path} is the owner’s alone`).toBe(0);
     expect(r.out).toContain(`~/.persistent/ownpace-live/site-visits/2026-10-07-031245-${ID_FIRST.slice(0, 12)}.html`);
   });
 
@@ -756,10 +785,11 @@ describe('one report per container of the site, kept under live’s persistent d
     const r = run(s, { STUB_IDS: ID_SECOND });
     expect(r.status, r.out).toBe(0);
     const both = filesUnder(visitsDir(s));
+    const firstReport = `2026-10-07-031245-${ID_FIRST.slice(0, 12)}.html`;
     expect(both.map((f) => f.path).sort()).toEqual(
-      [`2026-10-07-031245-${ID_FIRST.slice(0, 12)}.html`, `2026-10-21-080001-${ID_SECOND.slice(0, 12)}.html`].sort(),
+      [firstReport, `2026-10-21-080001-${ID_SECOND.slice(0, 12)}.html`, 'totals.tsv', 'trends.html'].sort(),
     );
-    expect(both.find((f) => f.path === first[0]?.path)?.text).toBe(first[0]?.text);
+    expect(both.find((f) => f.path === firstReport)?.text).toBe(first.find((f) => f.path === firstReport)?.text);
   });
 
   it('a second run on the same container writes its report again, from the whole log', () => {
@@ -767,8 +797,200 @@ describe('one report per container of the site, kept under live’s persistent d
     expect(run(s).status).toBe(0);
     const r = run(s);
     expect(r.status, r.out).toBe(0);
-    expect(filesUnder(visitsDir(s))).toHaveLength(1);
+    expect(filesUnder(visitsDir(s))).toHaveLength(3);
     expect(r.given?.split('\n').filter(Boolean)).toEqual(GIVEN);
+  });
+});
+
+describe('totals by day and by week, and the page drawn from them (workplan 0183)', () => {
+  const REPORT = `2026-10-07-031245-${ID_FIRST.slice(0, 12)}`;
+  const totalsFile = (s: Stage): string => join(visitsDir(s), 'totals.tsv');
+  const totalsOf = (s: Stage): string[] =>
+    readFileSync(totalsFile(s), 'utf8')
+      .split('\n')
+      .filter((l) => l !== '' && !l.startsWith('#'));
+  const pageOf = (s: Stage): string => readFileSync(join(visitsDir(s), 'trends.html'), 'utf8');
+  const row = (...cells: Array<string | number>): string => cells.join('\t');
+  /** A request through the public name, in `ownpace_site`, as live's site writes it. */
+  const at = (when: string, path: string, ua: string, xff: string, status = 200, referer = '-'): string =>
+    `${NETBIRD} - - [${when} +0000] "GET ${path} HTTP/1.1" ${status} 4096 "${referer}" "${ua}" "${xff}"`;
+
+  it('counts exactly the totals of the log: robots left out, a name under 3 in a week under (other)', () => {
+    const s = stage();
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    expect(totalsOf(s)).toEqual([
+      row('2026-10-07', REPORT, 'views', '-', 3),
+      row('2026-10-07', REPORT, 'visits', '-', 2),
+      // The 404 of curl's is a robot's; the one counted is a browser's.
+      row('2026-10-08', REPORT, 'notfound', '-', 1),
+      row('2026-10-08', REPORT, 'views', '-', 8),
+      // One number with three browser strings is three visits.
+      row('2026-10-08', REPORT, 'visits', '-', 5),
+      row('2026-W41', REPORT, 'browser', '(other)', 1),
+      row('2026-W41', REPORT, 'browser', 'Firefox', 6),
+      row('2026-W41', REPORT, 'page', '(other)', 4),
+      row('2026-W41', REPORT, 'page', '/', 4),
+      row('2026-W41', REPORT, 'page', '/prices.html', 3),
+      row('2026-W41', REPORT, 'source', '(no source)', 4),
+      row('2026-W41', REPORT, 'source', '(other)', 3),
+      row('2026-W41', REPORT, 'system', '(other)', 1),
+      row('2026-W41', REPORT, 'system', 'Linux', 6),
+    ]);
+    expect(r.out).toContain('the totals by day and by week: ~/.persistent/ownpace-live/site-visits/totals.tsv (14 line(s))');
+    expect(r.out).toContain('the page drawn from them: ~/.persistent/ownpace-live/site-visits/trends.html');
+  });
+
+  it('leaves robots out of every count: by a word in the browser string, or no browser string at all', () => {
+    const s = stage();
+    container(
+      s,
+      ID_FIRST,
+      '2026-10-07T03:12:45Z',
+      [
+        at('07/Oct/2026:09:00:00', '/', GOOGLEBOT, VISITOR_A),
+        at('07/Oct/2026:09:00:01', '/', 'curl/8.5.0', VISITOR_A),
+        at('07/Oct/2026:09:00:02', '/', 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36', VISITOR_B),
+        at('07/Oct/2026:09:00:03', '/', '-', VISITOR_C),
+        at('07/Oct/2026:09:00:04', '/missing.html', 'python-requests/2.32.3', VISITOR_C, 404),
+        at('07/Oct/2026:09:00:05', '/', FIREFOX, VISITOR_D),
+        '',
+      ].join('\n'),
+    );
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    expect(totalsOf(s).filter((l) => /\t(visits|views|notfound)\t/.test(l))).toEqual([
+      row('2026-10-07', REPORT, 'views', '-', 1),
+      row('2026-10-07', REPORT, 'visits', '-', 1),
+    ]);
+  });
+
+  it('holds no address, no visitor’s number, no browser string and no query string, in the file or on the page, which loads nothing', () => {
+    const s = stage();
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    expectNobody(s, r);
+    const page = pageOf(s);
+    for (const [where, text] of [
+      ['totals.tsv', readFileSync(totalsFile(s), 'utf8')],
+      ['trends.html', page],
+    ] as const) {
+      expect(text, `${where} holds a visitor's number`).not.toMatch(/\bv\d+\b/);
+      for (const w of ['Mozilla', 'Gecko', 'AppleWebKit', 'Googlebot', 'curl', 'mail.example.net', 'linkedin', '(an address)']) {
+        expect(text.includes(w), `${where} holds ${w}`).toBe(false);
+      }
+    }
+    expect(page, 'the page loads something, or runs something').not.toMatch(/<script|<link|<img|<iframe|https?:\/\/|url\(|@import/i);
+    expect(page).toMatch(/^<!doctype html>/);
+    expect(page).toMatch(/<\/html>\n$/);
+  });
+
+  it('writes both again byte for byte the same when run again on the same log', () => {
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    const totals = readFileSync(totalsFile(s), 'utf8');
+    const page = pageOf(s);
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    expect(readFileSync(totalsFile(s), 'utf8')).toBe(totals);
+    expect(pageOf(s)).toBe(page);
+  });
+
+  it('adds up two containers’ lines for one day: a deploy’s day is the report before and the report after', () => {
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    const firstLines = totalsOf(s);
+    container(
+      s,
+      ID_SECOND,
+      '2026-10-08T12:00:00Z',
+      [
+        at('08/Oct/2026:13:00:00', '/', FIREFOX, VISITOR_A),
+        at('08/Oct/2026:13:00:05', '/prices.html', FIREFOX, VISITOR_A),
+        at('08/Oct/2026:14:00:00', '/nl/', IPHONE, VISITOR_B),
+        '',
+      ].join('\n'),
+    );
+    const r = run(s, { STUB_IDS: ID_SECOND });
+    expect(r.status, r.out).toBe(0);
+    const second = `2026-10-08-120000-${ID_SECOND.slice(0, 12)}`;
+    const t = totalsOf(s);
+    expect(t.filter((l) => l.includes(REPORT)), 'the earlier container’s lines are as they were').toEqual(firstLines);
+    expect(t).toContain(row('2026-10-08', second, 'visits', '-', 2));
+    expect(t).toContain(row('2026-10-08', second, 'views', '-', 3));
+    const page = pageOf(s);
+    // Visits 5 + 2, page views 8 + 3, not found 1 + 0.
+    expect(page).toContain('<tr><th scope="row">Thu 8 Oct</th><td>7</td><td>11</td><td>1</td></tr>');
+    expect(page).toContain('title="Thu 8 Oct: a new release went live"');
+  });
+
+  it('keeps the count of a day the log no longer holds, and of a week whose count went down', () => {
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    const before = totalsOf(s);
+    // The log driver rotated: what the log still holds starts on 8 October.
+    container(
+      s,
+      ID_FIRST,
+      '2026-10-07T03:12:45.123456789Z',
+      LOG.split('\n')
+        .filter((l) => !l.includes('07/Oct/2026'))
+        .join('\n'),
+    );
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    expect(totalsOf(s)).toEqual(before);
+  });
+
+  it('puts the days at the turn of a year in their ISO weeks: 31 Dec 2026 and 1 Jan 2027 in 2026-W53, 4 Jan 2027 in 2027-W01', () => {
+    const s = stage();
+    container(
+      s,
+      ID_FIRST,
+      '2026-12-30T08:00:00Z',
+      [
+        at('31/Dec/2026:10:00:00', '/', FIREFOX, VISITOR_A),
+        at('31/Dec/2026:10:00:01', '/', FIREFOX, VISITOR_B),
+        at('01/Jan/2027:10:00:00', '/', FIREFOX, VISITOR_C),
+        at('04/Jan/2027:10:00:00', '/', FIREFOX, VISITOR_D),
+        at('04/Jan/2027:10:00:01', '/', FIREFOX, VISITOR_E),
+        at('04/Jan/2027:10:00:02', '/', FIREFOX, VISITOR_F),
+        '',
+      ].join('\n'),
+    );
+    const r = run(s, { STUB_TODAY: '2027-01-05' });
+    expect(r.status, r.out).toBe(0);
+    const report = `2026-12-30-080000-${ID_FIRST.slice(0, 12)}`;
+    expect(totalsOf(s).filter((l) => l.includes('\tpage\t'))).toEqual([
+      row('2026-W53', report, 'page', '/', 3),
+      row('2027-W01', report, 'page', '/', 3),
+    ]);
+  });
+
+  it('draws the page with one day counted, saying there are not enough days and weeks yet, and with none but today', () => {
+    const s = stage();
+    container(s, ID_FIRST, '2026-10-07T03:12:45Z', [at('07/Oct/2026:09:00:00', '/', FIREFOX, VISITOR_A), ''].join('\n'));
+    const r = run(s, { STUB_TODAY: '2026-10-08' });
+    expect(r.status, r.out).toBe(0);
+    const page = pageOf(s);
+    expect(page).toContain('Not enough days yet');
+    expect(page).toContain('Not enough weeks yet');
+    expect(page).not.toMatch(/\bNaN\b|Infinity|\bnan\b|\binf\b/i);
+    expect(page).toMatch(/<\/html>\n$/);
+    const today = run(s, { STUB_TODAY: '2026-10-07' });
+    expect(today.status, today.out).toBe(0);
+    expect(pageOf(s)).toContain('Nothing to show yet');
+  });
+
+  it('does not write over a totals file it cannot read: exit 1, and the file and the page as they were', () => {
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    writeFileSync(totalsFile(s), `${readFileSync(totalsFile(s), 'utf8')}a line of another shape\n`);
+    const before = filesUnder(visitsDir(s));
+    const r = run(s);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toMatch(/totals\.tsv holds a line this run cannot read, so it was not written over/);
+    expect(filesUnder(visitsDir(s))).toEqual(before);
   });
 });
 
