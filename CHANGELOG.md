@@ -21,7 +21,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (`MAX_MIGRATIONS_PER_ORGANISATION` unset) is 12, what Free runs, where it was 6. The website's
   nginx configuration changed, so the next deploy reloads it. The terms' §6 says the same of Free,
   *for one person, 12 migrations at the same time and up to 150 GB*, in both languages, edited
-  in place under 1.0 (the owner: *"We have no users yet, so text versioning stays 1.0"*).
+  in place under 1.0 (the owner: *"We have no users yet, so text versioning stayes 1.0"*).
 - **The support screen's three screens across every organisation are buttons, and the
   organisations have a heading of their own** (the owner, 2026-12-06: *"I lacks buttons; the log,
   invoice and money give back are plain links. Please fit in the UX."*). *The log*, *Invoices kept

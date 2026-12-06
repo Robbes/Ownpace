@@ -889,7 +889,7 @@ organisation, which says what Free runs (`migration-cap.ts`: 12, was 6); the pri
 home page and *How it works*, in both languages; the site's nginx, whose script exception went
 with the estimate. The terms' §6, in both languages: Free is *for one person, 12 migrations at
 the same time and up to 150 GB*, where it said six, edited in place under 1.0 on the owner's
-word that there are no users yet (*"We have no users yet, so text versioning stays 1.0"*,
+word that there are no users yet (*"We have no users yet, so text versioning stayes 1.0"*,
 2026-12-06; `site/legal/README.md`).
 
 ## Amendment log
@@ -974,7 +974,7 @@ word that there are no users yet (*"We have no users yet, so text versioning sta
   and prices unchanged; past Large, *talk to us* as before. The estimate page is removed and
   its addresses answer 301 to the pricing page; the pricing page leads with people. Terms §6
   says twelve for one person on Free, edited in place under 1.0 (owner: *"We have no users yet,
-  so text versioning stays 1.0"*). Record: *Amendment 2026-12-06 — plans
+  so text versioning stayes 1.0"*). Record: *Amendment 2026-12-06 — plans
   counted in people, twelve at the same time each, and no estimate page*.
 
 The full record, word for word as it read before this consolidation:

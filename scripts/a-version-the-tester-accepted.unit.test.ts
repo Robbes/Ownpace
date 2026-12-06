@@ -199,7 +199,7 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   'privacy.md@1.0': '9577146df18970665c4951a435e4d50c535e0172752404b0793cd87d315df1fa',
   'privacy.nl.md@1.0': '1e26b6869d43cbe64975a0c19bd57c4f30857966763d436225794c5383da8bf7',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
-  // versioning stays 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
+  // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one
   // person, 12 migrations at the same time and up to 150 GB" / "voor één persoon, 12 migraties
   // tegelijk en tot 150 GB", where it said six / zes. The Last updated line moved to 2026-12-06,

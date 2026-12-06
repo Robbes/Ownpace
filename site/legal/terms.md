@@ -597,7 +597,7 @@
   ACCEPTED_WORDS re-pins both files under 1.0.
 
   Still 1.0, edited in place on 2026-12-06, on the owner's word (verbatim: "We have no users
-  yet, so text versioning stays 1.0"): plans are counted in people since ADR-0014's amendment of
+  yet, so text versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of
   2026-12-06, each person counting for 12 migrations at the same time, so §6's Free bullet says
   "for one person, 12 migrations at the same time and up to 150 GB" / "voor één persoon, 12
   migraties tegelijk en tot 150 GB", in the pricing page's words, where it said six / zes. The
