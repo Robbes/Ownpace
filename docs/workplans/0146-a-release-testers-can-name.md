@@ -2,7 +2,41 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-05 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: `v0.2.0-alpha.29` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-12-06. Times are UTC.
+
+- **C is `484fe124`**, the squash of #2332, merged at 02:20:10: keeping flags in step can no longer
+  fail a pass, and the managed smoke waits for a pass the sync tick queued before it takes a
+  grant's migrations back. C moved four times after the fold (#2329, `99debb7a`, 2026-12-05
+  18:36:50): to the Dependabot pull requests as one (#2330, `36b01aec`, 22:18:43), to 0171 T8
+  (#2331, `f008c791`, 00:15:54), back to `36b01aec` when E2E (managed) #661 failed on `f008c791`
+  (no merge), and to #2332 on the owner's word of the same night. The waiver (#2322, `c5ccee4a`)
+  merged on 2026-12-05 at 19:00:42, before all of them; it names the version, so it stood at each
+  C. Nothing else merged before the tag. On C, all green: CI run 47597685289, Security Scan run
+  47597685204, Images run 47597685218, Semgrep, CodeQL and Dockerfile lint. The image scan
+  dispatched on `main` at C after its Images run, 47598053639, said *"Nothing blocks a release
+  from this commit: 6 findings are accepted"*. The Windows run of C, 47597696652, green.
+- **In the counted nights' place**, waived for alpha.29 in the owner's words of 2026-12-05 (in
+  their words: "waived"), the three E2E lanes on C, one at a time from 02:20: E2E (managed) run
+  47597699023, E2E (self-hosted) on Postgres 47598315843 and on PGlite 47599106763, each green on
+  its first attempt.
+- **On the way**, Images run #3452 on `f008c791` failed in an emulated build of the worker's
+  image, an illegal instruction in `pnpm install`, as the web image's emulated build had in the
+  first attempt of #3451 on `36b01aec` (Node 26.14.0 since #2330). It was not run again; the
+  builds on C passed on their first attempt, and so did the four on the tag. Building those
+  images without the emulator is on alpha.30's list.
+- **The Release**, run 47630143707 (#68), dispatched by the owner from their own account at
+  08:52:43 with C and the waiver's words: preflight green at 08:53:36, the owner's approval at
+  08:54:39, the gate scan on exactly C green at 08:56:09, the tag at 08:56:26, the Security Scan,
+  the Windows zip and the images published on the tag, and verify green at 09:01:23.
+- **The tag.** `v0.2.0-alpha.29` is tag object `c8b8e7c9…` on `484fe124`, made by Release; the
+  release page is a pre-release, published at 08:57:41.
+- **After the tag**, the image scan dispatched on `main` (`484fe124`), run 47631068213, green: it
+  said the same, *"Nothing blocks a release from this commit: 6 findings are accepted"*.
+- **Live** goes from alpha.28 to alpha.29; no migration and no job schema moved since alpha.28, so
+  that deploy is reversible.
 
 **2026-12-06: alpha.29's C moves to T8's gap and the smoke's take-back (T2).** On `f008c791`
 (#2331, then C), E2E (managed) run #661 failed at 00:21 UTC: one `run-delta-sync` job of the run's
