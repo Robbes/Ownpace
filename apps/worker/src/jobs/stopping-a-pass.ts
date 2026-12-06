@@ -144,3 +144,48 @@ export async function whyThisDataTypeStops(
 ): Promise<PassStopReason | null> {
   return stopReasonOf(await passStepBefore(db, tenantId, mappingId, domain));
 }
+
+/**
+ * A MIGRATION DELETED WHILE ITS PASS WAITED IN THE QUEUE (the owner's choice
+ * of 2026-12-06, for alpha.30).
+ *
+ * The sync tick queues a pass for a migration as soon as one is due, and a
+ * pass that is queued has no run row yet. When the migration's owner deleted
+ * it before the pass started, the pass opened its run row for a migration that
+ * no longer existed: the insert failed at the row's reference to it
+ * (`run_mapping_id_fkey`), so did each of the job's retries, and the plane was
+ * left with a failed job for a migration nobody has any more. The managed
+ * smoke met it first, as a race of its own (E2E (managed) #659 and #661; its
+ * take-back now waits for the pass, #2332). The product had the same race, and
+ * such a pass now ends without an error: nothing is left for it to copy, and
+ * nothing failed.
+ *
+ * Asked once, before the run row is opened, of the reader every other gate
+ * asks: no row is a migration that is gone, as `haltFrom` reads it. Deleted
+ * after this read and before the insert, the insert's own refusal says the
+ * same (`aRunRowForAMigrationGone`), and the pass ends the same way.
+ */
+export async function migrationIsGone(
+  db: Pool,
+  tenantId: TenantId,
+  mappingId: MappingId,
+): Promise<boolean> {
+  return withTenant(db, tenantId, async (tx) => (await readPathPhases(tx, tenantId, mappingId)) === null);
+}
+
+/**
+ * Was the run row refused because its migration is gone? The foreign key from
+ * `run` to `mailbox_mapping` (23503, `run_mapping_id_fkey`), and nothing else:
+ * any other refusal still fails the pass. Read through the causes, because
+ * drizzle wraps the driver's error and keeps it as `cause`
+ * (`access-requests.ts` learnt the same), and no deeper than a few of them.
+ */
+export function aRunRowForAMigrationGone(error: unknown): boolean {
+  let e: unknown = error;
+  for (let depth = 0; depth < 5 && typeof e === 'object' && e !== null; depth += 1) {
+    const { code, constraint } = e as { code?: unknown; constraint?: unknown };
+    if (code === '23503' && constraint === 'run_mapping_id_fkey') return true;
+    e = (e as { cause?: unknown }).cause;
+  }
+  return false;
+}

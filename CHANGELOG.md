@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A pass queued for a migration its owner then deleted ends without an error** (the owner,
+  2026-12-06: *"Shall I make the worker end such a pass quietly in alpha.30: yes."*). The sync tick
+  queues a pass as soon as one is due, and a pass that is queued has no run row yet. Deleted before
+  it started, the migration was gone when the pass opened its run row: the insert failed at the
+  row's foreign key to it (`run_mapping_id_fkey`), and so did each of the job's retries, leaving a
+  failed job for a migration nobody has any more. It is the product's twin of the managed smoke's
+  race (E2E (managed) #659 and #661; the smoke's take-back waits since alpha.29). The pass now asks
+  whether its migration is still there before it opens the run row, and ends when it is not: no run
+  row, no data type started, nothing failed. Deleted after that question and before the insert, the
+  insert's own refusal is read the same way; any other refusal still fails the pass, through the
+  same error as before. A final sync that asked for a data type of a migration that is gone is told
+  it did not finish. `apps/worker/src/jobs/a-pass-for-a-migration-gone-ends-quietly.unit.test.ts`
+  runs the pass over a real ledger: both deletions failed it before the change.
+
 ## [0.2.0-alpha.29] - 2026-12-05
 
 The website's visits over time (plan 0183): the daily count keeps totals per day and per week
