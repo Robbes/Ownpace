@@ -4,6 +4,54 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06: `v0.2.0-alpha.30` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-12-06. Times are UTC.
+
+- **C is `3a1d1ae5`**, the squash of the fold (#2337), merged at 12:45:52: a sync pass for a
+  migration that is gone ends without an error (#2334), and each published image is built on
+  runners of its own two platforms, nothing emulated (#2335). The fold was pushed twice: its first
+  head called live's deploy from alpha.28 reversible, and the second says one-way by
+  `deploy-live.sh`'s rule, for pg-boss's version alone. The waiver (#2338, `3d28ebaf`) merged at
+  13:32:31, after C and once the three E2E lanes had all started on it; nothing else merged before
+  the tag. On C, all green: CI run 47651097349, Security Scan run 47651097367, Images run
+  47651097313 (eight build legs, each on a runner of its own platform, and four `publish` legs
+  that joined both platforms, signed the index and read back both SBOMs), Semgrep, CodeQL and
+  Dockerfile lint. The image scan dispatched on `main` at C after its Images run, 47651368231,
+  said *"Nothing blocks a release from this commit: 6 findings are accepted"*. The Windows run of
+  C, 47651118535, green.
+- **In the counted nights' place**, waived for alpha.30 in the owner's words of 2026-12-06 (in
+  their words: "waived"), the three E2E lanes on C, one at a time from 12:46: E2E (managed) run
+  47651110858, E2E (self-hosted) on Postgres 47651691895 and, after the daily duties' quiet
+  window, on PGlite 47655501918, each green on its first attempt.
+- **The Release.** Its preflight on its own, run 47657460889 (#69), at 13:52, green. Then run
+  47657967115 (#70), dispatched by the owner from their own account at 13:57 with C and the
+  waiver's words: preflight green at 13:58:12, the owner's approval at 13:58:37, the gate scan on
+  exactly C, 47658095931, green at 14:00:01, the tag at 14:00:29, the Security Scan, the Windows
+  zip and the images published on the tag (the first release whose images `publish` joined from
+  builds on their own platforms, in 3 min 20 s), and verify green at 14:06:28.
+- **The tag.** `v0.2.0-alpha.30` is tag object `628803d7…` on `3a1d1ae5`, made by Release; the
+  release page is a pre-release, published at 14:01:52.
+- **After the tag**, the image scan dispatched on `main` (`3d28ebaf`, the waiver on C; no image
+  moved), run 47658998704, green: it said the same, *"Nothing blocks a release from this commit: 6
+  findings are accepted"*.
+- **Live** goes from alpha.28 to alpha.30; it never took alpha.29. No migration moved since
+  alpha.28, and pg-boss's job schema stays 48, but pg-boss's version moved from 12.40.0 to 12.40.1
+  with alpha.29 (#2330), so by `deploy-live.sh`'s rule that deploy is one-way. alpha.29's entry
+  below calls its own deploy from alpha.28 reversible; by the same rule it was one-way (the fold's
+  entry says so too).
+
+**2026-12-06: alpha.30's counted nights waived, in the owner's words (T4).** The owner wrote, on
+2026-12-06, of alpha.30: *"I waive all nights and waiting."*, with *"Continue with Alpha 30. Put in
+it what we need and finalize it."*; the fold said its waiver would be a pull request of its own
+after C, with those words. This is it. `v0.2.0-alpha.30` joins `WAIVER_VERSIONS` in
+`scripts/release-nights.mjs`; both list guards name it, and `v0.2.0-alpha.31` is now the version a
+waiver is refused for; `docs/release.md` lists it. It waives the nights and nothing else: the
+commit, the gates and the E2E runs in their place are read as for alpha.29. **C is the fold's
+squash, `3a1d1ae5`** (#2337, merged 12:45:52 UTC). On C the three E2E lanes run one at a time,
+dispatched on `main` after C: E2E (managed), then E2E (self-hosted) on Postgres and on PGlite; the
+release's entry names each run and its result. It merges after C and before the dispatch: the
+Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`.
+
 **2026-12-06: alpha.30 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.30`, dated
 2026-12-06, and `package.json`, the API description's `info.version` and
 `scripts/release-line.json` name it. It carries a sync pass for a migration that is gone ending
