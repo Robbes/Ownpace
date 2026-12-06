@@ -15,6 +15,8 @@
  * 
  * See docs/architecture/solution-architecture.md §11 (DNS switch procedure)
  */
+import { flooredFetch } from '@openmig/shared/tls-floor';
+
 
 /** Public DNS resolvers for consensus checking (DoH endpoints) */
 export const PUBLIC_DNS_RESOLVERS = [
@@ -71,7 +73,7 @@ async function queryDoh(
   try {
     const dohUrl = `${resolver.url}?name=${encodeURIComponent(domain)}&type=${recordType}`;
 
-    const response = await fetch(dohUrl, {
+    const response = await flooredFetch(dohUrl, {
       headers: {
         'Accept': 'application/dns-json',
       },

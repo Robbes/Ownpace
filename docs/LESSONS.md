@@ -670,6 +670,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/selfhost/src/index.ts`
 
+- [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-lane-one-edition-runs-and-the-other-does-not](../scripts/a-lane-one-edition-runs-and-the-other-does-not.unit.test.ts) — A LANE ONE EDITION RUNS AND THE OTHER DOES NOT (workplan 0117 T1 slice 2; owner decisions D6 and D4).
 - [a-pause-a-dispatcher-called-a-finish](../scripts/a-pause-a-dispatcher-called-a-finish.unit.test.ts) — Both dispatchers must tell a stop from a finish, and neither may bill a negative hour for it.
@@ -2520,6 +2521,10 @@ reading a file drops off its entry by itself.
 
 - [a-warning-the-check-keeps](../scripts/a-warning-the-check-keeps.unit.test.ts) — A WARNING THAT PROMISED A CHECK MAIL NEVER HAD (workplan 0144 T4, 0149 T6).
 
+### `packages/connectors/src/msal-network-client.ts`
+
+- [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+
 ### `packages/connectors/src/nextcloud-ocs.integration.test.ts`
 
 - [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
@@ -3152,6 +3157,10 @@ reading a file drops off its entry by itself.
 
 - [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts) — A DECLARATION THE SERVER HONOURED AND THE SCREEN COULD NOT SEE.
 - [a-domain-union-typed-out-by-hand](../scripts/a-domain-union-typed-out-by-hand.unit.test.ts) — The sync domains are ONE list — nobody types the four out again (workplan 0113 T1).
+
+### `packages/shared/src/tls-floor.ts`
+
+- [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 
 ### `packages/shared/src/verification-report.ts`
 
@@ -4127,6 +4136,7 @@ Reads:
 - `apps/api/src/routes/platform-status.ts`
 - `apps/api/src/routes/ready.ts`
 - `apps/api/src/services/zammad.ts`
+- `apps/selfhost/src/index.ts`
 - `apps/worker/src/cli/index.ts`
 - `apps/worker/src/cli/measure-google-sync.ts`
 - `apps/worker/src/jobs/managed-drift-detect.ts`
@@ -4153,6 +4163,7 @@ Reads:
 - `packages/connectors/src/imapflow-source.ts`
 - `packages/connectors/src/jmap-contact-target.ts`
 - `packages/connectors/src/jmap-file-target.ts`
+- `packages/connectors/src/msal-network-client.ts`
 - `packages/connectors/src/token-provider.ts`
 - `packages/connectors/src/token-revoker.ts`
 - `packages/connectors/src/webdav-source.ts`
@@ -4175,6 +4186,7 @@ Reads:
 - `packages/orchestration/src/soverin-kind.ts`
 - `packages/orchestration/src/target-scheduling.ts`
 - `packages/shared/src/reachable-host.ts`
+- `packages/shared/src/tls-floor.ts`
 
 ### [a-client-the-worker-never-got](../scripts/a-client-the-worker-never-got.unit.test.ts)
 

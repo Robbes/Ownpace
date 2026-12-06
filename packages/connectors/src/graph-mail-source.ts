@@ -46,6 +46,7 @@ import type { GraphMailFolder, GraphMessage, GraphPage } from './graph-mail-sour
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
 const MAIL_FACE = { face: 'Mail', scope: 'Mail.Read' } as const;
@@ -422,7 +423,7 @@ function keywordsFrom(m: GraphMessage): ReadonlyArray<MailKeyword> {
 function createDefaultHttpClient(): HttpClient {
   return {
     async request(options: HttpRequestOptions): Promise<HttpResponse> {
-      const response = await fetch(options.url, {
+      const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
         body: typeof options.body === 'string' ? options.body : undefined,

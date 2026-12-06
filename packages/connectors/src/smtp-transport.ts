@@ -28,6 +28,7 @@
 
 import { createTransport, type Transporter } from 'nodemailer';
 import type { MailTransport, SmtpSettings } from '@openmig/shared';
+import { tlsFloorFor } from '@openmig/shared';
 
 /**
  * How long a send may wait on the relay, in milliseconds, at each of
@@ -59,6 +60,10 @@ export interface SmtpTimeouts {
 export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): MailTransport {
   let transporter: Transporter | undefined;
 
+  const tls = {
+    ...tlsFloorFor(smtp.host),
+    ...(smtp.allowSelfSignedCertificate ? { rejectUnauthorized: false } : {}),
+  };
   const connect = (): Transporter => {
     transporter ??= createTransport({
       host: smtp.host,
@@ -78,9 +83,12 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
       // implicit TLS, the connection must upgrade or the send fails. A catcher
       // with no login is untouched.
       ...(smtp.user && !smtp.secure ? { requireTLS: true } : {}),
-      // Only ever reaches nodemailer when the setting survived
-      // `readNotifierConfig`, which refuses it outright in production.
-      ...(smtp.allowSelfSignedCertificate ? { tls: { rejectUnauthorized: false } } : {}),
+      // TLS 1.3 to a relay at Google or Microsoft (`smtp.gmail.com`,
+      // `smtp.office365.com`), and Node's default floor for any other
+      // (workplan 0185 T2). The self-signed opt-out only ever reaches
+      // nodemailer when the setting survived `readNotifierConfig`, which
+      // refuses it outright in production.
+      ...(Object.keys(tls).length > 0 ? { tls } : {}),
       ...(smtp.user
         ? { auth: { user: smtp.user, ...(smtp.password ? { pass: smtp.password } : {}) } }
         : {}),

@@ -50,6 +50,8 @@ import type { ArchiveSource, SourceConfig, ProbeOutcome, ProbeUnit } from '@open
 import { parseArchiveSource } from '@openmig/shared';
 import { isTemporaryFailure, plainFailureText, providerAnswerFromError, type PlainFailure } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
+import { watchTlsVersions } from '@openmig/shared/tls-versions-seen';
+import { tlsOlderThanWeAcceptIn, type TlsVersionSeen } from '@openmig/shared';
 import { ARCHIVE_CONNECTION_KIND, archiveReaderForLocation } from './archive-source-factory.ts';
 import { CalDAVSource, CarddavSource, DropboxFileSource, WebdavFileSource } from '@openmig/connectors';
 import { measureTargetScheduling } from './target-scheduling.ts';
@@ -101,12 +103,23 @@ import {
 } from './account-qualification.ts';
 
 /**
+ * WHAT A TEST'S CONNECTIONS USED (workplan 0185 T2; ADR-0037 decision 5):
+ * each host its connections reached, by the name they were asked for, and the
+ * TLS version they used, `null` for one without TLS. Every kind of server, a
+ * customer's own included. `withProbeDeadline` sets it on every probe; a
+ * caller that does more work for the same Test (the qualification) adds what
+ * that work saw.
+ */
+type TlsSeen = { readonly tls?: readonly TlsVersionSeen[] };
+
+/**
  * One probe's outcome. Never a throw for a provider-side failure: "your
  * password is wrong" is an ANSWER the person asked for, not an error, and it
  * arrives verbatim — the same sentence a sync pass would have failed with,
  * shown before anything was created instead of after (rule 9).
  */
-export type ProbeResult =
+export type ProbeResult = TlsSeen &
+  (
   | {
       readonly ok: true;
       readonly detail: string;
@@ -159,7 +172,8 @@ export type ProbeResult =
        * anybody out.
        */
       readonly refusedLogin?: true;
-    };
+    }
+  );
 
 /**
  * Whether a failure is the server refusing the credentials (0174 §5.4), read
@@ -235,24 +249,49 @@ function timedOut(ms: number): ProbeResult {
   };
 }
 
-/** Run one probe under the deadline: the first of the two answers wins. */
+/**
+ * Run one probe under the deadline: the first of the two answers wins. Either
+ * way it says the TLS version each of the probe's connections used, so far
+ * (workplan 0185 T2).
+ */
 export function withProbeDeadline(
   run: () => Promise<ProbeResult>,
   ms = PROBE_DEADLINE_MS,
 ): Promise<ProbeResult> {
   return new Promise<ProbeResult>((resolve) => {
-    const timer = setTimeout(() => resolve(timedOut(ms)), ms);
-    run().then(
+    const watched = watchTlsVersions(run);
+    const timer = setTimeout(() => resolve({ ...timedOut(ms), tls: watched.seen() }), ms);
+    watched.done.then(
       (result) => {
         clearTimeout(timer);
-        resolve(result);
+        resolve({ ...result, tls: watched.seen() });
       },
       (err: unknown) => {
         clearTimeout(timer);
-        resolve(providerRefused(err));
+        resolve({ ...providerRefused(err), tls: watched.seen() });
       },
     );
   });
+}
+
+/**
+ * A NAMED PROVIDER BELOW TLS 1.3 (workplan 0185 T2): our sentence and its
+ * Dutch, never the provider's words or a network fault, wherever under the
+ * error it sits.
+ */
+function olderThanWeAccept(err: unknown): Extract<ProbeResult, { ok: false }> | undefined {
+  const refusal = tlsOlderThanWeAcceptIn(err);
+  if (refusal === undefined) return undefined;
+  return {
+    ok: false,
+    reason: refusal.reason,
+    outcome: {
+      code: 'tlsOlderThanWeAccept',
+      provider: refusal.provider,
+      reason: refusal.reason,
+      reasonNl: refusal.reasonNl,
+    },
+  };
 }
 
 /**
@@ -311,6 +350,8 @@ function providerAnswered(plain: PlainFailure): ProbeResult {
 
 function providerRefused(err: unknown, kind?: string, typedHost = false): ProbeResult {
   if (isCredentialRefusal(err)) return refusedByUs(err.refusal);
+  const belowTheFloor = olderThanWeAccept(err);
+  if (belowTheFloor !== undefined) return belowTheFloor;
   // A THIRD CASE, between the two above (workplan 0115 T5): the provider's
   // error IS theirs, and we still know what it means better than they said it.
   // Apple refuses an Apple Account password over IMAP and DAV by design, and
@@ -414,6 +455,7 @@ async function probeMicrosoftAccount(
     // knows what is wrong, in our words when the fault is ours (a stored
     // field missing) and in Microsoft's when it is theirs (the exchange
     // refused), so that is what the Test says.
+    if (grant.belowTheFloor !== undefined) return olderThanWeAccept(grant.belowTheFloor)!;
     return grant.refusal
       ? refusedByUs(grant.refusal)
       : grant.plain
@@ -455,6 +497,8 @@ async function probeGoogleAccount(
 ): Promise<ProbeResult> {
   const faces = googleFacesInProbeOrder();
   const grant = await readGoogleGrant(creds, deps.googleTokenEndpoint);
+  // Google below TLS 1.3 (workplan 0185 T2): said now, as the face would only say it again.
+  if (!grant.ok && grant.belowTheFloor !== undefined) return olderThanWeAccept(grant.belowTheFloor)!;
   const face: GoogleGrantDomain = grant.ok
     ? (faces.find((f) => googleGrantCarries(f, grant.granted)) ?? 'calendar')
     : 'calendar';

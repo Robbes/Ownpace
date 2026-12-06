@@ -48,6 +48,8 @@ export const aliases = {
   '@openmig/scheduler/in-process': resolve(rootDir, 'packages/scheduler/src/scheduler.ts'),
   '@openmig/scheduler/pg-boss': resolve(rootDir, 'packages/scheduler/src/pg-boss/index.ts'),
   '@openmig/shared/reachable-host': resolve(rootDir, 'packages/shared/src/reachable-host.ts'),
+  '@openmig/shared/tls-floor': resolve(rootDir, 'packages/shared/src/tls-floor.ts'),
+  '@openmig/shared/tls-versions-seen': resolve(rootDir, 'packages/shared/src/tls-versions-seen.ts'),
   '@openmig/connectors/caldav-source': resolve(rootDir, 'packages/connectors/src/caldav-source.ts'),
   '@openmig/connectors/caldav-source.types': resolve(rootDir, 'packages/connectors/src/caldav-source.types.ts'),
   '@openmig/connectors/carddav-source': resolve(rootDir, 'packages/connectors/src/carddav-source.ts'),

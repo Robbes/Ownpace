@@ -38,6 +38,7 @@
 // The authorize endpoint is in the shared package since 0163 T4: the web app
 // follows the consent address only on its host, so both read the one constant.
 import { DROPBOX_AUTH_ENDPOINT, type Bilingual } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 export const DROPBOX_TOKEN_ENDPOINT = 'https://api.dropboxapi.com/oauth2/token';
 
@@ -197,7 +198,7 @@ export function unexpectedDropboxScopes(granted: ReadonlyArray<string>): string[
 
 export async function exchangeDropboxCode(
   p: { code: string; clientId: string; clientSecret: string; redirectUri: string },
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = flooredFetch,
 ): Promise<DropboxExchangeResult> {
   const body = new URLSearchParams({
     code: p.code,
@@ -303,7 +304,7 @@ export interface DropboxSignedIn {
  */
 export async function dropboxSignedInAccount(
   p: { readonly accessToken: string | undefined },
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = flooredFetch,
 ): Promise<DropboxSignedIn | null> {
   if (!p.accessToken) return null;
   // An RPC route with no arguments: no body and no Content-Type, as Dropbox

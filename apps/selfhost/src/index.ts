@@ -210,11 +210,15 @@ import {
   itemsHandled,
   passCounts,
 } from '@openmig/core';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
-/** Graph speaks plain JSON over fetch; the detector needs nothing more. */
+/**
+ * Graph speaks plain JSON over fetch; the detector needs nothing more. Held to
+ * TLS 1.3, as every request to Microsoft is (workplan 0185 T2).
+ */
 const detectorHttpClient: HttpClient = {
   async request({ url, method, headers }) {
-    const res = await fetch(url, { method, headers });
+    const res = await flooredFetch(url, { method, headers });
     return { status: res.status, body: await res.text(), headers: {} };
   },
 };
@@ -4279,11 +4283,12 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
 
 /**
  * Graph's and Gmail's answers for Finish's addresses (0171 T10): two public
- * hosts, asked with plain `fetch` as the appliance asks every host.
+ * hosts, asked with `flooredFetch`, which holds both to TLS 1.3 (workplan
+ * 0185 T2) and is otherwise the `fetch` the appliance asks every host with.
  */
 const finishHttp: HttpClient = {
   async request({ url, method, headers }) {
-    const r = await fetch(url, { method, headers });
+    const r = await flooredFetch(url, { method, headers });
     return { status: r.status, body: await r.text(), headers: {} };
   },
 };

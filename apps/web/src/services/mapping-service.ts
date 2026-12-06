@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import apiClient from './api.ts';
 import { z } from 'zod';
-import type { PlainFailure, ProbeOutcome, SoverinRecord, WhatHappenedAnswer } from '@openmig/shared';
+import type { PlainFailure, ProbeOutcome, SoverinRecord, TlsVersionSeen, WhatHappenedAnswer } from '@openmig/shared';
 import { DOMAIN_STATES, FAILURE_CATEGORIES, FAILURE_SIDES, MAPPING_LIFECYCLES, isGuideHandle } from '@openmig/shared';
 import type {
   DiscoveryRecord,
@@ -949,6 +949,12 @@ export interface TestConnectionResult {
    * says "still measuring" rather than showing nothing.
    */
   qualificationPending?: boolean;
+  /**
+   * What the Test's connections used (workplan 0185 T2): each host, by the
+   * name it was asked for, and its TLS version, `null` without TLS. Absent
+   * from an API before it. `tlsText` says it.
+   */
+  tls?: readonly TlsVersionSeen[];
   /**
    * DAV targets only (0105 T0): what this target will DO with the calendar
    * objects a migration writes, measured by one OPTIONS at test time.

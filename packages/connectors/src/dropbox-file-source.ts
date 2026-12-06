@@ -60,6 +60,7 @@ import type {
 // keeps resolving either way and can be retargeted when that lands.
 import { STREAM_FILES_LARGER_THAN_BYTES } from './webdav-source.ts';
 import { splitByWindow } from './file-window.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** What the transport hands back — named so `download()` can promise it. */
 type DropboxResponse = Awaited<ReturnType<DropboxTransport>>;
@@ -256,7 +257,7 @@ export function dropboxTransport(
           ...(init.body !== undefined ? { body: init.body } : {}),
         },
         'dropbox',
-        fetch,
+        flooredFetch,
       );
       if (!DROPBOX_OWN_TROUBLE.has(response.status) || attempt >= DROPBOX_TROUBLE_ATTEMPTS) return response;
       // Read to the end, so the connection can be used again.

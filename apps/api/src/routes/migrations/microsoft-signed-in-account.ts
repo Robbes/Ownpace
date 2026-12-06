@@ -30,6 +30,7 @@
  * failure to reach Microsoft at all is thrown, never turned into null (hard
  * rule 9): the person is then told nothing was kept, and the link is unused.
  */
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /**
  * The tenant id Microsoft gives every personal (consumer) account. Microsoft's
@@ -104,7 +105,7 @@ export interface MicrosoftSignedIn {
  */
 export async function microsoftSignedInAccount(
   p: { readonly idToken: unknown; readonly accessToken: string | undefined; readonly clientId: string },
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = flooredFetch,
 ): Promise<MicrosoftSignedIn | null> {
   const claims = microsoftIdClaims(p.idToken, p.clientId);
   if (claims === null) return null;

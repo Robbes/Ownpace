@@ -56,7 +56,8 @@ import {
   providerAnswerFromResponse,
   shownFields,
 } from '@openmig/shared';
-import type { BilingualRefusal, DiscoveryDomain, PlainFailure, ProbeUnit, SourceConfig } from '@openmig/shared';
+import type { BilingualRefusal, DiscoveryDomain, PlainFailure, ProbeUnit, SourceConfig, TlsOlderThanWeAccept } from '@openmig/shared';
+import { tlsOlderThanWeAcceptIn } from '@openmig/shared';
 import {
   buildCalendarSourceFromConnection,
   buildContactSourceFromConnection,
@@ -75,6 +76,7 @@ import type { AccountQualification, MeasuredVolume, QualifiedDomain } from './ac
  * would have been a cycle. Every existing importer keeps its import.
  */
 import { MICROSOFT_ACCOUNT_KIND, isMicrosoftGrantKind } from './graph-domain-source-factory.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 export { MICROSOFT_ACCOUNT_KIND, isMicrosoftGrantKind };
 
 /**
@@ -111,6 +113,8 @@ export type MicrosoftGrantRead =
        *  needs — so the probe can answer in the credential vocabulary, in
        *  both languages, rather than as a provider's refusal. */
       readonly refusal?: BilingualRefusal;
+      /** Microsoft answered below TLS 1.3 (workplan 0185 T2): our refusal, in both languages. */
+      readonly belowTheFloor?: TlsOlderThanWeAccept;
     };
 
 /** The two fields as the Accounts form names them (the owner, 2026-10-14). */
@@ -189,12 +193,14 @@ export async function readMicrosoftGrant(
   });
   let response: Response;
   try {
-    response = await fetch(tokenEndpoint, {
+    response = await flooredFetch(tokenEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
     });
   } catch (err) {
+    const belowTheFloor = tlsOlderThanWeAcceptIn(err);
+    if (belowTheFloor !== undefined) return { ok: false, reason: belowTheFloor.reason, belowTheFloor };
     // Nothing answered (the network) is temporary, said plainly (2026-11-25).
     const plain = providerAnswerFromError(err, 'Microsoft');
     if (plain) return { ok: false, reason: plainFailureText(plain).en, plain };

@@ -28,6 +28,7 @@
 import { createSign } from 'node:crypto';
 import type { OAuth2Token, TokenProvider, TokenStatus } from '@openmig/shared';
 import type { TokenFetch } from './google-token-provider.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 const JWT_BEARER_GRANT = 'urn:ietf:params:oauth:grant-type:jwt-bearer';
@@ -280,4 +281,4 @@ async function safeText(response: { text(): Promise<string> }): Promise<string> 
 }
 
 const defaultTokenFetch: TokenFetch = (url, init) =>
-  fetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });
+  flooredFetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });

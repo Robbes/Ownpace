@@ -52,9 +52,13 @@ On the self-hosted appliance, a browser's connection is its operator's: it ends 
 TLS.
 
 The hybrid needs TLS 1.3. A server that only speaks TLS 1.2 connects with a classical exchange.
-Being built for alpha.31 (workplan 0185 T2): connections to Microsoft, Google and Dropbox refuse
-anything below TLS 1.3, and every connection check (*Test*) shows the TLS version the connection
-used. Customers' own servers keep TLS 1.2 as the floor.
+Built for alpha.31 (workplan 0185 T2): connections to Microsoft, Google and Dropbox refuse anything
+below TLS 1.3, in every path that reaches them (`fetch`, Microsoft's sign-in library, IMAP and the
+mail relay), with a sentence that says nothing was sent; and every connection check (*Test*) shows
+the TLS version each of its connections used. Customers' own servers, Apple and everything else
+keep TLS 1.2 as the floor; whether to restrict them to ECDHE and AEAD suites waits for what those
+versions show. The hosts held to TLS 1.3 are one list:
+[`packages/shared/src/tls-floor-hosts.ts`](../packages/shared/src/tls-floor-hosts.ts).
 
 ## Why the hybrid, and never ML-KEM alone
 
@@ -77,6 +81,12 @@ runs with the unit tests on Node 26, the Node the images run. It fails when:
 
 A control in the same file proves the method can fail: a server that takes only a group the
 defaults do not offer refuses the handshake.
+
+The TLS 1.3 floor for Microsoft, Google and Dropbox is held by tests against servers on the test's
+own machine, one that speaks TLS 1.2 only and one with the defaults: a provider's host refuses the
+first and takes the second, any other host still takes TLS 1.2, and a Test answers the version it
+used (`packages/shared/src/a-provider-below-tls-1-3-is-refused.unit.test.ts` and the tests beside
+it). The floor names no group, so it leaves the hybrid as it is.
 
 ## What the operator checks
 

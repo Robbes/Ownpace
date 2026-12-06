@@ -25,6 +25,7 @@
 import type { OAuth2Token, TokenProvider, TokenStatus } from '@openmig/shared';
 import type { TokenFetch } from './google-token-provider.ts';
 import { tokenRefusalMessage } from './token-refusal.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 const DROPBOX_TOKEN_ENDPOINT = 'https://api.dropboxapi.com/oauth2/token';
 /** Same buffer as the other providers: re-mint well before a pass can outlive the token. */
@@ -172,4 +173,4 @@ async function safeText(response: { text(): Promise<string> }): Promise<string> 
 }
 
 const defaultTokenFetch: TokenFetch = (url, init) =>
-  fetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });
+  flooredFetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });
