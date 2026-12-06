@@ -35,6 +35,11 @@ no billing).
   mailbox, a password for the JMAP/DAV target).
   The appliance has no grant links (workplan 0174 D7): to let somebody type their own
   password, use the managed service's grant link; the appliance has none.
+- Names are looked up the way your machine looks them up: the compose file names no DNS server,
+  so Docker passes every name the stack does not know itself to the resolvers the host uses, and a
+  name only your network knows (a NAS, `nextcloud.lan`) works. One lookup goes out on purpose: on
+  Finish's step 4 the appliance asks three public resolvers over HTTPS for the MX records of your
+  own, public domain, to see what the rest of the world sees.
 
 > ⚠️ **The Postgres data volume must be on a LOCAL filesystem.** Never place it on
 > a network share (SMB/NFS) — Postgres can corrupt on network filesystems. On a
