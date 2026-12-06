@@ -175,7 +175,7 @@ may write to):
 2. **Note the mapping id** — step H needs it. It is in the migration page's
    URL (`/mappings/<id>`), or listed by `GET /api/migrations`.
 3. Start it with *Start* on *Check, then start*, the screen *Start a migration*
-   ends on. Later passes: *Trigger sync* on the *Migrations* list, or
+   ends on. Later passes: *Sync now* on the *Migrations* list, or
    `POST /api/migrations/<id>/sync`.
 4. While it runs, nothing else: a handful of DAV writes is the whole load —
    no load worth a provider's attention.
