@@ -9,8 +9,12 @@
 `scripts/release-line.json` name it. It carries a sync pass for a migration that is gone ending
 without an error (#2334, 0171) and each published image built on runners of its own two
 platforms, nothing emulated (#2335, 0119). No ledger or managed migration and no job schema
-version (48) moved since alpha.28: live's deploy of it, from alpha.28 (live never took alpha.29)
-or from alpha.29, is reversible. **C is this fold's squash**, and `main` is frozen from it to the
+version (48) moved since alpha.28, but pg-boss moved from 12.40.0 to 12.40.1 in alpha.29 (#2330),
+and `deploy-live.sh` calls any move of pg-boss's version one-way. So live's deploy of it from
+alpha.28 (live never took alpha.29) is one-way by the script's rule, though no table and no job
+schema moves; from alpha.29 it would be reversible. alpha.29's entries above, and its summary in
+the changelog, call its own deploy from alpha.28 reversible: by the same rule it was one-way, and
+live never ran it. **C is this fold's squash**, and `main` is frozen from it to the
 tag but for alpha.30's waiver, in the owner's words of 2026-12-06, *"I waive all nights and
 waiting."*: a pull request of its own after C. Owed at C before the dispatch: its push runs, the
 first `main` Images run whose platforms are built apart and joined by `publish` among them, the

@@ -9,9 +9,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 A sync pass that was queued for a migration its owner then deleted ends without an error, where it
 failed three times and left a failed job behind (the owner's yes of 2026-12-06). Each published
 image now builds its two platforms on runners of their own, so nothing is emulated any more: from
-Node 26.14.0 the emulator had killed an arm64 build on `main` now and then. No migration and no job
-schema moves since alpha.28, so live's deploy of this release, from alpha.28 or from alpha.29, is
-reversible.
+Node 26.14.0 the emulator had killed an arm64 build on `main` now and then. No migration moves
+since alpha.28, and pg-boss's job schema stays 48. pg-boss itself moved from 12.40.0 to 12.40.1 in
+alpha.29, though, and `deploy-live.sh` calls any move of pg-boss's version one-way: live's deploy
+of this release from alpha.28 is one-way by that rule, not reversible as alpha.29's summary said of
+its own, and from alpha.29 it is reversible.
 
 ### Changed
 
