@@ -66,7 +66,12 @@ no job schema moves since alpha.28, so live's deploy of this release from alpha.
   holds. `$Forwarded`, `$Junk` and `$NotJunk` are carried as keywords where a mailbox keeps them;
   categories and importance are not carried, as `solution-architecture.md` now says.
   `packages/core/src/keywords-kept-in-step.unit.test.ts` holds the rules, and both destinations'
-  patches are proved against Stalwart.
+  patches are proved against Stalwart. Keeping flags in step is upkeep beside the copying: a read or
+  a record of a message's flags that fails (the ledger's, or the keyword cursor's) leaves that copy
+  as it is, counted and compared again on the next pass, and no longer stops the pass or its copies
+  (found in the code while E2E (managed) #661 on `main` was read, 2026-12-06, whose own failure was
+  the smoke's race below; the owner, the same morning, *"1. A gap in T8: fix in alpha 29."*). The tests hold a failed record, a failed read, and a keyword cursor not read or not
+  kept, each failing the pass before.
 
 - **A Microsoft 365 tenant ID field says what to type** (the owner, 2026-12-03, *"a, but with a
   different example then contoso.onmicrosoft.com. why not somename.onmicrosoft.com?"*, then *"a"*).
@@ -107,6 +112,19 @@ no job schema moves since alpha.28, so live's deploy of this release from alpha.
   - **actions/setup-node 7.2.0** (#2326) in every workflow that sets up Node.
 
 ### Fixed
+
+- **The managed smoke waits for a pass the sync tick queued before it takes a grant's migrations
+  back** (the owner, 2026-12-06, *"2. Fix the race in the test, also in alpha 29."*). The
+  grant-that-copies section paused its migrations, waited until none of their passes was running,
+  and deleted them. A pass the tick had queued but not started has no status row, so it could start
+  after the delete, find its migration gone and fail at its run row's mapping on every attempt, and
+  the run's pg-boss check then failed it. That is how E2E (managed) #661 failed, as its worker's log
+  shows: the section's calendar pass started after the take-back and failed at the run row's
+  foreign key (`run_mapping_id_fkey`) on all three attempts. #659's first attempt showed the same
+  count.
+  `gc_settled` now also waits for the section's jobs on pg-boss, by the mapping id in their
+  payload; `scripts/a-pass-queued-before-the-take-back.unit.test.ts` runs it as the smoke has it
+  and failed on the old one. No product code changes.
 
 - **A message unread at the source lands unread at an IMAP destination** (workplan 0171 §5.1, found
   on the way). The IMAP writer appended `\Seen` whenever a message had no flags, so an unread

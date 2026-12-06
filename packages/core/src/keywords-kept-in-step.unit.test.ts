@@ -501,6 +501,81 @@ describe('the keyword cursor (0171 §5.3)', () => {
   });
 });
 
+describe('keeping flags in step never fails a pass (the review of 2026-12-06)', () => {
+  it('a record that fails leaves that copy as it is, holds the keyword cursor, and the pass goes on copying', async () => {
+    const source = seeded({ id: 'a' }, { id: 'b' }, { id: 'c' });
+    const { connector, setKeywords } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+    for (const id of ['a', 'b', 'c']) setKeywords(id, 'INBOX', ['$seen']);
+    source.add({ folderPath: 'INBOX', messageId: '<d@dev.local>', rfc822: 'Message-ID: <d@dev.local>\r\nSubject: d\r\n\r\nbody' });
+
+    // The ledger's write of what was last written fails once, on its second
+    // call: before the fix it ended the pass, and the job's retry the same way.
+    const warn = vi.spyOn(log, 'warn');
+    const second = await pass(connector, target, failingRecordOn(ledger, 2), cursors);
+    expect(second.created).toBe(1);
+    expect(second.keywordsUpdated).toBe(2);
+    expect(second.keywordsLeft).toBe(1);
+    expect(warn.mock.calls.filter(([m]) => String(m).includes('reading or recording them failed'))).toHaveLength(1);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+
+    // From the held cursor the next pass compares all three again, patches the
+    // one left (no change where the patch had landed) and records it.
+    const third = await pass(connector, target, ledger, cursors);
+    expect(third.created).toBe(0);
+    expect(third.keywordsLeft).toBeUndefined();
+    for (const id of ['a', 'b', 'c']) {
+      expect((await rowOf(ledger, id))?.sourceVersion).toBe('kw:$seen');
+      expect(target.keywordsOf(`<${id}@dev.local>`)).toEqual(['$seen']);
+    }
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1003' });
+  });
+
+  it('a ledger that cannot read a known message leaves it, holds the keyword cursor, and the pass goes on copying', async () => {
+    const source = seeded({ id: 'a' });
+    const { connector, setKeywords } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+    setKeywords('a', 'INBOX', ['$flagged']);
+    source.add({ folderPath: 'INBOX', messageId: '<d@dev.local>', rfc822: 'Message-ID: <d@dev.local>\r\nSubject: d\r\n\r\nbody' });
+
+    const second = await pass(connector, target, unreadableRow(ledger, 'a'), cursors);
+    expect(second.created).toBe(1);
+    expect(second.keywordsLeft).toBe(1);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual([]);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1000' });
+
+    const third = await pass(connector, target, ledger, cursors);
+    expect(third.keywordsUpdated).toBe(1);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$flagged']);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toEqual({ value: 'kw:42:1001' });
+  });
+
+  it('a keyword cursor the store cannot keep costs only a compare: the copies and the content cursor are kept', async () => {
+    const source = seeded({ id: 'a' });
+    const { connector } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    const first = await pass(connector, target, ledger, keywordCursorsFailing(cursors, 'keep'));
+    expect(first.created).toBe(1);
+    expect(await cursors.get(TENANT, MAPPING, keywordCursorKey('INBOX'))).toBeUndefined();
+    expect((await cursors.get(TENANT, MAPPING, 'INBOX'))?.value).toBe('1');
+  });
+
+  it('a keyword cursor the store cannot read is a pass that compares every known message', async () => {
+    const source = seeded({ id: 'a' });
+    const { connector, setKeywords, given } = withCondstore(source);
+    const [target, ledger, cursors] = [new MemoryTarget(), new MemoryLedger(), new MemoryCursorStore()];
+    await pass(connector, target, ledger, cursors);
+    setKeywords('a', 'INBOX', ['$seen']);
+
+    const second = await pass(connector, target, ledger, keywordCursorsFailing(cursors, 'read'));
+    expect(given).toEqual([undefined, undefined]);
+    expect(second.keywordsUpdated).toBe(1);
+    expect(target.keywordsOf('<a@dev.local>')).toEqual(['$seen']);
+  });
+});
+
 /** The source, with each listed item (new or known) changed by `change`. */
 function withItems(source: MemorySource, change: (item: MailItem) => MailItem): SourceConnector {
   return withListing(source, (listed) => ({
@@ -580,4 +655,45 @@ function withCondstore(source: MemorySource) {
     expect(source.setKeywords(`<${id}@dev.local>`, folderPath, keywords)).toBe(true);
   };
   return { connector, setKeywords, given };
+}
+
+/** The ledger, whose write of the keywords last written fails on its `nth` call. */
+function failingRecordOn(ledger: MemoryLedger, nth: number): MemoryLedger {
+  let calls = 0;
+  return Object.assign(Object.create(ledger) as MemoryLedger, {
+    recordSourceVersion: (...args: Parameters<MemoryLedger['recordSourceVersion']>) => {
+      calls += 1;
+      return calls === nth
+        ? Promise.reject(new Error('the ledger could not be written'))
+        : ledger.recordSourceVersion(...args);
+    },
+  });
+}
+
+/** The ledger, which cannot read the row of the message `id`, alone or in a batch. */
+function unreadableRow(ledger: MemoryLedger, id: string): MemoryLedger {
+  const hash = naturalKeyHash(`<${id}@dev.local>`);
+  const unread = () => Promise.reject(new Error('the ledger could not be read'));
+  return Object.assign(Object.create(ledger) as MemoryLedger, {
+    find: (...args: Parameters<MemoryLedger['find']>) => (args[3] === hash ? unread() : ledger.find(...args)),
+    findMany: (...args: Parameters<MemoryLedger['findMany']>) =>
+      args[3].includes(hash) ? unread() : ledger.findMany(...args),
+  });
+}
+
+/** The cursor store, which cannot keep, or cannot read, a keyword cursor; any other it can. */
+function keywordCursorsFailing(cursors: MemoryCursorStore, how: 'keep' | 'read'): MemoryCursorStore {
+  const isKeywordCursor = (key: string) => key.startsWith(keywordCursorKey(''));
+  return Object.assign(
+    Object.create(cursors) as MemoryCursorStore,
+    how === 'keep'
+      ? {
+          set: (...args: Parameters<MemoryCursorStore['set']>) =>
+            isKeywordCursor(args[2]) ? Promise.reject(new Error('the cursor could not be kept')) : cursors.set(...args),
+        }
+      : {
+          get: (...args: Parameters<MemoryCursorStore['get']>) =>
+            isKeywordCursor(args[2]) ? Promise.reject(new Error('the cursor could not be read')) : cursors.get(...args),
+        },
+  );
 }

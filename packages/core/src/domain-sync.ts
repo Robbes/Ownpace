@@ -46,7 +46,7 @@ import type {
 } from '@openmig/shared';
 import { HALT_IN_WORDS, PASS_REREAD_EVERY_MS } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
-import { windowCursorKey, type ListOptions } from '@openmig/shared';
+import { windowCursorKey, type ListOptions, type SyncCursor } from '@openmig/shared';
 import {
   isNoKeywordChange,
   keywordCursorKey,
@@ -1545,6 +1545,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // Not one the destination cannot make at all, which no retry would help.
   let keywordRefusals = 0;
   let firstKeywordRefusal: string | undefined;
+  // Of those left, the ones whose keywords this pass could not read or record
+  // because the ledger failed: counted as left, and each holds its collection's
+  // keyword cursor as a refusal does, so the next pass compares them again.
+  // Never a reason for the pass to fail. Keeping flags in step is upkeep beside
+  // the copying, and one failed read or write of it must not stop the copies
+  // (the review of 2026-12-06: a ledger write in it ended the pass, and the
+  // job's retry ended the same way). A keyword cursor the store cannot read or
+  // keep is said once a pass, and costs only a compare.
+  let keywordUpkeepFailures = 0;
+  let firstKeywordUpkeepFailure: string | undefined;
+  let saidKeywordCursorUnread = false;
+  let saidKeywordCursorUnkept = false;
   let addressChanged = 0;
   let addressChangesWaiting = 0;
   let addressChangesUnguarded = 0;
@@ -1959,7 +1971,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
    * - A key one listing shows twice (`listedTwice`) is compared for neither.
    */
   let saidKeywordsUnchangeable = false;
-  const keepKeywordsInStep = async (
+  const keepKeywordsInStepUnguarded = async (
     known: LedgerRecord,
     item: Item,
     version: string,
@@ -2033,6 +2045,52 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     await record();
     keywordsUpdated += 1;
   };
+  /** A read or record of one message's keywords that failed (`keywordUpkeepFailures`). */
+  const keywordUpkeepFailed = (err: unknown): void => {
+    keywordsLeft += 1;
+    keywordUpkeepFailures += 1;
+    firstKeywordUpkeepFailure ??= (err as Error)?.message ?? String(err);
+  };
+  /**
+   * `keepKeywordsInStepUnguarded`, and unable to fail the pass: what it throws
+   * (the ledger's write of what was last written, which sits outside the
+   * destination's own refusal) leaves the copy as it is, counted and held.
+   * A copy patched whose record then failed is patched again by the next pass:
+   * the difference is the same, and setting a keyword it has is no change.
+   */
+  const keepKeywordsInStep = async (
+    known: LedgerRecord,
+    item: Item,
+    version: string,
+    key: string,
+    collectionIdOf: () => Promise<string>,
+  ): Promise<void> => {
+    try {
+      await keepKeywordsInStepUnguarded(known, item, version, key, collectionIdOf);
+    } catch (err) {
+      keywordUpkeepFailed(err);
+    }
+  };
+  /**
+   * The collection's keyword cursor, read apart from its listing: one the
+   * store cannot read is a pass that compares every known message of the
+   * collection, never a collection left unread. Said once a pass.
+   */
+  const keywordCursorOf = async (keywordKey: string): Promise<SyncCursor | undefined> => {
+    if (!cursors) return undefined;
+    try {
+      return await cursors.get(tenantId, mappingId, keywordKey);
+    } catch (err) {
+      if (!saidKeywordCursorUnread) {
+        saidKeywordCursorUnread = true;
+        log.warn(
+          `[sync] ${domain}: a keyword cursor could not be read, so this pass compares every known ` +
+            `message of its collection: ${(err as Error)?.message ?? String(err)}`,
+        );
+      }
+      return undefined;
+    }
+  };
   /** Whether `classifyKnownItem`'s answer is one kept in step rather than rewritten. */
   const keywordAction = (action: KnownItemAction): boolean =>
     action === 'record-version' || action === 'rewrite' || action === 'leave-adopted';
@@ -2075,10 +2133,11 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // its own, so a pass of everything never starts from a cursor whose pass
     // compared only the window. Nowhere in phase A, which keeps no cursor.
     const keywordKey = versionIsKeywords && cursorKey !== undefined ? keywordCursorKey(cursorKey) : undefined;
-    // The keyword patches refused so far, before this collection's items, any
-    // of which can reach `keepKeywordsInStep` too: one refused here holds this
-    // collection's keyword cursor, and no other's.
-    const keywordRefusalsBefore = keywordRefusals;
+    // The keyword patches refused, and the keyword reads and records failed,
+    // so far, before this collection's items, any of which can reach
+    // `keepKeywordsInStep` too: one here holds this collection's keyword
+    // cursor, and no other's.
+    const keywordHoldsBefore = keywordRefusals + keywordUpkeepFailures;
     // Gmail's All Mail (`catchAll`): what it lists that another collection
     // already carried is left as it is, below.
     const catchAllHere = catchAll?.(folder) === true;
@@ -2125,8 +2184,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     try {
       // The keyword cursor, given to the source beside the content cursor and
       // never in its place.
-      const keywordCursor =
-        cursors && keywordKey !== undefined ? await cursors.get(tenantId, mappingId, keywordKey) : undefined;
+      const keywordCursor = keywordKey !== undefined ? await keywordCursorOf(keywordKey) : undefined;
       const options: ListOptions | undefined =
         window || keywordCursor
           ? {
@@ -3286,22 +3344,28 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         const key = naturalKey(item);
         const version = sourceVersion!(item);
         if (key === undefined || version === undefined || listedTwice.has(key)) return;
-        const readAhead = aheadOfChanges
-          ? await timed(phases, 'ledgerReadMs', () => aheadOfChanges.get(index, key))
-          : undefined;
-        if (readAhead && quietSkip(readAhead, version, collectionPath)) return;
-        const known =
-          readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
-        // A row that names another collection: the listing of that one decides
-        // (Gmail's second label); a message moved since keeps the keywords its
-        // copy has (0171's Status). A row that names none (written before
-        // collections were recorded) is passed over: where its copy is cannot
-        // be told.
-        if (!known || known.collection === undefined || known.collection === '' || known.collection !== collectionPath) {
-          return;
+        try {
+          const readAhead = aheadOfChanges
+            ? await timed(phases, 'ledgerReadMs', () => aheadOfChanges.get(index, key))
+            : undefined;
+          if (readAhead && quietSkip(readAhead, version, collectionPath)) return;
+          const known =
+            readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
+          // A row that names another collection: the listing of that one decides
+          // (Gmail's second label); a message moved since keeps the keywords its
+          // copy has (0171's Status). A row that names none (written before
+          // collections were recorded) is passed over: where its copy is cannot
+          // be told.
+          if (!known || known.collection === undefined || known.collection === '' || known.collection !== collectionPath) {
+            return;
+          }
+          const action = classifyKnownItem(known, version, collectionPath);
+          if (keywordAction(action)) await keepKeywordsInStep(known, item, version, key, collectionIdOf);
+        } catch (err) {
+          // A ledger that cannot be read leaves this message as it is, counted
+          // and held for the next pass, and the pass goes on (2026-12-06).
+          keywordUpkeepFailed(err);
         }
-        const action = classifyKnownItem(known, version, collectionPath);
-        if (keywordAction(action)) await keepKeywordsInStep(known, item, version, key, collectionIdOf);
       });
     }
     // The keyword cursor moves once the changes it covers were all looked at
@@ -3314,10 +3378,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       keywordKey !== undefined &&
       listing.nextKeywordCursor !== undefined &&
       keywordsSeenToTheEnd &&
-      keywordRefusals === keywordRefusalsBefore &&
+      keywordRefusals + keywordUpkeepFailures === keywordHoldsBefore &&
       !paused()
     ) {
-      await cursors.set(tenantId, mappingId, keywordKey, listing.nextKeywordCursor);
+      // Not kept is not a failure of the pass: the next one compares again
+      // from the keyword cursor it finds (the review of 2026-12-06).
+      try {
+        await cursors.set(tenantId, mappingId, keywordKey, listing.nextKeywordCursor);
+      } catch (err) {
+        if (!saidKeywordCursorUnkept) {
+          saidKeywordCursorUnkept = true;
+          log.warn(
+            `[sync] ${domain}: a keyword cursor could not be kept, so the next pass compares again from ` +
+              `the one before: ${(err as Error)?.message ?? String(err)}`,
+          );
+        }
+      }
     }
 
     // Persist the cursor only when nothing in this folder is still awaiting a
@@ -3812,14 +3888,23 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       : { addressChanged, addressChangesWaiting, addressChangesUnguarded, addressChangesLeft };
   }
 
-  if (keywordsLeft > 0 && firstKeywordRefusal !== undefined) {
+  if (keywordRefusals > 0 && firstKeywordRefusal !== undefined) {
     // Once per pass, not once per message: the copies stay as they were, and
     // their collections' keyword cursors were held for the next pass.
     log.warn(
-      `[sync] ${domain}: ${keywordsLeft} cop${keywordsLeft === 1 ? 'y keeps' : 'ies keep'} the keywords last ` +
+      `[sync] ${domain}: ${keywordRefusals} cop${keywordRefusals === 1 ? 'y keeps' : 'ies keep'} the keywords last ` +
         `written, because the destination would not take the source's change; it is tried again ` +
         `on the next pass (from a source that lists only what changed, when the message next changes). ` +
         `First refusal: ${firstKeywordRefusal}`,
+    );
+  }
+  if (keywordUpkeepFailures > 0) {
+    // Once per pass as well: the ledger failed, not the destination, and the
+    // copying went on. Their collections' keyword cursors were held.
+    log.warn(
+      `[sync] ${domain}: ${keywordUpkeepFailures} cop${keywordUpkeepFailures === 1 ? 'y keeps' : 'ies keep'} the ` +
+        `keywords last written, because reading or recording them failed; they are compared again on the ` +
+        `next pass. First failure: ${firstKeywordUpkeepFailure}`,
     );
   }
 

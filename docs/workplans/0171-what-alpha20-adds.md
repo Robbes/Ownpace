@@ -46,6 +46,17 @@ and §5.4 as written, and §5.5's three lines and the ledger README. Where the b
   destination refused is tried again when the message next changes. A server without CONDSTORE
   costs a ledger read of every known message on every pass, and a window's pass now fetches its
   known messages too.
+- **Never a failed pass** (found in the code while E2E (managed) #661 on `main` was read,
+  2026-12-06, whose own failure was the managed smoke's race, not this; the owner, the same
+  morning: *"1. A gap in T8: fix in alpha 29."*). Keeping flags in step read and wrote outside any
+  per-message catch: the ledger's read of a known message, its record of the keywords last
+  written, and the keyword cursor's read and write. One that failed ended the whole pass, and the
+  job's retry ended the same way. Each now leaves that copy as it is, counted as left
+  (`keywordsLeft`) and holding its collection's keyword cursor as a refusal does, so the next pass
+  compares it again; a keyword cursor that cannot be read is a pass that compares every known
+  message, and one that cannot be kept costs the next pass a compare. Said once a pass, apart from
+  the destination's refusals. A copy patched whose record then failed is patched again: the same
+  difference, and no change where it had landed.
 
 **2026-11-25: T4 and T5 move to workplan 0174.** Dropbox's grant link and Apple's page did not
 make alpha.20. The owner then asked for grant links for every account a person can grant,
