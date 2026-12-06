@@ -45,6 +45,8 @@ interface FakeMessage {
   internalDate?: Date;
   size?: number;
   source?: Buffer;
+  /** Its MODSEQ, on a server with CONDSTORE (workplan 0171 §5.3). */
+  modseq?: bigint;
 }
 
 /** What the fake server is configured to be, per test. */
@@ -55,7 +57,7 @@ let mailboxes: Array<{
   specialUse?: string;
 }>;
 let messages: FakeMessage[];
-let boxState: { uidValidity: bigint; uidNext: number; exists: number };
+let boxState: { uidValidity: bigint; uidNext: number; exists: number; highestModseq?: bigint };
 let openable: boolean;
 /** Every call the connector made, so a test can assert what was NOT called. */
 let calls: string[];
@@ -128,11 +130,17 @@ vi.mock('imapflow', () => {
       this.mailbox = { path, ...boxState };
       return { path, release: () => calls.push(`release(${path})`) };
     }
-    async fetchAll(range: string, query: Record<string, unknown>, options?: { uid?: boolean }) {
-      calls.push(`fetchAll(${range},${Object.keys(query).sort().join('+')}${options?.uid ? ',uid' : ''})`);
-      if (!options?.uid) return messages;
+    async fetchAll(range: string, query: Record<string, unknown>, options?: { uid?: boolean; changedSince?: bigint }) {
+      const since = options?.changedSince;
+      calls.push(
+        `fetchAll(${range},${Object.keys(query).sort().join('+')}${options?.uid ? ',uid' : ''}` +
+          `${since !== undefined ? `,changedSince=${since}` : ''})`,
+      );
+      // CHANGEDSINCE, as a CONDSTORE server answers it: only what changed after.
+      const changed = (m: FakeMessage) => since === undefined || (m.modseq !== undefined && m.modseq > since);
+      if (!options?.uid) return messages.filter(changed);
       const wanted = uidsOf(range);
-      return messages.filter((m) => wanted.has(m.uid));
+      return messages.filter((m) => wanted.has(m.uid) && changed(m));
     }
     /**
      * `UID SEARCH SINCE`, as a server answers it: the DATE of each message's
@@ -451,6 +459,75 @@ describe('the cursor', () => {
 });
 
 // =======================================================================
+// 3a. Keywords kept in step: the known messages' flags (workplan 0171 §5.3)
+// =======================================================================
+
+describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
+  beforeEach(() => {
+    boxState = { uidValidity: 42n, uidNext: 10, exists: 3 };
+    messages = [
+      { uid: 4, flags: new Set(['\\Seen', '\\Flagged']), envelope: { messageId: '<a@dev.local>' }, size: 1, internalDate: new Date(0), modseq: 50n },
+      { uid: 5, flags: new Set(['$Junk']), envelope: { messageId: '<b@dev.local>' }, size: 1, internalDate: new Date(0), modseq: 120n },
+      { uid: 9, flags: new Set(), envelope: { messageId: '<c@dev.local>' }, size: 1, internalDate: new Date(0), modseq: 130n },
+    ];
+  });
+
+  it('returns the messages below the cursor as keywordChanges, never as items, from the one listing fetch', async () => {
+    const listed = await source().listSince(INBOX, { value: '42:9' });
+    expect(listed.items.map((i) => i.sourceRef)).toEqual(['INBOX:9']);
+    expect(listed.keywordChanges?.map((i) => [i.sourceRef, i.keywords])).toEqual([
+      ['INBOX:4', ['$seen', '$flagged']],
+      ['INBOX:5', ['$junk']],
+    ]);
+    expect(calls.filter((c) => c.startsWith('fetchAll'))).toHaveLength(1);
+  });
+
+  it('reads no FLAGS as unread: the read state is always known', async () => {
+    const listed = await source().listSince(INBOX, { value: '42:9' });
+    expect(listed.items[0]!.keywords).toEqual([]);
+    expect(listed.items[0]!.readStateUnknown).toBeUndefined();
+  });
+
+  it('without CONDSTORE compares every known message, and keeps no keyword cursor', async () => {
+    const listed = await source().listSince(INBOX, { value: '42:9' }, { keywordCursor: { value: 'kw:42:100' } });
+    expect(listed.keywordChanges).toHaveLength(2);
+    expect(listed.nextKeywordCursor).toBeUndefined();
+  });
+
+  it('with CONDSTORE returns only the known messages changed since the keyword cursor, and the next one', async () => {
+    boxState = { ...boxState, highestModseq: 130n };
+    const listed = await source().listSince(INBOX, { value: '42:9' }, { keywordCursor: { value: 'kw:42:100' } });
+    expect(listed.keywordChanges?.map((i) => i.sourceRef)).toEqual(['INBOX:5']);
+    expect(listed.nextKeywordCursor).toEqual({ value: 'kw:42:130' });
+    // The content cursor is untouched by it.
+    expect(listed.nextCursor.value).toBe('42:9');
+  });
+
+  it('drops a keyword cursor kept under another UIDVALIDITY, and compares every known message', async () => {
+    boxState = { ...boxState, highestModseq: 130n };
+    const listed = await source().listSince(INBOX, { value: '42:9' }, { keywordCursor: { value: 'kw:41:100' } });
+    expect(listed.keywordChanges?.map((i) => i.sourceRef)).toEqual(['INBOX:4', 'INBOX:5']);
+    expect(listed.nextKeywordCursor).toEqual({ value: 'kw:42:130' });
+  });
+
+  it('asks a window’s known messages with CHANGEDSINCE where the server has CONDSTORE', async () => {
+    boxState = { ...boxState, highestModseq: 130n };
+    const since = new Date('1969-12-01T00:00:00Z');
+    const listed = await source().listSince(INBOX, { value: '42:9' }, { since, keywordCursor: { value: 'kw:42:100' } });
+    expect(calls).toContain('fetchAll(4:5,envelope+flags+internalDate+size+uid,uid,changedSince=100)');
+    expect(listed.keywordChanges?.map((i) => i.sourceRef)).toEqual(['INBOX:5']);
+    expect(listed.items.map((i) => i.sourceRef)).toEqual(['INBOX:9']);
+  });
+
+  it('passes over a known message with no Message-ID: it has no key to compare under', async () => {
+    messages = [{ uid: 4, flags: new Set(['\\Seen']), envelope: {}, size: 1, internalDate: new Date(0) }];
+    const listed = await source().listSince(INBOX, { value: '42:9' });
+    expect(listed.keywordChanges).toBeUndefined();
+    expect(listed.unkeyable).toBeUndefined();
+  });
+});
+
+// =======================================================================
 // 3b. The window: SEARCH SINCE, and a cursor that names it (workplan 0170)
 // =======================================================================
 
@@ -563,10 +640,15 @@ describe('a listing with since (workplan 0170 §4.1)', () => {
     expect(listed.items.map((i) => i.sourceRef)).toEqual(['INBOX:9']);
   });
 
-  it('fetches nothing when the cursor is past every UID the search answered', async () => {
+  it('copies nothing when the cursor is past every UID the search answered, and fetches only the window’s known messages, for their keywords', async () => {
     const listed = await source().listSince(INBOX, { value: '42:15' }, { since: SINCE });
     expect(listed.items).toEqual([]);
-    expect(calls.some((c) => c.startsWith('fetchAll'))).toBe(false);
+    // Workplan 0171 §5.4: the window's known messages are compared, so their
+    // flags are fetched; nothing older than the window is (uid 3 is not asked).
+    expect(calls.filter((c) => c.startsWith('fetchAll'))).toEqual([
+      'fetchAll(7:9,envelope+flags+internalDate+size+uid,uid)',
+    ]);
+    expect(listed.keywordChanges?.map((i) => i.sourceRef)).toEqual(['INBOX:7', 'INBOX:8', 'INBOX:9']);
   });
 
   describe('the cursor rule: a window cursor never claims the older messages were seen', () => {

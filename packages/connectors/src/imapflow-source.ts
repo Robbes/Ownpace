@@ -72,6 +72,8 @@ import type { ListOptions, SourceConnector, SyncCursor, TokenProvider } from '@o
 import type { MailFolder, MailItem, RawMessage, SpecialUse } from '@openmig/shared';
 import {
   encodeImapCursor,
+  encodeKeywordCursor,
+  readKeywordCursor,
   decodeImapCursor,
   mapImapFlagsToKeywords,
   mapImapSpecialUse,
@@ -355,20 +357,35 @@ export class ImapFlowSource implements SourceConnector {
    * listing returns names its window (`windowCursor`), and is only honoured by
    * a listing whose window is the same or narrower.
    */
-  async listSince(
-    folder: MailFolder,
-    cursor?: SyncCursor,
-    options?: ListOptions,
-  ): Promise<{ items: ReadonlyArray<MailItem>; nextCursor: SyncCursor; unkeyable?: number }> {
-    return this.withConnection((client) => this.listSinceInternal(client, folder, cursor, options?.since));
+  async listSince(folder: MailFolder, cursor?: SyncCursor, options?: ListOptions): Promise<ImapListing> {
+    return this.withConnection((client) =>
+      this.listSinceInternal(client, folder, cursor, options?.since, options?.keywordCursor),
+    );
   }
 
+  /**
+   * The listing, and beside it the keywords of the messages an earlier pass
+   * already listed (workplan 0171 §5.3, `keywordChanges`): the messages below
+   * the cursor, which this listing fetched with their FLAGS anyway and used to
+   * drop. They are compared with what was last written and never copied.
+   *
+   * Where the server has CONDSTORE (imapflow ENABLEs it, and every fetch then
+   * carries each message's MODSEQ), only those changed since the keyword
+   * cursor are returned: the messages `CHANGEDSINCE` would answer. The full
+   * listing has every message's MODSEQ in hand already, so it compares them
+   * rather than ask again; a window's listing, which fetches only its new
+   * messages, asks for its known ones with `CHANGEDSINCE` (`fetchWindow`).
+   * The keyword cursor (`nextKeywordCursor`) is the mailbox's HIGHESTMODSEQ
+   * as the listing opened it, under its UIDVALIDITY, so a renumbered mailbox
+   * drops it; the content cursor is untouched. No QRESYNC.
+   */
   private async listSinceInternal(
     client: ImapFlow,
     folder: MailFolder,
     cursor: SyncCursor | undefined,
     since: Date | undefined,
-  ): Promise<{ items: ReadonlyArray<MailItem>; nextCursor: SyncCursor; unkeyable?: number }> {
+    keywordCursor: SyncCursor | undefined,
+  ): Promise<ImapListing> {
     const lock = await client.getMailboxLock(folder.path, { readOnly: true });
     try {
       const box = client.mailbox;
@@ -400,8 +417,14 @@ export class ImapFlowSource implements SourceConnector {
       }
 
       const items: MailItem[] = [];
+      const keywordChanges: MailItem[] = [];
       let maxUidNext = uidNext;
       let unkeyable = 0;
+      // CONDSTORE (workplan 0171 §5.3): the MODSEQ the last pass compared up
+      // to, and this mailbox's highest as it was opened, the next cursor.
+      // Neither where the server or the mailbox keeps no MODSEQ.
+      const highestModseq = typeof box.highestModseq === 'bigint' ? box.highestModseq : undefined;
+      const changedSince = highestModseq === undefined ? undefined : readKeywordCursor(keywordCursor, uidValidity);
 
       // An empty mailbox is not fetched at all. `1:*` against zero messages is
       // an error on some servers and an empty result on others, and a thrown
@@ -412,14 +435,23 @@ export class ImapFlowSource implements SourceConnector {
           ? []
           : since === undefined
             ? await this.fetchListing(client)
-            : await this.fetchWindow(client, folder, since, cursorUidNext);
+            : await this.fetchWindow(client, folder, since, cursorUidNext, changedSince);
 
       for (const msg of messages) {
         const uid = msg.uid;
         // Filtered by UID rather than by a range search, matching
         // `ImapSource`: `>=` the cursor's uidNext, so a message that arrived
         // AT the boundary is included rather than skipped.
-        if (cursorUidNext !== undefined && uid < cursorUidNext) continue;
+        if (cursorUidNext !== undefined && uid < cursorUidNext) {
+          // KNOWN: listed by an earlier pass, so only its keywords are
+          // wanted now (0171 §5.3). Unchanged since the keyword cursor, it is
+          // not even compared. One with no Message-ID has no key to compare
+          // under without reading its bytes, and is passed over.
+          if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
+          const knownId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+          if (knownId) keywordChanges.push(this.itemOf(msg, folder, knownId));
+          continue;
+        }
 
         const messageId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
         if (!messageId) {
@@ -431,19 +463,7 @@ export class ImapFlowSource implements SourceConnector {
           unkeyable++;
         }
 
-        items.push({
-          messageId: messageId ?? '',
-          folder,
-          keywords: mapImapFlagsToKeywords([...(msg.flags ?? [])]),
-          receivedAt: toIsoDate(msg.internalDate),
-          size: msg.size as number,
-          sourceRef: `${folder.path}:${uid}`,
-          // The Subject from the envelope this listing already fetches, as
-          // imapflow decodes it (RFC 2047), for a test migration's marker
-          // (workplan 0162): a message is kept or set aside before its body
-          // is read. No extra request, and nothing stores it.
-          ...(typeof msg.envelope?.subject === 'string' ? { subject: msg.envelope.subject } : {}),
-        });
+        items.push(this.itemOf(msg, folder, messageId ?? ''));
 
         if (uid > maxUidNext) {
           maxUidNext = uid + 1;
@@ -459,10 +479,33 @@ export class ImapFlowSource implements SourceConnector {
               : windowCursor(since, encodeImapCursor(uidValidity, maxUidNext)),
         },
         ...(unkeyable > 0 ? { unkeyable } : {}),
+        ...(keywordChanges.length > 0 ? { keywordChanges } : {}),
+        ...(highestModseq !== undefined
+          ? { nextKeywordCursor: { value: encodeKeywordCursor(uidValidity, highestModseq) } }
+          : {}),
       };
     } finally {
       lock.release();
     }
+  }
+
+  /** One listed message as a `MailItem`, from the attributes the listing fetched. */
+  private itemOf(msg: ListedMessage, folder: MailFolder, messageId: string): MailItem {
+    return {
+      messageId,
+      folder,
+      // FLAGS come with every message this source lists, so the read state is
+      // always known: no `\Seen` is a message the person has not read.
+      keywords: mapImapFlagsToKeywords([...(msg.flags ?? [])]),
+      receivedAt: toIsoDate(msg.internalDate),
+      size: msg.size as number,
+      sourceRef: `${folder.path}:${msg.uid}`,
+      // The Subject from the envelope this listing already fetches, as
+      // imapflow decodes it (RFC 2047), for a test migration's marker
+      // (workplan 0162): a message is kept or set aside before its body
+      // is read. No extra request, and nothing stores it.
+      ...(typeof msg.envelope?.subject === 'string' ? { subject: msg.envelope.subject } : {}),
+    };
   }
 
   /**
@@ -497,7 +540,13 @@ export class ImapFlowSource implements SourceConnector {
    * that honours `SINCE` gives, read by the date in UTC, and never fewer
    * than the window holds. Only slower, by one listing of the folder.
    */
-  private async fetchWindow(client: ImapFlow, folder: MailFolder, since: Date, fromUid: number | undefined) {
+  private async fetchWindow(
+    client: ImapFlow,
+    folder: MailFolder,
+    since: Date,
+    fromUid: number | undefined,
+    changedSince: bigint | undefined,
+  ) {
     const from = searchSinceFor(since);
     const found = await client.search({ since: from }, { uid: true });
     if (!Array.isArray(found)) {
@@ -509,12 +558,20 @@ export class ImapFlowSource implements SourceConnector {
       return all.filter((msg) => withinWindow(msg.internalDate, from));
     }
     const uids = fromUid === undefined ? found : found.filter((uid) => uid >= fromUid);
-    if (uids.length === 0) return [];
-    return client.fetchAll(
-      packUids(uids),
-      { uid: true, flags: true, envelope: true, internalDate: true, size: true },
-      { uid: true },
-    );
+    const query = { uid: true, flags: true, envelope: true, internalDate: true, size: true } as const;
+    const fresh = uids.length === 0 ? [] : await client.fetchAll(packUids(uids), query, { uid: true });
+    // The window's KNOWN messages, for their keywords only (workplan 0171
+    // §5.4): those the search answered below the cursor, which the fetch
+    // above leaves out. Only in the window, so nothing the window set aside is
+    // compared; and with CONDSTORE only those changed since the keyword
+    // cursor (`CHANGEDSINCE`).
+    const known = fromUid === undefined ? [] : found.filter((uid) => uid < fromUid);
+    if (known.length === 0) return fresh;
+    const seen = await client.fetchAll(packUids(known), query, {
+      uid: true,
+      ...(changedSince !== undefined ? { changedSince } : {}),
+    });
+    return [...fresh, ...seen];
   }
 
   // ---------------------------------------------------------------------
@@ -893,4 +950,17 @@ export function isCertificateError(error: unknown): boolean {
     message.includes('unable to verify the first certificate') ||
     message.includes('certificate has expired')
   );
+}
+
+/** What the IMAP source's listing answers (`SourceConnector.listSince`). */
+type ImapListing = Awaited<ReturnType<SourceConnector['listSince']>>;
+
+/** The attributes a listing fetches of one message, as imapflow returns them. */
+interface ListedMessage {
+  readonly uid: number;
+  readonly flags?: Set<string>;
+  readonly envelope?: { readonly messageId?: string; readonly subject?: string };
+  readonly internalDate?: Date | string;
+  readonly size?: number;
+  readonly modseq?: bigint;
 }

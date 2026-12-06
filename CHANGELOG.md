@@ -12,7 +12,9 @@ through every release; totals only. The website's nginx runs as an ordinary user
 capability (an outside, read-only check of 2026-12-05, 0006 §Z), and an appliance clears the
 password the baseline migration gives `app_user` at every start. `operator.sh numbers` gives live's
 operator the service's own totals, for their eyes only (plan 0184). A Microsoft 365 tenant ID field
-says what to type, and two kinds of test that could fail a green run on timing no longer can. Node
+says what to type, and two kinds of test that could fail a green run on timing no longer can. A
+message's read and flagged state follows the source's own changes until the cutover (plan 0171
+T8), and a message unread at the source no longer lands read at an IMAP destination. Node
 moves to 26.14.0 and pg-boss to 12.40.1, with Dependabot's npm and actions groups. No migration and
 no job schema moves since alpha.28, so live's deploy of this release from alpha.28 is reversible.
 
@@ -43,6 +45,28 @@ no job schema moves since alpha.28, so live's deploy of this release from alpha.
   it is no analytics source (decision 4). `apps/api/src/scripts/an-operator-reads-the-numbers.unit.test.ts`.
 
 ### Changed
+
+- **A message's flags follow the source's own changes, until the cutover** (workplan 0171 T8;
+  the owner, 2026-11-24, D2 (a), and 2026-12-05, *"Take on other parked/waiting work into alpha
+  29."*). A message's keywords were written once, with its first copy, and every later pass passed
+  it by, so a shadow run showed mail read at the old provider as unread at the new one. Now a
+  known message whose keywords changed at the source is patched at the destination: only what the
+  source changed, set or taken off, so a flag the person changed at the destination stays as they
+  left it. JMAP sends `Email/set` keyword patches, IMAP `STORE +FLAGS`/`-FLAGS` by UID under the
+  mailbox's recorded UIDVALIDITY. What was last written is kept in the copy's row as `kw:` and the
+  sorted keywords (`item_ledger.source_version`, no database change); a row from before this
+  release is given the source's whole set once, then recorded. Never after the data type's
+  cutover, never on a copy found already at the destination, and nothing is moved, deleted or
+  copied again. Left as written: a copy whose row names no folder (from before folders were
+  recorded), two messages one folder lists under one Message-ID, and a message moved or archived
+  since its copy. The IMAP source reads the known messages' flags from the fetch it already makes;
+  where the server has CONDSTORE, only those changed since the keyword cursor it keeps beside the
+  content cursor (`keywordCursorKey`, dropped when UIDVALIDITY changes). Graph's delta lists a
+  changed message again; Gmail over IMAP is IMAP. A 90-day migration compares only what its window
+  holds. `$Forwarded`, `$Junk` and `$NotJunk` are carried as keywords where a mailbox keeps them;
+  categories and importance are not carried, as `solution-architecture.md` now says.
+  `packages/core/src/keywords-kept-in-step.unit.test.ts` holds the rules, and both destinations'
+  patches are proved against Stalwart.
 
 - **A Microsoft 365 tenant ID field says what to type** (the owner, 2026-12-03, *"a, but with a
   different example then contoso.onmicrosoft.com. why not somename.onmicrosoft.com?"*, then *"a"*).
@@ -83,6 +107,16 @@ no job schema moves since alpha.28, so live's deploy of this release from alpha.
   - **actions/setup-node 7.2.0** (#2326) in every workflow that sets up Node.
 
 ### Fixed
+
+- **A message unread at the source lands unread at an IMAP destination** (workplan 0171 §5.1, found
+  on the way). The IMAP writer appended `\Seen` whenever a message had no flags, so an unread
+  message with no other flag landed read, while an unread flagged one landed unread. Every mail
+  source reports read state: the IMAP sources fetch FLAGS with every message they list, Gmail's
+  included, and Graph selects `isRead`, so no flags is a message nobody has read, and it is
+  appended so. The old default's worry, thousands of "new" messages on cutover day, is answered by
+  the source: the destination shows as many unread as the source does. Should a Graph listing ever
+  leave `isRead` out, that message lands read as before, and its flags are not compared. The new
+  test in `packages/connectors/src/imapflow-dav-target.unit.test.ts` failed on the old line.
 
 - **Two kinds of test that could fail a green run on timing no longer can** (the owner,
   2026-12-03, *"Continue with alpha.29"*). Each cause was reproduced before the tests were changed

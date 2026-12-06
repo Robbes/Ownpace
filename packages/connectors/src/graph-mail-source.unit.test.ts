@@ -138,7 +138,7 @@ describe('listSince', () => {
           '@odata.nextLink': `${BASE}/page2`,
         }),
         [`${BASE}/page2`]: json(200, {
-          value: [{ id: 'g2', internetMessageId: '<b@x>', isDraft: true }],
+          value: [{ id: 'g2', internetMessageId: '<b@x>', isRead: false, isDraft: true }],
           '@odata.deltaLink': `${BASE}/delta-token-1`,
         }),
       }),
@@ -153,8 +153,28 @@ describe('listSince', () => {
     expect(items[0]!.receivedAt).toBe('2026-08-01T10:00:00Z');
     expect(items[0]!.sourceRef).toBe('g1');
     expect(items[1]!.keywords).toEqual(['$draft']);
+    // `isRead: false` is read state known: unread, and lands unread (0171 §5.3).
+    expect(items[1]!.readStateUnknown).toBeUndefined();
     expect(nextCursor.value).toBe(`graph-mail-delta:${BASE}/delta-token-1`);
     expect(unlisted).toBeUndefined();
+  });
+
+  it('lists a message whose isRead is missing as read, and says its read state is not known (0171 §5.3)', async () => {
+    // Graph gives `isRead` on every message it lists; should a listing ever
+    // leave it out, the message lands read as before, and nothing is compared.
+    const { client } = fakeClient(
+      listingRoutes({
+        [`${BASE}/me/mailFolders/id-inbox/messages/delta`]: json(200, {
+          value: [{ id: 'g3', internetMessageId: '<c@x>', flag: { flagStatus: 'flagged' } }],
+          '@odata.deltaLink': `${BASE}/delta-token-2`,
+        }),
+      }),
+    );
+    const s = source(client);
+    await s.listFolders();
+    const { items } = await s.listSince(inboxFolder);
+    expect(items[0]!.keywords).toEqual(['$seen', '$flagged']);
+    expect(items[0]!.readStateUnknown).toBe(true);
   });
 
   it('resumes from a persisted deltaLink cursor without re-resolving the folder', async () => {

@@ -13,6 +13,7 @@ import type {
   MailFolder,
   RawMessage,
   MailKeyword,
+  KeywordChange,
   UpsertResult,
   RemovalResult,
 } from "@openmig/shared";
@@ -1116,6 +1117,45 @@ export class JmapTargetWriter implements TargetWriter, TargetReindexer {
     // and cannot be written twice.
     if (messageId) snapshot?.set(messageId, createdId);
     return { targetId: createdId, created: true };
+  }
+
+  /**
+   * Patch one copy's keywords (workplan 0171 §5.3): `Email/set` with
+   * `keywords/<name>` set to `true` for what the source set and `null` for what
+   * it took off (RFC 8620 §5.3 patch). The other keywords on the message are
+   * not named, so they stay as the person left them; `keywords` is never sent
+   * as one whole value. `mailboxId` is not needed: a JMAP id names the message
+   * in the account.
+   *
+   * Throws when the server refuses or does not confirm the change (it answers
+   * 200 either way, RFC 8620 §3.6.2: a refusal comes back in `notUpdated`), so
+   * the sync leaves the copy and its record as they were.
+   */
+  async updateKeywords(_mailboxId: string, targetId: string, change: KeywordChange): Promise<void> {
+    const patch: Record<string, true | null> = {};
+    for (const keyword of change.add) patch[`keywords/${kindToJmapKeyword(keyword)}`] = true;
+    for (const keyword of change.remove) patch[`keywords/${kindToJmapKeyword(keyword)}`] = null;
+    if (Object.keys(patch).length === 0) return;
+    await this.ensureConnected();
+    interface EmailSetUpdateResponse {
+      updated?: Record<string, unknown> | null;
+      notUpdated?: Record<string, { type: string; description?: string }> | null;
+    }
+    const response = await this.apiRequest<EmailSetUpdateResponse>('Email/set', {
+      accountId: this.accountId,
+      update: { [targetId]: patch },
+    });
+    const failure = response.notUpdated?.[targetId];
+    if (failure) {
+      throw new Error(
+        `JMAP Email/set refused to change the keywords of ${targetId}: ${failure.type}` +
+          (failure.description ? ` - ${failure.description}` : '') +
+          '. Nothing was changed.',
+      );
+    }
+    if (!response.updated || !(targetId in response.updated)) {
+      throw new Error(`JMAP Email/set did not confirm the keyword change of ${targetId}.`);
+    }
   }
 
   /**

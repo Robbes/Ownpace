@@ -2,8 +2,15 @@
 /** RFC 6154 special-use mailbox roles we care about (plus 'normal' for everything else). */
 export type SpecialUse = 'inbox' | 'sent' | 'drafts' | 'archive' | 'junk' | 'trash' | 'normal';
 
-/** JMAP keywords / IMAP system flags we map. Subset used by the first slice. */
-export type MailKeyword = '$seen' | '$flagged' | '$draft' | '$answered';
+/**
+ * The keywords a message carries across (workplan 0171 §5.3): the four IMAP
+ * system flags (`\Seen`, `\Flagged`, `\Draft`, `\Answered`) and three
+ * keywords passed through as they are (`$Forwarded`, `$Junk`, `$NotJunk`).
+ * Nothing else: no other keyword, no category, no importance.
+ *
+ * The names are JMAP's (RFC 8621 §4.1.1), lower case.
+ */
+export type MailKeyword = '$seen' | '$flagged' | '$draft' | '$answered' | '$forwarded' | '$junk' | '$notjunk';
 
 export interface MailFolder {
   /** Stable source path/name, e.g. "INBOX" or "INBOX/Projects". */
@@ -49,8 +56,24 @@ export interface MailItem {
   readonly messageId: string;
   /** Folder this item belongs to (source-side). */
   readonly folder: MailFolder;
-  /** Keywords/flags set on the message. */
+  /**
+   * Keywords/flags set on the message, as the source reports them NOW.
+   *
+   * Every mail source reports read state, so an empty list means unread, not
+   * unknown (workplan 0171 §5.3): the IMAP sources fetch `FLAGS` with every
+   * message they list, Gmail's over IMAP included, and Graph selects `isRead`
+   * in every listing. A source that cannot tell for a message says so with
+   * `readStateUnknown`, and lists `$seen` for it.
+   */
   readonly keywords: ReadonlyArray<MailKeyword>;
+  /**
+   * The source could not say whether this message was read: its keywords are
+   * a guess, `$seen` among them, so it lands read as every message did before
+   * 0171, and nothing is compared for it afterwards (its keywords are no
+   * version of anything). No source sets it today unless a server leaves the
+   * field out: Graph's `isRead`, absent from a listed message.
+   */
+  readonly readStateUnknown?: true;
   /** Original delivery/receipt time (IMAP INTERNALDATE), ISO 8601. */
   readonly receivedAt: string;
   /** Size in bytes, if known. */

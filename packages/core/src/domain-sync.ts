@@ -47,6 +47,14 @@ import type {
 import { HALT_IN_WORDS, PASS_REREAD_EVERY_MS } from '@openmig/shared';
 import type { DiscoveryDomain } from '@openmig/shared';
 import { windowCursorKey, type ListOptions } from '@openmig/shared';
+import {
+  isNoKeywordChange,
+  keywordCursorKey,
+  keywordDifference,
+  keywordsOfVersion,
+  wholeKeywordSet,
+  type KeywordChange,
+} from '@openmig/shared';
 
 export type { PassMetrics, UnreadCollection };
 
@@ -759,6 +767,14 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
      */
     listedElsewhere?: number;
     /**
+     * Mail only (workplan 0171 §5.3): items an earlier pass already listed,
+     * with their keywords as they are now, to compare with what was last
+     * written. Never copied: one the ledger does not hold is passed over.
+     */
+    keywordChanges?: ReadonlyArray<Item>;
+    /** The keyword cursor to keep for this collection (`keywordCursorKey`). */
+    nextKeywordCursor?: { readonly value: string };
+    /**
      * Items this read RETURNED that a test migration's marker set aside
      * (`MarkedOnly`, workplan 0162): their title does not carry it. Asked two
      * things and nothing else. Whether there were any, for the same reason as
@@ -820,6 +836,31 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * to notice a change WITHOUT re-reading every item on every pass.
    */
   readonly sourceVersion?: (item: Item) => string | undefined;
+  /**
+   * `sourceVersion` names the item's KEYWORDS, not its content: mail's
+   * `kw:` text (workplan 0171 §5.3). A known item whose keywords changed is
+   * then patched with `updateKeywords`, never fetched or rewritten: the
+   * source's change since the keywords last written, as a difference, and a
+   * row that recorded none is given the source's whole set once. Only a copy
+   * this product wrote, and only before the data type's cutover; after it,
+   * nothing is compared. Absent, versions are content, as for every other
+   * data type.
+   */
+  readonly versionIsKeywords?: boolean;
+  /**
+   * The source's keywords for a known item changed: patch them at the
+   * destination (0171). `targetId` is the copy's, `where` the collection it
+   * was written to and the target version recorded with it. Throws when the
+   * destination refused or no longer holds the copy; the copy and its record
+   * are then left as they were. Absent with `versionIsKeywords`, the
+   * destination cannot change a keyword, and the pass says so once.
+   */
+  readonly updateKeywords?: (
+    targetId: string,
+    item: Item,
+    change: KeywordChange,
+    where: { readonly collectionId: string; readonly targetVersion?: string },
+  ) => Promise<void>;
   /**
    * The source's OWN handle for the item — a DAV href.
    *
@@ -1158,6 +1199,13 @@ export interface DomainSyncResult {
    */
   readonly changedAfterCutover: number;
   /**
+   * Mail (workplan 0171 §5.3): copies whose keywords this pass patched to
+   * follow the source, and those it left as they were because the destination
+   * cannot change a keyword or refused. Absent when there were none.
+   */
+  readonly keywordsUpdated?: number;
+  readonly keywordsLeft?: number;
+  /**
    * Items written this pass with an address changed (ADR-0055; workplan 0168
    * §3.3): created or rewritten under a non-empty table that changed them.
    * A count, never the addresses.
@@ -1422,6 +1470,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     addressRewritePastCutover,
     ensureCollection,
     sourceVersion,
+    versionIsKeywords = false,
+    updateKeywords,
     sourceRef,
     identity,
     formerNaturalKeys,
@@ -1486,6 +1536,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // alone by hard rule 2, and counted so that is a fact rather than a silence.
   let changedButAdopted = 0;
   let changedAfterCutover = 0;
+  // Kept in step (workplan 0171 §5.3): copies whose keywords were patched, and
+  // those left as they were because the destination could not or would not.
+  let keywordsUpdated = 0;
+  let keywordsLeft = 0;
+  // Of those left, the patches the destination refused: each holds its
+  // collection's keyword cursor, so the next pass is listed the change again.
+  // Not one the destination cannot make at all, which no retry would help.
+  let keywordRefusals = 0;
+  let firstKeywordRefusal: string | undefined;
   let addressChanged = 0;
   let addressChangesWaiting = 0;
   let addressChangesUnguarded = 0;
@@ -1870,6 +1929,114 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   // may be concluded from what was not seen.
   if (listedNothing) fullyEnumerated = false;
 
+  /**
+   * KEPT IN STEP (workplan 0171 §5.3): a known message whose keywords at the
+   * source are not the ones its row records as last written (`kw:` in
+   * `source_version`). Only the source's change since then is patched at the
+   * destination, as a difference: a keyword in neither set is not named, so
+   * whatever the person did to it there stays. Never a move, a delete or a
+   * re-copy, and nothing is fetched.
+   *
+   * - A row that recorded no keywords (every mail row before 0171) is given
+   *   the source's whole set once, then recorded: before the cutover the
+   *   destination is not where the person reads.
+   * - Only a copy this product wrote. One found already there (`adopted`) is
+   *   left as it is (hard rule 2): its keywords are recorded once, and a later
+   *   change is counted with the other changes left on adopted copies.
+   * - Nothing after the data type's cutover: the destination is where the
+   *   person works then. A row with no record is recorded, as `record-version`
+   *   records any other; nothing is written, counted or compared.
+   * - A destination that cannot change a keyword (`updateKeywords` absent),
+   *   or refuses, leaves the copy and its record as they were, so the change
+   *   is still owed; said once per pass. A refusal holds the collection's
+   *   keyword cursor (below), so the next pass is listed the change again and
+   *   tries it. A source that keeps no keyword cursor and lists only what
+   *   changed (Graph's delta) lists the message again when it next changes.
+   * - A row that names no collection (written before collections were
+   *   recorded) is left as it was before 0171: where its copy is cannot be
+   *   told, and a patch by UID in the mailbox of the folder that lists it now
+   *   could reach another message.
+   * - A key one listing shows twice (`listedTwice`) is compared for neither.
+   */
+  let saidKeywordsUnchangeable = false;
+  const keepKeywordsInStep = async (
+    known: LedgerRecord,
+    item: Item,
+    version: string,
+    key: string,
+    collectionIdOf: () => Promise<string>,
+  ): Promise<void> => {
+    if (known.collection === undefined || known.collection === '') {
+      // Counted as the skip it was before 0171; nothing written or recorded.
+      skipped += 1;
+      return;
+    }
+    const now = keywordsOfVersion(version);
+    const written = keywordsOfVersion(known.sourceVersion);
+    const record = (): Promise<void> =>
+      timed(phases, 'ledgerWriteMs', async () => {
+        if (ledger.recordSourceVersion) {
+          await ledger.recordSourceVersion(tenantId, mappingId, domain, key, version);
+        } else {
+          await ledger.recordUpdate({ ...known, sourceVersion: version });
+        }
+      });
+    const ours = (known.status === 'copied' || known.status === 'updated') && known.targetId !== '';
+    if (!ours && written !== undefined) {
+      // An adopted copy's change is counted as `leave-adopted` counts one for
+      // any other data type; any other row this product did not write is
+      // passed over.
+      if (known.status === 'adopted') changedButAdopted += 1;
+      else skipped += 1;
+      return;
+    }
+    // Already there, so counted as skipped whatever follows: patching a
+    // copy's keywords is not copying it (and the totals a pass reports keep
+    // meaning what they meant).
+    skipped += 1;
+    if (now === undefined) return;
+    if (!sourceIsAuthorityOnExistence || !ours) {
+      if (written === undefined) await record();
+      return;
+    }
+    const change = written === undefined ? wholeKeywordSet(now) : keywordDifference(written, now);
+    if (isNoKeywordChange(change)) {
+      await record();
+      return;
+    }
+    if (!updateKeywords) {
+      keywordsLeft += 1;
+      if (!saidKeywordsUnchangeable) {
+        saidKeywordsUnchangeable = true;
+        log.warn(
+          `[sync] ${domain}: the destination cannot change a message's read, flagged or other ` +
+            'keywords, so the changes made at the source since a message was copied are not ' +
+            'carried there: those copies stay as they were written.',
+        );
+      }
+      return;
+    }
+    try {
+      const collectionId = await collectionIdOf();
+      await timed(phases, 'upsertMs', () =>
+        updateKeywords(known.targetId, item, change, {
+          collectionId,
+          ...(known.targetVersion !== undefined ? { targetVersion: known.targetVersion } : {}),
+        }),
+      );
+    } catch (err) {
+      keywordsLeft += 1;
+      keywordRefusals += 1;
+      firstKeywordRefusal ??= (err as Error)?.message ?? String(err);
+      return;
+    }
+    await record();
+    keywordsUpdated += 1;
+  };
+  /** Whether `classifyKnownItem`'s answer is one kept in step rather than rewritten. */
+  const keywordAction = (action: KnownItemAction): boolean =>
+    action === 'record-version' || action === 'rewrite' || action === 'leave-adopted';
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -1903,6 +2070,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // nowhere at all (workplan 0170 §3.2 3).
     const cursorKey = cursorKeyFor(collectionPath, window);
     const prev = cursors && cursorKey !== undefined ? await cursors.get(tenantId, mappingId, cursorKey) : undefined;
+    // Mail's keyword cursor (workplan 0171 §5.3) is kept beside the content
+    // cursor, under that cursor's own key: a 90-day migration's window keeps
+    // its own, so a pass of everything never starts from a cursor whose pass
+    // compared only the window. Nowhere in phase A, which keeps no cursor.
+    const keywordKey = versionIsKeywords && cursorKey !== undefined ? keywordCursorKey(cursorKey) : undefined;
+    // The keyword patches refused so far, before this collection's items, any
+    // of which can reach `keepKeywordsInStep` too: one refused here holds this
+    // collection's keyword cursor, and no other's.
+    const keywordRefusalsBefore = keywordRefusals;
     // Gmail's All Mail (`catchAll`): what it lists that another collection
     // already carried is left as it is, below.
     const catchAllHere = catchAll?.(folder) === true;
@@ -1947,8 +2123,19 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // and not a folder, and ends the pass as before.
     let listing: Awaited<ReturnType<typeof listSince>>;
     try {
+      // The keyword cursor, given to the source beside the content cursor and
+      // never in its place.
+      const keywordCursor =
+        cursors && keywordKey !== undefined ? await cursors.get(tenantId, mappingId, keywordKey) : undefined;
+      const options: ListOptions | undefined =
+        window || keywordCursor
+          ? {
+              ...(window ? { since: window.since } : {}),
+              ...(keywordCursor ? { keywordCursor } : {}),
+            }
+          : undefined;
       listing = await timed(phases, 'collectionListingMs', () =>
-        window ? listSince(folder, prev, { since: window.since }) : listSince(folder, prev),
+        options ? listSince(folder, prev, options) : listSince(folder, prev),
       );
     } catch (err) {
       const message = (err as Error)?.message ?? String(err);
@@ -1991,6 +2178,22 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     // does not carry it (workplan 0170 §3.2 1). A source may ignore `since`;
     // this check is the one that decides.
     const { items, unmarked } = window ? splitByWindow(listing.items, listing.unmarked, window.holds) : listing;
+    // Mail (workplan 0171 §5.3): the known messages this listing saw, with
+    // their keywords now, compared after the items below. A window's pass
+    // compares only what its window holds (§5.4): nothing it set aside.
+    const keywordChanges =
+      versionIsKeywords && sourceVersion && listing.keywordChanges
+        ? window
+          ? listing.keywordChanges.filter((item) => window.holds(item))
+          : listing.keywordChanges
+        : [];
+    // A key this listing shows twice (two messages with one Message-ID in one
+    // folder: a list's copy and a direct one) names one copy at the
+    // destination and two sets of keywords at the source. Which one the person
+    // means cannot be told, and comparing both would set and take off the same
+    // flag on alternate passes, so neither is compared: the copy keeps what it
+    // was written with.
+    const listedTwice = versionIsKeywords ? keysListedTwice([...items, ...keywordChanges], naturalKey) : new Set<string>();
     const seenHere = seenByCollection.get(collectionPath) ?? new Set<string>();
     seenByCollection.set(collectionPath, seenHere);
     // Whether an item of this collection waited at the data ceiling: then its
@@ -2324,6 +2527,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // A mark an earlier pass left, which the table no longer bears out.
             await settleAddressDue();
             skipped += 1;
+            return;
+          }
+          if (versionIsKeywords && version !== undefined && keywordAction(action)) {
+            // Mail: the version is its keywords, so a change is patched, never
+            // rewritten (workplan 0171 §5.3). Graph's delta lists a changed
+            // message here again. A key listed twice here: neither compared.
+            if (listedTwice.has(key)) {
+              skipped += 1;
+              return;
+            }
+            await keepKeywordsInStep(known, item, version, key, collectionIdOf);
             return;
           }
           if (action === 'record-version') {
@@ -3051,6 +3265,61 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       }
     });
 
+    // THE KNOWN ITEMS' KEYWORDS (workplan 0171 §5.3): the messages an earlier
+    // pass listed, with their keywords as the source has them now. Compared
+    // with the row's record and patched where the source changed them; never
+    // copied, so one the ledger does not hold, or holds in another collection
+    // (the listing that has it there decides), is passed over. A window's pass
+    // compares only what its window holds (§5.4): nothing it set aside
+    // (`keywordChanges`, above).
+    let keywordsSeenToTheEnd = true;
+    if (keywordChanges.length > 0) {
+      const aheadOfChanges = findMany
+        ? ledgerReadAhead(keywordChanges, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
+        : undefined;
+      await mapWithConcurrency(keywordChanges, concurrency, async (item, index) => {
+        if (await stopTakingNewWork()) {
+          keywordsSeenToTheEnd = false;
+          unfinishedCollections.add(collectionPath);
+          return;
+        }
+        const key = naturalKey(item);
+        const version = sourceVersion!(item);
+        if (key === undefined || version === undefined || listedTwice.has(key)) return;
+        const readAhead = aheadOfChanges
+          ? await timed(phases, 'ledgerReadMs', () => aheadOfChanges.get(index, key))
+          : undefined;
+        if (readAhead && quietSkip(readAhead, version, collectionPath)) return;
+        const known =
+          readAhead ?? (await timed(phases, 'ledgerReadMs', () => ledger.find(tenantId, mappingId, domain, key)));
+        // A row that names another collection: the listing of that one decides
+        // (Gmail's second label); a message moved since keeps the keywords its
+        // copy has (0171's Status). A row that names none (written before
+        // collections were recorded) is passed over: where its copy is cannot
+        // be told.
+        if (!known || known.collection === undefined || known.collection === '' || known.collection !== collectionPath) {
+          return;
+        }
+        const action = classifyKnownItem(known, version, collectionPath);
+        if (keywordAction(action)) await keepKeywordsInStep(known, item, version, key, collectionIdOf);
+      });
+    }
+    // The keyword cursor moves once the changes it covers were all looked at
+    // and none of their patches was refused: apart from the content cursor,
+    // which it never touches. A refusal holds it, so the next pass is listed
+    // the change again (and the ones after it, compared and passed over as
+    // recorded). Not in phase A, which keeps no cursor at all.
+    if (
+      cursors &&
+      keywordKey !== undefined &&
+      listing.nextKeywordCursor !== undefined &&
+      keywordsSeenToTheEnd &&
+      keywordRefusals === keywordRefusalsBefore &&
+      !paused()
+    ) {
+      await cursors.set(tenantId, mappingId, keywordKey, listing.nextKeywordCursor);
+    }
+
     // Persist the cursor only when nothing in this folder is still awaiting a
     // RETRY.
     //
@@ -3543,6 +3812,17 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       : { addressChanged, addressChangesWaiting, addressChangesUnguarded, addressChangesLeft };
   }
 
+  if (keywordsLeft > 0 && firstKeywordRefusal !== undefined) {
+    // Once per pass, not once per message: the copies stay as they were, and
+    // their collections' keyword cursors were held for the next pass.
+    log.warn(
+      `[sync] ${domain}: ${keywordsLeft} cop${keywordsLeft === 1 ? 'y keeps' : 'ies keep'} the keywords last ` +
+        `written, because the destination would not take the source's change; it is tried again ` +
+        `on the next pass (from a source that lists only what changed, when the message next changes). ` +
+        `First refusal: ${firstKeywordRefusal}`,
+    );
+  }
+
   return {
     // Whether the window is in: every collection reached, none unread, and the
     // pass not paused, past its deadline or told to stop (workplan 0170 §3.3).
@@ -3567,6 +3847,8 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     heldAtCeiling,
     changedButAdopted,
     changedAfterCutover,
+    ...(keywordsUpdated > 0 ? { keywordsUpdated } : {}),
+    ...(keywordsLeft > 0 ? { keywordsLeft } : {}),
     ...(address
       ? { ...address, goneFromTarget }
       : { addressChanged, addressChangesWaiting }),
@@ -4194,6 +4476,26 @@ async function detectPathKeyedMoves(args: {
   }
 
   return { moves, deletions, drift };
+}
+
+/**
+ * The natural keys `items` holds more than once (workplan 0171 §5.3): two
+ * messages one listing shows under one Message-ID, whose keywords are then
+ * compared for neither.
+ */
+function keysListedTwice<Item>(
+  items: ReadonlyArray<Item>,
+  naturalKey: (item: Item) => string | undefined,
+): Set<string> {
+  const once = new Set<string>();
+  const twice = new Set<string>();
+  for (const item of items) {
+    const key = naturalKey(item);
+    if (key === undefined) continue;
+    if (once.has(key)) twice.add(key);
+    else once.add(key);
+  }
+  return twice;
 }
 
 /**

@@ -9,6 +9,7 @@ import type { SourceAuthority } from './lifecycle.ts';
 import type { ConfirmedAddressChangeRow } from './address-change-table.ts';
 import type { DomainDiscovery, DiscoveryRecord, DiscoveryDomain } from './discovery.ts';
 import type { MailFolder, MailItem, RawMessage, MailKeyword, SpecialUse } from './mail.ts';
+import type { KeywordChange } from './keywords.ts';
 import type { CalendarFolder, RawCalendarEvent } from './calendar.ts';
 import type { ContactFolder, RawContact } from './contact.ts';
 import type { FileFolder, FileItem, RawFileItem } from './file.ts';
@@ -77,6 +78,14 @@ export interface ListOptions {
    * `since` was seen when that cursor could be stored as a content cursor.
    */
   readonly since?: Date;
+  /**
+   * Mail only (workplan 0171 §5.3): the keyword cursor the last pass kept for
+   * this folder (`nextKeywordCursor`, stored under `keywordCursorKey`). A source
+   * with CONDSTORE lists as `keywordChanges` only the known messages changed
+   * since it; without one, or with one it cannot read, every known message it
+   * sees. Any other source ignores it.
+   */
+  readonly keywordCursor?: SyncCursor;
 }
 
 /** A source mailbox the engine reads from. READ-ONLY. */
@@ -158,6 +167,25 @@ export interface SourceConnector {
      * Absent from every source that is not wrapped.
      */
     unmarked?: ReadonlyArray<MailItem>;
+    /**
+     * Messages the listing SAW but did not return, because an earlier pass
+     * already listed them (below the cursor), with their keywords as they are
+     * now (workplan 0171 §5.3). Compared with what the ledger records as last
+     * written, never copied: one the ledger does not have is passed over.
+     *
+     * The IMAP source fills it from the fetch its listing already makes, and,
+     * where the server has CONDSTORE and a `keywordCursor` was given, only
+     * with the messages changed since. Graph's delta lists a changed message
+     * in `items` again, so it needs none. Absent means none were seen, not
+     * that none changed.
+     */
+    keywordChanges?: ReadonlyArray<MailItem>;
+    /**
+     * The keyword cursor to keep once every change in `keywordChanges` is
+     * settled: the mailbox's HIGHESTMODSEQ as the listing found it, with its
+     * UIDVALIDITY. Only from a source with CONDSTORE.
+     */
+    nextKeywordCursor?: SyncCursor;
   }>;
   /** Fetch the full RFC822 bytes for an item. */
   fetch(item: MailItem): Promise<RawMessage>;
@@ -786,6 +814,26 @@ export interface TargetWriter {
   findByNaturalKey(mailboxId: string, naturalKey: string): Promise<string | undefined>;
   /** On a destination writer: its free space, read once, without writing (workplan 0171 §6.2). */
   capacity?(): Promise<DestinationCapacity>;
+  /**
+   * Patch one copy's keywords (workplan 0171 §5.3): set `change.add`, take off
+   * `change.remove`, and leave every other keyword as it is. Never moves,
+   * deletes or re-copies the message, and never sets the whole set.
+   *
+   * `targetId` is what `upsertEmail` returned for the copy. A writer whose ids
+   * hold only under a version (an IMAP UID, under its mailbox's UIDVALIDITY)
+   * refuses when `expectedTargetVersion` is missing or no longer matches.
+   * Throws when the copy is no longer there, or the change was refused: the
+   * caller then leaves the copy and its record as they were.
+   *
+   * Optional: a writer without it leaves its copies' keywords as written, and
+   * the sync says so once per pass.
+   */
+  updateKeywords?(
+    mailboxId: string,
+    targetId: string,
+    change: KeywordChange,
+    options?: { readonly expectedTargetVersion?: string },
+  ): Promise<void>;
 }
 
 /**
@@ -2915,6 +2963,13 @@ export interface ReconcileResult {
    * a mail pass that finished.
    */
   readonly haltPause?: HaltPause;
+  /**
+   * Copies whose keywords this pass patched to follow the source's change, and
+   * those it left as they were because the destination cannot change a
+   * keyword or refused (workplan 0171 §5.3). Absent when there were none.
+   */
+  readonly keywordsUpdated?: number;
+  readonly keywordsLeft?: number;
 }
 
 /**

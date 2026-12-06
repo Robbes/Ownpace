@@ -4,6 +4,49 @@
 
 ## Status — 2026-11-24 (update this block at the end of every session)
 
+**2026-12-05, T8 built, in review (a draft pull request for alpha.29).** Planned for alpha.20 and
+never built; the owner, the same day: *"Take on other parked/waiting work into alpha 29."* §5.3
+and §5.4 as written, and §5.5's three lines and the ledger README. Where the build had to choose:
+
+- **Every mail source reports read state**, checked source by source before `\Seen` stopped being
+  the IMAP destination's default: the IMAP source fetches FLAGS with every message it lists (the
+  full listing and a window's), Gmail's view and the Graph fallback list through it, and Graph
+  selects `isRead`. A Graph message listed without `isRead` is said to be of unknown read state
+  (`MailItem.readStateUnknown`): it lands read, as before, and its keywords are not compared.
+- **CHANGEDSINCE where it saves a request.** The full listing already fetches every message with
+  its MODSEQ (imapflow enables CONDSTORE and asks MODSEQ on every fetch), so it compares that with
+  the keyword cursor instead of asking again; a window's listing, which fetches only its new
+  messages, asks for its known ones with `CHANGEDSINCE`. The keyword cursor moves once a folder's
+  changes were all looked at and none of their patches was refused.
+- **A refused patch holds its collection's keyword cursor.** A destination that cannot change a
+  keyword, or refuses, leaves the copy and its row as they were, said once per pass. A refusal
+  holds the keyword cursor of the collection it happened in, no other's and never the content
+  cursor, so the next pass is listed the change again and tries it. Graph keeps no keyword cursor:
+  its delta lists the message again when it next changes. A destination that cannot change a
+  keyword at all holds nothing, as no retry would help.
+- **A 90-day window keeps its own keyword cursor**, under its own content cursor's key
+  (`keywordCursorKey(windowCursorKey(path))`; an ordinary pass's is `keywordCursorKey(path)`, as
+  §5.3 says), so a pass of everything never starts from one whose pass compared only the window.
+- **Counts.** A patched copy is counted as skipped, as a recorded version always was, and the pass
+  result adds `keywordsUpdated` and `keywordsLeft`. A change on an adopted copy is counted with
+  `changedButAdopted`; a change after the cutover is not counted as one left after the switch:
+  keywords are not content.
+- **The first pass after the upgrade** gives every copy of a migration still before its cutover
+  the source's whole set once, one patch a message; the pass deadline spreads it over passes.
+- **What it cannot tell, it leaves** (an independent review of the pull request, 2026-12-05). A
+  row that names no collection (written before collections were recorded) is not kept in step:
+  where its copy is cannot be told, and the IMAP writer's patch by UID in the mailbox of the
+  folder that lists the message now could reach another message. A key one listing shows twice
+  (two messages with one Message-ID in one folder: a list's copy and a direct one) is compared for
+  neither, or the copy's flag would be set and taken off on alternate passes.
+- **Left for later** (the same review): a message read and then moved or archived between two
+  passes keeps the flags its copy has, as the move is the owner's to decide (§11.1) and the
+  listing that now has it passes it over, Gmail's All Mail included. A pass that was running when
+  the cutover was pressed finishes as it started, as a content rewrite does. A patch Graph's
+  destination refused is tried again when the message next changes. A server without CONDSTORE
+  costs a ledger read of every known message on every pass, and a window's pass now fetches its
+  known messages too.
+
 **2026-11-25: T4 and T5 move to workplan 0174.** Dropbox's grant link and Apple's page did not
 make alpha.20. The owner then asked for grant links for every account a person can grant,
 sources and destinations, in alpha.21 (*"1: b"*, *"2: a"*). [Workplan 0174](./0174-grant-links-for-every-account.md) supersedes T4 (its T2) and T5 (its
@@ -66,7 +109,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
 | T6 Shared calendars: whose calendar it is | builder | 📋 Planned | §4.2–4.4. Ownership read from CalDAV, Google and Graph; a calendar the account does not own is left out by default, listed on *Review and start*. L. |
 | T7 Shared calendars: their sharing carried over | builder | 📋 Planned | §4.5–4.6. Google's ACL and CalDAV's invite list become share rows; Nextcloud calendar shares applied over CalDAV; the files-share defect fixed. L. After T6's interface. |
-| T8 Flags and read state kept in step | builder | 📋 Planned | §5. A keyword pass on every later pass; CONDSTORE where the server has it; the IMAP target's `\Seen` default fixed; the architecture's line corrected to what is built. L. |
+| T8 Flags and read state kept in step | builder | 🔨 **Built 2026-12-05**, in review (draft, for alpha.29) | §5. The source's keyword changes patched as a difference until the cutover (`updateKeywords` on both targets, `kw:` in `source_version`), the IMAP source's `keywordChanges` with CONDSTORE under `keywordCursorKey`, the window rule (§5.4), the IMAP target's `\Seen` default fixed, the architecture's lines corrected (§5.5). L. |
 | T9 Free space before Start | builder | 🔨 **Built 2026-11-24**, in review | §6. `capacity()` on WebDAV, IMAP, JMAP (mail and files) and Cirrux Drive; `GET …/destination-space` on managed and the appliance; one line per pool on *Start a migration*, *Review and start* and the appliance's confirm page; *Start anyway* when short (D4 (a)), Start allowed when unknown (D3 (a)). Unit-proved over recorded answers; the Stalwart and Nextcloud integration cases not run (no container runtime in the building session), left to T11. M. |
 | T10 Finish: aliases and the MX check | builder | 🔄 In review | §7. Built on its own branch, a draft pull request; not merged before alpha.19 is tagged. Unit-proved; a real MX change is not (§10). |
 | T11 Proofs | builder | 📋 Planned | §10. The integration cases on Stalwart, Nextcloud and `local-pg.sh`, and the managed E2E smoke's cases. M. Last. |
