@@ -12,9 +12,10 @@
 # its scripts, `packageManager`, the Trivy and the osv-scanner the scan runs, the
 # gitleaks ci.yml's gitleaks job runs (2026-11-21), the cosign images.yml and release.yml name, the Atlas release ci.yml's migration-lint downloads
 # by URL and checks by its sha256 (2026-11-01), the stalwart-cli release ci.yml, e2e.yml and
-# e2e-managed.yml install the same way, the binfmt and BuildKit images images.yml's build job
-# names in the inputs of setup-qemu-action and setup-buildx-action (the `github-actions` entry
-# moves those actions, never an image in their inputs; 2026-11-01), and the TypeScript split. It runs on Mondays after
+# e2e-managed.yml install the same way, the BuildKit and SBOM generator images images.yml's build
+# job names in the inputs of setup-buildx-action and build-push-action (the `github-actions` entry
+# moves those actions, never an image in their inputs; 2026-11-01; binfmt's, in setup-qemu-action's,
+# until 2026-12-06, when the emulator left), and the TypeScript split. It runs on Mondays after
 # this, and keeps an issue open while one is behind. This file moves cosign-installer, and the
 # cosign it installs only while no step names one.
 # The ones of those this file sees too are the databases' build, whose pin is the FROM of

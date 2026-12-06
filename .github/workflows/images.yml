@@ -8,11 +8,11 @@ name: Images
 # T9, the tasks' prebuilt base too, `ghcr.io/robbes/ownpace-task-base`.)
 #
 #   - Pull requests touching the Dockerfiles, deploy/, or this workflow BUILD
-#     ONLY (no push, no registry login) on linux/amd64 — the rule-8 self-proof
-#     kept fast. Multi-arch under QEMU costs tens of minutes per image and
-#     belongs on the publish path, not on every PR.
+#     ONLY (no push, no registry login), linux/amd64 and linux/arm64, each on a
+#     runner of its own platform — the rule-8 self-proof.
 #   - Pushes to main build linux/amd64 + linux/arm64 (SAD §22) and publish the
-#     `edge` channel + a `sha-<commit>` tag.
+#     `edge` channel + a `sha-<commit>` tag. Each platform builds on its own
+#     runner and pushes by digest; `publish` joins the two under the tags.
 #   - Tags `v*` publish the semver tags. **A PRE-RELEASE DOES NOT TAKE
 #     `latest`** — metadata-action's default `latest=auto` withholds it from
 #     any semver tag carrying a pre-release suffix, so `v0.1.0-rc.1` publishes
@@ -25,8 +25,8 @@ name: Images
 #     owner decision).
 #
 # Credentials: GITHUB_TOKEN only (packages: write) — no stored secrets
-# (hard rule 3). The first main-branch run is the multi-arch shakedown.
-# Registry cache keeps the QEMU cost bounded after that first run.
+# (hard rule 3). Nothing is emulated (since 2026-12-06, `build` says why), and
+# each platform keeps its own registry cache.
 # ==============================================================================
 
 on:
@@ -51,26 +51,40 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Read at the top, and each job asks for what it uses (workplan 0119,
-# 2026-11-19): the two writes sit on `build`, the job that pushes and signs.
-# Until then they were granted here, to every job without a block of its own.
-# Seven of the eight have one, so `build` was the one that held them, and a
-# job added later would have held them too. Held by
+# 2026-11-19): the writes sit on the jobs that push and sign, `packages` on
+# `build` and `publish`, and `id-token` on `publish` alone, the job that signs
+# (`build` pushed and signed until 2026-12-06). Until 2026-11-19 they were
+# granted here, to every job without a block of its own. Seven of the eight
+# had one, so `build` was the one that held them, and a job added later would
+# have held them too. Held by
 # scripts/a-token-the-job-never-asked-for.unit.test.ts.
 permissions:
   contents: read
 
 jobs:
+  # EACH PLATFORM BUILT ON A MACHINE OF ITS OWN (2026-12-06, the owner's yes of
+  # the same day). Until then one leg per image built linux/amd64 and, on the
+  # publish path, linux/arm64 under QEMU on the same amd64 runner. From Node
+  # 26.14.0 (#2330) the emulator killed `pnpm install` in an arm64 build now
+  # and then, "qemu: uncaught target signal 4 (Illegal instruction)": Images
+  # runs #3451 (its first attempt), #3452 and #3458, on main. Other projects
+  # report the same with the same emulator and Node, and neither has a fix.
+  # So nothing is emulated any more: each image builds once per platform, on a
+  # runner of that platform (ubuntu-24.04, and ubuntu-24.04-arm as CI and the
+  # pooler's and the site's builds below already use), and on the publish
+  # path pushes by digest alone, with no tag. `publish` joins the two digests
+  # under the image's tags, signs the index that makes, and reads its SBOMs
+  # back. A pull request builds both platforms as well, pushing nothing, so
+  # the arm64 leg is proven before the merge that publishes it.
   build:
-    runs-on: ubuntu-24.04
+    name: build (${{ matrix.image }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
-      # The ghcr.io login below pushes with this token: the images, their
-      # registry cache and cosign's signatures.
+      # The ghcr.io login below pushes with this token: this platform's image,
+      # by digest, and its registry cache. Nothing is signed here: `publish`
+      # signs the index it makes.
       packages: write
-      # Cosign keyless signing (0025 T3): the OIDC token IS the identity — no
-      # stored key material anywhere (rule 3), the signature binds this repo's
-      # workflow identity to the image digest via the public Sigstore log.
-      id-token: write
     strategy:
       fail-fast: false
       matrix:
@@ -79,16 +93,22 @@ jobs:
         # scanned and verified at the tag as the api is, so that the release
         # that turns the job runner's switch on has an image to start.
         image: [api, web, selfhost, worker]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
-      # The Node the check below runs on, the major the images run. On every
-      # publish, a push to main or a tag, the runs that call Node here: the
-      # release check on a tag, and the read-back of each image's SBOM on both
-      # (since 2026-11-24); first, because the check comes straight after the
-      # checkout (a-release-that-names-itself). Without it the check ran the
-      # hosted image's default, a version nobody chose
+      # The Node the check below runs on, the major the images run, on a tag:
+      # the one run that calls Node here since 2026-12-06, when the read-back
+      # of each image's SBOM (here on every publish from 2026-11-24) went to
+      # `publish`. First, because the check comes straight after the checkout
+      # (a-release-that-names-itself). Without it the check ran the hosted
+      # image's default, a version nobody chose
       # (a-gate-on-a-version-nothing-ships, 2026-11-01).
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: github.event_name != 'pull_request'
+        if: startsWith(github.ref, 'refs/tags/')
         with:
           node-version: '26'
           check-latest: true # the newest 26.x, not the first one in the runner's tool cache
@@ -112,33 +132,21 @@ jobs:
           git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
           node scripts/release-names-agree.mjs
 
-      # THE TWO IMAGES THESE ACTIONS RUN, BY TAG AND DIGEST (workplan 0119,
-      # 2026-11-01). Left to their defaults, setup-qemu-action ran
-      # `docker.io/tonistiigi/binfmt:latest` with `--privileged`, and
-      # setup-buildx-action's `docker-container` driver started BuildKit from
-      # `moby/buildkit:buildx-stable-1`, buildx's own default: two channels, in
-      # the job that holds `packages: write` and `id-token: write` and pushes
-      # and signs the published images. Each is now the build its channel
-      # named when it was read: binfmt's `latest` is `qemu-v10.2.3` (pushed
-      # 2026-06-08, read 2026-11-01), past the three-day floor
-      # (CONTRIBUTING.md); BuildKit's `buildx-stable-1` is `v0.35.1` (pushed
-      # 2026-11-19, the channel's since 2026-11-20, read 2026-11-22; `v0.34.2`
-      # from 2026-11-07 and `v0.33.1` from 2026-11-01 until then), taken
-      # inside that floor on the owner's waiver of 2026-11-22.
-      # Dependabot moves these actions and never an image in their inputs; the
-      # pin watch (`scripts/idp-pin-watch.mjs`, a row each) says when the
-      # channel names another build, and `a-pin-that-knows-it-is-behind`
-      # refuses an image input here without a digest, or on a channel tag.
-      #
-      # QEMU on a pull request too (since 2026-11-01). A pull request builds
-      # linux/amd64 only and needs no emulator, but without this step the
-      # first run of a moved binfmt pin would be the merge push, which
-      # publishes. Registering the emulators takes seconds and changes nothing
-      # a pull request builds.
-      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
-        with:
-          image: docker.io/tonistiigi/binfmt:qemu-v10.2.3@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
-
+      # THE IMAGE THIS ACTION RUNS, BY TAG AND DIGEST (workplan 0119,
+      # 2026-11-01). Left to its default, setup-buildx-action's
+      # `docker-container` driver started BuildKit from
+      # `moby/buildkit:buildx-stable-1`, buildx's own default: a channel, in the
+      # job that builds and pushes the published images. It is now the build its
+      # channel named when it was read: `v0.35.1` (pushed 2026-11-19, the
+      # channel's since 2026-11-20, read 2026-11-22; `v0.34.2` from 2026-11-07
+      # and `v0.33.1` from 2026-11-01 until then), taken inside the three-day
+      # floor (CONTRIBUTING.md) on the owner's waiver of 2026-11-22.
+      # Dependabot moves the action and never an image in its inputs; the pin
+      # watch (`scripts/idp-pin-watch.mjs`, a row) says when the channel names
+      # another build, and `a-pin-that-knows-it-is-behind` refuses an image
+      # input here without a digest, or on a channel tag. The emulator's
+      # binfmt image, pinned beside it from 2026-11-01, left with the emulator
+      # (2026-12-06, above).
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
         with:
           driver-opts: image=moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
@@ -187,7 +195,7 @@ jobs:
       # DUPLICATED ON PURPOSE, and it is the weak point of this: GitHub Actions
       # has no YAML anchors and `uses:` cannot be wrapped in a shell retry, so
       # the two blocks must be kept identical BY HAND. Change one, change the
-      # other. (Same shape as the cosign retry below, for the same reason: an
+      # other. (Same shape as `publish`'s cosign retry, for the same reason: an
       # external service that is fine ten seconds later.)
       # ---------------------------------------------------------------------
       - name: Build${{ github.event_name != 'pull_request' && ' + push' || '' }}
@@ -202,21 +210,22 @@ jobs:
           # The /version endpoints report this commit (build-identity.ts).
           build-args: |
             GIT_SHA=${{ github.sha }}
-          # PRs prove the Dockerfile builds; the publish path proves multi-arch.
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          # The tasks' base and the worker on a pull request, into this
-          # runner's Docker, for the steps that run them below.
+          # This leg's platform alone, on a runner of that platform.
+          platforms: linux/${{ matrix.arch }}
+          # On the publish path, pushed by digest with no tag (`publish` names
+          # it); on a pull request, nothing leaves the runner.
+          outputs: ${{ github.event_name != 'pull_request' && format('type=image,name=ghcr.io/robbes/ownpace-{0},push-by-digest=true,name-canonical=true,push=true', matrix.image) || '' }}
+          # The worker on a pull request, into this runner's Docker, for the
+          # step that runs it below.
           load: ${{ github.event_name == 'pull_request' && matrix.image == 'worker' }}
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Registry-backed layer cache: the second multi-arch build reuses the
-          # first's layers instead of re-paying the QEMU cost every merge.
-          # Lowercase literal (ghcr requires it): metadata-action lowercases
-          # the image name above, but these raw refs would keep "Robbes" —
-          # the same reason compose.yml hardcodes ghcr.io/robbes/….
-          cache-from: type=registry,ref=ghcr.io/robbes/ownpace-${{ matrix.image }}:buildcache
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref=ghcr.io/robbes/ownpace-{0}:buildcache,mode=max', matrix.image) || '' }}
+          # Registry-backed layer cache, one per platform, so the two legs
+          # never overwrite each other's. Lowercase literal (ghcr requires it):
+          # metadata-action lowercases the image name above, but these raw
+          # refs would keep "Robbes" — the same reason compose.yml hardcodes
+          # ghcr.io/robbes/….
+          cache-from: type=registry,ref=ghcr.io/robbes/ownpace-${{ matrix.image }}:buildcache-${{ matrix.arch }}
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref=ghcr.io/robbes/ownpace-{0}:buildcache-{1},mode=max', matrix.image, matrix.arch) || '' }}
           # THE IMAGE'S OWN SBOM (SBOM-1, the owner's decision of 2026-11-24):
           # an SPDX attestation in the index beside the provenance one the
           # action already adds (max mode, this repository being public), from
@@ -228,8 +237,8 @@ jobs:
           # three-day floor (CONTRIBUTING.md); the pin watch's row says when the
           # channel moves. On the publish path only: a pull request pushes
           # nothing to read it back from, and the worker's loads into the
-          # runner's Docker. The step after the signature reads it back by
-          # digest (scripts/image-sbom.mjs).
+          # runner's Docker. `publish` reads it back from the index it makes
+          # of both platforms, by digest (scripts/image-sbom.mjs).
           sbom: ${{ github.event_name != 'pull_request' && 'generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315' || '' }}
 
       # Only on the publish path. A pull request builds without pushing, so it
@@ -255,21 +264,22 @@ jobs:
           # The /version endpoints report this commit (build-identity.ts).
           build-args: |
             GIT_SHA=${{ github.sha }}
-          # PRs prove the Dockerfile builds; the publish path proves multi-arch.
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          # The tasks' base and the worker on a pull request, into this
-          # runner's Docker, for the steps that run them below.
+          # This leg's platform alone, on a runner of that platform.
+          platforms: linux/${{ matrix.arch }}
+          # On the publish path, pushed by digest with no tag (`publish` names
+          # it); on a pull request, nothing leaves the runner.
+          outputs: ${{ github.event_name != 'pull_request' && format('type=image,name=ghcr.io/robbes/ownpace-{0},push-by-digest=true,name-canonical=true,push=true', matrix.image) || '' }}
+          # The worker on a pull request, into this runner's Docker, for the
+          # step that runs it below.
           load: ${{ github.event_name == 'pull_request' && matrix.image == 'worker' }}
-          tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
-          # Registry-backed layer cache: the second multi-arch build reuses the
-          # first's layers instead of re-paying the QEMU cost every merge.
-          # Lowercase literal (ghcr requires it): metadata-action lowercases
-          # the image name above, but these raw refs would keep "Robbes" —
-          # the same reason compose.yml hardcodes ghcr.io/robbes/….
-          cache-from: type=registry,ref=ghcr.io/robbes/ownpace-${{ matrix.image }}:buildcache
-          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref=ghcr.io/robbes/ownpace-{0}:buildcache,mode=max', matrix.image) || '' }}
+          # Registry-backed layer cache, one per platform, so the two legs
+          # never overwrite each other's. Lowercase literal (ghcr requires it):
+          # metadata-action lowercases the image name above, but these raw
+          # refs would keep "Robbes" — the same reason compose.yml hardcodes
+          # ghcr.io/robbes/….
+          cache-from: type=registry,ref=ghcr.io/robbes/ownpace-${{ matrix.image }}:buildcache-${{ matrix.arch }}
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref=ghcr.io/robbes/ownpace-{0}:buildcache-{1},mode=max', matrix.image, matrix.arch) || '' }}
           # THE IMAGE'S OWN SBOM (SBOM-1, the owner's decision of 2026-11-24):
           # an SPDX attestation in the index beside the provenance one the
           # action already adds (max mode, this repository being public), from
@@ -281,8 +291,8 @@ jobs:
           # three-day floor (CONTRIBUTING.md); the pin watch's row says when the
           # channel moves. On the publish path only: a pull request pushes
           # nothing to read it back from, and the worker's loads into the
-          # runner's Docker. The step after the signature reads it back by
-          # digest (scripts/image-sbom.mjs).
+          # runner's Docker. `publish` reads it back from the index it makes
+          # of both platforms, by digest (scripts/image-sbom.mjs).
           sbom: ${{ github.event_name != 'pull_request' && 'generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315' || '' }}
 
       # Neither attempt is allowed to fail silently. `continue-on-error` above
@@ -295,13 +305,14 @@ jobs:
       - name: Fail if the build did not succeed
         if: steps.build_attempt.outcome == 'failure' && steps.build_retry.outcome != 'success'
         run: |
-          echo "::error::ownpace-${{ matrix.image }} did not build/publish."
+          echo "::error::ownpace-${{ matrix.image }} (linux/${{ matrix.arch }}) did not build/push."
           echo "If the reason was a ghcr secondary rate limit, re-run this job in a few minutes."
           echo "If it was anything else, the reason is in the build step's log above."
           exit 1
 
       # THE JOB WORKER, RUN AS ITS SERVICE RUNS IT (workplan 0167 T7). On a
-      # pull request, linux/amd64: the image's own entrypoint and user, Node
+      # pull request, on each platform (linux/amd64 alone until 2026-12-06):
+      # the image's own entrypoint and user, Node
       # at apps/api/Dockerfile's FROM node line, uid and gid 65532, started as
       # the service starts it (a read-only root, /tmp in memory, no
       # capability, no new privileges), and
@@ -366,8 +377,189 @@ jobs:
             echo "no ${shell}: ${BASH_REMATCH[1]}"
           done
 
-      - name: Install cosign
+      # THIS PLATFORM'S DIGEST, FOR `publish` (2026-12-06): the index this leg
+      # pushed by digest alone, which `publish` joins with the other
+      # platform's under the image's tags. Whichever attempt pushed: the
+      # retry's output is empty when it was skipped, and `||` takes the first
+      # non-empty. Refused here, with the reason, unless it is a digest,
+      # rather than in `publish` as a malformed reference. The digest reaches
+      # the shell through `env:`, never pasted into the script (zizmor's
+      # template-injection, 2026-11-20).
+      - name: Keep this platform's digest for the join
         if: github.event_name != 'pull_request'
+        env:
+          BUILT_DIGEST: ${{ steps.build_retry.outputs.digest || steps.build_attempt.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$BUILT_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::No image digest from either build attempt (read '${BUILT_DIGEST}'): nothing was pushed for linux/${ARCH}, so there is nothing to join."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/digests"
+          printf '%s\n' "$BUILT_DIGEST" > "$RUNNER_TEMP/digests/$ARCH"
+
+      # Kept a week, so `publish` alone can be re-run after a failure; a re-run
+      # of this leg pushes again, and its digest replaces the first one.
+      - name: Hand the digest to the join
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image-digest-${{ matrix.image }}-${{ matrix.arch }}-${{ github.sha }}
+          path: ${{ runner.temp }}/digests/${{ matrix.arch }}
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  # THE TWO PLATFORMS JOINED UNDER THE IMAGE'S TAGS, SIGNED, AND THEIR SBOMS
+  # READ BACK (2026-12-06; in `build` until then, whose one leg per image
+  # built both platforms). On the publish path only, once every leg of `build`
+  # has pushed: `needs: build` with GitHub's implicit success(), so an image
+  # or a platform that did not build leaves every image's tags where they
+  # were, and `edge` never names images of two commits. `docker buildx
+  # imagetools create` writes one index of the two platforms' images, each
+  # with the SBOM and provenance its leg's build attached, and pushes it under
+  # the tags the metadata names (`edge` and `sha-<commit>` on main, the
+  # version and `sha-<commit>` on a tag). Nothing is built or copied: the
+  # platforms' manifests are the ones `build` pushed. Then the signature, by
+  # the index's digest, and the SBOMs read back from it, as `build` did.
+  publish:
+    name: publish (${{ matrix.image }})
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # The ghcr.io login below pushes the index under the image's tags with
+      # this token.
+      packages: write
+      # Keyless signing (Sigstore/Fulcio): the job's OIDC identity is the
+      # certificate. No key is stored anywhere.
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [api, web, selfhost, worker]
+    steps:
+      # The Node the release check and the SBOM read-back below run on, the
+      # major the images run; first, because the check comes straight after
+      # the checkout (a-release-that-names-itself,
+      # a-gate-on-a-version-nothing-ships).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # No token left in .git/config for the steps after this one (workplan
+          # 0119): the tags' fetch below needs none, this repository being public.
+          persist-credentials: false
+
+      # As in `build`: this job pushes the version tag, so it checks the
+      # names first (workplan 0146 T2, scripts/release-names-agree.mjs).
+      - name: The tag, package.json and the changelog name one release
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
+          node scripts/release-names-agree.mjs
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The tags `build`'s metadata names, from the same inputs.
+      - name: Image metadata (tags + labels)
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          # metadata-action lowercases the name, which ghcr requires.
+          images: ghcr.io/${{ github.repository_owner }}/ownpace-${{ matrix.image }}
+          tags: |
+            type=edge,branch=main
+            type=semver,pattern={{version}}
+            type=sha,prefix=sha-
+          labels: |
+            org.opencontainers.image.title=ownpace-${{ matrix.image }}
+            org.opencontainers.image.licenses=Apache-2.0
+
+      - name: The two platforms' digests
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: image-digest-${{ matrix.image }}-*-${{ github.sha }}
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      # One index of the two platforms' images, pushed under every tag the
+      # metadata names. Three attempts, 60 and 120 seconds apart, for ghcr's
+      # secondary rate limit (`build` says why); a third failure is the
+      # job's. Then the index is read back by its `sha-<commit>` tag, three
+      # times at most, 30 and 60 seconds apart: it must hold linux/amd64 and
+      # linux/arm64, and its digest is what the steps below sign and read. The
+      # metadata reaches the shell through `env:`.
+      - name: Join the two platforms under the image's tags
+        id: join
+        env:
+          IMAGE: ${{ matrix.image }}
+          META_JSON: ${{ steps.meta.outputs.json }}
+        run: |
+          set -euo pipefail
+          repo="ghcr.io/robbes/ownpace-${IMAGE}"
+          sources=()
+          for arch in amd64 arm64; do
+            digest="$(cat "$RUNNER_TEMP/digests/$arch" 2>/dev/null || true)"
+            if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+              echo "::error::build handed over no linux/${arch} digest for ownpace-${IMAGE} (read '${digest}'), so there is nothing to join."
+              exit 1
+            fi
+            sources+=("${repo}@${digest}")
+          done
+          tags=()
+          while IFS= read -r tag; do
+            tags+=(--tag "$tag")
+          done < <(jq -r '.tags[]' <<< "$META_JSON")
+          own="$(jq -r '[.tags[] | select(test(":sha-[0-9a-f]+$"))] | if length == 1 then .[0] else "" end' <<< "$META_JSON")"
+          if [ "${#tags[@]}" -eq 0 ] || [ -z "$own" ]; then
+            echo "::error::the metadata names no tag, or not one sha- tag, for ownpace-${IMAGE}: ${META_JSON}"
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if docker buildx imagetools create "${tags[@]}" "${sources[@]}"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::imagetools could not push ownpace-${IMAGE}'s index three times. Re-run this job: both platforms' images are pushed, by digest, and wait for it."
+              exit 1
+            fi
+            echo "::warning::imagetools create failed (attempt ${attempt}/3), retrying in $(( attempt * 60 ))s"
+            sleep $(( attempt * 60 ))
+          done
+          manifest=''
+          for attempt in 1 2 3; do
+            if manifest="$(docker buildx imagetools inspect "$own" --format '{{json .Manifest}}')"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::imagetools could not read ${own} back three times. Re-run this job: the join is done again, to the same index."
+              exit 1
+            fi
+            echo "::warning::imagetools inspect ${own} failed (attempt ${attempt}/3), retrying in $(( attempt * 30 ))s"
+            sleep $(( attempt * 30 ))
+          done
+          joined="$(jq -r '.digest // ""' <<< "$manifest")"
+          platforms="$(jq -r '[.manifests[]? | select(.platform.os == "linux") | "linux/" + .platform.architecture] | sort | join(" ")' <<< "$manifest")"
+          if [[ ! "$joined" =~ ^sha256:[0-9a-f]{64}$ ]] || [ "$platforms" != "linux/amd64 linux/arm64" ]; then
+            echo "::error::${own} is not the index of both platforms after the join (digest '${joined}', platforms '${platforms}')."
+            exit 1
+          fi
+          echo "${own} is ${joined}: ${platforms}"
+          echo "digest=${joined}" >> "$GITHUB_OUTPUT"
+
+      - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
           # Named, not left to the installer's default: Dependabot moves the
@@ -379,7 +571,6 @@ jobs:
           cosign-release: 'v3.1.6'
 
       - name: Sign the published image (keyless, by digest)
-        if: github.event_name != 'pull_request'
         # The DIGEST, not a tag: one signature covers every tag pointing at
         # this manifest, and a later retag cannot claim the signature. `--yes`
         # accepts the transparency-log upload — publishing to the public
@@ -396,7 +587,7 @@ jobs:
         # attempts within a few seconds, which a short outage outlasts.
         #
         # It still exits non-zero after the third try, and that matters more
-        # than the retry does: **push happens in the step above**, so a red run
+        # than the retry does: **the join above pushed the tags**, so a red run
         # here does NOT unpublish anything. `:edge` is live and unsigned, and
         # `cosign verify` — which deploy/selfhost/README.md tells operators to
         # run — fails against it until this step succeeds. Red means "re-run
@@ -404,16 +595,14 @@ jobs:
         # The digest reaches the shell through `env:`, never pasted into the
         # script (zizmor's template-injection, 2026-11-20).
         env:
-          BUILT_DIGEST: ${{ steps.build_retry.outputs.digest || steps.build_attempt.outputs.digest }}
+          BUILT_DIGEST: ${{ steps.join.outputs.digest }}
         run: |
-          # Whichever attempt actually published — the retry step's output is
-          # empty when it was skipped, and `||` takes the first non-empty. An
-          # empty digest would make `ref` end in a bare `@` and cosign would
-          # fail on a malformed reference, so refuse here with the reason
-          # rather than there with a parse error.
+          # The index the join pushed. An empty digest would make `ref` end in
+          # a bare `@` and cosign would fail on a malformed reference, so
+          # refuse here with the reason rather than there with a parse error.
           digest="$BUILT_DIGEST"
           if [ -z "$digest" ]; then
-            echo "::error::No image digest from either build attempt — nothing was published, so there is nothing to sign."
+            echo "::error::No index digest from the join: nothing was published, so there is nothing to sign."
             exit 1
           fi
           ref="ghcr.io/robbes/ownpace-${{ matrix.image }}@${digest}"
@@ -432,8 +621,9 @@ jobs:
           exit 1
 
       # THE SBOM THE IMAGE CARRIES, READ BACK AS PUBLISHED (SBOM-1, 2026-11-24):
-      # from the registry by the index digest just pushed, never from the
-      # build, one SPDX file per platform, named after the image, the version
+      # from the registry by the digest of the index the join pushed, never
+      # from the build, one SPDX file per platform, named after the image, the
+      # version
       # (or `sha-<commit>` on main) and the platform. scripts/image-sbom.mjs
       # refuses an index with no SBOM for a platform, or one that lists no
       # operating-system package, so on main this is the proof, every merge,
@@ -442,15 +632,14 @@ jobs:
       # 30 and 60 seconds apart, for the registry's sake; a fourth failure is
       # the job's. The digest reaches the shell through `env:`.
       - name: Read the image's own SBOM back from the registry, by digest
-        if: github.event_name != 'pull_request'
         env:
-          BUILT_DIGEST: ${{ steps.build_retry.outputs.digest || steps.build_attempt.outputs.digest }}
+          BUILT_DIGEST: ${{ steps.join.outputs.digest }}
           IMAGE: ${{ matrix.image }}
         run: |
           set -euo pipefail
           digest="$BUILT_DIGEST"
           if [ -z "$digest" ]; then
-            echo "::error::No image digest from either build attempt: there is no published index to read an SBOM from."
+            echo "::error::No index digest from the join: there is no published index to read an SBOM from."
             exit 1
           fi
           if [[ "$GITHUB_REF" == refs/tags/v* ]]; then label="${GITHUB_REF_NAME#v}"; else label="sha-${GITHUB_SHA:0:7}"; fi
@@ -473,7 +662,6 @@ jobs:
       # Kept with the run on main, as bom.json is (Security Scan's artifact),
       # and handed to the attach job below on a tag.
       - name: Keep the image's SBOM with the run
-        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: image-sbom-${{ matrix.image }}-${{ github.sha }}
@@ -483,7 +671,7 @@ jobs:
 
   # THE IMAGES' SBOMS, ATTACHED TO THE RELEASE (SBOM-1, 2026-11-24), next to
   # bom.json: one SPDX file per published image and platform, the files every
-  # build leg read back from the registry. `needs: build` with GitHub's
+  # publish leg read back from the registry. `needs: publish` with GitHub's
   # implicit success(): one image that did not publish, or whose SBOM could not
   # be read, attaches nothing, and the run is red. Its own job, so the write it
   # needs is not the build's: `contents: write`, for the release, and nothing
@@ -498,7 +686,7 @@ jobs:
   # (scripts/release-verify.mjs, checkImageSboms).
   image-sboms:
     name: attach the images' SBOMs to the release
-    needs: build
+    needs: publish
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -521,7 +709,7 @@ jobs:
           git fetch --no-tags --depth=1 origin '+refs/tags/v*:refs/tags/v*'
           node scripts/release-names-agree.mjs
 
-      - name: Download every image's SBOM the build legs read back
+      - name: Download every image's SBOM the publish legs read back
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: image-sbom-*-${{ github.sha }}

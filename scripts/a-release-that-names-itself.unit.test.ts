@@ -525,7 +525,10 @@ function publishes(step: Step): boolean {
     const repo = action.split('/')[1] ?? '';
     if (/^docker\/(?:build-push-action|bake-action)$/.test(action)) {
       const push = step.with?.push;
-      return push !== undefined && push !== false && push !== 'false';
+      // `outputs` pushes too: `type=registry`, or an image with `push=true`, as
+      // images.yml's legs push each platform by digest since 2026-12-06.
+      const outputs = String(step.with?.outputs ?? '');
+      return (push !== undefined && push !== false && push !== 'false') || /\btype=registry\b|\bpush=true\b/.test(outputs);
     }
     if (/release|publish/i.test(repo)) return true;
   }
@@ -659,10 +662,13 @@ describe('the rules this test reads the workflows by', () => {
  * windows-payload.yml's attach moved from `build` to `release` on 2026-11-02,
  * so that it runs only after `smoke` has run the payload on Windows
  * (a-zip-no-windows-had-started); `build` still runs the check, and publishes
- * nothing.
+ * nothing. images.yml's `build` pushes each platform by digest, and its
+ * `publish` joins the two under the tags and signs them (2026-12-06): both
+ * run it.
  */
 const PUBLISHERS: ReadonlyArray<readonly [string, string]> = [
   ['images.yml', 'build'],
+  ['images.yml', 'publish'],
   ['security-scan.yml', 'security-scan'],
   ['windows-payload.yml', 'release'],
 ];

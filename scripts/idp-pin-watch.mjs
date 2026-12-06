@@ -70,10 +70,11 @@
  *                      Docker Hub (`ATLAS_WORKFLOW` says why not git's); the
  *                      stalwart-cli release the integration tests and both
  *                      E2E gates install the same way, its three copies
- *                      together, against upstream's git tags; and the binfmt
- *                      and BuildKit images images.yml's build job names in its
- *                      actions' inputs, each against the digest of the channel
- *                      its action ran before (`ACTION_IMAGES`); and the
+ *                      together, against upstream's git tags; and the BuildKit
+ *                      and SBOM generator images images.yml's build job names
+ *                      in its actions' inputs (binfmt's too until 2026-12-06,
+ *                      when the emulator left), each against the digest of the
+ *                      channel its action ran before (`ACTION_IMAGES`); and the
  *                      hadolint image hadolint.yml lints every Dockerfile
  *                      with (`HADOLINT_IMAGE`, 2026-11-19), against Docker
  *                      Hub's tags of its shape and major; and the
@@ -527,19 +528,20 @@ export function codeqlPins(workflow) {
 }
 
 /**
- * The images two actions in images.yml run, named in their inputs (workplan
- * 0119, 2026-11-01), each with the channel it ran before it was named:
- * setup-qemu-action's `image` defaults to binfmt's `latest`, and buildx starts
+ * The images actions in images.yml run, named in their inputs (workplan 0119,
+ * 2026-11-01), each with the channel it ran before it was named: buildx starts
  * BuildKit from `buildx-stable-1` for the `docker-container` driver when no
  * `image=` driver option names one (buildx's own default, so no action.yml
- * says it). Dependabot moves the actions and never an image in their inputs.
+ * says it). setup-qemu-action's binfmt, `latest` by default, had a row here
+ * until 2026-12-06, when images.yml stopped emulating a platform and began to
+ * build each on a runner of its own (a-platform-built-under-an-emulator).
+ * Dependabot moves the actions and never an image in their inputs.
  * The row compares the pin's digest with the one the channel names today, as
  * the `latest` of a store is compared, because the channel is what says which
  * build upstream stands behind.
  */
 export const ACTION_IMAGES_WORKFLOW = '.github/workflows/images.yml';
 export const ACTION_IMAGES = [
-  { action: 'docker/setup-qemu-action', input: 'image', repo: 'tonistiigi/binfmt', channel: 'latest' },
   { action: 'docker/setup-buildx-action', input: 'driver-opts', option: 'image', repo: 'moby/buildkit', channel: 'buildx-stable-1' },
   // The SBOM generator BuildKit runs for build-push-action's `sbom:` (SBOM-1,
   // 2026-11-24): `stable-1` is BuildKit's default when no `generator=` names
@@ -1935,9 +1937,9 @@ export async function routineRows(repo, net) {
     return { pin: versions.join(' / '), newest, state, ...(notes.length ? { notes } : {}) };
   }]);
 
-  // binfmt and BuildKit: the images images.yml's build job runs through its
-  // actions' inputs (2026-11-01), against the build the channel each action
-  // ran before names today.
+  // BuildKit and the SBOM generator: the images images.yml's build job runs
+  // through its actions' inputs (2026-11-01; binfmt's too until 2026-12-06),
+  // against the build the channel each action ran before names today.
   for (const spec of ACTION_IMAGES) {
     jobs.push([spec.repo, ACTION_IMAGES_WORKFLOW, async () => {
       const named = actionImages(need(repo, ACTION_IMAGES_WORKFLOW)).filter((i) => i.action === spec.action && registryOf(i.repo).name === spec.repo);

@@ -17,8 +17,10 @@
  *
  * - `images.yml` builds each published image with `sbom:` on both build-push-action steps, its
  *   generator `docker/buildkit-syft-scanner` by release tag and digest, on the publish path only.
- * - After the signature, each build leg reads the SBOM back from the registry by the index digest
- *   it pushed (`docker buildx imagetools inspect … --format '{{ json .SBOM }}'`), and
+ * - After the signature, each publish leg reads the SBOM back from the registry by the digest of
+ *   the index it pushed (`docker buildx imagetools inspect … --format '{{ json .SBOM }}'`): a
+ *   build leg did, until each platform began to build on a runner of its own and `publish` to join
+ *   the two (2026-12-06, a-platform-built-under-an-emulator). Then
  *   `scripts/image-sbom.mjs extract` writes one SPDX file per platform, named after the image, the
  *   version (or `sha-<commit>` on main) and the platform, refusing an index with no SBOM, or an
  *   SBOM with no operating-system package. Kept with the run as an artifact, on main too.
@@ -71,6 +73,7 @@ type Step = { name?: string; id?: string; if?: string; uses?: string; run?: stri
 type Job = { needs?: string | string[]; if?: string; permissions?: Record<string, string>; steps: Step[]; strategy?: { matrix?: { image?: string[] } } };
 const workflow = parse(read('.github/workflows/images.yml')) as { jobs: Record<string, Job> };
 const build = workflow.jobs['build']!;
+const publish = workflow.jobs['publish']!;
 const stepNamed = (job: Job, name: RegExp): Step => {
   const step = job.steps.find((s) => name.test(s.name ?? ''));
   expect(step, String(name)).toBeDefined();
@@ -245,6 +248,7 @@ describe('release-verify: each image SBOM on the release', () => {
 describe('images.yml: every published image carries its SBOM, read back by digest, attached on a tag', () => {
   it('builds every published image, and only those, with the same pinned generator, on the publish path only', () => {
     expect(build.strategy?.matrix?.image).toEqual(IMAGES);
+    expect(publish.strategy?.matrix?.image).toEqual(IMAGES);
     const builds = build.steps.filter((s) => (s.uses ?? '').startsWith('docker/build-push-action@'));
     expect(builds).toHaveLength(2);
     const sboms = builds.map((s) => String(s.with?.['sbom'] ?? ''));
@@ -256,19 +260,25 @@ describe('images.yml: every published image carries its SBOM, read back by diges
     for (const s of builds) expect(s.with?.['provenance']).toBeUndefined();
   });
 
-  it('reads the SBOM back after the signature, keeps it with the run, and runs Node only after setup-node names it', () => {
-    const names = build.steps.map((s) => s.name ?? s.uses ?? '');
+  it('reads the SBOM back from the joined index after its signature, keeps it with the run, and runs Node only after setup-node names it', () => {
+    // On the publish path, after every leg of `build`: the index of both platforms (2026-12-06).
+    expect(publish.needs).toBe('build');
+    expect(publish.if).toBe("github.event_name != 'pull_request'");
+    const names = publish.steps.map((s) => s.name ?? s.uses ?? '');
+    const join = names.findIndex((n) => /^Join the two platforms/.test(n));
     const sign = names.findIndex((n) => /^Sign the published image/.test(n));
     const back = names.findIndex((n) => /^Read the image's own SBOM back/.test(n));
     const keep = names.findIndex((n) => /^Keep the image's SBOM with the run/.test(n));
-    expect(sign).toBeGreaterThan(0);
+    expect(join).toBeGreaterThan(0);
+    expect(sign).toBeGreaterThan(join);
     expect(back).toBe(sign + 1);
     expect(keep).toBe(back + 1);
-    expect(build.steps[back]!.if).toBe("github.event_name != 'pull_request'");
-    expect(build.steps[keep]!.if).toBe("github.event_name != 'pull_request'");
-    expect(build.steps[keep]!.with).toMatchObject({ name: 'image-sbom-${{ matrix.image }}-${{ github.sha }}', 'if-no-files-found': 'error' });
-    expect(build.steps[0]!.uses).toMatch(/^actions\/setup-node@/);
-    expect(build.steps[0]!.if).toBe(build.steps[back]!.if);
+    for (const at of [sign, back]) expect(publish.steps[at]!.env?.['BUILT_DIGEST']).toBe('${{ steps.join.outputs.digest }}');
+    expect(publish.steps[keep]!.with).toMatchObject({ name: 'image-sbom-${{ matrix.image }}-${{ github.sha }}', 'if-no-files-found': 'error' });
+    expect(publish.steps[0]!.uses).toMatch(/^actions\/setup-node@/);
+    expect(publish.steps[0]!.if).toBeUndefined();
+    // No leg of `build` signs, reads or keeps an SBOM: each pushes one platform by digest.
+    expect(build.steps.map((s) => s.name ?? '').filter((n) => /^(Sign|Read the image's own SBOM|Keep the image's SBOM)/.test(n))).toEqual([]);
   });
 
   /** The read-back step, run by bash with a stand-in `docker` that prints what imagetools would. */
@@ -279,7 +289,7 @@ describe('images.yml: every published image carries its SBOM, read back by diges
       mkdirSync(bin);
       writeFileSync(join(bin, 'docker'), `#!/bin/sh\necho "$*" >> "${dir}/docker.log"\ncat "${inspected}"\n`);
       chmodSync(join(bin, 'docker'), 0o755);
-      const step = stepNamed(build, /^Read the image's own SBOM back/);
+      const step = stepNamed(publish, /^Read the image's own SBOM back/);
       const run = spawnSync('bash', ['-c', step.run!], {
         cwd: ROOT,
         encoding: 'utf8',
@@ -325,7 +335,7 @@ describe('images.yml: every published image carries its SBOM, read back by diges
 
   it('attaches on a tag only, after every leg, with only contents: write, the names check first and the set checked before any upload', () => {
     const job = workflow.jobs['image-sboms']!;
-    expect(job.needs).toBe('build');
+    expect(job.needs).toBe('publish');
     expect(job.if).toBe("startsWith(github.ref, 'refs/tags/')");
     expect(job.permissions).toEqual({ contents: 'write' });
     const download = job.steps.find((s) => (s.uses ?? '').startsWith('actions/download-artifact@'))!;

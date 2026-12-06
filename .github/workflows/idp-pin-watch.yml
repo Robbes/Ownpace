@@ -12,8 +12,9 @@
 # them either, and since 2026-11-01 it also reads the Atlas release ci.yml's
 # migration-lint downloads by URL and checks by its sha256, the stalwart-cli
 # release ci.yml, e2e.yml and e2e-managed.yml install the same way, and the
-# binfmt and BuildKit images images.yml's build job names in its actions'
-# inputs, and the Node.js release keyring the Windows payload's node.exe check
+# BuildKit and SBOM generator images images.yml's build job names in its
+# actions' inputs (binfmt's too until 2026-12-06, when the emulator left), and
+# the Node.js release keyring the Windows payload's node.exe check
 # reads (NODE_RELEASE_KEYS in scripts/package-appliance.mjs), against that file
 # at nodejs/release-keys' newest commit.
 #

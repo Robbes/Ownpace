@@ -151,10 +151,15 @@ const CHECKOUTS_FIXED: Readonly<Record<string, ReadonlyArray<string>>> = {
   '.github/workflows/windows-payload.yml': ['build', 'release'],
 };
 
-/** The five jobs that run the release check, and so publish a release (images.yml's `image-sboms` since 2026-11-24, SBOM-1). */
+/**
+ * The six jobs that run the release check, and so publish a release (images.yml's `image-sboms`
+ * since 2026-11-24, SBOM-1; its `publish` since 2026-12-06, when each platform began to build on a
+ * runner of its own and `publish` to join the two under the tags).
+ */
 const RELEASE_JOBS = [
   '.github/workflows/images.yml job build',
   '.github/workflows/images.yml job image-sboms',
+  '.github/workflows/images.yml job publish',
   '.github/workflows/security-scan.yml job security-scan',
   '.github/workflows/windows-payload.yml job build',
   '.github/workflows/windows-payload.yml job release',
@@ -321,10 +326,12 @@ describe('a write reaches only the job that declares it', () => {
     ).toEqual([]);
   });
 
-  it("images.yml's build holds what it pushes and signs with, and the top only reads", () => {
+  it("images.yml's build and publish hold what they push and sign with, and the top only reads", () => {
     const images = parse(text('.github/workflows/images.yml'));
     expect(images.permissions).toEqual({ contents: 'read' });
-    expect(images.jobs?.['build']?.permissions).toEqual({ contents: 'read', packages: 'write', 'id-token': 'write' });
+    // Each platform's leg pushes by digest; `publish` pushes the tags and signs (2026-12-06).
+    expect(images.jobs?.['build']?.permissions).toEqual({ contents: 'read', packages: 'write' });
+    expect(images.jobs?.['publish']?.permissions).toEqual({ contents: 'read', packages: 'write', 'id-token': 'write' });
   });
 
   it('refuses the writes back at the top, by moving them on the real file', () => {
@@ -332,10 +339,10 @@ describe('a write reaches only the job that declares it', () => {
       permissions?: Permissions;
       jobs: Record<string, { permissions?: Permissions }>;
     };
-    images.permissions = images.jobs['build']!.permissions;
-    delete images.jobs['build']!.permissions;
+    images.permissions = images.jobs['publish']!.permissions;
+    delete images.jobs['publish']!.permissions;
     expect(inheritedWrites('.github/workflows/images.yml', images as Workflow)).toEqual([
-      '.github/workflows/images.yml job build inherits {"contents":"read","packages":"write","id-token":"write"}',
+      '.github/workflows/images.yml job publish inherits {"contents":"read","packages":"write","id-token":"write"}',
     ]);
   });
 
@@ -402,7 +409,7 @@ describe('no workflow runs on an event that hands a stranger the token', () => {
 describe('a job that publishes a release restores no cache', () => {
   const found = docs.flatMap(({ path, workflow }) => releaseJobs(path, workflow));
 
-  it('found the five jobs that run the release check', () => {
+  it('found the six jobs that run the release check', () => {
     expect(found.map((f) => f.where).sort()).toEqual([...RELEASE_JOBS].sort());
   });
 
