@@ -12,8 +12,11 @@ which runs under QEMU, stopped with an illegal instruction in `pnpm install`, as
 in the first attempt of #3451 (Node 26.14.0 since #2330). The job's error is only in the run's
 evidence, so C went back to `36b01aec`, where every run owed is green, and the owner was told so.
 A reading of the code then named two candidates, and the owner answered the same morning: *"1. A
-gap in T8: fix in alpha 29. 2. Fix the race in the test, also in alpha 29."* This pull request
-does both. Keeping flags in step can no longer fail a pass (0171's Status, *Never a failed pass*),
+gap in T8: fix in alpha 29. 2. Fix the race in the test, also in alpha 29."* The owner's read of
+#661's evidence then settled which had fired: the job was the grant section's calendar pass,
+started after the section had taken its migration back, and it failed at the run row's foreign key
+(`run_mapping_id_fkey`) on all three attempts. T8's code did not fail. This pull request does
+both. Keeping flags in step can no longer fail a pass (0171's Status, *Never a failed pass*),
 and the managed smoke's grant section waits for a pass the sync tick queued before it takes its
 migrations back. **C is now this pull request's squash**, and `main` is frozen from it to the tag.
 The waiver stands as merged: it names the version, and the Release is given C as `commit`. Owed at
