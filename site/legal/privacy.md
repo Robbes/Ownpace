@@ -7,6 +7,14 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-06, in both languages, on the owner's words that day:
+  "We have no users yet, so text versioning stays 1.0". Why: ADR-0037's TLS floors for the named providers are built
+  (workplan 0185 T2), and privacy-tls-wording (a) promised §11 a line once they were. What
+  changed: §11 says, after the certificate sentence, that connections to Microsoft, Google and
+  Dropbox use TLS 1.3 or are refused before anything is sent, and that every test of a
+  connection shows the TLS version each of its connections used. The Last updated line moved to
+  2026-12-06, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-11-29, in both languages, on the owner's words that evening:
   "§9: ok" to the row as advised; then, sent the row with four phrases aligned to this text's own
   terms (a request for access, everyone taking part, and the Dutch aanvraag voor toegang and
@@ -793,7 +801,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-11-29
+**Last updated:** 2026-12-06
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1566,7 +1574,9 @@ work. In the Netherlands that is the **Autoriteit Persoonsgegevens**
 Credentials encrypted with AES-256-GCM, under a key kept apart from the database that holds
 them: in the service's own configuration, and in the settings of the background tasks, both on
 the same machine. Connections to your providers are encrypted with TLS, and the provider's
-certificate is checked. An address you type yourself that starts with http:// is reached as
+certificate is checked. Connections to Microsoft, Google and Dropbox use TLS 1.3, or are refused
+before anything is sent. Every test of a connection shows the TLS version each of its connections
+used. An address you type yourself that starts with http:// is reached as
 typed, and that connection is not encrypted. Organisations are kept apart in the
 database itself through row-level security, for the app's requests and for the background tasks
 that run migrations. Our support screens read through views that pass it by design, and each of
