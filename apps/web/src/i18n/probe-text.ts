@@ -238,6 +238,10 @@ export function probeText(
       // own file target has no target to be read through until a migration
       // names one (0116 T4).
       return t('probe.countedAtPreflight');
+    case 'fewerParts':
+      // Ours: the folder holds fewer parts than the person said Apple gave
+      // them (0171 T2). Adding the missing part answers it.
+      return t('account.archiveProvider.apple.fewerParts', { found: outcome.found, expected: outcome.expected });
     case 'credentialsRefused':
       // OURS, so it gets translated — the opposite of the case below, and the
       // distinction the outcome exists to carry. The field names inside the

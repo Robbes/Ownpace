@@ -55,6 +55,7 @@ import {
   choiceDefaults,
   credentialFieldRequired,
   credentialFieldsFor,
+  fieldsAsked,
   followedField,
   providerDefaultsFor,
   providerDefaultsProvenance,
@@ -76,6 +77,7 @@ import {
 } from '../services/api.ts';
 import { conditionsRefusal } from '../services/acceptance.ts';
 import { useT, useLocale, type StringKey } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 import { optionName } from '../i18n/option-name.ts';
 import { measuredText, probeText, qualificationEvidence, qualificationText } from '../i18n/probe-text.ts';
 import { GuideLink } from './GuideLink.tsx';
@@ -236,7 +238,15 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   const answers: Record<string, string> = { ...choiceDefaults(declared, isSelfHost()), ...values };
   // A field's label, hint and example can follow another answer: the archive's
   // path names a folder of the destination's files, or a path on a disk.
-  const fields = declared.map((field) => followedField(field, answers));
+  // And a field asked only while another answer stands (0171 T2: Apple's
+  // part count) is left out otherwise, from the screen and from the post.
+  const fields = fieldsAsked(declared, answers).map((field) => followedField(field, answers));
+  /** What is posted: the answers, less any typed into a field no longer asked. */
+  const posted: Record<string, string> = Object.fromEntries(
+    Object.entries(answers).filter(
+      ([key]) => !declared.some((f) => f.key === key) || fields.some((f) => f.key === key),
+    ),
+  );
   /** Whose published settings sit in the boxes, when a named provider's do. */
   const provenance = providerDefaultsProvenance(role, type);
   const refusalText = useRefusalText(fields);
@@ -316,7 +326,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     setBusy(true);
     setResult(null);
     try {
-      const answer = await connectionsApi.add({ role, type, displayName: name, values: answers });
+      const answer = await connectionsApi.add({ role, type, displayName: name, values: posted });
       setResult(answer);
       if (!answer.ok && answer.outcome && SERVER_OUTCOMES.has(answer.outcome.code)) setServerOpen(true);
       // Added either way — a credential that does not work YET is still worth
@@ -475,9 +485,16 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     const key = chosenHintKey(field);
     // It appears on a choice, so it is a status a screen reader announces,
     // and the select's description while it stands.
+    // Its why, where it has one, in the fold (0171 T2: Apple's Advanced
+    // Data Protection line).
+    const why = key === undefined ? undefined : `${key}.why`;
     return key ? (
       <div id={`${chosenIdBase}-${field.key}`} role="status" className="sm:col-span-2">
-        <Hint text={t(key as StringKey)} tone="caution" />
+        <Hint
+          text={t(key as StringKey)}
+          {...(why !== undefined && why in STRINGS.en ? { why: t(why as StringKey) } : {})}
+          tone="caution"
+        />
       </div>
     ) : null;
   };
