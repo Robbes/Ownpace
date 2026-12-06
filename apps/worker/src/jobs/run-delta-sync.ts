@@ -28,7 +28,14 @@ import {
   textToKeep,
 } from '@openmig/core';
 import { budgetPauseToReason, HALT_IN_WORDS } from '@openmig/shared';
-import { passStepBefore, whyThisDataTypeStops, type PassHalt, type PassSkip } from './stopping-a-pass.ts';
+import {
+  aRunRowForAMigrationGone,
+  migrationIsGone,
+  passStepBefore,
+  whyThisDataTypeStops,
+  type PassHalt,
+  type PassSkip,
+} from './stopping-a-pass.ts';
 import { leavesAReference, planeErrorFor, planeErrorForEach, type RecordedFailure } from './what-a-run-leaves.ts';
 import type { RunContext } from './run-context.ts';
 import { announceFirstCopy } from './the-first-copy-email.ts';
@@ -296,6 +303,34 @@ export const runDeltaSyncRun = leavesAReference(
      */
     const deadline = passDeadlineFrom(Date.now());
 
+    /**
+     * A PASS FOR A MIGRATION THAT IS GONE ends here, without an error (the
+     * owner's choice of 2026-12-06, for alpha.30; `migrationIsGone`). The
+     * tick queued it, and the migration's owner deleted the migration before
+     * it started: there is nothing left to copy, and nothing failed. It used
+     * to fail at its run row's reference to the migration, on every retry,
+     * and leave a failed job for a migration nobody has any more. Nothing was
+     * opened, so nothing is closed. A caller waiting for this pass reads the
+     * stop it would have made before its first data type: the migration no
+     * longer runs, so a final sync that asked for a data type is not finished
+     * (`finalSyncReport`).
+     */
+    const endsForAMigrationGone = () => {
+      log.info(
+        '[delta-sync] pass not started: this migration was deleted after the pass was queued — ' +
+          'nothing failed, and there is nothing left to copy',
+        { tenantId, mappingId },
+      );
+      const report: DeltaSyncOutput = {
+        asked: domains,
+        domains: {},
+        ...(domains[0] !== undefined ? { stoppedBefore: domains[0] } : {}),
+        stoppedBecause: 'no_longer_runs',
+      };
+      return { success: true, tenantId: typedPayload.tenantId, mappingId: typedPayload.mappingId, ...report };
+    };
+    if (await migrationIsGone(pool, tenantId, mappingId)) return endsForAMigrationGone();
+
     // Open the run-ledger row up front so an in-flight run is visible in the UI
     // and a crash leaves a `running` row rather than no trace at all.
     // The runner's own id for this run, as the runner handed it
@@ -303,25 +338,37 @@ export const runDeltaSyncRun = leavesAReference(
     // again: an absent handle degrades to the age-based path, a wrong one
     // points the quiesce at somebody else's run.
     const orchestratorRef = context.runId;
-    const runId = await withTenant(pool, tenantId, async (db) =>
-      new RunStore(db).startRun({
-        tenantId,
-        mappingId,
-        kind: 'incremental',
-        trigger: 'schedule',
-        // The orchestrator's own id for this run. It used to be left unset —
-        // "wire it when the v4 task model lands" — and v4 is what we run now
-        // (the pg-boss job's id, as the worker forked the run, never
-        // guessed; run-context.ts).
-        //
-        // It is not bookkeeping. Without a handle, a row that says `running`
-        // is an unfalsifiable claim: the erasure quiesce (0085 T8) cannot ask
-        // whether the process behind it still exists, so it can only wait, and
-        // a row left behind by a killed worker blocks a promised erasure for
-        // ever. This is what makes the question answerable.
-        ...(orchestratorRef ? { orchestratorRef } : {}),
-      }),
-    );
+    let runId: string;
+    try {
+      runId = await withTenant(pool, tenantId, async (db) =>
+        new RunStore(db).startRun({
+          tenantId,
+          mappingId,
+          kind: 'incremental',
+          trigger: 'schedule',
+          // The orchestrator's own id for this run. It used to be left unset —
+          // "wire it when the v4 task model lands" — and v4 is what we run now
+          // (the pg-boss job's id, as the worker forked the run, never
+          // guessed; run-context.ts).
+          //
+          // It is not bookkeeping. Without a handle, a row that says `running`
+          // is an unfalsifiable claim: the erasure quiesce (0085 T8) cannot ask
+          // whether the process behind it still exists, so it can only wait, and
+          // a row left behind by a killed worker blocks a promised erasure for
+          // ever. This is what makes the question answerable.
+          ...(orchestratorRef ? { orchestratorRef } : {}),
+        }),
+      );
+    } catch (error) {
+      // Deleted after the question above and before this insert: the
+      // insert's own refusal says it is gone, and the pass ends the same way.
+      if (aRunRowForAMigrationGone(error)) return endsForAMigrationGone();
+      // Anything else leaves as it did before this catch: through
+      // `planeErrorFor`, which the task's wrapper would have called, and
+      // which hands an error it made through unchanged. No data type has
+      // run yet, so no failure is left behind it.
+      throw await planeErrorFor(error, { task: 'run-delta-sync', tenantId, mappingId });
+    }
 
     let itemsProcessed = 0;
 

@@ -46,6 +46,11 @@ and §5.4 as written, and §5.5's three lines and the ledger README. Where the b
   destination refused is tried again when the message next changes. A server without CONDSTORE
   costs a ledger read of every known message on every pass, and a window's pass now fetches its
   known messages too.
+- **A pass for a migration that is gone** (alpha.30; the owner, 2026-12-06: *"Shall I make the
+  worker end such a pass quietly in alpha.30: yes."*). The product's twin of the smoke's race that
+  failed #661: a pass the tick queued for a migration its owner deleted before it started failed at
+  its run row's foreign key on every attempt. It now ends without an error before it opens the run
+  row (`migrationIsGone`, `aRunRowForAMigrationGone`, `stopping-a-pass.ts`).
 - **Never a failed pass** (found in the code while E2E (managed) #661 on `main` was read,
   2026-12-06, whose own failure was the managed smoke's race, not this; the owner, the same
   morning: *"1. A gap in T8: fix in alpha 29."*). Keeping flags in step read and wrote outside any
