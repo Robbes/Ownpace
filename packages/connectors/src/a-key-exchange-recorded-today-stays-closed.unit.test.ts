@@ -21,8 +21,9 @@
  * The handshakes are TLS 1.3 with a pre-shared key and (EC)DHE on top
  * (psk_dhe_ke), so they need no certificate, and the group is still
  * negotiated: a server that takes one group only shows whether the client
- * offered it. The control (a group the defaults do not offer) proves the
- * method can fail.
+ * offered it, and Node 26 names the group the two ends agreed on, the hybrid
+ * included (a Node before 26 named none for the hybrid). The control (a group
+ * the defaults do not offer) proves the method can fail.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -37,13 +38,19 @@ const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 /** A key both ends share, so the handshake needs no certificate. Not a secret: it guards nothing. */
 const SHARED = Buffer.alloc(32, 7);
 
-type Outcome = { connected: true; classicalGroup: string | undefined } | { connected: false; code: string };
+type Outcome = { connected: true; group: string | undefined } | { connected: false; code: string };
+
+/**
+ * The name Node gives the hybrid once it is agreed: `X25519MLKEM768` from Node
+ * 26 on, which CI and the images run; a Node before 26 reported no group for
+ * it, so there the name is absent and only the other cases tell.
+ */
+const HYBRID = Number.parseInt(process.versions.node.split('.')[0] ?? '0', 10) >= 26 ? 'X25519MLKEM768' : undefined;
 
 /**
  * A TLS 1.3 handshake between a client with Node's defaults and a server
  * that takes only `serverGroups`, or the defaults when it is left out.
- * `classicalGroup` is the group Node names for a classical exchange; for the
- * hybrid it names none.
+ * `group` is the group Node names for the exchange the two ends agreed on.
  */
 function handshake(serverGroups?: string): Promise<Outcome> {
   return new Promise((resolve) => {
@@ -61,10 +68,10 @@ function handshake(serverGroups?: string): Promise<Outcome> {
       });
       client.once('secureConnect', () => {
         const info = client.getEphemeralKeyInfo();
-        const classicalGroup = info && 'name' in info ? info.name : undefined;
+        const group = info && 'name' in info ? info.name : undefined;
         client.end();
         server.close();
-        resolve({ connected: true, classicalGroup });
+        resolve({ connected: true, group });
       });
       client.once('error', (error: NodeJS.ErrnoException) => {
         server.close();
@@ -85,15 +92,15 @@ describe('a key exchange recorded today stays closed (workplan 0185 T1)', () => 
   });
 
   it('offers X25519MLKEM768 by default: a server that takes nothing else still connects', async () => {
-    expect(await handshake('X25519MLKEM768')).toEqual({ connected: true, classicalGroup: undefined });
+    expect(await handshake('X25519MLKEM768')).toEqual({ connected: true, group: HYBRID });
   });
 
   it('takes the hybrid when two ends with the defaults meet', async () => {
-    expect(await handshake()).toEqual({ connected: true, classicalGroup: undefined });
+    expect(await handshake()).toEqual({ connected: true, group: HYBRID });
   });
 
   it('still connects, on X25519, to a server that has not moved', async () => {
-    expect(await handshake('X25519')).toEqual({ connected: true, classicalGroup: 'X25519' });
+    expect(await handshake('X25519')).toEqual({ connected: true, group: 'X25519' });
   });
 
   it('can fail: a server that takes only a group the defaults do not offer refuses the handshake', async () => {
