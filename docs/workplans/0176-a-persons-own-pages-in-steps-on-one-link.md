@@ -2,7 +2,14 @@
 
 > **In one line:** The two pages a person opens from a link, with no account of their own: the permission asked in short steps, with Google's screens told before they come; one link for the whole journey; a stop that can be taken back; and *je* or *u* as the organisation chooses (the owner, 2026-11-26).
 
-## Status — 2026-11-27 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: the merged rows brought up to date.** Read from GitHub: step A merged as #2180
+(`fdff4256`, 2026-11-26 17:45 UTC), D15 (a) and D16 (a) as #2189 (`deae2a1f`, 18:47 UTC), step B
+as #2196 (`b0f1e140`, 2026-11-27 00:03 UTC, with #2188's twins merged into its branch) and D19's
+words as #2197 (`615b5de9`, 00:51 UTC), all in alpha.21; two answers of one size as #2215
+(`9e5ea49b`, 10:33 UTC), in alpha.22. So T1, T2, T3, T6, T7, T8 and T9 are merged; T5, T10, T11
+and T15 in part. Step C (T4 and T5's second half) is not built. T0 and T12 stay the owner's.
 
 **2026-11-27, alpha.22: two of alpha.21's follow-ups, in one pull request, #2215**
 (`claude/ownpace-public-readiness-y7orc6-a22-a21-follow-ups`).
@@ -331,21 +338,21 @@ only what it names. T13 and T14 are answered. T16 holds the website's three deci
 | Task | Owner | Status | Notes |
 |---|---|---|---|
 | T0 The owner's hand test: Google's own screens, word for word, in Dutch and English | owner | ⏳ **Owner** | §5.4, §15. The warning, its two buttons, the tick boxes and whether they open ticked, what the warning offers besides going on and where that leads, and *Access blocked*. Blocks only the quoted words of T1's fourth screen. |
-| T1 The link page in steps: who asks, the accounts, what to have ready, what Google shows | builder | 📋 Planned | §5, §21.4. No schema. L. Every rule today's page keeps stays (§5.7). |
-| T2 The words, EN and NL, and the glossary rows they change | builder | 📋 Planned | §6, §15, §21.3. D1 and D2 are answered: *kopiëren*, and *Stop copying*. L, where it was M: 23 sentences, ten shared ones, and the tests that pin them. |
-| T3 Who asks: a name, a relation, and a number to check | builder | 📋 Planned | §7. A managed migration. M. D7 and D11 are answered. |
+| T1 The link page in steps: who asks, the accounts, what to have ready, what Google shows | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; *Everything on one page* (D15 (a)) with #2189 (`deae2a1f`, 2026-11-26) | §5, §21.4. No schema. L. Every rule today's page keeps stays (§5.7). |
+| T2 The words, EN and NL, and the glossary rows they change | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21 | §6, §15, §21.3. D1 and D2 are answered: *kopiëren*, and *Stop copying*. L, where it was M: 23 sentences, ten shared ones, and the tests that pin them. |
+| T3 Who asks: a name, a relation, and a number to check | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; no relation kept (D7 reversed, Status) | §7. A managed migration. M. D7 and D11 are answered. |
 | T4 One link: it asks, and afterwards it is the person's page | builder | 📋 Planned | §8. ADR-0035 amended first. A managed migration. L. D4 and D5 are answered. |
-| T5 Stopping: its own screen, two equal answers, and ten minutes to take it back | builder | 📋 Planned | §9. First half (the screen) in step A; second half (the window) needs a ledger migration. L. D2 and D6 are answered; the lawyer reads the window before anybody outside the Alpha gets it. |
-| T6 The progress page: nothing to do, how far, how long | builder | 📋 Planned | §10, §21.4. The total is there since 0154. Step A: the first line, the words, no price, the refresh. Step B: who can open the copy and the sender, two additions to the server's answer. M. |
-| T7 *Je* or *u*, and the page's language, chosen per person | builder | 📋 Planned | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |
-| T8 Making the link: tell first, a message to send, 30 days | builder | 📋 Planned | §12. M. |
-| T9 Size, contrast and targets on the two pages | builder | 📋 Planned | §13. No schema. M. alpha.22: two answers stay one size when one of them wraps, a grid as on the door (Status, 2026-11-27). |
-| T10 What follows: the guides, the privacy text, ADR-0035, the glossary | builder | 📋 Planned | §14. With each step. M. The website's share is T15. |
-| T11 Proofs: unit, the managed UI smoke, integration | builder | 📋 Planned | §16. With each step. |
+| T5 Stopping: its own screen, two equal answers, and ten minutes to take it back | builder | 🔄 First half **merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; the second half is step C's, not built | §9. First half (the screen) in step A; second half (the window) needs a ledger migration. L. D2 and D6 are answered; the lawyer reads the window before anybody outside the Alpha gets it. |
+| T6 The progress page: nothing to do, how far, how long | builder | ✅ **Merged**: step A's half with #2180 (`fdff4256`, 2026-11-26), step B's with #2196 (`b0f1e140`, 2026-11-27); both in alpha.21 | §10, §21.4. The total is there since 0154. Step A: the first line, the words, no price, the refresh. Step B: who can open the copy and the sender, two additions to the server's answer. M. |
+| T7 *Je* or *u*, and the page's language, chosen per person | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21, the *je* twins of #2188 merged into it | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |
+| T8 Making the link: tell first, a message to send, 30 days | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; D13 (a)'s line with step A, #2180 (`fdff4256`, 2026-11-26) | §12. M. |
+| T9 Size, contrast and targets on the two pages | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; two answers of one size with #2215 (`9e5ea49b`, 2026-11-27), in alpha.22 | §13. No schema. M. alpha.22: two answers stay one size when one of them wraps, a grid as on the door (Status, 2026-11-27). |
+| T10 What follows: the guides, the privacy text, ADR-0035, the glossary | builder | 🔄 Steps A and B **merged** (#2180 (`fdff4256`, 2026-11-26); #2196 (`b0f1e140`, 2026-11-27); D19's words #2197, `615b5de9`, 2026-11-27), in alpha.21; the privacy text waits for the lawyer (*"P: yes"*); step C's to come | §14. With each step. M. The website's share is T15. |
+| T11 Proofs: unit, the managed UI smoke, integration | builder | 🔄 Steps A and B **merged** with their tests (#2180, #2196, #2215); step C's to come | §16. With each step. |
 | T12 A first test with three people | owner | ⏳ **Owner** | §17. After step A is on a stack the owner can reach. |
 | T13 The owner's decisions | owner | ✅ Answered 2026-11-26 | §18. D1 to D11, all as advised. |
 | T14 The sweep's decisions, D12 to D15 | owner | ✅ Answered 2026-11-26 | §18. *"D12: a / D13: a / D14: yes / D15: a"*: all four as advised. |
-| T15 The public website: what travels with each step | builder | 📋 Planned | §22, §21.4. With step A: the tester guide, the Google help guide, the accessibility statement, one sentence of the Leaving pages, the English pages at 320 pixels, and a block for families on the home page (D17 (b)). M. |
+| T15 The public website: what travels with each step | builder | 🔄 Step A's share **merged** with #2180 (`fdff4256`, 2026-11-26), in alpha.21, and D16 (a)'s country with #2189 (`deae2a1f`); the rest of §22.7 waits for the site's own plan | §22, §21.4. With step A: the tester guide, the Google help guide, the accessibility statement, one sentence of the Leaving pages, the English pages at 320 pixels, and a block for families on the home page (D17 (b)). M. |
 | T16 The website's decisions, D16 to D18 | owner | ✅ Answered 2026-11-26 | §18. *"P16: a"*, *"P17: b, …"*, *"P18: keep now"*: D16 (a) in step B; D17 (b), a block on the home page with step A; D18 (a), for the lawyer. |
 | T17 Who a member may help during the Alpha, D19 | owner | ✅ Answered 2026-11-26 | §18. *"familie en kennissen, with a focus on family"*: family first, and acquaintances too. The site's and the guide's words in a pull request of their own; the legal texts in their next version, with the lawyer. |
 
