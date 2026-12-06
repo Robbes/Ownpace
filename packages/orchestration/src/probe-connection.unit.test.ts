@@ -187,11 +187,14 @@ describe('probeTargetConnection: read-only questions only', () => {
       // The English `detail` is unchanged and still the fallback an appliance
       // or an API consumer reads; `outcome` is what lets a Dutch screen say it
       // in Dutch (workplan 0080). Asserted in full rather than loosened to
-      // `toMatchObject`, because the shape IS the contract.
+      // `toMatchObject`, because the shape IS the contract. `tls` is what the
+      // probe's connections used (workplan 0185 T2): none here, as the
+      // stubbed `fetch` opens no socket.
       expect(result).toEqual({
         ok: true,
         detail: 'Connected. The JMAP session document answered.',
         outcome: { code: 'connectedSession' },
+        tls: [],
       });
     } finally {
       vi.unstubAllGlobals();
