@@ -1503,6 +1503,7 @@ reading a file drops off its entry by itself.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 - [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
+- [a-name-looked-up-outside-its-network](../scripts/a-name-looked-up-outside-its-network.unit.test.ts) — A NAME LOOKED UP OUTSIDE ITS NETWORK (workplan 0006 §AA; an outside question of 2026-12-06, and the owner's yes for alpha.31 the same day).
 - [a-network-the-tenant-cannot-see](../scripts/a-network-the-tenant-cannot-see.unit.test.ts) — A NETWORK THE TENANT CANNOT SEE (workplan 0136 T4's guard, built for its first bullet, the socket proxy, on 2026-11-02): until then every container of the stack, every task run included, could ask the Docker API to start a container.
 - [a-nextcloud-the-demo-does-not-run](../scripts/a-nextcloud-the-demo-does-not-run.unit.test.ts) — A NEXTCLOUD THE DEMO DOES NOT RUN: a customer's own server may run a major no suite here ran against (35 while the demo ran 34, workplan 0119, Status of 2026-10-25; 34 since the demo's move, T5).
 - [a-notice-before-a-password](../scripts/a-notice-before-a-password.unit.test.ts) — A NOTICE BEFORE A PASSWORD (workplan 0135 T5, for 0139 T4).
@@ -1991,6 +1992,7 @@ reading a file drops off its entry by itself.
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
+- [a-name-looked-up-outside-its-network](../scripts/a-name-looked-up-outside-its-network.unit.test.ts) — A NAME LOOKED UP OUTSIDE ITS NETWORK (workplan 0006 §AA; an outside question of 2026-12-06, and the owner's yes for alpha.31 the same day).
 - [a-network-the-tenant-cannot-see](../scripts/a-network-the-tenant-cannot-see.unit.test.ts) — A NETWORK THE TENANT CANNOT SEE (workplan 0136 T4's guard, built for its first bullet, the socket proxy, on 2026-11-02): until then every container of the stack, every task run included, could ask the Docker API to start a container.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
@@ -2585,6 +2587,7 @@ reading a file drops off its entry by itself.
 ### `packages/core/src/dns-verify-only.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
+- [a-name-looked-up-outside-its-network](../scripts/a-name-looked-up-outside-its-network.unit.test.ts) — A NAME LOOKED UP OUTSIDE ITS NETWORK (workplan 0006 §AA; an outside question of 2026-12-06, and the owner's yes for alpha.31 the same day).
 
 ### `packages/core/src/domain-sync.ts`
 
@@ -3021,6 +3024,10 @@ reading a file drops off its entry by itself.
 - [a-content-hash-built-from-thirty-two-bits](../scripts/a-content-hash-built-from-thirty-two-bits.unit.test.ts) — A guard that `contentHash` is never derived from a CRC-32.
 - [a-hash-compared-against-a-different-scheme](../scripts/a-hash-compared-against-a-different-scheme.unit.test.ts) — TWO HASHES MADE DIFFERENT WAYS, COMPARED AS IF THEY WERE THE SAME KIND OF THING (ADR-0046 rule (d), workplan 0042 T7 (d)).
 - [a-list-somebody-deletes-on-the-strength-of](../scripts/a-list-somebody-deletes-on-the-strength-of.unit.test.ts) — A LIST SOMEBODY DELETES ON THE STRENGTH OF (workplan 0117 T2, D7 branch (a)).
+
+### `packages/shared/src/finish-mx.ts`
+
+- [a-name-looked-up-outside-its-network](../scripts/a-name-looked-up-outside-its-network.unit.test.ts) — A NAME LOOKED UP OUTSIDE ITS NETWORK (workplan 0006 §AA; an outside question of 2026-12-06, and the owner's yes for alpha.31 the same day).
 
 ### `packages/shared/src/front-door.ts`
 
@@ -5375,6 +5382,17 @@ Reads:
 - `docs/testing.md`
 - `docs/windows-appliance-runbook.md`
 - `test/e2e/selfhost-backup-restore.e2e.test.ts`
+
+### [a-name-looked-up-outside-its-network](../scripts/a-name-looked-up-outside-its-network.unit.test.ts)
+
+A NAME LOOKED UP OUTSIDE ITS NETWORK (workplan 0006 §AA; an outside question of 2026-12-06, and the owner's yes for alpha.31 the same day).
+
+Reads:
+
+- `deploy/compose/managed.yml`
+- `deploy/selfhost/compose.yml`
+- `packages/core/src/dns-verify-only.ts`
+- `packages/shared/src/finish-mx.ts`
 
 ### [a-network-the-tenant-cannot-see](../scripts/a-network-the-tenant-cannot-see.unit.test.ts)
 

@@ -4,6 +4,24 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **The self-host appliance looks names up the way its machine does, and no longer sends them to
+  public DNS servers** (an outside question of 2026-12-06; the owner's yes for alpha.31; workplan
+  0006 §AA). From 20 July 2026 the appliance's `compose.yml` gave its `app` container a list of DNS
+  servers, with no comment and no decision behind it: Docker's own address, then Google's and
+  Cloudflare's public resolvers. So every name the appliance looked up that the stack did not
+  answer itself, the migrations' own servers included, went to those two resolvers instead of the
+  resolver of the network the appliance runs on; a name only that network knows (a NAS,
+  `nextcloud.lan`) did not resolve; and on a network that lets no DNS out but its own resolver's,
+  nothing did. The list is gone: Docker's resolver passes those names to the resolvers the machine
+  uses, as it does by default, and `a-name-looked-up-outside-its-network.unit.test.ts` holds that
+  no compose file names a DNS server and nothing under `deploy/` passes Docker one. One lookup
+  leaves on purpose, as before: on Finish's step 4 the appliance asks three public resolvers over
+  HTTPS for the MX records of the person's own, public domain, to see what the rest of the world
+  sees. **Upgrading:** take the new `compose.yml` with the image (*Upgrades* in the quickstart);
+  an older `compose.yml` keeps the list.
+
 ### Changed
 
 - **The support screen's three screens across every organisation are buttons, and the
