@@ -1549,7 +1549,10 @@ export async function qualifyArchive(
           'not a problem with your export',
       );
     }
-    const handle = await reader.open({ provider: source.provider, path: source.path });
+    // The location whole (0171 T2): with the provider and path alone, the
+    // part count the person gave never reached the reader, which counts
+    // Apple's parts against it.
+    const handle = await reader.open(source);
     try {
       const summary = await reader.summary(handle);
       file = {

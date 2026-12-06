@@ -48,6 +48,7 @@ import {
 import type { MicrosoftFaceSourceBuilder } from './microsoft-account-test.ts';
 import type { ArchiveSource, SourceConfig, ProbeOutcome, ProbeUnit } from '@openmig/shared';
 import { parseArchiveSource } from '@openmig/shared';
+import { ArchiveUnreadable } from '@openmig/core/archive-reader';
 import { isTemporaryFailure, plainFailureText, providerAnswerFromError, type PlainFailure } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { ARCHIVE_CONNECTION_KIND, archiveReaderForLocation } from './archive-source-factory.ts';
@@ -524,8 +525,15 @@ async function probeArchive(config: Record<string, unknown>): Promise<ProbeResul
   }
   let handle;
   try {
-    handle = await reader.open({ provider: source.provider, path: source.path });
+    // The location whole (0171 T2), so the part count reaches the reader.
+    handle = await reader.open(source);
   } catch (err) {
+    // Fewer parts than the person counted: ours, with both numbers, so a
+    // screen says it in its reader's language (0171 T2). The English stays
+    // the reason.
+    if (err instanceof ArchiveUnreadable && err.fewerParts !== undefined) {
+      return { ok: false, reason: err.reason, outcome: { code: 'fewerParts', ...err.fewerParts } };
+    }
     return providerRefused(err);
   }
   try {

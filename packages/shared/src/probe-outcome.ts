@@ -112,6 +112,14 @@ export type ProbeOutcome =
    */
   | { readonly code: 'countedAtPreflight' }
   /**
+   * An export folder holding fewer parts than the person said it came in
+   * (workplan 0171 §2.3, T2): a part not downloaded cannot be seen from the
+   * rest, so the reader counts them against the answer. Ours, with both
+   * numbers, so a screen says it in its reader's language. A refusal of the
+   * folder, not of the export: adding the missing part answers it.
+   */
+  | { readonly code: 'fewerParts'; readonly found: number; readonly expected: number }
+  /**
    * A sign-in account saved for a person, whose sign-in none of their
    * migrations holds yet (workplan 0174 §8.2, 2026-11-25). The row holds no
    * token by design, so a Test has nothing to measure with. UNKNOWN, and

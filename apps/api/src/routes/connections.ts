@@ -635,6 +635,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
       ...(forPerson === undefined ? values : shapedForPerson(role, kindOfType, fields, values)),
       ...(values.port ? { port: Number(values.port) } : {}),
       ...(values.mailPort ? { mailPort: Number(values.mailPort) } : {}),
+      ...(values.parts ? { parts: Number(values.parts) } : {}),
     };
     const configShape = configShapeFor(role, fields);
     const checked = configShape.safeParse(shaped);
@@ -1394,6 +1395,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
       ...values,
       ...(values.port ? { port: Number(values.port) } : {}),
       ...(values.mailPort ? { mailPort: Number(values.mailPort) } : {}),
+      ...(values.parts ? { parts: Number(values.parts) } : {}),
     };
     const configShape = configShapeFor(row.role, fields);
     const checked = configShape.safeParse(shaped);

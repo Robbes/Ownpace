@@ -12154,6 +12154,28 @@ components:
             rootPath:
               type: string
               description: The same, as a path, on a `dropbox` source, such as `/Photos`.
+            provider:
+              type: string
+              enum: [google-takeout, apple-privacy]
+              description: An `archive` source only (workplan 0116 T1) — which export it is.
+            path:
+              type: string
+              description: An `archive` source only — where the export is, in the store `where` names.
+            where:
+              type: string
+              enum: [disk, target]
+              description: |
+                An `archive` source only (workplan 0148 T9): `disk`, the machine
+                running the pass, or `target`, a folder of this migration's own
+                file target. Unset means `disk`.
+            parts:
+              type: integer
+              minimum: 1
+              description: |
+                An `archive` source only (workplan 0171 T2): how many parts the
+                person says the export came in. Apple's reader counts the `.zip`
+                files against it and refuses fewer, naming both numbers. Unset
+                means not counted.
             nativeFilePolicy:
               type: string
               enum: [refuse, export-odf, export-office, export-pdf]
