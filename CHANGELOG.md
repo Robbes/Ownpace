@@ -4,6 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **The post-quantum key exchange our connections already make is now a rule, held by a test, and
+  the cryptography is written down** (workplan 0185, ADR-0037 as amended 2026-12-06; the owner,
+  2026-12-06: *"A, B, C in alpha.31; D in alpha.32"*). Every TLS connection the API, the worker
+  and the appliance start runs on Node 26's OpenSSL 3.5 with its defaults, which offer the hybrid
+  X25519MLKEM768 first and keep X25519 for a server without it: traffic recorded today on such a
+  connection cannot be opened later by a quantum computer. A new test fails when Node's OpenSSL is
+  older than 3.5, when the client stops offering the hybrid or stops falling back to X25519, and
+  when a product file, an image or a compose file names a key-exchange group, which would replace
+  the list, hybrid included. ML-KEM alone is never used: the hybrid holds while either half holds.
+  `docs/cryptography.md` says, for a reader outside the project, what is encrypted, with what,
+  what a quantum computer changes and what the operator checks.
+
 ### Changed
 
 - **The support screen's three screens across every organisation are buttons, and the
