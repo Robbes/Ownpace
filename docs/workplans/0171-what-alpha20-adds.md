@@ -4,6 +4,43 @@
 
 ## Status — 2026-11-24 (update this block at the end of every session)
 
+**2026-12-06, T2 built (a draft pull request, for alpha.31).** Planned for alpha.20 and never
+built; the owner, 2026-12-06: *"3 now"*. §2.5 and §2.6 as written, the six keys word for word in
+both languages. Where the build had to choose:
+
+- **The part count is asked of Apple's export only.** A field may now be asked only while another
+  field has one answer (`askedWhen` on the credential descriptor, read through `fieldsAsked` by the
+  Accounts form, which posts nothing typed into a field no longer asked). Not required: an
+  extracted export has no parts to count. Per mapping, with the path, as `where` is: a reused
+  connection's next export carries its own count, and never a count without its folder.
+- **The count reaches the reader through every door.** The create schema takes `parts` (a whole
+  number from 1, refused by name otherwise) and stores it through the shared parser; the
+  connections door turns the typed text into the number, as it does a port. And two openers
+  dropped it: Test on the connection and the count before anything moves opened the reader with
+  the provider and path alone. Both now pass the location whole.
+- **`fewerParts` is a code, not only English.** `ArchiveUnreadable` carries the two numbers, the
+  probe answers `{ code: 'fewerParts', found, expected }`, and the screen says
+  `account.archiveProvider.apple.fewerParts`. The qualification's line (the count before anything
+  moves) still carries the reader's English sentence, as every archive refusal there does.
+- **The Advanced Data Protection line** is the Apple option's own line on the archive form (with
+  its *Why?*), and the line under Apple's export tick on *Start a migration*. Apple's support
+  pages, read 2026-12-06, do not say "Advanced Data Protection" in the data-copy text: 102208
+  leaves out data that *"is stored in an end-to-end encrypted format that Apple cannot decrypt"*,
+  and 102651 lists iCloud Drive and Photos as end-to-end encrypted under it. The guide quotes both
+  and says it is the two read together.
+- **The site rows are `limit`, not `yes`.** The Leaving pages know `moves`, `limit` and `no`; a
+  row that moves by an export with its limit named is `limit`, as Google's Takeout photos are. So
+  iCloud Drive and photos are `verdict: 'limit', by: 'archive', experimental: true`, with the two
+  limits rewritten to say they come through Apple's own export, a step for the export, and the
+  page's cards `['apple', 'archive']`. The estimate counts Drive and photos from one export as one
+  migration (`calcOffers`).
+- **The *To be tested* machinery is gone**, not left dormant: the option tag, the
+  `noReader.apple-privacy` and `untested` strings, and *Start a migration*'s line for an export
+  no reader opens. A third export without a reader would show no tick box, and
+  `an-export-we-cannot-read-yet.unit.test.tsx` fails until it has one.
+- **Not proven here:** a real Apple export of more than one part, or of photos (§10); the form in a
+  browser against a running API (the unit cases mount the Accounts page and *Start a migration*).
+
 **2026-12-05, T8 built, in review (a draft pull request for alpha.29).** Planned for alpha.20 and
 never built; the owner, the same day: *"Take on other parked/waiting work into alpha 29."* §5.3
 and §5.4 as written, and §5.5's three lines and the ledger README. Where the build had to choose:
@@ -119,7 +156,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | Task | Owner | Status | Notes |
 |---|---|---|---|
 | T1 Apple's export: the reader | builder | 🔨 **Built 2026-11-24**, in review | §2.2–2.4. `apple-privacy-archive-reader.ts`, in `READERS` and `ARCHIVE_PROVIDERS_WITH_READERS`; Drive and photos found by their manifests; refuses neither-manifest, fewer parts than `parts`, two exports. Dates from the zip (UTC field, else DOS stamp read as UTC). 18 unit cases; the integration case not run here (no container runtime where it was built). Adds `ArchiveLocation.parts`/`ArchiveSource.parts` and an optional `ArchiveTree.modifiedAt`. |
-| T2 Apple's export: the screens, guides and site | builder | 📋 Planned | §2.5–2.6. *To be tested* becomes *Experimental*; the part count; the Advanced Data Protection warning; the time-zone sentence corrected. M. After T1's interface. |
+| T2 Apple's export: the screens, guides and site | builder | ✅ **Built 2026-12-06**, in review (draft, for alpha.31) | §2.5–2.6. The part count asked of Apple's export (`askedWhen`), carried by the create schema, the connections door, Test and the count to the reader; `fewerParts` as a probe code in both languages; the Advanced Data Protection line on the archive form and under Apple's export tick; *To be tested* and its line removed; the guides Experimental, with Advanced Data Protection before the request (Apple's words quoted), the part count, the limits and the dates sentence; the Leaving Apple page's two rows through the export (`limit`, not `yes`, see the Status). |
 | T3 Grant links: the provider seam, and Microsoft | builder | 🔄 In review | §3.2–3.4. Built: `grant-providers.ts` (Google and Microsoft entries; Dropbox and Apple in the id type, no entry); readiness, routes, endings and page per provider; Microsoft bound over UPN, mail and proxy addresses, personal accounts over the sign-in name; `User.Read` on every new Microsoft consent (D7). Proven by unit tests on PGlite (20 route cases) and the pure ones; not proven: a real work tenant's grant link. Two additions to §3.2's interface, said below. Merges before T4 and T5. |
 | T4 Grant links: Dropbox | builder | ⛔ **Superseded 2026-11-25 by 0174 T2** | §3.5. Not in alpha.20. |
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
