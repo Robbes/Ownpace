@@ -887,9 +887,10 @@ reaching Large. Their text stays as the record.
 against the table, and each other; the API's default cap on unfinished migrations per
 organisation, which says what Free runs (`migration-cap.ts`: 12, was 6); the pricing pages, the
 home page and *How it works*, in both languages; the site's nginx, whose script exception went
-with the estimate. The terms (§6) still say *six migrations at the same time* on Free: a change
-to a legal text is a new version that every tester accepts again (`site/legal/README.md`), so
-it is the owner's to decide, and is not made here. Free gives more than they promise.
+with the estimate. The terms' §6, in both languages: Free is *for one person, 12 migrations at
+the same time and up to 150 GB*, where it said six, edited in place under 1.0 on the owner's
+word that there are no users yet (*"We have no users yet, so text versioning stays 1.0"*,
+2026-12-06; `site/legal/README.md`).
 
 ## Amendment log
 
@@ -971,8 +972,9 @@ it is the owner's to decide, and is not made here. Free gives more than they pro
   10 people (120), in alpha.31"*): each person is twelve paths at the same time; Free one
   person (12), Small two (24), Medium up to five (60), Large up to ten (120); data allowances
   and prices unchanged; past Large, *talk to us* as before. The estimate page is removed and
-  its addresses answer 301 to the pricing page; the pricing page leads with people. The terms'
-  *six* is left for the owner (a new legal version). Record: *Amendment 2026-12-06 — plans
+  its addresses answer 301 to the pricing page; the pricing page leads with people. Terms §6
+  says twelve for one person on Free, edited in place under 1.0 (owner: *"We have no users yet,
+  so text versioning stays 1.0"*). Record: *Amendment 2026-12-06 — plans
   counted in people, twelve at the same time each, and no estimate page*.
 
 The full record, word for word as it read before this consolidation:

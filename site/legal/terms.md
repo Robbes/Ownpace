@@ -502,6 +502,11 @@
       lawyer, before the first paid tier (terms-paid-tier-lawyer-checks (a)):
       does a chosen tier need its own order button (precondition C), and may
       a month that used less still bill the chosen tier?
+      2026-12-06 (ADR-0014, Amendment 2026-12-06): plans are counted in
+      people, and each person counts for 12 migrations at the same time. §6's
+      Free bullet says "for one person, 12 migrations at the same time and up
+      to 150 GB", where it said six; the rest of §6 is unchanged. Free gives
+      more than before, so nothing a customer relied on is taken away.
   29. §7 and §8: billing in advance (2026-10-05; workplan 0111, decision
       6). The owner: "no, please invoice in advance of the month". What a
       month costs does not change; when it is invoiced does. §8 said
@@ -590,13 +595,22 @@
   the person, and §5 says we close the account. §1's sentence (a person who grants through a link
   is not a party) stands. The Last updated line moved to 2026-11-25, in both languages;
   ACCEPTED_WORDS re-pins both files under 1.0.
+
+  Still 1.0, edited in place on 2026-12-06, on the owner's word (verbatim: "We have no users
+  yet, so text versioning stays 1.0"): plans are counted in people since ADR-0014's amendment of
+  2026-12-06, each person counting for 12 migrations at the same time, so §6's Free bullet says
+  "for one person, 12 migrations at the same time and up to 150 GB" / "voor één persoon, 12
+  migraties tegelijk en tot 150 GB", in the pricing page's words, where it said six / zes. The
+  rest of §6 stands: the tier is still derived from use, and a year paid ahead still costs six
+  months' price. The Last updated line moved to 2026-12-06, in both languages; ACCEPTED_WORDS
+  re-pins both files under 1.0. Question 28 has a line for it.
 -->
 
 # Terms of service
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-11-25
+**Last updated:** 2026-12-06
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These
@@ -703,8 +717,8 @@ Prices are published in full on [the pricing page](./pricing.html).
   frequency or more data to migrate.
 - **Finishing migrations lowers your bill automatically**, without you asking. The amount of
   data you have migrated sets a floor.
-- **Free is free**: six migrations at the same time, up to 150 GB, at one pass a day, with no
-  monthly charge and no invoice. What you get on Free may change, for example when Free is used
+- **Free is free**: for one person, 12 migrations at the same time and up to 150 GB, at one pass
+  a day, with no monthly charge and no invoice. What you get on Free may change, for example when Free is used
   disproportionately. The frequency and/or the amount of data may then be reduced, as a change
   under §12. You register no payment method for Free. If you grow out of Free, for example
   because you want to migrate more data or run more migrations at the same time, you move to a
