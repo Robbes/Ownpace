@@ -4,6 +4,18 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06: alpha.30's counted nights waived, in the owner's words (T4).** The owner wrote, on
+2026-12-06, of alpha.30: *"I waive all nights and waiting."*, with *"Continue with Alpha 30. Put in
+it what we need and finalize it."*; the fold said its waiver would be a pull request of its own
+after C, with those words. This is it. `v0.2.0-alpha.30` joins `WAIVER_VERSIONS` in
+`scripts/release-nights.mjs`; both list guards name it, and `v0.2.0-alpha.31` is now the version a
+waiver is refused for; `docs/release.md` lists it. It waives the nights and nothing else: the
+commit, the gates and the E2E runs in their place are read as for alpha.29. **C is the fold's
+squash, `3a1d1ae5`** (#2337, merged 12:45:52 UTC). On C the three E2E lanes run one at a time,
+dispatched on `main` after C: E2E (managed), then E2E (self-hosted) on Postgres and on PGlite; the
+release's entry names each run and its result. It merges after C and before the dispatch: the
+Release reads `WAIVER_VERSIONS` from `main` as it is then, and is given C as `commit`.
+
 **2026-12-06: alpha.30 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.30`, dated
 2026-12-06, and `package.json`, the API description's `info.version` and
 `scripts/release-line.json` name it. It carries a sync pass for a migration that is gone ending
