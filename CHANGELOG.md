@@ -15,6 +15,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *No organisations to show.* stood above the hold, far from the list it is about: it now stands
   under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
   list's scrolling box is named by that heading.
+- **CI's Schemathesis moves to 4.35.0** (workplan 0119; the pin watch of 2026-12-05), from 4.34.4, by
+  its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
+  alpha.31: *"I waive the nights and waiting."* Its notes name a coverage phase that also sends a
+  malformed `Accept` or `Content-Type` header, fuzzing that ends an operation after 30 responses with
+  nothing new, and many fixes, among them false `ignored_auth` failures for alternative security
+  schemes. None is marked a security fix. Its report is written as 4.34.4's, and it adds one failure
+  code, ST121, a server error on a malformed `Accept` header, which the scan's report now counts
+  under `not_a_server_error`. Nothing a release ships changes.
 
 ## [0.2.0-alpha.30] - 2026-12-06
 

@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06, later: CI's Schemathesis moves to 4.35.0, inside its three-day floor, for alpha.31
+(the pin watch of 2026-12-05).** The owner, 2026-12-06: *"I waive the nights and waiting."* Read on
+2026-12-06: the tag's index digest `ea0be63919ce…`, as the Docker-Content-Digest of its manifest
+from Docker Hub's registry (whose body hashes to it) and from Docker Hub's tag API, which gives its
+push as 2026-12-04 11:31:48 UTC (PyPI's upload, 11:28 UTC); in it, linux/amd64 `42712abd…` and
+linux/arm64 `5c4d9834…`, beside two attestation manifests, as in 4.34.4's. Upstream's notes for
+4.35.0, read in the source distribution on PyPI (matching the SHA-256 PyPI gives for it): the
+coverage phase also probes for server errors on a malformed `Accept` or `Content-Type` header;
+fuzzing ends an operation after 30 responses in a row with nothing new; `--seed` runs send the same
+requests after a run that saved a failure; and some forty fixes, among them false `ignored_auth`
+failures and generated credentials sent beside `-H` credentials for alternative security schemes,
+and several false positives in checks this scan does not run. None is marked a security fix.
+Against 4.34.4, read in both source distributions: `src/schemathesis/cli/json_report.py`, which
+writes the report `scripts/schemathesis-report.mjs` reads, is the same byte for byte; every `st run`
+option the script passes is still taken, and the config file's top-level `headers` is still in its
+schema. One failure code is new: ST121, `AcceptServerError` (`src/schemathesis/core/failures.py`),
+a server error on a malformed `Accept` header, reported by `not_a_server_error`, one of the two
+checks that will block after 0178 T8. A code `CODES` does not name is listed under no check, so
+`CODES` now maps ST121 to `not_a_server_error`, and `a-scan-that-tried-the-running-api` holds it.
+Moved in `schemathesis.yml`'s `SCHEMATHESIS_IMAGE` and the comment above it, in `SCHEMATHESIS` in
+`a-scan-that-tried-the-running-api`, and in `docs/testing.md`. A newer Schemathesis can try more or
+fewer cases with the same settings, so the workflow, dispatched on the branch, is read against
+`main`'s nights.
+
 **2026-12-06: each published image builds its two platforms on runners of their own, and the
 emulator's binfmt pin goes.** The owner, asked whether to build the images natively in alpha.30:
 *"Yes"*. After #2330 moved the four `FROM node:` lines to 26.14.0, three of `main`'s Images runs
