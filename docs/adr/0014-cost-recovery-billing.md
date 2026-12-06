@@ -1,7 +1,7 @@
 # ADR-0014: Cost-recovery billing for the managed edition
 
-- **Status:** Accepted 2026-06-20; amended twelve times and retitled once (latest 2026-11-30,
-  when four plans replaced five and past Large the operator sets the room);
+- **Status:** Accepted 2026-06-20; amended thirteen times and retitled once (latest 2026-12-06,
+  when plans came to be counted in people, twelve paths at the same time each);
   consolidated 2026-10-03 (ADR-0051)
 - **Date:** 2026-06-20; consolidated 2026-10-03
 - **Deciders:** owner
@@ -21,17 +21,17 @@
 - **A path is one kind of thing, from one account, to one account**: mail, contacts, calendar,
   files and tasks are separate paths. Only a carried data type is a path
   (`scope_selection.included`).
-- **A tier has two axes, and you are on the higher of them**: paths at the same time, and data
-  moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets
-  that room (`ceiling_override`). `site/site.unit.test.ts` and
+- **Plans count people, twelve paths each** (*Amendment 2026-12-06*). **Two axes, the higher
+  wins**: paths at the same time, and data moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets that room
+  (`ceiling_override`). `site/site.unit.test.ts` and
   `packages/managed/src/tier-calculator.unit.test.ts` parse it: prices change here.
 
-  | tier | paths at the same time | data moved | monthly | a year |
-  |---|---|---|---|---|
-  | **Free** | 6 | 150 GB | free | free |
-  | **Small** | 6 | 500 GB | €5 | €30 |
-  | **Medium** | 12 | 1.5 TB | €12 | €72 |
-  | **Large** | 24 | 6 TB | €40 | €240 |
+  | tier | people | paths at the same time | data moved | monthly | a year |
+  |---|---|---|---|---|---|
+  | **Free** | 1 | 12 | 150 GB | free | free |
+  | **Small** | 2 | 24 | 500 GB | €5 | €30 |
+  | **Medium** | 5 | 60 | 1.5 TB | €12 | €72 |
+  | **Large** | 10 | 120 | 6 TB | €40 | €240 |
 
 - **Free is free, and free means no billing**: no payment method, no invoice, no top-up; one
   pass a day outside the alpha (0157). Guard: `site/site.unit.test.ts` (*free*, never *€0*).
@@ -113,6 +113,9 @@ component is the setup fee, and it is already handled by the step-up rule below.
 **Amended 2026-10-04, evening** (*Amendment 2026-10-04, evening*, below): Free and Small run six
 paths, Medium twelve, Large twenty-four and Extra large fifty, so the next paragraph is the record
 of the table it replaced.
+
+**Amended 2026-12-06** (*Amendment 2026-12-06*, below): plans are counted in people, twelve paths
+at the same time each: Free 12, Small 24, Medium 60 and Large 120.
 
 Medium is 20 paths rather than the arithmetic 16 so that a household of four keeps headroom:
 Medium → Large (€8 → €39) is the one steep step, and it should be crossed by an SME buying
@@ -850,6 +853,44 @@ are not changed here, and name no Extra large: the Dutch terms name the plan *Fr
 text, and a change to a legal text is a new version, in both languages, that every tester
 accepts again (`site/legal/README.md`).
 
+## Amendment 2026-12-06 — plans counted in people, twelve at the same time each, and no estimate page
+
+The owner found that the estimate page (`/estimate.html`, `/nl/schatting.html`) put a family
+that only leaves Google on Large, and sent one that also leaves Microsoft to *contact us*: the
+path limits were too low, and the page too complex. Advised to count plans in people and remove
+the page, the owner decided on 2026-12-06: *"Yes, as advised, but with Large for up to 10 people
+(120), in alpha.31"*.
+
+- **A plan is counted in people, and each person counts for twelve paths at the same time.** A
+  path is still one kind of thing, from one account, to one account (*What a path is*). A person
+  leaving both Google and Microsoft has up to ten, and two to spare.
+- **The table**: Free one person, 12 paths; Small two people, 24; Medium a family of up to five,
+  60; Large up to ten, 120. The data allowances (150 GB, 500 GB, 1.5 TB, 6 TB) and the prices do
+  not change, nor does the data rule (first copies, cumulative). Past Large, more than ten
+  people, 120 paths or 6 TB: *talk to us*, and the operator sets the room (`ceiling_override`),
+  as before.
+- **The pricing page leads with people**, then explains paths at the same time and the data
+  moved.
+- **The estimate page is removed**, in both languages: its generator, words, calculator,
+  indicative profiles (*Assumptions v2, 2026-10-04*) and tests. Its old addresses answer 301 to
+  the pricing page in the same language. A *Leaving…* page's typical cost is one person's plan,
+  Free, with its data allowance, where it was the estimate's sum of the profiles' sizes.
+
+**What it replaces.** In the operative rules, the table's path column (6, 6, 12, 24). In
+*Amendment 2026-10-04, evening*, the paths of its table, and with them *"six on Free and Small"*;
+in *Amendment 2026-11-30*, *"Large is unchanged: 24 migrations at the same time"* and *"past
+Large, 24 paths or 6 TB"*. In *The tiers*, the paragraph that reasons from a household of four
+reaching Large. Their text stays as the record.
+
+**What follows:** the operative table, with a column for people, and `OPERATIVE.md`;
+`site/prices.mjs` (`people`, and the paths derived from them) and `MANAGED_TIERS`, both guarded
+against the table, and each other; the API's default cap on unfinished migrations per
+organisation, which says what Free runs (`migration-cap.ts`: 12, was 6); the pricing pages, the
+home page and *How it works*, in both languages; the site's nginx, whose script exception went
+with the estimate. The terms (§6) still say *six migrations at the same time* on Free: a change
+to a legal text is a new version that every tester accepts again (`site/legal/README.md`), so
+it is the owner's to decide, and is not made here. Free gives more than they promise.
+
 ## Amendment log
 
 - **2026-06-20** — Accepted: cost recovery, with a flat baseline and a metered pass-through for
@@ -926,6 +967,13 @@ accepts again (`site/legal/README.md`).
   Alpha becomes Large with the room until the end of the Alpha. The sentence that Large and
   Extra large include real engagement is struck. Built: workplan 0180. Record: *Amendment
   2026-11-30 — four plans: Extra large goes, and past Large the operator sets the room*.
+- **2026-12-06** — Plans counted in people (owner: *"Yes, as advised, but with Large for up to
+  10 people (120), in alpha.31"*): each person is twelve paths at the same time; Free one
+  person (12), Small two (24), Medium up to five (60), Large up to ten (120); data allowances
+  and prices unchanged; past Large, *talk to us* as before. The estimate page is removed and
+  its addresses answer 301 to the pricing page; the pricing page leads with people. The terms'
+  *six* is left for the owner (a new legal version). Record: *Amendment 2026-12-06 — plans
+  counted in people, twelve at the same time each, and no estimate page*.
 
 The full record, word for word as it read before this consolidation:
 [history/0014-cost-recovery-billing.md](./history/0014-cost-recovery-billing.md).

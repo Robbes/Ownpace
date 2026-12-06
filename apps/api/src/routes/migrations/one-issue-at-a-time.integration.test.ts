@@ -4,7 +4,7 @@
 // Postgres with two connections: PGlite has one, and cannot show a race.
 //
 // An organisation the operator holds to one live grant link (`operator.sh
-// links`, `grant_link_allowance`): Free's own number is six since 2026-10-04
+// links`, `grant_link_allowance`): Free's own number is twelve since 2026-12-06
 // (ADR-0014), and the lock is the same whatever the number. Here the first
 // issue is held open, its link written and not yet committed, while a second
 // arrives. The second must wait for the per-organisation lock, then count the

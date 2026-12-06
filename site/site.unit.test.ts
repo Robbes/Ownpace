@@ -100,7 +100,7 @@ function cents(cell: string, what: string): number {
 }
 
 /** Parse ADR-0014's own tier table — the source this file is guarded against. */
-function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: number; annual: number }> {
+function tiersFromAdr(): Map<string, { people: number; paths: number; data: string; monthly: number; annual: number }> {
   const adr = read('docs/adr/0014-cost-recovery-billing.md');
   // The table that holds NOW lives in the ADR's operative rules, amended in
   // place (ADR-0038); the narrative keeps the 2026-08-20 table as a record,
@@ -115,19 +115,25 @@ function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: num
     .filter((l) => /^\|\s*\*\*[^*|]+\*\*\s*\|/.test(l));
   expect(rows.length, "ADR-0014's operative rules no longer have a four-row tier table (the owner, 2026-11-24)").toBe(4);
 
-  const out = new Map<string, { paths: number; data: string; monthly: number; annual: number }>();
+  const out = new Map<string, { people: number; paths: number; data: string; monthly: number; annual: number }>();
   for (const row of rows) {
     const c = row
       .split('|')
       .slice(1, -1)
       .map((x) => x.trim());
-    // | tier | paths at the same time | data moved | monthly | a year |
+    // | tier | people | paths at the same time | data moved | monthly | a year |
     const name = c[0]!.replace(/\*\*/g, '');
+    const people = Number(c[1]);
+    const paths = Number(c[2]);
+    expect(Number.isInteger(people) && people > 0, `ADR-0014: ${name}'s people reads "${c[1]}"`).toBe(true);
+    // Each person counts for twelve at the same time (the owner, 2026-12-06).
+    expect(paths, `ADR-0014: ${name}'s paths are not its people × 12`).toBe(people * 12);
     out.set(name.toLowerCase(), {
-      paths: Number(c[1]),
-      data: c[2]!,
-      monthly: cents(c[3]!, `${name}'s monthly`),
-      annual: cents(c[4]!, `${name}'s year`),
+      people,
+      paths,
+      data: c[3]!,
+      monthly: cents(c[4]!, `${name}'s monthly`),
+      annual: cents(c[5]!, `${name}'s year`),
     });
   }
   return out;
@@ -169,12 +175,12 @@ describe('four plans, and past Large we talk (the owner, 2026-11-24)', () => {
     const { TIERS, BEYOND } = await import('./prices.mjs');
     const large = TIERS[TIERS.length - 1]!;
     expect(large.id).toBe('large');
-    expect(BEYOND).toEqual({ paths: large.paths, dataGb: large.dataGb });
-    expect(BEYOND).toEqual({ paths: 24, dataGb: 6000 });
+    expect(BEYOND).toEqual({ people: large.people, paths: large.paths, dataGb: large.dataGb });
+    expect(BEYOND).toEqual({ people: 10, paths: 120, dataGb: 6000 });
     const pages = await renderedPages();
     for (const [file, opening] of [
-      ['pricing.html', 'Past 24 migrations at once or 6 TB'],
-      ['nl/prijzen.html', 'Boven 24 migraties tegelijk of 6 TB'],
+      ['pricing.html', 'More than 10 people, 120 migrations at once or 6 TB'],
+      ['nl/prijzen.html', 'Meer dan 10 personen, 120 migraties tegelijk of 6 TB'],
     ] as const) {
       const html = pages.find((p) => p.file === file)!.html;
       const at = html.indexOf(opening);
@@ -221,6 +227,7 @@ describe('the published prices agree with the decision that set them', () => {
       const a = adr.get(t.name.toLowerCase());
       expect(a, `ADR-0014 has no row for "${t.name}"`).toBeDefined();
       const where = `${t.name}: site/prices.mjs disagrees with ADR-0014`;
+      expect(t.people, `${where} on people`).toBe(a!.people);
       expect(t.paths, `${where} on paths at the same time`).toBe(a!.paths);
       expect(t.monthly, `${where} on the monthly`).toBe(a!.monthly);
       expect(t.annual, `${where} on the year`).toBe(a!.annual);
@@ -228,6 +235,13 @@ describe('the published prices agree with the decision that set them', () => {
       // The ADR writes "750 GB" / "2 TB"; size() must produce the same string.
       expect(size(t.dataGb), `${where} on the data ceiling`).toBe(a!.data);
     }
+  });
+
+  it('counts each plan in people, and each person for twelve at the same time (the owner, 2026-12-06)', async () => {
+    const { TIERS, PATHS_PER_PERSON } = await import('./prices.mjs');
+    expect(PATHS_PER_PERSON).toBe(12);
+    expect(TIERS.map((t: { people: number }) => t.people)).toEqual([1, 2, 5, 10]);
+    for (const t of TIERS) expect(t.paths, `${t.name}: paths are not people × ${PATHS_PER_PERSON}`).toBe(t.people * PATHS_PER_PERSON);
   });
 
   it('prices a year at six months, in every tier (ADR-0014, 2026-10-03)', async () => {
@@ -348,9 +362,25 @@ describe('the published prices agree with the decision that set them', () => {
     for (const page of pages) {
       expect(page.html, `${page.file} claims what most people choose`).not.toMatch(/most people|meeste mensen|meest gekozen/i);
     }
-    expect(html('index.html')).toContain('<strong>Small</strong>, for one person moving everything at full pace: €5 a month');
+    // Each plan leads with its people (the owner, 2026-12-06): one person, two
+    // people, a family of up to five, up to ten.
+    expect(Object.values(COPY.en.tierText).map((t) => t.who)).toEqual([
+      'One person, at a pass a day',
+      'Two people, at full pace',
+      'A family of up to five',
+      'Up to ten people',
+    ]);
+    expect(Object.values(COPY.nl.tierText).map((t) => t.who)).toEqual([
+      'Eén persoon, één ronde per dag',
+      'Twee personen, op volle snelheid',
+      'Een gezin van maximaal vijf personen',
+      'Tot tien personen',
+    ]);
+    expect(html('index.html')).toContain(
+      '<strong>Small</strong>, for two people moving everything at full pace: €5 a month, or €30 for a year, for 24 migrations at once and 500 GB.',
+    );
     expect(html('nl/index.html')).toContain(
-      '<strong>Klein</strong>, voor één persoon die alles op volle snelheid migreert: €5 per maand',
+      '<strong>Klein</strong>, voor twee personen die alles op volle snelheid migreren: €5 per maand, of €30 voor een jaar, voor 24 migraties tegelijk en 500 GB.',
     );
   });
 
@@ -382,6 +412,23 @@ describe('the published prices agree with the decision that set them', () => {
     expect(money(24000)).toBe('€240');
     expect(money(605)).toBe('€6.05');
     expect(() => money(2.5)).toThrow(/whole cents/);
+  });
+
+  /**
+   * The reader's decimals (the UX sweep, 2026-10-17): a comma in Dutch, as the
+   * app writes it. Held in `site/calculator.unit.test.ts` until the estimate
+   * went (2026-12-06); `money` lives in `prices.mjs` since.
+   */
+  it('writes a decimal comma in Dutch and a point in English, and whole euros bare', async () => {
+    const { money, size } = await import('./prices.mjs');
+    expect(money(250, 'nl')).toBe('€2,50');
+    expect(money(605, 'nl')).toBe('€6,05');
+    expect(money(500, 'nl')).toBe('€5');
+    expect(money(250, 'en')).toBe('€2.50');
+    expect(size(1500, 'nl')).toBe('1,5 TB');
+    expect(size(1500, 'en')).toBe('1.5 TB');
+    expect(size(1500)).toBe('1.5 TB');
+    expect(size(150, 'nl')).toBe('150 GB');
   });
 
   it('writes a size in the page’s decimals: 1.5 TB in English, 1,5 TB in Dutch', async () => {
@@ -416,10 +463,10 @@ describe('the published prices agree with the decision that set them', () => {
     // The landing page's line says what free covers, where it used to say
     // "From €6 for the first month".
     expect(rendered.find((p) => p.file === 'index.html')!.html).toContain(
-      'Free: 6 migrations at the same time and up to 150 GB, at one pass a day.',
+      'Free: for one person, 12 migrations at the same time and up to 150 GB, at one pass a day.',
     );
     expect(rendered.find((p) => p.file === 'nl/index.html')!.html).toContain(
-      'Gratis: 6 migraties tegelijk en tot 150 GB, met één ronde per dag.',
+      'Gratis: voor één persoon, 12 migraties tegelijk en tot 150 GB, met één ronde per dag.',
     );
     // And no page still names the tier Free replaced, or a setup fee.
     for (const page of rendered.filter((p) => !/^(nl\/)?(privacy|terms|voorwaarden|alpha)\.html$/.test(p.file))) {
@@ -447,16 +494,9 @@ describe('the published prices agree with the decision that set them', () => {
       COPY: Record<string, { vatIncluded: string }>;
     };
 
-    // The three surfaces that show prices today, named so a regression fails
-    // with a file, not a count.
-    const MUST_LABEL = [
-      'index.html',
-      'pricing.html',
-      'estimate.html',
-      'nl/index.html',
-      'nl/prijzen.html',
-      'nl/schatting.html',
-    ];
+    // The two surfaces that show prices today, named so a regression fails
+    // with a file, not a count (the estimate went on 2026-12-06).
+    const MUST_LABEL = ['index.html', 'pricing.html', 'nl/index.html', 'nl/prijzen.html'];
     for (const file of MUST_LABEL) {
       const page = rendered.find((p) => p.file === file);
       expect(page, `${file}: page missing from the build`).toBeDefined();
@@ -468,10 +508,10 @@ describe('the published prices agree with the decision that set them', () => {
     }
 
     // And the structural rule, so a FUTURE page with a tier table cannot
-    // ship unlabeled: anything rendering the tier cards or the calculator's
-    // tier card carries the sentence in its own language.
+    // ship unlabeled: anything rendering the tier cards carries the sentence
+    // in its own language.
     for (const page of rendered) {
-      if (!/class="tiers"|id="tier-card"/.test(page.html)) continue;
+      if (!/class="tiers"/.test(page.html)) continue;
       const locale = page.file.startsWith('nl/') ? 'nl' : 'en';
       expect(
         page.html,
@@ -547,14 +587,13 @@ describe('both locales are complete', () => {
     const dutch = [...(await renderedPages()), ...(await alphaBuild())].filter((p) =>
       p.file.startsWith('nl/'),
     );
-    // Vacuity: the home page, how it works, pricing, the estimate, the
+    // Vacuity: the home page, how it works, pricing, the
     // three legal texts that said it longest, and the tester guide.
     expect(dutch.map((p) => p.file)).toEqual(
       expect.arrayContaining([
         'nl/index.html',
         'nl/hoe-het-werkt.html',
         'nl/prijzen.html',
-        'nl/schatting.html',
         'nl/privacy.html',
         'nl/voorwaarden.html',
         'nl/alpha.html',
@@ -570,7 +609,7 @@ describe('both locales are complete', () => {
    * THE DUTCH PAGES WRITE DUTCH (the UX sweep, 2026-10-17). The Dutch pricing
    * page linked "talk to us" in English, wrote its prices and sizes with an
    * English decimal point (€2.50, 1.5 TB) where the app and the Gmail line on
-   * the estimate write a comma, and How it works called e-mail "post", which
+   * the estimate wrote a comma, and How it works called e-mail "post", which
    * the owner retired (GLOSSARY). What a reader sees is asked: the page's text,
    * without its scripts and their config, whose numbers are code.
    */
@@ -585,18 +624,28 @@ describe('both locales are complete', () => {
       expect(seen(page.html).match(/\bpost\b/gi) ?? [], `${page.file} says "post" for e-mail`).toEqual([]);
     }
     const prijzen = dutch.find((p) => p.file === 'nl/prijzen.html')!.html;
-    expect(prijzen).toContain('<a href="mailto:support@ownpace.eu">neem contact met ons op</a>');
+    expect(prijzen).toContain('<a href="mailto:support@ownpace.eu">Neem contact met ons op</a>');
     expect(prijzen).toContain('<div class="price">€2,50 <span>per maand</span></div>');
     expect(prijzen).toContain('<strong>1,5 TB</strong> aan gemigreerde gegevens');
   });
 
-  it('links the estimate from How it works’ first step, which promises one (the UX sweep)', async () => {
-    const pages = await renderedPages();
+  /**
+   * NO ESTIMATE PAGE (the owner, 2026-12-06): it put a family that only leaves
+   * Google on Large, and was too complex. Plans are counted in people, so the
+   * pricing page says what a person costs, and How it works' first step sends
+   * a reader there. The old addresses answer 301 in nginx (`www-nginx.unit.test.ts`).
+   */
+  it('writes no estimate, links none, and How it works’ first step sends a reader to the pricing page', async () => {
+    const pages = [...(await renderedPages()), ...(await alphaBuild())];
     const html = (file: string) => pages.find((p) => p.file === file)!.html;
-    expect(html('how-it-works.html')).toContain('<a href="./estimate.html">Tell us roughly what you are moving</a>');
-    expect(html('nl/hoe-het-werkt.html')).toContain('<a href="./schatting.html">Vertel ons ongeveer wat u wilt migreren</a>');
-    // Each lands on a page the build writes, beside the page that links it.
-    expect(pages.map((p) => p.file)).toEqual(expect.arrayContaining(['estimate.html', 'nl/schatting.html']));
+    expect(pages.map((p) => p.file)).not.toContain('estimate.html');
+    expect(pages.map((p) => p.file)).not.toContain('nl/schatting.html');
+    for (const page of pages) {
+      expect(page.html, `${page.file} links the estimate`).not.toMatch(/estimate\.html|schatting\.html/);
+      expect(page.html, `${page.file} still runs the estimate's script`).not.toMatch(/<script>|calc-config/);
+    }
+    expect(html('how-it-works.html')).toContain('<a href="./pricing.html">The pricing page</a> says what it costs');
+    expect(html('nl/hoe-het-werkt.html')).toContain('<a href="./prijzen.html">De prijzenpagina</a> laat zien wat het kost');
   });
 
   /**
@@ -673,7 +722,7 @@ describe('both locales are complete', () => {
 describe('every page’s headings go down one level at a time', () => {
   it('never skips a level below the h1, on any page of either build', async () => {
     const pages = [...(await renderedPages()), ...(await alphaBuild())];
-    expect(pages.map((p) => p.file)).toEqual(expect.arrayContaining(['index.html', 'pricing.html', 'nl/schatting.html']));
+    expect(pages.map((p) => p.file)).toEqual(expect.arrayContaining(['index.html', 'pricing.html', 'nl/prijzen.html']));
     for (const page of pages) {
       const levels = [...(page.html.split('<main')[1] ?? '').matchAll(/<h([1-6])\b/g)].map((m) => Number(m[1]));
       expect(levels[0], `${page.file} does not open on its h1`).toBe(1);
@@ -1250,7 +1299,7 @@ describe('the header is short, and no page is left without a link to it (workpla
     }
   });
 
-  it('keeps every page one link away: the estimate from pricing and home, Privacy and Terms from the footer', async () => {
+  it('keeps every page one link away: pricing from home, Privacy and Terms from the footer', async () => {
     const pages = await renderedPages();
     const { COPY, localeRoot } = (await import('./copy.mjs')) as unknown as {
       COPY: Record<string, { files: Record<string, string> }>;
@@ -1268,10 +1317,10 @@ describe('the header is short, and no page is left without a link to it (workpla
         const body = html.slice(html.indexOf('</header>'));
         return [...body.matchAll(/<a [^>]*href="([^"]+)"/g)].map((m) => m[1]!);
       };
-      expect(linksOn('pricing'), `${locale}: pricing has no button to the estimate`).toContain(href(locale, 'calculator'));
-      expect(linksOn('home'), `${locale}: the home page's What it costs has no button to the estimate`).toContain(
-        href(locale, 'calculator'),
+      expect(linksOn('home'), `${locale}: the home page's What it costs has no button to the pricing page`).toContain(
+        href(locale, 'pricing'),
       );
+      expect(COPY[locale]!.files, `${locale}: a file name for the estimate is back`).not.toHaveProperty('calculator');
       for (const key of ['privacy', 'terms']) {
         expect(linksOn('home'), `${locale}: the footer lost ${key}`).toContain(href(locale, key));
       }
@@ -1352,7 +1401,7 @@ describe('the site is warm paper, always light (the owner, 2026-10-05)', () => {
 
   it('fades no text with opacity, so the colour a reader sees is a colour checked above (the UX sweep)', async () => {
     // The footer's version number, which testers are asked to quote, was the
-    // muted colour at 70% (about 3:1), and the estimate's sizes that are not
+    // muted colour at 70% (about 3:1), and the estimate's sizes that were not
     // counted were faded to 45% (about 1.9:1). Both are --muted now: a field
     // that counts for nothing is disabled rather than faded. An invisible
     // control (opacity 0, the pay switch's radios) is not text a reader sees.
@@ -1692,33 +1741,30 @@ describe('the pricing page asks its rules as questions (workplan 0152 T6 (b))', 
  * say the app's words, and neither old name reaches a visitor.
  *
  * NOT the legal texts: privacy §4.3 still says preflight, and changes only with
- * the next legal version (`site/legal/README.md`). Code names, comments and the
- * calculator's script, which a visitor does not read, keep theirs.
+ * the next legal version (`site/legal/README.md`). Code names and comments,
+ * which a visitor does not read, keep theirs.
  */
 describe('the count before a migration has the app’s name (the owner, 2026-10-18)', () => {
   const OLD_NAMES = /preflight|voorcontrole/i;
   const LEGAL = ['privacy', 'terms', 'alpha'];
-  /** What a visitor reads: the page without its scripts (the JSON of words the estimate shows kept), styles and tags. */
+  /** What a visitor reads: the page without its scripts, styles and tags. */
   const visible = (html: string): string =>
     html
-      .replace(/<script\b(?![^>]*application\/json)[^>]*>[\s\S]*?<\/script>/g, ' ')
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ' ')
       .replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, ' ')
       .replace(/<!--[\s\S]*?-->/g, ' ')
       .replace(/<[^>]+>/g, ' ');
 
-  it('says neither old name on any page but the legal texts, and the app’s words on the estimate', async () => {
+  it('says neither old name on any page but the legal texts', async () => {
     const pages = (await renderedPages()).filter((p) => !LEGAL.includes(p.key));
-    expect(pages.map((p) => p.key), 'the vacuity check: the estimate is among the pages read').toContain('calculator');
+    expect(pages.map((p) => p.key), 'the vacuity check: the pricing page is among the pages read').toContain('pricing');
     for (const p of pages) {
       expect(visible(p.html).match(OLD_NAMES)?.[0], `${p.file} says ${visible(p.html).match(OLD_NAMES)?.[0]}`).toBeUndefined();
     }
-    // The app's own phrase, which the estimate now uses for the same step.
+    // The app's own phrase for the same step.
     const app = read('apps/web/src/i18n/strings/connect.ts');
     expect(app, 'the app no longer names the count by its review').toContain('when you review the migration');
     expect(app, 'the app no longer names the count by its review').toContain('wanneer u de migratie controleert');
-    const estimate = (file: string) => visible(pages.find((p) => p.file === file)!.html);
-    expect(estimate('estimate.html')).toContain('when you review your migration');
-    expect(estimate('nl/schatting.html')).toContain('wanneer u uw migratie controleert');
   });
 
   it('says neither in the app’s guides, which the app shows as they are', () => {

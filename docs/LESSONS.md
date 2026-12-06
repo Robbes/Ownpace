@@ -926,6 +926,10 @@ reading a file drops off its entry by itself.
 
 - [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts) — A LOG THAT KEPT THE LINK, on the web image's nginx.
 
+### `apps/web/src/services/request-answers.ts`
+
+- [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
+
 ### `apps/web/src/services/stage.ts`
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
@@ -3775,10 +3779,6 @@ reading a file drops off its entry by itself.
 - [what-build-is-this](../scripts/what-build-is-this.unit.test.ts) — ONE VERSION NUMBER, IN ONE FILE.
 - [where-to-is-the-apps-own-list](../scripts/where-to-is-the-apps-own-list.unit.test.ts) — WHERE TO IS THE APP'S OWN LIST (workplan 0152 T4).
 
-### `site/calculator.mjs`
-
-- [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
-
 ### `site/copy.mjs`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
@@ -3897,10 +3897,6 @@ reading a file drops off its entry by itself.
 - [pages-that-do-not-exist](../scripts/pages-that-do-not-exist.unit.test.ts) — PAGES THAT DO NOT EXIST, AND THE PAGE THAT SAYS WHETHER ANYTHING IS DOWN.
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
 - [the-test-site-sent-people-to-production](../scripts/the-test-site-sent-people-to-production.unit.test.ts) — THE TEST SITE HANDED VISITORS TO PRODUCTION.
-
-### `site/profiles.mjs`
-
-- [leaving-pages-say-what-the-app-says](../scripts/leaving-pages-say-what-the-app-says.unit.test.ts) — THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 
 ### `site/proof.mjs`
 
@@ -7437,16 +7433,15 @@ THE LEAVING… PAGES SAY WHAT THE APP SAYS (workplan 0152 T5).
 Reads:
 
 - `apps/web/src/components/ProviderTile.tsx`
+- `apps/web/src/services/request-answers.ts`
 - `apps/web/src/services/start-plan.ts`
 - `deploy/compose/deploy-live.sh`
 - `deploy/compose/managed.env.example`
 - `deploy/compose/www.yml`
 - `docs/guides/en/imap.md`
 - `site/build.mjs`
-- `site/calculator.mjs`
 - `site/copy.mjs`
 - `site/prices.mjs`
-- `site/profiles.mjs`
 - `site/sources.mjs`
 
 ### [legal-docs](../scripts/legal-docs.unit.test.ts)

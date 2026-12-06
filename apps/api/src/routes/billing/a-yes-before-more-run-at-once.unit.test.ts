@@ -49,6 +49,18 @@ const ONE = '0109f700-e29b-41d4-a716-446655440036';
 /** Paused after it ran, with mail and files: its two slots kept. */
 const PAUSED = '0109f700-e29b-41d4-a716-446655440034';
 const OTHER_MAPPING = '0109f700-e29b-41d4-a716-446655440035';
+/**
+ * Four more that ran and were paused: five kinds, five, five and three, so
+ * eighteen slots kept. With the running three and the paused two, 23 are held,
+ * one short of Small's 24 (two people since ADR-0014's amendment of 2026-12-06),
+ * and past Free's 12 already.
+ */
+const HELD = [
+  ['0109f700-e29b-41d4-a716-446655440037', ['email', 'calendar', 'contact', 'file', 'task']],
+  ['0109f700-e29b-41d4-a716-446655440038', ['email', 'calendar', 'contact', 'file', 'task']],
+  ['0109f700-e29b-41d4-a716-446655440039', ['email', 'calendar', 'contact', 'file', 'task']],
+  ['0109f700-e29b-41d4-a716-446655440040', ['email', 'calendar', 'contact']],
+] as const;
 
 const free = MANAGED_TIERS[0]!;
 const small = MANAGED_TIERS.find((t) => t.id === 'small')!;
@@ -133,6 +145,7 @@ beforeAll(async () => {
     [ONE, TENANT, BOX, 'paused', ['email']],
     [PAUSED, TENANT, BOX, 'paused', ['email', 'file']],
     [OTHER_MAPPING, OTHER, OTHER_BOX, 'active', ['email', 'calendar', 'contact']],
+    ...HELD.map(([id, domains]): [string, string, string, string, string[]] => [id, TENANT, BOX, 'paused', [...domains]]),
   ];
   for (const [id, org, box, status, domains] of mappings) {
     await owner(
@@ -147,9 +160,10 @@ beforeAll(async () => {
       ]);
     }
   }
-  // The slots held: the running migration's three, the paused one's two, and
-  // the other organisation's three, which are not this one's.
+  // The slots held: the running migration's three, the paused ones' two and
+  // eighteen, and the other organisation's three, which are not this one's.
   for (const [org, id, domain, state] of [
+    ...HELD.flatMap(([id, domains]) => domains.map((domain) => [TENANT, id, domain, 'paused'] as const)),
     [TENANT, RUNNING, 'email', 'active'],
     [TENANT, RUNNING, 'calendar', 'active'],
     [TENANT, RUNNING, 'contact', 'active'],
@@ -188,32 +202,32 @@ describe('GET /api/billing/paths: the question at Start', () => {
     await yesTo('medium');
     const res = await asked(TWO, THREE);
     expect(res.status).toBe(200);
-    expect(res.body).toMatchObject({ holds: true, held: 5, after: 10, past: false, needs: null, reason: null });
+    expect(res.body).toMatchObject({ holds: true, held: 23, after: 28, past: false, needs: null, reason: null });
     expect(res.body.tier).toEqual({ id: 'medium', name: medium.name, paths: medium.paths, monthlyEur: eur(medium) });
     expect(res.body.fits).toEqual([TWO, THREE]);
   });
 
   it('past the tier: the smallest tier that runs it all, its monthly, the sentence, and what fits now', async () => {
     await yesTo('small');
-    // Five held, Small runs six: the two kinds of TWO do not fit, nor the three of THREE.
+    // 23 held, Small runs 24: the two kinds of TWO do not fit, nor the three of THREE.
     const res = await asked(TWO, THREE);
-    expect(res.body).toMatchObject({ held: 5, after: 10, past: true, fits: [] });
+    expect(res.body).toMatchObject({ held: 23, after: 28, past: true, fits: [] });
     expect(res.body.needs).toEqual({ id: 'medium', name: medium.name, paths: medium.paths, monthlyEur: eur(medium) });
-    expect(res.body.reason).toContain('10 migrations at the same time');
+    expect(res.body.reason).toContain('28 migrations at the same time');
   });
 
   it('says which fit beside the others, in the order asked', async () => {
     await yesTo('small');
-    // Five held, Small runs six: TWO's two do not fit, ONE's one does after it.
+    // 23 held, Small runs 24: TWO's two do not fit, ONE's one does after it.
     const res = await asked(TWO, ONE);
-    expect(res.body).toMatchObject({ held: 5, after: 8, past: true, needs: { id: 'medium' }, fits: [ONE] });
+    expect(res.body).toMatchObject({ held: 23, after: 26, past: true, needs: { id: 'medium' }, fits: [ONE] });
   });
 
   it('lets a paused migration resume, though nothing else fits: it kept its slots', async () => {
-    // On Free, which runs six, with five held.
+    // On Free, which runs twelve, with 23 held from the alpha.
     const res = await asked(TWO, PAUSED);
-    expect(res.body).toMatchObject({ tier: { id: free.id, paths: free.paths }, held: 5, after: 7, past: true });
-    // Seven at once is past the six Free and Small run.
+    expect(res.body).toMatchObject({ tier: { id: free.id, paths: 12 }, held: 23, after: 25, past: true });
+    // Twenty-five at once is past the 24 Small runs.
     expect(res.body.needs.id).toBe('medium');
     expect(res.body.fits).toEqual([PAUSED]);
   });
@@ -221,7 +235,7 @@ describe('GET /api/billing/paths: the question at Start', () => {
   it('counts only this organisation: its slots and its migrations', async () => {
     await yesTo('small');
     const res = await asked(OTHER_MAPPING);
-    expect(res.body).toMatchObject({ held: 5, after: 5, past: false, fits: [OTHER_MAPPING] });
+    expect(res.body).toMatchObject({ held: 23, after: 23, past: false, fits: [OTHER_MAPPING] });
   });
 
   it('still says the numbers during the alpha, where nothing waits for a yes', async () => {

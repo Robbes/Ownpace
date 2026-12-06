@@ -5,9 +5,10 @@
  * the owner, 2026-09-24: "the Recommended"): `grant-link-allowance.ts` and
  * managed migration 0028.
  *
- *  - the number is the tier's migrations at the same time, Free 6 to Large
- *    24, and past the table the largest tier's, Large's (the owner decided on
- *    2026-11-24 that there are four plans);
+ *  - the number is the tier's migrations at the same time, Free 12 to Large
+ *    120 (twelve a person since 2026-12-06), and past the table the largest
+ *    tier's, Large's (the owner decided on 2026-11-24 that there are four
+ *    plans);
  *  - the operator's room past the plan (`ceiling-override.ts`, managed 0069)
  *    raises it to the room's migrations at the same time while it stands;
  *  - the operator's number replaces it while it stands, higher or lower, and
@@ -68,19 +69,19 @@ beforeAll(async () => {
   ]) {
     await owner(`INSERT INTO tenant (id, name) VALUES ($1, $2)`, [id, name]);
   }
-  // Eight migrations at the same time this month: Medium, whose number is 12.
+  // Thirty migrations at the same time this month: Medium, whose number is 60.
   await owner(
     `INSERT INTO occupancy_peak (tenant_id, month, peak_paths, peak_at)
-     VALUES ($1, date_trunc('month', now())::date, 8, now())`,
+     VALUES ($1, date_trunc('month', now())::date, 30, now())`,
     [BUSY],
   );
   // Past the data axis of the table (Large's 6 TB): "talk to us".
   await owner(`INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, 16000000000000)`, [HEAVY]);
-  // The same, with the room the operator set past the plan: 50 at the same time.
+  // The same, with the room the operator set past the plan: 150 at the same time.
   await owner(`INSERT INTO bytes_moved (tenant_id, bytes) VALUES ($1, 16000000000000)`, [ROOMY]);
   await owner(
     `INSERT INTO ceiling_override (tenant_id, paths, data_gb, until, set_by, note)
-     VALUES ($1, 50, 15000, NULL, 'operator.sh fixture', 'quoted past Large')`,
+     VALUES ($1, 150, 15000, NULL, 'operator.sh fixture', 'quoted past Large')`,
     [ROOMY],
   );
   await owner(
@@ -95,27 +96,27 @@ afterAll(async () => {
 });
 
 describe('the number, from the tier and the override', () => {
-  it("is the tier's migrations at the same time, Free 6 to Large 24", () => {
+  it("is the tier's migrations at the same time, Free 12 to Large 120", () => {
     expect(MANAGED_TIERS.map((t) => [t.name, liveLinkLimit(t, undefined, NOW).limit])).toEqual([
-      ['Free', 6],
-      ['Small', 6],
-      ['Medium', 12],
-      ['Large', 24],
+      ['Free', 12],
+      ['Small', 24],
+      ['Medium', 60],
+      ['Large', 120],
     ]);
   });
 
-  it("is the largest tier's past the end of the table: Large's 24", () => {
-    expect(liveLinkLimit(null, undefined, NOW)).toEqual({ limit: 24, from: { kind: 'past_the_table' } });
-    expect(LIVE_LINKS_PAST_THE_TABLE).toBe(24);
+  it("is the largest tier's past the end of the table: Large's 120", () => {
+    expect(liveLinkLimit(null, undefined, NOW)).toEqual({ limit: 120, from: { kind: 'past_the_table' } });
+    expect(LIVE_LINKS_PAST_THE_TABLE).toBe(120);
   });
 
   it("is the room's while it stands and runs more, and the operator's own number before it", () => {
-    const room = { paths: 50, dataGb: 15000, until: null };
-    expect(liveLinkLimit(null, undefined, NOW, room)).toEqual({ limit: 50, from: { kind: 'room', until: null } });
-    expect(liveLinkLimit(tier('large'), undefined, NOW, room).limit).toBe(50);
+    const room = { paths: 150, dataGb: 15000, until: null };
+    expect(liveLinkLimit(null, undefined, NOW, room)).toEqual({ limit: 150, from: { kind: 'room', until: null } });
+    expect(liveLinkLimit(tier('large'), undefined, NOW, room).limit).toBe(150);
     // A room that runs fewer than the tier changes nothing.
     expect(liveLinkLimit(tier('large'), undefined, NOW, { paths: 10, dataGb: 15000, until: null })).toEqual({
-      limit: 24,
+      limit: 120,
       from: { kind: 'tier', tier: tier('large') },
     });
     // The operator's number of live links wins over both.
@@ -134,7 +135,7 @@ describe('the number, from the tier and the override', () => {
   it("is the tier's again the moment the override's day has passed", () => {
     const until = new Date('2026-09-24T12:00:00Z');
     expect(liveLinkLimit(tier('small'), { liveLinks: 30, until }, NOW)).toEqual({
-      limit: 6,
+      limit: 24,
       from: { kind: 'tier', tier: tier('small') },
     });
   });
@@ -148,25 +149,25 @@ describe('the number for an organisation, as the database has it', () => {
   it('is Free for an organisation nothing has run for yet', async () => {
     const got = await withTenant(driver, QUIET, (db) => liveGrantLinkLimit(db, QUIET, NOW));
 
-    expect(got).toEqual({ limit: 6, from: { kind: 'tier', tier: tier('free') } });
+    expect(got).toEqual({ limit: 12, from: { kind: 'tier', tier: tier('free') } });
   });
 
   it("follows this month's peak, as the usage screen does", async () => {
     const got = await withTenant(driver, BUSY, (db) => liveGrantLinkLimit(db, BUSY, NOW));
 
-    expect(got).toEqual({ limit: 12, from: { kind: 'tier', tier: tier('medium') } });
+    expect(got).toEqual({ limit: 60, from: { kind: 'tier', tier: tier('medium') } });
   });
 
   it('follows the meter past the end of the table', async () => {
     const got = await withTenant(driver, HEAVY, (db) => liveGrantLinkLimit(db, HEAVY, NOW));
 
-    expect(got).toEqual({ limit: 24, from: { kind: 'past_the_table' } });
+    expect(got).toEqual({ limit: 120, from: { kind: 'past_the_table' } });
   });
 
   it("is the room's where the operator set one past the plan", async () => {
     const got = await withTenant(driver, ROOMY, (db) => liveGrantLinkLimit(db, ROOMY, NOW));
 
-    expect(got).toEqual({ limit: 50, from: { kind: 'room', until: null } });
+    expect(got).toEqual({ limit: 150, from: { kind: 'room', until: null } });
   });
 
   it("is the operator's where one is set", async () => {
@@ -181,7 +182,7 @@ describe('the number for an organisation, as the database has it', () => {
     const conn = await driver.acquire();
     try {
       const peaks = await conn.query(`SELECT peak_paths FROM occupancy_peak WHERE tenant_id = $1`, [BUSY]);
-      expect(peaks.rows).toEqual([{ peak_paths: 8 }]);
+      expect(peaks.rows).toEqual([{ peak_paths: 30 }]);
       const quiet = await conn.query(`SELECT 1 FROM occupancy_peak WHERE tenant_id = $1`, [QUIET]);
       expect(quiet.rows).toEqual([]);
     } finally {

@@ -47,6 +47,9 @@ const BOX_A = '5f5c0000-e29b-41d4-a716-446655442221';
 const MAPPING_A = '5f5c0000-e29b-41d4-a716-446655442231';
 /** Alpha's second migration, seeded for the tier only: more paths than one migration carries. */
 const MAPPING_A2 = '5f5c0000-e29b-41d4-a716-446655442232';
+/** Alpha's third and fourth, seeded for the tier only: Free runs twelve since 2026-12-06. */
+const MAPPING_A3 = '5f5c0000-e29b-41d4-a716-446655442233';
+const MAPPING_A4 = '5f5c0000-e29b-41d4-a716-446655442234';
 /**
  * A tenant that has been ERASED: hashed into `erasure_record.tenant_ref` and
  * deliberately never inserted into `tenant`, because that is the state under
@@ -659,10 +662,10 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
   // be part of its restore block — a coupling this data has no reason to buy.
   //
   // The numbers are chosen so the derivation FLIPS if any input is dropped:
-  //  - recorded peak 1, live slot-holders 7 (6 active + 1 paused, over two
-  //    migrations; the cutover row holds nothing) → the paths axis says Medium
-  //    only because the LIVE number is folded in (Free and Small both run 6);
-  //    from the recorded peak alone it says Free.
+  //  - recorded peak 1, live slot-holders 15 (14 active + 1 paused, over four
+  //    migrations; the cutover row holds nothing) → the paths axis says Small
+  //    only because the LIVE number is folded in (Free runs 12, Small 24, since
+  //    2026-12-06); from the recorded peak alone it says Free.
   //  - meter 100 GB → the data axis says Free, so `decided_by` is 'paths' —
   //    and the meter still shows in the evidence, so dropping it is visible.
   beforeAll(async () => {
@@ -695,24 +698,26 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
           [TENANT_A, MAPPING_A, domain, state],
         );
       }
-      // A second migration, its four data types running: one migration carries
-      // five at most, and the paths axis passes Free's 6 only at 7.
-      await q(
-        `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
-         VALUES ($1,$2,$3,'active')`,
-        [MAPPING_A2, TENANT_A, BOX_A],
-      );
-      for (const domain of DISCOVERY_DOMAINS.filter((d) => d !== 'task')) {
+      // Three more migrations, four data types running in each: one migration
+      // carries five at most, and the paths axis passes Free's 12 only at 13.
+      for (const mapping of [MAPPING_A2, MAPPING_A3, MAPPING_A4]) {
         await q(
-          `INSERT INTO scope_selection (tenant_id, mapping_id, domain, included)
-           VALUES ($1, $2, $3, true)`,
-          [TENANT_A, MAPPING_A2, domain],
+          `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
+           VALUES ($1,$2,$3,'active')`,
+          [mapping, TENANT_A, BOX_A],
         );
-        await q(
-          `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state)
-           VALUES ($1, $2, $3, 'active')`,
-          [TENANT_A, MAPPING_A2, domain],
-        );
+        for (const domain of DISCOVERY_DOMAINS.filter((d) => d !== 'task')) {
+          await q(
+            `INSERT INTO scope_selection (tenant_id, mapping_id, domain, included)
+             VALUES ($1, $2, $3, true)`,
+            [TENANT_A, mapping, domain],
+          );
+          await q(
+            `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state)
+             VALUES ($1, $2, $3, 'active')`,
+            [TENANT_A, mapping, domain],
+          );
+        }
       }
       // A second organisation where only the DATA axis says anything: 800 GB
       // moved, nothing running, nothing recorded.
@@ -727,23 +732,23 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
     const res = await get(`/api/support/tenants/${TENANT_A}`);
     expect(res.status).toBe(200);
     const usage = res.body.usage as Record<string, unknown>;
-    // Medium, and by PATHS: 7 slot-holders clear the 6 Free and Small run
-    // while 100 GB does not clear Free's 150. From the recorded peak alone this
+    // Small, and by PATHS: 15 slot-holders clear the 12 Free runs while
+    // 100 GB does not clear Free's 150. From the recorded peak alone this
     // would read Free/'both' — a route that ignores the live counts fails here.
-    expect((usage.tier as Record<string, unknown>).id).toBe('medium');
+    expect((usage.tier as Record<string, unknown>).id).toBe('small');
     expect(usage.decided_by).toBe('paths');
-    expect(usage.evidence).toEqual({ peak_paths: 7, gb_moved: 100 });
+    expect(usage.evidence).toEqual({ peak_paths: 15, gb_moved: 100 });
     // The observations behind it, separately: the mark somebody recorded and
     // when, and what stands right now. The path stopped in the lane is
     // counted under its state and stop and NOT as a slot-holder — a route that
-    // counted rows instead of asking `holdsASlot` would say 8 here. The data
+    // counted rows instead of asking `holdsASlot` would say 16 here. The data
     // type the migration no longer carries is not a path at all.
     expect(usage.recorded_peak_paths).toBe(1);
     expect(new Date(usage.recorded_peak_at as string).toISOString()).toBe(
       '2026-08-12T10:00:00.000Z',
     );
-    expect(usage.paths_now).toBe(7);
-    expect(usage.paths_by_state).toEqual({ active: 6, paused: 1, 'continuous (stopped)': 1 });
+    expect(usage.paths_now).toBe(15);
+    expect(usage.paths_by_state).toEqual({ active: 14, paused: 1, 'continuous (stopped)': 1 });
   });
 
   it('agrees with the calculator the invoice will use — before AND after its true-up', async () => {
@@ -765,7 +770,7 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
     expect(billed.evidence.peakPaths).toBe(before.evidence?.peak_paths);
     expect(billed.evidence.gbMoved).toBe(before.evidence?.gb_moved);
 
-    // The calculator's true-up just raised the recorded mark to 7. The screen
+    // The calculator's true-up just raised the recorded mark to 15. The screen
     // reads the same tables, so it now shows the raised mark — and the SAME
     // tier, because folding the live count in is exactly what the true-up
     // writes down.
@@ -773,9 +778,9 @@ describe('the tier the month has earned so far (0109 T4, surfaced)', () => {
       string,
       unknown
     >;
-    expect(after.recorded_peak_paths).toBe(7);
+    expect(after.recorded_peak_paths).toBe(15);
     expect((after.tier as Record<string, unknown>).id).toBe(before.tier?.id);
-    expect(after.evidence).toEqual({ peak_paths: 7, gb_moved: 100 });
+    expect(after.evidence).toEqual({ peak_paths: 15, gb_moved: 100 });
   });
 
   it('lets the data axis decide when it is the higher one', async () => {

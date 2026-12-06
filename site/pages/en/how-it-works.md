@@ -2,11 +2,11 @@
 
 Five steps, and you decide when each one happens. Nothing is on a clock but you.
 
-## 1. See what you have, before you connect anything {#step-1}
+## 1. See what it costs, before you connect anything {#step-1}
 
-[Tell us roughly what you are moving](./estimate.html) and we show you what it would cost. No account, no
-email address, no sales call. If the number is wrong for you, that is the end of it and
-you have lost nothing.
+[The pricing page](./pricing.html) says what it costs, counted in people: one person, two
+people, a family of up to five, or up to ten. No account, no email address, no sales call.
+If the price is wrong for you, that is the end of it and you have lost nothing.
 
 ## 2. Connect your old account and your new home {#step-2}
 
