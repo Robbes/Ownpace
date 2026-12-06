@@ -33,12 +33,26 @@
  * production package by name when it is deleted, and when it is marked dev.
  * And the workflow: the step runs `pnpm sbom` and not `--lockfile-only`, and
  * the check runs on its `bom.json` before anything uploads it.
+ *
+ * ## And the generator it replaced is gone, with what only it brought
+ *
+ * `pnpm sbom` has written every tag's `bom.json` since alpha.20, so in
+ * alpha.31 `@cyclonedx/cyclonedx-npm` left the root's devDependencies (0006
+ * §Q, "Left for later"), and with it the overrides that were there for it
+ * alone: `fast-uri` and `js-yaml`, reached only through its library, and
+ * `libxmljs2: "-"`, which kept its optional XML validator out. This holds that
+ * none comes back unnoticed: no manifest names the generator, the lockfile
+ * holds none of the four packages, and no override or cooldown exception
+ * names one, since an entry for a package the tree does not hold guards
+ * nothing and reads as if it did.
  */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse as parseYaml } from 'yaml';
 import { CANARIES, incompleteness, productionSet } from './sbom-complete.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -152,5 +166,37 @@ describe(`${WORKFLOW} builds bom.json from the lockfile and checks it`, () => {
     expect(check).toBeLessThan(upload);
     expect(step(check)).toContain('run: node scripts/sbom-complete.mjs bom.json');
     expect(step(check)).not.toMatch(/continue-on-error/);
+  });
+});
+
+describe('the generator bom.json no longer comes from, and what only it brought (0006 §Q, alpha.31)', () => {
+  const GONE = ['@cyclonedx/cyclonedx-npm', '@cyclonedx/cyclonedx-library', 'fast-uri', 'js-yaml', 'libxmljs2'] as const;
+  const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
+
+  it('is in no package.json', () => {
+    const manifests = execFileSync('git', ['ls-files', 'package.json', '**/package.json'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
+    expect(manifests).toEqual(expect.arrayContaining(['package.json', 'apps/api/package.json', 'packages/core/package.json']));
+    for (const rel of manifests) {
+      const json = JSON.parse(read(rel)) as Record<string, Record<string, string> | undefined>;
+      for (const field of ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies']) {
+        expect(Object.keys(json[field] ?? {}).filter((name) => name.startsWith('@cyclonedx/')), `${rel} ${field}`).toEqual([]);
+      }
+    }
+  });
+
+  it('leaves none of what it brought in the lockfile', () => {
+    const lock = parseYaml(read('pnpm-lock.yaml')) as { packages?: Record<string, unknown>; overrides?: Record<string, string> };
+    const names = Object.keys(lock.packages ?? {}).map((key) => key.slice(0, key.indexOf('@', 1)));
+    expect(names.length, 'the lockfile lists no packages to read').toBeGreaterThan(100);
+    expect(names.filter((name) => (GONE as readonly string[]).includes(name))).toEqual([]);
+    expect(Object.keys(lock.overrides ?? {}).filter((key) => GONE.some((name) => key === name || key.startsWith(`${name}@`)))).toEqual([]);
+  });
+
+  it('leaves no override and no cooldown exception for a package the tree no longer holds', () => {
+    const workspace = parseYaml(read('pnpm-workspace.yaml')) as { overrides?: Record<string, string>; minimumReleaseAgeExclude?: string[] };
+    const overrides = Object.keys(workspace.overrides ?? {});
+    expect(overrides.length, 'pnpm-workspace.yaml has no overrides to read').toBeGreaterThan(10);
+    expect(overrides.filter((key) => GONE.some((name) => key === name || key.startsWith(`${name}@`)))).toEqual([]);
+    expect((workspace.minimumReleaseAgeExclude ?? []).filter((entry) => GONE.some((name) => entry.startsWith(`${name}@`)))).toEqual([]);
   });
 });

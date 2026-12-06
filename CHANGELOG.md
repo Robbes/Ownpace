@@ -16,6 +16,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
   list's scrolling box is named by that heading.
 
+### Removed
+
+- **The old SBOM generator, `@cyclonedx/cyclonedx-npm`, and what it alone brought** (workplan
+  0006 §Q, *Left for later*). `pnpm sbom` has written every release's `bom.json` since alpha.20,
+  and nothing ran the tool any more, but it stayed a root devDependency. It goes, and so do three
+  entries in `pnpm-workspace.yaml` that were there for it alone: the `fast-uri` and `js-yaml`
+  floors (both reached only through its library) and `libxmljs2: "-"`, together with
+  `js-yaml@4.3.2`'s cooldown exception. The lockfile loses 35 packages, all of them reached only through the
+  tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
+  production package.
+
 ## [0.2.0-alpha.30] - 2026-12-06
 
 A sync pass that was queued for a migration its owner then deleted ends without an error, where it
