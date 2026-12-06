@@ -187,7 +187,7 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // of 1.0 recorded before these words reach a stack counts for them, and only the owner's own and
   // test accounts can hold one.
   // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
-  // versioning stays 1.0"): §11 gains a line, after the certificate sentence, that connections to
+  // versioning stayes 1.0"): §11 gains a line, after the certificate sentence, that connections to
   // Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or are refused
   // before anything is sent, and that every test of a connection shows the TLS version each of its
   // connections used (workplan 0185 T2, ADR-0037's floors built). The Last updated line moved to 2026-12-06, in both languages. Only

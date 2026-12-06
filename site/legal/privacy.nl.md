@@ -6,7 +6,7 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
-  Still 1.0, edited in place on 2026-12-06 (the owner: "We have no users yet, so text versioning stays 1.0"): §11 says that
+  Still 1.0, edited in place on 2026-12-06 (the owner: "We have no users yet, so text versioning stayes 1.0"): §11 says that
   connections to Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or
   are refused, and that every test of
   a connection shows the TLS version it used (workplan 0185 T2). privacy.md's briefing has what

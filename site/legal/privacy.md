@@ -8,7 +8,7 @@
   accepted the terms so far, so keep them on version 1.0").
 
   Still 1.0, edited in place on 2026-12-06, in both languages, on the owner's words that day:
-  "We have no users yet, so text versioning stays 1.0". Why: ADR-0037's TLS floors for the named providers are built
+  "We have no users yet, so text versioning stayes 1.0". Why: ADR-0037's TLS floors for the named providers are built
   (workplan 0185 T2), and privacy-tls-wording (a) promised §11 a line once they were. What
   changed: §11 says, after the certificate sentence, that connections to Microsoft Graph and
   Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or are refused before anything is
