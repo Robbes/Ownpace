@@ -17,8 +17,13 @@ the four behind. The owner, 2026-12-06: *"I waive the nights and waiting."* Each
   Alpine, npm, yarn, Java, Rust, Terraform and CloudFormation readers, and a `.trivyignore` it
   cannot read now fails the run (this repository has none). Every scan here runs `vuln` or the
   filesystem scan's defaults, so an image or the repository can count differently with nothing
-  shipped changing; the pull request's Security Scan is read against `main`'s. Moved in all three
-  install steps and all three `version:` lines of `security-scan.yml`.
+  shipped changing. On its pull request (#2344) the repository scan installed it with both sums as
+  pinned, and wrote 617 bytes of SARIF, as `main`'s last scheduled scan on v0.76.2 did (no
+  result); the image scan of the one image the pull request changes, Mailpit v1.34.1, read the same
+  seven fixable highs `main`'s scan of v1.34.0 reads (BusyBox CVE-2026-140044, OpenSSL
+  CVE-2026-107494 and CVE-2026-124709, all in Alpine 3.24.4's packages; test-only, so they block no
+  release). No new finding. Moved in all three install steps and all three `version:` lines of
+  `security-scan.yml`.
 - **Atlas v1.4.3** (Docker Hub, `1.4.3-community@sha256:48cc4eab…`, pushed 2026-12-03 15:57 UTC).
   `/atlas` read out of its linux/amd64 (`ecdd05ac…`) and linux/arm64 (`45ca8541…`) images through
   the registry's own digests, layer by layer, gives amd64 `e57c2325…` and arm64 `06b8ee82…`; the
@@ -26,8 +31,9 @@ the four behind. The owner, 2026-12-06: *"I waive the nights and waiting."* Each
   information names upstream commit `ebac23a15220` (2026-12-01), Go 1.26.10, `-tags=official`,
   and the same 89 dependencies at the same versions as v1.4.2, in a file of the same size for each
   architecture; amd64 clean, arm64 `vcs.modified=true` as since v1.3.6. Its release notes were not
-  read. `atlasbinaries.com`'s copies were not read before the pull request; both of its
-  migration-lint legs check them against these sums.
+  read. On its pull request (#2344) both migration-lint legs downloaded `atlasbinaries.com`'s
+  copies with these two sums, so the two channels agree, printed `atlas community version v1.4.3`,
+  and read all 143 migrations with the findings v1.4.2 gave on #2283's legs, line for line.
 - **`docker/buildkit-syft-scanner` 1.13.0**, the release `stable-1` names (`a190379321cf…`, the
   digest of `1.13.0`, `1.13`, `1` and `latest`; `1.13.0` pushed 2026-11-24 10:37 UTC, `stable-1`
   moved to it on 2026-12-01). Its scanner's Go build information names upstream's tag commit

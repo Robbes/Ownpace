@@ -716,10 +716,12 @@ jobs:
         # (2026-12-01), with the same compiler, flags and 89 dependencies at
         # the same versions, in a file of the same size for each
         # architecture: the change is in Atlas's own code. Its release notes
-        # were not read; the lint's output on the pull request that moved it
-        # is compared with v1.4.2's. It is clean for amd64, while the arm64
-        # build reports a modified tree (`vcs.modified=true`), as every arm64
-        # build since v1.3.6 has. Docker Hub listed the tag on 2026-12-03 at
+        # were not read; on the pull request that moved it (#2344) the lint
+        # found what v1.4.2 found in all 143 migrations, line for line, with
+        # the download host's copies matching these sums. It is clean for
+        # amd64, while the arm64 build reports a modified tree
+        # (`vcs.modified=true`), as every arm64 build since v1.3.6 has.
+        # Docker Hub listed the tag on 2026-12-03 at
         # 15:57 UTC, and it is taken inside its three-day floor
         # (CONTRIBUTING.md) on the owner's words of 2026-12-06 for alpha.31:
         # "I waive the nights and waiting."
