@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The support screen's three screens across every organisation are buttons, and the
+  organisations have a heading of their own** (the owner, 2026-12-06: *"I lacks buttons; the log,
+  invoice and money give back are plain links. Please fit in the UX."*). *The log*, *Invoices kept
+  after an erasure* and *Money to give back* stood as three plain links between the Alpha's counts
+  and the hold. They are now buttons under **Records**, drawn as the screen's *Show more* is, each
+  with an icon and each still a link to a screen reader, since all it does is open a screen.
+  *No organisations to show.* stood above the hold, far from the list it is about: it now stands
+  under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
+  list's scrolling box is named by that heading.
+
 ## [0.2.0-alpha.30] - 2026-12-06
 
 A sync pass that was queued for a migration its owner then deleted ends without an error, where it
