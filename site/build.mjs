@@ -1692,7 +1692,11 @@ export function calcOffers() {
     if (page.from === 'other') continue;
     /** @type {Record<string, string>} */
     const carries = {};
-    for (const row of page.rows) if (row.verdict !== 'no') carries[typeOf[row.type]] = typeOf[row.type];
+    // What comes from a provider's export travels in one migration, whatever
+    // it holds: Apple's iCloud Drive and photos (workplan 0171 T2).
+    for (const row of page.rows) {
+      if (row.verdict !== 'no') carries[typeOf[row.type]] = row.by === 'archive' ? 'export' : typeOf[row.type];
+    }
     if (carries.files && !page.rows.some((row) => row.type === 'photos')) carries.photos = 'files';
     offers[page.from] = carries;
   }

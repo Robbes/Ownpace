@@ -46,9 +46,13 @@ Pakt u hem liever uit, pak dan elk deel in dezelfde map uit. U houdt een map ove
 
 ### Apple Data & Privacy {#apple-privacy}
 
-**Te testen.** Een Apple-export kunnen we nog niet lezen. Vraag die alleen aan voor uw eigen archief.
+**Experimenteel.** iCloud Drive en iCloud-foto's lezen we uit de export van Apple. Dat is gebouwd op de ene export die we hebben geopend, dus wat die export ons niet kon laten zien, staat hieronder, en dat weigeren we liever dan dat we het raden.
 
-De stappen hieronder zijn hoe u Apple om een export vraagt, en wat u erover moet weten, voor wanneer hij wel te lezen is.
+#### Voordat u aanvraagt: geavanceerde gegevensbescherming {#apple-adp}
+
+Staat **geavanceerde gegevensbescherming** aan voor uw Apple-account, dan laat Apple iCloud Drive en iCloud-foto's weg uit de export. Apple kan niet exporteren wat het zelf niet kan lezen. Zet geavanceerde gegevensbescherming uit vóór u de export aanvraagt, en weer aan zodra die is gedownload.
+
+Apple zegt dit op twee plaatsen (allebei gelezen op 6 december 2026). De pagina over [een kopie van uw gegevens opvragen](https://support.apple.com/nl-nl/102208) laat gegevens weg die "worden bewaard in een structuur die van begin tot eind is versleuteld en die Apple niet kan ontsleutelen". Het [overzicht van de beveiliging van iCloud-gegevens](https://support.apple.com/en-us/102651) (in het Engels gelezen) noemt iCloud Drive en Foto's end-to-end versleuteld zodra geavanceerde gegevensbescherming aanstaat.
 
 #### Aanvragen {#apple-request}
 
@@ -72,7 +76,15 @@ Apple biedt ook **"Transfer a copy of your data"**, die uw foto's rechtstreeks n
 
 #### Klaarmaken {#apple-ready}
 
-Pak elk deel in dezelfde map uit.
+Zet alle delen ongeopend in dezelfde map: de `.zip`-bestanden precies zoals Apple ze leverde. De downloadpagina van Apple toont hoeveel delen u kreeg, en het formulier vraagt **Hoeveel delen gaf Apple u?** Aan de bestanden zelf zien we niet of er een ontbreekt, dus tellen we ze tegen uw antwoord. Vinden we er minder, dan zeggen we hoeveel we vonden en lezen we niets tot de rest er is.
+
+Een export die u al uitpakte, lezen we ook, vanuit zijn map. De delen zijn dan niet te tellen, dus controleer ze eerst zelf.
+
+#### Wat we nog niet hebben gezien {#apple-limits}
+
+- **De datums.** Apples lijst van uw bestanden geeft datums zonder tijdzone, en in de ene export die we openden, lezen ze als Amerikaanse Pacific-tijd. Daarom nemen we de datum van elk bestand uit de `.zip` zelf: een bestand kan een paar uur verschoven zijn, nooit dagen. Apples eigen datums bewaren we ernaast, zoals Apple ze schreef.
+- **Meerdere delen.** Hoe Apple een grote export opsplitst, hebben we niet gezien. We lezen elke `.zip` in de map als één export, tellen ze tegen uw antwoord, en weigeren twee verschillende exports in één map.
+- **Foto's.** Een export van iCloud-foto's is hier nog niet geopend. We lezen hem zoals Apple hem beschrijft, en weigeren wat niet klopt in plaats van er een deel van te importeren.
 
 #### Eén ding dat Apple weghaalt {#apple-masked}
 
@@ -92,11 +104,12 @@ De map mag de `.zip`-delen bevatten of wat ze uitgepakt opleveren: allebei werkt
 
 ### Op een eigen appliance: de pagina Accounts {#archive}
 
-Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account toevoegen** en kies **Exportarchief**. Die vraagt drie dingen:
+Op een eigen appliance biedt de pagina **Accounts** het aan: druk op **Account toevoegen** en kies **Exportarchief**. Die vraagt drie dingen, en een vierde voor de export van Apple:
 
-- **Welke export**: Google Takeout, of Apple Data & Privacy (nog te testen: die kunnen we nog niet lezen).
+- **Welke export**: Google Takeout, of Apple Data & Privacy (Experimenteel).
 - **Waar de export staat**: **In een map in uw bestemming (Nextcloud of WebDAV)**, of **Op de schijf van deze appliance**.
 - De map, in een vak waarvan de naam die keuze volgt. **Map in de bestanden van uw bestemming**: de map zoals uw bestanden die tonen, vanaf de hoofdmap, zoals `Exports/takeout-20260904`, of één `.zip` daarin (zie [Uw export in uw eigen Nextcloud](#own-nextcloud)). **Waar het archief staat**, voor een schijf: de map waarin u de download uitpakte, of de `.zip` zelf.
+- Voor de export van Apple: **Hoeveel delen gaf Apple u?**, zoals [Klaarmaken](#apple-ready) zegt. Wie Apple kiest, ziet ook de regel over [geavanceerde gegevensbescherming](#apple-adp).
 
 Druk dan op **Toevoegen en testen**. Testen verplaatst niets. Voor een export op een schijf opent het het archief en vertelt het u wat erin zit. Voor een export in de bestanden van uw bestemming zegt het dat de export wordt geteld wanneer u de migratie controleert, omdat de bestemming bij een migratie hoort en er tot dan nergens te kijken valt. Hoe dan ook weet u, voordat er iets wordt gemigreerd:
 

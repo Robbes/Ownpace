@@ -240,9 +240,9 @@ export const COPY = {
         reminders:
           'Reminders arrive as tasks, so your new home must keep task lists, as Soverin and Nextcloud do. A CalDAV server that keeps only calendars refuses them, task by task.',
         icloudDrive:
-          'Apple offers no way into iCloud Drive for anyone outside Apple, so its files cannot be read from the account. Apple’s own data export holds them, and Ownpace cannot read that export yet.',
+          'Apple offers no way into iCloud Drive for anyone outside Apple, so its files cannot be read from the account. They come through Apple’s own export, which you ask Apple for and put in your new home’s files. Turn Advanced Data Protection off first, or Apple leaves them out.',
         appleExport:
-          'Ownpace cannot reach iCloud Photos from the account either. Apple’s data export holds them, and Ownpace cannot read that export yet: request one only for your own records for now.',
+          'Ownpace cannot reach iCloud Photos from the account either. They come through Apple’s own export too, in the same request.',
         paper:
           'Dropbox Paper docs have no file to copy. They arrive exported, as Markdown or HTML, whichever you choose. Sharing, file requests and version history stay behind.',
         boxTrash:
@@ -268,6 +268,8 @@ export const COPY = {
           'Sign in with Google once and allow Ownpace to read what you tick: mail, calendars, contacts, Drive and tasks. For mail, calendars and contacts, Google describes a broader permission than Ownpace uses; Ownpace only reads. On a personal account an app password can stand in for mail, though Google advises against it.',
         archive:
           'For photos, ask Google for a Takeout export of Google Photos, and put it in a folder called Takeout at the top of your new home’s files.',
+        appleArchive:
+          'For iCloud Drive and photos, ask Apple for a copy of your data at privacy.apple.com, and put its parts, unopened, in the folder Ownpace names in your new home’s files.',
         microsoft:
           'Sign in with Microsoft and allow Ownpace to read what you tick: mail, calendars, contacts, OneDrive and To Do.',
         graph: 'Are you an administrator moving other people’s mailboxes? Then, instead of the button, your organisation registers an app of its own in Microsoft Entra, once.',
@@ -647,9 +649,9 @@ export const COPY = {
         reminders:
           'Herinneringen komen aan als taken, dus uw nieuwe thuis moet takenlijsten bewaren, zoals Soverin en Nextcloud doen. Een CalDAV-server die alleen agenda’s bewaart, weigert ze, taak voor taak.',
         icloudDrive:
-          'Apple biedt niemand buiten Apple toegang tot iCloud Drive, dus de bestanden zijn niet vanuit het account te lezen. Apples eigen gegevensexport bevat ze, en die export kan Ownpace nog niet lezen.',
+          'Apple biedt niemand buiten Apple toegang tot iCloud Drive, dus de bestanden zijn niet vanuit het account te lezen. Ze komen via Apples eigen export, die u bij Apple aanvraagt en in de bestanden van uw nieuwe thuis zet. Zet eerst geavanceerde gegevensbescherming uit, anders laat Apple ze weg.',
         appleExport:
-          'Ook iCloud-foto’s kan Ownpace niet vanuit het account bereiken. Apples gegevensexport bevat ze, en die export kan Ownpace nog niet lezen: vraag er voorlopig alleen een aan voor uw eigen archief.',
+          'Ook iCloud-foto’s kan Ownpace niet vanuit het account bereiken. Ze komen ook via Apples eigen export, in dezelfde aanvraag.',
         paper:
           'Dropbox Paper-documenten hebben geen bestand om te kopiëren. Ze komen geëxporteerd aan, als Markdown of HTML, wat u kiest. Delen, bestandsverzoeken en eerdere versies blijven achter.',
         boxTrash:
@@ -673,6 +675,8 @@ export const COPY = {
           'Meld u één keer aan bij Google en geef Ownpace toegang om te lezen wat u aanvinkt: e-mail, agenda’s, contacten, Drive en taken. Voor e-mail, agenda’s en contacten beschrijft Google een ruimere toestemming dan Ownpace gebruikt; Ownpace leest alleen. Bij een persoonlijk account kan voor e-mail een app-wachtwoord dat vervangen, al raadt Google het af.',
         archive:
           'Vraag voor foto’s bij Google een Takeout-export van Google Foto’s aan, en zet die in een map Takeout bovenaan in de bestanden van uw nieuwe thuis.',
+        appleArchive:
+          'Vraag voor iCloud Drive en foto’s bij Apple een kopie van uw gegevens aan op privacy.apple.com, en zet de delen ongeopend in de map die Ownpace noemt in de bestanden van uw nieuwe thuis.',
         microsoft:
           'Meld u aan bij Microsoft en geef Ownpace toegang om te lezen wat u aanvinkt: e-mail, agenda’s, contacten, OneDrive en To Do.',
         graph: 'Bent u beheerder en migreert u de postvakken van anderen? Registreer dan in plaats van de knop één keer de eigen oauth-app van uw organisatie in Microsoft Entra.',

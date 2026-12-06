@@ -128,14 +128,17 @@ export const LEAVING = [
   {
     id: 'apple',
     tile: 'A',
-    cards: ['apple'],
+    cards: ['apple', 'archive'],
     rows: [
       { type: 'email', verdict: 'moves', by: 'apple', experimental: true },
       { type: 'calendar', verdict: 'moves', by: 'apple', experimental: true },
       { type: 'contact', verdict: 'moves', by: 'apple', experimental: true },
       { type: 'task', verdict: 'limit', by: 'apple', limit: 'reminders', experimental: true },
-      { type: 'file', verdict: 'no', limit: 'icloudDrive' },
-      { type: 'photos', verdict: 'no', limit: 'appleExport' },
+      // Through Apple's own export since alpha.20 (workplan 0171 T1, T2):
+      // Experimental, as the archive card is, and read from the destination's
+      // files only (`EXPORT_TARGETS`), as Google's photos are.
+      { type: 'file', verdict: 'limit', by: 'archive', limit: 'icloudDrive', experimental: true },
+      { type: 'photos', verdict: 'limit', by: 'archive', limit: 'appleExport', experimental: true },
     ],
     staysBehind: null,
     limits: [
@@ -143,7 +146,10 @@ export const LEAVING = [
       { id: 'icloudDrive', guide: 'apple#files' },
       { id: 'appleExport', guide: 'apple#export' },
     ],
-    steps: [{ card: 'apple', kind: 'password' }],
+    steps: [
+      { card: 'apple', kind: 'password' },
+      { card: 'archive', kind: 'export', words: 'appleArchive' },
+    ],
     typical: ['email', 'calendar', 'contact'],
     from: 'apple',
   },

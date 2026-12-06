@@ -102,9 +102,10 @@ describe('several sources at once (the owner, 2026-10-04)', () => {
   });
 
   it('counts nothing a source does not let go of, and says which type that left out', () => {
-    // iCloud Drive and iCloud Photos do not move (the Leaving page says why).
+    // iCloud Drive and iCloud Photos come through Apple's export since
+    // alpha.20 (workplan 0171 T2): one migration for both, beside mail.
     const apple = migrationsFrom(offers, ['apple'], ['mail', 'files', 'photos']);
-    expect(apple).toMatchObject({ perAccount: 1, uncounted: ['files', 'photos'] });
+    expect(apple).toMatchObject({ perAccount: 2, uncounted: [] });
     // Dropbox keeps no mail, so mail from Dropbox alone is no migration at all.
     expect(migrationsFrom(offers, ['dropbox'], ['mail'])).toEqual({ groups: [], perAccount: 0, uncounted: ['mail'] });
     // No source ticked is no migration, and nothing to blame on a source.
@@ -116,7 +117,8 @@ describe('several sources at once (the owner, 2026-10-04)', () => {
     expect(brings('google')).toEqual(['calendar', 'contacts', 'files', 'mail', 'photos', 'tasks']);
     expect(brings('microsoft')).toEqual(['calendar', 'contacts', 'files', 'mail', 'photos', 'tasks']);
     expect(offers.microsoft!.photos).toBe('files');
-    expect(brings('apple')).toEqual(['calendar', 'contacts', 'mail', 'tasks']);
+    expect(brings('apple')).toEqual(['calendar', 'contacts', 'files', 'mail', 'photos', 'tasks']);
+    expect(offers.apple!.photos).toBe(offers.apple!.files);
     expect(brings('dropbox')).toEqual(['files', 'photos']);
     expect(brings('box')).toEqual(['files', 'photos']);
     expect(brings('other')).toEqual([...OBJECT_TYPES].sort());
