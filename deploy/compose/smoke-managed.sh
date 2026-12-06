@@ -7502,12 +7502,19 @@ gc_stop() {
   printf '%s %s\n' "${out##*$'\n'}" "${out%$'\n'*}"
 }
 
-# gc_settled — 0 once no pass of this section's migrations is running.
+# gc_settled — 0 once no pass of this section's migrations is running, and
+# none is queued either. A pass the sync tick queued before the pause starts
+# after it and ends as the paused pass it is; started after the take-back, it
+# found its migration gone and failed on every attempt, at its run row's
+# mapping (E2E (managed) #659 and #661, the review of 2026-12-06). So the
+# take-back waits for the section's jobs on pg-boss, by the mapping id each
+# carries in its payload, as it waits for a running pass.
 gc_settled() {
-  local i=0 running
+  local i=0 running queued
   while [ "$i" -lt "$POLLS" ]; do
     running="$(q "SELECT count(*) FROM migration_status WHERE ${GC_OURS} AND state = 'in_progress'")" || return 1
-    [ "$running" = "0" ] && return 0
+    queued="$(q "SELECT count(*) FROM pgboss.job j WHERE j.state IN ('created', 'retry', 'active') AND j.data->'payload'->>'mappingId' IN (SELECT id::text FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${GC_PREFIX}%')")" || return 1
+    [ "$running" = "0" ] && [ "$queued" = "0" ] && return 0
     sleep "$POLL_SLEEP"
     i=$((i + 1))
   done
@@ -7552,7 +7559,7 @@ gc_take_back() {
     read -r code _ <<<"$(http PUT "$API/api/migrations/$id" "$APPLY_TOKEN" '{"status":"paused"}')"
     case "$code" in 200) ;; *) echo "pausing migration $id answered $code"; return 1 ;; esac
   done
-  gc_settled || { echo "a pass of this section's migrations is still running"; return 1; }
+  gc_settled || { echo "a pass of this section's migrations is still running or queued"; return 1; }
   for id in $(q "SELECT coalesce(target_ref->>'id', '') FROM item WHERE ${GC_OURS} AND status IN ('copied','updated')"); do
     gc_remove_copy "$id" || return 1
   done

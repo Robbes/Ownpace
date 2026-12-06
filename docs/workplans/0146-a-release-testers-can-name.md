@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-05 (update this block at the end of every session)
 
+**2026-12-06: alpha.29's C moves to T8's gap and the smoke's take-back (T2).** On `f008c791`
+(#2331, then C), E2E (managed) run #661 failed at 00:21 UTC: one `run-delta-sync` job of the run's
+own organisations failed and failed again on its retry, as in the first attempt of #659 on the pull
+request's last head. Images run #3452 failed too, for another reason: the worker's arm64 build,
+which runs under QEMU, stopped with an illegal instruction in `pnpm install`, as the web build had
+in the first attempt of #3451 (Node 26.14.0 since #2330). The job's error is only in the run's
+evidence, so C went back to `36b01aec`, where every run owed is green, and the owner was told so.
+A reading of the code then named two candidates, and the owner answered the same morning: *"1. A
+gap in T8: fix in alpha 29. 2. Fix the race in the test, also in alpha 29."* This pull request
+does both. Keeping flags in step can no longer fail a pass (0171's Status, *Never a failed pass*),
+and the managed smoke's grant section waits for a pass the sync tick queued before it takes its
+migrations back. **C is now this pull request's squash**, and `main` is frozen from it to the tag.
+The waiver stands as merged: it names the version, and the Release is given C as `commit`. Owed at
+the new C before the dispatch, as at the old one: its push runs, the Windows run of C, the three
+E2E lanes, and the image scan dispatched on `main` at C after C's Images run; the release's entry
+names each. No database change, no migration and no job schema move since alpha.28, so live's
+deploy of alpha.29 from alpha.28 stays reversible.
+
 **2026-12-05: alpha.29's C moves to 0171 T8, flags kept in step (T2).** After C (`36b01aec`,
 #2330) and every run owed on it was green, the owner's words of the same evening, *"Take on other
 parked/waiting work into alpha 29."*, brought in the one parked task that was decided and ready:
