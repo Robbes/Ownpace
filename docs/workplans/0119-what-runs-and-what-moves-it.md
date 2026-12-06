@@ -21,7 +21,13 @@ rules are fetched from the registry by id at run time, so whether the path chang
 them is read in the scan itself. Moved in `semgrep.yml`'s `SEMGREP_IMAGE` and the comment above
 it, in `SEMGREP` in `a-finding-only-an-outside-check-saw`, and in `docs/testing.md`. A newer
 Semgrep can read more or fewer spots with the same rules, so the job's summary on the pull request
-is read against `main`'s.
+is read against `main`'s. On its pull request (#2345) Semgrep 1.188.0 scanned the same 2,761 files
+as 1.187.0 on `main` at `10494e06`, and listed the same 195 spots, line for line (163
+`detect-non-literal-regexp`, 29 `detect-redos`, one each of `js-open-redirect-from-function`,
+`path-join-resolve-traversal` and `unknown-value-with-script-tag`), with none from the rule that
+blocks. Its notes on what it could not read in full fell from 270 to 16, the parsing fixes its notes
+name; the places its taint analysis timed out were 7, where `main`'s run had 9 and another run of
+1.187.0 the same evening 7. No new finding.
 
 **2026-12-06: each published image builds its two platforms on runners of their own, and the
 emulator's binfmt pin goes.** The owner, asked whether to build the images natively in alpha.30:
