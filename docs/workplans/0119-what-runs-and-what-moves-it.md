@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06: hadolint blocks, in alpha.31 (§3 item 14).** The owner's decision of 2026-11-19 was
+report only first, blocking once the two Trigger.dev Dockerfiles had had their pass; alpha.18
+removed both (0167 T9). `scripts/hadolint-report.mjs` now exits 1, on every event, when hadolint
+reports a finding neither `EXCEPTIONS` nor `KNOWN_FINDINGS` explains, with an error annotation at
+its file and line; hadolint itself still runs with `--no-fail`, since it cannot read those lists.
+A Dockerfile left unlinted still only warns on a pull request. The job is renamed from
+`hadolint (report only)` to `hadolint`, the check `docs/testing.md` and
+`every-pr-check-is-classified` now list as required alongside `ci-complete`. **Proved:** the
+pinned image, fetched by its index digest `32dac941…` from Google's mirror of Docker Hub (its
+amd64 manifest `fdf19d02…` and one layer each hashing to their digests), and its `/bin/hadolint`
+(2.15.1) run by the report's own `run()` over `main`'s ten Dockerfiles: two findings, the
+pooler's DL3066 at lines 177 and 209, both explained by `EXCEPTIONS`, exit 0; with
+`RUN cd /tmp && true` planted at the end of a scratch copy of `apps/api/Dockerfile`, DL3003 at
+line 224, not known, exit 1 on a pull request and on a push. The guard plants the same in a
+test against a stubbed docker. **Owed, the owner's step:** add `hadolint` to the ruleset that
+holds `main`'s required checks, with GitHub Actions as its source; until then a red one does not
+stop a merge.
+
 **2026-12-06: each published image builds its two platforms on runners of their own, and the
 emulator's binfmt pin goes.** The owner, asked whether to build the images natively in alpha.30:
 *"Yes"*. After #2330 moved the four `FROM node:` lines to 26.14.0, three of `main`'s Images runs
@@ -11705,7 +11723,10 @@ is beside each; none is urgent tonight.
     only first, blocking only after the two Trigger.dev Dockerfiles
     (`deploy/compose/trigger.dev/Dockerfile`, `deploy/compose/supervisor/Dockerfile`) have had
     their pass. Built as `.github/workflows/hadolint.yml`, with `.hadolint.yaml` ignoring those
-    two rules and nothing else (the Status entry of 2026-11-19 on hadolint).
+    two rules and nothing else (the Status entry of 2026-11-19 on hadolint). **Blocking since
+    alpha.31:** alpha.18 removed both Trigger.dev Dockerfiles (0167 T9), and a finding neither
+    `EXCEPTIONS` nor `KNOWN_FINDINGS` explains now fails the job, renamed `hadolint` (the Status
+    entry of 2026-12-06 on hadolint). Requiring it is the owner's step in the ruleset.
 
 ## 4. Not done, honestly
 

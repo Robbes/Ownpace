@@ -6,6 +6,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **A hadolint finding fails the Dockerfile lint** (workplan 0119 §3 item 14; the owner's
+  decision of 2026-11-19: report only first, blocking once the two Trigger.dev Dockerfiles had had
+  their pass, which went with Trigger.dev in alpha.18). `hadolint.yml` failed nothing whatever
+  hadolint found. Now a finding that neither the Dockerfile guard's `EXCEPTIONS` nor
+  `KNOWN_FINDINGS` in `scripts/hadolint-report.mjs` explains fails the job, on a pull request as
+  on `main`, with an error at its file and line; on `main` today hadolint finds only the pooler's
+  two named users, which `EXCEPTIONS` explain. The job is renamed from `hadolint (report only)` to
+  `hadolint`, the name to require: adding it to the ruleset that holds `main`'s required checks is
+  the owner's step, and until then a red one does not stop a merge.
 - **The support screen's three screens across every organisation are buttons, and the
   organisations have a heading of their own** (the owner, 2026-12-06: *"I lacks buttons; the log,
   invoice and money give back are plain links. Please fit in the UX."*). *The log*, *Invoices kept

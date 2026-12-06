@@ -43,24 +43,24 @@
  * drops it from its mirror, and the image scan says when a package is behind;
  * the owner's answer of 2026-11-19 is not to pin them, and `.hadolint.yaml`
  * ignores both. ShellCheck's notes inside a RUN, and hadolint's other rules:
- * hadolint reports them in CI now, report only (below), and each image's
- * build proves what its RUNs do. A HEALTHCHECK in every image (DL3057, off by
+ * hadolint holds them in CI now (below), and each image's build proves what
+ * its RUNs do. A HEALTHCHECK in every image (DL3057, off by
  * default in hadolint): compose gives each service its probe, or none on
  * purpose, and 12 below holds that. And a Dockerfile's user against the image it builds on: a base
  * that sets a user of its own, as Stalwart's does, still ends as root by this
  * file's reading when the Dockerfile names none, which is how the check read
  * it.
  *
- * HADOLINT ITSELF, IN CI, REPORT ONLY (the owner's decision of 2026-11-19).
+ * HADOLINT ITSELF, IN CI, BLOCKING (the owner's decisions of 2026-11-19).
  * `.github/workflows/hadolint.yml` runs hadolint 2.15.1 over every
  * Dockerfile this file finds (`dockerfiles()` is the report's, so the two
  * read the same files), with `.hadolint.yaml`, and writes each file's
  * findings to the job's summary, a finding EXCEPTIONS or KNOWN_FINDINGS
- * explain marked known with its reason. It was to become blocking after the
- * two Trigger.dev Dockerfiles had had their pass; alpha.18 removed both
- * (workplan 0167 T9), with the dashboard's TLS front, the Docker socket proxy,
- * Trigger.dev's Redis and the tasks' base, so that condition is gone and the
- * switch is a pull request of its own. So this also holds, each rule
+ * explain marked known with its reason. It was report only first, to become
+ * blocking after the two Trigger.dev Dockerfiles had had their pass; alpha.18
+ * removed both (workplan 0167 T9), with the dashboard's TLS front, the Docker
+ * socket proxy, Trigger.dev's Redis and the tasks' base, and since alpha.31 a
+ * finding neither list explains fails the job. So this also holds, each rule
  * broken on purpose below as well, on the real file where there is one:
  *
  *  7. THE IMAGE IS HADOLINT'S BY A RELEASE TAG AND ITS INDEX DIGEST, the
@@ -70,15 +70,18 @@
  *     its reading fails;
  *  8. THE CONFIG IGNORES DL3008 AND DL3018 AND NOTHING ELSE, and lets no
  *     `# hadolint ignore=` line in a Dockerfile ignore more;
- *  9. THE JOB IS REPORT ONLY: not in ci.yml, so ci-complete never waits for
- *     it, and not among docs/testing.md's required checks; no
- *     `continue-on-error` and no `if:` to read a broken run as green; and its
- *     report, run against a stubbed `docker`, exits 0 on every finding, and
- *     on a pull request whatever happened, and 1 on a push or a dispatch only
- *     when a Dockerfile went unlinted;
- * 10. THE WORKFLOW SAYS HOW IT BECOMES BLOCKING: its header says the
- *     condition it waited for went with Trigger.dev in alpha.18, and that
- *     the switch is a pull request of its own;
+ *  9. A FINDING NOT KNOWN FAILS THE JOB, ON EVERY EVENT: its report, run
+ *     against a stubbed `docker`, exits 1 when hadolint reports a finding
+ *     that neither EXCEPTIONS nor KNOWN_FINDINGS explain, and 0 when every
+ *     finding is known; a Dockerfile left unlinted still fails a push or a
+ *     dispatch and only warns on a pull request. No `continue-on-error` and
+ *     no `if:` to read a broken run as green. The job is named `hadolint`,
+ *     the check a ruleset requires, and is among docs/testing.md's required
+ *     checks; it is not in ci.yml, whose ci-complete cannot reach it;
+ * 10. THE WORKFLOW SAYS IT IS BLOCKING, AND SINCE WHEN: its header says a
+ *     finding not known fails the job, that the condition it waited for went
+ *     with Trigger.dev in alpha.18, and that requiring the check is the
+ *     owner's step in the ruleset;
  * 11. THE REPORT LINTS EVERY DOCKERFILE THIS FILE FINDS, after one pull, one
  *     sandboxed run each, and calls known exactly what EXCEPTIONS (by
  *     hadolint's code for the rule, RULE_CODES) or KNOWN_FINDINGS explain.
@@ -409,8 +412,10 @@ const JOB = 'hadolint';
  * moves it, since a release can bring new rules.
  */
 const HADOLINT = 'hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d';
-/** What the header says of the switch to blocking, since alpha.18 removed the two Dockerfiles it waited for. */
-const BLOCKING = ['IT WAS TO BECOME BLOCKING', 'alpha.18', 'a pull request of its own'] as const;
+/** What the header says of the job blocking: what fails it, why it may, and whose step requiring it is (10). */
+const BLOCKING = ['A FINDING NOT KNOWN FAILS THIS JOB', 'alpha.18', "the owner's step in the ruleset"] as const;
+/** The job's name, the check a ruleset requires (9). */
+const CHECK = 'hadolint';
 
 interface Step {
   readonly uses?: string;
@@ -421,6 +426,7 @@ interface Step {
 }
 
 interface Job {
+  readonly name?: unknown;
   readonly 'runs-on'?: unknown;
   readonly if?: unknown;
   readonly env?: Record<string, unknown>;
@@ -441,6 +447,7 @@ export function jobProblems(text: string): string[] {
   if (names.join(' ') !== JOB) out.push(`its jobs are ${JSON.stringify(names)}, not the one \`${JOB}\``);
   const job = wf.jobs?.[JOB];
   if (!job) return out;
+  if (job.name !== CHECK) out.push(`the job is named ${JSON.stringify(job.name)}, not \`${CHECK}\`, the check docs/testing.md requires`);
   for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
     if (!Object.hasOwn(wf.on ?? {}, event)) out.push(`it does not run on ${event}`);
   }
@@ -490,12 +497,12 @@ export function jobProblems(text: string): string[] {
   if (images.length !== 1) out.push(`the workflow names a hadolint image ${images.length} times, not once: ${images.join(', ')}`);
   const header = text.slice(0, Math.max(0, text.search(/^name:/m)));
   for (const words of BLOCKING) {
-    if (!header.replace(/\n# ?/g, ' ').includes(words)) out.push(`the header does not say how the job becomes blocking (${words})`);
+    if (!header.replace(/\n# ?/g, ' ').includes(words)) out.push(`the header does not say how the job blocks (${words})`);
   }
   return out;
 }
 
-/** What would make the job gate a merge: a job in ci.yml, or a place among docs/testing.md's required checks (9). */
+/** Where the job's check stands (9): among docs/testing.md's required checks, by its name, and in no job of ci.yml, which ci-complete would wait on. */
 export function gateProblems(ciText: string, testing: string): string[] {
   const out: string[] = [];
   const ci = parseYaml(ciText) as Workflow;
@@ -506,7 +513,7 @@ export function gateProblems(ciText: string, testing: string): string[] {
   const marker = '**Required status checks**';
   const start = testing.indexOf(marker);
   if (start < 0) out.push(`docs/testing.md has no "${marker}" paragraph to read`);
-  else if (/hadolint/i.test(testing.slice(start).split('\n\n')[0] ?? '')) out.push("docs/testing.md's required checks name hadolint, which is report only");
+  else if (!(testing.slice(start).split('\n\n')[0] ?? '').includes(`\`${CHECK}\``)) out.push(`docs/testing.md's required checks do not name \`${CHECK}\`, which blocks`);
   return out;
 }
 
@@ -519,10 +526,10 @@ export function configProblems(text: string): string[] {
     : [`${CONFIG} reads ${JSON.stringify(config)}, not ${JSON.stringify(want)}: it ignores DL3008 and DL3018 and nothing else, and no pragma ignores more`];
 }
 
-describe('hadolint in CI, report only (workplan 0119, the owner’s decision of 2026-11-19)', () => {
+describe('hadolint in CI, blocking (workplan 0119, the owner’s decisions of 2026-11-19)', () => {
   const text = read(WORKFLOW);
 
-  it('runs hadolint by tag and index digest, in one job that hides nothing and says when it becomes blocking', () => {
+  it('runs hadolint by tag and index digest, in one job named for its check that hides nothing and says it blocks', () => {
     expect(jobProblems(text)).toEqual([]);
     const image = (parseYaml(text) as Workflow).jobs![JOB]!.env!['HADOLINT_IMAGE'];
     expect(image, `${WORKFLOW} runs another hadolint than the one read: read the new one as HADOLINT says, then move both`).toBe(HADOLINT);
@@ -565,22 +572,24 @@ describe('hadolint in CI, report only (workplan 0119, the owner’s decision of 
     expect(mutate(step, '        run: node scripts/hadolint-report.mjs || true\n')).toMatch(/not the one `node scripts\/hadolint-report\.mjs`/);
     expect(mutate('runs-on: ubuntu-24.04', 'runs-on: self-hosted')).toMatch(/not a GitHub-hosted ubuntu runner/);
     expect(mutate('  pull_request:\n', '')).toMatch(/it does not run on pull_request/);
-    expect(mutate('IT WAS TO BECOME BLOCKING', 'IT TURNS')).toMatch(/does not say how the job becomes blocking \(IT WAS TO BECOME BLOCKING\)/);
-    expect(mutate('pull request of its', 'change of its')).toMatch(/does not say how the job becomes blocking \(a pull request of its own\)/);
+    expect(mutate('A FINDING NOT KNOWN FAILS THIS JOB', 'A FINDING IS LISTED')).toMatch(/does not say how the job blocks \(A FINDING NOT KNOWN FAILS THIS JOB\)/);
+    expect(mutate("owner's step in the ruleset", "owner's step")).toMatch(/does not say how the job blocks \(the owner's step in the ruleset\)/);
+    expect(mutate('    name: hadolint\n', '    name: hadolint (report only)\n')).toMatch(/the job is named "hadolint \(report only\)", not `hadolint`/);
   });
 
-  it('is not in ci.yml, so ci-complete never waits for it, and docs/testing.md does not require it', () => {
+  it('is not in ci.yml, whose ci-complete cannot reach it, and docs/testing.md requires it by its name', () => {
     const ci = read('.github/workflows/ci.yml');
     const testing = read('docs/testing.md');
     expect(gateProblems(ci, testing)).toEqual([]);
     const job = '  hadolint:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: node scripts/hadolint-report.mjs\n';
     expect(ci.endsWith('\n'), 'ci.yml does not end in a newline, so the job below would not be one of its jobs').toBe(true);
     expect(gateProblems(`${ci}${job}`, testing)).toEqual([expect.stringMatching(/^ci\.yml runs hadolint in hadolint: ci-complete waits/)]);
-    // Six since 2026-12-02, when image-gate joined them (the owner's "Scan 2: a", workplan 0119).
-    const required = '**Required status checks** on `main`, as this repository intends them, are six: ';
+    // Seven since alpha.31, when hadolint joined them (image-gate made six on 2026-12-02).
+    const required = '**Required status checks** on `main`, as this repository intends them, are seven: ';
     expect(testing, `docs/testing.md does not open its required checks with "${required}"`).toContain(required);
-    expect(gateProblems(ci, testing.replace(required, `${required}\`hadolint (report only)\`, `))).toEqual([
-      expect.stringMatching(/required checks name hadolint/),
+    const paragraph = testing.slice(testing.indexOf(required)).split('\n\n')[0]!;
+    expect(gateProblems(ci, testing.replace(paragraph, paragraph.replaceAll('`hadolint`', '`hadolint (report only)`')))).toEqual([
+      expect.stringMatching(/required checks do not name `hadolint`, which blocks/),
     ]);
   });
 
@@ -606,9 +615,21 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
   const image = (parseYaml(read(WORKFLOW)) as Workflow).jobs![JOB]!.env!['HADOLINT_IMAGE'] as string;
   const files = dockerfiles();
   const ok = (stdout: string): Ran => ({ status: 0, stdout, stderr: '' });
-  /** One finding per file, naming the file. */
-  const lintsAll = (args: string[]): Ran =>
-    args[0] === 'pull' ? ok('') : ok(JSON.stringify([{ code: 'DL3059', line: 3, level: 'info', message: `a note on ${args.at(-1)}`, column: 1, file: args.at(-1) }]));
+  const POOLER = 'deploy/compose/pgbouncer/Dockerfile';
+  /** A finding as hadolint's JSON gives one. */
+  const said = (file: string, code: string, line: number, message = `a note on ${file}`) => ({ code, line, level: 'info', message, column: 1, file });
+  /**
+   * What hadolint v2.15.1 said of main's Dockerfiles with `.hadolint.yaml`, run
+   * on 2026-12-06 (workplan 0119's Status of that day): nothing, but for the
+   * pooler's two named USERs (DL3066 at lines 177 and 209), which EXCEPTIONS
+   * explain.
+   */
+  const asMain = (args: string[]): Ran =>
+    args[0] === 'pull'
+      ? ok('')
+      : ok(JSON.stringify(args.at(-1) === POOLER ? [177, 209].map((line) => said(POOLER, 'DL3066', line, 'Non-numeric user-id may not be resolvable by host system')) : []));
+  /** One finding per file, naming the file: none of them known. */
+  const lintsAll = (args: string[]): Ran => (args[0] === 'pull' ? ok('') : ok(JSON.stringify([said(args.at(-1)!, 'DL3059', 3)])));
   /** A docker that answers as `answer` does, and writes down what it was asked and how long it was made to wait. */
   const stub = (answer: (args: string[]) => Ran) => {
     const calls: string[][] = [];
@@ -624,7 +645,7 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
 
   it('pulls the workflow’s image once, then lints each Dockerfile this file finds, one sandboxed run each', async () => {
     expect(files.length).toBeGreaterThanOrEqual(KNOWN.length);
-    const s = stub(lintsAll);
+    const s = stub(asMain);
     const out = await at('pull_request', s);
     expect(s.calls[0]).toEqual(['pull', '--quiet', image]);
     expect(s.calls.slice(1)).toEqual(files.map((file) => lintArgs(image, file, { root: REPO_ROOT, uid: 1001, gid: 118 })));
@@ -639,14 +660,59 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
     expect(out.code).toBe(0);
   });
 
-  it('exits 0 on a pull request, a push and a dispatch when every Dockerfile has a finding: none fails the job', async () => {
+  it('exits 0 on every event when hadolint finds what it found on main: the pooler’s two DL3066, which EXCEPTIONS explain', async () => {
+    expect(files).toContain(POOLER);
     for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
-      const out = await at(event, stub(lintsAll));
+      const out = await at(event, stub(asMain));
       expect(out.code, event).toBe(0);
-      expect(out.markdown).toContain(`| **${files.length} Dockerfiles** | **${files.length}** | **0** | **${files.length}** |`);
-      for (const file of files) expect(out.markdown).toContain(`### \`${file}\``);
+      expect(out.markdown).toContain(`| \`${POOLER}\` | 2 | 2 | 0 |`);
+      expect(out.markdown).toContain(`| **${files.length} Dockerfiles** | **2** | **2** | **0** |`);
       expect(out.lines.filter((l) => l.startsWith('::'))).toEqual([]);
+      expect(out.lines.at(-1)).toMatch(/^2 findings in \d+ Dockerfiles linted of \d+: 2 known, 0 to read\. A finding not known fails this job\.$/);
     }
+  });
+
+  it('exits 1 on every event when one finding is planted that neither EXCEPTIONS nor KNOWN_FINDINGS explain, and says where', async () => {
+    // A planted finding, not a bad Dockerfile: hadolint answers for main, plus one
+    // DL3059 in the API's Dockerfile, which no list explains.
+    const api = 'apps/api/Dockerfile';
+    expect(files).toContain(api);
+    const planted = (args: string[]): Ran =>
+      args.at(-1) === api ? ok(JSON.stringify([said(api, 'DL3059', 42, 'Multiple consecutive `RUN` instructions, consider consolidation.')])) : asMain(args);
+    for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
+      const out = await at(event, stub(planted));
+      expect(out.code, event).toBe(1);
+      expect(out.markdown).toContain(`| \`${api}\` | 1 | 0 | 1 |`);
+      expect(out.markdown).toContain(`| **${files.length} Dockerfiles** | **3** | **2** | **1** |`);
+      expect(out.markdown).toContain('### Not known: these fail this job');
+      expect(out.markdown).toContain(`- \`${api}\` line 42: [DL3059](https://github.com/hadolint/hadolint/wiki/DL3059)`);
+      expect(out.lines.filter((l) => l.startsWith('::'))).toEqual([
+        `::error file=${api},line=42,title=hadolint DL3059::Multiple consecutive \`RUN\` instructions, consider consolidation.`,
+        '::error::hadolint: 1 finding in 1 Dockerfile that neither EXCEPTIONS nor KNOWN_FINDINGS explain fails this job (the summary lists it).',
+      ]);
+    }
+    // The known pair alone, moved into another file, is not known there.
+    const moved = (args: string[]): Ran => (args.at(-1) === api ? ok(JSON.stringify([said(api, 'DL3066', 9)])) : asMain(args));
+    expect((await at('pull_request', stub(moved))).code).toBe(1);
+  });
+
+  it('escapes what an annotation would read as its own syntax, and fails on every finding not known, not only the first', async () => {
+    const out = report({
+      image,
+      event: 'pull_request',
+      files: ['a/Dockerfile', 'b/Dockerfile'],
+      results: [
+        { file: 'a/Dockerfile', findings: [{ code: 'SC2086', line: 7, level: 'info', message: 'Double quote: 100%\nor, split: "$x"' }] },
+        { file: 'b/Dockerfile', findings: [{ code: 'DL3059', line: 1, level: 'info', message: 'one' }, { code: 'DL4001', line: 2, level: 'warning', message: 'two' }] },
+      ],
+    });
+    expect(out.code).toBe(1);
+    expect(out.lines.filter((l) => l.startsWith('::'))).toEqual([
+      '::error file=a/Dockerfile,line=7,title=hadolint SC2086::Double quote: 100%25%0Aor, split: "$x"',
+      '::error file=b/Dockerfile,line=1,title=hadolint DL3059::one',
+      '::error file=b/Dockerfile,line=2,title=hadolint DL4001::two',
+      '::error::hadolint: 3 findings in 2 Dockerfiles that neither EXCEPTIONS nor KNOWN_FINDINGS explain fail this job (the summary lists them).',
+    ]);
   });
 
   it('passes a pull request, and warns, when the image cannot be pulled; fails a push or a dispatch', async () => {
@@ -673,13 +739,13 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
     ];
     for (const [answer, why] of answers) {
       for (const [event, code] of [['pull_request', 0], ['push', 1]] as const) {
-        const out = await at(event, stub((args) => (args[0] === 'pull' || args.at(-1) !== odd ? lintsAll(args) : answer)));
+        const out = await at(event, stub((args) => (args[0] === 'pull' || args.at(-1) !== odd ? asMain(args) : answer)));
         expect(out.code, `${event}: ${why.source}`).toBe(code);
         expect(out.markdown).toContain(`| \`${odd}\` | not linted | | |`);
         const line = out.markdown.split('\n').find((l) => l.startsWith(`- \`${odd}\`: `)) ?? '';
         expect(line, why.source).toMatch(why);
         // The other files were read all the same.
-        expect(out.markdown).toContain(`| \`${files[1]!}\` | 1 | 0 | 1 |`);
+        expect(out.markdown).toContain(`| \`${POOLER}\` | 2 | 2 | 0 |`);
       }
     }
   });
@@ -740,7 +806,8 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
       { file: goaccess, findings: [finding('DL3064', 120)] },
       { file: pooler, findings: [finding('DL3059', 10), finding('DL3066', 24)] },
     ]);
-    expect(out.code).toBe(0);
+    // The pooler's DL3059 is known to neither list, so it fails the run.
+    expect(out.code).toBe(1);
     expect(out.markdown).toContain(`| \`${pooler}\` | 2 | 1 | 1 |`);
     expect(out.markdown).toContain('| 24 | [DL3066](https://github.com/hadolint/hadolint/wiki/DL3066) | warning | DL3066 \\| &lt;here&gt; | EXCEPTIONS, numeric-user |');
     expect(out.markdown).toContain('| 10 | [DL3059](https://github.com/hadolint/hadolint/wiki/DL3059) | warning | DL3059 \\| &lt;here&gt; |  |');
@@ -754,6 +821,11 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
     const unreported = quiet.markdown.split('### Known, and not reported this run')[1] ?? '';
     expect(unreported).toContain(`\`${pooler}\`: DL3066 (EXCEPTIONS, numeric-user) is known, and hadolint did not report it here`);
     expect(unreported).toContain(`\`${goaccess}\`: DL3064 (KNOWN_FINDINGS) is known, and hadolint did not report it here`);
+    // Every finding known: the run passes, and a known one not reported is named without failing it.
+    const allKnown = withRun([{ file: goaccess, findings: [finding('DL3064', 120)] }, { file: pooler, findings: [] }]);
+    expect(allKnown.code).toBe(0);
+    expect(allKnown.markdown).toContain(`\`${pooler}\`: DL3066 (EXCEPTIONS, numeric-user) is known, and hadolint did not report it here`);
+    expect(allKnown.markdown).not.toContain('### Not known');
   });
 
 });

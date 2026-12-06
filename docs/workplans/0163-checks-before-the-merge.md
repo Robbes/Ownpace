@@ -2,7 +2,13 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-11-30 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: finding 11, hadolint, blocks (alpha.31).** A finding neither `EXCEPTIONS` nor
+`KNOWN_FINDINGS` explains fails the job, now named `hadolint`, on every event; the Trigger.dev
+Dockerfiles it waited on went in alpha.18 (0119 §3 item 14, and 0119's Status of today for the
+run on `main`'s Dockerfiles). The §3 table and finding 11 say so. Requiring the check is the
+owner's step in the ruleset, as for `Semgrep` and `image-gate`.
 
 **2026-11-30: JS-04, the 23 places an outside, read-only check listed, each rewritten.** On
 `claude/ownpace-public-readiness-y7orc6-a25-js04`, from `main` at `c839c7a7`. The check (Semgrep
@@ -808,7 +814,7 @@ Read from `.github/workflows/*.yml`, `.github/dependabot.yml`, `.hadolint.yaml` 
 | Trivy filesystem scan (vulnerabilities, plus secrets by Trivy's default), HIGH and CRITICAL, SARIF to code scanning | same job | Trivy v0.76.2 from its GitHub release, sha256 per architecture; `trivy-action` by commit (v0.36.0) | same | No (`continue-on-error`); the job fails only if no report was written or uploaded |
 | CycloneDX SBOM (`bom.json`) | same job | `@cyclonedx/cyclonedx-npm` ^7.0.0, a root devDependency, from the lockfile | same; attached to the release on a tag | Only on a tag, where a missing SBOM would leave the release unmade |
 | Image scans: every image the stacks run, Trivy, `linux/arm64`, HIGH and CRITICAL, SARIF to code scanning except test-only images, one issue per image past its end of life | `security-scan.yml`, jobs `image-list`, `image-scan` (about 26 legs), `image-scan-report` | Trivy v0.76.2 as above | Monday schedule, and a dispatch unless `image_scans: false` (Release passes false) | No; the report job fails only when a leg wrote no report |
-| hadolint over every Dockerfile git lists, DL3008 and DL3018 ignored, ignore pragmas disabled | `hadolint.yml` | `hadolint/hadolint:v2.15.1@sha256:32dac941…`, held whole by a guard | pull request, push to `main`, dispatch | No (report only, the owner's decision of 2026-11-19) |
+| hadolint over every Dockerfile git lists, DL3008 and DL3018 ignored, ignore pragmas disabled | `hadolint.yml` | `hadolint/hadolint:v2.15.1@sha256:32dac941…`, held whole by a guard | pull request, push to `main`, dispatch | **Yes** since alpha.31, on a finding neither `EXCEPTIONS` nor `KNOWN_FINDINGS` explains (report only until then, the owner's decision of 2026-11-19); a required check once the owner adds `hadolint` to the ruleset |
 | Atlas migration lint | `ci.yml`, `migration-lint` | Atlas community v1.4.0, sha256 per architecture | pull request, push | Yes |
 | ESLint (typescript-eslint, type-aware; no security plugin) and `tsc` | `ci.yml`, `lint` and others | lockfile | pull request, push | Yes |
 | The repository's own guards: `scripts/*.unit.test.ts`, indexed in `docs/LESSONS.md` (for example a Dockerfile that ends as root, a binary the stack never runs, a pipeline its own consumer can kill, a gate on a version nothing ships) | `ci.yml`, `unit-tests` | the tree | pull request, push | Yes |
@@ -839,7 +845,7 @@ measure branch (§4).
 | 8 | A redirect to an address from input (1) | **Not covered.** | §4.3. |
 | 9 | React: a `javascript:` address (1) | **Not covered.** | §4.3. |
 | 10 | The repository's SBOM disagrees with the check's (2) | **Partly:** the SBOM is made on every run and attached at a tag. | Measured: the repository's CycloneDX lists 660 components, and syft 1.52.0 reads 934 from the lockfile alone. The difference is mostly platform-only optional packages that are never installed on the runner (`@esbuild/*` for other systems, `@depot/cli-*`). The CycloneDX SBOM describes what is installed; syft describes everything the lockfile could resolve. Which two spots the check means is not named in the screenshot. |
-| 11 | Dockerfile rules (34 in 14 Dockerfiles) | **Covered, report only:** hadolint 2.15.1 in `hadolint.yml`, the same version the check uses. | Nothing to add. Blocking waits for the Trigger.dev Dockerfiles' pass (0119 §3 item 14). |
+| 11 | Dockerfile rules (34 in 14 Dockerfiles) | **Covered, blocking since alpha.31:** hadolint 2.15.1 in `hadolint.yml`, the same version the check uses; a finding neither list explains fails the job `hadolint`. | Nothing to add. Blocking waited for the Trigger.dev Dockerfiles' pass (0119 §3 item 14); alpha.18 removed both, and alpha.31 made the switch. Requiring the check is the owner's step in the ruleset. |
 | 12 | Outdated base images (4) | **Covered:** Dependabot's docker entries and the pin watch's rows, both weekly. | Nothing to add. |
 | — | Passed: no secrets in history or files | Partly: Trivy's secret scanner, report only, files only. | Measured: gitleaks 8.30.1 with its default rules reports 77 in history and 67 in the files. All of them look like test fixtures, documentation placeholders or a checksum (§4.2). The check passed, so it must allowlist or verify; a CI gitleaks needs the same (D4). |
 | — | Passed: no malicious packages | Not covered in CI. | osv-scanner reads OSV's malicious-package records (`MAL-…`); pnpm audit does not. |
@@ -1012,7 +1018,7 @@ pinned here today: a GitHub release download checked by its sha256 per architect
 by its index digest, never a floating tag. A pin-watch row (`scripts/idp-pin-watch.mjs`) keeps each
 one current, and the guard that holds the pin's form fails a pull request that loosens it. That
 matches the owner's rule that CI tools are pinned and kept current by the pin watch. No step adds
-an exact apk or apt pin, and hadolint stays report only.
+an exact apk or apt pin, and hadolint stayed report only until alpha.31 (0119 §3 item 14).
 
 | Step | Add | Finding | Fail or report | Tool and pin | Trigger | CI time | Noise today | Kept current by |
 |---|---|---|---|---|---|---|---|---|

@@ -725,17 +725,18 @@ What they teach, for any test against a database or a clock:
   arm64 build-only check, `Build (<directory>)`, on a pull request that touches that directory or
   the workflow, Dependabot's move of its Alpine pin included. It pushes nothing.
 - `hadolint.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
-  runner, never a required check: hadolint 2.15.1, by the tag and index digest `HADOLINT_IMAGE`
-  names, over every Dockerfile git lists (found as `a-dockerfile-that-ends-as-root` finds them),
-  one run per file with no network and the checkout read-only, with `.hadolint.yaml`, which
-  ignores DL3008 and DL3018 (no exact apk or apt versions, the owner's decision of 2026-11-19)
-  and nothing else. `hadolint (report only)` writes each file's findings to its summary, a
-  finding that guard's EXCEPTIONS or `KNOWN_FINDINGS` explain (both in
-  `scripts/hadolint-report.mjs`) marked known with its reason. No finding fails it. A Dockerfile
-  left unlinted is a warning on a pull request and fails the run on a push or a dispatch, where
-  the run is the record. It was to become blocking after the two Trigger.dev Dockerfiles had had
-  their pass; alpha.18 removed them, so that condition is met, and making it blocking is the
-  owner's step.
+  runner, to be a required check by its job's name, `hadolint`, once the owner adds it to the
+  repository ruleset that holds `main`'s required checks: hadolint 2.15.1, by the tag and index
+  digest `HADOLINT_IMAGE` names, over every Dockerfile git lists (found as
+  `a-dockerfile-that-ends-as-root` finds them), one run per file with no network and the checkout
+  read-only, with `.hadolint.yaml`, which ignores DL3008 and DL3018 (no exact apk or apt versions,
+  the owner's decision of 2026-11-19) and nothing else. `hadolint` writes each file's findings to
+  its summary, a finding that guard's EXCEPTIONS or `KNOWN_FINDINGS` explain (both in
+  `scripts/hadolint-report.mjs`) marked known with its reason. **A finding neither explains fails
+  it**, on every event, with an error annotation at its file and line: fix the line, or record
+  why it stands. It was report only until the two Trigger.dev Dockerfiles had had their pass;
+  alpha.18 removed them, and it blocks since alpha.31. A Dockerfile left unlinted is a warning on
+  a pull request and fails the run on a push or a dispatch, where the run is the record.
   Held by `scripts/a-dockerfile-that-ends-as-root.unit.test.ts`, which runs the report against a
   stubbed docker.
 - `semgrep.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
@@ -898,21 +899,24 @@ What they teach, for any test against a database or a clock:
 - `no-committed-artifacts.yml` — PR guard against committed `node_modules/`, build outputs, local
   DBs, and `.env`.
 
-**Required status checks** on `main`, as this repository intends them, are six: `ci-complete`,
-`security-scan`, `Trivy`, `Check for committed artifacts`, `Semgrep`, and `image-gate`. A repository
-ruleset on `main` holds the first four today, not classic branch protection, whose required checks
-are off: `ci-complete`, `security-scan` and `Check for committed artifacts` from GitHub Actions,
-`Trivy` from GitHub Advanced Security, with branches up to date before merging. `Semgrep` joins them
-when the owner adds it to that ruleset, with GitHub Actions as its source (workplan 0163 T5); until
-then a red `Semgrep` shows on a pull request and does not stop its merge. `image-gate`
-(`security-scan.yml`, the owner's *"Scan 2: a"* of 2026-12-02) joins them the same way: the owner
-adds it to that ruleset, with GitHub Actions as its source, once the change that made it has merged
-(their *"6. Yes"* of the same day, workplan 0119). It reports on every pull request, green when the
-pull request changes no image, and until it is added a red one does not stop a merge. `ci-complete`
+**Required status checks** on `main`, as this repository intends them, are seven: `ci-complete`,
+`security-scan`, `Trivy`, `Check for committed artifacts`, `Semgrep`, `image-gate`, and `hadolint`.
+A repository ruleset on `main` holds the first four today, not classic branch protection, whose
+required checks are off: `ci-complete`, `security-scan` and `Check for committed artifacts` from
+GitHub Actions, `Trivy` from GitHub Advanced Security, with branches up to date before merging.
+`Semgrep` joins them when the owner adds it to that ruleset, with GitHub Actions as its source
+(workplan 0163 T5); until then a red `Semgrep` shows on a pull request and does not stop its merge.
+`image-gate` (`security-scan.yml`, the owner's *"Scan 2: a"* of 2026-12-02) joins them the same way:
+the owner adds it to that ruleset, with GitHub Actions as its source, once the change that made it
+has merged (their *"6. Yes"* of the same day, workplan 0119). It reports on every pull request,
+green when the pull request changes no image, and until it is added a red one does not stop a merge.
+`hadolint` (`hadolint.yml`, blocking since alpha.31, workplan 0119) joins them the same way: the
+owner adds it to that ruleset, with GitHub Actions as its source; it reports on every pull request,
+with no `paths:` filter, and until it is added a red one does not stop a merge. `ci-complete`
 aggregates every job in `ci.yml`, so require it rather than the individual jobs — but it can only
-`needs:` jobs in its own file, which is why the other five (from `security-scan.yml`,
-`no-committed-artifacts.yml` and `semgrep.yml`) have to be required separately. Requiring
-`ci-complete` alone silently un-gates them.
+`needs:` jobs in its own file, which is why the other six (from `security-scan.yml`,
+`no-committed-artifacts.yml`, `semgrep.yml` and `hadolint.yml`) have to be required separately.
+Requiring `ci-complete` alone silently un-gates them.
 
 **What `ci-complete` requires: every gate that should have run, run and passed.** For each job in
 its `needs`, `SHOULD_RUN` in `ci.yml` states whether that job should have run for this event and
@@ -944,13 +948,10 @@ pull requests —
 a skipped matrix job reports once under the literal `integration-tests (${{ matrix.runner }})`,
 and the other four workflows have a `paths:` filter — so a docs-only PR blocks forever on "Expected — waiting
 for status to be reported", with nothing queued in Actions to explain it. Full rationale is the
-`SCOPE:` comment above `ci-complete` in `ci.yml`. Nor `hadolint (report only)` from
-`hadolint.yml`, for another reason: it reports on every pull request, but it is report only and
-passes whatever hadolint finds, so requiring it would gate nothing. It was to turn blocking, and
-be required then, after the two Trigger.dev Dockerfiles had had their pass; alpha.18 removed
-them, so the owner may turn it now. `Semgrep` from
-`semgrep.yml` is to be required, by the same rule turned round: it reports on every pull request,
-with no `paths:` filter, and since workplan 0163 T5 one of its rules blocks.
+`SCOPE:` comment above `ci-complete` in `ci.yml`. `Semgrep` from `semgrep.yml` and `hadolint`
+from `hadolint.yml` are to be required, by the same rule turned round: each reports on every pull
+request, with no `paths:` filter, and fails on a finding (since workplan 0163 T5 for one of
+Semgrep's rules, since alpha.31 for a hadolint finding that is not known).
 
 **No `pull_request` trigger filters by base branch**, and a guard holds that —
 `every-pr-gets-checked.unit.test.ts`. A `branches: [main]` filter gives a pull request opened
