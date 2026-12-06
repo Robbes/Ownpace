@@ -31,6 +31,7 @@ import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations, MANAGED_TIERS } from '@openmig/managed';
+import { DISCOVERY_DOMAINS } from '@openmig/shared';
 
 const TENANT = '0109f700-e29b-41d4-a716-446655440001';
 const OTHER = '0109f700-e29b-41d4-a716-446655440002';
@@ -56,10 +57,10 @@ const OTHER_MAPPING = '0109f700-e29b-41d4-a716-446655440035';
  * and past Free's 12 already.
  */
 const HELD = [
-  ['0109f700-e29b-41d4-a716-446655440037', ['email', 'calendar', 'contact', 'file', 'task']],
-  ['0109f700-e29b-41d4-a716-446655440038', ['email', 'calendar', 'contact', 'file', 'task']],
-  ['0109f700-e29b-41d4-a716-446655440039', ['email', 'calendar', 'contact', 'file', 'task']],
-  ['0109f700-e29b-41d4-a716-446655440040', ['email', 'calendar', 'contact']],
+  ['0109f700-e29b-41d4-a716-446655440037', DISCOVERY_DOMAINS],
+  ['0109f700-e29b-41d4-a716-446655440038', DISCOVERY_DOMAINS],
+  ['0109f700-e29b-41d4-a716-446655440039', DISCOVERY_DOMAINS],
+  ['0109f700-e29b-41d4-a716-446655440040', DISCOVERY_DOMAINS.slice(0, 3)],
 ] as const;
 
 const free = MANAGED_TIERS[0]!;

@@ -243,13 +243,13 @@ describe('a month invoiced on a real database, as the task runs it', () => {
   });
 
   it("trues up a standing fleet's peak before it prices, and quotes the mark with its day", async () => {
-    // Seven of the organisation's migrations held slots all month and nobody
+    // Twenty-five slots, one past Small's 24, were held all month and nobody
     // pressed anything: no peak was ever recorded for October.
     await owner(`INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by, axis, consented_at)
                  VALUES ($1, 'tier', 'medium', 1500, 12, 'someone@example.invalid', 'paths', '2026-09-01T00:00:00Z')`, [
       STANDING_FLEET,
     ]);
-    await seedHeldSlots(STANDING_FLEET, 7);
+    await seedHeldSlots(STANDING_FLEET, 25);
     const before = await withTenant(driver, STANDING_FLEET, (db) =>
       db.execute(sql`SELECT count(*)::int AS n FROM occupancy_peak WHERE tenant_id = ${STANDING_FLEET}`),
     );
@@ -259,9 +259,9 @@ describe('a month invoiced on a real database, as the task runs it', () => {
     expect(outcome).toMatchObject({ kind: 'made', tier: 'medium', cents: 1200 });
     const [row] = await invoicesOf(STANDING_FLEET);
     expect(row!.lines).toEqual([
-      { description: 'Ownpace Medium, oktober 2026: 7 migraties tegelijk op 3 oktober', publishedCents: 1200 },
+      { description: 'Ownpace Medium, oktober 2026: 25 migraties tegelijk op 3 oktober', publishedCents: 1200 },
     ]);
-    expect(row!.evidence).toMatchObject({ by: 'paths', peakPaths: 7, peakAt: OCT_3.toISOString() });
+    expect(row!.evidence).toMatchObject({ by: 'paths', peakPaths: 25, peakAt: OCT_3.toISOString() });
   });
 
   it('says the pick when the pick decides, at the price the pick showed', async () => {
