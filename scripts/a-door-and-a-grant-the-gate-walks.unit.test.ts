@@ -188,6 +188,7 @@ function run(
       '    *"SELECT count(*) FROM access_request WHERE email ="*) key=gift-requests ;;',
       '    *"AND status <> \'paused\'"*) key=gc-running ;;',
       '    *"FROM migration_status WHERE"*"in_progress"*) key=gc-inprogress ;;',
+      '    *"FROM pgboss.job j WHERE j.state IN"*) key=gc-queued ;;',
       '    *"SELECT coalesce(target_ref"*) key=gc-copies ;;',
       '    *"SELECT m.status"*) key=gc-state ;;',
       '    *"string_agg"*) key=gc-met ;;',
@@ -397,6 +398,7 @@ function grant(over: Api = {}): Api {
   return {
     'q gc-running': [[0, ''], [0, `${FIRST}\n${SECOND}`]],
     'q gc-inprogress': [0, '0'],
+    'q gc-queued': [0, '0'],
     'q gc-copies': [[0, ''], [0, COPY]],
     'q gc-mappings': [[0, ''], [0, `${FIRST}\n${SECOND}`]],
     'q gc-connections': [[0, ''], [0, DEST]],
@@ -551,6 +553,13 @@ describe("the gate walks a person's grant to a copy, and their stop (0179 T3, T4
     const { out, fail, calls } = run(GRANT, grant({ 'q gc-inprogress': [0, '1'] }));
     expect(fail).toBe(true);
     expect(out).toContain("a pass of this section's migrations is still running");
+    expect(calls).not.toContain(`DELETE /api/migrations/${SECOND}`);
+  });
+
+  it('refuses to take back while a pass of the section is still queued (E2E (managed) #659, #661)', () => {
+    const { out, fail, calls } = run(GRANT, grant({ 'q gc-queued': [0, '1'] }));
+    expect(fail).toBe(true);
+    expect(out).toContain("a pass of this section's migrations is still running or queued");
     expect(calls).not.toContain(`DELETE /api/migrations/${SECOND}`);
   });
 
