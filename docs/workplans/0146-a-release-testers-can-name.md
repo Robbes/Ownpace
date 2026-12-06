@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06: alpha.30 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.30`, dated
+2026-12-06, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries a sync pass for a migration that is gone ending
+without an error (#2334, 0171) and each published image built on runners of its own two
+platforms, nothing emulated (#2335, 0119). No ledger or managed migration and no job schema
+version (48) moved since alpha.28, but pg-boss moved from 12.40.0 to 12.40.1 in alpha.29 (#2330),
+and `deploy-live.sh` calls any move of pg-boss's version one-way. So live's deploy of it from
+alpha.28 (live never took alpha.29) is one-way by the script's rule, though no table and no job
+schema moves; from alpha.29 it would be reversible. alpha.29's entries above, and its summary in
+the changelog, call its own deploy from alpha.28 reversible: by the same rule it was one-way, and
+live never ran it. **C is this fold's squash**, and `main` is frozen from it to the
+tag but for alpha.30's waiver, in the owner's words of 2026-12-06, *"I waive all nights and
+waiting."*: a pull request of its own after C. Owed at C before the dispatch: its push runs, the
+first `main` Images run whose platforms are built apart and joined by `publish` among them, the
+Windows run of C, the three E2E lanes, and the image scan dispatched on `main` at C after C's
+Images run. The upgrade drill from alpha.29 would be vacuous (no migration since alpha.28, and no
+carry-over), so Release lists it as not checked (docs/release.md §1).
+
 **2026-12-06: `v0.2.0-alpha.29` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-12-06. Times are UTC.
 

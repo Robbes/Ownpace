@@ -1,6 +1,6 @@
 {
   "name": "ownpace",
-  "version": "0.2.0-alpha.29",
+  "version": "0.2.0-alpha.30",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@11.29.0",
