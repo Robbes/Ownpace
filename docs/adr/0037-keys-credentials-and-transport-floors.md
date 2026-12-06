@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-08-19 — owner decisions in conversation, same exchange that
   resolved ADR-0034's open questions. Provenance is stated per decision; the one place the
   owner's instruction was adjusted rather than transcribed is decision 6, and it is flagged
-  there for overrule. Amended once (2026-11-19, by ADR-0052).
+  there for overrule. Amended twice (2026-11-19, by ADR-0052; 2026-12-06, by workplan 0185).
 - **Date:** 2026-08-19
 - **Deciders:** owner
 - **Relates to:** [ADR-0034](./0034-appliance-configuration-surface.md) (amended the same
@@ -21,8 +21,9 @@
 - **One credential store in every deployment** (grants arrive from people at runtime — ADR-0035); the four env-indirection auth kinds stay per connection as the no-secret-at-rest escape hatch; files never hold secrets.
 - One `KeyProvider` seam, **exactly two providers**: env (`SECRET_ENCRYPTION_KEY`, always wins) and a generated key file for Personal on **every** platform; OS keystores deferred.
 - The key is required at **first store, not at boot** — a pure files+env fleet gains no knob; a grant with no key is refused naming the fix.
-- **AES-256-GCM stands**; the blob's version byte becomes a **dispatcher, not a rejector** (the whole crypto-agility mechanism); Argon2id if a passphrase mode is ever added; no PQ KEM anywhere (its future home is a KMS envelope wrap).
+- **AES-256-GCM stands**; the blob's version byte becomes a **dispatcher, not a rejector** (the whole crypto-agility mechanism); Argon2id if a passphrase mode is ever added; no PQ KEM at rest (its future home is a KMS envelope wrap).
 - TLS floors: named cloud providers (Graph, Google, Dropbox) → **1.3**; customer/legacy endpoints → **1.2 restricted to ECDHE+AEAD**, 1.3 preferred, negotiated version surfaced. `rejectUnauthorized: false` is test-fixture-only plus the existing surfaced opt-out.
+- Key exchange in transit is **OpenSSL's default: the hybrid X25519MLKEM768 first, X25519 for a server without it**. Nothing in product code, an image or a compose file names a group (one would replace the list, the hybrid with it), and **never ML-KEM alone**; held by `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`.
 - Managed's plaintext `.env` key is a **named open gap**; the exit is platform injection through the same env provider.
 
 ## Context, in five verified facts
@@ -132,3 +133,14 @@ floor everywhere anyway, the change is one constant and this section's supersess
   Drive), and it does so through this one store: the same `SecretStore`, column and key, by a
   compare-and-swap on the ciphertext it read, under the connection row's lock. Nothing else about
   the store changes. Record: ADR-0052, decisions 1 to 4.
+- **2026-12-06** — Amended by [workplan 0185](../workplans/0185-a-key-exchange-recorded-today-stays-closed.md),
+  on the owner's answer to the news of 30 November and 2 December 2026 (*"A, B, C in alpha.31; D
+  in alpha.32"*). Decision 4's "no PQ KEM anywhere" was written about data at rest, and holds
+  there. In transit, every TLS connection this code starts already makes the hybrid post-quantum
+  key exchange X25519MLKEM768 with any server that takes it, because Node 26's OpenSSL 3.5 offers
+  it first by default; that default is now a rule, held by a test that fails when a Node or
+  OpenSSL change stops offering it, or when code, an image or a compose file names a group.
+  ML-KEM alone is never used: the hybrid holds while either half holds. Decision 5 is unchanged,
+  its first half built in the same alpha (0185 T2); decision 4's dispatcher follows in alpha.32
+  (0185 T4). Signatures stay as the systems that make them choose, until those offer a
+  post-quantum option. The whole of it, for a reader outside the project: `docs/cryptography.md`.
