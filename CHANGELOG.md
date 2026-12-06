@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.30] - 2026-12-06
+
+A sync pass that was queued for a migration its owner then deleted ends without an error, where it
+failed three times and left a failed job behind (the owner's yes of 2026-12-06). Each published
+image now builds its two platforms on runners of their own, so nothing is emulated any more: from
+Node 26.14.0 the emulator had killed an arm64 build on `main` now and then. No migration and no job
+schema moves since alpha.28, so live's deploy of this release, from alpha.28 or from alpha.29, is
+reversible.
+
 ### Changed
 
 - **Each published image builds its two platforms on machines of their own, and nothing is
