@@ -4,6 +4,31 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06, later: CI's Semgrep moves to 1.188.0, inside its three-day floor, for alpha.31 (the
+pin watch of 2026-12-05).** The owner, 2026-12-06: *"I waive the nights and waiting."* Read on
+2026-12-06: the tag's index digest `6b9720fe4840…`, as the Docker-Content-Digest of its manifest
+from Docker Hub's registry (whose body hashes to it) and from Docker Hub's tag API, which gives its
+push as 2026-12-02 23:43:43 UTC; in it, linux/amd64 `fd795536…` and linux/arm64 `182ff705…`.
+Upstream's notes for 1.188.0 (`CHANGELOG.md` at the tag `v1.188.0`): the JavaScript, TypeScript
+and TSX grammar (v0.25.0) reads `using` and `await using` declarations; TypeScript namespaces,
+generic calls with `typeof import(...)`, static blocks and TSX character references parse as
+they should; `$...X` inside an array pattern binds the rest; rule `paths.include` and
+`paths.exclude` patterns with an inner slash now match from the project root; `--x-parmap` is
+deprecated. None is marked a security fix. Its `semgrep_interfaces/lang.json`, read from both
+releases' source distributions on PyPI (each matching the SHA-256 PyPI gives for it), is
+1.187.0's byte for byte, so `scripts/semgrep-report.mjs` reads files by the same extensions. The
+rules are fetched from the registry by id at run time, so whether the path change touches one of
+them is read in the scan itself. Moved in `semgrep.yml`'s `SEMGREP_IMAGE` and the comment above
+it, in `SEMGREP` in `a-finding-only-an-outside-check-saw`, and in `docs/testing.md`. A newer
+Semgrep can read more or fewer spots with the same rules, so the job's summary on the pull request
+is read against `main`'s. On its pull request (#2345) Semgrep 1.188.0 scanned the same 2,761 files
+as 1.187.0 on `main` at `10494e06`, and listed the same 195 spots, line for line (163
+`detect-non-literal-regexp`, 29 `detect-redos`, one each of `js-open-redirect-from-function`,
+`path-join-resolve-traversal` and `unknown-value-with-script-tag`), with none from the rule that
+blocks. Its notes on what it could not read in full fell from 270 to 16, the parsing fixes its notes
+name; the places its taint analysis timed out were 7, where `main`'s run had 9 and another run of
+1.187.0 the same evening 7. No new finding.
+
 **2026-12-06: each published image builds its two platforms on runners of their own, and the
 emulator's binfmt pin goes.** The owner, asked whether to build the images natively in alpha.30:
 *"Yes"*. After #2330 moved the four `FROM node:` lines to 26.14.0, three of `main`'s Images runs
