@@ -26,7 +26,14 @@ checks that will block after 0178 T8. A code `CODES` does not name is listed und
 Moved in `schemathesis.yml`'s `SCHEMATHESIS_IMAGE` and the comment above it, in `SCHEMATHESIS` in
 `a-scan-that-tried-the-running-api`, and in `docs/testing.md`. A newer Schemathesis can try more or
 fewer cases with the same settings, so the workflow, dispatched on the branch, is read against
-`main`'s nights.
+`main`'s nights. Schemathesis run 47710180003, dispatched on the branch at `df17abcf`, from 22:27 to
+22:29 UTC, passed: it tested all 201 operations, and the proof against the known-bad server held.
+The two checks that will block after 0178 T8 read 0 each, `ignored_auth` and `not_a_server_error`,
+as on `main`'s last three nights (47641017059, 47513357616, 47260464324), so no ST121 was raised;
+`response_schema_conformance` read 0, as there; `status_code_conformance`, which blocks nothing,
+flagged 2 operations where each of those nights flagged 3; the second identity read as on `main`
+(leak 0, answered 12, other 14, refused 186, not asked 27). The summary counts and never names an
+operation, so which one no longer reads is not known from it. No new finding.
 
 **2026-12-06: each published image builds its two platforms on runners of their own, and the
 emulator's binfmt pin goes.** The owner, asked whether to build the images natively in alpha.30:
