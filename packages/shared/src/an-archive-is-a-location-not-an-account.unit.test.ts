@@ -71,12 +71,14 @@ describe('the archive kind reaches the tables a source kind must reach', () => {
 });
 
 describe('a path is not a password', () => {
-  it('asks for three things and marks none as secret', () => {
+  it('asks for three things, and a fourth of Apple, and marks none as secret', () => {
     // Which export and where it is, both required — and since 0148 T9 which
     // STORE the path is in, a choice that is never empty because each edition
-    // has a default, so it is not marked required.
+    // has a default, so it is not marked required. Since 0171 T2 Apple's
+    // export is also asked how many parts it came in, never required
+    // (`apples-export-asks-its-part-count.unit.test.ts`).
     const fields = credentialFieldsFor('source', 'archive');
-    expect(fields.map((f) => f.key)).toEqual(['provider', 'where', 'path']);
+    expect(fields.map((f) => f.key)).toEqual(['provider', 'where', 'path', 'parts']);
     expect(fields.filter((f) => f.required).map((f) => f.key)).toEqual(['provider', 'path']);
     expect(fields.find((f) => f.key === 'where')?.defaultValue).toBeDefined();
     expect(secretFieldKeys('source', 'archive')).toEqual([]);
