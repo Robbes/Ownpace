@@ -25,7 +25,7 @@
  *     made.
  */
 
-import { act, render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -245,7 +245,7 @@ describe('the list of organisations', () => {
     listMock.mockResolvedValue({ tenants: [TENANT], next: null });
     mount(<SupportTenants />);
     await screen.findByText('Alpha BV');
-    const box = screen.getByRole('region', { name: OPERATOR_STRINGS['support.heading'] });
+    const box = screen.getByRole('region', { name: OPERATOR_STRINGS['support.organisations.heading'] });
     expect(box).toHaveAttribute('tabindex', '0');
     expect(box.querySelector('table')).not.toBeNull();
   });
@@ -257,6 +257,34 @@ describe('the list of organisations', () => {
       'href',
       '/support/log',
     );
+  });
+
+  it('draws the three screens that read across every organisation as buttons under Records, each a link still', async () => {
+    // The owner, 2026-12-06: "the log, invoice and money give back are plain
+    // links. Please fit in the UX." A button to the eye; a link to a screen
+    // reader, since each only opens another screen.
+    listMock.mockResolvedValue({ tenants: [TENANT], next: null });
+    mount(<SupportTenants />);
+    const records = await screen.findByRole('region', { name: OPERATOR_STRINGS['support.records.heading'] });
+    const links = within(records).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      [OPERATOR_STRINGS['support.log.link'], '/support/log'],
+      [OPERATOR_STRINGS['support.retained.link'], '/support/retained-invoices'],
+      [OPERATOR_STRINGS['support.money.link'], '/support/money-to-give-back'],
+    ]);
+    for (const link of links) expect(link.className).toContain('rounded-md border');
+  });
+
+  it('says there are none under the organisations’ own heading, after the hold and the search', async () => {
+    // The sentence stood above the hold, far from the list it is about.
+    listMock.mockResolvedValue({ tenants: [], next: null });
+    mount(<SupportTenants />);
+    const none = await screen.findByText(OPERATOR_STRINGS['support.noOrganisations']);
+    const heading = screen.getByRole('heading', { name: OPERATOR_STRINGS['support.organisations.heading'] });
+    const search = screen.getByRole('heading', { name: OPERATOR_STRINGS['support.findPerson'] });
+    const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+    expect(follows(search, heading)).toBe(true);
+    expect(follows(heading, none)).toBe(true);
   });
 
   it('reads as empty rather than as broken — which is what a non-operator gets', async () => {

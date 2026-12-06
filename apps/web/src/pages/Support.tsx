@@ -57,7 +57,7 @@ import {
   endPlatformPause,
 } from '../services/platform-service.ts';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { LifeBuoy, ArrowLeft, AlertTriangle, Clock } from 'lucide-react';
+import { LifeBuoy, ArrowLeft, AlertTriangle, Clock, ScrollText, ReceiptText, HandCoins } from 'lucide-react';
 import {
   CLOSE_WINDOWS_DAYS,
   DEFAULT_TEST_MARKER,
@@ -120,6 +120,15 @@ const ONCE = {
   refetchInterval: false,
   staleTime: Infinity,
 } as const;
+
+/**
+ * A link drawn as this screen's second kind of button is (*Show more*), for
+ * one that opens another screen: a button to the eye, a link to a screen
+ * reader, since following it is all it does. The filled colour stays for what
+ * acts (*Hold new passes*, *Find*).
+ */
+const OPENS_A_SCREEN =
+  'inline-flex items-center gap-2 rounded-md border border-gray-300 bg-white px-3 py-1.5 font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500';
 
 /** The line every one of these screens carries, first. */
 const Disclosure: React.FC = () => {
@@ -658,30 +667,52 @@ export const SupportTenants: React.FC = () => {
 
       <AlphaOverview />
 
-      {/* The log (0129 T2), across every organisation. Each organisation's and
-          each migration's own page opens it filtered to them. */}
-      <p className="mb-2 text-sm">
-        <Link to="/support/log" className="text-blue-700 hover:underline">
-          {t('support.log.link')}
-        </Link>
-      </p>
+      {/* The three screens that read across every organisation, as buttons
+          under a heading of their own, as the hold and the search stand. The
+          owner, 2026-12-06, of the plain links that stood here: "I lacks
+          buttons; the log, invoice and money give back are plain links.
+          Please fit in the UX." Each is a link still, drawn as a button: it
+          opens a screen, and a screen reader says so. */}
+      <section aria-labelledby="support-records" className="mb-6">
+        <h2 id="support-records" className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+          {t('support.records.heading')}
+        </h2>
+        <div className="flex flex-wrap gap-2 text-sm">
+          {/* The log (0129 T2), across every organisation. Each organisation's
+              and each migration's own page opens it filtered to them. */}
+          <Link to="/support/log" className={OPENS_A_SCREEN}>
+            <ScrollText className="h-4 w-4" aria-hidden="true" />
+            {t('support.log.link')}
+          </Link>
+          {/* Reachable from here because it is reachable from nowhere else:
+              the organisations it concerns have been erased, so no tenant row
+              leads to it. A screen nobody can navigate to is the gap this
+              closed. */}
+          <Link to="/support/retained-invoices" className={OPENS_A_SCREEN}>
+            <ReceiptText className="h-4 w-4" aria-hidden="true" />
+            {t('support.retained.link')}
+          </Link>
+          {/* What the hourly invoice push asks the operator to give back by
+              hand, or watch (0111; the owner, 2026-10-11). Its mail says to
+              look here. */}
+          <Link to="/support/money-to-give-back" className={OPENS_A_SCREEN}>
+            <HandCoins className="h-4 w-4" aria-hidden="true" />
+            {t('support.money.link')}
+          </Link>
+        </div>
+      </section>
 
-      {/* Reachable from here because it is reachable from nowhere else: the
-          organisations it concerns have been erased, so no tenant row leads to
-          it. A screen nobody can navigate to is the gap this closed. */}
-      <p className="mb-2 text-sm">
-        <Link to="/support/retained-invoices" className="text-blue-700 hover:underline">
-          {t('support.retained.link')}
-        </Link>
-      </p>
+      <PlatformHold />
 
-      {/* What the hourly invoice push asks the operator to give back by hand,
-          or watch (0111; the owner, 2026-10-11). Its mail says to look here. */}
-      <p className="mb-4 text-sm">
-        <Link to="/support/money-to-give-back" className="text-blue-700 hover:underline">
-          {t('support.money.link')}
-        </Link>
-      </p>
+      <FindAPerson />
+
+      {/* The organisations, under a heading of their own, and with them what
+          is said while they load, when they cannot be read, and when there are
+          none: that sentence stood above the hold, far from the list it is
+          about. */}
+      <h2 id="support-organisations" className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-500">
+        {t('support.organisations.heading')}
+      </h2>
 
       {query.isLoading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
       {query.isError && <p className="text-sm text-red-700">{t('common.requestFailed')}</p>}
@@ -689,10 +720,6 @@ export const SupportTenants: React.FC = () => {
       {!query.isLoading && !query.isError && tenants.length === 0 && (
         <p className="text-sm text-gray-500">{t('support.noOrganisations')}</p>
       )}
-
-      <PlatformHold />
-
-      <FindAPerson />
 
       {tenants.length > 0 && (
         <div className="mb-2 flex flex-wrap items-center gap-2 text-sm">
@@ -723,7 +750,7 @@ export const SupportTenants: React.FC = () => {
           className="overflow-x-auto rounded-md border border-gray-200 bg-white"
           tabIndex={0}
           role="region"
-          aria-label={t('support.heading')}
+          aria-labelledby="support-organisations"
         >
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase tracking-wide text-gray-500">

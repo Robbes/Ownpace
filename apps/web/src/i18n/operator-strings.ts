@@ -124,6 +124,11 @@ export const OPERATOR_STRINGS = {
     'Names, states, counts and timings only; no message, event, contact or file is shown here.',
   'support.metadataOnly.why':
     'None can be: the database serves this surface a fixed list of columns.',
+  // The headings over the three screens that read across every organisation,
+  // and over the organisations themselves (the owner, 2026-12-06: the three
+  // were plain links, and the sentence below stood above the hold).
+  'support.records.heading': 'Records',
+  'support.organisations.heading': 'Organisations',
   'support.noOrganisations': 'No organisations to show.',
   // Under a list served a page at a time (workplan 0006 §P).
   'support.more': 'Show more',
