@@ -677,8 +677,9 @@ What they teach, for any test against a database or a clock:
   release `ci.yml`'s migration-lint downloads by URL and checks by its SHA-256 (against the community
   image's tags on Docker Hub, since upstream's git tags miss most releases), the stalwart-cli
   release `ci.yml`, `e2e.yml` and `e2e-managed.yml` install the same way (against upstream's git
-  tags), the binfmt and BuildKit images `images.yml` names in its actions' inputs (against the
-  digest of the channel each action ran before, `latest` and `buildx-stable-1`), the hadolint
+  tags), the BuildKit and SBOM generator images `images.yml` names in its actions' inputs
+  (against the digest of the channel each action ran before, `buildx-stable-1` and `stable-1`;
+  binfmt's too, against `latest`, until the emulator left on 2026-12-06), the hadolint
   image `hadolint.yml` runs (against Docker Hub's tags of its shape and major), the Semgrep image
   `semgrep.yml` runs (the same way), the Schemathesis image `schemathesis.yml` runs (the same
   way), the zizmor image `zizmor.yml` runs (against ghcr.io's tags of
@@ -703,9 +704,12 @@ What they teach, for any test against a database or a clock:
   the Nextcloud suites exercise, on a pull request that changes the leg, and on dispatch; on a
   GitHub-hosted runner, never a required check: the suites that talk to Nextcloud against the
   major the demo does not run (see "The second Nextcloud major" below).
-- `images.yml` — the three application images: an amd64 build-only check on a pull request that
-  touches a Dockerfile, `deploy/` or the workflow; a multi-arch build and publish on `main` and
-  on `v*` tags. On such a pull request only, `build (postgres)` also brings up `dev.yml`'s
+- `images.yml` — the four application images (api, web, selfhost and the worker), each platform
+  on a runner of its own, `ubuntu-24.04` and `ubuntu-24.04-arm`, with nothing emulated (since
+  2026-12-06; a pull request built amd64 alone until then): a build-only check of both on a pull
+  request that touches a Dockerfile, `deploy/` or the workflow; on `main` and on `v*` tags each
+  platform pushed by digest, and `publish` joins the two under the image's tags, signs the index
+  and reads its SBOMs back. On such a pull request only, `build (postgres)` also brings up `dev.yml`'s
   postgres and then the appliance's on a runner without their images, so compose builds
   `deploy/compose/postgres` and `deploy/selfhost/postgres`, and checks each runs as uid 70
   without gosu; it publishes nothing. The appliance's starts on the
@@ -931,7 +935,8 @@ against recorded runs, that `abandoned` one among them, and every event and chan
 red when the two disagree.
 
 Do **not** require `integration-tests (ubuntu-24.04)` / `(ubuntu-24.04-arm)`, nor
-`build (api|web|selfhost|worker)`, `build (postgres)`, `build (pgbouncer, amd64|arm64)` or
+`build (api|web|selfhost|worker, amd64|arm64)`, `publish (api|web|selfhost|worker)`,
+`build (postgres)`, `build (pgbouncer, amd64|arm64)` or
 `build (nginx, amd64|arm64)` from `images.yml`, nor `DAV suites on the second Nextcloud major` from `nextcloud-second-major.yml`,
 nor `Build (deploy/compose/goaccess)` from `script-images.yml`, nor `zizmor` from `zizmor.yml`.
 None is reported at all on some

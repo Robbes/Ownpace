@@ -1355,7 +1355,9 @@ jobs:
   #                                   once the owner adds it to the ruleset
   #                                   that holds the other three and this one)
   #
-  # DO NOT REQUIRE `build (api|web|selfhost)` from images.yml, nor its
+  # DO NOT REQUIRE `build (api|web|selfhost|worker, amd64|arm64)` from
+  # images.yml (`build (api|web|selfhost)` until 2026-12-06), nor its
+  # `publish (…)`, which never runs on a pull request, nor its
   # `build (postgres)` (0146 T15) and `build (trigger, amd64|arm64)` (0146
   # T16), even though you will see those checks on some pull requests. That
   # workflow's `pull_request`

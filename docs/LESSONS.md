@@ -167,6 +167,7 @@ reading a file drops off its entry by itself.
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
 - [a-password-a-workflow-spells-out](../scripts/a-password-a-workflow-spells-out.unit.test.ts) — A PASSWORD A WORKFLOW SPELLS OUT (workplan 0163, Status of 2026-11-23: an outside, read-only check of 5b51a82b found nine).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
+- [a-platform-built-under-an-emulator](../scripts/a-platform-built-under-an-emulator.unit.test.ts) — A PLATFORM BUILT UNDER AN EMULATOR: the published images' linux/arm64 halves were built under QEMU on an amd64 runner, and from Node 26.14.0 the emulator killed `pnpm install` now and then (`main`, 2026-12-05 and 06; the owner's yes of 2…
 - [a-rebuild-upstream-has-not-made](../scripts/a-rebuild-upstream-has-not-made.unit.test.ts) — A REBUILD UPSTREAM HAS NOT MADE (workplan 0119, 2026-11-13, for alpha.8): the pooler's image carried 79 high findings, every one fixed in Alpine, because the image was built once and never again.
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
 - [a-release-that-names-itself](../scripts/a-release-that-names-itself.unit.test.ts) — A RELEASE THAT NAMES ITSELF: nothing checked that a tag, the root `package.json` and `CHANGELOG.md` name the same release before the tag published images and a release (workplan 0146 T2).
@@ -5641,6 +5642,14 @@ Reads:
 - `deploy/compose/managed.yml`
 - `deploy/compose/remove-trigger-plane.sh`
 - `deploy/compose/stack-kind.sh`
+
+### [a-platform-built-under-an-emulator](../scripts/a-platform-built-under-an-emulator.unit.test.ts)
+
+A PLATFORM BUILT UNDER AN EMULATOR: the published images' linux/arm64 halves were built under QEMU on an amd64 runner, and from Node 26.14.0 the emulator killed `pnpm install` now and then (`main`, 2026-12-05 and 06; the owner's yes of 2…
+
+Reads:
+
+- `.github/workflows/images.yml`
 
 ### [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts)
 

@@ -46,7 +46,8 @@
  * database Atlas lints against from `docker://postgres/18`; and images.yml's
  * build job ran binfmt's `latest` and BuildKit's `buildx-stable-1` through
  * its actions' defaults. Each is a release named by its sha256 or digest now,
- * with a row here. This holds the stalwart-cli step as it holds Atlas's, by its
+ * with a row here (binfmt's until images.yml stopped emulating, 2026-12-06).
+ * This holds the stalwart-cli step as it holds Atlas's, by its
  * text and by running it, the install hints a developer reads to its release,
  * and every workflow to the rule: no `releases/latest` and no file or path
  * named `latest`, no `docker://` image without a digest, no action image
@@ -2641,7 +2642,8 @@ describe('the Trivy the Security Scan runs: a named release from GitHub, checked
  * database Atlas lints against from `docker://postgres/18`, and images.yml's
  * build job ran binfmt's `latest` and BuildKit's `buildx-stable-1` through
  * its actions' defaults, in the job that pushes and signs the published
- * images. Each is pinned now. This holds every workflow to it: no code line
+ * images. Each is pinned now (binfmt's left with the emulator, 2026-12-06).
+ * This holds every workflow to it: no code line
  * downloads from `releases/latest` or a URL whose path or file name says
  * `latest` (the Atlas download #1773 replaced passed in any workflow but
  * ci.yml until #1777's review), every `docker://` dev database carries a
@@ -2709,25 +2711,22 @@ describe('what CI fetches names its release: no `releases/latest`, no floating d
 
   it('refuses an action image left to its default, a channel tag, or a tag with no digest, each by a mutation of images.yml', () => {
     const images = REAL.read(ACTION_IMAGES_WORKFLOW)!;
-    const [qemu, buildkit] = actionImages(images);
+    const buildkit = actionImages(images).find((i) => i.action === 'docker/setup-buildx-action');
     const mutate = (from: string | RegExp, to: string): string => {
       const next = images.replace(from, to);
       expect(next, String(from)).not.toBe(images);
       return next;
     };
-    expect(() => actionImages(mutate(/\n +with:\n +image: docker\.io\/tonistiigi\/binfmt:\S+/, ''))).toThrow(/names no image in `image`, so it runs its default, `tonistiigi\/binfmt:latest`/);
     expect(() => actionImages(mutate(/\n +with:\n +driver-opts: image=moby\/buildkit:\S+/, ''))).toThrow(/names no image in `driver-opts`, so it runs its default, `moby\/buildkit:buildx-stable-1`/);
-    expect(() => actionImages(mutate(qemu!.ref, `docker.io/tonistiigi/binfmt:latest@${qemu!.digest}`))).toThrow(/not a release tag and its digest/);
     expect(() => actionImages(mutate(buildkit!.ref, `moby/buildkit:buildx-stable-1@${buildkit!.digest}`))).toThrow(/not a release tag and its digest/);
     expect(() => actionImages(mutate(buildkit!.ref, `moby/buildkit:${buildkit!.tag}`))).toThrow(/not a release tag and its digest/);
-    expect(() => actionImages(mutate(qemu!.ref, `docker.io/tonistiigi/binfmt@${qemu!.digest}`))).toThrow(/not a release tag and its digest/);
     expect(() => actionImages(mutate(buildkit!.ref, `moby/buildkit:v0.34.0-rc1@${buildkit!.digest}`))).toThrow(/not a release tag and its digest/);
     // The docker driver starts no BuildKit container, so it needs no image.
     expect(
       actionImages(mutate(/driver-opts: image=moby\/buildkit:\S+/, 'driver: docker'))
         .map((i) => i.action)
         .filter((a) => a !== 'docker/build-push-action'),
-    ).toEqual(['docker/setup-qemu-action']);
+    ).toEqual([]);
   });
 
   it('refuses an SBOM left to BuildKit\'s default generator, or one named by a channel tag, by a mutation of images.yml (SBOM-1, 2026-11-24)', () => {
@@ -2765,10 +2764,13 @@ describe('what CI fetches names its release: no `releases/latest`, no floating d
       });
     }
     const moved = `sha256:${'7'.repeat(64)}`;
-    const after = await routineRows(REAL, fakeNet(registry({ [`moby/buildkit:${ACTION_IMAGES[1]!.channel}`]: moved })));
+    const spec = ACTION_IMAGES.find((s) => s.repo === 'moby/buildkit')!;
+    const after = await routineRows(REAL, fakeNet(registry({ [`moby/buildkit:${spec.channel}`]: moved })));
     const buildkit = after.rows.find((r) => r.name === 'moby/buildkit');
-    expect(buildkit).toMatchObject({ newest: `buildx-stable-1@${moved}`, state: 'behind', notes: [channelNote(ACTION_IMAGES[1]!)] });
-    expect(after.rows.find((r) => r.name === 'tonistiigi/binfmt')).toMatchObject({ state: 'current' });
+    expect(buildkit).toMatchObject({ newest: `buildx-stable-1@${moved}`, state: 'behind', notes: [channelNote(spec)] });
+    expect(after.rows.find((r) => r.name === 'docker/buildkit-syft-scanner')).toMatchObject({ state: 'current' });
+    // The emulator's image left with the emulator (2026-12-06): no row reads it.
+    expect(after.rows.map((r) => r.name)).not.toContain('tonistiigi/binfmt');
     expect(summaryOf(after.rows, after.status).body).toContain(`- \`moby/buildkit\` (${ACTION_IMAGES_WORKFLOW}): `);
   });
 });

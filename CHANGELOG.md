@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Each published image builds its two platforms on machines of their own, and nothing is
+  emulated** (the owner, 2026-12-06: *"Yes"*, to building them natively in alpha.30).
+  `images.yml` built linux/arm64 under QEMU on an amd64 runner, and from Node 26.14.0 the emulator
+  killed `pnpm install` in an arm64 build now and then (Images runs #3451, #3452 and #3458 on
+  `main`: *"qemu: uncaught target signal 4 (Illegal instruction)"*). Each image now builds once per
+  platform, on GitHub's `ubuntu-24.04` and `ubuntu-24.04-arm` runners, on a pull request too, so
+  the arm64 half is proven before the merge that publishes it. On `main` and on a tag each
+  platform is pushed by digest, and a `publish` job per image joins the two under the image's tags
+  (`edge` and `sha-<commit>`, or the version), signs that index and reads its SBOMs back, as the
+  one build job did before: a release is verified against the same index of both platforms, the
+  same signature and the same SBOM files. An image of which one platform did not build leaves every
+  image's tags where they were. The emulator's binfmt pin, and its row in the pin watch, are gone;
+  `scripts/a-platform-built-under-an-emulator.unit.test.ts` refuses an emulator in any workflow.
+
 ### Fixed
 
 - **A pass queued for a migration its owner then deleted ends without an error** (the owner,

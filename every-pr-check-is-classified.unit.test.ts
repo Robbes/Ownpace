@@ -83,10 +83,20 @@ const REQUIRED_OUTSIDE_CI = new Set([
  * to explain it, and no amount of re-running fixes it.
  */
 const NOT_REQUIRABLE = new Map([
+  // images.yml's application images: one leg per image and platform since
+  // 2026-12-06, `build (api, amd64)` to `build (worker, arm64)`, each on a
+  // runner of its platform, and `publish` joining each image's two on main and
+  // on a tag (one leg per image, `build (api)`, until then).
   [
-    'build',
+    'build (${{ matrix.image }}, ${{ matrix.arch }})',
     'images.yml carries a `paths:` filter on its pull_request trigger, so on a PR ' +
       'touching none of those paths the workflow never runs and the context is never reported.',
+  ],
+  [
+    'publish (${{ matrix.image }})',
+    "images.yml runs this job off pull requests alone (`if: github.event_name != 'pull_request'`), " +
+      "so on a pull request it is reported as skipped, and the workflow's `paths:` filter keeps it " +
+      'off most pull requests altogether. Required, it would gate nothing; the build legs it joins are the check.',
   ],
   // nextcloud-second-major.yml (workplan 0119, Status of 2026-10-25). It runs on
   // a pull request only when that pull request changes how it runs, so most
