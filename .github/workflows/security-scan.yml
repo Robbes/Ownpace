@@ -401,11 +401,12 @@ jobs:
       # WHICH FILE: `trivy_<version>_Linux-64bit.tar.gz` and
       # `trivy_<version>_Linux-ARM64.tar.gz`, the names the install script
       # picks for x86_64 and aarch64. Each SHA-256 is the one the release's
-      # `trivy_0.76.2_checksums.txt` gives and the one read from the
-      # downloaded archive itself (2026-11-07), whose `trivy` is a static
+      # `trivy_0.77.0_checksums.txt` gives and the one read from the
+      # downloaded archive itself (2026-12-06), whose `trivy` is a static
       # x86-64 or aarch64 ELF whose Go build information names the module at
-      # v0.76.2, built clean from the release's tag commit `3f6334d2`. That
-      # it reports `Version: 0.76.2` is this step's own last check.
+      # v0.77.0, built clean with Go 1.27.4 from the release's tag commit
+      # `4443afac`. That it reports `Version: 0.77.0` is this step's own last
+      # check.
       #
       # Retried as the stalwart-cli step in ci.yml is: FIVE ATTEMPTS, 5, 15, 45
       # AND 135 SECONDS APART, THEN FAIL LOUD, and a wrong sum is never retried.
@@ -426,9 +427,9 @@ jobs:
       # trivy-action step, in one pull request.
       - name: Install Trivy from its GitHub release, checked by its sha256
         env:
-          INSTALL_TRIVY_VERSION: v0.76.2
-          INSTALL_TRIVY_SHA256_AMD64: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
-          INSTALL_TRIVY_SHA256_ARM64: ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+          INSTALL_TRIVY_VERSION: v0.77.0
+          INSTALL_TRIVY_SHA256_AMD64: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          INSTALL_TRIVY_SHA256_ARM64: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -489,19 +490,20 @@ jobs:
           # Dependabot moves the action, not that default: v0.36.0 is still its
           # newest release. The
           # vulnerability database updates daily either way; this is the engine
-          # (parsers, detection). v0.76.2 is from 2026-11-05 (its assets
-          # uploaded 12:50 UTC): v0.76.1 with four dependency moves backported
-          # (golang.org/x/net 0.62.0, go-jose v4 4.1.6, a common group of
-          # fourteen, and alpine 3.24.3 in Trivy's own images, which nothing
-          # here pulls), and Trivy's own code unchanged: between the two tags
-          # only go.mod, go.sum, its Dockerfiles and its release files move.
-          # It is three days old, the age CONTRIBUTING.md asks of a
-          # dependency, on 2026-11-08. scripts/idp-pin-watch.mjs reads every
+          # (parsers, detection). v0.77.0 is from 2026-12-01 (its assets
+          # uploaded 10:54 UTC), the minor after v0.76: built-in checks of
+          # cryptographic assets, Ubuntu 26.10, and fixes in its Alpine, npm,
+          # yarn, Java, Rust and misconfiguration readers among others
+          # (upstream's CHANGELOG.md at the tag). A .trivyignore it cannot
+          # read now fails the run; this repository has none. It is taken
+          # inside the three-day floor CONTRIBUTING.md asks of a dependency,
+          # on the owner's words of 2026-12-06 for alpha.31: "I waive the
+          # nights and waiting." scripts/idp-pin-watch.mjs reads every
           # Trivy step's version: and keeps an issue open while a newer Trivy
           # exists.
           # Raise when Dependabot takes trivy-action > v0.36.0. Every Trivy step
           # must name one: held by a-gate-on-a-version-nothing-ships.
-          version: v0.76.2
+          version: v0.77.0
           # The binary the step above installed and checked, on the PATH: never
           # setup-trivy's own install, which fetches from get.trivy.dev.
           skip-setup-trivy: true
@@ -961,11 +963,12 @@ jobs:
       # WHICH FILE: `trivy_<version>_Linux-64bit.tar.gz` and
       # `trivy_<version>_Linux-ARM64.tar.gz`, the names the install script
       # picks for x86_64 and aarch64. Each SHA-256 is the one the release's
-      # `trivy_0.76.2_checksums.txt` gives and the one read from the
-      # downloaded archive itself (2026-11-07), whose `trivy` is a static
+      # `trivy_0.77.0_checksums.txt` gives and the one read from the
+      # downloaded archive itself (2026-12-06), whose `trivy` is a static
       # x86-64 or aarch64 ELF whose Go build information names the module at
-      # v0.76.2, built clean from the release's tag commit `3f6334d2`. That
-      # it reports `Version: 0.76.2` is this step's own last check.
+      # v0.77.0, built clean with Go 1.27.4 from the release's tag commit
+      # `4443afac`. That it reports `Version: 0.77.0` is this step's own last
+      # check.
       #
       # Retried as the stalwart-cli step in ci.yml is: FIVE ATTEMPTS, 5, 15, 45
       # AND 135 SECONDS APART, THEN FAIL LOUD, and a wrong sum is never retried.
@@ -986,9 +989,9 @@ jobs:
       # trivy-action step, in one pull request.
       - name: Install the image scan's Trivy from its GitHub release, checked by its sha256
         env:
-          INSTALL_TRIVY_VERSION: v0.76.2
-          INSTALL_TRIVY_SHA256_AMD64: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
-          INSTALL_TRIVY_SHA256_ARM64: ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+          INSTALL_TRIVY_VERSION: v0.77.0
+          INSTALL_TRIVY_SHA256_AMD64: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          INSTALL_TRIVY_SHA256_ARM64: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -1045,7 +1048,7 @@ jobs:
           # a-gate-on-a-version-nothing-ships holds each Trivy step to an
           # exact release; an-image-nobody-scanned holds this one to the job
           # above's.
-          version: v0.76.2
+          version: v0.77.0
           # The binary the step above installed and checked, on the PATH: never
           # setup-trivy's own install, which fetches from get.trivy.dev.
           skip-setup-trivy: true
@@ -1336,9 +1339,9 @@ jobs:
       # each line is there); a-pin-that-knows-it-is-behind holds every copy.
       - name: Install the pull request scan's Trivy from its GitHub release, checked by its sha256
         env:
-          INSTALL_TRIVY_VERSION: v0.76.2
-          INSTALL_TRIVY_SHA256_AMD64: bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf
-          INSTALL_TRIVY_SHA256_ARM64: ab9d51f86e6a5fb936f605faff6b593ac51bc378fff4d3e8b9d58358b9c367c3
+          INSTALL_TRIVY_VERSION: v0.77.0
+          INSTALL_TRIVY_SHA256_AMD64: c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6
+          INSTALL_TRIVY_SHA256_ARM64: fd74c0251b136a68532f1cdbe38c3a52c2da1b4f11b0b81f643babfbc36ca595
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -1392,7 +1395,7 @@ jobs:
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           # The Trivy the jobs above name: raise them together.
-          version: v0.76.2
+          version: v0.77.0
           # The binary the step above installed and checked, on the PATH.
           skip-setup-trivy: true
           scan-type: image
