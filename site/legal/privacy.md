@@ -10,9 +10,11 @@
   Still 1.0, edited in place on 2026-12-06, in both languages, on the owner's words that day:
   "We have no users yet, so text versioning stays 1.0". Why: ADR-0037's TLS floors for the named providers are built
   (workplan 0185 T2), and privacy-tls-wording (a) promised §11 a line once they were. What
-  changed: §11 says, after the certificate sentence, that connections to Microsoft, Google and
-  Dropbox use TLS 1.3 or are refused before anything is sent, and that every test of a
-  connection shows the TLS version each of its connections used. The Last updated line moved to
+  changed: §11 says, after the certificate sentence, that connections to Microsoft Graph and
+  Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or are refused before anything is
+  sent, and that every test of a connection shows the TLS version each of its connections used.
+  Exchange Online's mail servers are not in that sentence: they keep TLS 1.2 as the floor, as
+  nothing has read them negotiate TLS 1.3 (workplan 0185 §5). The Last updated line moved to
   2026-12-06, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
 
   Still 1.0, edited in place on 2026-11-29, in both languages, on the owner's words that evening:
@@ -1574,8 +1576,8 @@ work. In the Netherlands that is the **Autoriteit Persoonsgegevens**
 Credentials encrypted with AES-256-GCM, under a key kept apart from the database that holds
 them: in the service's own configuration, and in the settings of the background tasks, both on
 the same machine. Connections to your providers are encrypted with TLS, and the provider's
-certificate is checked. Connections to Microsoft, Google and Dropbox use TLS 1.3, or are refused
-before anything is sent. Every test of a connection shows the TLS version each of its connections
+certificate is checked. Connections to Microsoft Graph and Microsoft's sign-in, to Google and to
+Dropbox use TLS 1.3, or are refused before anything is sent. Every test of a connection shows the TLS version each of its connections
 used. An address you type yourself that starts with http:// is reached as
 typed, and that connection is not encrypted. Organisations are kept apart in the
 database itself through row-level security, for the app's requests and for the background tasks

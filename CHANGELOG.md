@@ -17,16 +17,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the list, hybrid included. ML-KEM alone is never used: the hybrid holds while either half holds.
   `docs/cryptography.md` says, for a reader outside the project, what is encrypted, with what,
   what a quantum computer changes and what the operator checks.
-- **Connections to Microsoft, Google and Dropbox take nothing below TLS 1.3, and every Test says
-  the TLS version its connections used** (workplan 0185 T2; ADR-0037 decision 5, its first half,
-  decided 2026-08-19). The hybrid post-quantum key exchange needs TLS 1.3, and the three all serve
-  it. The floor is set in every path that reaches them: the requests through `fetch` and
-  `tenantFetch`, Microsoft's sign-in library (through a network client of ours, as msal-node 7
-  offers no agent options), the IMAP clients for Gmail and Microsoft 365, and a notification
-  relay at either. The hosts are suffix rules in one list (`packages/shared/src/tls-floor-hosts.ts`),
-  each taken from a host the code reaches. A provider that answers below TLS 1.3 is refused in one
-  sentence, in English and Dutch: its connection is older than we accept, and nothing was sent.
-  Apple, customers' own servers and everything else keep TLS 1.2 as the floor. Each door that tests
+- **Connections to Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox take nothing
+  below TLS 1.3, and every Test says the TLS version its connections used** (workplan 0185 T2;
+  ADR-0037 decision 5, its first half, decided 2026-08-19). The hybrid post-quantum key exchange
+  needs TLS 1.3, and these all serve it. The floor is set in every path that reaches them: the
+  requests through `fetch` and `tenantFetch`, Microsoft's sign-in library (through a network
+  client of ours, as msal-node 7 offers no agent options), the IMAP clients for Gmail, and a
+  notification relay at Gmail. The hosts are suffix rules in one list
+  (`packages/shared/src/tls-floor-hosts.ts`), each taken from a host the code reaches. A provider
+  that answers below TLS 1.3 is refused in one sentence, in English and Dutch: its connection is
+  older than we accept, and nothing was sent. Exchange Online's IMAP and SMTP, Apple, customers'
+  own servers and everything else keep TLS 1.2 as the floor: nothing has read Exchange's mail
+  servers negotiate TLS 1.3, and held to it they would refuse every Microsoft mailbox. Each door that tests
   a connection answers `tls`, each host and its version (`null` without TLS), the qualification's
   connections included, and the Accounts page and the add-account form show it on one line. The
   restriction of customers' servers to ECDHE and AEAD suites waits for what those versions show.

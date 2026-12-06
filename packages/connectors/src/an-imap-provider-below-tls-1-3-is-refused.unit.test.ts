@@ -3,6 +3,11 @@
  * An IMAP provider below TLS 1.3 is refused, and the version is noted
  * (workplan 0185 T2; ADR-0037 decision 5).
  *
+ * Exchange Online's IMAP (`outlook.office365.com`) is not held to TLS 1.3:
+ * nothing has read it negotiate 1.3 (`tls-floor-hosts.ts` says why), so it
+ * takes a TLS 1.2 server here, source and writer, and the list cannot regain
+ * it silently.
+ *
  * imapflow opens its own socket, so the floor reaches it as TLS options
  * (`tlsFloorFor`) and the version is noted once it is connected
  * (`noteTlsVersion`). A mail server on this machine speaks TLS 1.2 only and
@@ -82,13 +87,24 @@ describe('an IMAP provider below TLS 1.3 is refused (workplan 0185 T2)', () => {
     expect((refused as TlsOlderThanWeAccept).provider).toBe('Google');
   });
 
-  it("refuses Microsoft's IMAP for the writer too", async () => {
-    const target = new ImapFlowDavMailTarget({ host: 'outlook.office365.com', port, tls: true, username: 'u', password: 'p' });
+  it("refuses Google's IMAP for the writer too", async () => {
+    const target = new ImapFlowDavMailTarget({ host: 'imap.gmail.com', port, tls: true, username: 'u', password: 'p' });
     const refused = await target.connect().then(
       () => undefined,
       (error: unknown) => error,
     );
     expect(refused).toBeInstanceOf(TlsOlderThanWeAccept);
+  });
+
+  it("takes Exchange Online's IMAP at TLS 1.2, source and writer: it keeps the default floor", async () => {
+    const { tls } = await tlsVersionsSeenDuring(async () => {
+      const client = await source('outlook.office365.com').connect();
+      await client.logout();
+      const target = new ImapFlowDavMailTarget({ host: 'outlook.office365.com', port, tls: true, username: 'u', password: 'p' });
+      await target.connect();
+      await target.disconnect();
+    });
+    expect(tls).toEqual([{ host: 'outlook.office365.com', version: 'TLSv1.2' }]);
   });
 
   it("takes a customer's mail server at TLS 1.2, and notes the version for the Test", async () => {

@@ -24,7 +24,6 @@ describe('the providers held to TLS 1.3 (workplan 0185 T2)', () => {
     expect(TLS_1_3_HOSTS.map(({ suffix, provider }) => `${provider} ${suffix}`)).toEqual([
       'Microsoft graph.microsoft.com',
       'Microsoft microsoftonline.com',
-      'Microsoft office365.com',
       'Google googleapis.com',
       'Google googleusercontent.com',
       'Google google.com',
@@ -38,7 +37,6 @@ describe('the providers held to TLS 1.3 (workplan 0185 T2)', () => {
   it.each([
     ['graph.microsoft.com', 'Microsoft'],
     ['login.microsoftonline.com', 'Microsoft'],
-    ['outlook.office365.com', 'Microsoft'],
     ['www.googleapis.com', 'Google'],
     ['oauth2.googleapis.com', 'Google'],
     ['apidata.googleusercontent.com', 'Google'],
@@ -56,6 +54,10 @@ describe('the providers held to TLS 1.3 (workplan 0185 T2)', () => {
   });
 
   it.each([
+    // Exchange Online's IMAP and SMTP keep the default floor: nothing has read
+    // either negotiate TLS 1.3 (tls-floor-hosts.ts says why).
+    'outlook.office365.com',
+    'smtp.office365.com',
     // Apple keeps the default floor, as the owner's choice named three.
     'imap.mail.me.com',
     'caldav.icloud.com',
@@ -106,8 +108,10 @@ describe('the providers held to TLS 1.3 (workplan 0185 T2)', () => {
   });
 
   it('adds the floor to the TLS options of a client that opens its own socket, for a named provider only', () => {
-    expect(tlsFloorFor('outlook.office365.com')).toEqual({ minVersion: 'TLSv1.3' });
+    expect(tlsFloorFor('imap.gmail.com')).toEqual({ minVersion: 'TLSv1.3' });
     expect(tlsFloorFor('smtp.gmail.com')).toEqual({ minVersion: 'TLSv1.3' });
+    expect(tlsFloorFor('outlook.office365.com')).toEqual({});
+    expect(tlsFloorFor('smtp.office365.com')).toEqual({});
     expect(tlsFloorFor('imap.mail.me.com')).toEqual({});
   });
 

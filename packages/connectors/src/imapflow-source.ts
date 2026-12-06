@@ -183,9 +183,10 @@ export class ImapFlowSource implements SourceConnector {
       // in the mapping, which arrives here as `rejectUnauthorized: false` —
       // a per-config decision an operator can read, never a default.
       //
-      // TLS 1.3 TO GOOGLE AND MICROSOFT (workplan 0185 T2): `imap.gmail.com`
-      // and `outlook.office365.com` take nothing older, by the name that was
-      // typed; every other mail server keeps Node's default floor, TLS 1.2.
+      // TLS 1.3 TO GOOGLE (workplan 0185 T2): `imap.gmail.com` takes nothing
+      // older, by the name that was typed; every other mail server keeps
+      // Node's default floor, TLS 1.2, Exchange Online's among them
+      // (`tls-floor-hosts.ts` says why).
       tls: { ...tlsFloorFor(this.config.host), rejectUnauthorized: this.config.rejectUnauthorized ?? true },
       // imapflow logs every command at info level by default, which would put
       // mailbox names and message counts into the worker's log for every pass.

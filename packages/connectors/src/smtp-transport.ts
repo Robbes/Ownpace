@@ -83,9 +83,9 @@ export function smtpTransport(smtp: SmtpSettings, timeouts?: SmtpTimeouts): Mail
       // implicit TLS, the connection must upgrade or the send fails. A catcher
       // with no login is untouched.
       ...(smtp.user && !smtp.secure ? { requireTLS: true } : {}),
-      // TLS 1.3 to a relay at Google or Microsoft (`smtp.gmail.com`,
-      // `smtp.office365.com`), and Node's default floor for any other
-      // (workplan 0185 T2). The self-signed opt-out only ever reaches
+      // TLS 1.3 to a relay at Google (`smtp.gmail.com`), and Node's default
+      // floor for any other, Exchange Online's among them (workplan 0185 T2,
+      // `tls-floor-hosts.ts`). The self-signed opt-out only ever reaches
       // nodemailer when the setting survived `readNotifierConfig`, which
       // refuses it outright in production.
       ...(Object.keys(tls).length > 0 ? { tls } : {}),

@@ -7,7 +7,8 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
   Still 1.0, edited in place on 2026-12-06 (the owner: "We have no users yet, so text versioning stays 1.0"): §11 says that
-  connections to Microsoft, Google and Dropbox use TLS 1.3 or are refused, and that every test of
+  connections to Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or
+  are refused, and that every test of
   a connection shows the TLS version it used (workplan 0185 T2). privacy.md's briefing has what
   changed and why.
   Still 1.0, edited in place on 2026-11-29 (the owner: "§9: ok", then "approve the alpha's legal
@@ -854,9 +855,10 @@ werkt. In Nederland is dat de **Autoriteit Persoonsgegevens** (autoriteitpersoon
 Toegangsgegevens versleuteld met AES-256-GCM, onder een sleutel die apart van de database met
 die gegevens wordt bewaard: in de eigen configuratie van de dienst, en in de instellingen van de
 achtergrondtaken, allebei op dezelfde machine. Verbindingen met uw aanbieders zijn versleuteld
-met TLS, en het certificaat van de aanbieder wordt gecontroleerd. Verbindingen met Microsoft,
-Google en Dropbox gebruiken TLS 1.3, of worden geweigerd voordat er iets is verzonden. Elke test
-van een verbinding laat zien welke TLS-versie elk van haar verbindingen gebruikte. Een adres dat
+met TLS, en het certificaat van de aanbieder wordt gecontroleerd. Verbindingen met Microsoft
+Graph en de aanmelding van Microsoft, met Google en met Dropbox gebruiken TLS 1.3, of worden
+geweigerd voordat er iets is verzonden. Elke test van een verbinding laat zien welke TLS-versie
+elk van haar verbindingen gebruikte. Een adres dat
 u zelf typt en
 dat begint met http://, wordt bereikt zoals getypt, en die verbinding is niet versleuteld.
 Organisaties worden in de database zelf van elkaar gescheiden via row-level

@@ -52,11 +52,13 @@ On the self-hosted appliance, a browser's connection is its operator's: it ends 
 TLS.
 
 The hybrid needs TLS 1.3. A server that only speaks TLS 1.2 connects with a classical exchange.
-Built for alpha.31 (workplan 0185 T2): connections to Microsoft, Google and Dropbox refuse anything
-below TLS 1.3, in every path that reaches them (`fetch`, Microsoft's sign-in library, IMAP and the
-mail relay), with a sentence that says nothing was sent; and every connection check (*Test*) shows
-the TLS version each of its connections used. Customers' own servers, Apple and everything else
-keep TLS 1.2 as the floor; whether to restrict them to ECDHE and AEAD suites waits for what those
+Built for alpha.31 (workplan 0185 T2): connections to Microsoft Graph and Microsoft's sign-in, to
+Google and to Dropbox refuse anything below TLS 1.3, in every path that reaches them (`fetch`,
+Microsoft's sign-in library, Gmail's IMAP and a mail relay at Gmail), with a sentence that says
+nothing was sent; and every connection check (*Test*) shows the TLS version each of its
+connections used. Exchange Online's IMAP and SMTP keep TLS 1.2 as the floor, because nothing has
+read them negotiate TLS 1.3 (workplan 0185 §5 says why); so do customers' own servers, Apple and
+everything else; whether to restrict them to ECDHE and AEAD suites waits for what those
 versions show. The hosts held to TLS 1.3 are one list:
 [`packages/shared/src/tls-floor-hosts.ts`](../packages/shared/src/tls-floor-hosts.ts).
 

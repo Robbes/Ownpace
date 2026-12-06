@@ -16,9 +16,18 @@
  *
  * THE LIST IS SUFFIX RULES, each taken from a host the code reaches:
  *
- * - Microsoft: Graph (`graph.microsoft.com`), its sign-in and token endpoints
- *   (`login.microsoftonline.com`), and Exchange Online's IMAP and SMTP
- *   (`outlook.office365.com`, `smtp.office365.com`).
+ * - Microsoft: Graph (`graph.microsoft.com`) and its sign-in and token
+ *   endpoints (`login.microsoftonline.com`), the two ADR-0037 decision 5 names.
+ *   NOT Exchange Online's IMAP and SMTP (`outlook.office365.com:993`,
+ *   `smtp.office365.com:587`): they keep the default floor, TLS 1.2 with 1.3
+ *   where the server offers it. Nothing in this repository has read the
+ *   version either negotiates; Microsoft's own documentation gives "TLS 1.2
+ *   or TLS 1.3" for client submission and for IMAP and POP, and a report on
+ *   Microsoft's Q&A in 2024 says the IMAP endpoint did not negotiate TLS 1.3
+ *   (both read in the review of workplan 0185 T2, 2026-12-06). Held to 1.3 and
+ *   speaking only 1.2, they would refuse every Microsoft IMAP and SMTP
+ *   connection. What brings them back: a reading that both negotiate TLS 1.3,
+ *   which a Test against them now shows (`tls`).
  * - Google: its APIs and OAuth token endpoint (`*.googleapis.com`), CalDAV and
  *   CardDAV (`apidata.googleusercontent.com`), its sign-in pages
  *   (`accounts.google.com`), Gmail's IMAP and SMTP (`imap.gmail.com`,
@@ -55,7 +64,6 @@ export interface TlsFloorRule {
 export const TLS_1_3_HOSTS: ReadonlyArray<TlsFloorRule> = [
   { suffix: 'graph.microsoft.com', provider: 'Microsoft' },
   { suffix: 'microsoftonline.com', provider: 'Microsoft' },
-  { suffix: 'office365.com', provider: 'Microsoft' },
   { suffix: 'googleapis.com', provider: 'Google' },
   { suffix: 'googleusercontent.com', provider: 'Google' },
   { suffix: 'google.com', provider: 'Google' },

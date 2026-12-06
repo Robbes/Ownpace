@@ -3,10 +3,12 @@
  * A mail relay at a named provider keeps the TLS floor (workplan 0185 T2).
  *
  * The notifications go out through whatever relay the operator sets, and
- * that can be Gmail's or Microsoft 365's (`smtp.gmail.com`,
- * `smtp.office365.com`). nodemailer opens its own socket, so the floor
- * reaches it as TLS options, as it reaches imapflow; any other relay keeps
- * Node's default floor. Read from what nodemailer is handed.
+ * that can be Gmail's (`smtp.gmail.com`), held to TLS 1.3. nodemailer opens
+ * its own socket, so the floor reaches it as TLS options, as it reaches
+ * imapflow. Any other relay keeps Node's default floor, Exchange Online's
+ * (`smtp.office365.com`) among them: nothing has read it negotiate TLS 1.3
+ * (`tls-floor-hosts.ts`). Read from what nodemailer is handed: the floor is
+ * chosen by the relay's name alone.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -32,12 +34,12 @@ async function optionsFor(host: string, extra: Record<string, unknown> = {}): Pr
 }
 
 describe('a mail relay at a named provider keeps the TLS floor (workplan 0185 T2)', () => {
-  it.each(['smtp.gmail.com', 'smtp.office365.com'])('holds %s to TLS 1.3', async (host) => {
-    expect((await optionsFor(host))['tls']).toEqual({ minVersion: 'TLSv1.3' });
+  it('holds smtp.gmail.com to TLS 1.3', async () => {
+    expect((await optionsFor('smtp.gmail.com'))['tls']).toEqual({ minVersion: 'TLSv1.3' });
   });
 
-  it('leaves any other relay at the default floor', async () => {
-    expect((await optionsFor('smtp.example.org'))['tls']).toBeUndefined();
+  it.each(['smtp.office365.com', 'smtp.example.org'])('leaves %s at the default floor', async (host) => {
+    expect((await optionsFor(host))['tls']).toBeUndefined();
   });
 
   it('keeps the dev relay opt-out beside the floor', async () => {

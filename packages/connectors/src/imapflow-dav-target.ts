@@ -151,7 +151,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       port: this.config.port,
       secure: this.config.tls,
       auth: { user: this.config.username, pass: this.config.password },
-      // TLS 1.3 to Google and Microsoft, as `ImapFlowSource` (workplan 0185 T2).
+      // TLS 1.3 to Google, as `ImapFlowSource` (workplan 0185 T2).
       tls: { ...tlsFloorFor(this.config.host), rejectUnauthorized: this.config.rejectUnauthorized ?? true },
       // imapflow logs every command at info level by default, which would put
       // mailbox names and message counts in the worker's log for every write.
