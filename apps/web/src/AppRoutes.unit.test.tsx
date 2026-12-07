@@ -170,6 +170,23 @@ describe('the managed-only screens still mount on managed', () => {
   // stopped being a theoretical gap when Billing became a lazily-loaded chunk
   // (ADR-0036): a route whose element never resolves fails silently, under a
   // Suspense fallback, on the only edition that has the screen.
+  // Billing's chunk takes a moment to arrive, and its fallback was `null`: no
+  // h1 and nothing heard while it loaded, since the bar's name there is a
+  // line of text (0159 §6 item 2). The fallback says what Billing's own
+  // loading state says. FIRST in this file to render Billing: React.lazy
+  // keeps the module once it has arrived, so after `/billing mounts the
+  // billing screen` the fallback never shows, and this fails rather than
+  // passing on nothing.
+  it('/billing has its h1, and says it is loading, before its chunk arrives', async () => {
+    renderAt('/billing');
+    expect(screen.queryByText('screen:billing')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent)).toEqual(['Billing']);
+    expect(screen.getByRole('status')).toHaveTextContent('Loading…');
+
+    expect(await screen.findByText('screen:billing')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
   it('/billing mounts the billing screen', async () => {
     renderAt('/billing');
 

@@ -355,6 +355,23 @@ describe('the header on per-mapping routes (T3)', () => {
     expect(within(screen.getByRole('banner')).getByRole('heading', { level: 1, name: 'Help' })).toBeInTheDocument();
   });
 
+  // A person's page and Decisions draw their own h1 on the appliance too (0159
+  // §6 item 1): the bar's name was a second h1 there, since the list was
+  // managed-only.
+  it.each(['/people/implicit', '/decisions'])('is not a second h1 on the appliance’s %s either', (path) => {
+    editionFlag.selfhost = true;
+    renderLayout(path);
+    const banner = screen.getByRole('banner');
+    expect(banner.textContent).not.toBe('');
+    expect(within(banner).queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('stays the h1 on the appliance’s queues, which draw none', () => {
+    editionFlag.selfhost = true;
+    renderLayout('/moves');
+    expect(within(screen.getByRole('banner')).getByRole('heading', { level: 1, name: 'Moves' })).toBeInTheDocument();
+  });
+
   // Recommend someone and the operator's Gifts draw their own h1 (workplans 0172, 0177).
   it.each(['/give', '/gifts'])('is not a second h1 on %s either', (path) => {
     authState.user = { name: 'A', email: 'a@acme.test', role: 'owner' };

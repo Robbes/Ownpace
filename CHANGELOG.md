@@ -80,6 +80,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
   production package.
 
+### Fixed
+
+- **Five small slips the screen sweep left** (workplan 0159 §6, items 1, 2, 7, 11 and 15). On the
+  appliance a person's page and *Decisions* had two top headings, the bar's and the page's; now
+  the page's alone. *Billing* had no heading while its part of the app loaded; it shows its title
+  and a spinner a screen reader announces. A person's error and not-found states showed *←
+  Migrations* right above the heading *Migrations*; those two states no longer show the link. With *Technical details*
+  open, a finding we have no sentence for showed its text twice; the fold now names it by its id.
+  And three runbooks said *Trigger sync* where the button says *Sync now*, and two Microsoft 365
+  docs quoted *Through our own app* where the screen says *Through your organisation's app*. No
+  words on any screen are new or changed.
+
 ## [0.2.0-alpha.30] - 2026-12-06
 
 A sync pass that was queued for a migration its owner then deleted ends without an error, where it

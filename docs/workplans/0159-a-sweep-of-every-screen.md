@@ -2,7 +2,18 @@
 
 > **In one line:** Every screen of the managed app and the public site, in English and Dutch, on a phone and a desktop, looked at as a tester meets it: what reads wrong, does not fit or a screen reader cannot follow is fixed where the words are ours, and put to the owner where they are the owner's.
 
-## Status — 2026-11-19 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: five follow-ups of §6 closed for alpha.31** (1, 2, 7, 11 and 15), each still true on
+`main` at `10494e06` when read, each with a test that failed first. No string is new or changed:
+the screens use keys that exist, and the docs quote the buttons' words. (1) A person's page and
+Decisions draw their own `<h1>` on the appliance too, so `Layout` keeps them in a list of their
+own, `BOTH_EDITIONS_OWN_H1_PREFIXES`, and the bar's name there is a line of text on both editions.
+(2) Billing's lazy route shows the page's title and a spinner that is heard while its chunk
+arrives, as Billing's own loading state does. (7) The runbooks say *Sync now* and the Microsoft 365
+docs *Through your organisation's app*. (11) A person's error and not-found states drop *←
+Migrations* above the h1 *Migrations*; the menu's Migrations is lit there. (15) The fold names a
+finding no sentence of ours covers by its severity and id only, its text being in the list above.
 
 **2026-11-19: Moves and Deletions name the item each row asks about (the owner's finding, after
 T9).** Testing a Google to Nextcloud migration, the owner was shown one row on *Moved on the old
@@ -442,10 +453,12 @@ accepted any version (the Status block).
 
 ## 6. Follow-ups and known limits
 
-1. **The appliance's /people and /decisions have two h1s.** `pageHasOwnH1` in `Layout.tsx` is
-   managed-only, so on the appliance the bar keeps its h1 beside the page's own (D4).
-2. **Billing has no h1 for a moment while it loads.** Its lazy route's `Suspense` fallback is
-   `null` (`AppRoutes.tsx`); T16's h1 is in the page's own loading state, which comes after.
+1. ~~**The appliance's /people and /decisions have two h1s.** `pageHasOwnH1` in `Layout.tsx` is
+   managed-only, so on the appliance the bar keeps its h1 beside the page's own (D4).~~
+   **Resolved for alpha.31:** both are in `BOTH_EDITIONS_OWN_H1_PREFIXES`, read on either edition.
+2. ~~**Billing has no h1 for a moment while it loads.** Its lazy route's `Suspense` fallback is
+   `null` (`AppRoutes.tsx`); T16's h1 is in the page's own loading state, which comes after.~~
+   **Resolved for alpha.31:** the fallback draws that same title and heard spinner.
 3. ~~**An *inferred* row under Deletions' *Waiting on you* is explained only on hover.**~~
    **Resolved in #1634.** An inferred row reaches that list after enough passes and has no delete
    button, and the sweep's lead explained only *reported* and *trashed*. A line of its own now
@@ -482,11 +495,13 @@ accepted any version (the Status block).
    had no other copy (`ItemMove.decided` in `ports.ts` names it). Either closing the move inside
    `applyDeletion`, or a Moves value of its own for a removal made through Deletions (new words
    for the owner), would settle both: a candidate follow-up.
-7. **Old words in docs no screen draws.** `docs/o365-setup.md` and
-   `docs/o365-application-access.md` quote the old *Through our own app, with …* labels; they and
-   `docs/google-workspace-setup.md` say *this product*. `docs/owner-test-runbook.md`,
+7. **Old words in docs no screen draws.** ~~`docs/o365-setup.md` and
+   `docs/o365-application-access.md` quote the old *Through our own app, with …* labels~~;
+   they and `docs/google-workspace-setup.md` say *this product*. ~~`docs/owner-test-runbook.md`,
    `docs/incident-runbook.md` and `docs/soverin-supervised-run.md` say *Trigger sync* where the
-   button says *Sync now*. No guard reads these quotes.
+   button says *Sync now*.~~ No guard reads these quotes. **The quotes are fixed for alpha.31**
+   (*Through your organisation's app, with …*, and *Sync now*). *this product* stays: the
+   operator documents use it of the code itself, and what to call it there is the owner's word.
 8. **Integration tests not run where the sets were built.** The support views (T13) and the
    sharing rescan (T10) need a container runtime, which the build machine lacked. CI ran both,
    green.
@@ -499,8 +514,9 @@ accepted any version (the Status block).
 10. **What migrates draws a column's guide links after its rows** (T16), each guide once, so a
     column holding two rows' guides (Microsoft's *Partial*, with Shared mailboxes' guide) no
     longer says which row each belongs to. 0148 now says so.
-11. **A person's error and not-found states** show *← Migrations* just above the h1
-    *Migrations* (T16). The same word twice, one above the other.
+11. ~~**A person's error and not-found states** show *← Migrations* just above the h1
+    *Migrations* (T16). The same word twice, one above the other.~~ **Resolved for alpha.31:**
+    those two states draw no *← Migrations*; the h1 says it, and the menu's Migrations is lit.
 12. ~~**A decision's effect line is English under a Dutch page** (#1636).~~ **Resolved in
     #1649.** `DECISION_EFFECTS` in `operating-contract.ts` holds each line in English and in
     Dutch. Both editions serve the Dutch as `effectNl` beside `effect` (`decisionEffectFields`),
@@ -514,8 +530,9 @@ accepted any version (the Status block).
     version 1.1, where #1630 left it.~~ **Resolved in #1639**: the words of 2026-10-19 (version
     1.1 there, 1.0 since 2026-10-21) name it *the count when you review your migration* / *de
     telling bij het controleren van uw migratie*.
-15. **With *Technical details* open, an unknown finding's text shows twice** (#1635): in the list,
-    since no sentence of ours covers it, and again in the fold beside its id.
+15. ~~**With *Technical details* open, an unknown finding's text shows twice** (#1635): in the list,
+    since no sentence of ours covers it, and again in the fold beside its id.~~ **Resolved for
+    alpha.31:** the fold names such a finding by its severity and id alone.
 16. **Words #1632 left for a later round**, as the owner did not name them: Review and start's
     counts still say *Message-ID* (`discovery.generatedId.*`, `discovery.unlisted.pre.*`), the
     report says *source side* / *bronkant* / *doelkant* (`report.browser.side.*`),
