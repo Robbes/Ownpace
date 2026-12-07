@@ -4,6 +4,12 @@
 
 ## Status — 2026-12-07 (update this block at the end of every session)
 
+**2026-12-07, later: corrected on review.** No E2E lane rotates a key: the end-to-end proof is
+T3's integration test on a throwaway database and T7's rehearsal (§4, §10). The copy before a
+rotation is kept at most seven days, sooner if the operator deletes it (§6, decision 4). An
+emergency rotation retires early with `retire --give-up-the-copy` (§6, §8, T5). The dry run's
+*one-way* is T5's.
+
 **2026-12-07: planned; nothing built.** Choice D of workplan 0185, which the owner put in alpha.32 on
 2026-12-06 (*"A, B, C in alpha.31; D in alpha.32"*). This plan reads what exists (§1), names the gap
 (§2), designs the change (§3 to §9) and puts seven decisions to the owner (§11). No task starts
@@ -128,7 +134,8 @@ must log the same two ids, and T5's check compares them.
 |---|---|---|---|
 | Live | `SECRET_ENCRYPTION_KEY` in `~/ownpace-live/deploy/compose/.env` | `SECRET_ENCRYPTION_KEY_PREVIOUS`, same file | `managed.yml` passes both to the api and the worker (`:-` for the previous). The operator's copy of `.env` kept off the machine follows each step (§6). |
 | The OTA stack | The same names in `~/ownpace-managed/deploy/compose/.env` | The same | Its own keys, never live's. |
-| CI and the E2E lanes | A throwaway key, as today | Set in one lane only, which runs a rotation end to end (T3) | `images.yml`'s all-zero key stays a fixture. |
+| CI's unit and integration lanes | A throwaway key, as today | A second throwaway key, in the integration test that runs a rotation end to end on a throwaway database (T3) | `images.yml`'s all-zero key stays a fixture. |
+| The managed E2E lane | Its long-lived stack's own key, from that stack's `.env` | None: no run rotates it | `e2e-managed.yml` leaves its stack *in a state the next run can use*; a run that rotated would rewrite that `.env` every night, leave the operator's copy kept off the machine stale, and collide with T7's rehearsal. |
 | The appliance, Linux | Nothing today: no stored credential | — | When the store arrives (ADR-0035's grant links on the appliance), ADR-0037 decision 2's key file: `/data/keys/credentials.key`, 0600, created at first store; the previous key beside it as `credentials.previous.key`, and the env variables above win. |
 | The appliance, Windows | Nothing today | — | The same two files in the data root's `keys` directory, ACL'd as `secrets.cmd` is (`icacls /inheritance:r`, the service account and Administrators). |
 
@@ -182,13 +189,24 @@ script checks each and refuses naming which:
 1. **No row needs it:** the proof's first half shows no row under its id and no format-1 row the
    current key cannot read.
 2. **No copy needs it:** no copy taken before the rotation began remains in
-   `copy-before-update`'s directory (live: at most seven days, and usually the hour after the
-   update is proven). A copy restored without its key restores every credential as unreadable.
+   `copy-before-update`'s directory (live: at most seven days, sooner if the operator deletes the
+   copy once the rotation is shown to work). A copy restored without its key restores every credential as unreadable.
 3. **The api and the worker run without it,** recreated by the bring-up, and a pass has
    succeeded since.
 
 Then the operator removes it from the copy of `.env` kept off the machine. Until then it is kept
 exactly as carefully as the current key. Decision 4 is whether to wait for the copy.
+
+**An emergency rotation** (a key suspected exposed) cannot wait up to seven days for the last
+rotation's copy, and `begin` refuses while a previous key is set. So the operator retires early,
+by a flag that names what it gives up:
+`rotate-secret-key.sh retire --give-up-the-copy`. It still refuses while a row needs the previous
+key (condition 1: run the job first), and it skips condition 2 only, saying so: the copy taken at
+the last `begin` stays, but its credentials become unreadable, so a restore from it means every
+credential in it is entered again. Then `begin` at once, with the exposed key as the previous one.
+If the exposed key is the **previous** one, the same flag retires it; if it is the **current**
+one, the rotation that follows moves every row off it, and its own `retire` waits for nothing
+but the rows.
 
 ## 7. Live's deploy sheet
 
@@ -231,17 +249,19 @@ when the owner chooses).
 | A row neither key reads | Left as it was, listed with its remedy | The credential is entered again; it was lost before the rotation |
 | The api and the worker hold different keys (a parser read `.env` differently) | `check` refuses; a write by one is unreadable by the other | `check-env-agreement.sh --fix`, bring-up, `check` |
 | The new key is lost while the old one is still held | Rows already moved are unreadable | Restore the copy taken at `begin`; the old key reads it |
+| A key is suspected exposed while a previous key is still held | `begin` refuses | `retire --give-up-the-copy` (§6), which gives up the last `begin`'s copy for credentials, then `begin` |
 | A key change goes wrong in a way nobody foresaw, before `retire` | — | Swap the two values in `.env`, bring-up, run the job: everything moves back under the old key, in format 2 |
 
 **One-way:**
 
 - **Format 2 itself.** No release before alpha.32 reads it. From alpha.32's first write of a
   credential (decision 1), going back to alpha.31's code without restoring the copy makes that
-  credential unreadable. `deploy-live.sh --dry-run` must say so (T6), as it says it for pg-boss's
+  credential unreadable. `deploy-live.sh --dry-run` must say so (T5), as it says it for pg-boss's
   schema.
 - **`retire`, once the old key is gone from `.env`, the copy off the machine and every copy of the
   databases.** After that, nothing under it is readable again. That is the point of it, and why
-  §6 waits for the copy.
+  §6 waits for the copy. `retire --give-up-the-copy` makes the same step early, and makes the
+  copy taken at the last `begin` unreadable for credentials.
 
 Everything else in a rotation can be undone while the old key is held.
 
@@ -263,9 +283,9 @@ Everything else in a rotation can be undone while the old key is held.
 |---|---|---|---|
 | T1 | M | `secrets.ts`: the dispatcher, format 2 with `k`, v1 under two keys, a key not held refused, an unknown version refused. `parseEncryptedSecret` and `secret-readability.ts` read `k` and the new refusal. The two module headers say what is true. | Unit: every row of §3's table, both directions; a blob of format 3 is refused naming it; a tampered `k`; no error carries a blob. |
 | T2 | S | The two variables: read, validated, refused when equal or previous-only; the ids logged at start. `managed.yml`, both `.env.example`s, `check-env-agreement.sh`. | Unit; `scripts/` guards. |
-| T3 | M | `operator.sh secrets rotate`: §5's job, under the row lock with the compare. | Integration on a real database: a mixed table moved; a Cirrux refresh racing the job (`two-refreshes-one-token`'s pattern); stopped and resumed; one E2E (managed) lane rotates its key and passes. |
+| T3 | M | `operator.sh secrets rotate`: §5's job, under the row lock with the compare. | Integration on a real database: a mixed table moved; a Cirrux refresh racing the job (`two-refreshes-one-token`'s pattern); stopped and resumed; all on a throwaway database (Testcontainers) with two throwaway keys. The end-to-end proof is this test and T7's rehearsal by hand; no E2E lane rotates a key (§4). |
 | T4 | S | `operator.sh secrets` by format and key id; the guard tying `SECRET_SITES` to `information_schema`. | Unit and integration. |
-| T5 | M | `deploy/compose/rotate-secret-key.sh`: `begin`, `check`, `retire`, with §6's refusals; `--dry-run` for each. `deploy-live.sh --dry-run` says *one-way* for alpha.32. | Unit against a fixture `.env`, as `rotate-db-passwords.unit.test.ts` does. |
+| T5 | M | `deploy/compose/rotate-secret-key.sh`: `begin`, `check`, `retire`, with §6's refusals; `retire --give-up-the-copy` for an emergency rotation (§6), which skips only the copy's condition and says what it gives up; `--dry-run` for each. `deploy-live.sh --dry-run` says *one-way* for alpha.32. | Unit against a fixture `.env`, as `rotate-db-passwords.unit.test.ts` does. |
 | T6 | S | The deploy sheet (§7), the runbook, `docs/cryptography.md`, SECURITY.md, `.env.example`'s rotation paragraph, ADR-0037's amendment log. | `docs` checks. |
 | T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. | The proof's output in this plan's Status. |
 | T8 | S | Live's rotation, the operator's, a day after alpha.32's deploy is proven. | The same, and a pass. |
@@ -295,8 +315,8 @@ Everything else in a rotation can be undone while the old key is held.
    retires.
 
 4. **When the old key is retired.**
-   (a) When no row and no copy of the databases needs it (on live: at most seven days, usually an
-   hour after the rotation is proven).
+   (a) When no row and no copy of the databases needs it (on live: at most seven days, sooner if
+   the operator deletes the copy once the rotation is shown to work).
    (b) As soon as no row needs it, giving up a restore from the copy.
    (c) Kept off the machine indefinitely.
    **Advice: (a).** (b) throws away the way back; (c) keeps the exposure a rotation is for.
