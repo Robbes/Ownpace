@@ -38,7 +38,7 @@ import { PgBytesMovedStore } from './bytes-moved.ts';
 import { readStandingRoom, type Room } from './ceiling-override.ts';
 import { MANAGED_TIERS, observedTier, type ManagedTier } from './tier-calculator.ts';
 
-/** The live grant links an organisation past the tier table may hold: the largest tier's, Large's 24. */
+/** The live grant links an organisation past the tier table may hold: the largest tier's, Large's 120. */
 export const LIVE_LINKS_PAST_THE_TABLE = MANAGED_TIERS[MANAGED_TIERS.length - 1]!.paths;
 
 /** The most and the fewest an override may set (the table's CHECK says the same). */

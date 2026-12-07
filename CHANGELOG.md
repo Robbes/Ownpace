@@ -35,6 +35,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Plans are counted in people, and the estimate page is gone** (the owner, 2026-12-06: *"Yes,
+  as advised, but with Large for up to 10 people (120), in alpha.31"*; ADR-0014, *Amendment
+  2026-12-06*). The estimate put a family that only leaves Google on Large, and sent one that also
+  leaves Microsoft to *contact us*. Each person now counts for 12 migrations at the same time: Free
+  is one person (12, was 6), Small two people (24, was 6), Medium a family of up to five (60, was
+  12) and Large up to ten (120, was 24). Prices and data allowances do not change; past Large is
+  *contact us*, as before. The pricing page, in both languages, leads with people, then explains
+  migrations at the same time and the data moved; the home page, *How it works* and the
+  *Leaving…* pages say the same, and a *Leaving…* page's typical cost is one person on Free, up to
+  150 GB. The estimate page, its script, its assumptions and its tests are removed, and
+  `/estimate.html` and `/nl/schatting.html` answer 301 to the pricing page in the same language.
+  The API's default limit on unfinished migrations per organisation
+  (`MAX_MIGRATIONS_PER_ORGANISATION` unset) is 12, what Free runs, where it was 6. The website's
+  nginx configuration changed, so the next deploy reloads it. The terms' §6 says the same of Free,
+  *for one person, 12 migrations at the same time and up to 150 GB*, in both languages, edited
+  in place under 1.0 (the owner: *"We have no users yet, so text versioning stayes 1.0"*).
 - **A hadolint finding fails the Dockerfile lint** (workplan 0119 §3 item 14; the owner's
   decision of 2026-11-19: report only first, blocking once the two Trigger.dev Dockerfiles had had
   their pass, which went with Trigger.dev in alpha.18). `hadolint.yml` failed nothing whatever

@@ -16,8 +16,7 @@
  *
  * The prose boundary from ADR-0013 applies here too: **translate the frame,
  * never the finding.** Nothing on this site quotes a server refusal, so the
- * rule costs nothing today; it will matter the moment the pricing calculator
- * lands.
+ * rule costs nothing today.
  */
 
 export const LOCALES = ['en', 'nl'];
@@ -35,7 +34,6 @@ export const COPY = {
       home: 'Home',
       how: 'How it works',
       pricing: 'Pricing',
-      calculator: 'Estimate',
       privacy: 'Privacy',
       terms: 'Terms',
       accessibility: 'Accessibility',
@@ -45,7 +43,7 @@ export const COPY = {
     // phone (workplan 0152 T2).
     navName: 'Main',
     menu: 'Menu',
-    files: { home: 'index.html', how: 'how-it-works.html', pricing: 'pricing.html', calculator: 'estimate.html', privacy: 'privacy.html', terms: 'terms.html', alpha: 'alpha.html', guide: 'alpha-guide.html', gift: 'gift.html', accessibility: 'accessibility.html', 'leaving-google': 'leaving-google.html', 'leaving-microsoft': 'leaving-microsoft-365.html', 'leaving-apple': 'leaving-icloud.html', 'leaving-dropbox': 'leaving-dropbox.html', 'leaving-box': 'leaving-box.html', 'leaving-mail': 'leaving-another-mail-provider.html' },
+    files: { home: 'index.html', how: 'how-it-works.html', pricing: 'pricing.html', privacy: 'privacy.html', terms: 'terms.html', alpha: 'alpha.html', guide: 'alpha-guide.html', gift: 'gift.html', accessibility: 'accessibility.html', 'leaving-google': 'leaving-google.html', 'leaving-microsoft': 'leaving-microsoft-365.html', 'leaving-apple': 'leaving-icloud.html', 'leaving-dropbox': 'leaving-dropbox.html', 'leaving-box': 'leaving-box.html', 'leaving-mail': 'leaving-another-mail-provider.html' },
     skip: 'Skip to content',
     // The Alpha, said to a visitor who was not invited (workplan 0152 T1 (a);
     // the owner, 2026-10-05: "Do suggestions for non alpha viewers"): one line
@@ -83,13 +81,11 @@ export const COPY = {
     ctaOrder: 'Request access',
     ctaPricing: 'See what it costs',
     ctaAllTiers: 'All four tiers, in full',
-    // The calculator's button, under the tier cards and in the home page's
-    // What it costs (workplan 0152 T6 (c)): the header no longer lists it.
-    ctaEstimate: 'Work out what yours costs',
     // The first tier is free (ADR-0014, 2026-09-24): "From €0" would read as a
-    // price that could be billed, so the line says what free covers instead.
-    heroFree: (name, data, paths) =>
-      `${name}: ${paths} migrations at the same time and up to ${data}, at one pass a day. Every price is published in full — no quote, no sales call.`,
+    // price that could be billed, so the line says what free covers instead,
+    // and whom: plans are counted in people (the owner, 2026-12-06).
+    heroFree: (name, data, paths, people) =>
+      `${name}: for ${people === 1 ? 'one person' : `${people} people`}, ${paths} migrations at the same time and up to ${data}, at one pass a day. Every price is published in full — no quote, no sales call.`,
     // The hero's picture (workplan 0152 T3 (a)): hero.mjs draws it, and these
     // are its words; the data types in it are dataTypes', as the app names them.
     hero: {
@@ -123,7 +119,7 @@ export const COPY = {
       lede: 'Five steps, and you decide when each one happens.',
       anchor: 'step',
       steps: [
-        ['See what you have, before you connect anything', 'Tell us roughly what you are moving, and see what it would cost. No account needed.'],
+        ['See what it costs, before you connect anything', 'Every price is published, counted in people. No account needed.'],
         ['Connect your old account and your new home', 'Your new home is an account at a European provider you choose. Ownpace changes nothing in the old one.'],
         ['We copy, and then we keep copying', 'Every change arrives in your new home, until you switch.'],
         ['Check everything at your own pace', 'Both accounts keep working. What could not come is clearly reported, with the reason.'],
@@ -281,9 +277,9 @@ export const COPY = {
       byLink:
         'Moving somebody else’s account? Send them a grant link instead of asking for their password: they sign in, or type their own password, on their own page, and it never passes through you.',
       costTitle: 'A typical cost',
-      costPaid: (what, tier, price) => `One person moving their ${what} at once: ${tier}, ${price} a month.`,
-      costFree: (what, tier) => `One person moving their ${what}: ${tier}, nothing a month and no invoice.`,
-      costOneAtATime: (tier) => `Or one at a time, on ${tier}.`,
+      // One person is the plan for one person (the owner, 2026-12-06), whatever
+      // they move, up to its data.
+      costFree: (what, tier, data) => `One person moving their ${what}: ${tier}, up to ${data}, nothing a month and no invoice.`,
       and: 'and',
       nextTitle: 'The next step',
     },
@@ -310,10 +306,11 @@ export const COPY = {
        'Once you switch, the migration is finished. Keeping a copy in step afterwards is a new migration you set up, and it is priced as one.'],
     ],
     costTitle: 'What it costs',
+    // Plans are counted in people (the owner, 2026-12-06).
     costLede:
-      'Two numbers decide your price: how many things you are moving <strong>at the same time</strong>, and how much data you have moved in total. You are on whichever is higher, and finishing a migration lowers your bill by itself.',
-    costPick: (name, monthly, annual, paths, data) =>
-      `<strong>${name}</strong>, for one person moving everything at full pace: ${monthly} a month, or ${annual} for a year, for ${paths} migrations at once and ${data}. There is no setup fee.`,
+      'Plans are counted in people: one person, two people, a family of up to five, or up to ten. Each person counts for a number of migrations <strong>at the same time</strong>, and the data you have moved in total counts too. Finishing a migration lowers your bill by itself.',
+    costPick: (name, monthly, annual, paths, data, people) =>
+      `<strong>${name}</strong>, for ${people === 2 ? 'two' : people} people moving everything at full pace: ${monthly} a month, or ${annual} for a year, for ${paths} migrations at once and ${data}. There is no setup fee.`,
     tierMonth: 'a month',
     // How you pay (workplan 0152 T6 (e), D3, D10): the switch and each card's two answers.
     payLabel: 'How you pay',
@@ -362,126 +359,40 @@ export const COPY = {
     // Each tier's subtitle, in the page's language (workplan 0152 T1
     // (b)): they lived in prices.mjs in English only, so the Dutch pricing page
     // printed them in English. No tier says "most people" any more: nothing
-    // counts who picks what, so it is said as a fact about the tier.
+    // counts who picks what, so it is said as a fact about the tier. Each
+    // leads with its people (the owner, 2026-12-06): one person, two people,
+    // a family of up to five, up to ten (`people` in prices.mjs).
     tierText: {
       free: {
         who: 'One person, at a pass a day',
       },
       small: {
-        who: 'One person, at full pace',
+        who: 'Two people, at full pace',
       },
       medium: {
-        who: 'Two people, or a small team',
+        who: 'A family of up to five',
       },
       large: {
-        who: 'A household, or a small business',
+        who: 'Up to ten people',
       },
     },
     tierFree: 'Free',
     tierFreeFor: 'for as long as it runs',
     tierNoInvoice: 'No invoice',
     tierNoInvoiceWhy: 'no card, no billing details',
-    // Free and Small run as many at the same time (ADR-0014, 2026-10-04), so
-    // more data and more migrations move a Free organisation to different tiers.
-    tierFreeEdge: (byData, paths, byPaths) =>
-      `More data moves you to ${byData}, and more than ${paths} migrations at the same time to ${byPaths} — and we ask you first.`,
+    // The next plan runs more of both (the owner, 2026-12-06: Small is two
+    // people), so more migrations or more data move a Free organisation to it.
+    tierFreeEdge: (next, paths) =>
+      `More than ${paths} migrations at the same time, or more data, moves you to ${next} — and we ask you first.`,
     // The link's words are each language's own: an English "Talk to us" was
     // once lower-cased into the Dutch sentence.
-    beyond: (paths, data) =>
-      `Past ${paths} migrations at once or ${data}, <a href="{MAILTO}">talk to us</a> — that is the one thing not published, because past the end of the scale we have to look at the actual case.`,
+    beyond: (people, paths, data) =>
+      `More than ${people} people, ${paths} migrations at once or ${data}? <a href="{MAILTO}">Talk to us</a> — that is the one thing not published, because past the end of the scale we have to look at the actual case.`,
     draftBanner:
       'This is a draft. Passages marked like «THIS» are not filled in yet.',
     translationNote: null,
     // A legal page's list of its sections (build()), above the first.
     tocTitle: 'On this page',
-    /**
-     * The pre-preflight calculator (workplan 0088 T3). A CALCULATOR, not a
-     * plan selector: the page derives the least tier the answers need and
-     * says so (a person may pick a higher one in the app, ADR-0014 2026-10-04). Rung 1 of the ladder — self-declared, a band at ±50%,
-     * costing nothing — and every sentence that keeps it honest lives here.
-     */
-    calc: {
-      title: 'What would yours cost?',
-      lede:
-        'Answer five questions and this page works out the tier they need. Everything is indicative: these are our assumptions until Ownpace counts your real accounts, for free, when you review your migration, and you can change every size below.',
-      whoLegend: 'Who is moving?',
-      who: { individual: 'Just me', family: 'My household (4 people)', sme: 'My business (10 seats)' },
-      fromLegend: 'Moving away from?',
-      // Several at once (the owner, 2026-10-04): tick boxes, not a choice of one.
-      fromHint: 'Tick each one you are leaving.',
-      from: { google: 'Google', microsoft: 'Microsoft', apple: 'Apple', dropbox: 'Dropbox', box: 'Box', other: 'Somewhere else' },
-      // How the count names each source: "Files from Dropbox".
-      fromName: { google: 'Google', microsoft: 'Microsoft', apple: 'Apple', dropbox: 'Dropbox', box: 'Box', other: 'elsewhere' },
-      fromGroup: '{0} from {1}',
-      whatLegend: 'What is moving?',
-      what: { mail: 'Mail', contacts: 'Contacts', calendar: 'Calendar', tasks: 'Tasks', files: 'Files', photos: 'Photos' },
-      // The same types inside a sentence, lower case, the last after `and`:
-      // "Mail, contacts, calendar and files from Google; files from Dropbox".
-      whatInText: { mail: 'mail', contacts: 'contacts', calendar: 'calendar', tasks: 'tasks', files: 'files', photos: 'photos' },
-      and: 'and',
-      howMuchLegend: 'How much is it?',
-      howMuchHint:
-        'Your current provider already shows these numbers on its storage page — check there, or keep our assumptions. Every field is editable; correcting us beats distrusting us.',
-      itemsAssumed: '{0} items assumed',
-      gbLabel: 'GB',
-      // The sizes nobody can read off a storage page are not asked (profiles.mjs's SIZE_ASKED).
-      smallLine: 'Contacts, calendars and tasks take little room, so we count them for you: {0}.',
-      lessThanOneGb: 'less than 1 GB',
-      untilLegend: 'Until when?',
-      until: { m1: '1 month', m3: '3 months', m6: '6 months', ready: 'When I am ready' },
-      untilHint:
-        'Duration is a choice, not a prediction: the migration keeps your copy in step until you switch, and the recurring part of the price is yours to end.',
-      kept:
-        'When Ownpace counts your accounts, it keeps counts, sizes and per-folder totals — never an inventory of your items — and keeps them with your migration, never longer than your account.',
-      pathsNone: 'Tick what is moving and the count appears here.',
-      pathsNoSource: 'Tick what you are leaving and the count appears here.',
-      // A type none of the ticked sources keeps, or lets go of (the Leaving pages say which).
-      uncountedLine: 'Not counted, because we cannot move this from what you ticked: {0}.',
-      pathsOne: '{0} — that is one migration.',
-      pathsMany: '{0}, for {1} — that is {2} migrations at the same time.',
-      forWho: { individual: 'one person', family: 'four people', sme: 'ten seats' },
-      axisPaths: 'Migrations at the same time',
-      axisData: 'Data to move',
-      axisDecides: 'this one decides',
-      bandLine: 'roughly {0}–{1} GB: these are your own estimates, so we allow 50% more or less',
-      tierLine: 'That lands on {0}.',
-      tierDerived:
-        'Derived from your answers, the least they need — and it keeps deriving: finish migrations and the tier falls by itself.',
-      tierMonthly: '{0} a month',
-      tierYear: '{0} for a year, paid ahead: half the monthly price',
-      tierFree: 'Free: nothing a month, and no invoice.',
-      tierFreeEdge: 'More than {0} moves you to {1}, and more than {2} migrations at the same time to {3} — and we ask you first.',
-      // Free's pace (ADR-0014, 2026-10-04), said where the estimate lands on it.
-      tierFreePace: 'One pass a day: the first right after you start, the small things first and the files last.',
-      // Which payment suits the answer to Until when? (0152 T7 (b), D9, D10): a
-      // sentence under the result, not a choice, so the tier stays derived.
-      suits: {
-        m1: 'For 1 month, paying monthly suits this: {0} in all.',
-        m3: 'For 3 months, paying monthly suits this: {0} in all.',
-        m6: 'For 6 months, a year suits this: {0} for twelve months, the price of six.',
-        ready: 'Until you are ready, a year suits this: {0} for twelve months, the price of six.',
-      },
-      stepUpRule: 'There is no setup fee: moving up later costs only the higher monthly, from then on.',
-      beyondLine:
-        'Past the published scale. Here we look at your actual case before quoting — talk to us.',
-      billDown:
-        'Finishing migrations lowers your bill by itself. The amount of data you have moved never goes down, so it sets a floor under your tier. When it outgrows your tier, a one-off top-up can buy more room so you stay where you are.',
-      topUpLine:
-        'On {0}: {1} once buys another {2} of data room at the same monthly. Moving up to {3} instead costs {4} more a month.',
-      topUpBreakEven:
-        'If you will keep going for longer than about {0} days, the top-up is the cheaper choice; if you will stop sooner, moving up is.',
-      gmailCeiling:
-        'Google lets a mailbox download 2.5 GB a day, so {0} GB of mail needs at least {1} days. That minimum is Google’s own published limit, not a guess — and it is exactly why Ownpace keeps your copy in step until you switch, when you are ready.',
-      gmailLonger: 'Note: that is longer than the {0} you picked — the mail sets the pace here.',
-      cannotKnow:
-        'One thing this page cannot know: what your destination already holds. Ownpace counts exactly that when you review your migration, and that is free.',
-      assumptionsTitle: 'Where these numbers come from',
-      assumptionsVersion:
-        'Assumptions v{0}, {1} — judgement, not yet measured. They will be replaced by medians from real counts, and this line will say so. Until then: argue with them above, every field is yours.',
-      noscript:
-        'This estimator runs one small script, on this page and nowhere else on the site. Without it, nothing is lost: the four tiers are published in full on the pricing page.',
-      seeAllTiers: 'All four tiers, in full',
-    },
   },
 
   nl: {
@@ -492,7 +403,6 @@ export const COPY = {
       home: 'Home',
       how: 'Hoe het werkt',
       pricing: 'Prijzen',
-      calculator: 'Schatting',
       privacy: 'Privacy',
       terms: 'Voorwaarden',
       accessibility: 'Toegankelijkheid',
@@ -501,7 +411,7 @@ export const COPY = {
     },
     navName: 'Hoofdmenu',
     menu: 'Menu',
-    files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', calculator: 'schatting.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', accessibility: 'toegankelijkheid.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
+    files: { home: 'index.html', how: 'hoe-het-werkt.html', pricing: 'prijzen.html', privacy: 'privacy.html', terms: 'voorwaarden.html', alpha: 'alpha.html', guide: 'alpha-handleiding.html', gift: 'cadeau.html', accessibility: 'toegankelijkheid.html', 'leaving-google': 'weg-bij-google.html', 'leaving-microsoft': 'weg-bij-microsoft-365.html', 'leaving-apple': 'weg-bij-icloud.html', 'leaving-dropbox': 'weg-bij-dropbox.html', 'leaving-box': 'weg-bij-box.html', 'leaving-mail': 'weg-bij-een-andere-mailaanbieder.html' },
     skip: 'Naar de inhoud',
     alphaVisitor: {
       line: 'Ownpace is gedurende de Alpha-fase enkel op uitnodiging.',
@@ -526,9 +436,8 @@ export const COPY = {
     ctaOrder: 'Toegang aanvragen',
     ctaPricing: 'Bekijk wat het kost',
     ctaAllTiers: 'Alle vier de pakketten, volledig',
-    ctaEstimate: 'Reken uit wat het u kost',
-    heroFree: (name, data, paths) =>
-      `${name}: ${paths} migraties tegelijk en tot ${data}, met één ronde per dag. Alle prijzen staan er volledig op — geen offerte, geen verkoopgesprek.`,
+    heroFree: (name, data, paths, people) =>
+      `${name}: voor ${people === 1 ? 'één persoon' : `${people} personen`}, ${paths} migraties tegelijk en tot ${data}, met één ronde per dag. Alle prijzen staan er volledig op — geen offerte, geen verkoopgesprek.`,
     hero: {
       title: 'Uw gegevens gaan van uw oude account naar uw nieuwe thuis',
       desc: 'E-mail, agenda, contacten, taken, bestanden en foto’s gaan van het oude account via Ownpace naar het nieuwe thuis. Ownpace kopieert ze, en houdt ze daarna bij tot u overstapt.',
@@ -549,7 +458,7 @@ export const COPY = {
       lede: 'Vijf stappen, en u bepaalt zelf wanneer elke stap gebeurt.',
       anchor: 'stap',
       steps: [
-        ['Zie wat u hebt, voordat u iets koppelt', 'Vertel ons ongeveer wat u wilt migreren, en zie wat het zou kosten. Geen account nodig.'],
+        ['Zie wat het kost, voordat u iets koppelt', 'Alle prijzen staan op de prijzenpagina, geteld in personen. Geen account nodig.'],
         ['Koppel uw oude account en uw nieuwe thuis', 'Uw nieuwe thuis is een account bij een Europese aanbieder naar keuze. In het oude account wijzigt Ownpace niets.'],
         ['Wij kopiëren, en blijven kopiëren', 'Elke wijziging komt aan in uw nieuwe thuis, tot u overstapt.'],
         ['Controleer alles in uw eigen tempo', 'Beide accounts blijven werken. Wat niet mee kon, krijgt u duidelijk gerapporteerd, met de reden.'],
@@ -686,9 +595,7 @@ export const COPY = {
       byLink:
         'Migreert u het account van iemand anders? Stuur die persoon een toegangslink in plaats van om het wachtwoord te vragen: die meldt zich aan, of typt het eigen wachtwoord, op de eigen pagina, en het komt nooit bij u terecht.',
       costTitle: 'Wat het meestal kost',
-      costPaid: (what, tier, price) => `Eén persoon die ${what} tegelijk migreert: ${tier}, ${price} per maand.`,
-      costFree: (what, tier) => `Eén persoon die ${what} migreert: ${tier}, niets per maand en geen factuur.`,
-      costOneAtATime: (tier) => `Of één voor één, op ${tier}.`,
+      costFree: (what, tier, data) => `Eén persoon die ${what} migreert: ${tier}, tot ${data}, niets per maand en geen factuur.`,
       and: 'en',
       nextTitle: 'De volgende stap',
     },
@@ -714,9 +621,9 @@ export const COPY = {
     ],
     costTitle: 'Wat het kost',
     costLede:
-      'Twee getallen bepalen uw prijs: hoeveel migraties er <strong>tegelijk</strong> lopen, en hoeveel gegevens u in totaal hebt gemigreerd. U zit op het hoogste van die twee, en een migratie afronden verlaagt uw rekening vanzelf.',
-    costPick: (name, monthly, annual, paths, data) =>
-      `<strong>${name}</strong>, voor één persoon die alles op volle snelheid migreert: ${monthly} per maand, of ${annual} voor een jaar, voor ${paths} migraties tegelijk en ${data}. Er zijn geen inrichtingskosten.`,
+      'Pakketten tellen in personen: één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien personen. Elke persoon telt voor een aantal migraties <strong>tegelijk</strong>, en de gegevens die u in totaal hebt gemigreerd tellen ook mee. Een migratie afronden verlaagt uw rekening vanzelf.',
+    costPick: (name, monthly, annual, paths, data, people) =>
+      `<strong>${name}</strong>, voor ${people === 2 ? 'twee' : people} personen die alles op volle snelheid migreren: ${monthly} per maand, of ${annual} voor een jaar, voor ${paths} migraties tegelijk en ${data}. Er zijn geen inrichtingskosten.`,
     tierMonth: 'per maand',
     payLabel: 'Hoe u betaalt',
     payYear: 'Per jaar',
@@ -755,23 +662,23 @@ export const COPY = {
         who: 'Eén persoon, één ronde per dag',
       },
       small: {
-        who: 'Eén persoon, op volle snelheid',
+        who: 'Twee personen, op volle snelheid',
       },
       medium: {
-        who: 'Twee personen, of een klein team',
+        who: 'Een gezin van maximaal vijf personen',
       },
       large: {
-        who: 'Een huishouden, of een mkb-bedrijf',
+        who: 'Tot tien personen',
       },
     },
     tierFree: 'Gratis',
     tierFreeFor: 'zolang het loopt',
     tierNoInvoice: 'Geen factuur',
     tierNoInvoiceWhy: 'geen kaart, geen factuurgegevens',
-    tierFreeEdge: (byData, paths, byPaths) =>
-      `Meer gegevens brengen u naar ${byData}, en meer dan ${paths} migraties tegelijk naar ${byPaths} — en we vragen het u eerst.`,
-    beyond: (paths, data) =>
-      `Boven ${paths} migraties tegelijk of ${data}: <a href="{MAILTO}">neem contact met ons op</a>. Dat is het enige dat niet gepubliceerd staat, omdat we voorbij het einde van de schaal echt naar uw situatie moeten kijken.`,
+    tierFreeEdge: (next, paths) =>
+      `Meer dan ${paths} migraties tegelijk, of meer gegevens, brengt u naar ${next} — en we vragen het u eerst.`,
+    beyond: (people, paths, data) =>
+      `Meer dan ${people} personen, ${paths} migraties tegelijk of ${data}? <a href="{MAILTO}">Neem contact met ons op</a>. Dat is het enige dat niet gepubliceerd staat, omdat we voorbij het einde van de schaal echt naar uw situatie moeten kijken.`,
     draftBanner:
       'Dit is een concept. Stukken die er zo «UITZIEN» zijn nog niet ingevuld.',
     // The terms' §13 rule, with its exception (the owner, 2026-10-05: "English governs, with the
@@ -779,78 +686,5 @@ export const COPY = {
     translationNote:
       'Deze vertaling is er voor uw gemak. Bij verschillen is de Engelse versie de tekst die geldt, behalve waar dwingend consumentenrecht anders bepaalt.',
     tocTitle: 'Op deze pagina',
-    calc: {
-      title: 'Wat zou het bij u kosten?',
-      lede:
-        'Beantwoord vijf vragen en deze pagina rekent uit welk pakket daarbij hoort. Alles is indicatief: dit zijn onze aannames totdat Ownpace uw echte accounts telt, gratis, wanneer u uw migratie controleert, en elke grootte hieronder kunt u aanpassen.',
-      whoLegend: 'Voor wie is het?',
-      who: { individual: 'Alleen ik', family: 'Mijn huishouden (4 personen)', sme: 'Mijn bedrijf (10 werkplekken)' },
-      fromLegend: 'Weg bij?',
-      fromHint: 'Vink alles aan wat u verlaat.',
-      from: { google: 'Google', microsoft: 'Microsoft', apple: 'Apple', dropbox: 'Dropbox', box: 'Box', other: 'Ergens anders' },
-      fromName: { google: 'Google', microsoft: 'Microsoft', apple: 'Apple', dropbox: 'Dropbox', box: 'Box', other: 'elders' },
-      fromGroup: '{0} van {1}',
-      whatLegend: 'Wat wilt u migreren?',
-      what: { mail: 'E-mail', contacts: 'Contacten', calendar: 'Agenda', tasks: 'Taken', files: 'Bestanden', photos: 'Foto’s' },
-      whatInText: { mail: 'e-mail', contacts: 'contacten', calendar: 'agenda', tasks: 'taken', files: 'bestanden', photos: 'foto’s' },
-      and: 'en',
-      howMuchLegend: 'Hoeveel is het?',
-      howMuchHint:
-        'Uw huidige aanbieder toont deze getallen al op zijn opslagpagina. Kijk daar, of houd onze aannames aan; u kunt elk veld aanpassen.',
-      itemsAssumed: '{0} items aangenomen',
-      gbLabel: 'GB',
-      smallLine: 'Contacten, agenda’s en taken nemen weinig ruimte in, dus die tellen wij voor u: {0}.',
-      lessThanOneGb: 'minder dan 1 GB',
-      untilLegend: 'Tot wanneer?',
-      until: { m1: '1 maand', m3: '3 maanden', m6: '6 maanden', ready: 'Wanneer ik er klaar voor ben' },
-      untilHint:
-        'De duur is een keuze, geen voorspelling: de migratie houdt uw kopie bij tot u overstapt, en het terugkerende deel van de prijs beëindigt u zelf.',
-      kept:
-        'Als Ownpace uw accounts telt, bewaart het aantallen, omvang en totalen per map — nooit een inventaris van uw items — en bewaart het die bij uw migratie, nooit langer dan uw account.',
-      pathsNone: 'Vink aan wat u wilt migreren en de telling verschijnt hier.',
-      pathsNoSource: 'Vink aan waar u weggaat en de telling verschijnt hier.',
-      uncountedLine: 'Niet meegeteld, want dit kunnen wij niet migreren vanaf wat u hebt aangevinkt: {0}.',
-      pathsOne: '{0} — dat is één migratie.',
-      pathsMany: '{0}, voor {1} — dat zijn {2} migraties tegelijk.',
-      forWho: { individual: 'één persoon', family: 'vier personen', sme: 'tien werkplekken' },
-      axisPaths: 'Migraties tegelijk',
-      axisData: 'Te migreren gegevens',
-      axisDecides: 'deze bepaalt',
-      bandLine: 'ruwweg {0}–{1} GB: dit zijn uw eigen schattingen, dus we rekenen met 50% meer of minder',
-      tierLine: 'Dat komt uit op {0}.',
-      tierDerived:
-        'Afgeleid uit uw antwoorden: het kleinste pakket dat erbij past. Rond migraties af en het pakket zakt vanzelf.',
-      tierFree: 'Gratis: niets per maand en geen factuur.',
-      tierFreeEdge: 'Meer dan {0} brengt u naar {1}, en meer dan {2} migraties tegelijk naar {3} — en we vragen het u eerst.',
-      tierFreePace: 'Eén ronde per dag: de eerste direct na de start, de kleine dingen eerst en de bestanden als laatste.',
-      tierMonthly: '{0} per maand',
-      tierYear: '{0} voor een jaar, vooruitbetaald: de helft van de maandprijs',
-      suits: {
-        m1: 'Voor 1 maand past per maand betalen hierbij: {0} in totaal.',
-        m3: 'Voor 3 maanden past per maand betalen hierbij: {0} in totaal.',
-        m6: 'Voor 6 maanden past een jaar hierbij: {0} voor twaalf maanden, de prijs van zes.',
-        ready: 'Tot u er klaar voor bent, past een jaar hierbij: {0} voor twaalf maanden, de prijs van zes.',
-      },
-      stepUpRule: 'Er zijn geen inrichtingskosten: later een pakket omhoog kost alleen het hogere maandbedrag, vanaf dat moment.',
-      beyondLine:
-        'Voorbij de gepubliceerde schaal. Hier kijken we eerst naar uw werkelijke situatie — neem contact op.',
-      billDown:
-        'Migraties afronden verlaagt uw rekening vanzelf. De hoeveelheid gegevens die u hebt gemigreerd, gaat nooit omlaag en legt een bodem onder uw pakket. Groeit die boven uw pakket uit, dan kan een eenmalige bijkoop extra ruimte geven, zodat u blijft waar u zit.',
-      topUpLine:
-        'Op {0}: {1} eenmalig koopt nog eens {2} aan gegevensruimte, tegen hetzelfde maandbedrag. In plaats daarvan omhoog naar {3} kost {4} per maand extra.',
-      topUpBreakEven:
-        'Gaat u langer door dan ongeveer {0} dagen, dan is de bijkoop goedkoper; stopt u eerder, dan is omhoog gaan goedkoper.',
-      gmailCeiling:
-        'Google laat een mailbox 2,5 GB per dag downloaden, dus {0} GB e-mail heeft minstens {1} dagen nodig. Dat minimum is Googles eigen gepubliceerde grens, geen gok — en precies daarom houdt Ownpace uw kopie bij tot u overstapt, wanneer u er klaar voor bent.',
-      gmailLonger: 'Let op: dat is langer dan de {0} die u koos — de e-mail bepaalt hier het tempo.',
-      cannotKnow:
-        'Eén ding kan deze pagina niet weten: wat er al op uw bestemming staat. Ownpace telt precies dat wanneer u uw migratie controleert, en dat is gratis.',
-      assumptionsTitle: 'Waar deze getallen vandaan komen',
-      assumptionsVersion:
-        'Aannames v{0}, {1} — inschatting, nog niet gemeten. Ze worden vervangen door medianen uit echte tellingen, en deze regel zal dat dan zeggen. Tot die tijd: wees het er gerust mee oneens, elk veld is van u.',
-      noscript:
-        'Deze rekenhulp draait één klein script, op deze pagina en nergens anders op de site. Zonder dat script mist u niets: de vier pakketten staan volledig op de prijzenpagina.',
-      seeAllTiers: 'Alle vier de pakketten, volledig',
-    },
   },
 };

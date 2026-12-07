@@ -36,8 +36,8 @@ describe('the tier a month bills', () => {
   });
 
   it('never climbs past the agreed tier when more ran at the same time than it runs', () => {
-    // Eight at once, on Free: what an organisation still running from the alpha may show.
-    expect(billed([], 8, 10)).toEqual({ tier: tier('free'), beyond: ['paths'], picked: false });
+    // Fourteen at once, on Free's twelve: what an organisation still running from the alpha may show.
+    expect(billed([], 14, 10)).toEqual({ tier: tier('free'), beyond: ['paths'], picked: false });
   });
 
   it('never climbs past the agreed tier when more was moved than its ceiling', () => {
@@ -57,12 +57,12 @@ describe('the tier a month bills', () => {
 describe("the month, with the operator's room past the plan (workplan 0180 T4)", () => {
   const large = tier('large');
   const onLarge: AllowanceGrant = { kind: 'tier', tierId: 'large', bandGb: large.dataGb };
-  const room = { paths: 50, dataGb: 15000, until: null };
+  const room = { paths: 150, dataGb: 15000, until: null };
   const withRoom = (grants: AllowanceGrant[], peakPaths: number, gb: number) =>
     billedTierOf(deriveTier(peakPaths, gb).tier, allowanceOf(grants, room), peakPaths, gb);
 
   it('bills the agreed plan, and says the room covers what ran past it', () => {
-    expect(withRoom([onLarge], 40, 10)).toEqual({ tier: large, beyond: ['room'], picked: false });
+    expect(withRoom([onLarge], 140, 10)).toEqual({ tier: large, beyond: ['room'], picked: false });
   });
 
   it('says the room covers data past the plan, once the bands bought do not', () => {
@@ -75,8 +75,8 @@ describe("the month, with the operator's room past the plan (workplan 0180 T4)",
   });
 
   it('says it once when both axes are in the room, and past it says paths or data as before', () => {
-    expect(withRoom([onLarge], 40, 9000).beyond).toEqual(['room']);
-    expect(withRoom([onLarge], 51, 10).beyond).toEqual(['paths']);
+    expect(withRoom([onLarge], 140, 9000).beyond).toEqual(['room']);
+    expect(withRoom([onLarge], 151, 10).beyond).toEqual(['paths']);
     expect(withRoom([onLarge], 3, 15001).beyond).toEqual(['data']);
   });
 });

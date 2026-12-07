@@ -202,7 +202,8 @@ describe('the tier billed, with a pick', () => {
   });
 
   it('keeps saying why when what was used is past the agreed tier', () => {
-    expect(billedTierOf(tier('medium'), allowanceOf([smallYes]), 8, 10, tier('small'))).toEqual({
+    // 30 at once, past Small's 24 (two people since 2026-12-06).
+    expect(billedTierOf(tier('medium'), allowanceOf([smallYes]), 30, 10, tier('small'))).toEqual({
       tier: tier('small'),
       beyond: ['paths'],
       picked: false,
