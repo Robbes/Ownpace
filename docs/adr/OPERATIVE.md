@@ -241,7 +241,8 @@ live in [README.md](./README.md), the register.
 ## [ADR-0029: The public site is server-rendered, and legible to assistants](./0029-public-site-is-server-rendered-and-legible.md)
 
 - The public site is **server-rendered semantic HTML** — content readable without executing JavaScript; the app stays an SPA and scoring badly on agent-readiness scans is **correct**.
-- Ships `llms.txt` curated as links to maintained docs; `robots.txt` welcomes assistants on marketing pages, excludes the app host.
+- Ships `llms.txt` curated as links to maintained docs; `robots.txt` welcomes assistants on marketing pages, excludes the app host, and names `sitemap.xml`, which lists `llms.txt`'s pages in both languages with their alternates and no made-up `lastmod` (2026-12-06).
+- JSON-LD (a data block, never a script, under an unchanged CSP): home says `Organization` and `WebSite`, pricing the plans as offers generated from `site/prices.mjs`, in the page's language; nothing personal, no price the page does not show (2026-12-06).
 - **No agent write surface** (no WebMCP/A2A/MCP): ledger-derived strings are attacker-controllable and must stay data, never instruction. Read-only access is a separate future decision.
 
 ## [ADR-0030: A correlated relocation is positive evidence, and may be applied](./0030-relocation-is-positive-evidence.md)
