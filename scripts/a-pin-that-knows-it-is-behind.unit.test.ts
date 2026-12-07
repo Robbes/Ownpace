@@ -2688,6 +2688,7 @@ describe('what CI fetches names its release: no `releases/latest`, no floating d
     // A release whose name only contains the word is not a channel.
     expect(floatingFetches(mutate('curl -sSfLO https://example.org/v1.2.3/latestish-1.2.3.tar.gz'))).toEqual([]);
     // The npx this step ran until 2026-11-24, put back: allowed as it was, refused in each form that may install.
+    // (Since alpha.31 the package is no devDependency either, so the allowed form would find nothing to run.)
     const npx = (flag: string): string => mutate(`npx ${flag}@cyclonedx/cyclonedx-npm --output-format JSON --output-file bom.json`);
     expect(floatingFetches(npx('--yes=false '))).toEqual([]);
     for (const flag of ['-y ', '', '--yes ']) {

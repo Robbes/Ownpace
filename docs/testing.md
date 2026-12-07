@@ -743,7 +743,7 @@ What they teach, for any test against a database or a clock:
   runner, to be a required check by its job's name, `Semgrep`, once the owner adds it to the
   repository ruleset that holds `main`'s required checks (workplan 0163 T3 and T5, the owner's
   decision D3 of 2026-11-20):
-  Semgrep 1.187.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
+  Semgrep 1.188.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
   read-only, with eight rules fetched from Semgrep's registry by id (`RULES` in
   `scripts/semgrep-report.mjs`; no copy of a rule is kept here) for the classes an outside,
   read-only check of 2026-11-20 listed: a regular expression built at run time, a path joined from
@@ -818,7 +818,7 @@ What they teach, for any test against a database or a clock:
   composed. Its jobs database is the same Postgres: the jobs role from
   `deploy/compose/jobs-role.sql`, as the bring-up makes it, with a password of the run's own, and
   pg-boss's queues installed by the worker's own runner, so a sync or a cutover is enqueued for real
-  (the jobs wait; nothing works them). Schemathesis 4.34.4, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
+  (the jobs wait; nothing works them). Schemathesis 4.35.0, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
   every operation of `apps/api/docs/openapi.yaml`, with a token and without, for `ignored_auth`,
   `not_a_server_error`, `status_code_conformance` and `response_schema_conformance`, at most 100
   cases per operation. **The proof runs first**: the same scan against
