@@ -25,6 +25,13 @@
  * - **Every IMAP client is built on the host `reachableHost` answered**, with
  *   its `servername`.
  *
+ * AND THE TLS FLOOR (workplan 0185 T2, ADR-0037 decision 5): every client of
+ * Microsoft, Google or Dropbox holds them to TLS 1.3. It reaches them through
+ * `flooredFetch` (FLOORED_CLIENTS), never Node's own `fetch`, so none of them
+ * is in FIXED_HOSTS; `tenantFetch` holds the same floor; and the IMAP clients
+ * add `tlsFloorFor` to imapflow's TLS options. The appliance's two clients of
+ * Graph and Gmail are read for this one line, though the rule is not theirs.
+ *
  * NOT READ, and why: `apps/selfhost`, because the rule is managed only and the
  * appliance's owner types their own LAN's hosts on purpose (0136 T1);
  * `apps/web`, which calls only our own API from a browser; and
@@ -59,39 +66,15 @@ const FIXED_HOSTS: ReadonlyArray<{ readonly file: string; readonly uses: number;
   { file: 'apps/api/src/routes/ready.ts', uses: 1, host: 'the identity provider, for the readiness check' },
   { file: 'apps/api/src/routes/platform-status.ts', uses: 1, host: 'the status page' },
   { file: 'apps/api/src/services/zammad.ts', uses: 2, host: "the operator's Zammad" },
-  // A provider's own.
+  // A provider's own. Microsoft's, Google's and Dropbox's are not here: they
+  // are held to TLS 1.3 through `flooredFetch` (FLOORED_CLIENTS below).
   { file: 'apps/api/src/routes/migrations/cirrux-consent.ts', uses: 2, host: "Cirrux's token endpoint and its profile" },
-  { file: 'apps/api/src/routes/migrations/dropbox-consent.ts', uses: 2, host: "Dropbox's token endpoint, and users/get_current_account" },
-  { file: 'apps/api/src/routes/migrations/google-consent.ts', uses: 1, host: "Google's token endpoint" },
-  { file: 'apps/api/src/routes/migrations/microsoft-consent.ts', uses: 1, host: "Microsoft's token endpoint" },
-  // Who signed in, for a grant link (workplan 0171 §3.3): Graph's `/me`, one fixed host.
-  { file: 'apps/api/src/routes/migrations/microsoft-signed-in-account.ts', uses: 1, host: 'Microsoft Graph, /me' },
-  { file: 'apps/worker/src/cli/index.ts', uses: 1, host: 'Microsoft Graph' },
-  // Workplan 0164 T1: Google's CalDAV, held to its own origin by the file's guard
-  // (`readOnlyGoogleCalDav`), and Google's token endpoint for the sign-in.
-  { file: 'apps/worker/src/cli/measure-google-sync.ts', uses: 1, host: "Google's CalDAV and its token endpoint" },
-  { file: 'apps/worker/src/jobs/managed-drift-detect.ts', uses: 1, host: 'Microsoft Graph' },
-  { file: 'apps/worker/src/jobs/managed-group-discovery.ts', uses: 1, host: 'Microsoft Graph' },
   { file: 'packages/connectors/src/box-file-source.ts', uses: 1, host: 'Box' },
   { file: 'packages/connectors/src/box-token-provider.ts', uses: 1, host: "Box's token endpoint" },
   // Cirrux's API at its fixed origin; the part uploads, at the addresses its
   // answers name, go through `tenantFetch` (TENANT_CLIENTS).
   { file: 'packages/connectors/src/cirrux-drive-api.ts', uses: 1, host: "Cirrux's Drive API" },
   { file: 'packages/connectors/src/cirrux-token-provider.ts', uses: 1, host: "Cirrux's token endpoint" },
-  { file: 'packages/connectors/src/dropbox-file-source.ts', uses: 1, host: 'Dropbox' },
-  { file: 'packages/connectors/src/dropbox-token-provider.ts', uses: 1, host: "Dropbox's token endpoint" },
-  { file: 'packages/connectors/src/google-drive-transport.ts', uses: 1, host: 'Google Drive' },
-  { file: 'packages/connectors/src/google-jwt-bearer-provider.ts', uses: 1, host: "Google's token endpoint" },
-  { file: 'packages/connectors/src/google-tasks-source.ts', uses: 1, host: 'Google Tasks' },
-  { file: 'packages/connectors/src/google-token-provider.ts', uses: 1, host: "Google's token endpoint" },
-  { file: 'packages/connectors/src/graph-calendar-source.ts', uses: 1, host: 'Microsoft Graph' },
-  { file: 'packages/connectors/src/graph-contacts-source.ts', uses: 1, host: 'Microsoft Graph' },
-  { file: 'packages/connectors/src/graph-drive-source.ts', uses: 1, host: 'Microsoft Graph' },
-  { file: 'packages/connectors/src/graph-mail-source.ts', uses: 1, host: 'Microsoft Graph' },
-  { file: 'packages/connectors/src/graph-todo-source.ts', uses: 1, host: 'Microsoft Graph' },
-  { file: 'packages/connectors/src/token-provider.ts', uses: 1, host: "Microsoft's token endpoint" },
-  { file: 'packages/connectors/src/token-revoker.ts', uses: 1, host: "Google's revocation endpoint" },
-  { file: 'packages/core/src/dns-verify-only.ts', uses: 1, host: 'three public DNS-over-HTTPS resolvers' },
   { file: 'packages/managed/src/books-read-back.ts', uses: 1, host: 'Moneybird' },
   { file: 'packages/managed/src/mollie-refunds.ts', uses: 2, host: 'Mollie' },
   { file: 'packages/managed/src/moneybird-credit-invoices.ts', uses: 4, host: 'Moneybird' },
@@ -101,10 +84,12 @@ const FIXED_HOSTS: ReadonlyArray<{ readonly file: string; readonly uses: number;
   { file: 'packages/managed/src/moneybird-tax-rates.ts', uses: 1, host: 'Moneybird' },
   { file: 'packages/managed/src/moneybird-workflows.ts', uses: 1, host: 'Moneybird' },
   { file: 'packages/managed/src/vies.ts', uses: 1, host: "the EU's VIES service" },
-  { file: 'packages/orchestration/src/account-qualification.ts', uses: 1, host: "Google's token endpoint, for a grant's scopes" },
-  { file: 'packages/orchestration/src/microsoft-account-test.ts', uses: 1, host: "Microsoft's token endpoint" },
-  // The rule itself: `tenantFetch` is Node's `fetch`, with the rule's dispatcher once it is on.
-  { file: 'packages/shared/src/reachable-host.ts', uses: 2, host: 'what `tenantFetch` is asked for' },
+  // The rule itself: `tenantFetch` is `flooredFetch` until the rule is on, and
+  // Node's `fetch` with the rule's dispatcher once it is.
+  { file: 'packages/shared/src/reachable-host.ts', uses: 1, host: 'what `tenantFetch` is asked for' },
+  // The floor itself: Node's `fetch` for every host, with the floor's
+  // dispatcher for a named provider's (workplan 0185 T2).
+  { file: 'packages/shared/src/tls-floor.ts', uses: 2, host: 'what `flooredFetch` is asked for' },
 ];
 
 /**
@@ -134,6 +119,45 @@ const TENANT_CLIENTS = [
   'packages/orchestration/src/soverin-kind.ts',
   'apps/api/src/routes/permissions.ts',
   'apps/api/src/routes/migrations/operating-routes.ts',
+];
+
+/**
+ * Every client of Microsoft, Google or Dropbox, held to TLS 1.3 through
+ * `flooredFetch` (workplan 0185 T2), with the host it reaches. None of them
+ * uses Node's own `fetch`. The appliance's two are read for this list alone.
+ */
+const FLOORED_CLIENTS: ReadonlyArray<{ readonly file: string; readonly host: string }> = [
+  { file: 'apps/api/src/routes/migrations/dropbox-consent.ts', host: "Dropbox's token endpoint, and users/get_current_account" },
+  { file: 'apps/api/src/routes/migrations/google-consent.ts', host: "Google's token endpoint" },
+  { file: 'apps/api/src/routes/migrations/microsoft-consent.ts', host: "Microsoft's token endpoint" },
+  // Who signed in, for a grant link (workplan 0171 §3.3): Graph's `/me`, one fixed host.
+  { file: 'apps/api/src/routes/migrations/microsoft-signed-in-account.ts', host: 'Microsoft Graph, /me' },
+  { file: 'apps/selfhost/src/index.ts', host: "Graph, for the detector and Finish's addresses, and Gmail's" },
+  { file: 'apps/worker/src/cli/index.ts', host: 'Microsoft Graph' },
+  // Workplan 0164 T1: Google's CalDAV, held to its own origin by the file's guard
+  // (`readOnlyGoogleCalDav`), and Google's token endpoint for the sign-in.
+  { file: 'apps/worker/src/cli/measure-google-sync.ts', host: "Google's CalDAV and its token endpoint" },
+  { file: 'apps/worker/src/jobs/managed-drift-detect.ts', host: 'Microsoft Graph' },
+  { file: 'apps/worker/src/jobs/managed-group-discovery.ts', host: 'Microsoft Graph' },
+  { file: 'packages/connectors/src/dropbox-file-source.ts', host: 'Dropbox' },
+  { file: 'packages/connectors/src/dropbox-token-provider.ts', host: "Dropbox's token endpoint" },
+  { file: 'packages/connectors/src/google-drive-transport.ts', host: 'Google Drive' },
+  { file: 'packages/connectors/src/google-jwt-bearer-provider.ts', host: "Google's token endpoint" },
+  { file: 'packages/connectors/src/google-tasks-source.ts', host: 'Google Tasks' },
+  { file: 'packages/connectors/src/google-token-provider.ts', host: "Google's token endpoint" },
+  { file: 'packages/connectors/src/graph-calendar-source.ts', host: 'Microsoft Graph' },
+  { file: 'packages/connectors/src/graph-contacts-source.ts', host: 'Microsoft Graph' },
+  { file: 'packages/connectors/src/graph-drive-source.ts', host: 'Microsoft Graph' },
+  { file: 'packages/connectors/src/graph-mail-source.ts', host: 'Microsoft Graph' },
+  { file: 'packages/connectors/src/graph-todo-source.ts', host: 'Microsoft Graph' },
+  // Microsoft's sign-in library, through its network client (`msal-network-client.ts`).
+  { file: 'packages/connectors/src/msal-network-client.ts', host: "Microsoft's sign-in, for msal" },
+  { file: 'packages/connectors/src/token-provider.ts', host: "Microsoft's token endpoint" },
+  { file: 'packages/connectors/src/token-revoker.ts', host: "Google's revocation endpoint" },
+  // Google's resolver among three; the other two keep the default floor.
+  { file: 'packages/core/src/dns-verify-only.ts', host: 'three public DNS-over-HTTPS resolvers, Google one of them' },
+  { file: 'packages/orchestration/src/account-qualification.ts', host: "Google's token endpoint, for a grant's scopes" },
+  { file: 'packages/orchestration/src/microsoft-account-test.ts', host: "Microsoft's token endpoint" },
 ];
 
 /** The two IMAP clients. imapflow opens its own socket, so they ask `reachableHost`. */
@@ -261,6 +285,25 @@ describe('a client that reaches a tenant host', () => {
     expect(globalFetchUses(tree), 'and uses no fetch but the ones FIXED_HOSTS lists for it').toBe(
       FIXED_HOSTS.find((f) => f.file === rel)?.uses ?? 0,
     );
+  });
+
+  it.each(FLOORED_CLIENTS.map((c) => c.file))('%s reaches its provider through flooredFetch, held to TLS 1.3', (rel) => {
+    const tree = parse(rel);
+    const floored = nodes(tree).filter(
+      (n) => ts.isIdentifier(n) && n.text === 'flooredFetch' && !ts.isImportSpecifier(n.parent),
+    );
+    expect(floored.length, 'flooredFetch is not used here').toBeGreaterThan(0);
+    if (!rel.startsWith('apps/selfhost/')) {
+      expect(globalFetchUses(tree), "and Node's own fetch is not used beside it").toBe(
+        FIXED_HOSTS.find((f) => f.file === rel)?.uses ?? 0,
+      );
+    }
+  });
+
+  it.each(IMAP_CLIENTS)('%s adds the TLS floor to imapflow by the typed host', (rel) => {
+    const text = readFileSync(join(ROOT, rel), 'utf8');
+    expect(text).toContain('tls: { ...tlsFloorFor(this.config.host),');
+    expect(text).toContain('tlsBelowTheFloor(this.config.host, err)');
   });
 
   it.each(IMAP_CLIENTS)('%s connects where reachableHost answered, with its servername', (rel) => {

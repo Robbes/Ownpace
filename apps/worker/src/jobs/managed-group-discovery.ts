@@ -63,6 +63,7 @@ import {
 import { runGroupDiscovery } from '@openmig/core';
 import { microsoftSourceKinds } from '@openmig/orchestration/source-face-builders';
 import type { HttpClient } from '@openmig/connectors';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The rows a statement answers in a scope: node-postgres carries them under `rows`. */
 const rowsOf = <R>(result: unknown): R[] => (result as { rows: R[] }).rows;
@@ -70,7 +71,7 @@ const rowsOf = <R>(result: unknown): R[] => (result as { rows: R[] }).rows;
 /** The one HTTP client this task needs; Graph speaks plain JSON over fetch. */
 const httpClient: HttpClient = {
   async request({ url, method, headers }) {
-    const res = await fetch(url, { method, headers });
+    const res = await flooredFetch(url, { method, headers });
     return { status: res.status, body: await res.text(), headers: {} };
   },
 };

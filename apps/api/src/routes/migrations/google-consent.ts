@@ -49,6 +49,7 @@ import { CONSENT_STATE_TTL_MS, EXCHANGE_FOR_THE_LINK_HOLDER, // In the shared pa
 } from '@openmig/shared';
 import type { ProgressPageUrl } from './progress-page-url.ts';
 import { SIGNED_IN_ACCOUNT_SCOPES, accountInIdToken } from './signed-in-account.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 export const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
 
@@ -576,7 +577,7 @@ export async function exchangeCode(
     redirectUri: string;
     askedScope: string;
   },
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = flooredFetch,
 ): Promise<ExchangeResult> {
   let res: Response;
   try {

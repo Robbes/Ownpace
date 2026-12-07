@@ -45,6 +45,7 @@ import {
   probeText,
   qualificationEvidence,
   qualificationText,
+  tlsText,
 } from '../i18n/probe-text.ts';
 import { GuideLink } from '../components/GuideLink.tsx';
 // The remedy sentence per failure category — the one map the migration page
@@ -671,6 +672,10 @@ const Row: React.FC<{
           {result.qualificationPending && (
             /* The door answered before the measuring finished (2026-09-02). */
             <span className="block mt-1">{t('probe.measuring')}</span>
+          )}
+          {tlsText(t, result.tls) && (
+            /* What each of the Test's connections used (workplan 0185 T2). */
+            <span className="block mt-1 text-xs break-words">{tlsText(t, result.tls)}</span>
           )}
           {qualificationEvidence(t, result.qualification, { locale }).map((line) => (
             /* Why a face is `?` — on screen, since a phone has no hover. */

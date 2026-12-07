@@ -24,6 +24,7 @@
 
 import type { TokenProvider } from '@openmig/shared';
 import type { DriveResponse, DriveTransport } from './google-drive-source.types.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The seam to the network. A `fetch` Response satisfies `DriveResponse` as it is. */
 export type DriveFetch = (
@@ -58,4 +59,4 @@ export function googleDriveTransport(
   };
 }
 
-const defaultDriveFetch: DriveFetch = (url, init) => fetch(url, { headers: { ...init.headers } });
+const defaultDriveFetch: DriveFetch = (url, init) => flooredFetch(url, { headers: { ...init.headers } });

@@ -96,10 +96,11 @@ import {
   STORED_GOOGLE_TASKS_CREDENTIAL_NAMES,
 } from './google-tasks-source-factory.ts';
 import { buildDropboxSourceFrom, STORED_DROPBOX_CREDENTIAL_NAMES } from './dropbox-source-factory.ts';
-import { parseArchiveSource } from '@openmig/shared';
+import { parseArchiveSource, tlsOlderThanWeAcceptIn, type TlsOlderThanWeAccept } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import { archiveReaderForLocation } from './archive-source-factory.ts';
 import type { GoogleCredentialsAsFound } from './drive-source-factory.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 export type DomainAnswer = 'yes' | 'no' | 'unknown';
 
@@ -1638,7 +1639,13 @@ function archiveDetail(summary: {
 /** What a stored Google grant carries, or why it could not be read. */
 export type GoogleGrantRead =
   | { readonly ok: true; readonly granted: ReadonlySet<string> }
-  | { readonly ok: false; readonly reason: string; readonly plain?: PlainFailure };
+  | {
+      readonly ok: false;
+      readonly reason: string;
+      readonly plain?: PlainFailure;
+      /** Google answered below TLS 1.3 (workplan 0185 T2): our refusal, in both languages. */
+      readonly belowTheFloor?: TlsOlderThanWeAccept;
+    };
 
 /**
  * READ THE GRANT, and nothing else: one refresh-token exchange, whose `scope`
@@ -1671,7 +1678,7 @@ export async function readGoogleGrant(
       refresh_token: refreshToken,
       ...(creds.clientSecret ? { client_secret: creds.clientSecret } : {}),
     });
-    const response = await fetch(tokenEndpoint, {
+    const response = await flooredFetch(tokenEndpoint, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
@@ -1691,6 +1698,8 @@ export async function readGoogleGrant(
     }
     return { ok: true, granted: new Set((token.scope ?? '').split(' ').filter(Boolean)) };
   } catch (err) {
+    const belowTheFloor = tlsOlderThanWeAcceptIn(err);
+    if (belowTheFloor !== undefined) return { ok: false, reason: belowTheFloor.reason, belowTheFloor };
     // Nothing answered (the network) is temporary, said plainly (2026-11-25).
     const plain = providerAnswerFromError(err, 'Google');
     if (plain) return { ok: false, reason: plainFailureText(plain).en, plain };

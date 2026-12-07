@@ -68,6 +68,8 @@
 import { ImapFlow } from 'imapflow';
 import { log } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
+import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
+import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
 import type { ListOptions, SourceConnector, SyncCursor, TokenProvider } from '@openmig/shared';
 import type { MailFolder, MailItem, RawMessage, SpecialUse } from '@openmig/shared';
 import {
@@ -180,7 +182,12 @@ export class ImapFlowSource implements SourceConnector {
       // agree. Dev servers with self-signed certificates set `tlsVerify: false`
       // in the mapping, which arrives here as `rejectUnauthorized: false` —
       // a per-config decision an operator can read, never a default.
-      tls: { rejectUnauthorized: this.config.rejectUnauthorized ?? true },
+      //
+      // TLS 1.3 TO GOOGLE (workplan 0185 T2): `imap.gmail.com` takes nothing
+      // older, by the name that was typed; every other mail server keeps
+      // Node's default floor, TLS 1.2, Exchange Online's among them
+      // (`tls-floor-hosts.ts` says why).
+      tls: { ...tlsFloorFor(this.config.host), rejectUnauthorized: this.config.rejectUnauthorized ?? true },
       // imapflow logs every command at info level by default, which would put
       // mailbox names and message counts into the worker's log for every pass.
       logger: false,
@@ -211,6 +218,10 @@ export class ImapFlowSource implements SourceConnector {
     try {
       await client.connect();
     } catch (err) {
+      // A provider below TLS 1.3 (workplan 0185 T2): our sentence, which says
+      // nothing was sent, with OpenSSL's alert as its cause.
+      const belowTheFloor = tlsBelowTheFloor(this.config.host, err);
+      if (belowTheFloor !== undefined) throw belowTheFloor;
       // A certificate refusal must say which knob exists, or it reads as a
       // network fault (hard rule 9) — the exact misread the port-based TLS
       // deduction produced before it. The original error stays as `cause`
@@ -228,6 +239,10 @@ export class ImapFlowSource implements SourceConnector {
       }
       throw err;
     }
+    // The version this connection used, for a Test's answer (workplan 0185
+    // T2). imapflow keeps its socket, a TLS one after STARTTLS too, on a
+    // property its types do not declare.
+    noteTlsVersion(this.config.host, (client as unknown as { socket?: unknown }).socket);
     return client;
   }
 
