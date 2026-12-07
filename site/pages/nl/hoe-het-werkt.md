@@ -3,11 +3,12 @@
 Vijf stappen, en u bepaalt zelf wanneer elke stap gebeurt. Niets loopt op een klok behalve
 die van u.
 
-## 1. Zie wat u hebt, voordat u iets koppelt {#stap-1}
+## 1. Zie wat het kost, voordat u iets koppelt {#stap-1}
 
-[Vertel ons ongeveer wat u wilt migreren](./schatting.html) en we laten zien wat het zou kosten. Geen account,
-geen e-mailadres, geen verkoopgesprek. Als het bedrag u niet bevalt, houdt het daar op en
-bent u niets kwijt.
+[De prijzenpagina](./prijzen.html) laat zien wat het kost, geteld in personen: één persoon,
+twee personen, een gezin van maximaal vijf personen, of tot tien personen. Geen account, geen
+e-mailadres, geen verkoopgesprek. Als het bedrag u niet bevalt, houdt het daar op en bent u
+niets kwijt.
 
 ## 2. Koppel uw oude account en uw nieuwe thuis {#stap-2}
 

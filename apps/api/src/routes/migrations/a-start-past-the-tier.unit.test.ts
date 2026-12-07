@@ -11,10 +11,10 @@
  * the worst of both: a customer told no, and billed as yes.
  *
  * What is held:
- *  - on Free, with five kinds held already, a start of two more is refused,
- *    names Medium, and keeps nothing: no slot, no status, no record of a
- *    change;
- *  - with a yes to Medium on record, the same start goes ahead;
+ *  - on Free, with eleven kinds held already, a start of two more is refused,
+ *    names Small, and keeps nothing: no slot, no status, no record of a
+ *    change (Free is one person's twelve since 2026-12-06);
+ *  - with a yes to Small on record, the same start goes ahead;
  *  - during the alpha, nothing is asked;
  *  - a start that takes no new slot is never refused, though the organisation
  *    is past its tier already;
@@ -43,14 +43,20 @@ const OTHER = '0109f600-e29b-41d4-a716-446655440002';
 const CONN = '0109f600-e29b-41d4-a716-446655440011';
 const BOX = '0109f600-e29b-41d4-a716-446655440021';
 const MAPPING = '0109f600-e29b-41d4-a716-446655440031';
-/** Another of the organisation's migrations, that ran and was paused with all five kinds: five slots held. */
+/**
+ * Others of the organisation's migrations, that ran and were paused: the first
+ * two with all five kinds, the third with one, so eleven slots held, one short
+ * of Free's twelve (ADR-0014, 2026-12-06).
+ */
 const HOLDING = '0109f600-e29b-41d4-a716-446655440033';
+const HOLDING_2 = '0109f600-e29b-41d4-a716-446655440034';
+const HOLDING_3 = '0109f600-e29b-41d4-a716-446655440035';
 const OTHER_CONN = '0109f600-e29b-41d4-a716-446655440012';
 const OTHER_BOX = '0109f600-e29b-41d4-a716-446655440022';
 const OTHER_MAPPING = '0109f600-e29b-41d4-a716-446655440032';
 
 const first = MANAGED_TIERS[0]!;
-const medium = MANAGED_TIERS.find((t) => t.id === 'medium')!;
+const small = MANAGED_TIERS.find((t) => t.id === 'small')!;
 
 let driver: LedgerDriver;
 
@@ -131,10 +137,12 @@ beforeAll(async () => {
       [mapping, tenant, box],
     );
   }
-  await owner(
-    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, 'paused')`,
-    [HOLDING, TENANT, BOX],
-  );
+  for (const holding of [HOLDING, HOLDING_2, HOLDING_3]) {
+    await owner(
+      `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status) VALUES ($1, $2, $3, 'paused')`,
+      [holding, TENANT, BOX],
+    );
+  }
 }, 120_000);
 
 afterAll(async () => {
@@ -149,20 +157,27 @@ beforeEach(async () => {
   await owner('DELETE FROM scope_selection');
   await owner(`DELETE FROM audit_log WHERE action = 'mapping.status'`);
   await owner(`UPDATE mailbox_mapping SET status = 'paused'`);
-  // Every data type held already, paused, which holds a slot: five, one short of Free's six.
-  for (const domain of DISCOVERY_DOMAINS) {
+  // Every data type held already in two migrations and one in a third,
+  // paused, which holds a slot: eleven, one short of Free's twelve.
+  const held = [
+    ...DISCOVERY_DOMAINS.map((domain) => [HOLDING, domain] as const),
+    ...DISCOVERY_DOMAINS.map((domain) => [HOLDING_2, domain] as const),
+    [HOLDING_3, DISCOVERY_DOMAINS[0]!] as const,
+  ];
+  expect(held).toHaveLength(first.paths - 1);
+  for (const [holding, domain] of held) {
     await owner(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, $3, true)`, [
       TENANT,
-      HOLDING,
+      holding,
       domain,
     ]);
     await owner(
       `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at)
        VALUES ($1, $2, $3, 'paused', now())`,
-      [TENANT, HOLDING, domain],
+      [TENANT, holding, domain],
     );
   }
-  // Two kinds at once, beside the five held: past Free's six.
+  // Two kinds at once, beside the eleven held: past Free's twelve.
   await owner(
     `INSERT INTO scope_selection (tenant_id, mapping_id, domain, included)
      VALUES ($1, $2, 'email', true), ($1, $2, 'calendar', true)`,
@@ -180,12 +195,12 @@ describe('Start, past the agreed tier', () => {
     expect(res.status).toBe(409);
     expect(res.body).toMatchObject({
       error: 'paths_need_a_yes',
-      tier: { id: first.id, paths: first.paths },
-      after: 7,
-      needs: { id: 'medium', name: medium.name, paths: medium.paths },
+      tier: { id: first.id, paths: 12 },
+      after: 13,
+      needs: { id: 'small', name: small.name, paths: 24 },
     });
     // In the one shape (0182 T3): the sentence is `message`, and nothing says it twice.
-    expect(res.body.message).toContain('7 migrations at the same time');
+    expect(res.body.message).toContain('13 migrations at the same time');
     expect(res.body).not.toHaveProperty('reason');
     // Rolled back whole: no slot, no status, no record of a change.
     expect(await paths()).toEqual([]);
@@ -195,7 +210,7 @@ describe('Start, past the agreed tier', () => {
   });
 
   it('goes ahead once the organisation has said yes to a tier that runs it', async () => {
-    await yesTo('medium');
+    await yesTo('small');
     const res = await request(app).post(`/api/migrations/${MAPPING}/start`).send({});
     expect(res.status).toBe(200);
     expect(await paths()).toEqual([
@@ -212,7 +227,7 @@ describe('Start, past the agreed tier', () => {
 
   it('never refuses a start that takes no new slot, though the organisation is past its tier', async () => {
     // Paused holds its slot: an organisation that started both during the
-    // alpha, on Free, holds seven with the five beside them; it resumes them,
+    // alpha, on Free, holds thirteen with the eleven beside them; it resumes them,
     // and no slot is added.
     await owner(
       `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at)
@@ -234,7 +249,7 @@ describe('Start, past the agreed tier', () => {
       [OTHER, OTHER_MAPPING],
     );
     await owner(`DELETE FROM scope_selection WHERE mapping_id = $1 AND domain = 'calendar'`, [MAPPING]);
-    // One kind here beside the five held, on Free: six fit, whatever the other organisation runs.
+    // One kind here beside the eleven held, on Free: twelve fit, whatever the other organisation runs.
     expect((await request(app).post(`/api/migrations/${MAPPING}/start`).send({})).status).toBe(200);
   });
 });

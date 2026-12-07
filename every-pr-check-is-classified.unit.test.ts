@@ -72,6 +72,14 @@ const REQUIRED_OUTSIDE_CI = new Set([
   // merged (their "6. Yes" of 2026-12-02), and until then a red one shows
   // without stopping the merge.
   'image-gate',
+  // hadolint.yml (workplan 0119, the owner's decisions of 2026-11-19): report
+  // only first, blocking once the two Trigger.dev Dockerfiles had had their
+  // pass, which alpha.18 removed. Since alpha.31 a finding neither EXCEPTIONS
+  // nor KNOWN_FINDINGS explain fails the job `hadolint`, and the workflow has
+  // no `paths:` filter, so it is reported on every pull request. The INTENT
+  // again: the owner adds `hadolint` to the ruleset, with GitHub Actions as
+  // its source, and until then a red one shows without stopping the merge.
+  'hadolint',
 ]);
 
 /**
@@ -202,15 +210,6 @@ const NOT_REQUIRABLE = new Map([
     'images.yml carries a `paths:` filter on its pull_request trigger (apps/worker/trigger.config.ts among them), so on a ' +
       'PR touching none of those paths the workflow never runs and the context is never reported. A PR that moves ' +
       "the pin does run it, and E2E (managed) is dispatched on its branch, which deploys the tasks on that base.",
-  ],
-  // hadolint.yml (workplan 0119, the owner's decision of 2026-11-19):
-  // hadolint over every Dockerfile, report only until the two Trigger.dev
-  // Dockerfiles have had their pass.
-  [
-    'hadolint (report only)',
-    'hadolint.yml reports on every pull request and fails none of them, whatever hadolint finds: it is ' +
-      'report only until the two Trigger.dev Dockerfiles have had their pass (workplan 0119), so requiring it ' +
-      'would gate nothing. When it turns blocking it is required, under the name it takes then.',
   ],
   // migration-locks.yml (workplan 0165): squawk over every migration, report
   // only, on the paths of the two chains.

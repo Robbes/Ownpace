@@ -22,23 +22,33 @@
  * for every paid tier.
  */
 
-import { decimalMark } from './calculator.mjs';
-
-/** @typedef {{ id: string, name: string, paths: number, dataGb: number, monthly: number, annual: number }} Tier */
+/** @typedef {{ id: string, name: string, people: number, paths: number, dataGb: number, monthly: number, annual: number }} Tier */
 
 /** Bytes are quoted in whole GB up to 1 TB and in TB above it. */
 export const GB_PER_TB = 1000;
 
 /**
+ * What one person counts for: twelve migrations at the same time (the owner,
+ * 2026-12-06). A person leaving both Google and Microsoft has up to ten, mail,
+ * contacts, calendar, files and tasks from each, and two to spare.
+ */
+export const PATHS_PER_PERSON = 12;
+
+/** A plan for `people`, with the migrations at the same time they count for. */
+const forPeople = (people) => ({ people, paths: people * PATHS_PER_PERSON });
+
+/**
  * ADR-0014's four, in ascending order: Free, Small, Medium and Large (the owner
- * decided on 2026-11-24 that Extra large goes and Large is the last).
+ * decided on 2026-11-24 that Extra large goes and Large is the last). Each is
+ * counted in people since 2026-12-06: one person, two, a family of up to five,
+ * and up to ten; the paths follow from them, and the copy says the people.
  * @type {Tier[]}
  */
 export const TIERS = [
   {
     id: 'free',
     name: 'Free',
-    paths: 6,
+    ...forPeople(1),
     dataGb: 150,
     monthly: 0,
     annual: 0,
@@ -46,7 +56,7 @@ export const TIERS = [
   {
     id: 'small',
     name: 'Small',
-    paths: 6,
+    ...forPeople(2),
     dataGb: 500,
     monthly: 500,
     annual: 3000,
@@ -54,7 +64,7 @@ export const TIERS = [
   {
     id: 'medium',
     name: 'Medium',
-    paths: 12,
+    ...forPeople(5),
     dataGb: 1.5 * GB_PER_TB,
     monthly: 1200,
     annual: 7200,
@@ -62,7 +72,7 @@ export const TIERS = [
   {
     id: 'large',
     name: 'Large',
-    paths: 24,
+    ...forPeople(10),
     dataGb: 6 * GB_PER_TB,
     monthly: 4000,
     annual: 24000,
@@ -71,13 +81,14 @@ export const TIERS = [
 
 /**
  * Past the published scale we look at the actual case before quoting: past the
- * last plan, Large, on either axis. Taken from the table's last row, so the two
+ * last plan, Large, on any axis. Taken from the table's last row, so the two
  * cannot disagree. No price, floor or amount past it is published (the owner,
  * 2026-11-24). The words that say so are each page's own (`copy.mjs`'s
  * `beyond`): an English "Talk to us" here was lower-cased into the Dutch
  * sentence.
  */
 export const BEYOND = {
+  people: TIERS[TIERS.length - 1].people,
   paths: TIERS[TIERS.length - 1].paths,
   dataGb: TIERS[TIERS.length - 1].dataGb,
 };
@@ -195,7 +206,44 @@ export const STATUS_URL = (() => {
   return url.toString().replace(/\/+$/, '');
 })();
 
-export { money } from './calculator.mjs';
+/**
+ * The decimal mark a page's language writes (the UX sweep, 2026-10-17): a
+ * comma in Dutch, as the app writes it, and a point otherwise. Without a
+ * locale it is English, so ADR-0014's strings and every English page stay as
+ * they were.
+ *
+ * @param {string} [locale]
+ */
+export function decimalMark(locale) {
+  return locale === 'nl' ? ',' : '.';
+}
+
+/**
+ * Integer cents as the site writes a price: whole euros bare (`€5`), anything
+ * else with its two decimals (`€2.50`, and `€2,50` in Dutch). Never a float in,
+ * never a rounding out: a price that is not whole cents is a broken price, and
+ * says so.
+ *
+ * @param {number} cents
+ * @param {string} [locale] the page's language; English when absent
+ */
+export function money(cents, locale) {
+  if (!Number.isInteger(cents)) throw new Error('a price must be whole cents, not ' + cents);
+  const euros = Math.floor(cents / 100);
+  const rest = cents % 100;
+  return '\u20ac' + euros + (rest === 0 ? '' : decimalMark(locale) + (rest < 10 ? '0' : '') + rest);
+}
+
+/**
+ * A tier that costs nothing (Free, since 2026-09-24): nothing a month, nothing
+ * a year, and no invoice. Every page says "free" for it and never a zero
+ * amount, which reads as a price that could be billed.
+ *
+ * @param {{monthly:number,annual:number}} tier
+ */
+export function freeTier(tier) {
+  return tier.monthly === 0 && tier.annual === 0;
+}
 
 /**
  * A ceiling as the pages publish it, in the page's decimals: "1.5 TB", and

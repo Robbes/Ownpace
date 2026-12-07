@@ -69,7 +69,7 @@ De Apple-kaart toont **Bestanden: nee**, met een zin erbij, nooit een `?` en noo
 
 De enige weg naar die bestanden is **uw eigen export via Data & Privacy** op [`privacy.apple.com`](https://privacy.apple.com), die Apple u als downloadlink geeft. Dat is iets heel anders: een archief met een datum erop, geen account dat leeft.
 
-**Te testen.** Een Apple-export kunnen we nog niet lezen. Vraag die alleen aan voor uw eigen archief. De [handleiding voor het exportarchief](archive.md#apple-privacy) heeft de stappen.
+**Experimenteel.** iCloud Drive en iCloud-foto's lezen we uit die export. Zet **geavanceerde gegevensbescherming** uit voordat u hem aanvraagt, anders laat Apple beide weg. De [handleiding voor het exportarchief](archive.md#apple-privacy) heeft de stappen, en wat nog niet bewezen is.
 
 ### Wat de export van Apple u echt geeft {#export}
 
@@ -89,7 +89,7 @@ Wat er terugkomt, in de eigen beschrijving van Apple:
 - notities en herinneringen, die ernaast in iCloud staan;
 - gebruik van apps en activiteit als spreadsheets of als `.json`, `.csv`, `.pdf`.
 
-Tijden staan overal in **UTC**, dus er hoeft niets uit een lokaal tijdsverschil te worden geraden.
+**De datums hebben geen tijdzone.** In de ene export die we hebben geopend, hadden de datums in Apples lijst van bestanden er geen, en ze lezen als Amerikaanse Pacific-tijd, niet de tijd waar de eigenaar woont. Daarom nemen we de datum van elk bestand uit de `.zip` zelf: een bestand kan een paar uur verschoven zijn, nooit dagen.
 
 Apple is ongewoon duidelijk over waar dit voor is: op de vraag of u de gegevens naar een andere aanbieder kunt meenemen, antwoordt Apple in het Engels: "Yes. We provide your data in industry-standard formats designed to be easy to import into other services." Dus ja: in standaardformaten die gemaakt zijn om makkelijk in andere diensten te importeren.
 

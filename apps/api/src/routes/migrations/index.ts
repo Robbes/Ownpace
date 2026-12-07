@@ -320,6 +320,9 @@ export function sourceConnectionConfig(
       provider: cfg.provider,
       path: cfg.path,
       ...(cfg.where === undefined ? {} : { where: cfg.where }),
+      // And HOW MANY PARTS, for Apple's export (0171 T2): the reader counts
+      // against it, so a count dropped here is a missing part never noticed.
+      ...(cfg.parts === undefined ? {} : { parts: cfg.parts }),
     }) as unknown as Record<string, unknown>;
   }
   if (body.sourceType === 'box') {
@@ -766,6 +769,8 @@ export function knownConnectionValues(
     // store the pass will read rather than this edition's default — which on
     // the appliance flipped a row in the destination's files to the disk.
     where: str(cfg.where),
+    // And how many parts it came in (0171 T2), so a reuse shows the count.
+    parts: str(cfg.parts),
   };
 
   // Only what this provider asks for, and never a secret one. The descriptor
@@ -875,7 +880,10 @@ export function sourceConfigOverride(
       // the stored row key by key, so a `where` alone would move the ROW's
       // path into another store: a folder of the destination's files looked
       // for on the disk, or a disk path looked for in the Nextcloud.
-      return keep(cfg.path ? { path: cfg.path, where: cfg.where } : {});
+      //
+      // The part count travels the same way (0171 T2): it counts THIS export's
+      // parts, so alone it would count the row's folder against them.
+      return keep(cfg.path ? { path: cfg.path, where: cfg.where, parts: cfg.parts } : {});
     case 'gmail':
     case 'google-calendar':
     case 'google-contacts':
@@ -1353,6 +1361,17 @@ export const CreateMappingBase = z.object({
           `where: expected ${ARCHIVE_WHERE.map((w) => `"${w}"`).join(' or ')} — "target" is a folder ` +
           "of the destination's own files, \"disk\" a path on the machine running the pass.",
       })
+      .optional(),
+    /**
+     * Archive only (workplan 0171 §2.3, T2): how many parts the person says
+     * the export came in. The reader counts the `.zip` files against it and
+     * refuses fewer. A whole number from 1, refused by name otherwise: dropped,
+     * it would mean "not counted", and a missing part would pass in silence.
+     */
+    parts: z
+      .number({ message: 'parts: expected a whole number from 1 — how many parts the export came in.' })
+      .int({ message: 'parts: expected a whole number from 1 — how many parts the export came in.' })
+      .min(1, { message: 'parts: expected a whole number from 1 — how many parts the export came in.' })
       .optional(),
     /** Google Drive only: what happens to Docs/Sheets/Slides. The VALUES are
      *  validated by the shared parser in the superRefine, not re-enumerated

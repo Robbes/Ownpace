@@ -2,7 +2,13 @@
 
 > **In one line:** The owner asked for *Turn on deleting by hand* to go, because every delete already asks for a second press; this plan maps where ADR-0024's gate 1 lives and what it still protects, and removes it in alpha.21, with no switch to turn it off (§10).
 
-## Status — 2026-11-25 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: the column is dropped in alpha.32 (T2).** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 1 was alpha.32's one-way
+batch, three changes together: `mailbox_mapping.allow_apply_deletions`, which nothing reads since
+T2 (#2158), dropped; the plan CHECKs narrowed to refuse `xl` (0180 L1), after an operator's read of
+live and of a copy shows no row holds it; and one queued apply job per row through a unique index
+(0164 F13). *"1 yes"*: all three in alpha.32. Not built yet.
 
 **2026-11-25, merged and run (T7): every task is done.** #2158 merged as `87ab6a3d` on 2026-11-25 at
 14:52 UTC, the first merge after alpha.20's tag, so deleting by hand without a switch ships in
@@ -66,7 +72,7 @@ their answers.
 |---|---|---|---|
 | T0 The single press ignores a double click | builder | ✅ Built | §10. #2158, with the rest, for alpha.21. |
 | T1 Gate 1 out of core, the shared contract and the appliance | builder | ✅ Built | §10. #2158. `not_enabled` left the closed set; the appliance's key is read only to warn. |
-| T2 Managed: the routes and jobs stop reading the column | builder | ✅ Built | §10. #2158. No migration; the column is dropped in a later release. |
+| T2 Managed: the routes and jobs stop reading the column | builder | ✅ Built | §10. #2158. No migration; the column is dropped in a later release. **2026-12-06: the column is dropped in alpha.32**, in one one-way batch with 0180 L1 and 0164 F13; the owner: *"1 yes"* (Status). |
 | T3 The Deletions page and its words, EN and NL | builder | ✅ Built | §10. #2158. The owner read the Dutch on 2026-11-25. |
 | T4 Docs and the ADR amendments | builder | ✅ Built | §10. #2158. `site/legal/README.md` goes with T5. |
 | T5 The legal words: terms §2 and alpha §8 | builder + owner | ✅ Built | §10. EN and NL, in place under 1.0 (Q4, answered 2026-11-25), in the same pull request. The owner read the Dutch on 2026-11-25: *bestemming* for *doel*. |

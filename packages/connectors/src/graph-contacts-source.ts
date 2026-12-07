@@ -31,6 +31,7 @@ import { graphItemVersion } from './graph-item-version.ts';
 import { rateLimitWaitMs } from './rate-limit-once.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
 import { log } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
 const CONTACTS_FACE = { face: 'Contacts', scope: 'Contacts.Read' } as const;
@@ -1043,7 +1044,7 @@ export function imageTypeOf(contentType: string | undefined, bytes: Uint8Array):
 function createDefaultHttpClient(): HttpClient {
   return {
     async request(options: HttpRequestOptions): Promise<HttpResponse> {
-      const response = await fetch(options.url, {
+      const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
         body: typeof options.body === 'string' ? options.body : undefined,

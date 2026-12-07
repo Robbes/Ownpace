@@ -75,6 +75,8 @@ import type {
 import { arrivalTimeOf, capacityFromImapQuota, contentHash, imapAnnouncesQuota, log } from '@openmig/shared';
 import type { DestinationCapacity } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
+import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
+import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
 import {
   mapImapSpecialUse,
   KEYWORD_TO_FLAG,
@@ -149,7 +151,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       port: this.config.port,
       secure: this.config.tls,
       auth: { user: this.config.username, pass: this.config.password },
-      tls: { rejectUnauthorized: this.config.rejectUnauthorized ?? true },
+      // TLS 1.3 to Google, as `ImapFlowSource` (workplan 0185 T2).
+      tls: { ...tlsFloorFor(this.config.host), rejectUnauthorized: this.config.rejectUnauthorized ?? true },
       // imapflow logs every command at info level by default, which would put
       // mailbox names and message counts in the worker's log for every write.
       logger: false,
@@ -174,6 +177,9 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     try {
       await client.connect();
     } catch (err) {
+      // A provider below TLS 1.3, in our sentence (workplan 0185 T2).
+      const belowTheFloor = tlsBelowTheFloor(this.config.host, err);
+      if (belowTheFloor !== undefined) throw belowTheFloor;
       // Same treatment as ImapFlowSource, same reason (hard rule 9): a
       // refused certificate must name the knob that exists for it, or it
       // reads as a network fault. This writer has ALWAYS verified — the
@@ -190,6 +196,8 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
       }
       throw err;
     }
+    // The version this connection used, for a Test's answer (workplan 0185 T2).
+    noteTlsVersion(this.config.host, (client as unknown as { socket?: unknown }).socket);
     this.client = client;
   }
 

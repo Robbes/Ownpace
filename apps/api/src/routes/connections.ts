@@ -119,6 +119,8 @@ import {
   measuredThroughAMigration,
 } from './account-for-a-person.ts';
 import { DOOR_BUDGET_MS, connectionsPool, qualifyAndRemember } from './qualify-and-remember.ts';
+import { tlsVersionsSeenDuring } from '@openmig/shared/tls-versions-seen';
+import { mergeTlsSeen } from '@openmig/shared';
 
 /**
  * A connection this organisation does not have, or an id that names none, in
@@ -635,6 +637,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
       ...(forPerson === undefined ? values : shapedForPerson(role, kindOfType, fields, values)),
       ...(values.port ? { port: Number(values.port) } : {}),
       ...(values.mailPort ? { mailPort: Number(values.mailPort) } : {}),
+      ...(values.parts ? { parts: Number(values.parts) } : {}),
     };
     const configShape = configShapeFor(role, fields);
     const checked = configShape.safeParse(shaped);
@@ -772,21 +775,25 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
 
     // Qualify the account behind the fresh row (0106 T0) — what the other
     // protocol faces answered, remembered from day one.
-    const qualification = await qualifyAndRemember(
-      tenantId,
-      inserted[0]!.id,
-      kind,
-      config,
-      creds as Record<string, string>,
-      req.userId ?? 'unknown',
-      startedAt + DOOR_BUDGET_MS,
-      answers,
+    // Its connections' TLS versions join the probe's in the answer (workplan 0185 T2).
+    const { result: qualification, tls: measured } = await tlsVersionsSeenDuring(() =>
+      qualifyAndRemember(
+        tenantId,
+        inserted[0]!.id,
+        kind,
+        config,
+        creds as Record<string, string>,
+        req.userId ?? 'unknown',
+        startedAt + DOOR_BUDGET_MS,
+        answers,
+      ),
     );
 
     res.status(201).json({
       id: inserted[0]!.id,
       ...probe,
       ...qualificationField(qualification),
+      tls: mergeTlsSeen(probe.tls, measured),
     });
   } catch (error) {
     serverFault(res, 'add_failed', 'adding this connection', error);
@@ -909,18 +916,21 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
     // And what the account CAN CARRY (0106 T0) — re-measured on every test,
     // whatever the headline probe said: a caldav 401 beside a passing imap
     // face is exactly the per-protocol scoping the record exists to show.
-    const qualification = await qualifyAndRemember(
-      tenantId,
-      id,
-      row.kind,
-      config,
-      creds,
-      req.userId ?? 'unknown',
-      startedAt + DOOR_BUDGET_MS,
-      answers,
+    // Its connections' TLS versions join the probe's in the answer (workplan 0185 T2).
+    const { result: qualification, tls: measured } = await tlsVersionsSeenDuring(() =>
+      qualifyAndRemember(
+        tenantId,
+        id,
+        row.kind,
+        config,
+        creds,
+        req.userId ?? 'unknown',
+        startedAt + DOOR_BUDGET_MS,
+        answers,
+      ),
     );
 
-    res.json({ ...result, ...qualificationField(qualification) });
+    res.json({ ...result, ...qualificationField(qualification), tls: mergeTlsSeen(result.tls, measured) });
   } catch (error) {
     serverFault(res, 'test_failed', 'testing this connection', error);
   }
@@ -1394,6 +1404,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
       ...values,
       ...(values.port ? { port: Number(values.port) } : {}),
       ...(values.mailPort ? { mailPort: Number(values.mailPort) } : {}),
+      ...(values.parts ? { parts: Number(values.parts) } : {}),
     };
     const configShape = configShapeFor(row.role, fields);
     const checked = configShape.safeParse(shaped);
@@ -1535,18 +1546,27 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // A rotated credential may carry different protocol scopes than the one
     // it replaces (an app-password minted for IMAP only, say) — re-qualify
     // with what is now stored (0106 T0).
-    const qualification = await qualifyAndRemember(
-      tenantId,
-      id,
-      row.kind,
-      (row.config ?? {}) as Record<string, unknown>,
-      stored,
-      actor,
-      startedAt + DOOR_BUDGET_MS,
-      answers,
+    // Its connections' TLS versions join the probe's in the answer (workplan 0185 T2).
+    const { result: qualification, tls: measured } = await tlsVersionsSeenDuring(() =>
+      qualifyAndRemember(
+        tenantId,
+        id,
+        row.kind,
+        (row.config ?? {}) as Record<string, unknown>,
+        stored,
+        actor,
+        startedAt + DOOR_BUDGET_MS,
+        answers,
+      ),
     );
 
-    res.json({ ...probe, rotated: true, ...carriedOn, ...qualificationField(qualification) });
+    res.json({
+      ...probe,
+      rotated: true,
+      ...carriedOn,
+      ...qualificationField(qualification),
+      tls: mergeTlsSeen(probe.tls, measured),
+    });
   } catch (error) {
     serverFault(res, 'rotate_failed', 'replacing these credentials', error);
   }

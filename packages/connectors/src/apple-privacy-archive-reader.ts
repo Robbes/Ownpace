@@ -408,6 +408,7 @@ async function openParts(
     throw new ArchiveUnreadable(
       `This archive could not be opened — found ${parts.length} of the ${expected} parts Apple gave you. ` +
         'Put every part, unopened, in the same folder and name that folder here.',
+      { fewerParts: { found: parts.length, expected } },
     );
   }
   const archives: ZipArchive[] = [];

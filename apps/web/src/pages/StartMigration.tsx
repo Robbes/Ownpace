@@ -1619,7 +1619,6 @@ export const WhatStep: React.FC<{
                   onChange={(on) => onExports(on ? [...exports, provider] : exports.filter((p) => p !== provider))}
                 />
               )}
-              {exported !== undefined && !exported.readable && <ExportNotRead archive={exported.archive} />}
               {missing.length > 0 && (
                 <Hint
                   className="mt-2"
@@ -1750,6 +1749,9 @@ const EXPORT_WORDS: Readonly<Record<ArchiveProvider, StringKey>> = {
 /** What a readable export's tick box says under it, and why: the company's own words differ. */
 const EXPORT_LINES: Readonly<Partial<Record<ArchiveProvider, { readonly line: StringKey; readonly why: StringKey }>>> = {
   'google-takeout': { line: 'start.what.export.google-takeout.line', why: 'start.what.export.google-takeout.why' },
+  // Apple's: what Advanced Data Protection leaves out, before it is asked for
+  // (workplan 0171 §2.5), in the archive form's own words.
+  'apple-privacy': { line: 'account.archiveProvider.apple.adp', why: 'account.archiveProvider.apple.adp.why' },
 };
 
 /**
@@ -1796,41 +1798,6 @@ const ExportTick: React.FC<{ archive: ArchiveProvider; on: boolean; onChange: (o
           </p>
         )}
       </div>
-    </div>
-  );
-};
-
-/** The line the archive form says under an export no reader opens yet (0148 D7). */
-const NO_READER: Readonly<Partial<Record<ArchiveProvider, StringKey>>> = {
-  'apple-privacy': 'account.archiveProvider.noReader.apple-privacy',
-};
-
-/**
- * AN EXPORT NO READER OPENS YET, AS A LINE (0148 D7; 0153 open question 5,
- * item 2): Apple's, under Apple's tile, *To be tested*, with the archive
- * form's own sentence. Nothing to tick, since a migration from it could only
- * fail; a reader landing turns it into a tick box (`ProviderExport.readable`).
- */
-const ExportNotRead: React.FC<{ archive: ArchiveProvider }> = ({ archive }) => {
-  const { t } = useLocale();
-  const line = NO_READER[archive];
-  return (
-    <div data-export={archive} className="flex items-start gap-3 py-2">
-      <span className="mt-0.5 inline-flex w-5 shrink-0 justify-center text-gray-500">
-        <DataTypeIcon name="photos" size={20} />
-      </span>
-      <p className="text-sm text-gray-700">
-        <span className="font-medium text-gray-900">{t(EXPORT_WORDS[archive])}</span>{' '}
-        <span className="ml-1 inline-block rounded bg-gray-100 px-1.5 py-0.5 align-middle text-xs font-medium text-gray-700">
-          {t('account.archiveProvider.untested')}
-        </span>
-        {line !== undefined && (
-          <>
-            <br />
-            {t(line)}
-          </>
-        )}
-      </p>
     </div>
   );
 };

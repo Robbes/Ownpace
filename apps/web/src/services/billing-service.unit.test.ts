@@ -135,7 +135,7 @@ describe('UsageResponseSchema vs the usage route', () => {
       period: '2026-08',
       // Past the table, the month bills the agreed tier, and says why.
       billed: {
-        tier: { id: 'large', name: 'Large', paths: 24, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 },
+        tier: { id: 'large', name: 'Large', paths: 120, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 },
         beyond: ['paths', 'data'],
       },
       ceilingGb: 6000,

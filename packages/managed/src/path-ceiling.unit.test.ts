@@ -27,22 +27,24 @@ describe('a start', () => {
   });
 
   it('past it waits, and names the smallest tier that runs it all', () => {
-    // Free and Small both run six (ADR-0014, 2026-10-04): past Free's paths is Medium.
-    expect(pathsPastTheTier(onTiny, 0, 7)).toEqual({ tier: first, paths: first.paths, after: 7, needs: tier('medium') });
-    expect(pathsPastTheTier(onSmall, 6, 7)?.needs).toEqual(tier('medium'));
+    // Twelve a person (ADR-0014, 2026-12-06): past Free's twelve is Small, two
+    // people's 24; past Small's is Medium.
+    expect(pathsPastTheTier(onTiny, 0, 13)).toEqual({ tier: first, paths: first.paths, after: 13, needs: tier('small') });
+    expect(pathsPastTheTier(onTiny, 0, 25)?.needs).toEqual(tier('medium'));
+    expect(pathsPastTheTier(onSmall, 24, 25)?.needs).toEqual(tier('medium'));
   });
 
   it('that takes no new slot is never refused, though the organisation is past its tier already', () => {
-    // An organisation that ran eight during the alpha may pause and resume them.
-    expect(pathsPastTheTier(onTiny, 8, 8)).toBeNull();
-    expect(pathsPastTheTier(onTiny, 8, 7)).toBeNull();
+    // An organisation that ran fourteen during the alpha may pause and resume them.
+    expect(pathsPastTheTier(onTiny, 14, 14)).toBeNull();
+    expect(pathsPastTheTier(onTiny, 14, 13)).toBeNull();
   });
 
   it('past Large, the last plan, names no tier: the published answer is "talk to us"', () => {
     const large = allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: tier('large').dataGb }]);
-    expect(pathsPastTheTier(large, 24, 25)?.needs).toBeNull();
-    // From Medium, 25 at once is past every plan too: no plan runs it since Extra large went.
-    expect(pathsPastTheTier(onSmall, 6, 25)?.needs).toBeNull();
+    expect(pathsPastTheTier(large, 120, 121)?.needs).toBeNull();
+    // From Small, 121 at once is past every plan too: no plan runs it since Extra large went.
+    expect(pathsPastTheTier(onSmall, 24, 121)?.needs).toBeNull();
   });
 
   it('a top-up buys room, never lanes: it does not raise the paths', () => {
@@ -50,60 +52,64 @@ describe('a start', () => {
       { kind: 'tier', tierId: 'small', bandGb: tier('small').dataGb },
       { kind: 'top_up', tierId: 'small', bandGb: tier('small').dataGb },
     ]);
-    expect(pathsPastTheTier(toppedUp, 6, 7)).not.toBeNull();
+    expect(pathsPastTheTier(toppedUp, 24, 25)).not.toBeNull();
   });
 });
 
 describe('the sentence', () => {
   it('says the numbers, the tier that runs them, and the other way: starting fewer', () => {
-    const past = pathsPastTheTier(onTiny, 0, 7)!;
+    const past = pathsPastTheTier(onTiny, 0, 13)!;
     expect(pathsPastTheTierReason(past)).toBe(
-      `Starting this would make 7 migrations at the same time (each kind of data counts as one), and ${first.name} runs ${first.paths}. ` +
-        `${tier('medium').name} runs ${tier('medium').paths}: move up to it, or start fewer at the same time.`,
+      `Starting this would make 13 migrations at the same time (each kind of data counts as one), and ${first.name} runs ${first.paths}. ` +
+        `${tier('small').name} runs ${tier('small').paths}: move up to it, or start fewer at the same time.`,
+    );
+    expect(pathsPastTheTierReason(past)).toBe(
+      'Starting this would make 13 migrations at the same time (each kind of data counts as one), and Free runs 12. ' +
+        'Small runs 24: move up to it, or start fewer at the same time.',
     );
   });
 
   it('past Large, says talk to us', () => {
     const large = allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: tier('large').dataGb }]);
-    expect(pathsPastTheTierReason(pathsPastTheTier(large, 24, 25)!)).toMatch(/Large runs 24\. Past Large, talk to us/);
+    expect(pathsPastTheTierReason(pathsPastTheTier(large, 120, 121)!)).toMatch(/Large runs 120\. Past Large, talk to us/);
   });
 
   it('with the room set past the plan, says the room’s number', () => {
-    const large = allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: tier('large').dataGb }], { paths: 50, dataGb: 15000, until: null });
-    expect(pathsPastTheTierReason(pathsPastTheTier(large, 50, 51)!)).toBe(
-      'Starting this would make 51 migrations at the same time (each kind of data counts as one), and ' +
-        'Large, with the room set for your organisation past it, runs 50. Past Large, talk to us, or start fewer at the same time.',
+    const large = allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: tier('large').dataGb }], { paths: 150, dataGb: 15000, until: null });
+    expect(pathsPastTheTierReason(pathsPastTheTier(large, 150, 151)!)).toBe(
+      'Starting this would make 151 migrations at the same time (each kind of data counts as one), and ' +
+        'Large, with the room set for your organisation past it, runs 150. Past Large, talk to us, or start fewer at the same time.',
     );
   });
 });
 
 describe("the operator's room past the plan (workplan 0180 T4)", () => {
-  const room = { paths: 50, dataGb: 15000, until: null };
+  const room = { paths: 150, dataGb: 15000, until: null };
   const onLargeWithRoom = allowanceOf([{ kind: 'tier', tierId: 'large', bandGb: tier('large').dataGb }], room);
 
   it('lets a start run up to the room, and refuses one past it', () => {
-    expect(pathsPastTheTier(onLargeWithRoom, 24, 50)).toBeNull();
-    expect(pathsPastTheTier(onLargeWithRoom, 50, 51)).toEqual({
+    expect(pathsPastTheTier(onLargeWithRoom, 120, 150)).toBeNull();
+    expect(pathsPastTheTier(onLargeWithRoom, 150, 151)).toEqual({
       tier: tier('large'),
-      paths: 50,
-      after: 51,
+      paths: 150,
+      after: 151,
       needs: null,
     });
   });
 
   it('runs the room on any plan, Free included, and a lower room changes nothing', () => {
-    expect(pathsPastTheTier(allowanceOf([], { paths: 30, dataGb: 15000, until: null }), 6, 30)).toBeNull();
-    expect(pathsPastTheTier(allowanceOf([], { paths: 2, dataGb: 15000, until: null }), 0, 6)).toBeNull();
-    expect(pathsPastTheTier(allowanceOf([], { paths: 2, dataGb: 15000, until: null }), 6, 7)).not.toBeNull();
+    expect(pathsPastTheTier(allowanceOf([], { paths: 30, dataGb: 15000, until: null }), 12, 30)).toBeNull();
+    expect(pathsPastTheTier(allowanceOf([], { paths: 2, dataGb: 15000, until: null }), 0, 12)).toBeNull();
+    expect(pathsPastTheTier(allowanceOf([], { paths: 2, dataGb: 15000, until: null }), 12, 13)).not.toBeNull();
   });
 
   it('asks the question at Start against the room: what fits is what the room runs', () => {
-    const f = pathsForecast(onLargeWithRoom, 40, [
+    const f = pathsForecast(onLargeWithRoom, 140, [
       { mappingId: 'm1', newSlots: 6 },
       { mappingId: 'm2', newSlots: 5 },
       { mappingId: 'm3', newSlots: 4 },
     ]);
-    expect(f.past).toEqual({ tier: tier('large'), paths: 50, after: 55, needs: null });
+    expect(f.past).toEqual({ tier: tier('large'), paths: 150, after: 155, needs: null });
     expect(f.fits).toEqual(['m1', 'm3']);
   });
 });
@@ -117,8 +123,8 @@ describe('the question at Start', () => {
   });
 
   it('is asked with the refusal the start would get, and says what fits now beside it', () => {
-    const f = pathsForecast(onSmall, 1, starting(2, 4, 1));
-    expect(f.past).toEqual(pathsPastTheTier(onSmall, 1, 8));
+    const f = pathsForecast(onSmall, 19, starting(2, 4, 1));
+    expect(f.past).toEqual(pathsPastTheTier(onSmall, 19, 26));
     expect(f.past?.needs).toEqual(tier('medium'));
     // m1 takes two of the five free; m2's four do not fit beside it, m3's one does.
     expect(f.fits).toEqual(['m1', 'm3']);

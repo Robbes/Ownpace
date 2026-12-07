@@ -705,24 +705,26 @@ jobs:
         #
         # WHERE THE SUMS COME FROM. Each is the SHA-256 of `/atlas` in the
         # same release's community image on Docker Hub,
-        # `arigaio/atlas:1.4.2-community@sha256:37e1d408c3e0606102bfb41cf5421b3c8d6a99a935100e879c6011dc67278723`
-        # (linux/amd64 manifest `14b9c123…`, linux/arm64 `e621ee63…`), read
-        # through the registry's own digests, layer by layer (2026-12-01; the
-        # same reading of v1.4.1's image gave the two sums pinned before
+        # `arigaio/atlas:1.4.3-community@sha256:48cc4eabbf74828202ff07f9bb3776b24e8977be088343b14a713207a6a968d7`
+        # (linux/amd64 manifest `ecdd05ac…`, linux/arm64 `45ca8541…`), read
+        # through the registry's own digests, layer by layer (2026-12-06; the
+        # same reading of v1.4.2's image gave the two sums pinned before
         # these, byte for byte). So a run that passes here has two channels
         # agreeing on the bytes, both carrying one output of Ariga's own build
-        # (`-tags=official`, version v1.4.2, Go 1.26.10 as v1.4.1's). Unlike
-        # v1.4.1, which was v1.4.0 relabelled, its Go build information names
-        # a newer upstream commit, `d1a2358f4eaf` (2026-11-25), with the same
-        # compiler, flags and 89 dependencies at the same versions: the change
-        # is in Atlas's own code. Its release notes were not read; on the
-        # pull request that moved it (#2283) the lint found what v1.4.1 found
-        # in all 143 migrations, line for line. It is clean for amd64, while
-        # the arm64 build reports a modified tree (`vcs.modified=true`), as
-        # every arm64 build since v1.3.6 has. Docker Hub listed the tag on
-        # 2026-11-30 at 10:18 UTC, and it is taken inside its three-day floor
-        # (CONTRIBUTING.md) on the owner's words of 2026-12-01 for alpha.27
-        # and alpha.28: "I waive nights and waiting for both alphas".
+        # (`-tags=official`, version v1.4.3, Go 1.26.10 as v1.4.2's). Its Go
+        # build information names a newer upstream commit, `ebac23a15220`
+        # (2026-12-01), with the same compiler, flags and 89 dependencies at
+        # the same versions, in a file of the same size for each
+        # architecture: the change is in Atlas's own code. Its release notes
+        # were not read; on the pull request that moved it (#2344) the lint
+        # found what v1.4.2 found in all 143 migrations, line for line, with
+        # the download host's copies matching these sums. It is clean for
+        # amd64, while the arm64 build reports a modified tree
+        # (`vcs.modified=true`), as every arm64 build since v1.3.6 has.
+        # Docker Hub listed the tag on 2026-12-03 at
+        # 15:57 UTC, and it is taken inside its three-day floor
+        # (CONTRIBUTING.md) on the owner's words of 2026-12-06 for alpha.31:
+        # "I waive the nights and waiting."
         # Upstream's git has a tag for v1.3.0 and one for v1.4.0, and none
         # for the releases between them, so the release list is the image's
         # tags, and that is what the pin watch reads
@@ -735,9 +737,9 @@ jobs:
         # all three values below in one pull request, and read the version
         # line in both of its migration-lint legs' logs.
         env:
-          ATLAS_VERSION: v1.4.2
-          ATLAS_SHA256_AMD64: 237e58e2d085dbb1fad5ac548c84f29ae5f5f9f71dbd844330bfcf827085b9f9
-          ATLAS_SHA256_ARM64: 91228d3e05465ee4b7365373bdc77721e8a9f767fd843e0d67bc67bc023748c4
+          ATLAS_VERSION: v1.4.3
+          ATLAS_SHA256_AMD64: e57c23250833c04b5a575338b88a3561f9dfff4147dd87c1eae8fdc2d277f484
+          ATLAS_SHA256_ARM64: 06b8ee829697b03f5473f7c0e7217695dd34e095341c91ed0646973e8c86f1b5
         run: |
           set -euo pipefail
           case "$(uname -m)" in
@@ -1124,8 +1126,9 @@ jobs:
   # native. They resolve arm64 prebuilds and the arm64 leg below passes, so the
   # conclusion held; the evidence for it did not, and a reason that is wrong
   # is worse than no reason. See workplan 0026 row 26. Since 2026-10-03
-  # `libxmljs2` is not installed at all (pnpm-workspace.yaml's overrides say
-  # why), so `better-sqlite3` is the native module left.
+  # `libxmljs2` is not installed at all, and since alpha.31 nothing asks for
+  # it: the CycloneDX tool left the devDependencies (workplan 0006 §Q). So
+  # `better-sqlite3` is the native module left.
   #
   # On a PULL REQUEST it runs twice, amd64 and arm64, both free 4-vCPU hosted
   # runners. On a PUSH it stays a single arm64 run, the architecture live

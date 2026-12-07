@@ -268,11 +268,22 @@ export class ArchiveUnreadable extends Error {
   /** Declared rather than a constructor parameter property: this repository
    *  compiles with `erasableSyntaxOnly`, which forbids syntax that emits. */
   readonly reason: string;
+  /**
+   * Fewer parts in the folder than the person said the export came in
+   * (workplan 0171 §2.3), as numbers: a screen says it in its reader's
+   * language (`account.archiveProvider.apple.fewerParts`, 0171 T2), and
+   * `reason` stays the English.
+   */
+  readonly fewerParts?: { readonly found: number; readonly expected: number };
 
-  constructor(reason: string, options?: { cause?: unknown }) {
-    super(reason, options);
+  constructor(
+    reason: string,
+    options?: { cause?: unknown; fewerParts?: { readonly found: number; readonly expected: number } },
+  ) {
+    super(reason, options?.cause === undefined ? undefined : { cause: options.cause });
     this.name = 'ArchiveUnreadable';
     this.reason = reason;
+    if (options?.fewerParts !== undefined) this.fewerParts = options.fewerParts;
   }
 }
 

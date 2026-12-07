@@ -250,8 +250,28 @@ afterEach(() => {
 
 const CREDS = { username: 'u', password: 'p' };
 
+/**
+ * A door's answer as text, without `tls` (workplan 0185 T2): that names the
+ * host each connection asked for, as the tester typed it and never the
+ * address it went to, and here the tester typed an address. What it may name
+ * is held on its own, as `tls`.
+ */
+function withoutTls(body: unknown): string {
+  if (typeof body !== 'object' || body === null) return JSON.stringify(body);
+  const { tls: _tls, ...rest } = body as Record<string, unknown>;
+  return JSON.stringify(rest);
+}
+
+/** The hosts a door's `tls` names. */
+function tlsHosts(body: unknown): string[] {
+  const tls = (body as { tls?: Array<{ host: string }> } | null)?.tls ?? [];
+  return tls.map((seen) => seen.host);
+}
+
 /** Every door that tests a typed address, and what each answered, as text. */
-async function everyDoor(): Promise<Array<{ door: string; status: number; body: string; reason?: string }>> {
+async function everyDoor(): Promise<
+  Array<{ door: string; status: number; body: string; reason?: string; tlsHosts?: string[] }>
+> {
   const test = await request(app)
     .post('/api/migrations/test-connection')
     .send({ side: 'target', targetType: 'nextcloud', targetConfig: { url: davBase, ...CREDS } });
@@ -264,10 +284,10 @@ async function everyDoor(): Promise<Array<{ door: string; status: number; body: 
     .send({ values: { url: davBase, ...CREDS } });
   const report = await request(app).get('/api/permissions/report?mailbox=someone@example.test');
   return [
-    { door: 'POST /api/migrations/test-connection', status: test.status, body: JSON.stringify(test.body), reason: test.body.reason },
-    { door: 'POST /api/connections', status: add.status, body: JSON.stringify(add.body), reason: add.body.reason },
-    { door: 'POST /api/connections/:id/test', status: retest.status, body: JSON.stringify(retest.body), reason: retest.body.reason },
-    { door: 'PUT /api/connections/:id/credentials', status: rotate.status, body: JSON.stringify(rotate.body), reason: rotate.body.reason },
+    { door: 'POST /api/migrations/test-connection', status: test.status, body: withoutTls(test.body), reason: test.body.reason, tlsHosts: tlsHosts(test.body) },
+    { door: 'POST /api/connections', status: add.status, body: withoutTls(add.body), reason: add.body.reason, tlsHosts: tlsHosts(add.body) },
+    { door: 'POST /api/connections/:id/test', status: retest.status, body: withoutTls(retest.body), reason: retest.body.reason, tlsHosts: tlsHosts(retest.body) },
+    { door: 'PUT /api/connections/:id/credentials', status: rotate.status, body: withoutTls(rotate.body), reason: rotate.body.reason, tlsHosts: tlsHosts(rotate.body) },
     { door: 'GET /api/permissions/report', status: report.status, body: report.text },
   ];
 }
@@ -290,6 +310,10 @@ describe('a server that answers with something that is not an error document', (
     for (const door of await everyDoor()) {
       expect(door.body, `${door.door} read the server's answer aloud`).not.toContain(MARKER);
       expect(door.body, `${door.door} named the address it tried`).not.toContain('127.0.0.1');
+      // `tls` names only the host that was typed (workplan 0185 T2), here an address.
+      for (const host of door.tlsHosts ?? []) {
+        expect(host, `${door.door} named a host in tls that nobody typed`).toBe(new URL(davBase).hostname);
+      }
       if (door.reason !== undefined) {
         expect(door.reason, door.door).toMatch(
           new RegExp(`^The server answered ${status} with something that is not a DAV, JMAP or IMAP error\\. Reference [0-9a-f]{8}\\.$`),

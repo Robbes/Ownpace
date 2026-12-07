@@ -583,40 +583,48 @@ describe('each guide quotes the product\'s labels in its own language (0148 T4)'
 });
 
 /**
- * THE APPLE EXPORT'S TAG AND ITS LINE (workplan 0148 D7), in every guide that
- * sends a reader to Apple's export, in each language, in the words the
- * archive form's option uses. The owner: *"Leave the Apple-export option in
- * but be clear about it ('to be tested'-label)."* The tag alone would read as
- * an export that only needs trying; the line says it cannot be read yet.
+ * APPLE'S EXPORT IS EXPERIMENTAL, AND SAYS WHAT IT LEAVES OUT (workplan 0171
+ * T2). Until alpha.20 every guide that sent a reader to Apple's export carried
+ * 0148 D7's *To be tested* and *we cannot read it yet*. The reader landed
+ * (T1), so the guides say *Experimental*, as the archive card does, and the
+ * archive guide says before *Asking for it* what Advanced Data Protection
+ * leaves out, in the form's own words, with the part count the form asks.
  */
-describe('the Apple export carries its to-be-tested tag and line (0148 D7)', () => {
-  // Read from the form's own strings since #1176 merged them, so the guide
-  // and the option cannot drift apart: the tag in bold, then the line.
-  const LINE = Object.fromEntries(
-    (Object.keys(STRINGS) as Locale[]).map((locale) => [
-      locale,
-      `**${STRINGS[locale]['account.archiveProvider.untested']}.** ` +
-        STRINGS[locale]['account.archiveProvider.noReader.apple-privacy'],
-    ]),
-  ) as Record<Locale, string>;
+describe("Apple's export: Experimental, and Advanced Data Protection before the request (0171 T2)", () => {
+  const TAG = { en: '**Experimental.**', nl: '**Experimenteel.**' } as const;
+  const OLD_LINE = {
+    en: 'We cannot read an Apple export yet.',
+    nl: 'Een Apple-export kunnen we nog niet lezen.',
+  } as const;
+  const guide = (locale: Locale, slug: string): string => {
+    const found = Object.entries(GUIDES).find(([p]) => nameOf(p) === `${locale}/${slug}`)?.[1];
+    expect(found, `docs/guides/${locale}/${slug}.md is not served`).toBeDefined();
+    return found!;
+  };
+  const section = (text: string, from: string, to: string): string =>
+    text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
 
-  it('reads the words the form shows', () => {
-    expect(LINE.en).toBe(
-      '**To be tested.** We cannot read an Apple export yet. Request one only for your own records.',
-    );
-    expect(LINE.nl).toBe(
-      '**Te testen.** Een Apple-export kunnen we nog niet lezen. Vraag die alleen aan voor uw eigen archief.',
-    );
-  });
-
-  const cases = (Object.keys(LINE) as Locale[]).flatMap((locale) =>
+  const cases = (['en', 'nl'] as Locale[]).flatMap((locale) =>
     ['apple', 'archive'].map((slug) => ({ locale, slug })),
   );
 
-  it.each(cases)('$locale/$slug', ({ locale, slug }) => {
-    const guide = Object.entries(GUIDES).find(([p]) => nameOf(p) === `${locale}/${slug}`)?.[1];
-    expect(guide, `docs/guides/${locale}/${slug}.md is not served`).toBeDefined();
-    expect(guide).toContain(LINE[locale]);
+  it.each(cases)('$locale/$slug: tagged Experimental, and no longer unreadable', ({ locale, slug }) => {
+    const text = guide(locale, slug);
+    expect(text).toContain(TAG[locale]);
+    expect(text).not.toContain(OLD_LINE[locale]);
+    expect(text).not.toContain(locale === 'en' ? '**To be tested.**' : '**Te testen.**');
+  });
+
+  it.each(['en', 'nl'] as Locale[])('%s/archive: Advanced Data Protection comes before the request, with the count', (locale) => {
+    const apple = section(guide(locale, 'archive'), '{#apple-privacy}', '{#from-the-flow}');
+    const adp = apple.indexOf('{#apple-adp}');
+    expect(adp).toBeGreaterThan(0);
+    expect(adp).toBeLessThan(apple.indexOf('{#apple-request}'));
+    // The form's why, in the guide, word for word.
+    expect(apple).toContain(STRINGS[locale]['account.archiveProvider.apple.adp.why'].split('. ')[1]);
+    expect(apple).toContain(`**${STRINGS[locale]['account.archiveProvider.apple.parts']}**`);
+    // And Apple's own words, quoted, from its support pages.
+    expect(apple).toContain('support.apple.com');
   });
 });
 

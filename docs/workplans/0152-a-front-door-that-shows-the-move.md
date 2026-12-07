@@ -2,7 +2,16 @@
 
 > **In one line:** The public site explains a move at a glance: old account and new home in one picture, the destinations named, the alpha said, a shorter menu, a calculator that ends in a button, monthly and yearly prices (a year costs six months), and a page per provider a person leaves.
 
-## Status — 2026-11-19 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: the site has a `sitemap.xml` and JSON-LD** (the owner: *"Add `sitemap.xml` and
+structured data in alpha.31, right after the pricing change? Yes."*; ADR-0029, amended). On the
+branch `claude/ownpace-public-readiness-y7orc6-a31-sitemap-structured-data`, on top of the pricing
+change's (#2350). The sitemap lists `llms.txt`'s pages with their alternates, the public
+`robots.txt` names it, nginx serves it as `application/xml`; the home page says `Organization`
+and `WebSite`, the pricing page the four plans as offers from `prices.mjs`. Held by
+`site/a-sitemap-and-structured-data.unit.test.ts`, `site/www-nginx.unit.test.ts` and
+`test/ui/site.ui.test.ts`, each seen failing before the build had any of it.
 
 **2026-11-19: T0's reading changes the site's words, and the home page shows How it works as
 its page's five steps.** On the branch `claude/ownpace-public-readiness-y7orc6-site-copy`. In

@@ -4,6 +4,53 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.31] - 2026-12-07
+
+Plans are counted in people: Free is one person and 12 migrations at the same time, Small two
+people (24), Medium a family of up to five (60) and Large up to ten (120), with prices and data
+unchanged, and the estimate page is gone (the owner's decision of 2026-12-06). The website has a
+`sitemap.xml`, and its home and pricing pages say what they are as structured data. Apple's data
+export is on the screens, in the guides and on the site, and asks how many parts Apple gave.
+Connections to Microsoft, Google and Dropbox use TLS 1.3 or are refused before anything is sent,
+and the hybrid post-quantum key exchange every connection already makes is a rule held by a test.
+The self-host appliance looks names up the way its machine does, and sends none to public DNS
+servers. No migration, no job schema version (48) and no pg-boss version moves since alpha.30, so
+live's deploy of this release from alpha.30 is reversible by `deploy-live.sh`'s rule.
+
+### Added
+
+- **Apple's data export on the screens, in the guides and on the site** (workplan 0171 T2; the
+  owner's yes for alpha.20 of 2026-11-24, built now on 2026-12-06: *"3 now"*). alpha.20 gave
+  Apple's export a reader (T1), Experimental, and nothing asked the number of parts it counts, so a
+  missing part passed unseen. The archive form now asks **How many parts did Apple give you?**
+  while Apple's export is chosen, the create and connections doors carry the number to the reader
+  (`sourceConfig.parts`, a whole number from 1; Test and the count before anything moves now open
+  the reader with it too), and a folder holding fewer says *Found 2 of 3 parts; add the rest to the
+  folder.*, in English and Dutch. Choosing Apple's export, on the Accounts page and under Apple's
+  tile on *Start a migration*, says that with Advanced Data Protection on Apple leaves photos and
+  Drive out, and why. The *To be tested* tag and its *We cannot read an Apple export yet* line are
+  gone, from the screens and the guides. The archive guide says Experimental, puts Advanced Data
+  Protection before the request with Apple's own words quoted, and adds the part count and what is
+  not proven (the dates, several parts, photos); the Apple guides no longer say the export's
+  timestamps are UTC, which the one export opened showed they are not. The Leaving Apple page shows
+  iCloud Drive and photos as moving through Apple's own export, Experimental, into a Nextcloud or
+  WebDAV only.
+
+- **The website has a `sitemap.xml`, and its home and pricing pages say what they are as data**
+  (the owner, 2026-12-06: *"Add `sitemap.xml` and structured data in alpha.31, right after the
+  pricing change? Yes."*; ADR-0029, *The 2026-12-06 amendment*). `site/build.mjs` writes
+  `sitemap.xml` from the pages `llms.txt` lists, in both languages, each by its absolute address
+  with an alternate for each language and `x-default`, and no `lastmod`, since the build has no
+  true date for a page. The public `robots.txt` names it (`Sitemap:`); a test build's still
+  disallows everything. The home page carries JSON-LD for the organisation and the website, and
+  the pricing page for the service and its four plans as offers, generated from `prices.mjs`: EUR,
+  VAT included, monthly and yearly as the cards show them, and nothing for the case past Large.
+  Nothing personal is in it. The site's Content-Security-Policy is unchanged: a
+  `<script type="application/ld+json">` is a data block, which the browser never runs. nginx
+  serves `/sitemap.xml` as `application/xml` with the headers every other file carries; that is
+  one more change to the website's nginx configuration, which the next deploy reloads for the
+  pricing change already, and needs nothing else.
+
 ### Security
 
 - **The post-quantum key exchange our connections already make is now a rule, held by a test, and
@@ -17,6 +64,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the list, hybrid included. ML-KEM alone is never used: the hybrid holds while either half holds.
   `docs/cryptography.md` says, for a reader outside the project, what is encrypted, with what,
   what a quantum computer changes and what the operator checks.
+- **Connections to Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox take nothing
+  below TLS 1.3, and every Test says the TLS version its connections used** (workplan 0185 T2;
+  ADR-0037 decision 5, its first half, decided 2026-08-19). The hybrid post-quantum key exchange
+  needs TLS 1.3, and these all serve it. The floor is set in every path that reaches them: the
+  requests through `fetch` and `tenantFetch`, Microsoft's sign-in library (through a network
+  client of ours, as msal-node 7 offers no agent options), the IMAP clients for Gmail, and a
+  notification relay at Gmail. The hosts are suffix rules in one list
+  (`packages/shared/src/tls-floor-hosts.ts`), each taken from a host the code reaches. A provider
+  that answers below TLS 1.3 is refused in one sentence, in English and Dutch: its connection is
+  older than we accept, and nothing was sent. Exchange Online's IMAP and SMTP, Apple, customers'
+  own servers and everything else keep TLS 1.2 as the floor: nothing has read Exchange's mail
+  servers negotiate TLS 1.3, and held to it they would refuse every Microsoft mailbox. Each door that tests
+  a connection answers `tls`, each host and its version (`null` without TLS), the qualification's
+  connections included, and the Accounts page and the add-account form show it on one line. The
+  restriction of customers' servers to ECDHE and AEAD suites waits for what those versions show.
 - **The self-host appliance looks names up the way its machine does, and no longer sends them to
   public DNS servers** (an outside question of 2026-12-06; the owner's yes for alpha.31; workplan
   0006 §AA). From 20 July 2026 the appliance's `compose.yml` gave its `app` container a list of DNS
@@ -35,6 +97,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Plans are counted in people, and the estimate page is gone** (the owner, 2026-12-06: *"Yes,
+  as advised, but with Large for up to 10 people (120), in alpha.31"*; ADR-0014, *Amendment
+  2026-12-06*). The estimate put a family that only leaves Google on Large, and sent one that also
+  leaves Microsoft to *contact us*. Each person now counts for 12 migrations at the same time: Free
+  is one person (12, was 6), Small two people (24, was 6), Medium a family of up to five (60, was
+  12) and Large up to ten (120, was 24). Prices and data allowances do not change; past Large is
+  *contact us*, as before. The pricing page, in both languages, leads with people, then explains
+  migrations at the same time and the data moved; the home page, *How it works* and the
+  *Leaving…* pages say the same, and a *Leaving…* page's typical cost is one person on Free, up to
+  150 GB. The estimate page, its script, its assumptions and its tests are removed, and
+  `/estimate.html` and `/nl/schatting.html` answer 301 to the pricing page in the same language.
+  The API's default limit on unfinished migrations per organisation
+  (`MAX_MIGRATIONS_PER_ORGANISATION` unset) is 12, what Free runs, where it was 6. The website's
+  nginx configuration changed, so the next deploy reloads it. The terms' §6 says the same of Free,
+  *for one person, 12 migrations at the same time and up to 150 GB*, in both languages, edited
+  in place under 1.0 (the owner: *"We have no users yet, so text versioning stayes 1.0"*).
+- **A hadolint finding fails the Dockerfile lint** (workplan 0119 §3 item 14; the owner's
+  decision of 2026-11-19: report only first, blocking once the two Trigger.dev Dockerfiles had had
+  their pass, which went with Trigger.dev in alpha.18). `hadolint.yml` failed nothing whatever
+  hadolint found. Now a finding that neither the Dockerfile guard's `EXCEPTIONS` nor
+  `KNOWN_FINDINGS` in `scripts/hadolint-report.mjs` explains fails the job, on a pull request as
+  on `main`, with an error at its file and line; on `main` today hadolint finds only the pooler's
+  two named users, which `EXCEPTIONS` explain. The job is renamed from `hadolint (report only)` to
+  `hadolint`, the name to require: adding it to the ruleset that holds `main`'s required checks is
+  the owner's step, and until then a red one does not stop a merge.
 - **The support screen's three screens across every organisation are buttons, and the
   organisations have a heading of their own** (the owner, 2026-12-06: *"I lacks buttons; the log,
   invoice and money give back are plain links. Please fit in the UX."*). *The log*, *Invoices kept
@@ -44,6 +131,58 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *No organisations to show.* stood above the hold, far from the list it is about: it now stands
   under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
   list's scrolling box is named by that heading.
+- **CI's scanner moves to Trivy v0.77.0, its migration lint to Atlas v1.4.3, the image builds'
+  SBOM generator to `docker/buildkit-syft-scanner` 1.13.0, and the test stack's Mailpit to
+  v1.34.1** (workplan 0119; the pin watch of 2026-12-05). Each is taken inside its three-day
+  floor, on the owner's words of 2026-12-06 for alpha.31: *"I waive the nights and waiting."*
+  Trivy v0.77.0 (2026-12-01) is the minor after v0.76, each architecture checked by the SHA-256 its
+  release's checksum file gives; it adds checks of cryptographic assets and fixes many of its
+  readers, so an image scan can count differently with nothing shipped changing. Atlas v1.4.3
+  (2026-12-03) is checked by the SHA-256 of `/atlas` in its community image on Docker Hub for each
+  architecture, a newer upstream commit built with v1.4.2's Go, flags and dependencies. The SBOM
+  generator is the release `stable-1` now names, by tag and digest, carrying Syft 1.57.2 where
+  1.12.1 carried 1.51.0; it first runs when `main` publishes images. Mailpit v1.34.1 (2026-11-30)
+  bounds its HTML and link checks further and hardens its message screenshot; its release check
+  stays off, read again at v1.34.1, and `mailpit.db` gains no schema step. Nothing a release ships
+  changes.
+- **CI's Semgrep moves to 1.188.0** (workplan 0119; the pin watch of 2026-12-05), from 1.187.0, by
+  its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
+  alpha.31: *"I waive the nights and waiting."* Its notes name a JavaScript and TypeScript grammar
+  that reads `using` declarations, TypeScript and TSX parsing fixes, and rule path patterns with an
+  inner slash now matched from the project root; none is marked a security fix. Its language list
+  is 1.187.0's byte for byte. A newer Semgrep can read more or fewer spots with the same rules, so
+  its first scan here is read against `main`'s. Nothing a release ships changes.
+- **CI's Schemathesis moves to 4.35.0** (workplan 0119; the pin watch of 2026-12-05), from 4.34.4, by
+  its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
+  alpha.31: *"I waive the nights and waiting."* Its notes name a coverage phase that also sends a
+  malformed `Accept` or `Content-Type` header, fuzzing that ends an operation after 30 responses with
+  nothing new, and many fixes, among them false `ignored_auth` failures for alternative security
+  schemes. None is marked a security fix. Its report is written as 4.34.4's, and it adds one failure
+  code, ST121, a server error on a malformed `Accept` header, which the scan's report now counts
+  under `not_a_server_error`. Nothing a release ships changes.
+
+### Removed
+
+- **The old SBOM generator, `@cyclonedx/cyclonedx-npm`, and what it alone brought** (workplan
+  0006 §Q, *Left for later*). `pnpm sbom` has written every release's `bom.json` since alpha.20,
+  and nothing ran the tool any more, but it stayed a root devDependency. It goes, and so do three
+  entries in `pnpm-workspace.yaml` that were there for it alone: the `fast-uri` and `js-yaml`
+  floors (both reached only through its library) and `libxmljs2: "-"`, together with
+  `js-yaml@4.3.2`'s cooldown exception. The lockfile loses 35 packages, all of them reached only through the
+  tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
+  production package.
+
+### Fixed
+
+- **Five small slips the screen sweep left** (workplan 0159 §6, items 1, 2, 7, 11 and 15). On the
+  appliance a person's page and *Decisions* had two top headings, the bar's and the page's; now
+  the page's alone. *Billing* had no heading while its part of the app loaded; it shows its title
+  and a spinner a screen reader announces. A person's error and not-found states showed *←
+  Migrations* right above the heading *Migrations*; those two states no longer show the link. With *Technical details*
+  open, a finding we have no sentence for showed its text twice; the fold now names it by its id.
+  And three runbooks said *Trigger sync* where the button says *Sync now*, and two Microsoft 365
+  docs quoted *Through our own app* where the screen says *Through your organisation's app*. No
+  words on any screen are new or changed.
 
 ## [0.2.0-alpha.30] - 2026-12-06
 

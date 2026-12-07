@@ -1273,6 +1273,33 @@ describe('the landing page (0153 T3 (b), the owner\'s D7)', () => {
     }
   });
 
+  it("offers Apple's export under Apple's tile, Experimental, saying what Advanced Data Protection leaves out (0171 T2)", async () => {
+    const { added } = startFlowFixtures();
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    try {
+      const l = await open('/mappings');
+      const next = () => l.page.getByRole('button', { name: 'Next' }).click();
+      await l.page.getByRole('link', { name: 'Add a migration' }).click();
+      await l.page.waitForURL(`**/start?person=${PERSON}`, { timeout: 10_000 });
+      await next();
+      await l.page.getByRole('checkbox', { name: 'Apple iCloud' }).check();
+      await next();
+      await l.page.getByRole('heading', { level: 2, name: 'What moves?' }).waitFor({ timeout: 10_000 });
+      const apple = l.page.getByRole('group', { name: 'From Apple iCloud' });
+      const tick = apple.getByRole('checkbox', { name: /iCloud Drive and photos: from Apple's export/ });
+      await tick.waitFor({ timeout: 10_000 });
+      expect(await tick.isChecked()).toBe(false);
+      await apple.getByText('Advanced Data Protection on? Apple leaves photos and Drive out.').waitFor();
+      expect(await apple.getByText('To be tested').count()).toBe(0);
+      expect(apiMisses.slice(missesBefore), 'the flow called endpoints with no fixture').toEqual([]);
+      expectClean(l, "Apple's export");
+      await l.page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+
   it('lets Anna connect her own iCloud and her own Soverin account, with a link: nothing asks the owner for her passwords (0174 T6)', async () => {
     const { NEW, added } = startFlowFixtures();
     const ICLOUD = 'c0000000-0000-4000-8000-0000000000a1';

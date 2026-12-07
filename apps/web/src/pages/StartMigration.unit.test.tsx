@@ -332,6 +332,24 @@ describe('What moves? (screen 3)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('says under Apple’s export what Advanced Data Protection leaves out, before it is asked for (0171 T2)', async () => {
+    // §2.4: with it on, Apple's export leaves photos and Drive out. Said
+    // under the tick box, ticked or not, with its why in the fold.
+    const user = userEvent.setup();
+    renderAt();
+    await toWhatMoves(user, ['Apple iCloud']);
+    const apple = screen.getByRole('group', { name: 'From Apple iCloud' });
+    expect(within(apple).getByRole('checkbox', { name: /iCloud Drive.*Experimental/ })).not.toBeChecked();
+    expect(
+      within(apple).getByText('Advanced Data Protection on? Apple leaves photos and Drive out.'),
+    ).toBeInTheDocument();
+    expect(
+      within(apple).getByText(
+        'Apple cannot export what it cannot read. Turn Advanced Data Protection off before you request the export, and on again when it is downloaded.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('asks what Google Docs become under Files, and only while Files is ticked', async () => {
     const user = userEvent.setup();
     renderAt();

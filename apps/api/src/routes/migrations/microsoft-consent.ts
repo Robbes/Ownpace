@@ -58,6 +58,7 @@ import {
   isMicrosoftTenantDomain,
   type Bilingual,
 } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 export function microsoftConsentUrl(p: {
   clientId: string;
@@ -242,7 +243,7 @@ export async function exchangeMicrosoftCode(
     /** Whose registration this is, for the refusal's words (see `microsoftConsentRefusal`). */
     whose: 'deployment' | 'connection';
   },
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = flooredFetch,
 ): Promise<MicrosoftExchangeResult> {
   const body = new URLSearchParams({
     code: p.code,

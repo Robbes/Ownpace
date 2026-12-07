@@ -43,6 +43,17 @@ export const DOMAIN_OF = { email: 'email', calendar: 'calendar', contact: 'conta
 export const EXPORT_TARGETS = ['nextcloud', 'webdav'];
 
 /**
+ * Gmail's IMAP download ceiling in GB per day, which Leaving Google's limit
+ * names — the number workplan 0090 is named after, verified from Google's own
+ * bandwidth-limits page (0090 T1, 2026-08-26): 2 500 MB of IMAP download per
+ * account per day, equal across app passwords and XOAUTH2. Decimal megabytes,
+ * the smaller reading. It lived in the estimate's `calculator.mjs` until the
+ * estimate went (2026-12-06); `scripts/leaving-pages-say-what-the-app-says`
+ * holds it to the ceiling the app reads (`packages/shared`'s rate budget).
+ */
+export const GMAIL_IMAP_GB_PER_DAY = 2.5;
+
+/**
  * The six pages. Each has:
  * - `cards`: the source cards the page speaks for (`connectableTypes('source')` ids);
  * - `rows`: one per data type the provider keeps, with a verdict:
@@ -59,7 +70,7 @@ export const EXPORT_TARGETS = ['nextcloud', 'webdav'];
  *   in the words `copy.mjs` keeps under the card's id, or under `words` where
  *   a step says more than its card (`GOOGLE_ONE_CONSENT` below);
  * - `typical`: the data types of the typical case its cost is worked out for;
- * - `from`: the calculator's own answer to *Moving away from?*;
+ * - `from`: the request form's answer to where a person is leaving (`?from=`);
  * - `tile`: the initial on its tile (0152 D4), the app's for its first card.
  */
 export const LEAVING = [
@@ -128,14 +139,17 @@ export const LEAVING = [
   {
     id: 'apple',
     tile: 'A',
-    cards: ['apple'],
+    cards: ['apple', 'archive'],
     rows: [
       { type: 'email', verdict: 'moves', by: 'apple', experimental: true },
       { type: 'calendar', verdict: 'moves', by: 'apple', experimental: true },
       { type: 'contact', verdict: 'moves', by: 'apple', experimental: true },
       { type: 'task', verdict: 'limit', by: 'apple', limit: 'reminders', experimental: true },
-      { type: 'file', verdict: 'no', limit: 'icloudDrive' },
-      { type: 'photos', verdict: 'no', limit: 'appleExport' },
+      // Through Apple's own export since alpha.20 (workplan 0171 T1, T2):
+      // Experimental, as the archive card is, and read from the destination's
+      // files only (`EXPORT_TARGETS`), as Google's photos are.
+      { type: 'file', verdict: 'limit', by: 'archive', limit: 'icloudDrive', experimental: true },
+      { type: 'photos', verdict: 'limit', by: 'archive', limit: 'appleExport', experimental: true },
     ],
     staysBehind: null,
     limits: [
@@ -143,7 +157,10 @@ export const LEAVING = [
       { id: 'icloudDrive', guide: 'apple#files' },
       { id: 'appleExport', guide: 'apple#export' },
     ],
-    steps: [{ card: 'apple', kind: 'password' }],
+    steps: [
+      { card: 'apple', kind: 'password' },
+      { card: 'archive', kind: 'export', words: 'appleArchive' },
+    ],
     typical: ['email', 'calendar', 'contact'],
     from: 'apple',
   },

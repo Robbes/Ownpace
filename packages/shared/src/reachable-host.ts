@@ -68,8 +68,9 @@ import type { Dispatcher, buildConnector as UndiciBuildConnector } from 'undici'
 // THE PROTOCOL is HTTP/2 wherever the tenant's server prefers it, and was
 // before Node 26. The wrapper's `dispatch` sets `allowH2: false` on every
 // request, and the Agent then makes an HTTP/1.1-only Client, but that Client
-// hands the flag to a connector of ours, and the connector `buildConnector({})`
-// returns reads only its own `allowH2`, which defaults to true: its TLS offers
+// hands the flag to a connector of ours, and the connectors `buildConnector`
+// returns (built in `tls-floor.ts` since workplan 0185 T2, with no `allowH2`
+// of their own) read only their own `allowH2`, which defaults to true: its TLS offers
 // `http/1.1` and `h2`, and the Client speaks whatever the server picks.
 // Measured 2026-11-01 with `tenantFetch` and the rule on, against a loopback
 // server offering both: HTTP/2 on Node 26.13.0 and on 24.22.1 alike, since
@@ -78,9 +79,14 @@ import type { Dispatcher, buildConnector as UndiciBuildConnector } from 'undici'
 // 2026-10-31). `buildConnector({ allowH2: false })` would hold this path to
 // HTTP/1.1 (measured the same way); nobody has asked for that.
 import Agent from 'undici/lib/dispatcher/agent.js';
-import buildConnector from 'undici/lib/core/connect.js';
 import Dispatcher1Wrapper from 'undici/lib/dispatcher/dispatcher1-wrapper.js';
 import { withFailureCategory } from './stated-failure-category.ts';
+import { tlsOlderThanWeAcceptIn } from './tls-floor-hosts.ts';
+// THE TLS FLOOR (workplan 0185 T2): a named provider's host reached through
+// `tenantFetch` (Google's CalDAV, Graph through `http-rate-limit.ts`) is held
+// to TLS 1.3 with the rule on or off. The connector is built there, and the
+// rule's own goes inside it, after the choice is made on the typed host.
+import { flooredConnector, flooredFetch } from './tls-floor.ts';
 
 /**
  * Every range a host we are asked to reach may not resolve into.
@@ -300,7 +306,9 @@ export function refuseInternalAddresses(
   };
   // Wrapped for a Node whose own `fetch` speaks the first handler API (24 and
   // before); Node 26's passes through it (see the imports above).
-  const dispatcher = new Dispatcher1Wrapper(new Agent({ connect: checkedConnector(rule, buildConnector({})) }));
+  const dispatcher = new Dispatcher1Wrapper(
+    new Agent({ connect: flooredConnector({ wrap: (connect) => checkedConnector(rule, connect) }) }),
+  );
   const mine = { rule, dispatcher };
   active = mine;
   return () => {
@@ -374,20 +382,22 @@ export function refuseInternalAddressesFromEnv(
 /**
  * `fetch`, for a request to a host a tenant gave us.
  *
- * With the rule off it IS the global `fetch`. With it on, the request goes
- * through the checked dispatcher, and a refusal comes back as itself rather
- * than as `fetch failed`, the `TypeError` fetch wraps every connection error
- * in: its sentence is what the person is shown.
+ * With the rule off it is `flooredFetch`: the global `fetch`, except that a
+ * named provider's host is held to TLS 1.3 (workplan 0185 T2). With it on,
+ * the request goes through the checked dispatcher, which holds the same
+ * floor, and a refusal comes back as itself rather than as `fetch failed`,
+ * the `TypeError` fetch wraps every connection error in: its sentence is what
+ * the person is shown.
  */
 export async function tenantFetch(input: string | URL, init?: RequestInit): Promise<Response> {
   const current = active;
-  if (current === undefined) return fetch(input, init);
+  if (current === undefined) return flooredFetch(input, init);
   try {
     return await fetch(input, { ...init, dispatcher: current.dispatcher } as RequestInit);
   } catch (error) {
     const cause = error instanceof Error ? error.cause : undefined;
     if (cause instanceof HostInsideOurNetwork) throw cause;
-    throw error;
+    throw tlsOlderThanWeAcceptIn(error) ?? error;
   }
 }
 

@@ -89,7 +89,7 @@ terminates TLS for the public names, not with a service. The page runs on the sa
      ([`managed-bring-up.md`](./managed-bring-up.md), *Draining first*).
    - **So that nothing starts again when the hold is lifted,** ask the affected tester to pause the
      migration (*Pauzeren*, *Pause* in English, on the migrations list or the migration's page),
-     and not to press *Synchroniseer nu* (*Trigger sync*) until told.
+     and not to press *Synchroniseer nu* (*Sync now*) until told.
    - **If one organisation's migrations have to stop at once** (0143 T2d), do it as the database
      owner on live's database. `docker compose exec postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`
      opens it. Write down the id and status of each of the organisation's migrations in a state

@@ -366,7 +366,7 @@ kinds of list, and neither replaces the other:
 - **`ownpace-<image>-<X.Y.Z>.<os>-<arch>.spdx.json`** (SPDX 2.3, `images.yml`) is the SBOM each
   published index carries as an attestation beside its provenance. BuildKit makes it while
   building, with the generator `images.yml` pins on both build steps
-  (`docker/buildkit-syft-scanner:1.12.1`, by digest; the pin watch's row says when its `stable-1`
+  (`docker/buildkit-syft-scanner:1.13.0`, by digest; the pin watch's row says when its `stable-1`
   channel moves), scanning the image's final filesystem: the OS packages of the base and the npm
   packages installed under `node_modules` in the image. It cannot see inside a bundled
   JavaScript file, because that is one file and not an installed package: for that, read

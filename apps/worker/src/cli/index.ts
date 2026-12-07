@@ -43,6 +43,7 @@ import { measureGoogleSyncAtTheMachine } from './measure-google-sync.ts';
 import { runCutoverGate, testMarkerOf } from '../jobs/cutover-gate.ts';
 import { raiseThePeakWhereThereIsOne } from '../the-peak-where-there-is-one.ts';
 import { log, microsoftTokenEndpoint } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** Parse cutover CLI arguments */
 function parseArgs(): {
@@ -313,7 +314,7 @@ async function main() {
       async () => (await provider.getToken()).accessToken,
       {
         async request({ url, method, headers }) {
-          const res = await fetch(url, { method, headers });
+          const res = await flooredFetch(url, { method, headers });
           return { status: res.status, body: await res.text(), headers: {} };
         },
       },

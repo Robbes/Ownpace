@@ -4,7 +4,10 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
-**2026-12-06: decided; T1 and T3 built for alpha.31, T2 in hand.** After the news of 30 November
+**2026-12-06, later: T1 and T3 merged.** #2342 (`b2214384`) merged at 23:31 UTC, for
+alpha.31.
+
+**2026-12-06: decided; T1, T2 and T3 built for alpha.31; T4 planned for alpha.32.** After the news of 30 November
 and 2 December (§1), the owner asked: *"recent news lets me believe we need to replace some of the
 encryption. Do we have any, and can we apply PQC ciphers? Aim for the next alpha."* The code was
 read for every place it encrypts, signs or hashes (§2), four choices were put to them (§3), and
@@ -13,9 +16,9 @@ they answered: *"A, B, C in alpha.31; D in alpha.32"*.
 | Task | State | Note |
 |---|---|---|
 | T0 This plan | ✅ Written 2026-12-06 | §1 to §3. |
-| T1 The default kept on by a guard | ✅ Built 2026-12-06 (alpha.31) | S. Choice A. `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`. |
-| T2 TLS 1.3 to the named providers, and the version shown | ⏳ In hand (alpha.31) | M. Choice B. ADR-0037 decision 5, its first half. §5. |
-| T3 The cryptography written down | ✅ Written 2026-12-06 (alpha.31) | S. Choice C. `docs/cryptography.md`; ADR-0037 amended. |
+| T1 The default kept on by a guard | ✅ **Merged 2026-12-06 at 23:31 UTC** as #2342 (`b2214384`), for alpha.31 | S. Choice A. `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`. |
+| T2 TLS 1.3 to the named providers, and the version shown | ✅ Built 2026-12-06 (alpha.31) | M. Choice B. ADR-0037 decision 5, its first half. §5: the hosts in `packages/shared/src/tls-floor-hosts.ts`; the floor in `tls-floor.ts` (`flooredFetch`, `tenantFetch`), msal's network client, imapflow and the SMTP relay for Gmail (not Exchange Online's mail servers, §5); `tls` on every Test door, the API description and both screens. Proved against local TLS 1.2 and 1.3 servers. |
+| T3 The cryptography written down | ✅ **Merged 2026-12-06 at 23:31 UTC** as #2342 (`b2214384`), for alpha.31 | S. Choice C. `docs/cryptography.md`; ADR-0037 amended. |
 | T4 The version byte as a dispatcher, and the key rotated | 📋 Planned for alpha.32 | M. Choice D. ADR-0037 decision 4; a plan of its own. |
 
 ## 1. What changed, read 2026-12-06
@@ -107,6 +110,48 @@ ADR-0037 decision 5, its first half, as decided on 2026-08-19 and not built sinc
 - Customers' own servers keep today's floor, TLS 1.2: the restriction to ECDHE and AEAD waits for
   what the versions shown say (§3, B).
 - Nothing names a key-exchange group: T1's guard holds T2 too.
+
+**Built 2026-12-06.** The hosts, read from the code, are suffix rules in
+`packages/shared/src/tls-floor-hosts.ts`: Microsoft's `graph.microsoft.com` and
+`microsoftonline.com`; Google's `googleapis.com`, `googleusercontent.com`,
+`google.com`, `gmail.com` and `dns.google`; Dropbox's `dropboxapi.com` and `dropbox.com`
+(`the-providers-held-to-tls-1-3.unit.test.ts` lists them).
+
+**Not Exchange Online's mail servers** (the review of 2026-12-06). `office365.com` was on the list
+at first, for Exchange Online's IMAP (`outlook.office365.com:993`) and SMTP
+(`smtp.office365.com:587`), and came off: nothing in this repository has read the TLS version
+either negotiates. Microsoft's own documentation, on TLS for Exchange Online client connections,
+gives *"TLS 1.2 or TLS 1.3"* for client submission and for IMAP and POP; a question on Microsoft
+Q&A in 2024 reports that the IMAP endpoint did not negotiate TLS 1.3. Held to 1.3 while either
+speaks only 1.2, every Microsoft IMAP and SMTP connection would be refused. ADR-0037 decision 5
+names Microsoft Graph, not Exchange's mail servers. They keep the default floor, as Apple and
+customers' servers do, and a test holds that (`an-imap-provider-below-tls-1-3-is-refused`, the
+relay's test). What brings them back: a reading that both negotiate TLS 1.3, which a Test against
+them now shows.
+
+The floor is a `minVersion` and nothing else:
+
+- **`fetch`:** `flooredFetch` (`tls-floor.ts`) hands a named provider's request a dispatcher whose
+  connector holds it to TLS 1.3, and every other request to Node's own `fetch` as it was; the
+  processes' calls to their own services by compose name are untouched. Every client of the three
+  calls it, which `scripts/a-client-that-reaches-a-tenant-host.unit.test.ts` holds
+  (`FLOORED_CLIENTS`). `tenantFetch` is `flooredFetch` with its rule off, and its checked
+  dispatcher is built on the same connector, so Google's CalDAV and Graph through
+  `http-rate-limit.ts` keep the floor too. The connector chooses per socket, so a redirect to a
+  customer's host keeps that host at TLS 1.2.
+- **Microsoft's sign-in library:** msal-node 7 talks through Node's own `fetch` and has no
+  `customAgentOptions` any more; `system.networkClient` takes ours (`msal-network-client.ts`).
+- **IMAP and SMTP:** imapflow and nodemailer take `tlsFloorFor(host)` in their TLS options, by
+  the typed host: Gmail's are held to TLS 1.3, Exchange Online's are not (above).
+- **The refusal:** `TlsOlderThanWeAccept`, with `reason` and `reasonNl`: *"Google's connection is
+  older than we accept (below TLS 1.3), so nothing was sent."* A Test answers it as the outcome
+  `tlsOlderThanWeAccept`, which the screens say in their reader's language.
+- **The version shown:** `tls-versions-seen.ts` reads the version from undici's diagnostics
+  channels, which Node's own `fetch` and our dispatchers both publish on, and from the IMAP
+  clients once connected. Every probe runs under it (`withProbeDeadline`), and the doors that also
+  measure add the qualification's connections: `tls` on the four Test doors, in
+  `apps/api/docs/openapi.yaml` (`TlsVersionsSeen`), and one line on the Accounts page and the
+  add-account form, in English and Dutch.
 
 ## 6. T3 — the cryptography written down
 
