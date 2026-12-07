@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-06: A to Z and AA done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA for alpha.31 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-06: A to Z and AA done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -22,7 +22,7 @@
 | P — Two support lists that served every row: the routes a read-only check (PERF-2) named in `apps/api/src/routes/support.ts`, 2026-11-24 | ✅ Done 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-a20-support-paging`, merged as #2130 on 2026-11-25 (`272bcf2e`), in alpha.20: both routes page by keyset, a hundred rows a page, and both screens have *Show more*; every page is its own `support_read` row. See §P | 2026-11-24: page both, with *Show more*, in alpha.20 |
 | R — An import cycle (CQ-06), a swallowed test error (ERR-1) and the assistant's start-up hook (AIR-2b): three findings of an outside, read-only check on `20038a66`, 2026-11-24 | ✅ Done 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-outside-n`, merged as #2129 on 2026-11-25 (`b8e76eac`): the cycle broken by moving the re-measuring family to `qualify-and-remember.ts`, with a guard; the test's catch, which let go nothing, replaced by an assertion; the hook judged false and kept, with a guard that pins it. Nothing in the product changes. See §R | asked for, 2026-11-24 |
 | O — The same list read again in a loop (PERF-4, five spots) and "green in CI proves less than it seems" (QUAL-3): a read-only check on `20038a66`, 2026-11-24 | ✅ Read and done 2026-11-24 (§O): one PERF-4 spot true, the pin watch listing the open issues once per row, now once per run; four PERF-4 spots and QUAL-3 false, nothing changed | asked for, 2026-11-24 |
-| Q — The release's SBOM lists what the product runs: the gap a read-only check (SBOM-1) named in alpha.18's `bom.json`, 2026-11-24 | ✅ Fixed 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-a20-sbom-lockfile`, merged as #2133 on 2026-11-25 (`3a4ca1ae`), in alpha.20: `pnpm sbom` from the lockfile, and `scripts/sbom-complete.mjs` after it. Of the check's two findings one is explained and one was real (§Q). Its first proof in CI, Security Scan's push run on `main` at the merge (run 45537860598), passed | asked for, 2026-11-24 |
+| Q — The release's SBOM lists what the product runs: the gap a read-only check (SBOM-1) named in alpha.18's `bom.json`, 2026-11-24 | ✅ Fixed 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-a20-sbom-lockfile`, merged as #2133 on 2026-11-25 (`3a4ca1ae`), in alpha.20: `pnpm sbom` from the lockfile, and `scripts/sbom-complete.mjs` after it. Of the check's two findings one is explained and one was real (§Q). Its first proof in CI, Security Scan's push run on `main` at the merge (run 45537860598), passed. **Its follow-up, alpha.31:** the `@cyclonedx/cyclonedx-npm` devDependency is dropped, with the three overrides that were there for it alone (`fast-uri`, `js-yaml`, `libxmljs2`) and `js-yaml@4.3.2`'s cooldown exception (§Q, *Left for later*) | asked for, 2026-11-24 |
 | S — A path from the command line (JS-06) and an address checked before it is followed (JS-10): two findings of an outside, read-only check on `49672bab`, 2026-11-25 | ✅ Read 2026-11-25: both false positives (§S); the worker CLI's own `--config`, already known to Semgrep's summary, and a consent address followed only on its provider's own host; nothing changed | the owner was given a reason to paste for each |
 | T — An error dropped where free space is read (ERR-1), two lists of packages (SBOM-1, twice), two doors open on purpose (GEN-33, twice) and a page built from constants (JS-02): six findings of an outside, read-only check on `49672bab`, 2026-11-25 | ✅ Done 2026-11-25 (§T): ERR-1 true and fixed in `destination-space.ts`, every dropped failure now a log line, with tests; SBOM-1 already fixed by §Q and #2137, and read again against alpha.20's published lists on 2026-11-25: the same as the lockfile's at C; GEN-33 both and JS-02 false positives, nothing changed | asked for, 2026-11-25 |
 | U — The api, worker and appliance images' runtime: `libzstd1` 1.5.7+dfsg-1, CVE-2026-124851 (IMG-5), code scanning alert #2098 on `ownpace-worker` at alpha.20 and `:edge`, 2026-11-25 | ✅ Fixed 2026-11-25 on branch `claude/ownpace-public-readiness-y7orc6-zstd-cve`, merged as #2172 the same day (`76244379`), in alpha.21 (§U): the distroless `nodejs26-debian13:nonroot` digest `ffa8a754…` → `a84242e7…` in the api, worker and appliance Dockerfiles, which carries `libzstd1` 1.5.7+dfsg-1+deb13u1 and moves nothing else; not reachable in the images it was found in. The first image scan after the merge (run 45720739726, on `7b3b43a0`) reads the three `:edge` images without it; the alert's legs on alpha.20's images close with alpha.21's tag | asked for, 2026-11-25 |
@@ -443,8 +443,22 @@ describes the tree installed on the runner that builds it.
 
 **Left for later.**
 
-- Dropping the `@cyclonedx/cyclonedx-npm` devDependency, and any override that exists only for
-  it, once the new step has run on a tag.
+- ~~Dropping the `@cyclonedx/cyclonedx-npm` devDependency, and any override that exists only for
+  it, once the new step has run on a tag.~~ **Done for alpha.31** (2026-12-06): `pnpm sbom` has
+  written every tag's `bom.json` since alpha.20, and nothing ran the tool. Read before removing,
+  on `main` at `10494e06`: `pnpm why -r` finds `fast-uri@3.1.9` only under `ajv@8.20.0` and
+  `js-yaml@4.3.2` only under `xmlbuilder2@4.0.3`, both only under
+  `@cyclonedx/cyclonedx-library@10.5.0` <- `@cyclonedx/cyclonedx-npm@7.0.1`; and of every
+  installed package's manifest, only those two name `libxmljs2` (the library as an optional
+  peer). So the devDependency went, and with it `fast-uri@<3.1.8`, `js-yaml@<4.3.2`,
+  `libxmljs2: "-"` and the cooldown exception `js-yaml@4.3.2`. `pnpm install --lockfile-only`
+  with pnpm 11.29.0, the version `packageManager` pins, took 325 lines out of `pnpm-lock.yaml`
+  and added none: 35 packages, the two CycloneDX packages and the 33 they alone pulled in,
+  `libxmljs2` nowhere among what is left. Every other override still names a package the lockfile holds.
+  `pnpm sbom` on the new tree writes 610 components where `main`'s wrote 645, the 35 gone all
+  dev-only, and `scripts/sbom-complete.mjs` reads it as listing all 259 production packages,
+  none excluded. `a-bill-of-materials-that-read-one-package-json` now holds that none of them
+  comes back unnoticed.
 - An SBOM per image, for the operating-system packages of the base images, which no npm or pnpm
   BOM lists.
 

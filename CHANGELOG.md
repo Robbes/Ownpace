@@ -35,6 +35,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **A hadolint finding fails the Dockerfile lint** (workplan 0119 §3 item 14; the owner's
+  decision of 2026-11-19: report only first, blocking once the two Trigger.dev Dockerfiles had had
+  their pass, which went with Trigger.dev in alpha.18). `hadolint.yml` failed nothing whatever
+  hadolint found. Now a finding that neither the Dockerfile guard's `EXCEPTIONS` nor
+  `KNOWN_FINDINGS` in `scripts/hadolint-report.mjs` explains fails the job, on a pull request as
+  on `main`, with an error at its file and line; on `main` today hadolint finds only the pooler's
+  two named users, which `EXCEPTIONS` explain. The job is renamed from `hadolint (report only)` to
+  `hadolint`, the name to require: adding it to the ruleset that holds `main`'s required checks is
+  the owner's step, and until then a red one does not stop a merge.
 - **The support screen's three screens across every organisation are buttons, and the
   organisations have a heading of their own** (the owner, 2026-12-06: *"I lacks buttons; the log,
   invoice and money give back are plain links. Please fit in the UX."*). *The log*, *Invoices kept
@@ -51,6 +60,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   inner slash now matched from the project root; none is marked a security fix. Its language list
   is 1.187.0's byte for byte. A newer Semgrep can read more or fewer spots with the same rules, so
   its first scan here is read against `main`'s. Nothing a release ships changes.
+- **CI's Schemathesis moves to 4.35.0** (workplan 0119; the pin watch of 2026-12-05), from 4.34.4, by
+  its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
+  alpha.31: *"I waive the nights and waiting."* Its notes name a coverage phase that also sends a
+  malformed `Accept` or `Content-Type` header, fuzzing that ends an operation after 30 responses with
+  nothing new, and many fixes, among them false `ignored_auth` failures for alternative security
+  schemes. None is marked a security fix. Its report is written as 4.34.4's, and it adds one failure
+  code, ST121, a server error on a malformed `Accept` header, which the scan's report now counts
+  under `not_a_server_error`. Nothing a release ships changes.
+
+### Removed
+
+- **The old SBOM generator, `@cyclonedx/cyclonedx-npm`, and what it alone brought** (workplan
+  0006 §Q, *Left for later*). `pnpm sbom` has written every release's `bom.json` since alpha.20,
+  and nothing ran the tool any more, but it stayed a root devDependency. It goes, and so do three
+  entries in `pnpm-workspace.yaml` that were there for it alone: the `fast-uri` and `js-yaml`
+  floors (both reached only through its library) and `libxmljs2: "-"`, together with
+  `js-yaml@4.3.2`'s cooldown exception. The lockfile loses 35 packages, all of them reached only through the
+  tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
+  production package.
 
 ### Added
 

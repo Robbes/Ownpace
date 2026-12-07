@@ -536,7 +536,8 @@ jobs:
         #
         # FROM THE LOCKFILE, by pnpm itself (pnpm 11, pinned in
         # `packageManager` and installed above), since 2026-11-24 (workplan
-        # 0006 §Q). Until then `cyclonedx-npm` built it from `npm ls`, which
+        # 0006 §Q; the devDependency left in alpha.31). Until then
+        # `cyclonedx-npm` built it from `npm ls`, which
         # walks the root package.json alone: this is a pnpm workspace whose
         # root names 3 dependencies, so alpha.18's bom.json lacked 56
         # production packages the apps import (`jose`, `helmet`, `pg-boss`,
