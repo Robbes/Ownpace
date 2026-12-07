@@ -25,16 +25,19 @@
  *    OTA stack's provider has sent it since it first started, as far as the
  *    machine let it out.
  *  - MAILPIT (v1.31.6, again at v1.32.0 on 2026-10-25, at v1.33.0 on
- *    2026-11-03, at v1.33.1 on 2026-11-11 and at v1.34.0 on 2026-11-18; the
- *    test stack's catcher, live has none) asks GitHub for its newest release
- *    whenever its web page asks for the server's info, unless
+ *    2026-11-03, at v1.33.1 on 2026-11-11, at v1.34.0 on 2026-11-18 and at
+ *    v1.34.1 on 2026-12-06; the test stack's catcher, live has none) asks
+ *    GitHub for its newest release whenever its web page asks for the
+ *    server's info, unless
  *    `MP_DISABLE_VERSION_CHECK` says true (`internal/stats/stats.go`, the
  *    variable read in `cmd/root.go` as `1`, `true` or `yes`). stats.go is the
  *    same at the first four tags. At v1.34.0 the lookup (`fetchLatest`, by
  *    `axllent/ghru/v2` 2.3.0, still `api.github.com`) no longer holds up a
  *    page that asks while it runs, and its backoff after errors is bounded;
- *    `"disabled"` is still answered before it (`stats.go:159`). The lines of
- *    root.go that read the variable are the same at all five tags.
+ *    `"disabled"` is still answered before it (`stats.go:159`). At v1.34.1
+ *    stats.go changes only its structs and their API documentation, and
+ *    `"disabled"` is answered first as before (`stats.go:177`). The lines of
+ *    root.go that read the variable are the same at all six tags.
  *    None of its other requests goes to its maker: a webhook goes out only
  *    when one is configured, and the HTML check, link check and screenshot
  *    proxy fetch what a caught message names only when its API is asked for
@@ -43,7 +46,8 @@
  *    stylesheets a message links, 5 MiB in all, and stops when its caller
  *    goes; at v1.34.0 all four are bounded further, the webhook reuses its
  *    connections and the proxy closes its own, each still only when
- *    configured or asked).
+ *    configured or asked; at v1.34.1 the HTML check and the link check's
+ *    cache are bounded again, and still fetch only when asked).
  *    v1.33.0 adds one more: Rspamd, pinged at start and sent a message when
  *    its check is asked, only when `MP_ENABLE_RSPAMD` or `--enable-rspamd`
  *    names a server (`config/config.go`, `server/server.go`,
@@ -314,7 +318,7 @@ interface Row {
 
 const ZITADEL = 'ghcr.io/zitadel/zitadel:v4.20.6';
 const MAILPIT =
-  'axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e';
+  'axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d';
 /**
  * Read at `stable34` (config.sample.php and the two crawlers), so the line, not
  * one patch of it; read again at `v35.0.2` and nextcloud_announcements'
@@ -369,7 +373,7 @@ export const SWITCHED: Readonly<Record<string, Row>> = {
   },
   'deploy/compose/managed.yml:mailpit': {
     readAt: MAILPIT,
-    why: "a release check to GitHub when its web page asks for the server's info (internal/stats/stats.go at v1.31.6, unchanged at v1.32.0, v1.33.0 and v1.33.1; at v1.34.0 the lookup changed, and the switch still stops it first)",
+    why: "a release check to GitHub when its web page asks for the server's info (internal/stats/stats.go at v1.31.6, unchanged at v1.32.0, v1.33.0 and v1.33.1; at v1.34.0 the lookup changed, and the switch still stops it first, as at v1.34.1)",
     holds: (svc) => exactly(environmentOf(svc), 'MP_DISABLE_VERSION_CHECK', 'true'),
   },
 };

@@ -328,11 +328,13 @@ const Person: React.FC = () => {
     </Link>
   );
 
+  // Not on the failure and not-found states: there the h1 says Migrations, and
+  // *← Migrations* just above it said the same word twice (workplan 0159 §6
+  // item 11). The menu's Migrations is lit on this page.
   const failure = rowsQuery.error ?? peopleQuery.error;
   if (failure != null) {
     return (
       <div className="space-y-4">
-        {back}
         {untitled}
         <div className="flex items-start gap-2 p-4 rounded-lg bg-red-50 text-red-800 text-sm">
           <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
@@ -365,7 +367,6 @@ const Person: React.FC = () => {
   if (!person) {
     return (
       <div className="space-y-4">
-        {back}
         {untitled}
         <p className="text-gray-700">{t('person.notFound')}</p>
       </div>

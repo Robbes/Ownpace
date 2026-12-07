@@ -86,6 +86,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *No organisations to show.* stood above the hold, far from the list it is about: it now stands
   under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
   list's scrolling box is named by that heading.
+- **CI's scanner moves to Trivy v0.77.0, its migration lint to Atlas v1.4.3, the image builds'
+  SBOM generator to `docker/buildkit-syft-scanner` 1.13.0, and the test stack's Mailpit to
+  v1.34.1** (workplan 0119; the pin watch of 2026-12-05). Each is taken inside its three-day
+  floor, on the owner's words of 2026-12-06 for alpha.31: *"I waive the nights and waiting."*
+  Trivy v0.77.0 (2026-12-01) is the minor after v0.76, each architecture checked by the SHA-256 its
+  release's checksum file gives; it adds checks of cryptographic assets and fixes many of its
+  readers, so an image scan can count differently with nothing shipped changing. Atlas v1.4.3
+  (2026-12-03) is checked by the SHA-256 of `/atlas` in its community image on Docker Hub for each
+  architecture, a newer upstream commit built with v1.4.2's Go, flags and dependencies. The SBOM
+  generator is the release `stable-1` now names, by tag and digest, carrying Syft 1.57.2 where
+  1.12.1 carried 1.51.0; it first runs when `main` publishes images. Mailpit v1.34.1 (2026-11-30)
+  bounds its HTML and link checks further and hardens its message screenshot; its release check
+  stays off, read again at v1.34.1, and `mailpit.db` gains no schema step. Nothing a release ships
+  changes.
 - **CI's Semgrep moves to 1.188.0** (workplan 0119; the pin watch of 2026-12-05), from 1.187.0, by
   its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
   alpha.31: *"I waive the nights and waiting."* Its notes name a JavaScript and TypeScript grammar
@@ -112,6 +126,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `js-yaml@4.3.2`'s cooldown exception. The lockfile loses 35 packages, all of them reached only through the
   tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
   production package.
+
+### Fixed
+
+- **Five small slips the screen sweep left** (workplan 0159 §6, items 1, 2, 7, 11 and 15). On the
+  appliance a person's page and *Decisions* had two top headings, the bar's and the page's; now
+  the page's alone. *Billing* had no heading while its part of the app loaded; it shows its title
+  and a spinner a screen reader announces. A person's error and not-found states showed *←
+  Migrations* right above the heading *Migrations*; those two states no longer show the link. With *Technical details*
+  open, a finding we have no sentence for showed its text twice; the fold now names it by its id.
+  And three runbooks said *Trigger sync* where the button says *Sync now*, and two Microsoft 365
+  docs quoted *Through our own app* where the screen says *Through your organisation's app*. No
+  words on any screen are new or changed.
 
 ## [0.2.0-alpha.30] - 2026-12-06
 
