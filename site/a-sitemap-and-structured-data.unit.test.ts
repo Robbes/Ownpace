@@ -147,8 +147,10 @@ describe('sitemap.xml', () => {
   });
 
   it('is the list llms.txt gives, page for page', async () => {
-    const { sitemap, llms } = await site();
-    const inLlms = [...llms.matchAll(/^- \[[^\]]*\]\(([^)]+)\)/gm)].map((m) => m[1]!).filter((u) => !u.startsWith('https://github.com/'));
+    const { sitemap, llms, PUBLIC_SITE_URL } = await site();
+    // The site's own pages; the maintained documentation it lists after them is on GitHub.
+    const inLlms = [...llms.matchAll(/^- \[[^\]]*\]\(([^)]+)\)/gm)].map((m) => m[1]!).filter((u) => u.startsWith(`${PUBLIC_SITE_URL}/`));
+    expect(inLlms.length).toBeGreaterThan(0);
     expect(urlsOf(sitemap).map((u) => u.loc).sort()).toEqual(inLlms.sort());
   });
 

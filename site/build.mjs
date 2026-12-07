@@ -806,7 +806,14 @@ const ALPHA_ONLY = ['guide', 'gift'];
  * conditions and a guide to people who cannot take part. They keep their
  * canonical and hreflang links, which describe a page and offer it to nobody.
  */
-const UNLISTED = [...OUTSIDE_NAV, ...ALPHA_ONLY];
+export const UNLISTED = [...OUTSIDE_NAV, ...ALPHA_ONLY];
+
+/**
+ * The pages the site offers every visitor, which `llms.txt` and `sitemap.xml`
+ * both list: every page rendered with an address of its own (all but the 404),
+ * less `UNLISTED`'s.
+ */
+const offered = (pages) => pages.filter((p) => p.address && !UNLISTED.includes(p.key));
 
 const urlFor = (locale, key) => {
   const file = COPY[locale].files[key];
@@ -911,7 +918,7 @@ function searchLinks(locale, key) {
  * address was wrong, so it has no address of its own, and no other language's,
  * to name (`searchLinks`). Its `key` is Home's for the nav, not an address.
  */
-function layout({ title, description, body, locale, key, draft, alpha, addressed = true }) {
+function layout({ title, description, body, locale, key, draft, alpha, addressed = true, data = null }) {
   const c = COPY[locale];
   const leaving = LEAVING.map((p) => leavingLink(locale, p, 20, `leaving-${p.id}` === key)).join('');
   const nav =
@@ -955,6 +962,7 @@ function layout({ title, description, body, locale, key, draft, alpha, addressed
 <meta property="og:locale" content="${locale === 'nl' ? 'nl_NL' : 'en_GB'}" />
 ${PUBLIC ? '' : '<meta name="robots" content="noindex, nofollow" />'}
 ${addressed ? searchLinks(locale, key) : ''}
+${data ? jsonLd(data) : ''}
 <link rel="icon" href="/brand/logo-120.png" />
 <style>${CSS}</style>
 </head>
@@ -1568,7 +1576,7 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
         address: addressOf(locale, key),
         title,
         description,
-        html: layout({ title, description, body, locale, key, draft, alpha }),
+        html: layout({ title, description, body, locale, key, draft, alpha, data: structuredData(locale, key, description) }),
       });
     }
   }
@@ -1615,7 +1623,162 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
   }
 
   const drafts = rendered.reduce((n, p) => n + (p.html.match(/class="todo"/g) ?? []).length, 0);
-  return { rendered, drafts, llms: llmsTxt(rendered) };
+  return { rendered, drafts, llms: llmsTxt(rendered), sitemap: sitemapXml(rendered) };
+}
+
+// ------------------------------------------------------- structured data --
+
+/**
+ * Who runs the site, as one node every page's data refers to by its `@id`.
+ * The same in both languages: it is the organisation, not a page.
+ */
+const ORGANIZATION_ID = `${PUBLIC_SITE_URL}/#organization`;
+
+/** Integer cents as schema.org writes a price: a decimal point and two decimals, no sign. */
+const schemaPrice = (cents) => {
+  if (!Number.isInteger(cents)) throw new Error('a price must be whole cents, not ' + cents);
+  return (cents / 100).toFixed(2);
+};
+
+/** One price a paid plan is sold at, per month (`MON`) or per year (`ANN`), VAT included. */
+const unitPrice = (cents, unitCode) => ({
+  '@type': 'UnitPriceSpecification',
+  price: schemaPrice(cents),
+  priceCurrency: 'EUR',
+  valueAddedTaxIncluded: true,
+  referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode },
+});
+
+/**
+ * WHAT A PAGE IS ABOUT, AS DATA (JSON-LD; ADR-0029; the owner, 2026-12-06),
+ * or `null` for a page that says nothing as data.
+ *
+ * Two pages say something, in their own language, and only from what the
+ * build already holds, so the data cannot say what the page does not:
+ *
+ *  - **Home**: the `Organization` (its name, the site, the logo, the support
+ *    mailbox the footer shows) and the `WebSite`, by the page's own address
+ *    and description. No person, no postal address, no profile elsewhere:
+ *    the organisation during the Alpha is what privacy §1 says, and the data
+ *    does not try to say it again.
+ *  - **Pricing**: the service and its four plans as offers, from `TIERS`
+ *    (`prices.mjs`), by each plan's name and its *who* line on the card. A
+ *    paid plan is offered at the monthly price and the yearly one the card
+ *    shows, in EUR with VAT included (`vatIncluded`, under the cards). Free
+ *    is a price of 0, which is what *Free* is as data; its card shows no
+ *    amount. Past Large is *contact us* (`BEYOND`), with no price, so it is
+ *    no offer.
+ */
+function structuredData(locale, key, description) {
+  const c = COPY[locale];
+  const address = addressOf(locale, key);
+  if (key === 'home') {
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Organization',
+          '@id': ORGANIZATION_ID,
+          name: 'Ownpace',
+          url: addressOf(DEFAULT_LOCALE, 'home'),
+          logo: `${PUBLIC_SITE_URL}/brand/logo-512.png`,
+          email: SUPPORT_EMAIL,
+        },
+        {
+          '@type': 'WebSite',
+          '@id': `${address}#website`,
+          name: 'Ownpace',
+          url: address,
+          description,
+          inLanguage: locale,
+          publisher: { '@id': ORGANIZATION_ID },
+        },
+      ],
+    };
+  }
+  if (key === 'pricing') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Service',
+      '@id': `${address}#service`,
+      name: 'Ownpace',
+      description,
+      url: address,
+      inLanguage: locale,
+      provider: { '@id': ORGANIZATION_ID },
+      offers: TIERS.map((t) => ({
+        '@type': 'Offer',
+        name: c.tierName[t.id],
+        description: c.tierText[t.id].who,
+        url: address,
+        priceCurrency: 'EUR',
+        ...(free(t)
+          ? { price: '0' }
+          : { priceSpecification: [unitPrice(t.monthly, 'MON'), unitPrice(t.annual, 'ANN')] }),
+      })),
+    };
+  }
+  return null;
+}
+
+/**
+ * A JSON-LD block: a `<script>` whose type makes it a DATA BLOCK, which a
+ * browser never executes and so never puts to the site's CSP, which allows no
+ * script (`www-nginx.conf`; `a-sitemap-and-structured-data.unit.test.ts`).
+ * Every `<`, `>` and `&` is written as a JSON escape, so no text in the data
+ * can close the element and start markup of its own; `JSON.parse` reads the
+ * same value back.
+ */
+const jsonLd = (data) =>
+  `<script type="application/ld+json">${JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')}</script>`;
+
+// ---------------------------------------------------------------- sitemap --
+
+/**
+ * `sitemap.xml`, at the site's root (ADR-0029; the owner, 2026-12-06), in the
+ * shape sitemaps.org gives it, with Google's `xhtml:link` alternates.
+ *
+ * The pages `llms.txt` lists (`offered`), each by the absolute address its
+ * canonical link names (`addressOf`), and under each the page in every
+ * language and `x-default`, as its hreflang links say (`searchLinks`). So
+ * both languages' pages are listed, each naming the other.
+ *
+ * NO `lastmod`, `changefreq` OR `priority`. The build has no true date for a
+ * page (a file's mtime is the checkout's, and the build stays deterministic),
+ * and a made-up date is worse than none; the other two are guesses search
+ * engines say they ignore.
+ */
+function sitemapXml(pages) {
+  const entry = (p) =>
+    [
+      '  <url>',
+      `    <loc>${esc(p.address)}</loc>`,
+      ...LOCALES.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${esc(addressOf(l, p.key))}" />`),
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(addressOf(DEFAULT_LOCALE, p.key))}" />`,
+      '  </url>',
+    ].join('\n');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...offered(pages).map(entry),
+    '</urlset>',
+    '',
+  ].join('\n');
+}
+
+/** Where the sitemap is, which the public `robots.txt` names. */
+export const SITEMAP_URL = `${PUBLIC_SITE_URL}/sitemap.xml`;
+
+/**
+ * `robots.txt`: the public site welcomes every crawler, assistants included
+ * (ADR-0029), and names its sitemap; a test build disallows everything and
+ * names nothing, since its pages are `noindex` and not the ones to list.
+ */
+export function robotsTxt(isPublic) {
+  return isPublic ? `User-agent: *\nAllow: /\n\nSitemap: ${SITEMAP_URL}\n` : 'User-agent: *\nDisallow: /\n';
 }
 
 /**
@@ -1646,7 +1809,7 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
  * `node scripts/llms-docs.mjs --check` holds each line to the document.
  */
 function llmsTxt(pages) {
-  const addressed = pages.filter((p) => p.address && !UNLISTED.includes(p.key));
+  const addressed = offered(pages);
   const home = addressed.find((p) => p.locale === DEFAULT_LOCALE && p.key === 'home');
   if (!home) throw new Error(`site: no ${DEFAULT_LOCALE} home page was rendered, so llms.txt has no summary`);
   return [
@@ -1777,7 +1940,7 @@ function draftRefusal(unpublishable) {
  * file is run directly, which is the difference between a build tool and a
  * module a test may import.
  */
-export const { rendered, drafts, llms } = build();
+export const { rendered, drafts, llms, sitemap } = build();
 
 /**
  * CLEAR THE CONTENTS OF `dist`, NEVER THE DIRECTORY ITSELF.
@@ -1855,12 +2018,11 @@ if (runDirectly && process.argv.includes('--check')) {
     recursive: true,
     filter: (src) => !src.endsWith('.json'),
   });
-  writeFileSync(
-    join(DIST, 'robots.txt'),
-    PUBLIC ? 'User-agent: *\nAllow: /\n' : 'User-agent: *\nDisallow: /\n',
-  );
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt(PUBLIC));
   // The pages, listed for an assistant (ADR-0029; 0152 T5 (c); `llmsTxt`).
   writeFileSync(join(DIST, 'llms.txt'), llms);
+  // The same pages, listed for a search engine (ADR-0029; `sitemapXml`).
+  writeFileSync(join(DIST, 'sitemap.xml'), sitemap);
   // Where a vulnerability is reported (0139 T9): the channel SECURITY.md
   // names, in the same order, with an Expires the RFC requires.
   mkdirSync(join(DIST, '.well-known'), { recursive: true });
