@@ -18,12 +18,13 @@ credit_draw 0"*, with the CHECKs and the rows as they were. Both chains also app
 throwaway PostgreSQL (`scripts/local-pg.sh`).
 
 **The read before the merge, for alpha.32's deploy sheet.** Read-only, a count per table and
-column and no row's content, on live and on a copy (the copy restored as `copy-before-update.sh`
-takes it). Every count must be 0; the last line is 0164 F13's, for ledger 0076:
+column and no row's content. The last line is 0164 F13's, for ledger 0076. Two runs of the same read-only SQL, each block complete on its own. Every count must be 0.
+
+1. **Live**, from its checkout:
 
 ```bash
-cd ~/ownpace-managed
-docker compose -f deploy/compose/managed.yml exec -T postgres \
+cd ~/ownpace-live
+docker compose -f deploy/compose/managed.yml --env-file deploy/compose/.env exec -T postgres \
   sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
 BEGIN TRANSACTION READ ONLY;
 SELECT 'data_allowance.tier_id = xl' AS what, count(*) AS n FROM public.data_allowance WHERE tier_id = 'xl'
@@ -41,9 +42,33 @@ ROLLBACK;
 SQL
 ```
 
+2. **The OTA stack**, from its checkout. This branch's E2E (managed) applies ledger 0076 and managed 0071 to that stack's databases before the merge, so this run must read all zeros before that E2E run is dispatched:
+
+```bash
+cd ~/ownpace-managed
+docker compose -f deploy/compose/managed.yml --env-file deploy/compose/.env exec -T postgres \
+  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN TRANSACTION READ ONLY;
+SELECT 'data_allowance.tier_id = xl' AS what, count(*) AS n FROM public.data_allowance WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'tier_pick.tier_id = xl', count(*) FROM public.tier_pick WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'contract_withdrawal.tier_id = xl', count(*) FROM public.contract_withdrawal WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'credit_draw.tier_id = xl', count(*) FROM public.credit_draw WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'apply_receipt: (mapping, key, action) queued more than once', count(*)
+  FROM (SELECT 1 FROM public.apply_receipt WHERE state = 'queued'
+         GROUP BY mapping_id, natural_key_hash, action HAVING count(*) > 1) AS twice;
+ROLLBACK;
+SQL
+```
+
+**Of a copy** (the owner's decision, 0180 L1): the copy alpha.32's deploy takes is of live's databases at that moment, so alpha.32's deploy sheet reads live once more, with the first block, in its read-only checks right before the take.
+
 A count above 0 does not need the deploy to find it: 0071 or 0076 refuses at the API's start,
-changes nothing, and the API of alpha.32 does not start. Not run on live or a copy here: that is
-the operator's.
+changes nothing, and the API of alpha.32 does not start. Not run on live or the OTA stack here:
+that is the operator's.
 
 **2026-12-06: L1 decided for alpha.32.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 1, *"1 yes"*: the CHECKs of
 `data_allowance`, `tier_pick`, `contract_withdrawal` and `credit_draw` are narrowed to refuse `xl` in

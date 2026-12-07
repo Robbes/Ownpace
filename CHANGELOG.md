@@ -25,7 +25,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `contract_withdrawal` and `credit_draw` accepting it. Managed 0071 narrows each, under its own
   name, to the plans the code offers. If any of the four still holds a row of `xl`, 0071 refuses
   first, with the count per table, and changes nothing; an operator's read-only count of live and
-  of a copy before the merge is to show none. The readers still read a stored `xl` as Large.
+  of the OTA stack before the merge is to show none, and the deploy reads live once more right
+  before its copy is taken. The readers still read a stored `xl` as Large.
 
 ### Removed
 
