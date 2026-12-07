@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-06: A to Z done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, and Q's follow-up for alpha.31 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-06: A to Z and AA done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -31,6 +31,7 @@
 | X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
 | Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
 | Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
+| AA — The appliance asked public DNS servers for every name it looked up: the `dns:` list `deploy/selfhost/compose.yml` gave its `app` container from 2026-07-20, an outside question of 2026-12-06 | ✅ Done 2026-12-06 on branch `claude/ownpace-public-readiness-y7orc6-a31-appliance-dns`, for alpha.31 (§AA): the list removed, a guard that no compose file names a DNS server and nothing under `deploy/` passes Docker one | the owner, 2026-12-06: *"Remove the appliance's public DNS servers in alpha.31? Yes."* |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1323,6 +1324,40 @@ GEN-21's fix goes into alpha.29. The same day, offered the appliance's start-up 
 cleaner, the owner wrote *"Yes, I am happy with that"*, and *"And i waive the nights and all
 waiting"*: the start-up goes into alpha.29 in a pull request of its own, #2324; Stalwart `v1.2.3-alpine`
 reads no cleaner (IMG-1 above), so its pin stays.
+
+
+## AA — The appliance asked public DNS servers for every name it looked up (an outside question, 2026-12-06)
+
+An outside party asked on 2026-12-06 whether it was deliberate that the self-host appliance falls
+back on public DNS servers outside the network it runs on for name resolution, and whether the
+migrations' hostnames may really leave that network.
+
+- **What was there.** From 2026-07-20, `deploy/selfhost/compose.yml` gave the `app` service a
+  `dns:` list: Docker's own address, then Google's and Cloudflare's public resolvers. It came in
+  with an unrelated change, with no comment, and no decision or plan names it. On a network of its
+  own, a container asks Docker's embedded resolver, which answers the stack's own names
+  (`postgres`, `app`) and passes every other name on: by default to the resolvers the machine
+  uses, and with a `dns:` list to that list instead.
+- **What it did.** Every name the appliance looked up beyond the stack's own, the migrations'
+  servers included, went to those public resolvers rather than the network's own. A name only that
+  network knows (a NAS, `nextcloud.lan`, a name its resolver answers differently inside) did not
+  resolve, and on a network that lets no DNS out but its own resolver's, nothing did. So the answer
+  to both questions was no: it was not deliberate, and the names should not leave the network that
+  way.
+- **What changed (alpha.31).** The list is gone, and a comment in its place says why.
+  `scripts/a-name-looked-up-outside-its-network.unit.test.ts` holds that no tracked compose file
+  names a DNS server, a search domain or a resolver option for any service, that nothing under
+  `deploy/` passes Docker one by flag, and, as its control, that the removed block is caught by the
+  same rule. It failed on `deploy/selfhost/compose.yml` before the change and passes after. The 20
+  guard files that read the appliance's compose files pass unchanged. The quickstart says how names
+  are looked up, and the CHANGELOG tells an appliance that keeps an older `compose.yml` to take the
+  new one with the image.
+- **What leaves on purpose, unchanged.** On Finish's step 4 the appliance asks three public
+  resolvers over HTTPS for the MX records of the person's own, public domain, to see what the rest
+  of the world sees (`packages/core/src/dns-verify-only.ts`, `packages/shared/src/finish-mx.ts`).
+  That asks about one public name, when the person asks for it.
+- **Decided.** Offered the removal for alpha.31, the owner answered on 2026-12-06: *"Remove the
+  appliance's public DNS servers in alpha.31? Yes."*
 
 ---
 
