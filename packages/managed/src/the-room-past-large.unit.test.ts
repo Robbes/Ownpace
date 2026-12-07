@@ -14,14 +14,18 @@
  *    gives each such organisation the room, with the former plan in its note,
  *    and deletes, drops and narrows nothing: a yes of Extra large stays as it
  *    was written, and the CHECKs still accept `xl`;
+ *  - managed 0071 (workplan 0180 L1, alpha.32), which narrows those CHECKs,
+ *    refuses a database that still holds such a yes, first and with the
+ *    count, and changes nothing (`the-plans-refuse-extra-large` holds the
+ *    narrowing itself);
  *  - the readers read that history as Large, with the room on top;
  *  - the table holds one row per organisation, which the organisation reads
  *    and nothing on the request path writes, within its ranges, and a room
  *    past its day is no room.
  *
  * PGlite as `app_user`, both chains; the first part stages the managed chain
- * before 0069, as `the-alphas-data-does-not-count` does before 0040. The names
- * are invented.
+ * before 0069, as `the-alphas-data-does-not-count` does before 0040, and then
+ * runs it to 0070, the last file before 0071. The names are invented.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -76,21 +80,7 @@ beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
   await runMigrations({ driver, logger: () => {} });
   // Every managed migration before 0069, so the rows of Extra large exist first.
-  const before = mkdtempSync(join(tmpdir(), 'managed-before-0069-'));
-  try {
-    for (const file of readdirSync(managedMigrationsDir())) {
-      if (file.endsWith('.sql') && file < '0069') cpSync(join(managedMigrationsDir(), file), join(before, file));
-    }
-    await runMigrations({
-      driver,
-      logger: () => {},
-      migrationsDir: before,
-      bookkeepingTable: MANAGED_BOOKKEEPING_TABLE,
-      advisoryLockKey: MANAGED_ADVISORY_LOCK_KEY,
-    });
-  } finally {
-    rmSync(before, { recursive: true, force: true });
-  }
+  await runManagedBefore('0069');
   for (const [id, name] of [
     [PICKED_XL, 'Picked XL BV'],
     [SAID_YES_XL, 'Said Yes BV'],
@@ -132,9 +122,30 @@ beforeAll(async () => {
   allowanceBefore = await snapshot('data_allowance');
   picksBefore = await owner(`SELECT id, tenant_id, picked_by, picked_at FROM tier_pick ORDER BY id`);
 
-  const applied = await runManagedMigrations({ driver, logger: () => {} });
-  expect(applied.applied).toContain('0069_four_plans_and_the_room_past_large.sql');
+  // To the last file before 0071, which refuses the yeses of Extra large kept here.
+  const applied = await runManagedBefore('0071');
+  expect(applied).toContain('0069_four_plans_and_the_room_past_large.sql');
 }, 180_000);
+
+/** The managed chain's files before `stop`, applied; the names of those applied now. */
+async function runManagedBefore(stop: string): Promise<readonly string[]> {
+  const before = mkdtempSync(join(tmpdir(), `managed-before-${stop}-`));
+  try {
+    for (const file of readdirSync(managedMigrationsDir())) {
+      if (file.endsWith('.sql') && file < stop) cpSync(join(managedMigrationsDir(), file), join(before, file));
+    }
+    const { applied } = await runMigrations({
+      driver,
+      logger: () => {},
+      migrationsDir: before,
+      bookkeepingTable: MANAGED_BOOKKEEPING_TABLE,
+      advisoryLockKey: MANAGED_ADVISORY_LOCK_KEY,
+    });
+    return applied;
+  } finally {
+    rmSync(before, { recursive: true, force: true });
+  }
+}
 
 afterAll(async () => {
   await driver?.end();
@@ -190,8 +201,25 @@ describe('managed 0069 over a database that holds Extra large', () => {
     for (const c of checks) expect(String(c.def), String(c.conname)).toContain("'xl'");
   });
 
-  it('applies once: a second run of the chain applies nothing', async () => {
-    expect((await runManagedMigrations({ driver, logger: () => {} })).applied).toEqual([]);
+  it('applies once: a second run to 0070 applies nothing', async () => {
+    expect(await runManagedBefore('0071')).toEqual([]);
+  });
+
+  it('is followed by 0071, which refuses these yeses of Extra large first, with the count, and changes nothing', async () => {
+    const constraints = `SELECT conname, pg_get_constraintdef(oid) AS def FROM pg_constraint
+        WHERE conname LIKE '%_tier_check' ORDER BY conname`;
+    const checksBefore = await owner(constraints);
+    const refused = await runManagedMigrations({ driver, logger: () => {} }).then(
+      () => null,
+      (e: unknown) => e as Error & { cause?: Error },
+    );
+    expect(refused, '0071 applied over rows of xl').not.toBeNull();
+    expect(`${refused!.message} ${refused!.cause?.message ?? ''}`).toMatch(
+      /managed 0071 refused, nothing changed: rows still hold the plan xl \(data_allowance 3, tier_pick 0, contract_withdrawal 0, credit_draw 0\)/,
+    );
+    expect(await owner(constraints)).toEqual(checksBefore);
+    expect(await snapshot('data_allowance')).toEqual(allowanceBefore);
+    expect(await owner(`SELECT 1 FROM ${MANAGED_BOOKKEEPING_TABLE} WHERE version LIKE '0071%'`)).toEqual([]);
   });
 });
 
