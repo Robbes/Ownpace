@@ -458,7 +458,7 @@ export const COPY = {
       lede: 'Vijf stappen, en u bepaalt zelf wanneer elke stap gebeurt.',
       anchor: 'stap',
       steps: [
-        ['Zie wat het kost, voordat u iets koppelt', 'Alle prijzen staan er, geteld in personen. Geen account nodig.'],
+        ['Zie wat het kost, voordat u iets koppelt', 'Alle prijzen staan op de prijzenpagina, geteld in personen. Geen account nodig.'],
         ['Koppel uw oude account en uw nieuwe thuis', 'Uw nieuwe thuis is een account bij een Europese aanbieder naar keuze. In het oude account wijzigt Ownpace niets.'],
         ['Wij kopiëren, en blijven kopiëren', 'Elke wijziging komt aan in uw nieuwe thuis, tot u overstapt.'],
         ['Controleer alles in uw eigen tempo', 'Beide accounts blijven werken. Wat niet mee kon, krijgt u duidelijk gerapporteerd, met de reden.'],
@@ -621,7 +621,7 @@ export const COPY = {
     ],
     costTitle: 'Wat het kost',
     costLede:
-      'Pakketten tellen in personen: één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien. Elke persoon telt voor een aantal migraties <strong>tegelijk</strong>, en de gegevens die u in totaal hebt gemigreerd tellen ook mee. Een migratie afronden verlaagt uw rekening vanzelf.',
+      'Pakketten tellen in personen: één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien personen. Elke persoon telt voor een aantal migraties <strong>tegelijk</strong>, en de gegevens die u in totaal hebt gemigreerd tellen ook mee. Een migratie afronden verlaagt uw rekening vanzelf.',
     costPick: (name, monthly, annual, paths, data, people) =>
       `<strong>${name}</strong>, voor ${people === 2 ? 'twee' : people} personen die alles op volle snelheid migreren: ${monthly} per maand, of ${annual} voor een jaar, voor ${paths} migraties tegelijk en ${data}. Er zijn geen inrichtingskosten.`,
     tierMonth: 'per maand',

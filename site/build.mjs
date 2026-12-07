@@ -1467,7 +1467,7 @@ const META = {
   nl: {
     home: ['Ownpace — neem uw gegevens mee, in uw eigen tempo', 'Migreer uw e-mail, contacten, agenda en bestanden van Google of Microsoft naar een Europese aanbieder, doorlopend, en stap over wanneer u er klaar voor bent.'],
     how: ['Hoe het werkt — Ownpace', 'Hoe een migratie verloopt, van de eerste koppeling tot de overstap.'],
-    pricing: ['Prijzen — Ownpace', 'Vier pakketten, volledig gepubliceerd en geteld in personen: één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien.'],
+    pricing: ['Prijzen — Ownpace', 'Vier pakketten, volledig gepubliceerd en geteld in personen: één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien personen.'],
     privacy: ['Privacyverklaring — Ownpace', 'Wat Ownpace bewaart, waarom, hoe lang, en wat het nooit doet.'],
     terms: ['Servicevoorwaarden — Ownpace', 'De voorwaarden voor de beheerde Ownpace-dienst.'],
     alpha: ['Voorwaarden voor de Alpha — Ownpace', 'De voorwaarden voor deelname aan de Alpha van de beheerde Ownpace-dienst.'],
