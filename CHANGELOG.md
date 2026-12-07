@@ -4,6 +4,37 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Live's deploy of this release is one-way** (workplan 0146; the owner's *"1 yes"* of
+  2026-12-06). Both migration chains move: ledger 0076 and managed 0071 below, applied by the API
+  when it first starts. An API of an earlier release refuses the migrated schema rather than run
+  on it, so `deploy-live.sh` calls the deploy one-way; the way back is the copy taken before it.
+- **One queued removal per row: two presses of one row in the same moment queue one job**
+  (workplan 0164 F13). The *Delete* and *Remove old copy* doors joined a press to a receipt still
+  queued for the same row by reading first and inserting after, so two presses that both read
+  before either wrote queued two receipts and two jobs for one removal (the target still removed
+  it once). Ledger 0076 adds a unique index, `apply_receipt_one_queued`, allowing one queued
+  receipt per migration, row and action, and the second press now meets it and is answered as a
+  press of a queued row is: 200, `queued: false`, the queued receipt, nothing enqueued and nobody
+  recorded as ordering it. A deletion and a move of one row stay two questions, and a receipt that
+  has ended lets the next press queue again. A database that already holds a row queued twice is
+  refused by 0076 first, with the count, and nothing changes; the extra receipt is ended by hand.
+- **The plans' records refuse Extra large** (workplan 0180 L1). Since the four plans (alpha.25)
+  nothing writes `xl`, and managed 0069 left the CHECKs of `data_allowance`, `tier_pick`,
+  `contract_withdrawal` and `credit_draw` accepting it. Managed 0071 narrows each, under its own
+  name, to the plans the code offers. If any of the four still holds a row of `xl`, 0071 refuses
+  first, with the count per table, and changes nothing; an operator's read-only count of live and
+  of a copy before the merge is to show none. The readers still read a stored `xl` as Large.
+
+### Removed
+
+- **`mailbox_mapping.allow_apply_deletions` is dropped** (workplan 0173 T2, ledger 0076). It was
+  ADR-0024's gate 1, the per-migration switch for deleting by hand, and nothing has read it since
+  alpha.21, when the owner removed the switch. The managed `PATCH .../apply-deletions` still
+  refuses a body that sends `allowApplyDeletions`, by name, and an appliance's mapping file that
+  says it still loads.
+
 ## [0.2.0-alpha.31] - 2026-12-07
 
 Plans are counted in people: Free is one person and 12 migrations at the same time, Small two
