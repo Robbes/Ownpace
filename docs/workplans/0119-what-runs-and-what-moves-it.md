@@ -4,6 +4,36 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06, later: CI's Schemathesis moves to 4.35.0, inside its three-day floor, for alpha.31
+(the pin watch of 2026-12-05).** The owner, 2026-12-06: *"I waive the nights and waiting."* Read on
+2026-12-06: the tag's index digest `ea0be63919ce…`, as the Docker-Content-Digest of its manifest
+from Docker Hub's registry (whose body hashes to it) and from Docker Hub's tag API, which gives its
+push as 2026-12-04 11:31:48 UTC (PyPI's upload, 11:28 UTC); in it, linux/amd64 `42712abd…` and
+linux/arm64 `5c4d9834…`, beside two attestation manifests, as in 4.34.4's. Upstream's notes for
+4.35.0, read in the source distribution on PyPI (matching the SHA-256 PyPI gives for it): the
+coverage phase also probes for server errors on a malformed `Accept` or `Content-Type` header;
+fuzzing ends an operation after 30 responses in a row with nothing new; `--seed` runs send the same
+requests after a run that saved a failure; and some forty fixes, among them false `ignored_auth`
+failures and generated credentials sent beside `-H` credentials for alternative security schemes,
+and several false positives in checks this scan does not run. None is marked a security fix.
+Against 4.34.4, read in both source distributions: `src/schemathesis/cli/json_report.py`, which
+writes the report `scripts/schemathesis-report.mjs` reads, is the same byte for byte; every `st run`
+option the script passes is still taken, and the config file's top-level `headers` is still in its
+schema. One failure code is new: ST121, `AcceptServerError` (`src/schemathesis/core/failures.py`),
+a server error on a malformed `Accept` header, reported by `not_a_server_error`, one of the two
+checks that will block after 0178 T8. A code `CODES` does not name is listed under no check, so
+`CODES` now maps ST121 to `not_a_server_error`, and `a-scan-that-tried-the-running-api` holds it.
+Moved in `schemathesis.yml`'s `SCHEMATHESIS_IMAGE` and the comment above it, in `SCHEMATHESIS` in
+`a-scan-that-tried-the-running-api`, and in `docs/testing.md`. A newer Schemathesis can try more or
+fewer cases with the same settings, so the workflow, dispatched on the branch, is read against
+`main`'s nights. Schemathesis run 47710180003, dispatched on the branch at `df17abcf`, from 22:27 to
+22:29 UTC, passed: it tested all 201 operations, and the proof against the known-bad server held.
+The two checks that will block after 0178 T8 read 0 each, `ignored_auth` and `not_a_server_error`,
+as on `main`'s last three nights (47641017059, 47513357616, 47260464324), so no ST121 was raised;
+`response_schema_conformance` read 0, as there; `status_code_conformance`, which blocks nothing,
+flagged 2 operations where each of those nights flagged 3; the second identity read as on `main`
+(leak 0, answered 12, other 14, refused 186, not asked 27). The summary counts and never names an
+operation, so which one no longer reads is not known from it. No new finding.
 **2026-12-06, later: CI's Semgrep moves to 1.188.0, inside its three-day floor, for alpha.31 (the
 pin watch of 2026-12-05).** The owner, 2026-12-06: *"I waive the nights and waiting."* Read on
 2026-12-06: the tag's index digest `6b9720fe4840…`, as the Docker-Content-Digest of its manifest
