@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-06: A to Z and AA done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-07: A to Z, AA and AB done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -32,6 +32,7 @@
 | Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
 | Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
 | AA — The appliance asked public DNS servers for every name it looked up: the `dns:` list `deploy/selfhost/compose.yml` gave its `app` container from 2026-07-20, an outside question of 2026-12-06 | ✅ Done 2026-12-06 on branch `claude/ownpace-public-readiness-y7orc6-a31-appliance-dns`, for alpha.31 (§AA): the list removed, a guard that no compose file names a DNS server and nothing under `deploy/` passes Docker one | the owner, 2026-12-06: *"Remove the appliance's public DNS servers in alpha.31? Yes."* |
+| AB — The same sixteen findings under RSK-01, the risks found by reading the code, listed again by an outside, read-only check on 2026-12-07 at 01:01 | ✅ Read 2026-12-07 (§AB): nothing new. Twenty-three of the twenty-five quoted lines no longer stand at their lines on `main` at `856e04f6`; the two that do were read as not risks in §X. The comment at `confirmed.ts:162` no longer quotes the Dutch it replaced (branch `claude/ownpace-public-readiness-y7orc6-a32-confirmed-comment`, for alpha.32) | the owner, 2026-12-07: *"Yes on rewording the code"* |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1358,6 +1359,30 @@ migrations' hostnames may really leave that network.
   That asks about one public name, when the person asks for it.
 - **Decided.** Offered the removal for alpha.31, the owner answered on 2026-12-06: *"Remove the
   appliance's public DNS servers in alpha.31? Yes."*
+
+## AB — The same sixteen findings under RSK-01, listed again (an outside, read-only check, 2026-12-07)
+
+**Evidence.** An outside, read-only check of 2026-12-07 at 01:01 listed, under RSK-01 (risks
+found by reading the code), the same sixteen findings in the same twenty-five places as on
+2026-12-01 (§X, F1 to F25), each marked as found since that day. Each place was read again on
+`main` at `856e04f6`, alpha.31's waiver on its C.
+
+**Read.** Nothing new.
+- Twenty-three of the twenty-five quotes no longer stand at their lines: each was fixed or
+  hardened in alpha.26 (§X), and F1 was completed in alpha.27 (#2282).
+- Two stand word for word at their lines, F6 (`jmap-contact-target.ts:273`) and F9
+  (`pg-rate-budget.ts:100`). §X read both as not risks; F9's edge beside the line was fixed in
+  #2275.
+- F1's sentence, *"Done. You may now delete the data …"*, still stands in `forget-me.ts`, a few
+  hundred lines on. Since alpha.27 it is printed only after every withdrawal worked; otherwise the
+  tool ends *NOT DONE*, with a non-zero exit.
+- F2's Dutch stood only in the comment that said why the Dutch for *Missing* no longer uses it
+  (`apps/web/src/i18n/strings/confirmed.ts:162`). That comment now says the same without
+  quoting it, so the check finds nothing there to match. What the page shows is unchanged: the
+  owner's Dutch of 2026-12-01.
+
+**Decided.** Asked whether to reword that comment, the owner answered on 2026-12-07: *"Yes on
+rewording the code"*.
 
 ---
 
