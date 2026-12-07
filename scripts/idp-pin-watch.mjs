@@ -247,8 +247,8 @@ export function secondMajorPin(text) {
 }
 
 /**
- * The hadolint `hadolint.yml` lints every Dockerfile with, report only
- * (workplan 0119, the owner's decision of 2026-11-19): its job's one
+ * The hadolint `hadolint.yml` lints every Dockerfile with, blocking since
+ * alpha.31 (workplan 0119, the owner's decisions of 2026-11-19): its job's one
  * `HADOLINT_IMAGE:` line. Dependabot reads no workflow env, so this row is
  * what says a newer release is tagged.
  */

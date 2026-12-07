@@ -28,7 +28,7 @@
      end of terms.md's second comment has why.
      Still 1.0, edited in place on 2026-12-06 (§6: Free is "voor één persoon, 12 migraties
      tegelijk en tot 150 GB", where it said zes; the owner, verbatim: "We have no users yet, so
-     text versioning stays 1.0"); the end of terms.md's second comment and its question 28 have
+     text versioning stayes 1.0"); the end of terms.md's second comment and its question 28 have
      why. -->
 
 # Servicevoorwaarden

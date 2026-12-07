@@ -130,13 +130,14 @@ const WORKFLOW = '.github/workflows/schemathesis.yml';
 const read = (f: string) => readFileSync(join(ROOT, f), 'utf8');
 const YML = read(WORKFLOW);
 
-/** What the image was read as on 2026-11-28 (the workflow's comment). */
-const SCHEMATHESIS = 'schemathesis/schemathesis:4.34.4@sha256:1d25affc81d9ba08d6a6720ec645d6b95722b510d6ca69ff4395ef146d3270fe';
+/** What the image was read as on 2026-12-06 (the workflow's comment). */
+const SCHEMATHESIS = 'schemathesis/schemathesis:4.35.0@sha256:ea0be63919ce3aec1fb4b1a3d26e20981af9696271b71cf23f37e3a7acd7339e';
 
 /**
  * A report in the shape Schemathesis 4.34.0 writes (`--report json`), as measured on 2026-11-26.
  * 4.34.4's writer, `src/schemathesis/cli/json_report.py`, is 4.34.0's byte for byte (both source
- * distributions on PyPI, each matching the SHA-256 PyPI gives for it, read on 2026-11-28).
+ * distributions on PyPI, each matching the SHA-256 PyPI gives for it, read on 2026-11-28), and
+ * 4.35.0's is 4.34.4's (read the same way on 2026-12-06).
  */
 function reportJson(over: Record<string, unknown> = {}, failures: Array<{ code: string; operations: string[] }> = []) {
   return {
@@ -216,9 +217,9 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     expect(pins).toEqual([SCHEMATHESIS]);
     expect(SCHEMATHESIS).toMatch(IMAGE);
     const comment = /((?:^\s*#.*\n)+)\s*SCHEMATHESIS_IMAGE:/m.exec(YML)![1];
-    expect(comment).toContain('`1d25affc81d9…`');
-    expect(comment).toContain('2026-11-28');
-    expect(comment).toContain('4.34.4');
+    expect(comment).toContain('`ea0be63919ce…`');
+    expect(comment).toContain('2026-12-06');
+    expect(comment).toContain('4.35.0');
   });
 
   it('runs the report as its one scan step, with no continue-on-error and no if: to read a broken run as green', () => {
@@ -328,6 +329,12 @@ describe('the report: what fails, and what it names (4, 5)', () => {
     // Counted, and no operation of the API named under any check.
     for (const op of ['/api/a-door', '/api/b', '/api/c', '/api/d', '/api/e']) expect(out.markdown).not.toContain(op);
     expect(out.markdown).toContain('seed `1`');
+  });
+
+  it("counts 4.35.0's ST121, a server error on a malformed Accept header, under not_a_server_error", () => {
+    const scan = reading(reportJson({}, [{ code: 'ST121', operations: ['GET /api/b'] }]));
+    expect(scan.failures).toEqual([expect.objectContaining({ code: 'ST121', check: 'not_a_server_error' })]);
+    expect(flagged(scan, 'not_a_server_error')).toEqual(['GET /api/b']);
   });
 
   it('counts the operations every check flags on the API and never names one', () => {
