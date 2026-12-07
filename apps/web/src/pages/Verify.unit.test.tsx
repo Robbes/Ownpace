@@ -578,10 +578,16 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
     expect(within(fold).getByText(/TARGET_UNREAD_contacts/)).toBeInTheDocument();
   });
 
-  it('keeps the server’s text for a finding it has no sentence for', async () => {
+  it('keeps the server’s text for a finding it has no sentence for, and says it once with the fold open', async () => {
     await renderIn('nl');
     // Nothing found is dropped: an unknown id says what the server said.
     expect(shown(EXTRA)).toHaveLength(1);
+    // Open, the fold names it by its id and severity, and does not say the
+    // same text a second time (0159 §6 item 15).
+    const fold = screen.getByText('Technische details').closest('details')!;
+    fold.open = true;
+    expect(within(fold).getByText(/WARNING EXTRA_calendar/)).toBeInTheDocument();
+    expect(screen.queryAllByText(EXTRA, { exact: false })).toHaveLength(1);
   });
 
   it('knows only ids the check really writes', () => {
