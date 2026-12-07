@@ -69,7 +69,7 @@ The Apple card shows **Files: no**, with a sentence — never a `?` and never an
 
 The only route to those files is **your own Data & Privacy export** at [`privacy.apple.com`](https://privacy.apple.com), which Apple hands to you as a download link. It is a different shape of thing entirely: an archive with a date on it, not a live account.
 
-**To be tested.** We cannot read an Apple export yet. Request one only for your own records. The [archive guide](archive.md#apple-privacy) has the steps.
+**Experimental.** We read iCloud Drive and iCloud Photos from that export. Turn **Advanced Data Protection** off before you ask for it, or Apple leaves both out. The [archive guide](archive.md#apple-privacy) has the steps, and what is not proven yet.
 
 ### What Apple's export actually gives you {#export}
 
@@ -89,7 +89,7 @@ What comes back, in Apple's own description:
 - notes and reminders, which live in iCloud alongside them;
 - app usage and activity as spreadsheets or `.json`, `.csv`, `.pdf`.
 
-Timestamps throughout are **UTC**, so nothing has to be guessed from a local offset.
+**The dates carry no time zone.** In the one export we have opened, the dates in Apple's list of files had none, and they read as US Pacific time, not the time where its owner lives. So we take each file's date from the `.zip` itself: a file may be dated a few hours off, never days.
 
 Apple is unusually direct about what this is for: asked whether you can move the data to another provider, its answer is "Yes. We provide your data in industry-standard formats designed to be easy to import into other services."
 

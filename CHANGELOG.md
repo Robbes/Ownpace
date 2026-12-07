@@ -6,6 +6,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **Apple's data export on the screens, in the guides and on the site** (workplan 0171 T2; the
+  owner's yes for alpha.20 of 2026-11-24, built now on 2026-12-06: *"3 now"*). alpha.20 gave
+  Apple's export a reader (T1), Experimental, and nothing asked the number of parts it counts, so a
+  missing part passed unseen. The archive form now asks **How many parts did Apple give you?**
+  while Apple's export is chosen, the create and connections doors carry the number to the reader
+  (`sourceConfig.parts`, a whole number from 1; Test and the count before anything moves now open
+  the reader with it too), and a folder holding fewer says *Found 2 of 3 parts; add the rest to the
+  folder.*, in English and Dutch. Choosing Apple's export, on the Accounts page and under Apple's
+  tile on *Start a migration*, says that with Advanced Data Protection on Apple leaves photos and
+  Drive out, and why. The *To be tested* tag and its *We cannot read an Apple export yet* line are
+  gone, from the screens and the guides. The archive guide says Experimental, puts Advanced Data
+  Protection before the request with Apple's own words quoted, and adds the part count and what is
+  not proven (the dates, several parts, photos); the Apple guides no longer say the export's
+  timestamps are UTC, which the one export opened showed they are not. The Leaving Apple page shows
+  iCloud Drive and photos as moving through Apple's own export, Experimental, into a Nextcloud or
+  WebDAV only.
+
 - **The website has a `sitemap.xml`, and its home and pricing pages say what they are as data**
   (the owner, 2026-12-06: *"Add `sitemap.xml` and structured data in alpha.31, right after the
   pricing change? Yes."*; ADR-0029, *The 2026-12-06 amendment*). `site/build.mjs` writes

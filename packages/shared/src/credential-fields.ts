@@ -26,7 +26,7 @@
  * keys stay, and the one form both doors draw (`AccountForm.tsx`) reads them.
  */
 
-import { ARCHIVE_PROVIDERS, ARCHIVE_PROVIDER_NAMES, hasArchiveReader } from './archive-providers.ts';
+import { ARCHIVE_PROVIDERS, ARCHIVE_PROVIDER_NAMES, type ArchiveProvider } from './archive-providers.ts';
 import { signsInToMailApart, storesItsMailServer } from './provider-accounts.ts';
 
 /**
@@ -194,6 +194,27 @@ export interface CredentialField {
    */
   readonly numeric?: boolean;
   readonly placeholderKey?: string;
+  /**
+   * ASKED ONLY WHILE ANOTHER FIELD HAS ONE ANSWER (workplan 0171 T2).
+   *
+   * The archive's part count is Apple's question: Apple splits an export into
+   * parts and a missing one cannot be seen from the rest, so the reader counts
+   * them against the person's answer. Takeout's reader counts nothing, so the
+   * field is not asked of it. Read through {@link fieldsAsked}, so every door
+   * leaves out the same fields, and posts none of them.
+   */
+  readonly askedWhen?: { readonly key: string; readonly value: string };
+}
+
+/**
+ * The fields a form asks, given the answers so far: every field, less those
+ * whose {@link CredentialField.askedWhen} is not met. Order is kept.
+ */
+export function fieldsAsked(
+  fields: ReadonlyArray<CredentialField>,
+  values: Readonly<Record<string, string | undefined>>,
+): ReadonlyArray<CredentialField> {
+  return fields.filter((f) => f.askedWhen === undefined || values[f.askedWhen.key] === f.askedWhen.value);
 }
 
 /** One answer of a {@link CredentialField.options} choice. */
@@ -419,6 +440,15 @@ function appleAccountFields(): ReadonlyArray<CredentialField> {
  * door shows it disabled, with its line, and defaults to the destination; an
  * appliance defaults to the disk, which is what every existing mapping means.
  */
+/**
+ * The line an export's option says while it is chosen (workplan 0171 §2.5).
+ * Apple's: with Advanced Data Protection on, its export leaves photos and
+ * Drive out, so it is said before anybody asks Apple for a week's wait.
+ */
+const ARCHIVE_OPTION_LINES: Readonly<Partial<Record<ArchiveProvider, string>>> = {
+  'apple-privacy': 'account.archiveProvider.apple.adp',
+};
+
 function archiveFields(): ReadonlyArray<CredentialField> {
   return [
     {
@@ -429,21 +459,14 @@ function archiveFields(): ReadonlyArray<CredentialField> {
       // and `ARCHIVE_PROVIDERS` disagreeing would mean a form offering an
       // export the create door refuses, or hiding one it accepts.
       //
-      // AN EXPORT NO READER OPENS YET STAYS, AND SAYS SO (0148 T3, D7). Apple's
-      // takes up to a week to prepare and Test then refuses it as a wiring
-      // gap, so the option carries *To be tested* and, while chosen, the line
-      // that it cannot be read yet. Both come from the readers list, so a
-      // landed reader removes them here and nowhere else. The line is keyed
-      // per export because it names the company.
+      // Every export has a reader since alpha.20 (workplan 0171 T1), so the
+      // *To be tested* tag and its cannot-read line are gone (0171 T2; they
+      // were 0148 D7's). Apple's option says, while chosen, what its export
+      // leaves out: with Advanced Data Protection on, photos and Drive (§2.4).
       options: ARCHIVE_PROVIDERS.map((value) => ({
         value,
         label: ARCHIVE_PROVIDER_NAMES[value],
-        ...(hasArchiveReader(value)
-          ? {}
-          : {
-              tagKey: 'account.archiveProvider.untested',
-              hintKey: `account.archiveProvider.noReader.${value}`,
-            }),
+        ...(ARCHIVE_OPTION_LINES[value] === undefined ? {} : { hintKey: ARCHIVE_OPTION_LINES[value] }),
       })),
       hintKey: 'account.archiveProvider.hint',
     },
@@ -479,6 +502,20 @@ function archiveFields(): ReadonlyArray<CredentialField> {
           },
         },
       },
+    },
+    // HOW MANY PARTS APPLE GAVE (workplan 0171 §2.3, T2). A part that was
+    // never downloaded cannot be seen from the others, so the reader counts
+    // the `.zip` files against this answer and refuses fewer, naming both
+    // numbers. Asked of Apple's export only; Takeout's reader counts nothing.
+    // Per-mapping with the path: the next export is its own download. Not
+    // required, because an extracted export has no parts to count.
+    {
+      key: 'parts',
+      labelKey: 'account.archiveProvider.apple.parts',
+      hintKey: 'account.archiveProvider.apple.parts.hint',
+      numeric: true,
+      perMapping: true,
+      askedWhen: { key: 'provider', value: 'apple-privacy' },
     },
   ];
 }

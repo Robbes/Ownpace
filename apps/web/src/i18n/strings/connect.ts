@@ -184,12 +184,20 @@ export const en = {
   'account.archiveProvider.hint': 'Which company made the archive; the wrong choice finds nothing.',
   'account.archiveProvider.why':
     'It decides how we read the export; the files themselves do not say. Google exports are requested at takeout.google.com, Apple exports at privacy.apple.com.',
-  // An export no reader opens yet (0148 T3, D7): the tag inside the option's
-  // name, and the line under the field while it is chosen, keyed per export
-  // because it names the company. Both leave the form when a reader lands.
-  'account.archiveProvider.untested': 'To be tested',
-  'account.archiveProvider.noReader.apple-privacy':
-    'We cannot read an Apple export yet. Request one only for your own records.',
+  // Apple's export (workplan 0171 §2.5, T2), word for word from its table.
+  // The line under the choice while Apple's export is chosen, and its why:
+  // with Advanced Data Protection on, Apple leaves photos and Drive out. Then
+  // the part count, asked of Apple's export only, and the reader's refusal
+  // when the folder holds fewer. The *To be tested* tag and its cannot-read
+  // line (0148 D7) left with the reader's landing.
+  'account.archiveProvider.apple.adp': 'Advanced Data Protection on? Apple leaves photos and Drive out.',
+  'account.archiveProvider.apple.adp.why':
+    'Apple cannot export what it cannot read. Turn Advanced Data Protection off before you request the export, and on again when it is downloaded.',
+  'account.archiveProvider.apple.parts': 'How many parts did Apple give you?',
+  'account.archiveProvider.apple.parts.hint': "Apple's download page shows the number of parts.",
+  'account.archiveProvider.apple.parts.why':
+    'We cannot tell from the files whether one is missing, so we count them against your answer. Put every part in the same folder, unopened.',
+  'account.archiveProvider.apple.fewerParts': 'Found {found} of {expected} parts; add the rest to the folder.',
   'account.archivePath': 'Where the archive is',
   'account.archivePath.hint': 'The folder you extracted the download into, or the .zip itself.',
   'account.archivePath.why':
@@ -914,9 +922,15 @@ export const nl: Record<keyof typeof en, string> = {
     'Welk bedrijf het archief maakte; bij de verkeerde keuze vinden we niets.',
   'account.archiveProvider.why':
     'Dat bepaalt hoe wij de export lezen; aan de bestanden zelf is dit niet te zien. Google-exports vraagt u aan op takeout.google.com, Apple-exports op privacy.apple.com.',
-  'account.archiveProvider.untested': 'Te testen',
-  'account.archiveProvider.noReader.apple-privacy':
-    'Een Apple-export kunnen we nog niet lezen. Vraag die alleen aan voor uw eigen archief.',
+  'account.archiveProvider.apple.adp':
+    "Geavanceerde gegevensbescherming aan? Dan laat Apple foto's en Drive weg.",
+  'account.archiveProvider.apple.adp.why':
+    'Apple kan niet exporteren wat het zelf niet kan lezen. Zet geavanceerde gegevensbescherming uit vóór u de export aanvraagt, en weer aan zodra die is gedownload.',
+  'account.archiveProvider.apple.parts': 'Hoeveel delen gaf Apple u?',
+  'account.archiveProvider.apple.parts.hint': 'Apples downloadpagina toont het aantal delen.',
+  'account.archiveProvider.apple.parts.why':
+    'Aan de bestanden zelf zien we niet of er een ontbreekt, dus tellen we ze tegen uw antwoord. Zet alle delen ongeopend in dezelfde map.',
+  'account.archiveProvider.apple.fewerParts': '{found} van {expected} delen gevonden; zet de rest in de map.',
   'account.archivePath': 'Waar het archief staat',
   'account.archivePath.hint':
     'De map waarin u de download hebt uitgepakt, of het .zip-bestand zelf.',

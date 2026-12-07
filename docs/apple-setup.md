@@ -130,8 +130,12 @@ What comes back, in Apple's own description:
 - notes and reminders, which live in iCloud alongside them;
 - app usage and activity as spreadsheets or `.json`, `.csv`, `.pdf`.
 
-Timestamps throughout are **UTC**, so nothing has to be guessed from a local
-offset.
+**The dates carry no time zone.** In the one export opened so far (workplan
+0116), the dates in Apple's list of files (`Drive Details.csv`) had none, and
+they read as US Pacific time, not the time where its owner lives. The reader
+takes each file's date from the `.zip` itself (the extended timestamp, which is
+UTC, else the DOS time): a file may be dated a few hours off, never days
+(workplan 0171 §2.4, D6).
 
 Apple is unusually direct about what this is for: asked whether you can move
 the data to another provider, its answer is *"Yes. We provide your data in

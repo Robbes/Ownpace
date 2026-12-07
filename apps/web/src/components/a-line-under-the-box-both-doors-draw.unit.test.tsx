@@ -27,7 +27,7 @@ import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
-import { choiceDefaults, connectableTypes, credentialFieldsFor, followedField } from '@openmig/shared';
+import { choiceDefaults, connectableTypes, credentialFieldsFor, fieldsAsked, followedField } from '@openmig/shared';
 
 vi.mock('../services/mapping-service', () => ({
   mappingApi: {
@@ -91,13 +91,16 @@ function renderForm(role: 'source' | 'target', type: string, variant: 'accounts'
 /**
  * Every field the descriptor gives a line, on every card that asks for it, as
  * the form resolves it on this edition: a field that follows another answer
- * (the archive's path) carries the line of the answer already marked.
+ * (the archive's path) carries the line of the answer already marked, and a
+ * field asked only after another answer (Apple's part count, 0171 T2) is not
+ * on the form yet; `apples-export-on-the-screens.unit.test.tsx` holds its line
+ * once Apple's export is chosen.
  */
 const LINED = (['source', 'target'] as const).flatMap((role) =>
   connectableTypes(role).flatMap((type) => {
     const declared = credentialFieldsFor(role, type);
     const answers = choiceDefaults(declared, false);
-    return declared
+    return fieldsAsked(declared, answers)
       .map((f) => followedField(f, answers))
       .filter((f) => f.hintKey !== undefined)
       .map((f) => ({ role, type, key: f.key, hintKey: f.hintKey as keyof (typeof STRINGS)['en'] }));

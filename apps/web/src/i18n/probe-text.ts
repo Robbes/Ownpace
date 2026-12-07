@@ -240,6 +240,10 @@ export function probeText(
       // own file target has no target to be read through until a migration
       // names one (0116 T4).
       return t('probe.countedAtPreflight');
+    case 'fewerParts':
+      // Ours: the folder holds fewer parts than the person said Apple gave
+      // them (0171 T2). Adding the missing part answers it.
+      return t('account.archiveProvider.apple.fewerParts', { found: outcome.found, expected: outcome.expected });
     case 'tlsOlderThanWeAccept':
       // OURS (workplan 0185 T2): Microsoft, Google or Dropbox answered below
       // TLS 1.3 and nothing was sent. The pair rides on the outcome, written

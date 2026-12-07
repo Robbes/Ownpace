@@ -157,12 +157,15 @@ describe('since alpha.20, every export has a reader (workplan 0171 T1)', () => {
     expect(ARCHIVE_PROVIDERS.filter((p) => !hasReader(p))).toEqual([]);
   });
 
-  it('the descriptor carries the tag and the line on exactly the exports without a reader', () => {
+  it('the descriptor tags no option, and no line says an export cannot be read', () => {
+    // Apple's option carries a line again since 0171 T2, and it is a
+    // different one: what Advanced Data Protection leaves out of the export
+    // (`apples-export-on-the-screens.unit.test.tsx`), never that it cannot
+    // be read.
     const provider = credentialFieldsFor('source', 'archive').find((f) => f.key === 'provider');
     for (const option of provider?.options ?? []) {
-      const readable = hasReader(option.value as ArchiveProvider);
-      expect(Boolean(option.tagKey), `${option.value}: tag`).toBe(!readable);
-      expect(Boolean(option.hintKey), `${option.value}: line`).toBe(!readable);
+      expect(option.tagKey, `${option.value}: tag`).toBeUndefined();
+      expect(option.hintKey ?? '', `${option.value}: line`).not.toMatch(/noReader/);
     }
   });
 });

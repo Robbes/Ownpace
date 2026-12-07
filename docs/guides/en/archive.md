@@ -44,9 +44,13 @@ If you would rather extract it, extract every part into the same folder. You sho
 
 ### Apple Data & Privacy {#apple-privacy}
 
-**To be tested.** We cannot read an Apple export yet. Request one only for your own records.
+**Experimental.** We read iCloud Drive and iCloud Photos from Apple's export. It is built on the one export we have opened, so what that export could not show us is said below, and refused rather than guessed.
 
-The steps below are how to ask Apple for one, and what to know about it, for when it can be read.
+#### Before you ask: Advanced Data Protection {#apple-adp}
+
+If **Advanced Data Protection** is on for your Apple Account, Apple leaves iCloud Drive and iCloud Photos out of the export. Apple cannot export what it cannot read. Turn Advanced Data Protection off before you request the export, and on again when it is downloaded.
+
+Apple says so in two places (both read on 6 December 2026). Its page on [getting a copy of your data](https://support.apple.com/en-us/102208) leaves out data that "is stored in an end-to-end encrypted format that Apple cannot decrypt". Its [iCloud data security overview](https://support.apple.com/en-us/102651) lists iCloud Drive and Photos as end-to-end encrypted once Advanced Data Protection is on.
 
 #### Asking for it {#apple-request}
 
@@ -70,7 +74,15 @@ Apple also offers **"Transfer a copy of your data"**, which sends your photos di
 
 #### Getting it ready {#apple-ready}
 
-Extract every part into the same folder.
+Put every part in the same folder, unopened: the `.zip` files exactly as Apple delivered them. Apple's download page shows how many parts it gave you, and the form asks **How many parts did Apple give you?** We cannot tell from the files whether one is missing, so we count them against your answer. If we find fewer, we say how many we found and read nothing until the rest is there.
+
+An export you already extracted is read too, from its folder. Its parts cannot be counted then, so check them yourself first.
+
+#### What we have not seen yet {#apple-limits}
+
+- **The dates.** Apple's list of your files gives its dates with no time zone, and in the one export we opened they read as US Pacific time. So we take each file's date from the `.zip` itself: a file may be dated a few hours off, never days. Apple's own dates are kept beside it, as Apple wrote them.
+- **Several parts.** How Apple splits a large export we have not seen. We read every `.zip` in the folder as one export, count them against your answer, and refuse two different exports in one folder.
+- **Photos.** No iCloud Photos export has been opened here yet. We read one as Apple describes it, and refuse what does not match rather than import part of it.
 
 #### One thing Apple removes {#apple-masked}
 
@@ -90,11 +102,12 @@ The folder can hold the `.zip` parts or what they extract to: either works. Two 
 
 ### On a self-hosted appliance: the Accounts page {#archive}
 
-On a self-hosted appliance, the **Accounts** page offers it: press **Add an account** and choose **Export archive**. It asks for three things:
+On a self-hosted appliance, the **Accounts** page offers it: press **Add an account** and choose **Export archive**. It asks for three things, and a fourth for Apple's export:
 
-- **Which export**: Google Takeout, or Apple Data & Privacy (to be tested: we cannot read it yet).
+- **Which export**: Google Takeout, or Apple Data & Privacy (Experimental).
 - **Where the export is**: **In a folder on your destination (Nextcloud or WebDAV)**, or **On this appliance's disk**.
 - The folder, in a box whose name follows that choice. **Folder in your destination for files**: the folder as your files show it, from the top, such as `Exports/takeout-20260904`, or one `.zip` in it (see [Your export in your own Nextcloud](#own-nextcloud)). **Where the archive is**, for a disk: the folder you extracted the download into, or the `.zip` itself.
+- For Apple's export, **How many parts did Apple give you?**, as [Getting it ready](#apple-ready) says. Choosing Apple also shows the [Advanced Data Protection](#apple-adp) line.
 
 Then press **Add and test**. Testing does not move anything. For an export on a disk, it opens the archive and tells you what is in it; for an export in your destination's files, it says the export is counted when you review the migration, because the destination comes with a migration and until then there is nowhere to look. Either way, before anything moves, you learn:
 
