@@ -115,13 +115,13 @@ const STEP_ID = 'semgrep';
 const UPLOAD_IF = "!cancelled() && github.event_name == 'push' && steps.semgrep.outputs.sarif != ''";
 
 /**
- * The image read on 2026-11-28: Semgrep 1.187.0's index, as the
- * Docker-Content-Digest of its manifest through mirror.gcr.io (whose body
+ * The image read on 2026-12-06: Semgrep 1.188.0's index, as the
+ * Docker-Content-Digest of its manifest from Docker Hub's registry (whose body
  * hashes to it) and as Docker Hub's tag API gives it. Moving the image means
  * reading the new one the same way and moving this with it, in the pull
  * request that moves it, since a release can read more or fewer spots.
  */
-const SEMGREP = 'semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062';
+const SEMGREP = 'semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8';
 
 /** The rules workplan 0163 names (Â§5, step 3), by their own names, in the order the summary lists them. */
 const NAMED = [
@@ -281,9 +281,9 @@ describe('Semgrep in CI, one rule blocking (workplan 0163 T3 and T5, the ownerâ€
     expect(mutate(pin!, pin!.replace(/@sha256:.*/, '')).join('\n')).toMatch(/not semgrep\/semgrep:<x\.y\.z>@sha256:<index digest>/);
     expect(mutate(pin!, pin!.replace(/:[\d.]+@/, ':latest@')).join('\n')).toMatch(/not semgrep\/semgrep:<x\.y\.z>@sha256:<index digest>/);
     expect(mutate(pin!, `ghcr.io/${pin!}`).join('\n')).toMatch(/not semgrep\/semgrep:<x\.y\.z>@sha256:<index digest>/);
-    expect(mutate(pin!, pin!.replace('1.187.0', '1.187.1')).join('\n')).toMatch(/does not name the release it pins \(Semgrep 1\.187\.1\)/);
+    expect(mutate(pin!, pin!.replace('1.188.0', '1.188.1')).join('\n')).toMatch(/does not name the release it pins \(Semgrep 1\.188\.1\)/);
     expect(mutate('linux/arm64', 'arm64').join('\n')).toMatch(/does not say its index holds linux\/arm64/);
-    expect(mutate('read on 2026-11-28', 'read').join('\n')).toMatch(/does not say the day its digest was read/);
+    expect(mutate('read on 2026-12-06', 'read').join('\n')).toMatch(/does not say the day its digest was read/);
     expect(mutate('run: node scripts/semgrep-report.mjs', 'run: docker run --rm -v "$PWD:/src" semgrep/semgrep:latest semgrep scan --config auto').join('\n')).toMatch(
       /names a Semgrep image 2 times, not once/,
     );
@@ -327,12 +327,13 @@ describe('Semgrep in CI, one rule blocking (workplan 0163 T3 and T5, the ownerâ€
     const job = '  semgrep:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: node scripts/semgrep-report.mjs\n';
     expect(ci.endsWith('\n'), 'ci.yml does not end in a newline, so the job below would not be one of its jobs').toBe(true);
     expect(gateProblems(`${ci}${job}`, testing)).toEqual([expect.stringMatching(/^ci\.yml runs Semgrep in semgrep: ci-complete waits/)]);
-    // `image-gate` ends the list since 2026-12-02 (the owner's "Scan 2: a", workplan 0119).
-    const named = '`Check for committed artifacts`, `Semgrep`, and `image-gate`.';
+    // `image-gate` joined the list on 2026-12-02 (the owner's "Scan 2: a", workplan 0119), and
+    // `hadolint` ends it since alpha.31, when its job turned blocking (workplan 0119 Â§3 item 14).
+    const named = '`Check for committed artifacts`, `Semgrep`, `image-gate`, and `hadolint`.';
     expect(testing, `docs/testing.md's required checks do not end with "${named}"`).toContain(named);
     const without = (to: string) => testing.replace(named, to).replace(/`Semgrep` joins them/, 'It joins them').replace(/a red `Semgrep` shows/, 'a red one shows');
-    expect(gateProblems(ci, without('`Check for committed artifacts`, and `image-gate`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
-    expect(gateProblems(ci, without('`Check for committed artifacts`, `Semgrep (report only)`, and `image-gate`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
+    expect(gateProblems(ci, without('`Check for committed artifacts`, `image-gate`, and `hadolint`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
+    expect(gateProblems(ci, without('`Check for committed artifacts`, `Semgrep (report only)`, `image-gate`, and `hadolint`.'))).toEqual([expect.stringMatching(/required checks do not name `Semgrep`/)]);
   });
 });
 
@@ -998,7 +999,7 @@ describe('the Semgrep report, run against a stubbed docker (6, and 3â€™s exits)'
   });
 
   it('reads a file by its extension as Semgrep does, and a place as read by the rules whose languages include its file (7)', () => {
-    // Semgrep 1.186.0's lang.json (its semgrep_interfaces at a5844e7c), and 1.187.0's, the same file byte for byte: each language's extensions, and the ones it leaves out.
+    // Semgrep 1.186.0's lang.json (its semgrep_interfaces at a5844e7c), and 1.187.0's and 1.188.0's, the same file byte for byte: each language's extensions, and the ones it leaves out.
     expect(EXTENSIONS).toEqual({ javascript: ['.cjs', '.js', '.jsx', '.mjs'], typescript: ['.ts', '.tsx'], yaml: ['.yml', '.yaml'] });
     expect(EXCLUDED).toEqual({ javascript: ['.min.js'], typescript: ['.d.ts'], yaml: [] });
     const said: Array<[string, string | null]> = [
