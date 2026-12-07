@@ -66,14 +66,14 @@ const SCREEN_TITLE_KEY: Record<MappingScreen, StringKey> = {
  * other route keeps the bar's `<h1>`: Help's checklist and guides, whose own
  * titles are `<h2>` by design, the appliance's flat queues, which have none,
  * and a migration's screens, whose bar names the screen and the migration.
- * Before adding a route here, check that its page draws an `<h1>`.
+ * Before adding a route here, check that its page draws an `<h1>`, and on
+ * which edition: one whose page draws it on the appliance too goes in
+ * BOTH_EDITIONS_OWN_H1_PREFIXES, below, instead.
  */
 const OWN_H1_PREFIXES = [
   '/mappings',
-  '/people',
   '/start',
   '/connections',
-  '/decisions',
   '/tenants',
   '/billing',
   '/report',
@@ -84,6 +84,17 @@ const OWN_H1_PREFIXES = [
   '/give',
   '/gifts',
 ] as const;
+
+/**
+ * The pages that draw their own `<h1>` on both editions: a person's page (the
+ * appliance's one person) and Decisions. On the appliance the bar kept its
+ * `<h1>` beside theirs while they stood in the managed list above (the UX
+ * sweep's follow-up, workplan 0159 §6 item 1).
+ */
+const BOTH_EDITIONS_OWN_H1_PREFIXES = ['/people', '/decisions'] as const;
+
+/** Whether `path` is `prefix` or under it. */
+const under = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
 
 /**
  * THE CONDITION TAILWIND PUTS `lg:` BEHIND, word for word, so the script and
@@ -420,8 +431,8 @@ const Layout: React.FC = () => {
     };
   }, [headerText]);
   const pageHasOwnH1 =
-    !selfHostEdition &&
-    OWN_H1_PREFIXES.some((p) => location.pathname === p || location.pathname.startsWith(`${p}/`));
+    BOTH_EDITIONS_OWN_H1_PREFIXES.some((p) => under(location.pathname, p)) ||
+    (!selfHostEdition && OWN_H1_PREFIXES.some((p) => under(location.pathname, p)));
 
   return (
     <div className="min-h-screen bg-gray-50">

@@ -233,13 +233,14 @@ jobs:
           # it lists the OS packages of the base as well as the npm packages
           # installed in the image. The generator is `stable-1`, buildx's own
           # default, by the release tag and digest that channel named when it
-          # was read (1.12.1, pushed 2026-10-26, read 2026-11-24), past the
-          # three-day floor (CONTRIBUTING.md); the pin watch's row says when the
-          # channel moves. On the publish path only: a pull request pushes
+          # was read (1.13.0, pushed 2026-11-24, read 2026-12-06: Syft 1.57.2,
+          # 1.12.1's was 1.51.0), on the owner's words of 2026-12-06 for
+          # alpha.31, "I waive the nights and waiting."; the pin watch's row
+          # says when the channel moves. On the publish path only: a pull request pushes
           # nothing to read it back from, and the worker's loads into the
           # runner's Docker. `publish` reads it back from the index it makes
           # of both platforms, by digest (scripts/image-sbom.mjs).
-          sbom: ${{ github.event_name != 'pull_request' && 'generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315' || '' }}
+          sbom: ${{ github.event_name != 'pull_request' && 'generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430' || '' }}
 
       # Only on the publish path. A pull request builds without pushing, so it
       # cannot hit a registry rate limit — retrying a genuinely broken
@@ -287,13 +288,14 @@ jobs:
           # it lists the OS packages of the base as well as the npm packages
           # installed in the image. The generator is `stable-1`, buildx's own
           # default, by the release tag and digest that channel named when it
-          # was read (1.12.1, pushed 2026-10-26, read 2026-11-24), past the
-          # three-day floor (CONTRIBUTING.md); the pin watch's row says when the
-          # channel moves. On the publish path only: a pull request pushes
+          # was read (1.13.0, pushed 2026-11-24, read 2026-12-06: Syft 1.57.2,
+          # 1.12.1's was 1.51.0), on the owner's words of 2026-12-06 for
+          # alpha.31, "I waive the nights and waiting."; the pin watch's row
+          # says when the channel moves. On the publish path only: a pull request pushes
           # nothing to read it back from, and the worker's loads into the
           # runner's Docker. `publish` reads it back from the index it makes
           # of both platforms, by digest (scripts/image-sbom.mjs).
-          sbom: ${{ github.event_name != 'pull_request' && 'generator=docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315' || '' }}
+          sbom: ${{ github.event_name != 'pull_request' && 'generator=docker/buildkit-syft-scanner:1.13.0@sha256:a190379321cf51fba8c284a1834555b55e7bf58d577d574db23370461defc430' || '' }}
 
       # Neither attempt is allowed to fail silently. `continue-on-error` above
       # makes the FIRST step green whatever happens, so without this the job

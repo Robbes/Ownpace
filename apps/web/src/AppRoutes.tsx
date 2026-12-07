@@ -62,7 +62,7 @@ import Report from './pages/Report.tsx';
 import Finish from './pages/Finish.tsx';
 import Confirm from './pages/Confirm.tsx';
 import { isSelfHost } from './services/edition.ts';
-import { EnglishOnly } from './i18n/index.tsx';
+import { EnglishOnly, useT } from './i18n/index.tsx';
 import NotFound from './pages/NotFound.tsx';
 
 /**
@@ -87,6 +87,26 @@ const Billing =
   import.meta.env.VITE_EDITION === 'selfhost'
     ? null
     : React.lazy(() => import('./pages/Billing.tsx'));
+
+/**
+ * What Billing's route shows while its chunk arrives: the page's title and a
+ * spinner that is heard as well as seen, as Billing's own loading state draws
+ * them. The fallback was `null`, and the bar's name on /billing is a line of
+ * text (`Layout`'s OWN_H1_PREFIXES), so the page had no heading for that
+ * moment (the UX sweep's follow-up, workplan 0159 §6 item 2).
+ */
+const BillingLoading: React.FC = () => {
+  const t = useT();
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-bold text-gray-900">{t('billing.title')}</h1>
+      <div role="status" className="flex items-center justify-center h-64">
+        <div aria-hidden="true" className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+        <span className="sr-only">{t('common.loading')}</span>
+      </div>
+    </div>
+  );
+};
 
 // Protected route component
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -651,7 +671,7 @@ const AppRoutes: React.FC = () => {
           element={
             <ManagedOnly>
               {Billing ? (
-                <React.Suspense fallback={null}>
+                <React.Suspense fallback={<BillingLoading />}>
                   <Billing />
                 </React.Suspense>
               ) : null}

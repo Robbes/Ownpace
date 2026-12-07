@@ -2,7 +2,15 @@
 
 > **In one line:** PGlite 0.6 is PostgreSQL 19, and it cannot open the PostgreSQL 18 directory every PGlite appliance holds today: how that data is carried over at the appliance's first start, how that is proved on Linux and Windows, the way back, and the owner's six decisions.
 
-## Status — 2026-12-03 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: T9 decided for alpha.32, and the merged rows brought up to date.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*.
+Item 7, *"7 yes"*: a second upgrade leg, from the last PostgreSQL 18 release, in alpha.32, in CI
+only (T9, the gap of 2026-12-02). Not built yet. Read from GitHub the same day: the plan merged as
+#2281 (`bc6237ef`, 2026-12-01 16:56 UTC); T1 and T4 as #2290 (`3f027f48`, 23:01 UTC), in alpha.27;
+T5 as #2296 (`a660a820`, 2026-12-02 12:45 UTC); T2, T3, T6 and T7 as #2293 (`db6d626a`, 13:48
+UTC); and the drill's carry-over as #2314 (`b292fc63`, 2026-12-03 06:37 UTC), all three in
+alpha.28. Each alpha is the earliest tag that contains the merge commit.
 
 **2026-12-03: released in `v0.2.0-alpha.28`.** The move (#2293), T5's upgrade in place on Windows
 (#2296) and the drill that reads the carry-over (#2314) are in alpha.28, tagged on `a9e97bf1` at
@@ -252,15 +260,16 @@ before T5.
 
 | Task | Owner | State | Note |
 |---|---|---|---|
-| T0 This plan | planner | ✅ Written | This file. What it measured is in §4. |
-| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01 in #2290 (alpha.27) | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes went to T2, which read them 2026-12-02. |
-| T2 The carry-over in the appliance | builder | 🔄 Built 2026-12-02 in #2293, not merged (alpha.28) | M to L. §3. Read against our SQL 2026-12-02: PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public repository. No item changes our SQL, so nothing to fix; the items that touch it, and why, are in the Status block. |
-| T3 PGlite 0.6.1 itself | builder | 🔄 Built with T2 in #2293 | S. Takes #2262's change. |
-| T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01 in #2290 (alpha.27) | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
-| T5 Windows: an in-place upgrade from the previous release | builder | ✅ Built 2026-12-02 in #2296 (alpha.28) | M. A phase of `windows-payload.yml`'s `smoke`, two steps after Phase 2. The plain path passed on its branch. The carry-over and the way back passed on a trial merge with #2293. Its runs are named in #2296. After alpha.28 is published it upgrades from a PostgreSQL 19 release. A second leg from the last 18 release is a follow-up, with T4's (§7.1), while D4 keeps the carry-over. |
-| T6 The tests' engine | builder | 🔄 Built with T2 in #2293: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
-| T7 Docs and the release notes | builder | 🔄 Built with T2 in #2293 | S. |
+| T0 This plan | planner | ✅ Written; **merged 2026-12-01 at 16:56 UTC** as #2281 (`bc6237ef`), in alpha.27 | This file. What it measured is in §4. |
+| T1 The carry-over measured on the appliance's own schema, and PostgreSQL 19's notes read | builder | ✅ Measured 2026-12-01; **merged 2026-12-01 at 23:01 UTC** as #2290 (`3f027f48`), in alpha.27 | S. §4.1: the chunked way, 73 s and 1.0 GB at a million items; the whole dump does not fit. The release notes went to T2, which read them 2026-12-02. |
+| T2 The carry-over in the appliance | builder | ✅ **Merged 2026-12-02 at 13:48 UTC** as #2293 (`db6d626a`), in alpha.28 | M to L. §3. Read against our SQL 2026-12-02: PostgreSQL 19's release notes (19.0, 2026-11-19), read from the project's public repository. No item changes our SQL, so nothing to fix; the items that touch it, and why, are in the Status block. |
+| T3 PGlite 0.6.1 itself | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28 | S. Takes #2262's change. |
+| T4 The upgrade gate on PGlite | builder | ✅ Built 2026-12-01; **merged 2026-12-01 at 23:01 UTC** as #2290 (`3f027f48`), in alpha.27 | M. 0179 T5's gate on both nights; on PGlite it reads the directory with each image's own engine, the appliance stopped. Its runs are named in #2290. |
+| T5 Windows: an in-place upgrade from the previous release | builder | ✅ **Merged 2026-12-02 at 12:45 UTC** as #2296 (`a660a820`), in alpha.28 | M. A phase of `windows-payload.yml`'s `smoke`, two steps after Phase 2. The plain path passed on its branch. The carry-over and the way back passed on a trial merge with #2293. Its runs are named in #2296. After alpha.28 is published it upgrades from a PostgreSQL 19 release. A second leg from the last 18 release is a follow-up, with T4's (§7.1), while D4 keeps the carry-over. |
+| T6 The tests' engine | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
+| T7 Docs and the release notes | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28; the drill reads the carry-over since #2314 (`b292fc63`, 2026-12-03, alpha.28) | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
+| T9 A second upgrade leg, from the last PostgreSQL 18 release | builder | 📋 **Decided 2026-12-06 for alpha.32, in CI only** | The gap #2296's review recorded (Status, 2026-12-02): since alpha.28 was published, the upgrade gates start from a PostgreSQL 19 release, so the carry-over and its way back run in none of them. A second leg starts from the last PostgreSQL 18 release, alpha.27, for as long as D4 keeps the carry-over shipping (§7.1). The owner, 2026-12-06: *"7 yes"* (Status). |
 
 ## 1. In short
 
