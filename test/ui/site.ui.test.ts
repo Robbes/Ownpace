@@ -686,20 +686,31 @@ describe('the public site renders', () => {
     expect((await state()).paths).toBe('6');
     expect(await page.$('#gb-tasks'), 'a size field for tasks').toBeNull();
 
-    // Apple alone: iCloud Drive does not move, so files are said, not counted.
+    // Apple alone: iCloud Drive and photos come through Apple's export since
+    // alpha.20 (workplan 0171 T2), one migration beside mail, contacts,
+    // calendar and tasks, so nothing ticked is left uncounted.
     await page.uncheck('input[name="from"][value="google"]');
     await page.uncheck('input[name="from"][value="dropbox"]');
     await page.check('input[name="from"][value="apple"]');
     const apple = await state();
-    expect(apple.paths).toBe('4');
-    expect(apple.uncounted).toBe('Not counted, because we cannot move this from what you ticked: Files.');
-    expect(await page.getAttribute('#amount-files', 'data-off'), 'a size that is not counted still looks counted').toBe('');
+    expect(apple.paths).toBe('5');
+    expect(apple.uncounted).toBeNull();
+
+    // Dropbox alone keeps no mail, so mail is said, not counted.
+    await page.uncheck('input[name="from"][value="apple"]');
+    await page.check('input[name="from"][value="dropbox"]');
+    const dropbox = await state();
+    expect(dropbox.paths).toBe('1');
+    expect(dropbox.uncounted).toBe(
+      'Not counted, because we cannot move this from what you ticked: Mail, Contacts, Calendar, Tasks.',
+    );
+    expect(await page.getAttribute('#amount-mail', 'data-off'), 'a size that is not counted still looks counted').toBe('');
     // And it takes no typing, which changed nothing (the UX sweep).
-    expect(await page.isDisabled('#gb-files'), 'a size that is not counted can still be typed in').toBe(true);
-    expect(await page.isDisabled('#gb-mail'), 'a size that is counted cannot be typed in').toBe(false);
+    expect(await page.isDisabled('#gb-mail'), 'a size that is not counted can still be typed in').toBe(true);
+    expect(await page.isDisabled('#gb-files'), 'a size that is counted cannot be typed in').toBe(false);
 
     // No source at all: nothing is counted, and the page asks for one.
-    await page.uncheck('input[name="from"][value="apple"]');
+    await page.uncheck('input[name="from"][value="dropbox"]');
     const none = await state();
     expect(none.line).toBe('Tick what you are leaving and the count appears here.');
     expect(none.uncounted).toBeNull();
