@@ -4,6 +4,14 @@
 
 ## Status — 2026-12-07 (update this block at the end of every session)
 
+**2026-12-07, decided.** The owner answered the seven decisions of §11 on 2026-12-07, in their
+words: *"0186: all advised"*. So (a) for each: format 2 written from alpha.32's first start (1); rows
+moved by the job and by every ordinary write, never on read (2); one previous key, held during a
+rotation only (3); the old key retired once no row and no copy of the databases needs it (4); live's
+rotation a step of its own, a day after alpha.32's deploy is proven, rehearsed on the OTA stack first
+(5); nothing built for the appliance, its key places written down (6); no associated data in format 2
+(7). T1 to T6 and T9 are built for alpha.32; T7 and T8 are the operator's steps after its deploy.
+
 **2026-12-07, later: corrected on review.** No E2E lane rotates a key: the end-to-end proof is
 T3's integration test on a throwaway database and T7's rehearsal (§4, §10). The copy before a
 rotation is kept at most seven days, sooner if the operator deletes it (§6, decision 4). An
@@ -18,15 +26,15 @@ before they are answered; the tasks below are sized on the advice.
 | Task | State | Note |
 |---|---|---|
 | T0 This plan | ✅ Written 2026-12-07 | §1 to §11. |
-| T1 The dispatcher and format 2 | 📋 Planned | M. `packages/core/src/secrets.ts`. §3. |
-| T2 Two keys from the environment | 📋 Planned | S. §4. Decision 3. |
-| T3 The rotation job | 📋 Planned | M. `operator.sh secrets rotate`. §5. Decision 2. |
-| T4 The proof that every row moved | 📋 Planned | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. |
-| T5 The key's scripts | 📋 Planned | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. |
-| T6 The papers | 📋 Planned | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. |
-| T7 The rehearsal on the OTA stack | 📋 Planned | S. §7. Decision 5. |
-| T8 Live's rotation | 📋 Planned | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
-| T9 The appliance | 📋 Planned | S on the advice (the places written down), M otherwise. §4. Decision 6. |
+| T1 The dispatcher and format 2 | 📋 Decided 2026-12-07 for alpha.32 | M. `packages/core/src/secrets.ts`. §3. |
+| T2 Two keys from the environment | 📋 Decided 2026-12-07 for alpha.32 | S. §4. Decision 3. |
+| T3 The rotation job | 📋 Decided 2026-12-07 for alpha.32 | M. `operator.sh secrets rotate`. §5. Decision 2. |
+| T4 The proof that every row moved | 📋 Decided 2026-12-07 for alpha.32 | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. |
+| T5 The key's scripts | 📋 Decided 2026-12-07 for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. |
+| T6 The papers | 📋 Decided 2026-12-07 for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. |
+| T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |
+| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's, a day after alpha.32's deploy is proven | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
+| T9 The appliance | 📋 Decided 2026-12-07 for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)
 
