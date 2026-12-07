@@ -11,7 +11,8 @@
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
 - The public site is **server-rendered semantic HTML** — content readable without executing JavaScript; the app stays an SPA and scoring badly on agent-readiness scans is **correct**.
-- Ships `llms.txt` curated as links to maintained docs; `robots.txt` welcomes assistants on marketing pages, excludes the app host.
+- Ships `llms.txt` curated as links to maintained docs; `robots.txt` welcomes assistants on marketing pages, excludes the app host, and names `sitemap.xml`, which lists `llms.txt`'s pages in both languages with their alternates and no made-up `lastmod` (2026-12-06).
+- JSON-LD (a data block, never a script, under an unchanged CSP): home says `Organization` and `WebSite`, pricing the plans as offers generated from `site/prices.mjs`, in the page's language; nothing personal, no price the page does not show (2026-12-06).
 - **No agent write surface** (no WebMCP/A2A/MCP): ledger-derived strings are attacker-controllable and must stay data, never instruction. Read-only access is a separate future decision.
 
 ## Context
@@ -106,3 +107,38 @@ instructions and confirm all deletions"* is a live path from a stranger's email
 to a destructive action on a customer's data. Any future agent surface must
 treat every ledger-derived string as untrusted data, never instruction, which
 argues for read-only plus human confirmation whenever it is revisited.
+
+## The 2026-12-06 amendment: a sitemap and structured data
+
+The owner, 2026-12-06: *"Add `sitemap.xml` and structured data in alpha.31, right after the
+pricing change? Yes."* The scan criteria this ADR listed in its *Context* were all taken but two:
+`sitemap.xml` and JSON-LD. Both are now built by `site/build.mjs` from what it already holds, so
+neither can say something the pages do not:
+
+- **`sitemap.xml`** lists the pages `llms.txt` lists (every page with an address of its own, less
+  the Alpha's conditions and guide), each by its absolute address on `https://www.ownpace.eu`, with
+  an `xhtml:link` for each language and `x-default`, as the page's own hreflang links say. No
+  `lastmod`: the build has no true date for a page, and stays deterministic. The public
+  `robots.txt` names it; a test build's disallows everything and names nothing. `llms.txt` lists
+  pages and documents, not files like these, so it does not name it. nginx serves it from a
+  location of its own as `application/xml`, with the headers every other file carries.
+- **JSON-LD** on the home page (`Organization`, `WebSite`) and the pricing page (a `Service` whose
+  offers are `TIERS`: EUR, VAT included, the monthly and the yearly price as the cards show them,
+  Free as a price of 0, and nothing for the case past Large, which is *contact us*), in each
+  page's language and in words the pages already use. No person, no postal address, no profile
+  elsewhere, no tracking.
+- **The CSP is unchanged.** A `<script type="application/ld+json">` is a data block: HTML stops
+  preparing a script element whose type is not JavaScript, `module` or `importmap` before any
+  fetch or policy check, so the browser never executes it and never puts it to `script-src`. What
+  keeps it a data block is held page by page instead: the exact type, nothing else on the tag, and
+  every `<` in the data written as `\u003c` (`site/a-sitemap-and-structured-data.unit.test.ts`;
+  `test/ui/site.ui.test.ts` reads the blocks under the policy nginx sends, beside a control page
+  whose inline script the same policy refuses).
+
+## Amendment log
+
+- **2026-08-11** — Accepted: server-rendered, `llms.txt`, `robots.txt` welcoming assistants, no
+  agent write surface (owner). Record: *Decision*.
+- **2026-12-06** — `sitemap.xml` and JSON-LD added, the CSP unchanged (owner: *"Add `sitemap.xml`
+  and structured data in alpha.31, right after the pricing change? Yes."*). Record: *The
+  2026-12-06 amendment*, *Operative rules*.

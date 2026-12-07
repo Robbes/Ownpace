@@ -119,19 +119,19 @@ describe('the ceiling', () => {
 
 describe("the operator's room past the plan (workplan 0180 T4)", () => {
   const onLarge: AllowanceGrant[] = [{ kind: 'tier', tierId: 'large', bandGb: large.dataGb }];
-  const room = { paths: 50, dataGb: 15000, until: null };
+  const room = { paths: 150, dataGb: 15000, until: null };
 
   it('raises the ceilings to the room while it stands: migrations at the same time and data', () => {
     const a = allowanceOf(onLarge, room);
     expect(a.tier.id).toBe('large');
-    expect(a.paths).toBe(50);
+    expect(a.paths).toBe(150);
     expect(a.ceilingGb).toBe(15000);
     expect(a.room).toEqual(room);
   });
 
   it('never lowers a ceiling: a room below the plan leaves the plan’s', () => {
     const a = allowanceOf(onLarge, { paths: 3, dataGb: 100, until: null });
-    expect(a.paths).toBe(24);
+    expect(a.paths).toBe(120);
     expect(a.ceilingGb).toBe(6000);
   });
 

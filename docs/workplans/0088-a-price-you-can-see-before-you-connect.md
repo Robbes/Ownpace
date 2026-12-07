@@ -2,8 +2,17 @@
 
 > **In one line:** The public pre-preflight price estimate in `site/` (`calculator.mjs`, `profiles.mjs`), deriving the ADR-0014 tier from paths and data moved, with bands and editable assumptions under a hash-pinned CSP, plus the retention rule for preflight counts.
 
-## Status — 2026-09-20 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
 
+> **The estimate page is removed** (the owner, 2026-12-06; ADR-0014, *Amendment 2026-12-06*).
+> It put a family that only leaves Google on Large and was too complex, so plans are counted in
+> people (twelve paths at the same time each) and the pricing page says what a person costs.
+> `calculator.mjs`, `profiles.mjs`, the page in both languages and their tests are gone, and
+> nginx answers `/estimate.html` and `/nl/schatting.html` with a 301 to the pricing page in the
+> same language (`site/www-nginx.unit.test.ts`). What T2, T3 and T5 built below is the record.
+>
+> **As it stood on 2026-09-20:**
+>
 > Since 2026-08-19 the site grew a build (`site/build.mjs`, bilingual `site/pages/en+nl`),
 > a published tier table (`site/prices.mjs`, guarded against ADR-0014's own table by
 > `site/site.unit.test.ts`), and pricing pages — so parts of what T3–T5 planned already

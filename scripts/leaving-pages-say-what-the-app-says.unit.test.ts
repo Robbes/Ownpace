@@ -26,10 +26,10 @@
  *    the page's first card (`TILE_LETTERS`).
  * 7. **Each limit links a guide section that exists**, in both languages, and
  *    opens it in the language of the page that links it.
- * 8. **The typical cost is the calculator's own answer**, and the estimate it
- *    links opens on the same case, which Request access carries to the form;
- *    Gmail's ceiling is the calculator's number, on the page and in the guide
- *    section it links.
+ * 8. **The typical cost is one person's plan**, Free, with its data allowance
+ *    (plans are counted in people, the owner's decision of 2026-12-06), and
+ *    Request access carries the page's case to the form; Gmail's ceiling is
+ *    the app's number, on the page and in the guide section it links.
  * 9. **Every page is built in both languages and reachable:** the header's
  *    list, the phone's menu and the home page's hero link all six, each link
  *    named by its page's title, each tile hidden from a screen reader. The
@@ -71,6 +71,7 @@ import { SCOPE_MANIFEST, scopeFamilyOf } from '../packages/shared/src/scope-mani
 import { ARCHIVE_READABLE_TARGETS } from '../packages/shared/src/archive-in-target.ts';
 import type { DiscoveryDomain } from '../packages/shared/src/discovery.ts';
 import { STRINGS } from '../apps/web/src/i18n/strings.ts';
+import { GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY } from '../packages/shared/src/rate-budget.ts';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p: string) => readFileSync(join(REPO_ROOT, p), 'utf8');
@@ -108,9 +109,7 @@ interface Leaving {
   staysBehindItems: Record<string, string>;
   limits: Record<string, string | ((gb: string) => string)>;
   steps: Record<string, string>;
-  costPaid: (what: string, tier: string, price: string) => string;
-  costFree: (what: string, tier: string) => string;
-  costOneAtATime: (tier: string) => string;
+  costFree: (what: string, tier: string, data: string) => string;
   and: string;
 }
 type Copy = Record<
@@ -131,6 +130,7 @@ const sources = () =>
     LEAVING_TYPES: string[];
     DOMAIN_OF: Record<string, DiscoveryDomain>;
     EXPORT_TARGETS: string[];
+    GMAIL_IMAP_GB_PER_DAY: number;
     leavingPages: (opts: { googleRestricted: boolean }) => Page[];
   }>('sources.mjs');
 const copy = async () => (await site<{ COPY: Copy }>('copy.mjs')).COPY;
@@ -350,51 +350,44 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
     }
   });
 
-  it('prices the typical case as the calculator does, and opens the estimate on it', async () => {
-    const { LEAVING } = await sources();
+  it('prices the typical case as one person’s plan, and carries the case to Request access', async () => {
+    const { LEAVING, GMAIL_IMAP_GB_PER_DAY } = await sources();
     const COPY = await copy();
     const pages = await rendered();
-    const { deriveTier, freeTier, money, GMAIL_IMAP_GB_PER_DAY } = await site<{
-      deriveTier: (t: unknown[], paths: number, gb: number) => { tier: { id: string; name: string; monthly: number } | null };
+    const { TIERS, REQUEST_ACCESS_URL, freeTier, size, PATHS_PER_PERSON } = await site<{
+      TIERS: Array<{ id: string; people: number; paths: number; dataGb: number; monthly: number; annual: number }>;
+      REQUEST_ACCESS_URL: string;
       freeTier: (t: unknown) => boolean;
-      money: (cents: number, locale?: string) => string;
-      GMAIL_IMAP_GB_PER_DAY: number;
-    }>('calculator.mjs');
-    const { TIERS, REQUEST_ACCESS_URL } = await site<{ TIERS: unknown[]; REQUEST_ACCESS_URL: string }>('prices.mjs');
-    const { INDICATIVE_PROFILES, OBJECT_TYPES } = await site<{
-      INDICATIVE_PROFILES: { individual: Record<string, { gb: number }> };
-      OBJECT_TYPES: string[];
-    }>('profiles.mjs');
-    const calcFrom = /from: \{([^}]*)\}/.exec(read('site/copy.mjs'))![1]!;
-    const objectOf: Record<string, string> = { email: 'mail', calendar: 'calendar', contact: 'contacts', file: 'files', photos: 'photos' };
+      size: (gb: number, locale?: string) => string;
+      PATHS_PER_PERSON: number;
+    }>('prices.mjs');
+    // One person is the first plan, which is free (the owner, 2026-12-06).
+    const plan = TIERS[0]!;
+    expect(plan.people).toBe(1);
+    expect(freeTier(plan)).toBe(true);
+    // The request form's own words for the data types (`request-answers.ts`).
+    const answerOf: Record<string, string> = { email: 'mail', calendar: 'calendar', contact: 'contacts', file: 'files', photos: 'photos' };
     for (const page of LEAVING) {
-      expect(calcFrom, `${page.id}: the calculator has no answer "${page.from}"`).toContain(`${page.from}:`);
-      const objects = page.typical.map((t) => objectOf[t]!);
-      for (const o of objects) expect(OBJECT_TYPES, `${page.id}: the calculator cannot price ${o}`).toContain(o);
-      const gb = Math.round(objects.reduce((sum, o) => sum + INDICATIVE_PROFILES.individual[o]!.gb, 0) * 10) / 10;
-      const atOnce = deriveTier(TIERS, objects.length, gb).tier!;
-      const oneByOne = deriveTier(TIERS, 1, gb).tier!;
+      const objects = page.typical.map((t) => answerOf[t]!);
+      // Every typical case fits one person's twelve.
+      expect(objects.length, `${page.id}: one person's typical case is past ${PATHS_PER_PERSON}`).toBeLessThanOrEqual(plan.paths);
       for (const locale of ['en', 'nl'] as const) {
         const L = COPY[locale].leaving;
         const html = pages.find((p) => p.key === `leaving-${page.id}` && p.locale === locale)!.html;
         const typeName = (t: string) => (t === 'photos' ? L.photos : COPY[locale].dataTypes[t]!).toLowerCase();
         const names = page.typical.map(typeName);
         const what = names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} ${L.and} ${names.at(-1)}`;
-        // The plan's name in the page's language: Gratis, Klein, Middel, Groot in Dutch.
-        const named = (t: { id: string }) => COPY[locale].tierName[t.id]!;
-        const expected = freeTier(atOnce)
-          ? L.costFree(what, named(atOnce))
-          : L.costPaid(what, named(atOnce), money(atOnce.monthly, locale)) +
-            (freeTier(oneByOne) ? ` ${L.costOneAtATime(named(oneByOne))}` : '');
-        expect(html, `${locale}/${page.id}: the typical cost is not the calculator's`).toContain(`<p>${expected}</p>`);
-        const estimate = `?from=${page.from}&amp;what=${objects.join(',')}"`;
-        expect(html, `${locale}/${page.id}: the estimate does not open on this page's case`).toContain(estimate);
+        // The plan's name in the page's language: Gratis in Dutch.
+        const expected = L.costFree(what, COPY[locale].tierName[plan.id]!, size(plan.dataGb, locale));
+        expect(html, `${locale}/${page.id}: the typical cost is not one person's plan`).toContain(`<p>${expected}</p>`);
+        // No estimate any more: the page sends a reader to the pricing page.
+        expect(html, `${locale}/${page.id}: still links the estimate`).not.toMatch(/estimate\.html|schatting\.html/);
         // Request access carries the same case to the form (0152 T7 (a)).
         const order = `${REQUEST_ACCESS_URL}?locale=${locale}&amp;from=${page.from}&amp;what=${objects.join(',')}"`;
         expect(html, `${locale}/${page.id}: Request access does not carry this page's case`).toContain(order);
         if (page.limits.some((l) => l.id === 'gmailDaily')) {
           const said = (L.limits.gmailDaily as (gb: string) => string)(GMAIL_IMAP_GB_PER_DAY.toLocaleString(COPY[locale].htmlLang));
-          expect(html, `${locale}: Gmail's ceiling is not the calculator's`).toContain(said);
+          expect(html, `${locale}: Gmail's ceiling is not the site's number`).toContain(said);
           // And the guide section the limit links gives the same number (UX
           // sweep 2026-10-17): the link landed on the scope and XOAUTH2, and
           // no guide said the ceiling at all.
@@ -405,11 +398,24 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
           const gb = `${GMAIL_IMAP_GB_PER_DAY.toLocaleString(COPY[locale].htmlLang)} GB`;
           expect(
             guide.slice(start, end === -1 ? undefined : end),
-            `${locale}: the guide's ${section} section does not give the calculator's ${gb}`,
+            `${locale}: the guide's ${section} section does not give the site's ${gb}`,
           ).toContain(gb);
         }
       }
     }
+  });
+
+  /**
+   * ONE CEILING, SAID TWICE (workplan 0154 T3 (a)). The site cannot import the
+   * workspace, so it states Gmail's ceiling itself; the app's time before start
+   * reads `packages/shared`'s. A day the two differ, the site and the review
+   * screen promise a mailbox different numbers of days. Held in
+   * `site/calculator.unit.test.ts` until the estimate went (2026-12-06).
+   */
+  it("states Gmail's ceiling as the app reads it, in the same decimal gigabytes", async () => {
+    const { GMAIL_IMAP_GB_PER_DAY } = await sources();
+    expect(GMAIL_IMAP_GB_PER_DAY).toBe(2.5);
+    expect(GMAIL_IMAP_GB_PER_DAY * 1_000_000_000).toBe(GMAIL_IMAP_DOWNLOAD_BYTES_PER_DAY);
   });
 
   it('builds all six in both languages, and links them from the header, the phone’s menu and the hero', async () => {

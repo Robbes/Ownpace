@@ -45,7 +45,7 @@ first.
 | [0011](./0011-targets-managed-eu-no-selfhosted-mail.md) | Targets default to managed EU/CH; self-hosted targets are user-operated | Accepted |
 | [0012](./0012-graph-over-ews-davmail.md) | Prefer Microsoft Graph; avoid EWS/DavMail | Accepted |
 | [0013](./0013-i18n-english-dev-bilingual-ui.md) | English for development; bilingual (EN+NL) end-user UI | Accepted — bilingual UI built 2026-08-02 |
-| [0014](./0014-cost-recovery-billing.md) | Managed billing | Accepted; amended 2026-08-20 (two axes), 2026-09-10, 2026-09-24 (Tiny is free), 2026-09-26, 2026-10-03 (every step up consented and paid for), 2026-11-30 (four plans, 0180); **consolidated 2026-10-03**. Price list of 2026-09-29 **in force 2026-10-03**: Free, no setup fees, a year = six months (2026-10-04: never refunded or renewed) |
+| [0014](./0014-cost-recovery-billing.md) | Managed billing | Accepted; amended 2026-08-20 (two axes), 2026-09-10, 2026-09-24 (Tiny is free), 2026-09-26, 2026-10-03 (steps up consented), 2026-11-30 (four plans), 2026-12-06 (people); **consolidated 2026-10-03**. Price list of 2026-09-29 **in force 2026-10-03**: Free, no setup fees, a year = six months (2026-10-04: never refunded or renewed) |
 | [0015](./0015-backup-scope.md) | Backup scope — stack DR vs end-user data vs optional extra backup | Accepted — extra-backup bullet retracted 2026-08-02 |
 | [0016](./0016-ledger-schema-v1.md) | Ledger schema v1 | Accepted — access-layer clause superseded by 0023; managed tables moved by 0036 |
 | [0017](./0017-migration-tooling.md) | Migration tooling — Drizzle Kit (+ Atlas lint), not Liquibase | Accepted — authoring/applying half superseded by 0045 (2026-09-09); Atlas lint (built 2026-08-02) and the Liquibase/Flyway rejection stand; two chains since 0036 |
@@ -60,7 +60,7 @@ first.
 | [0026](./0026-one-operating-ui-one-contract.md) | One operating UI, one contract, both editions | Accepted |
 | [0027](./0027-windows-packaging-shell.md) | The Windows appliance ships as a service with a shortcut, not a native shell | Accepted — amended thrice: a **scheduled task**, not a Service, with bundled Node, premises measured 2026-08-09; **consolidated 2026-10-03**; its Node follows the self-host image since 2026-10-21 |
 | [0028](./0028-pglite-appliance-persistence.md) | PGlite as the appliance's embedded persistence (amends ADR-0023) | Accepted |
-| [0029](./0029-public-site-is-server-rendered-and-legible.md) | The public site is server-rendered, and legible to assistants | Accepted |
+| [0029](./0029-public-site-is-server-rendered-and-legible.md) | The public site is server-rendered, and legible to assistants | Accepted; amended 2026-12-06 (sitemap and JSON-LD) |
 | [0030](./0030-relocation-is-positive-evidence.md) | A correlated relocation is positive evidence, and may be applied | Accepted 2026-08-15 — gates hardened the same day; pairing by Drive id (2026-09-23) and Dropbox id (2026-09-28); **consolidated 2026-10-03** |
 | [0031](./0031-auto-apply-relocations.md) | Auto-applying relocations — what unattended would require | Accepted 2026-08-16 — built the same day |
 | [0032](./0032-sharing-queue-target-native-invites.md) | The sharing queue — re-sharing on the target as an owner decision, invites through the target's own messaging | Accepted 2026-08-16 — first slice built |

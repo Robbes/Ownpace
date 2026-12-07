@@ -46,14 +46,13 @@ import {
   money,
   size,
   total,
+  freeTier as free,
 } from './prices.mjs';
-import { freeTier as free, deriveTier, GMAIL_IMAP_GB_PER_DAY } from './calculator.mjs';
 import { securityTxt, PUBLIC_SITE_URL } from './security-txt.mjs';
 import { LOCALES, DEFAULT_LOCALE, localeRoot, COPY } from './copy.mjs';
-import { CUSTOMER_TYPES, INDICATIVE_PROFILES, OBJECT_TYPES, PROFILES_VERSION, SIZE_ASKED } from './profiles.mjs';
 import { DATA_TYPES, DESTINATIONS, PROTOCOL_NAMES } from './destinations.mjs';
 import { SPRITE, icon } from './icons.mjs';
-import { LEAVING, DOMAIN_OF, EXPORT_TARGETS, leavingPages } from './sources.mjs';
+import { LEAVING, DOMAIN_OF, EXPORT_TARGETS, GMAIL_IMAP_GB_PER_DAY, leavingPages } from './sources.mjs';
 import { PROOF_LINKS } from './proof.mjs';
 import { COUNTRY_SETTING, whereItRuns } from './country.mjs';
 import { MAINTAINED_DOCS, docUrl } from './maintained-docs.mjs';
@@ -734,42 +733,6 @@ details.qa > summary::after {
 details.qa[open] > summary::after { transform: translateY(0.15em) rotate(-135deg); }
 details.qa > p { margin: 0 0 1rem; }
 
-/* calculator (workplan 0088 T3) */
-.calc fieldset { border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem 1.25rem; margin: 1.25rem 0; }
-.calc legend { font-weight: 650; padding: 0 0.4rem; }
-.calc .opts { display: flex; flex-wrap: wrap; gap: 0.4rem 1.1rem; }
-.calc label.opt { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.2rem 0; cursor: pointer; }
-.calc .hint { color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0 0; }
-.calc .amounts { display: grid; gap: 0.5rem 1rem; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin-top: 0.75rem; }
-.calc .amount { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; min-width: 0; }
-/* The label on its own line, and the item count wrapping under the box rather
-   than running into the next field (0152 T7 (c): at 1280 pixels Calendar's
-   "2,000 items" ran into Files). */
-.calc .amount label { flex-basis: 100%; }
-.calc .amount input { width: 6.5rem; padding: 0.35rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--field); color: var(--ink); font: inherit; }
-.calc .amount .items { color: var(--muted); font-size: 0.8rem; }
-/* A size that counts for nothing is disabled, and muted rather than faded,
-   so it still reads (a field's own colours would make it look editable). */
-.calc .amount[data-off], .calc .amount[data-off] label { color: var(--muted); }
-.calc .amount input:disabled { color: var(--muted); background: transparent; }
-#paths-line { font-weight: 600; margin: 1.5rem 0 0.5rem; }
-.axes { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); margin: 1rem 0; }
-.axis { border: 1px solid var(--line); border-radius: 12px; padding: 2.4rem 1.25rem 1rem; position: relative; }
-.axis .val { font-size: 1.6rem; font-weight: 700; }
-/* Above the heading, in room both cards reserve, so it never covers the heading
-   (at 390 pixels it covered "Migrations at the same time") and both cards keep
-   their headings on one line whichever one decides. */
-.axis .decides { display: none; position: absolute; top: 0.75rem; left: 1.25rem;
-  background: var(--mint); color: #06201c; font-size: 0.68rem; font-weight: 700;
-  letter-spacing: 0.05em; text-transform: uppercase; padding: 0.15rem 0.5rem; border-radius: 999px; }
-.axis[data-decides] .decides { display: inline-block; }
-.axis[data-decides] { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
-#tier-card { border: 1px solid var(--teal); box-shadow: 0 0 0 1px var(--teal); border-radius: 12px; padding: 1.25rem; margin: 1rem 0; }
-#tier-card h2 { font-size: 1.15rem; margin: 0 0 0.5rem; }
-#tier-card ul { list-style: none; padding: 0; margin: 0.75rem 0; }
-#tier-card ul li { padding: 0.3rem 0; border-top: 1px solid var(--line); }
-.calc .fine { color: var(--muted); font-size: 0.9rem; }
-
 footer.site { border-top: 1px solid var(--line); margin-top: 5rem; padding: 2.5rem 0 4rem; color: var(--muted); font-size: 0.92rem; }
 footer.site .wrap { display: flex; gap: 2rem; flex-wrap: wrap; justify-content: space-between; }
 footer.site a { color: var(--muted); }
@@ -787,14 +750,15 @@ footer.site .build { font-size: 0.8rem; }
 // ------------------------------------------------------------------ layout --
 
 /** Every page, in every locale, so the switcher and hreflang can be built. */
-const PAGE_KEYS = ['home', 'how', 'pricing', 'calculator', 'privacy', 'terms', 'accessibility'];
+const PAGE_KEYS = ['home', 'how', 'pricing', 'privacy', 'terms', 'accessibility'];
 
 /**
  * The pages the header lists, before *Sign in* and the language switch
- * (workplan 0152 T2): *Home · How it works · Pricing · Sign in*. The estimate
- * is linked from the pricing page and the home page's *What it costs* (T6 (c)),
- * and Privacy, Terms and the accessibility statement from the footer. They stay in `PAGE_KEYS`, so the
- * language switch and hreflang still reach them.
+ * (workplan 0152 T2): *Home · How it works · Pricing · Sign in*. Privacy,
+ * Terms and the accessibility statement are linked from the footer. They stay
+ * in `PAGE_KEYS`, so the language switch and hreflang still reach them. The
+ * estimate went on 2026-12-06 (the owner); nginx answers its old addresses
+ * with a 301 to the pricing page.
  */
 const NAV_KEYS = ['home', 'how', 'pricing'];
 
@@ -842,7 +806,14 @@ const ALPHA_ONLY = ['guide', 'gift'];
  * conditions and a guide to people who cannot take part. They keep their
  * canonical and hreflang links, which describe a page and offer it to nobody.
  */
-const UNLISTED = [...OUTSIDE_NAV, ...ALPHA_ONLY];
+export const UNLISTED = [...OUTSIDE_NAV, ...ALPHA_ONLY];
+
+/**
+ * The pages the site offers every visitor, which `llms.txt` and `sitemap.xml`
+ * both list: every page rendered with an address of its own (all but the 404),
+ * less `UNLISTED`'s.
+ */
+const offered = (pages) => pages.filter((p) => p.address && !UNLISTED.includes(p.key));
 
 const urlFor = (locale, key) => {
   const file = COPY[locale].files[key];
@@ -947,7 +918,7 @@ function searchLinks(locale, key) {
  * address was wrong, so it has no address of its own, and no other language's,
  * to name (`searchLinks`). Its `key` is Home's for the nav, not an address.
  */
-function layout({ title, description, body, locale, key, draft, alpha, addressed = true }) {
+function layout({ title, description, body, locale, key, draft, alpha, addressed = true, data = null }) {
   const c = COPY[locale];
   const leaving = LEAVING.map((p) => leavingLink(locale, p, 20, `leaving-${p.id}` === key)).join('');
   const nav =
@@ -991,6 +962,7 @@ function layout({ title, description, body, locale, key, draft, alpha, addressed
 <meta property="og:locale" content="${locale === 'nl' ? 'nl_NL' : 'en_GB'}" />
 ${PUBLIC ? '' : '<meta name="robots" content="noindex, nofollow" />'}
 ${addressed ? searchLinks(locale, key) : ''}
+${data ? jsonLd(data) : ''}
 <link rel="icon" href="/brand/logo-120.png" />
 <style>${CSS}</style>
 </head>
@@ -1046,8 +1018,7 @@ ${body}
  * they are leaving, what moves and who, as `?from=`, `?what=` and `?who=`, each
  * a list the request form matches against its own (`request-answers.ts` in
  * the app) before it builds its note from them. A *Leaving…* page knows the
- * first two; the estimate builds the same link in its script, from the
- * answers on screen.
+ * first two.
  *
  * @param {string} locale
  * @param {{ name: string } | null} tier
@@ -1108,10 +1079,12 @@ function tierCards(locale) {
     <div class="price">${money(t.monthly, locale)} <span>${c.tierMonth}</span></div>
     <div class="price-how">${c.payMonthHow}</div>
   </div>`;
-      // Past Free's data the next tier; past its migrations the first that runs more.
-      const wider = TIERS.find((w) => w.paths > t.paths) ?? next;
+      // Past Free's migrations or its data, the next plan: it runs more of both.
+      if (free(t) && !(next.paths > t.paths && next.dataGb > t.dataGb)) {
+        throw new Error(`${next.name} does not run more than ${t.name} on both axes, which tierFreeEdge says it does`);
+      }
       const terms = free(t)
-        ? `<li>${c.tierFreeEdge(c.tierName[next.id], t.paths, c.tierName[wider.id])}</li>`
+        ? `<li>${c.tierFreeEdge(c.tierName[next.id], t.paths)}</li>`
         : `<li>${c.tierNoSetup}</li>
     <li>${c.tierThree(money(total(t, 3), locale))}</li>`;
       return `<div class="tier${featured ? ' featured' : ''}">
@@ -1261,26 +1234,22 @@ const listed = (names, word) =>
 /** The data-type icon each of the app's data types is drawn with, and photos (icons.mjs). */
 const LEAVING_ICON = { email: 'mail', calendar: 'calendar', contact: 'contacts', file: 'files', task: 'tasks', photos: 'photos' };
 
-/** The calculator's own name for each data type a page can price (`OBJECT_TYPES`). Tasks have none. */
-const PROFILE_OF = { email: 'mail', calendar: 'calendar', contact: 'contacts', file: 'files', photos: 'photos' };
+/** The request form's name for each data type a page carries (`request-answers.ts` in the app). Tasks have none. */
+const ANSWER_OF = { email: 'mail', calendar: 'calendar', contact: 'contacts', file: 'files', photos: 'photos' };
 
 /**
- * A page's typical case, priced as the calculator prices it (0152 T5 (a) 4):
- * one person, the indicative profile's sizes for the data types the provider
- * typically holds, a migration per data type, through `deriveTier`.
- * `scripts/leaving-pages-say-what-the-app-says` works it out again, from the
- * calculator's own modules, and holds the page's sentence to it.
+ * A page's typical case (0152 T5 (a) 4): one person, moving the data types the
+ * provider typically holds, a migration per data type. Plans are counted in
+ * people (the owner, 2026-12-06), so one person is the plan for one person,
+ * Free, and the page names its data allowance rather than guessing a size.
+ * `scripts/leaving-pages-say-what-the-app-says` works it out again and holds
+ * the page's sentence to it.
  */
 function typicalCase(page) {
-  const accounts = CUSTOMER_TYPES.find((w) => w.id === 'individual').accounts;
-  const objects = page.typical.map((t) => PROFILE_OF[t]);
-  const sizes = INDICATIVE_PROFILES.individual;
-  // Summed and rounded as the calculator's own recompute() does.
-  const gb = Math.round(objects.reduce((sum, o) => sum + sizes[o].gb, 0) * 10) / 10;
-  const atOnce = deriveTier(TIERS, accounts * objects.length, gb).tier;
-  const oneByOne = deriveTier(TIERS, accounts, gb).tier;
-  if (!atOnce || !oneByOne) throw new Error(`${page.id}: its typical case is past the published tiers`);
-  return { objects, gb, atOnce, oneByOne };
+  const objects = page.typical.map((t) => ANSWER_OF[t]);
+  const plan = TIERS.find((t) => t.people >= 1);
+  if (objects.length > plan.paths) throw new Error(`${page.id}: one person's typical case is more than ${plan.name} runs at the same time`);
+  return { objects, plan };
 }
 
 /**
@@ -1350,18 +1319,13 @@ function leavingPage(locale, page) {
     .map((s) => `<li><span class="kind">${L.stepKind[s.kind]}</span>${L.steps[s.words ?? s.card]}</li>`)
     .join('');
 
-  const { objects, atOnce, oneByOne } = typicalCase(page);
+  const { objects, plan } = typicalCase(page);
   const what = listed(
     page.typical.map((t) => typeName(t).toLowerCase()),
     L.and,
   );
-  const cost = free(atOnce)
-    ? L.costFree(what, c.tierName[atOnce.id])
-    : `${L.costPaid(what, c.tierName[atOnce.id], money(atOnce.monthly, locale))}${
-        free(oneByOne) ? ` ${L.costOneAtATime(c.tierName[oneByOne.id])}` : ''
-      }`;
-  // The calculator opens on this page's case: the source chosen, its data types ticked.
-  const estimate = `${urlFor(locale, 'calculator')}?from=${encodeURIComponent(page.from)}&what=${objects.join(',')}`;
+  if (!free(plan)) throw new Error(`${page.id}: one person's plan is not free, which costFree says it is`);
+  const cost = L.costFree(what, c.tierName[plan.id], size(plan.dataGb, locale));
 
   return `
 <h1 class="leaving-h1">${tile(page.tile, 48)}<span>${leavingTitle(locale, page)}</span></h1>
@@ -1379,7 +1343,7 @@ ${NO_GRANT_LINK.has(page.id) ? '' : `<p>${L.byLink}</p>`}
 <h2>${L.costTitle}</h2>
 <p>${cost}</p>
 <p class="fineprint">${esc(c.vatIncluded)}</p>
-<div class="cta"><a class="btn btn-ghost" href="${esc(estimate)}">${c.ctaEstimate}</a></div>
+<div class="cta"><a class="btn btn-ghost" href="${urlFor(locale, 'pricing')}">${c.ctaPricing}</a></div>
 <h2>${L.nextTitle}</h2>
 <div class="cta"><a class="btn btn-primary" href="${esc(orderHref(locale, null, { from: [page.from], what: objects }))}">${c.ctaOrder}</a></div>
 `;
@@ -1400,7 +1364,7 @@ ${SPRITE}
       <a class="btn btn-primary" href="${esc(orderHref(locale, null))}">${c.ctaOrder}</a>
       <a class="btn btn-ghost" href="${urlFor(locale, 'pricing')}">${c.ctaPricing}</a>
     </div>
-    <p class="fineprint">${c.heroFree(c.tierName[TIERS[0].id], size(TIERS[0].dataGb, locale), TIERS[0].paths)} ${esc(c.vatIncluded)}</p>
+    <p class="fineprint">${c.heroFree(c.tierName[TIERS[0].id], size(TIERS[0].dataGb, locale), TIERS[0].paths, TIERS[0].people)} ${esc(c.vatIncluded)}</p>
   </div>
   <div class="hero-picture">${heroMove({ ...c.hero, types })}</div>
   <div class="hero-leaving">
@@ -1430,10 +1394,9 @@ ${cards(c.wont)}
 
 <h2>${c.costTitle}</h2>
 <p>${c.costLede}</p>
-<p>${c.costPick(c.tierName[small.id], money(small.monthly, locale), money(small.annual, locale), small.paths, size(small.dataGb, locale))}</p>
+<p>${c.costPick(c.tierName[small.id], money(small.monthly, locale), money(small.annual, locale), small.paths, size(small.dataGb, locale), small.people)}</p>
 <div class="cta">
-  <a class="btn btn-primary" href="${urlFor(locale, 'calculator')}">${c.ctaEstimate}</a>
-  <a class="btn btn-ghost" href="${urlFor(locale, 'pricing')}">${c.ctaAllTiers}</a>
+  <a class="btn btn-primary" href="${urlFor(locale, 'pricing')}">${c.ctaAllTiers}</a>
 </div>
 `;
 }
@@ -1474,360 +1437,6 @@ function asQuestions(body, { heading, questions }) {
   return `${body.slice(0, from)}<div class="qas">${answers.join('\n')}</div>\n${body.slice(to)}`;
 }
 
-// -------------------------------------------------------------- calculator --
-
-/**
- * The pre-preflight calculator (workplan 0088 T3; owner decision 2026-08-26,
- * shape (a) of the CSP fork): one page per locale, ONE inline script shared
- * by both, allowed by hash and nowhere else.
- *
- * WHY THE SCRIPT IS LOCALE-BLIND. The site's CSP pins the script by sha256 in
- * `deploy/compose/www-nginx.conf`. One script for both locales means one hash
- * and one conf line; every localised word reaches the script through the
- * page's embedded JSON config instead. `site/calculator.unit.test.ts` fails
- * if the rendered script's hash and the conf's pinned hash disagree — the
- * drift that would otherwise kill the calculator silently (a blocked script
- * leaves a perfectly rendered, perfectly dead page).
- *
- * The ARITHMETIC lives in `site/calculator.mjs`, imported by the tests and
- * inlined here verbatim (exports stripped) — the code in the visitor's
- * browser is byte-for-byte the code the tests exercised.
- */
-const CALC_LIB = readFileSync(join(HERE, 'calculator.mjs'), 'utf8').replace(/^export /gm, '');
-
-/**
- * The DOM half: read the config JSON, wire the inputs, recompute on change.
- * Every computed string lands via `textContent` — nothing here writes HTML,
- * which is what keeps a page-with-a-script as inert as the pages without one.
- */
-const CALC_GLUE = `
-(function () {
-  var cfg = JSON.parse(document.getElementById('calc-config').textContent);
-  var S = cfg.strings;
-  function $(id) { return document.getElementById(id); }
-  function radio(name) {
-    var el = document.querySelector('input[name="' + name + '"]:checked');
-    return el ? el.value : null;
-  }
-  function ticked() {
-    return cfg.objectTypes.filter(function (t) { return $('what-' + t).checked; });
-  }
-  // Every source ticked: a person can leave several at once (the owner, 2026-10-04).
-  function sources() {
-    return Array.prototype.map.call(document.querySelectorAll('input[name="from"]:checked'), function (el) { return el.value; });
-  }
-  function asked(t) { return cfg.asked.indexOf(t) !== -1; }
-  // Words as a sentence lists them, the last after "and": "mail, contacts and files".
-  function listed(words) {
-    return words.length < 2 ? words.join('') : words.slice(0, -1).join(', ') + ' ' + S.and + ' ' + words[words.length - 1];
-  }
-  // A size the page asks for is read from its field; the rest are the
-  // assumption for who is moving, said in one line rather than asked.
-  function gbOf(t) {
-    if (!asked(t)) return cfg.profiles[radio('who')][t].gb;
-    var n = Number($('gb-' + t).value);
-    return isFinite(n) && n > 0 ? n : 0;
-  }
-  function prefill() {
-    var who = radio('who');
-    cfg.asked.forEach(function (t) {
-      var cell = cfg.profiles[who][t];
-      $('gb-' + t).value = String(cell.gb);
-      $('items-' + t).textContent = fill(S.itemsAssumed, cell.items.toLocaleString(cfg.locale));
-    });
-  }
-  // Request access carries the answers on screen (0152 T7 (a)): the form
-  // matches each against its own list and builds its note from them. Without
-  // the script, the link is the plain one the page was built with.
-  function order(tier, from, counted, who) {
-    var q = [];
-    if (tier) q.push('tier=' + encodeURIComponent(tier.en));
-    if (from.length > 0) q.push('from=' + from.map(encodeURIComponent).join(','));
-    if (counted.length > 0) q.push('what=' + counted.map(encodeURIComponent).join(','));
-    q.push('who=' + encodeURIComponent(who));
-    $('order').href = cfg.order + '&' + q.join('&');
-  }
-  function recompute() {
-    var who = radio('who');
-    var from = sources();
-    var until = radio('until');
-    var types = ticked();
-    // One migration per type per source, as the app makes them; a type no
-    // ticked source brings is said, and neither counted nor sized.
-    var made = migrationsFrom(cfg.offers, from, types);
-    var counted = types.filter(function (t) { return made.uncounted.indexOf(t) === -1; });
-    // A size that counts for nothing is off, and its field disabled: typing
-    // there changed nothing, and a faded field still took the keyboard.
-    cfg.asked.forEach(function (t) {
-      var row = $('amount-' + t);
-      if (counted.indexOf(t) === -1) row.setAttribute('data-off', ''); else row.removeAttribute('data-off');
-      $('gb-' + t).disabled = counted.indexOf(t) === -1;
-    });
-    var small = counted.filter(function (t) { return !asked(t); })
-      .reduce(function (sum, t) { return sum + gbOf(t); }, 0);
-    var smallLine = $('small-line');
-    smallLine.hidden = counted.every(asked);
-    smallLine.textContent = fill(S.smallLine, small < 1 ? S.lessThanOneGb : sizeOf(Math.round(small * 10) / 10, cfg.locale));
-    var uncounted = $('uncounted-line');
-    uncounted.hidden = from.length === 0 || made.uncounted.length === 0;
-    uncounted.textContent = fill(S.uncountedLine, made.uncounted.map(function (t) { return S.what[t]; }).join(', '));
-
-    var paths = cfg.accounts[who] * made.perAccount;
-    var gb = counted.reduce(function (sum, t) { return sum + gbOf(t); }, 0);
-    gb = Math.round(gb * 10) / 10;
-
-    // Inside the sentence the types are lower case, as words in a sentence are
-    // (it read "E-mail, Contacten, Agenda, Bestanden van Google"), and only
-    // its first letter is a capital.
-    var names = made.groups.map(function (g) {
-      return fill(S.fromGroup, listed(g.types.map(function (t) { return S.whatInText[t]; })), S.fromName[g.from]);
-    }).join('; ');
-    names = names.charAt(0).toUpperCase() + names.slice(1);
-    $('paths-line').textContent =
-      from.length === 0 ? S.pathsNoSource
-        : paths === 0 ? S.pathsNone
-        : paths === 1 ? fill(S.pathsOne, names)
-        : fill(S.pathsMany, names, S.forWho[who], paths);
-
-    var b = band(gb);
-    $('axis-paths-val').textContent = String(paths);
-    $('axis-data-val').textContent = sizeOf(gb, cfg.locale);
-    $('band-line').textContent = fill(S.bandLine, b.low, b.high);
-
-    var d = deriveTier(cfg.tiers, paths, gb);
-    var pathsAxis = $('axis-paths'), dataAxis = $('axis-data');
-    pathsAxis.removeAttribute('data-decides'); dataAxis.removeAttribute('data-decides');
-    // On the first tier neither number forces anything, so neither card says
-    // it decides: both did, beside "That lands on Free".
-    if (d.tier !== cfg.tiers[0]) {
-      if (d.decidedBy === 'paths' || d.decidedBy === 'both') pathsAxis.setAttribute('data-decides', '');
-      if (d.decidedBy === 'data' || d.decidedBy === 'both') dataAxis.setAttribute('data-decides', '');
-    }
-
-    var card = $('tier-card'), beyond = $('beyond-line');
-    if (!d.tier || paths === 0) {
-      card.hidden = true;
-      beyond.hidden = paths === 0;
-      $('topup-line').textContent = '';
-      $('gmail-line').hidden = true;
-      order(null, from, counted, who);
-      return;
-    }
-    beyond.hidden = true;
-    card.hidden = false;
-    var t = d.tier;
-    $('tier-name').textContent = fill(S.tierLine, t.name);
-    var next = cfg.tiers[cfg.tiers.indexOf(t) + 1];
-    var isFree = freeTier(t);
-    $('tier-monthly').textContent = isFree ? S.tierFree : fill(S.tierMonthly, money(t.monthly, cfg.locale));
-    var wider = cfg.tiers.filter(function (w) { return w.paths > t.paths; })[0] || next;
-    $('tier-year').textContent = isFree
-      ? fill(S.tierFreeEdge, sizeOf(t.dataGb, cfg.locale), next.name, t.paths, wider.name)
-      : fill(S.tierYear, money(t.annual, cfg.locale));
-    $('tier-pace').hidden = !isFree;
-    // Which payment suits the answer to Until when? (0152 T7 (b)): a sentence,
-    // not a choice, so the tier stays derived. A month or three paid monthly,
-    // in all; six months or until ready, the year, which costs six.
-    var months = { m1: 1, m3: 3 }[until];
-    $('tier-suits').hidden = isFree;
-    $('tier-suits').textContent = fill(S.suits[until], money(months ? t.monthly * months : t.annual, cfg.locale));
-    order(t, from, counted, who);
-
-    var vs = topUpAgainstStepUp(t, next);
-    $('topup-line').textContent = !vs ? '' :
-      fill(S.topUpLine, t.name, money(vs.topUpOnce, cfg.locale), sizeOf(t.dataGb, cfg.locale), next.name, money(vs.stepUpMonthlyMore, cfg.locale))
-      + ' ' + fill(S.topUpBreakEven, vs.breakEvenDays);
-
-    var gmail = $('gmail-line');
-    var mailGb = counted.indexOf('mail') !== -1 ? gbOf('mail') : 0;
-    if (from.indexOf('google') !== -1 && mailGb > 0) {
-      var days = gmailMailDays(mailGb);
-      var chosen = { m1: 30, m3: 90, m6: 180, ready: null }[until];
-      gmail.textContent = fill(S.gmailCeiling, Number(mailGb).toLocaleString(cfg.locale), days)
-        + (chosen !== null && days > chosen ? ' ' + fill(S.gmailLonger, S.until[until]) : '');
-      gmail.hidden = false;
-    } else {
-      gmail.hidden = true;
-    }
-  }
-  document.querySelectorAll('input[name="who"]').forEach(function (el) {
-    el.addEventListener('change', function () { prefill(); recompute(); });
-  });
-  document.querySelectorAll('#calc input').forEach(function (el) {
-    el.addEventListener('input', recompute);
-    el.addEventListener('change', recompute);
-  });
-  // Arriving from a Leaving… page (0152 T5): ?from= ticks the sources, one or
-  // a list, and ?what= ticks what moves. Each is matched against the page's own
-  // options, so a value it does not offer changes nothing.
-  var query = new URLSearchParams(location.search);
-  var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name="from"]'));
-  var from = (query.get('from') || '').split(',').filter(function (v) {
-    return boxes.some(function (el) { return el.value === v; });
-  });
-  if (from.length > 0) boxes.forEach(function (el) { el.checked = from.indexOf(el.value) !== -1; });
-  var what = (query.get('what') || '').split(',').filter(function (t) { return cfg.objectTypes.indexOf(t) !== -1; });
-  if (what.length > 0) cfg.objectTypes.forEach(function (t) { $('what-' + t).checked = what.indexOf(t) !== -1; });
-  prefill();
-  recompute();
-})();
-`;
-
-/** The one script, the one hash. Exported for the drift test against nginx. */
-export const CALC_SCRIPT = CALC_LIB + CALC_GLUE;
-
-/**
- * What each answer to *Moving away from?* brings, and the migration each type
- * travels in (`calculator.mjs`'s `migrationsFrom`), read off the Leaving
- * pages' verdicts, which `scripts/leaving-pages-say-what-the-app-says` holds
- * to the app: a type that moves travels as itself, photos a source keeps among
- * its files travel with Files, and a type a source does not keep, or that
- * cannot move, is not there. *Somewhere else* may keep anything.
- */
-export function calcOffers() {
-  const typeOf = { email: 'mail', contact: 'contacts', calendar: 'calendar', task: 'tasks', file: 'files', photos: 'photos' };
-  /** @type {Record<string, Record<string, string>>} */
-  const offers = { other: Object.fromEntries(OBJECT_TYPES.map((t) => [t, t])) };
-  for (const page of LEAVING) {
-    if (page.from === 'other') continue;
-    /** @type {Record<string, string>} */
-    const carries = {};
-    for (const row of page.rows) if (row.verdict !== 'no') carries[typeOf[row.type]] = typeOf[row.type];
-    if (carries.files && !page.rows.some((row) => row.type === 'photos')) carries.photos = 'files';
-    offers[page.from] = carries;
-  }
-  return offers;
-}
-
-function calculatorPage(locale) {
-  const c = COPY[locale].calc;
-  const config = {
-    locale: COPY[locale].htmlLang,
-    objectTypes: OBJECT_TYPES,
-    asked: SIZE_ASKED,
-    offers: calcOffers(),
-    accounts: Object.fromEntries(CUSTOMER_TYPES.map((w) => [w.id, w.accounts])),
-    profiles: INDICATIVE_PROFILES,
-    // `name` in the page's language; `en`, the English name, is what the
-    // request form matches a `?tier=` against (`orderHref`), whatever the page.
-    tiers: TIERS.map(({ id, name, paths, dataGb, monthly, annual }) => ({
-      id,
-      name: COPY[locale].tierName[id],
-      en: name,
-      paths,
-      dataGb,
-      monthly,
-      annual,
-    })),
-    // The plain Request access link, which the script extends with the answers.
-    order: orderHref(locale, null),
-    strings: c,
-  };
-  const radios = (name, options, checkedId) =>
-    Object.entries(options)
-      .map(
-        ([id, label]) =>
-          `<label class="opt"><input type="radio" name="${name}" value="${id}"${id === checkedId ? ' checked' : ''} /> ${esc(label)}</label>`,
-      )
-      .join('\n      ');
-  // Several sources at once (the owner, 2026-10-04): tick boxes, Google ticked.
-  const fromBoxes = Object.entries(c.from)
-    .map(
-      ([id, label]) =>
-        `<label class="opt"><input type="checkbox" name="from" value="${id}"${id === 'google' ? ' checked' : ''} /> ${esc(label)}</label>`,
-    )
-    .join('\n      ');
-  const defaultTicked = ['mail', 'contacts', 'calendar', 'files'];
-  const whatBoxes = OBJECT_TYPES.map(
-    (t) =>
-      `<label class="opt"><input type="checkbox" id="what-${t}"${defaultTicked.includes(t) ? ' checked' : ''} /> ${esc(c.what[t])}</label>`,
-  ).join('\n      ');
-  // Only the sizes a person can read off a storage page (profiles.mjs's SIZE_ASKED).
-  const amounts = SIZE_ASKED.map(
-    (t) => `<div class="amount" id="amount-${t}"><label for="gb-${t}">${esc(c.what[t])}</label>
-        <input id="gb-${t}" type="number" min="0" step="0.1" inputmode="decimal" /> <span>${esc(c.gbLabel)}</span>
-        <span class="items" id="items-${t}"></span></div>`,
-  ).join('\n      ');
-
-  // The JSON block is data, not an executable script: the CSP's script-src
-  // governs what RUNS, and this never does. `<` is escaped so no value can
-  // close the element.
-  const configJson = JSON.stringify(config).replace(/</g, '\\u003c');
-
-  return `
-<h1>${esc(c.title)}</h1>
-<p class="lede">${esc(c.lede)}</p>
-<p class="hint">${esc(c.kept)}</p>
-
-<div id="calc" class="calc">
-  <fieldset><legend>${esc(c.whoLegend)}</legend>
-    <div class="opts">${radios('who', c.who, 'individual')}</div>
-  </fieldset>
-  <fieldset><legend>${esc(c.fromLegend)}</legend>
-    <p class="hint">${esc(c.fromHint)}</p>
-    <div class="opts">${fromBoxes}</div>
-  </fieldset>
-  <fieldset><legend>${esc(c.whatLegend)}</legend>
-    <div class="opts">${whatBoxes}</div>
-  </fieldset>
-  <fieldset><legend>${esc(c.howMuchLegend)}</legend>
-    <p class="hint">${esc(c.howMuchHint)}</p>
-    <div class="amounts">${amounts}</div>
-    <p class="hint" id="small-line" hidden></p>
-  </fieldset>
-  <fieldset><legend>${esc(c.untilLegend)}</legend>
-    <div class="opts">${radios('until', c.until, 'ready')}</div>
-    <p class="hint">${esc(c.untilHint)}</p>
-  </fieldset>
-</div>
-
-<div id="result" aria-live="polite">
-<p id="paths-line"></p>
-<p id="uncounted-line" class="fine" hidden></p>
-
-<div class="axes">
-  <div class="axis" id="axis-paths"><span class="decides">${esc(c.axisDecides)}</span>
-    <div>${esc(c.axisPaths)}</div><div class="val" id="axis-paths-val"></div></div>
-  <div class="axis" id="axis-data"><span class="decides">${esc(c.axisDecides)}</span>
-    <div>${esc(c.axisData)}</div><div class="val" id="axis-data-val"></div>
-    <div class="fine" id="band-line"></div></div>
-</div>
-
-<div id="tier-card" hidden>
-  <h2 id="tier-name"></h2>
-  <p class="fine">${esc(c.tierDerived)}</p>
-  <ul>
-    <li id="tier-monthly"></li>
-    <li id="tier-year"></li>
-    <li id="tier-suits"></li>
-    <li id="tier-pace" hidden>${esc(c.tierFreePace)}</li>
-  </ul>
-  <p class="fine">${esc(c.stepUpRule)}</p>
-  <p class="fine">${esc(COPY[locale].vatIncluded)}</p>
-</div>
-<p id="beyond-line" hidden>${esc(c.beyondLine)} <a href="mailto:${SUPPORT_EMAIL}">${SUPPORT_EMAIL}</a></p>
-</div>
-<div class="cta"><a class="btn btn-primary" id="order" href="${esc(orderHref(locale, null))}">${COPY[locale].ctaOrder}</a></div>
-
-<p id="gmail-line" class="fine" hidden></p>
-<p id="topup-line" class="fine"></p>
-<p>${esc(c.billDown)}</p>
-<p><strong>${esc(c.cannotKnow)}</strong></p>
-
-<h2>${esc(c.assumptionsTitle)}</h2>
-<p class="fine">${esc(
-    c.assumptionsVersion
-      .replace('{0}', String(PROFILES_VERSION.version))
-      .replace('{1}', PROFILES_VERSION.date),
-  )}</p>
-<p><a class="btn btn-ghost" href="${urlFor(locale, 'pricing')}">${esc(c.seeAllTiers)}</a></p>
-
-<noscript><p class="draft">${esc(c.noscript)}</p></noscript>
-<script type="application/json" id="calc-config">${configJson}</script>
-<script>${CALC_SCRIPT}</script>
-`;
-}
-
 // -------------------------------------------------------------------- main --
 
 /**
@@ -1847,8 +1456,7 @@ const META = {
   en: {
     home: ['Ownpace — move your data at your own pace', 'Move your mail, contacts, calendar and files from Google or Microsoft to a European provider, continuously, and switch when you are ready.'],
     how: ['How it works — Ownpace', 'What a migration looks like from the first connection to the switch.'],
-    pricing: ['Pricing — Ownpace', 'Four tiers, published in full. Priced on how many migrations run at once and how much data you have moved.'],
-    calculator: ['Estimate your migration — Ownpace', 'Five questions, an indicative band, and the tier your answers need. No account, no email, nothing stored.'],
+    pricing: ['Pricing — Ownpace', 'Four tiers, published in full and counted in people: one person, two people, a family of up to five, or up to ten.'],
     privacy: ['Privacy policy — Ownpace', 'What Ownpace holds, why, for how long, and what it never does.'],
     terms: ['Terms of service — Ownpace', 'The terms for the managed Ownpace service.'],
     alpha: ['Alpha conditions — Ownpace', 'The conditions for taking part in the Alpha of the managed Ownpace service.'],
@@ -1859,8 +1467,7 @@ const META = {
   nl: {
     home: ['Ownpace — neem uw gegevens mee, in uw eigen tempo', 'Migreer uw e-mail, contacten, agenda en bestanden van Google of Microsoft naar een Europese aanbieder, doorlopend, en stap over wanneer u er klaar voor bent.'],
     how: ['Hoe het werkt — Ownpace', 'Hoe een migratie verloopt, van de eerste koppeling tot de overstap.'],
-    pricing: ['Prijzen — Ownpace', 'Vier pakketten, volledig gepubliceerd. Geprijsd op hoeveel migraties tegelijk lopen en hoeveel gegevens u hebt gemigreerd.'],
-    calculator: ['Schat uw migratie — Ownpace', 'Vijf vragen, een indicatieve bandbreedte, en het pakket dat uw antwoorden nodig hebben. Geen account, geen e-mail, niets wordt bewaard.'],
+    pricing: ['Prijzen — Ownpace', 'Vier pakketten, volledig gepubliceerd en geteld in personen: één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien personen.'],
     privacy: ['Privacyverklaring — Ownpace', 'Wat Ownpace bewaart, waarom, hoe lang, en wat het nooit doet.'],
     terms: ['Servicevoorwaarden — Ownpace', 'De voorwaarden voor de beheerde Ownpace-dienst.'],
     alpha: ['Voorwaarden voor de Alpha — Ownpace', 'De voorwaarden voor deelname aan de Alpha van de beheerde Ownpace-dienst.'],
@@ -1897,8 +1504,6 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
       let body;
       if (key === 'home') {
         body = landing(locale, where?.[locale] ?? null);
-      } else if (key === 'calculator') {
-        body = calculatorPage(locale);
       } else if (page) {
         body = leavingPage(locale, page);
       } else {
@@ -1915,7 +1520,7 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
         body = markdown(md);
         if (key === 'pricing') {
           const beyond = c
-            .beyond(BEYOND.paths, size(BEYOND.dataGb, locale))
+            .beyond(BEYOND.people, BEYOND.paths, size(BEYOND.dataGb, locale))
             .replace('{MAILTO}', `mailto:${SUPPORT_EMAIL}`);
           body = body.replace(
             '<p>[[TIERS]]</p>',
@@ -1925,7 +1530,6 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
               `</div></fieldset><p class="pay-rule">${c.payRule}</p>` +
               tierCards(locale) +
               '</div>' +
-              `<div class="cta"><a class="btn btn-ghost" href="${urlFor(locale, 'calculator')}">${c.ctaEstimate}</a></div>` +
               `<p class="fineprint">${esc(c.vatIncluded)}</p>` +
               `<p class="fineprint">${beyond}</p>`,
           );
@@ -1972,7 +1576,7 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
         address: addressOf(locale, key),
         title,
         description,
-        html: layout({ title, description, body, locale, key, draft, alpha }),
+        html: layout({ title, description, body, locale, key, draft, alpha, data: structuredData(locale, key, description) }),
       });
     }
   }
@@ -2019,7 +1623,162 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
   }
 
   const drafts = rendered.reduce((n, p) => n + (p.html.match(/class="todo"/g) ?? []).length, 0);
-  return { rendered, drafts, llms: llmsTxt(rendered) };
+  return { rendered, drafts, llms: llmsTxt(rendered), sitemap: sitemapXml(rendered) };
+}
+
+// ------------------------------------------------------- structured data --
+
+/**
+ * Who runs the site, as one node every page's data refers to by its `@id`.
+ * The same in both languages: it is the organisation, not a page.
+ */
+const ORGANIZATION_ID = `${PUBLIC_SITE_URL}/#organization`;
+
+/** Integer cents as schema.org writes a price: a decimal point and two decimals, no sign. */
+const schemaPrice = (cents) => {
+  if (!Number.isInteger(cents)) throw new Error('a price must be whole cents, not ' + cents);
+  return (cents / 100).toFixed(2);
+};
+
+/** One price a paid plan is sold at, per month (`MON`) or per year (`ANN`), VAT included. */
+const unitPrice = (cents, unitCode) => ({
+  '@type': 'UnitPriceSpecification',
+  price: schemaPrice(cents),
+  priceCurrency: 'EUR',
+  valueAddedTaxIncluded: true,
+  referenceQuantity: { '@type': 'QuantitativeValue', value: 1, unitCode },
+});
+
+/**
+ * WHAT A PAGE IS ABOUT, AS DATA (JSON-LD; ADR-0029; the owner, 2026-12-06),
+ * or `null` for a page that says nothing as data.
+ *
+ * Two pages say something, in their own language, and only from what the
+ * build already holds, so the data cannot say what the page does not:
+ *
+ *  - **Home**: the `Organization` (its name, the site, the logo, the support
+ *    mailbox the footer shows) and the `WebSite`, by the page's own address
+ *    and description. No person, no postal address, no profile elsewhere:
+ *    the organisation during the Alpha is what privacy §1 says, and the data
+ *    does not try to say it again.
+ *  - **Pricing**: the service and its four plans as offers, from `TIERS`
+ *    (`prices.mjs`), by each plan's name and its *who* line on the card. A
+ *    paid plan is offered at the monthly price and the yearly one the card
+ *    shows, in EUR with VAT included (`vatIncluded`, under the cards). Free
+ *    is a price of 0, which is what *Free* is as data; its card shows no
+ *    amount. Past Large is *contact us* (`BEYOND`), with no price, so it is
+ *    no offer.
+ */
+function structuredData(locale, key, description) {
+  const c = COPY[locale];
+  const address = addressOf(locale, key);
+  if (key === 'home') {
+    return {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'Organization',
+          '@id': ORGANIZATION_ID,
+          name: 'Ownpace',
+          url: addressOf(DEFAULT_LOCALE, 'home'),
+          logo: `${PUBLIC_SITE_URL}/brand/logo-512.png`,
+          email: SUPPORT_EMAIL,
+        },
+        {
+          '@type': 'WebSite',
+          '@id': `${address}#website`,
+          name: 'Ownpace',
+          url: address,
+          description,
+          inLanguage: locale,
+          publisher: { '@id': ORGANIZATION_ID },
+        },
+      ],
+    };
+  }
+  if (key === 'pricing') {
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Service',
+      '@id': `${address}#service`,
+      name: 'Ownpace',
+      description,
+      url: address,
+      inLanguage: locale,
+      provider: { '@id': ORGANIZATION_ID },
+      offers: TIERS.map((t) => ({
+        '@type': 'Offer',
+        name: c.tierName[t.id],
+        description: c.tierText[t.id].who,
+        url: address,
+        priceCurrency: 'EUR',
+        ...(free(t)
+          ? { price: '0' }
+          : { priceSpecification: [unitPrice(t.monthly, 'MON'), unitPrice(t.annual, 'ANN')] }),
+      })),
+    };
+  }
+  return null;
+}
+
+/**
+ * A JSON-LD block: a `<script>` whose type makes it a DATA BLOCK, which a
+ * browser never executes and so never puts to the site's CSP, which allows no
+ * script (`www-nginx.conf`; `a-sitemap-and-structured-data.unit.test.ts`).
+ * Every `<`, `>` and `&` is written as a JSON escape, so no text in the data
+ * can close the element and start markup of its own; `JSON.parse` reads the
+ * same value back.
+ */
+const jsonLd = (data) =>
+  `<script type="application/ld+json">${JSON.stringify(data)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')}</script>`;
+
+// ---------------------------------------------------------------- sitemap --
+
+/**
+ * `sitemap.xml`, at the site's root (ADR-0029; the owner, 2026-12-06), in the
+ * shape sitemaps.org gives it, with Google's `xhtml:link` alternates.
+ *
+ * The pages `llms.txt` lists (`offered`), each by the absolute address its
+ * canonical link names (`addressOf`), and under each the page in every
+ * language and `x-default`, as its hreflang links say (`searchLinks`). So
+ * both languages' pages are listed, each naming the other.
+ *
+ * NO `lastmod`, `changefreq` OR `priority`. The build has no true date for a
+ * page (a file's mtime is the checkout's, and the build stays deterministic),
+ * and a made-up date is worse than none; the other two are guesses search
+ * engines say they ignore.
+ */
+function sitemapXml(pages) {
+  const entry = (p) =>
+    [
+      '  <url>',
+      `    <loc>${esc(p.address)}</loc>`,
+      ...LOCALES.map((l) => `    <xhtml:link rel="alternate" hreflang="${l}" href="${esc(addressOf(l, p.key))}" />`),
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${esc(addressOf(DEFAULT_LOCALE, p.key))}" />`,
+      '  </url>',
+    ].join('\n');
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">',
+    ...offered(pages).map(entry),
+    '</urlset>',
+    '',
+  ].join('\n');
+}
+
+/** Where the sitemap is, which the public `robots.txt` names. */
+export const SITEMAP_URL = `${PUBLIC_SITE_URL}/sitemap.xml`;
+
+/**
+ * `robots.txt`: the public site welcomes every crawler, assistants included
+ * (ADR-0029), and names its sitemap; a test build disallows everything and
+ * names nothing, since its pages are `noindex` and not the ones to list.
+ */
+export function robotsTxt(isPublic) {
+  return isPublic ? `User-agent: *\nAllow: /\n\nSitemap: ${SITEMAP_URL}\n` : 'User-agent: *\nDisallow: /\n';
 }
 
 /**
@@ -2050,7 +1809,7 @@ export function build({ alpha = ALPHA, googleRestricted = GOOGLE_RESTRICTED, cou
  * `node scripts/llms-docs.mjs --check` holds each line to the document.
  */
 function llmsTxt(pages) {
-  const addressed = pages.filter((p) => p.address && !UNLISTED.includes(p.key));
+  const addressed = offered(pages);
   const home = addressed.find((p) => p.locale === DEFAULT_LOCALE && p.key === 'home');
   if (!home) throw new Error(`site: no ${DEFAULT_LOCALE} home page was rendered, so llms.txt has no summary`);
   return [
@@ -2181,7 +1940,7 @@ function draftRefusal(unpublishable) {
  * file is run directly, which is the difference between a build tool and a
  * module a test may import.
  */
-export const { rendered, drafts, llms } = build();
+export const { rendered, drafts, llms, sitemap } = build();
 
 /**
  * CLEAR THE CONTENTS OF `dist`, NEVER THE DIRECTORY ITSELF.
@@ -2259,12 +2018,11 @@ if (runDirectly && process.argv.includes('--check')) {
     recursive: true,
     filter: (src) => !src.endsWith('.json'),
   });
-  writeFileSync(
-    join(DIST, 'robots.txt'),
-    PUBLIC ? 'User-agent: *\nAllow: /\n' : 'User-agent: *\nDisallow: /\n',
-  );
+  writeFileSync(join(DIST, 'robots.txt'), robotsTxt(PUBLIC));
   // The pages, listed for an assistant (ADR-0029; 0152 T5 (c); `llmsTxt`).
   writeFileSync(join(DIST, 'llms.txt'), llms);
+  // The same pages, listed for a search engine (ADR-0029; `sitemapXml`).
+  writeFileSync(join(DIST, 'sitemap.xml'), sitemap);
   // Where a vulnerability is reported (0139 T9): the channel SECURITY.md
   // names, in the same order, with an Expires the RFC requires.
   mkdirSync(join(DIST, '.well-known'), { recursive: true });

@@ -4,6 +4,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The website has a `sitemap.xml`, and its home and pricing pages say what they are as data**
+  (the owner, 2026-12-06: *"Add `sitemap.xml` and structured data in alpha.31, right after the
+  pricing change? Yes."*; ADR-0029, *The 2026-12-06 amendment*). `site/build.mjs` writes
+  `sitemap.xml` from the pages `llms.txt` lists, in both languages, each by its absolute address
+  with an alternate for each language and `x-default`, and no `lastmod`, since the build has no
+  true date for a page. The public `robots.txt` names it (`Sitemap:`); a test build's still
+  disallows everything. The home page carries JSON-LD for the organisation and the website, and
+  the pricing page for the service and its four plans as offers, generated from `prices.mjs`: EUR,
+  VAT included, monthly and yearly as the cards show them, and nothing for the case past Large.
+  Nothing personal is in it. The site's Content-Security-Policy is unchanged: a
+  `<script type="application/ld+json">` is a data block, which the browser never runs. nginx
+  serves `/sitemap.xml` as `application/xml` with the headers every other file carries; that is
+  one more change to the website's nginx configuration, which the next deploy reloads for the
+  pricing change already, and needs nothing else.
+
 ### Security
 
 - **The post-quantum key exchange our connections already make is now a rule, held by a test, and
@@ -50,6 +67,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Plans are counted in people, and the estimate page is gone** (the owner, 2026-12-06: *"Yes,
+  as advised, but with Large for up to 10 people (120), in alpha.31"*; ADR-0014, *Amendment
+  2026-12-06*). The estimate put a family that only leaves Google on Large, and sent one that also
+  leaves Microsoft to *contact us*. Each person now counts for 12 migrations at the same time: Free
+  is one person (12, was 6), Small two people (24, was 6), Medium a family of up to five (60, was
+  12) and Large up to ten (120, was 24). Prices and data allowances do not change; past Large is
+  *contact us*, as before. The pricing page, in both languages, leads with people, then explains
+  migrations at the same time and the data moved; the home page, *How it works* and the
+  *Leaving…* pages say the same, and a *Leaving…* page's typical cost is one person on Free, up to
+  150 GB. The estimate page, its script, its assumptions and its tests are removed, and
+  `/estimate.html` and `/nl/schatting.html` answer 301 to the pricing page in the same language.
+  The API's default limit on unfinished migrations per organisation
+  (`MAX_MIGRATIONS_PER_ORGANISATION` unset) is 12, what Free runs, where it was 6. The website's
+  nginx configuration changed, so the next deploy reloads it. The terms' §6 says the same of Free,
+  *for one person, 12 migrations at the same time and up to 150 GB*, in both languages, edited
+  in place under 1.0 (the owner: *"We have no users yet, so text versioning stayes 1.0"*).
 - **A hadolint finding fails the Dockerfile lint** (workplan 0119 §3 item 14; the owner's
   decision of 2026-11-19: report only first, blocking once the two Trigger.dev Dockerfiles had had
   their pass, which went with Trigger.dev in alpha.18). `hadolint.yml` failed nothing whatever

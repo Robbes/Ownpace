@@ -22,9 +22,11 @@
  * connections to show a race, is `a-migration-past-the-cap.integration.test.ts`.
  *
  * It failed on both halves before T2a: the sixth migration was created, and
- * the generic update stored `maxMappings`. Since the owner's decision of
- * 2026-10-14 the cap is six, Free's *"six at the same time"*, and the seventh
- * is the one refused; the sentence is a tester's, with its Dutch beside it.
+ * the generic update stored `maxMappings`. From the owner's decision of
+ * 2026-10-14 the cap was six, Free's *"six at the same time"*; since the
+ * owner's decision of 2026-12-06, plans are counted in people and Free is one
+ * person's twelve, so the cap is twelve and the thirteenth is the one refused.
+ * The sentence is a tester's, with its Dutch beside it.
  */
 
 process.env.SECRET_ENCRYPTION_KEY =
@@ -35,7 +37,7 @@ import express from 'express';
 import request from 'supertest';
 import { pgliteDriver, runMigrations } from '@openmig/ledger';
 import type { LedgerDriver } from '@openmig/ledger';
-import { runManagedMigrations } from '@openmig/managed';
+import { MANAGED_TIERS, runManagedMigrations } from '@openmig/managed';
 import {
   DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION,
   maxMigrationsPerOrganisationFromEnv,
@@ -154,58 +156,65 @@ afterEach(() => {
 describe('creating a migration', () => {
   it('is refused one past the cap, with the sentence, and nothing is written for it', async () => {
     // A draft, a running one, one in its cutover, one in the lane after it and
-    // one more running: five that are not finished, so the sixth is the last
-    // one allowed.
-    await existing(TENANT, BOX, ['paused', 'active', 'cutover', 'continuous', 'active']);
+    // seven more running: eleven that are not finished, so the twelfth is the
+    // last one allowed.
+    await existing(TENANT, BOX, ['paused', 'active', 'cutover', 'continuous', ...Array<string>(7).fill('active')]);
     expect((await create()).status).toBe(201);
 
     const connections = await count('connection');
     const res = await create();
     expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({ error: 'migration_cap', unfinished: 6, cap: 6 });
-    expect(res.body.message).toBe(pastTheCap(6, 6));
+    expect(res.body).toMatchObject({ error: 'migration_cap', unfinished: 12, cap: 12 });
+    expect(res.body.message).toBe(pastTheCap(12, 12));
     // The tester's words (the owner, 2026-10-14): what makes room, and us to
     // contact for more, never "whoever runs this service".
     expect(res.body.message).toBe(
-      'This organisation has 6 migrations that are not finished, and may have 6 at once. ' +
+      'This organisation has 12 migrations that are not finished, and may have 12 at once. ' +
         'Finish or delete one before you add another, or contact us if you need more at once.',
     );
     // And the same refusal in Dutch beside it, for a Dutch screen.
     expect(res.body.messageNl).toBe(
-      'Deze organisatie heeft 6 migraties die nog niet zijn afgerond, en mag er 6 tegelijk ' +
+      'Deze organisatie heeft 12 migraties die nog niet zijn afgerond, en mag er 12 tegelijk ' +
         'hebben. Rond er een af of verwijder er een voordat u een nieuwe toevoegt, of neem ' +
         'contact met ons op als u er meer tegelijk nodig hebt.',
     );
     expect(res.body.message).not.toMatch(/whoever runs/);
     // Refused before anything was written, not after.
-    expect(await count('mailbox_mapping')).toBe(6);
+    expect(await count('mailbox_mapping')).toBe(12);
     expect(await count('connection')).toBe(connections);
   });
 
   it('does not count a finished migration', async () => {
-    // Five that are not finished and three that are: the sixth is allowed,
-    // and the three finished ones do not make it the ninth.
-    await existing(TENANT, BOX, ['paused', 'active', 'active', 'active', 'active', 'done', 'done', 'done']);
+    // Eleven that are not finished and three that are: the twelfth is allowed,
+    // and the three finished ones do not make it the fifteenth.
+    await existing(TENANT, BOX, ['paused', ...Array<string>(10).fill('active'), 'done', 'done', 'done']);
     expect((await create()).status).toBe(201);
     const res = await create();
     expect(res.status).toBe(409);
-    expect(res.body).toMatchObject({ unfinished: 6, cap: 6 });
+    expect(res.body).toMatchObject({ unfinished: 12, cap: 12 });
   });
 
   it('does not count another organisation’s', async () => {
-    await existing(OTHER, OTHER_BOX, ['active', 'active', 'active', 'active', 'active', 'active']);
+    await existing(OTHER, OTHER_BOX, Array<string>(12).fill('active'));
     expect((await create()).status).toBe(201);
   });
 });
 
 describe('the cap is the deployment’s', () => {
-  it('is six, as Free promises "six at the same time", unless MAX_MIGRATIONS_PER_ORGANISATION says otherwise', () => {
-    // The owner's decision of 2026-10-14; T0's provisional five is superseded.
-    expect(DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION).toBe(6);
-    expect(maxMigrationsPerOrganisationFromEnv(undefined)).toBe(6);
-    expect(maxMigrationsPerOrganisationFromEnv('')).toBe(6);
-    expect(maxMigrationsPerOrganisationFromEnv(' ')).toBe(6);
-    expect(maxMigrationsPerOrganisationFromEnv('12')).toBe(12);
+  it('is twelve, one person on Free, unless MAX_MIGRATIONS_PER_ORGANISATION says otherwise', () => {
+    // The owner's decision of 2026-12-06: plans are counted in people, and each
+    // person counts for twelve at the same time. It was six (2026-10-14), and
+    // T0's provisional five before that.
+    expect(DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION).toBe(12);
+    expect(maxMigrationsPerOrganisationFromEnv(undefined)).toBe(12);
+    expect(maxMigrationsPerOrganisationFromEnv('')).toBe(12);
+    expect(maxMigrationsPerOrganisationFromEnv(' ')).toBe(12);
+    expect(maxMigrationsPerOrganisationFromEnv('24')).toBe(24);
+  });
+
+  it('is what Free runs at the same time, so the cap and the plan say one number', () => {
+    expect(MANAGED_TIERS[0]!.id).toBe('free');
+    expect(DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION).toBe(MANAGED_TIERS[0]!.paths);
   });
 
   it('says one migration in the singular, in both languages', () => {
@@ -236,7 +245,7 @@ describe('the cap is the deployment’s', () => {
     expect(res.status).toBe(409);
     expect(res.body.message).toBe(pastTheCap(2, 2));
 
-    // And one it cannot read creates nothing, rather than six.
+    // And one it cannot read creates nothing, rather than twelve.
     process.env.MAX_MIGRATIONS_PER_ORGANISATION = 'ten';
     await q('DELETE FROM mailbox_mapping');
     expect((await create()).status).toBe(500);

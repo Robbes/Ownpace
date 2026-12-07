@@ -120,8 +120,8 @@ const businessPartyFixture = {
  * — the formatter's own unit, so the screen forwards it untouched.
  */
 // ADR-0014's table as it stands (the four plans of the owner's decision of 2026-11-24).
-const MEDIUM = { id: 'medium' as const, name: 'Medium', paths: 12, dataGb: 1500, monthlyCents: 1200, annualCents: 7200 };
-const FREE = { id: 'free' as const, name: 'Free', paths: 6, dataGb: 150, monthlyCents: 0, annualCents: 0 };
+const MEDIUM = { id: 'medium' as const, name: 'Medium', paths: 60, dataGb: 1500, monthlyCents: 1200, annualCents: 7200 };
+const FREE = { id: 'free' as const, name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 };
 
 const usageFixture = {
   usage: {
@@ -162,7 +162,7 @@ const invoiceFixture = (over: Partial<Invoice> = {}): Invoice => ({
 
 /** Free, well under its ceiling: the ceiling card says where the data stands and offers nothing. */
 const UNDER_THE_CEILING = {
-  tier: { id: 'free' as const, name: 'Free', paths: 6, monthly: 0 },
+  tier: { id: 'free' as const, name: 'Free', paths: 12, monthly: 0 },
   ceilingGb: 150,
   topUps: 0,
   gbMoved: 10,
@@ -170,7 +170,7 @@ const UNDER_THE_CEILING = {
   share: 0.07,
   state: 'under' as const,
   holds: true,
-  moveUp: { tierId: 'small' as const, name: 'Small', paths: 6, monthlyEur: 5, ceilingGb: 500 },
+  moveUp: { tierId: 'small' as const, name: 'Small', paths: 24, monthlyEur: 5, ceilingGb: 500 },
   topUp: null,
   breakEven: null,
 };
@@ -178,7 +178,7 @@ const UNDER_THE_CEILING = {
 /** The highest tier billed, Large since the owner's decision of 2026-11-24: nothing above it to pick (0157 T6). */
 const NOTHING_TO_PICK = {
   holds: true,
-  billed: { id: 'large' as const, name: 'Large', paths: 24, dataGb: 6000, monthlyEur: 40, annualEur: 240 },
+  billed: { id: 'large' as const, name: 'Large', paths: 120, dataGb: 6000, monthlyEur: 40, annualEur: 240 },
   picked: { now: null, next: null, nextFrom: '2026-11-01T00:00:00.000Z' },
   raise: [],
   lower: [],
@@ -548,8 +548,8 @@ describe('a VAT number that was actually checked (0111 T2)', () => {
  * its ceiling, and what the alpha moved on a line of its own.
  */
 describe('what this month bills', () => {
-  const SMALL = { id: 'small' as const, name: 'Small', paths: 6, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
-  const LARGE = { id: 'large' as const, name: 'Large', paths: 24, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 };
+  const SMALL = { id: 'small' as const, name: 'Small', paths: 24, dataGb: 500, monthlyCents: 500, annualCents: 3000 };
+  const LARGE = { id: 'large' as const, name: 'Large', paths: 120, dataGb: 6000, monthlyCents: 4000, annualCents: 24000 };
 
   it('names the tier a band keeps, not the one the data measures, and says why', async () => {
     usageMock.mockResolvedValue({

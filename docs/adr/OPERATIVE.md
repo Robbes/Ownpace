@@ -84,17 +84,17 @@ live in [README.md](./README.md), the register.
 - **A path is one kind of thing, from one account, to one account**: mail, contacts, calendar,
   files and tasks are separate paths. Only a carried data type is a path
   (`scope_selection.included`).
-- **A tier has two axes, and you are on the higher of them**: paths at the same time, and data
-  moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets
-  that room (`ceiling_override`). `site/site.unit.test.ts` and
+- **Plans count people, twelve paths each** (*Amendment 2026-12-06*). **Two axes, the higher
+  wins**: paths at the same time, and data moved: cumulative first copies, never the alpha's. Past Large: *talk to us*; the operator sets that room
+  (`ceiling_override`). `site/site.unit.test.ts` and
   `packages/managed/src/tier-calculator.unit.test.ts` parse it: prices change here.
 
-  | tier | paths at the same time | data moved | monthly | a year |
-  |---|---|---|---|---|
-  | **Free** | 6 | 150 GB | free | free |
-  | **Small** | 6 | 500 GB | €5 | €30 |
-  | **Medium** | 12 | 1.5 TB | €12 | €72 |
-  | **Large** | 24 | 6 TB | €40 | €240 |
+  | tier | people | paths at the same time | data moved | monthly | a year |
+  |---|---|---|---|---|---|
+  | **Free** | 1 | 12 | 150 GB | free | free |
+  | **Small** | 2 | 24 | 500 GB | €5 | €30 |
+  | **Medium** | 5 | 60 | 1.5 TB | €12 | €72 |
+  | **Large** | 10 | 120 | 6 TB | €40 | €240 |
 
 - **Free is free, and free means no billing**: no payment method, no invoice, no top-up; one
   pass a day outside the alpha (0157). Guard: `site/site.unit.test.ts` (*free*, never *€0*).
@@ -241,7 +241,8 @@ live in [README.md](./README.md), the register.
 ## [ADR-0029: The public site is server-rendered, and legible to assistants](./0029-public-site-is-server-rendered-and-legible.md)
 
 - The public site is **server-rendered semantic HTML** — content readable without executing JavaScript; the app stays an SPA and scoring badly on agent-readiness scans is **correct**.
-- Ships `llms.txt` curated as links to maintained docs; `robots.txt` welcomes assistants on marketing pages, excludes the app host.
+- Ships `llms.txt` curated as links to maintained docs; `robots.txt` welcomes assistants on marketing pages, excludes the app host, and names `sitemap.xml`, which lists `llms.txt`'s pages in both languages with their alternates and no made-up `lastmod` (2026-12-06).
+- JSON-LD (a data block, never a script, under an unchanged CSP): home says `Organization` and `WebSite`, pricing the plans as offers generated from `site/prices.mjs`, in the page's language; nothing personal, no price the page does not show (2026-12-06).
 - **No agent write surface** (no WebMCP/A2A/MCP): ledger-derived strings are attacker-controllable and must stay data, never instruction. Read-only access is a separate future decision.
 
 ## [ADR-0030: A correlated relocation is positive evidence, and may be applied](./0030-relocation-is-positive-evidence.md)

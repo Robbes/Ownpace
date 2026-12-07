@@ -1,20 +1,25 @@
 # Prijzen
 
-**Twee getallen bepalen uw pakket:** hoeveel migraties er **tegelijk** lopen, en hoeveel gegevens u **in totaal** hebt gemigreerd.
+**Pakketten tellen in personen:** één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien personen.
 
-Uw e-mail, uw contacten, uw agenda, uw taken en uw bestanden zijn aparte migraties, en foto’s
-uit een export van Google zijn er nog één. Eén persoon die alle zes tegelijk migreert, doet er
-zes tegelijk; iemand die ze na elkaar doet, doet er één.
+Elke persoon telt voor **12 migraties tegelijk**. Een migratie is één soort gegevens — uw
+e-mail, uw contacten, uw agenda, uw bestanden of uw taken — van één account naar één account,
+en foto’s uit een export van Google zijn er nog één. Iemand die weggaat bij zowel Google als
+Microsoft, heeft er tot 10, en houdt er dus 2 over. Wie ze na elkaar migreert, doet er één
+tegelijk.
+
+Het andere getal is hoeveel gegevens u **in totaal** hebt gemigreerd. U zit op het pakket dat
+het hoogste van die twee nodig heeft.
 
 [[TIERS]]
 
 ## Wat u wilt weten voordat u betaalt
 
-**Gratis is gratis.** Zes migraties tegelijk, tot 150 GB, kosten niets: niets per maand, geen
-factuur, en geen kaart of factuurgegevens die u ons hoeft te geven. Dat is alles wat één
-persoon migreert, met één ronde per dag: de eerste direct na de start, de kleine
-dingen eerst en de bestanden als laatste. Een betaald pakket kopieert ronde na ronde. Meer dan
-150 GB brengt u naar Klein, meer dan zes migraties tegelijk naar Middel, en we vragen het u
+**Gratis is gratis.** Voor één persoon kosten 12 migraties tegelijk en tot 150 GB niets:
+niets per maand, geen factuur, en geen kaart of factuurgegevens die u ons hoeft te geven. Dat
+is alles wat één persoon migreert, met één ronde per dag: de eerste direct na de start, de
+kleine dingen eerst en de bestanden als laatste. Een betaald pakket kopieert ronde na ronde.
+Meer dan 12 migraties tegelijk, of meer dan 150 GB, brengt u naar Klein, en we vragen het u
 eerst.
 
 **U mag een hoger pakket kiezen.** Uw pakket wordt afgeleid van wat u migreert. U mag ook een

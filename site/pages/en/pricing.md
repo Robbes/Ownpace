@@ -1,20 +1,25 @@
 # Pricing
 
-**Two numbers decide your tier:** how many things you are moving **at the same time**, and how much data you have moved **in total**.
+**Plans are counted in people:** one person, two people, a family of up to five, or up to ten.
 
-Your mail, your contacts, your calendar, your tasks and your files are separate migrations,
-and photos from a Google export are one more. One person moving all six at once is six at the
-same time; one person moving them one after another is one.
+Each person counts for **12 migrations at the same time**. A migration is one kind of thing —
+your mail, your contacts, your calendar, your files or your tasks — from one account to one
+account, and photos from a Google export are one more. A person leaving both Google and
+Microsoft has up to 10, which leaves 2 to spare. Moving them one after another is one at a
+time.
+
+The other number is how much data you have moved **in total**. You are on whichever of the two
+needs the higher plan.
 
 [[TIERS]]
 
 ## The parts worth knowing before you pay
 
-**Free is free.** Six migrations at the same time, up to 150 GB, cost nothing: nothing a
-month, no invoice, and no card or billing details to give us. That is everything one person
-moves, at one pass a day: the first right after you start, the small things first and
-the files last. A paid tier copies pass after pass. More than 150 GB moves you to Small, more
-than six migrations at the same time to Medium, and we ask you before it does.
+**Free is free.** For one person, 12 migrations at the same time and up to 150 GB cost
+nothing: nothing a month, no invoice, and no card or billing details to give us. That is
+everything one person moves, at one pass a day: the first right after you start, the small
+things first and the files last. A paid tier copies pass after pass. More than 12 migrations
+at the same time, or more than 150 GB, moves you to Small, and we ask you before it does.
 
 **You may choose a higher tier.** Your tier is worked out from what you move. You may also
 choose a higher one, Small for its pace while Free would do, for example; that tier is then the

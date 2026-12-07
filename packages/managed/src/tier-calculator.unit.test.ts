@@ -9,10 +9,12 @@
  *  1. **ADR parity** — the same structurally-identical parse of ADR-0014's
  *     own Markdown table that `site/site.unit.test.ts` runs, against
  *     `MANAGED_TIERS`. A price change flows through the ADR or turns red.
- *  2. **Agreement with the site** — `site/calculator.mjs` cannot be imported
+ *  2. **Agreement with the site** — `site/prices.mjs` cannot be imported
  *     by managed CODE (site depends on nothing in the workspace, 0086 T7),
- *     but a TEST may read both: the two derivations are driven over a grid
- *     spanning every boundary and must answer identically, tier and axis.
+ *     but a TEST may read both: the two tables must agree row for row. The
+ *     site derived a tier of its own on the estimate page until the owner
+ *     removed it (2026-12-06), and this held the two derivations equal; the
+ *     site derives none now, so the tables are what is left to hold.
  *  3. **The live derivation** — `currentTier` against PGlite: the peak axis
  *     comes from `occupancy_peak` WITH T2's true-up (a standing fleet in a
  *     quiet month is counted the moment somebody asks — the documented gap,
@@ -60,7 +62,7 @@ function cents(cell: string, what: string): number {
 }
 
 /** Parse ADR-0014's tier table — structurally identical to site/site.unit.test.ts. */
-function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: number; annual: number }> {
+function tiersFromAdr(): Map<string, { people: number; paths: number; data: string; monthly: number; annual: number }> {
   const adr = readFileSync(join(repoRoot, 'docs/adr/0014-cost-recovery-billing.md'), 'utf8');
   // The table that holds NOW lives in the ADR's operative rules, amended in
   // place (ADR-0038); the narrative keeps the 2026-08-20 table as a record,
@@ -75,19 +77,25 @@ function tiersFromAdr(): Map<string, { paths: number; data: string; monthly: num
     .filter((l) => /^\|\s*\*\*[^*|]+\*\*\s*\|/.test(l));
   expect(rows.length, "ADR-0014's operative rules no longer have a four-row tier table (the owner, 2026-11-24)").toBe(4);
 
-  const out = new Map<string, { paths: number; data: string; monthly: number; annual: number }>();
+  const out = new Map<string, { people: number; paths: number; data: string; monthly: number; annual: number }>();
   for (const row of rows) {
     const c = row
       .split('|')
       .slice(1, -1)
       .map((x) => x.trim());
-    // | tier | paths at the same time | data moved | monthly | a year |
+    // | tier | people | paths at the same time | data moved | monthly | a year |
     const name = c[0]!.replace(/\*\*/g, '');
+    const people = Number(c[1]);
+    const paths = Number(c[2]);
+    expect(Number.isInteger(people) && people > 0, `ADR-0014: ${name}'s people reads "${c[1]}"`).toBe(true);
+    // Each person counts for twelve at the same time (the owner, 2026-12-06).
+    expect(paths, `ADR-0014: ${name}'s paths are not its people × 12`).toBe(people * 12);
     out.set(name.toLowerCase(), {
-      paths: Number(c[1]),
-      data: c[2]!,
-      monthly: cents(c[3]!, `${name}'s monthly`),
-      annual: cents(c[4]!, `${name}'s year`),
+      people,
+      paths,
+      data: c[3]!,
+      monthly: cents(c[4]!, `${name}'s monthly`),
+      annual: cents(c[5]!, `${name}'s year`),
     });
   }
   return out;
@@ -117,22 +125,38 @@ describe('four plans, and Extra large only in history (the owner, 2026-11-24; wo
     expect(MANAGED_TIERS.some((t) => (t.id as string) === 'xl' || t.name === 'Extra large')).toBe(false);
   });
 
-  it('keeps Large as it was: 24 at the same time, 6 TB, €40 a month and €240 a year', () => {
+  it('counts each plan in people, twelve at the same time for each (the owner, 2026-12-06)', () => {
+    expect(MANAGED_TIERS.map((t) => t.paths)).toEqual([12, 24, 60, 120]);
+    expect(MANAGED_TIERS.map((t) => t.paths / 12)).toEqual([1, 2, 5, 10]);
+  });
+
+  it('keeps Large at 6 TB, €40 a month and €240 a year, for up to ten people: 120 at the same time', () => {
     expect(MANAGED_TIERS.at(-1)).toEqual({
       id: 'large',
       name: 'Large',
-      paths: 24,
+      paths: 120,
       dataGb: 6 * GB_PER_TB,
       monthlyCents: 4000,
       annualCents: 24000,
     });
   });
 
-  it('derives nothing past Large: 25 at once, or 6 TB and a byte, is "talk to us"', () => {
-    expect(deriveTier(24, 6000).tier?.id).toBe('large');
-    expect(deriveTier(25, 0)).toEqual({ tier: null, decidedBy: 'paths' });
+  it('derives nothing past Large: 121 at once, or 6 TB and a byte, is "talk to us"', () => {
+    expect(deriveTier(120, 6000).tier?.id).toBe('large');
+    expect(deriveTier(121, 0)).toEqual({ tier: null, decidedBy: 'paths' });
     expect(deriveTier(0, 6000.001)).toEqual({ tier: null, decidedBy: 'data' });
-    expect(deriveTier(50, 15000)).toEqual({ tier: null, decidedBy: 'both' });
+    expect(deriveTier(200, 15000)).toEqual({ tier: null, decidedBy: 'both' });
+  });
+
+  it('puts the 13th at the same time on Small, and a person leaving Google and Microsoft on Free (the owner, 2026-12-06)', () => {
+    // One person leaving both: mail, contacts, calendar, files and tasks from
+    // each is ten, with two to spare.
+    expect(deriveTier(10, 0).tier?.id).toBe('free');
+    expect(deriveTier(12, 150).tier?.id).toBe('free');
+    expect(deriveTier(13, 0)).toEqual({ tier: MANAGED_TIERS[1], decidedBy: 'paths' });
+    // A family of five leaving both is fifty: Medium, where it was past Large.
+    expect(deriveTier(50, 0).tier?.id).toBe('medium');
+    expect(deriveTier(61, 0).tier?.id).toBe('large');
   });
 
   it("reads a stored 'xl' as Large, every plan as itself, and refuses an id that names none", () => {
@@ -156,35 +180,26 @@ describe('four plans, and Extra large only in history (the owner, 2026-11-24; wo
   });
 });
 
-describe('the managed derivation agrees with the site, everywhere', () => {
-  it('answers identically over a grid spanning every boundary', async () => {
+describe('the managed tiers agree with the site, row for row', () => {
+  it('has the same plans, people, paths, data and prices as site/prices.mjs', async () => {
     // prices.mjs refuses to load without the app URL (its own guard against a
     // build that forgets); the OTA test value is what its refusal names.
     process.env.OWNPACE_APP_URL ??= 'https://app.ota.ownpace.eu';
-    const site = (await import(
-      /* @vite-ignore */ join(repoRoot, 'site', 'calculator.mjs')
-    )) as {
-      deriveTier: (
-        tiers: unknown[],
-        paths: number,
-        gb: number,
-      ) => { tier: { id?: string } | null; decidedBy: string };
-    };
     const { TIERS } = (await import(
       /* @vite-ignore */ join(repoRoot, 'site', 'prices.mjs')
-    )) as { TIERS: unknown[] };
-
-    // Every edge of the four plans, and past Large, where both answer null.
-    const pathPoints = [0, 1, 5, 6, 7, 11, 12, 13, 23, 24, 25, 50, 51, 200, 201];
-    const gbPoints = [0, 1, 149, 150, 151, 499, 500, 501, 1499, 1500, 1501, 5999, 6000, 6001, 15000, 15001];
-    for (const paths of pathPoints) {
-      for (const gb of gbPoints) {
-        const ours = deriveTier(paths, gb);
-        const theirs = site.deriveTier(TIERS, paths, gb);
-        const at = `paths=${paths}, gb=${gb}`;
-        expect(ours.tier?.id ?? null, `tier disagrees at ${at}`).toBe(theirs.tier?.id ?? null);
-        expect(ours.decidedBy, `decidedBy disagrees at ${at}`).toBe(theirs.decidedBy);
-      }
+    )) as {
+      TIERS: Array<{ id: string; people: number; paths: number; dataGb: number; monthly: number; annual: number }>;
+    };
+    expect(TIERS.map((t) => t.id)).toEqual(MANAGED_TIERS.map((t) => t.id));
+    for (const [i, t] of MANAGED_TIERS.entries()) {
+      const site = TIERS[i]!;
+      expect({ paths: site.paths, dataGb: site.dataGb, monthly: site.monthly, annual: site.annual }, t.id).toEqual({
+        paths: t.paths,
+        dataGb: t.dataGb,
+        monthly: t.monthlyCents,
+        annual: t.annualCents,
+      });
+      expect(site.people * 12, `${t.id}: the site's people are not this plan's paths`).toBe(t.paths);
     }
   });
 });
@@ -192,10 +207,10 @@ describe('the managed derivation agrees with the site, everywhere', () => {
 describe('observedTier — the read-only twin', () => {
   it('answers exactly as deriveTier over the higher peak, and says which number it used', () => {
     // The whole contract: fold the live count in the way the true-up would
-    // have written it, and derive. Driven over the same boundary grid as the
-    // site parity, with recorded and live crossed both ways round — the twin
-    // must not care which of the two is the higher one.
-    const pathPoints = [0, 1, 6, 7, 12, 13, 24, 25, 50, 51];
+    // have written it, and derive. Driven over every plan's edge, with
+    // recorded and live crossed both ways round — the twin must not care
+    // which of the two is the higher one.
+    const pathPoints = [0, 1, 12, 13, 24, 25, 60, 61, 120, 121];
     const gbPoints = [0, 150, 151, 1500, 6000, 6001, 15000];
     for (const recorded of pathPoints) {
       for (const now of pathPoints) {
@@ -321,7 +336,7 @@ describe('currentTier — the live derivation, with its evidence', () => {
     ]);
     const answer = await ask();
     // The true-up wrote the mark and the derivation read it: 3 paths and
-    // nothing moved, which Free runs (six paths since 2026-10-04).
+    // nothing moved, which Free runs (twelve paths since 2026-12-06).
     expect(answer.evidence.peakPaths).toBe(3);
     expect(answer.tier?.id).toBe('free');
     expect(answer.decidedBy).toBe('both');

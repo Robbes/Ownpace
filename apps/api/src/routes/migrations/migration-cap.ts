@@ -14,12 +14,13 @@
  * So creating a migration is refused once the organisation already has
  * `MAX_MIGRATIONS_PER_ORGANISATION` that are not finished, which is every
  * status but `done`. A draft counts, because it is one press from running.
- * The number is the deployment's, not the organisation's: six, the owner's
- * decision of 2026-10-14, so the cap says what Free promises, *"six at the
- * same time"* (terms §6, and `paths: 6` in `site/prices.mjs`). It supersedes
- * T0's provisional five, which the owner accepted on 2026-09-27. A
- * per-organisation number that only an operator can write comes later, if
- * the alpha shows it is needed.
+ * The number is the deployment's, not the organisation's: twelve, what Free
+ * runs at the same time since the owner's decision of 2026-12-06, which counts
+ * plans in people and each person as twelve (`MANAGED_TIERS`, and `people: 1`
+ * in `site/prices.mjs`; its test holds the two equal). It was six from
+ * 2026-10-14, Free's *"six at the same time"*, and T0's provisional five
+ * before that. A per-organisation number that only an operator can write
+ * comes later, if the alpha shows it is needed.
  *
  * The cap is held in the transaction that writes, one create at a time per
  * organisation, as `live-link-limit.ts` holds the grant links: the lock is
@@ -34,16 +35,17 @@ import type { PgDatabase } from '@openmig/ledger';
 import type { Bilingual } from '@openmig/shared';
 
 /**
- * Six, the owner's decision of 2026-10-14: Free's *"six at the same time"*.
- * Was T0's provisional five (accepted 2026-09-27, 0143 open question 1).
+ * Twelve, one person on Free (the owner's decision of 2026-12-06). Was six
+ * (2026-10-14), and T0's provisional five before that (accepted 2026-09-27,
+ * 0143 open question 1).
  */
-export const DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION = 6;
+export const DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION = 12;
 
 /**
  * The deployment's cap, from `MAX_MIGRATIONS_PER_ORGANISATION`: unset or empty
  * is the default. Anything but a whole number of at least 1 is refused loudly,
  * as `LEDGER_RETENTION_DAYS` is: an operator who wrote `ten` believes the cap
- * is ten, and quietly holding six instead is found out by a tester.
+ * is ten, and quietly holding twelve instead is found out by a tester.
  */
 export function maxMigrationsPerOrganisationFromEnv(raw: string | undefined): number {
   if (raw === undefined || raw.trim() === '') return DEFAULT_MAX_MIGRATIONS_PER_ORGANISATION;
