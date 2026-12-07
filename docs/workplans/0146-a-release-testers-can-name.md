@@ -4,6 +4,36 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06: what alpha.32 carries, on the owner's word (T2).** The owner answered a numbered
+list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Each answer
+is recorded in its plan's task row and Status block. None is merged yet.
+
+- **Next: alpha.32** carries:
+  - **one one-way batch** (*"1 yes"*), three changes together: the unread `allow_apply_deletions`
+    column dropped ([0173 T2](./0173-deleting-by-hand-on-by-default.md)); the plan CHECKs narrowed
+    to refuse `xl`, after an operator's read of live and of a copy shows no row holds it
+    ([0180 L1](./0180-four-plans-and-the-room-past-large.md)); and one queued apply job per row,
+    through a unique index ([0164 F13](./0164-a-calendar-deletion-at-google-reaches-ownpace.md));
+  - **Zitadel v4.21.0** (*"2 yes"*), with the OTA instance's dump first and the owner's hand check
+    after, as for v4.20.6 ([0119, the Zitadel row of §2](./0119-what-runs-and-what-moves-it.md));
+  - **the giver's name at the gift door and in the yes mail** (*"4 yes"*,
+    [0177 T9](./0177-the-gifts-screens-a-free-one-that-buys-nothing.md));
+  - **a Content-Security-Policy on the appliance's screens** (*"5 yes"*,
+    [0158 T3](./0158-what-a-browser-may-do-with-the-app.md));
+  - **a second upgrade leg, from the last PostgreSQL 18 release, in CI only** (*"7 yes"*,
+    [0181 T9](./0181-an-appliances-database-carried-from-postgresql-18-to-19.md));
+  - **`check-env-agreement.sh` wired into the deploy**, if the operator's read-only run in
+    alpha.31's deploy passes (*"8 yes"*, [0167 T10](./0167-a-job-runner-on-our-own-postgres.md));
+  - and, decided earlier the same day, the version byte as a dispatcher and the key rotated
+    ([0185 T4](./0185-a-key-exchange-recorded-today-stays-closed.md)).
+- **alpha.31 or alpha.32:** Apple's export on the screens, guides and site (*"3 now"*,
+  [0171 T2](./0171-what-alpha20-adds.md)), in alpha.31 if the owner's read of its Dutch lands
+  before alpha.31 is folded, otherwise in alpha.32.
+- **alpha.31's deploy:** the operator runs `deploy/compose/check-env-agreement.sh` read-only
+  ([0167 T10](./0167-a-job-runner-on-our-own-postgres.md)).
+- **After alpha.32:** the sign-in token in an HttpOnly cookie (*"6 later"*,
+  [0158 T2](./0158-what-a-browser-may-do-with-the-app.md)).
+
 **2026-12-06: `v0.2.0-alpha.30` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-12-06. Times are UTC.
 
