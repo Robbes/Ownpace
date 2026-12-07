@@ -15,7 +15,8 @@
   gave us their name, whoever types the code sees it on that page, and in the email that lets them
   in." And §5's row for a gift gains that purpose: "showing whoever types the code the giver's
   name, if they gave one". §9 is unchanged: the name is not kept with the gift, but with the
-  member, as before. The Last updated line stays 2026-12-06; ACCEPTED_WORDS re-pins both files under 1.0.
+  member, as before. The Last updated line moved to 2026-12-07, in both languages; ACCEPTED_WORDS
+  re-pins both files under 1.0.
 
   Still 1.0, edited in place on 2026-12-06, in both languages, on the owner's words that day:
   "We have no users yet, so text versioning stayes 1.0". Why: ADR-0037's TLS floors for the named providers are built
@@ -813,7 +814,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-07
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
