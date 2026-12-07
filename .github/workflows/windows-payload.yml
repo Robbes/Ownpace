@@ -326,11 +326,33 @@ jobs:
   # win-x64 only. win-arm64, which `build` stages on a dispatch, is not run
   # here; GitHub does host Windows on arm64 (`windows-11-arm`), so it could
   # be, and a dispatch of win-arm64 skips this job and with it `release`.
+  #
+  # TWO LEGS, ONE MATRIX (workplan 0181 T9; the owner's "7 yes" of
+  # 2026-12-06). The first upgrades from the release before this build. Since
+  # alpha.28 that release is on PostgreSQL 19, so the leg opens its directory
+  # as it is, and the carry-over from 18, which every release still ships,
+  # ran on Windows in no gate. The second leg upgrades from the last release
+  # on PostgreSQL 18 by name (alpha.27, its zip as published), and refuses the
+  # plain path: it exists to carry over, keep the 18 directory and go back.
+  # Phases 1 and 2 run in both, a minute each. The second leg runs for as long
+  # as D4 keeps the carry-over, while scripts/release-line.json supports an
+  # upgrade from a release on 18; when the line moves past alpha.27, it goes
+  # with the carry-over (0181 T8), and a-carry-over-no-gate-tried.unit.test.ts
+  # fails until it is gone. The restart on the carried-over directory that the
+  # Linux leg tries is not tried here: the steps' limits already fill the
+  # 60 minutes release.yml waits for this run (see the job's limit below).
   smoke:
-    name: smoke ${{ needs.build.outputs.platform }} on windows-2025
+    name: smoke ${{ needs.build.outputs.platform }} on windows-2025, upgraded from ${{ matrix.upgrade.leg }}
     needs: build
     if: needs.build.outputs.platform == 'win-x64'
     runs-on: windows-2025
+    strategy:
+      # One leg failing does not cancel the other: a cancelled leg keeps no logs.
+      fail-fast: false
+      matrix:
+        upgrade:
+          - { leg: 'the release before', from: '', carry: false }
+          - { leg: 'the last release on PostgreSQL 18', from: 'v0.2.0-alpha.27', carry: true }
     # Every wait below is bounded on its own, and each PowerShell step has a
     # limit above the sum of its own waits, so a slow run fails a STEP: a
     # step's limit is a failure, which keeps the logs below, while the job's
@@ -667,11 +689,15 @@ jobs:
         timeout-minutes: 4
         env:
           GH_TOKEN: ${{ github.token }}
+          # The leg's release by its tag, or empty for the release before (0181 T9).
+          UPGRADE_FROM_TAG: ${{ matrix.upgrade.from }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           Set-StrictMode -Version Latest
 
+          $pin = [string]$env:UPGRADE_FROM_TAG
+          if ($pin -cne '' -and $pin -cnotmatch '^v\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "UPGRADE_FROM_TAG is '$pin', not a release tag." }
           if ($env:EXPECT_VERSION -cnotmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') { throw "EXPECT_VERSION is '$env:EXPECT_VERSION', not a version: the build job's output is missing." }
           if ([string]::IsNullOrEmpty($env:GH_TOKEN)) { throw 'GH_TOKEN is empty, so the releases cannot be listed.' }
           # Kept in this script, and out of the environment before anything
@@ -747,7 +773,10 @@ jobs:
           }
           $candidates.Sort([System.Comparison[object]] { param($p, $q) Compare-Version $q.Version $p.Version })
           $chosen = $null
+          $notPinned = 0
           foreach ($c in $candidates) {
+            # The carry-over leg (0181 T9) starts from the one release it names, and no other.
+            if ($pin -and $c.Tag -cne $pin) { $notPinned++; continue }
             $name = "ownpace-appliance-win-x64-$($c.Tag).zip"
             if ((Compare-Version $c.Version $want) -eq 0 -and (Get-TagCommit $c.Tag) -ceq $env:GITHUB_SHA) { $passed.Add(('`{0}`, whose tag is this build' -f $c.Tag)); continue }
             $assets = @($c.Release.assets | Where-Object { $_.name -ceq $name -and $_.state -ceq 'uploaded' })
@@ -755,7 +784,9 @@ jobs:
             $chosen = [pscustomobject]@{ Tag = $c.Tag; Version = $c.Version; Name = $name; Asset = $assets[0] }
             break
           }
+          if ($null -eq $chosen -and $pin) { throw "$pin, the release this leg starts from, is not a published release before this build ($want) with a Windows zip. Passed over: $($passed -join '; ')" }
           if ($null -eq $chosen) { throw "No published release before this build ($want) has a Windows zip to upgrade from. Passed over: $($passed -join '; ')" }
+          if ($pin) { $passed.Add(('{0} other releases, since this leg starts from `{1}`' -f $notPinned, $pin)) }
           Write-Host "Upgrading from $($chosen.Tag); passed over: $(if ($passed.Count -gt 0) { $passed -join '; ' } else { 'none' })"
 
           # 2. Its zip, held to the digest GitHub lists for the release's asset:
@@ -837,7 +868,7 @@ jobs:
             ''
             '| | |'
             '|---|---|'
-            ('| the release | `{0}`, the newest published before this build (`{1}`); passed over: {2} |' -f $chosen.Tag, $want, $(if ($passed.Count -gt 0) { $passed -join '; ' } else { 'none' }))
+            ('| the release | `{0}`, {1} before this build (`{2}`); passed over: {3} |' -f $chosen.Tag, $(if ($pin) { 'the last release on PostgreSQL 18, by name, published' } else { 'the newest published' }), $want, $(if ($passed.Count -gt 0) { $passed -join '; ' } else { 'none' }))
             ('| its zip | `{0}`, {1} bytes, SHA-256 `{2}`: the digest GitHub lists for the asset, so the zip the release carries now (which says nothing of where it came from) |' -f $chosen.Name, $size, $sum)
             ('| the list | {0} releases, on {1} page(s) of the releases API |' -f $releases.Count, $pages)
             ('| build stamp | `{0}`: the release''s version, and its tag''s commit |' -f $stampLines[0].Line)
@@ -887,11 +918,14 @@ jobs:
           PREVIOUS_TAG: ${{ steps.previous.outputs.tag }}
           PREVIOUS_VERSION: ${{ steps.previous.outputs.version }}
           PREVIOUS_COMMIT: ${{ steps.previous.outputs.commit }}
+          # 'true' on the carry-over leg (0181 T9), which refuses the plain path.
+          EXPECT_CARRY_OVER: ${{ matrix.upgrade.carry }}
         run: |
           $ErrorActionPreference = 'Stop'
           $ProgressPreference = 'SilentlyContinue'
           Set-StrictMode -Version Latest
 
+          if ($env:EXPECT_CARRY_OVER -cne 'true' -and $env:EXPECT_CARRY_OVER -cne 'false') { throw "EXPECT_CARRY_OVER is '$env:EXPECT_CARRY_OVER', not true or false: the matrix names no leg." }
           foreach ($name in 'PREVIOUS_TAG', 'PREVIOUS_VERSION', 'PREVIOUS_COMMIT') {
             if ([string]::IsNullOrEmpty([System.Environment]::GetEnvironmentVariable($name))) { throw "$name is empty: the step before named no release to upgrade from." }
           }
@@ -1171,7 +1205,8 @@ jobs:
             $kept = @(Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object { $_.Name.StartsWith('pglite.postgresql-', [System.StringComparison]::OrdinalIgnoreCase) })
             Write-Host "pglite\PG_VERSION read $versionBefore before this build's start and $versionAfter after it; beside it: $(if ($kept.Count -gt 0) { ($kept | ForEach-Object { $_.Name }) -join ', ' } else { 'nothing kept' })"
             if ($versionAfter -ceq $versionBefore) {
-              if ($kept.Count -gt 0) { throw "pglite\PG_VERSION stayed $versionBefore, yet $($kept[0].Name) is beside the database." }
+              if ($env:EXPECT_CARRY_OVER -ceq 'true') { throw "This leg starts from $env:PREVIOUS_TAG, the last release on PostgreSQL 18, to try the carry-over, and pglite\PG_VERSION stayed $versionBefore: nothing was carried over." }
+            if ($kept.Count -gt 0) { throw "pglite\PG_VERSION stayed $versionBefore, yet $($kept[0].Name) is beside the database." }
               $ran = 'plain'
               Write-Host 'Which path ran: the plain upgrade in place. Nothing was carried over, so there is no way back to try.'
             } else {
@@ -1231,7 +1266,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: appliance-logs-${{ needs.build.outputs.platform }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          name: appliance-logs-${{ needs.build.outputs.platform }}-${{ github.sha }}-leg-${{ strategy.job-index }}-attempt-${{ github.run_attempt }}
           path: ${{ runner.temp }}/appliance-logs
           retention-days: 14
           if-no-files-found: warn

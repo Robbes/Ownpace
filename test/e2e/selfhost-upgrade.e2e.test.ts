@@ -29,6 +29,33 @@
  *     this build's newest; the ledger's counts are the ones read before; and a
  *     pass after the upgrade completes and changes none of them.
  *
+ * THE SECOND LEG (workplan 0181 T9; the owner's "7 yes" of 2026-12-06), with
+ * UPGRADE_LEG=postgresql-18, on the PGlite night only. Since alpha.28 the
+ * release before is on PostgreSQL 19, so step 3 opens the directory as it is.
+ * This leg starts from the last release on PostgreSQL 18 instead
+ * (`scripts/previous-release.mjs --last-on-postgresql-18`, alpha.27), whose
+ * directory this build carries over to 19 at its first start. Its mapping
+ * copies only when the gate asks (`QUIET_CRON`), so what a read finds after a
+ * start is what the start left. Then, beside the four tests below:
+ *
+ *  5. Carried over: PG_VERSION 18 before and 19 after, each read by its own
+ *     engine; every row of the item table equal; one directory kept beside
+ *     it under the carry-over's name, every row of every table in it as the
+ *     release left it, read by the release's engine.
+ *  6. Restarted: this build starts again on the carried-over directory, and
+ *     its log says it carried over once, every row checked equal, and named
+ *     the kept directory at each start.
+ *  7. The way back, after the pass of step 4: the quickstart's two renames in
+ *     its helper container, the release started on the kept directory, and its
+ *     engine reading the ledger, the migrations and every item row it left.
+ *
+ * It runs for as long as D4 keeps the carry-over shipping: while
+ * `scripts/release-line.json` supports an upgrade from a release on
+ * PostgreSQL 18. When the line moves past alpha.27, the carry-over and this
+ * leg go together (0181 T8): `scripts/previous-release.mjs` then refuses to
+ * name the release, and `scripts/a-carry-over-no-gate-tried.unit.test.ts`
+ * fails until the workflow's two steps for it are gone.
+ *
  * What it does not prove: a newer Postgres server (the database image is this
  * checkout's on both sides), Windows (0181 T5), or the managed edition. And
  * when the two sides carry the same migrations it says so: the upgrade is then
@@ -64,14 +91,19 @@ import {
   PGLITE_READ,
   UPGRADE_MAPPING_ID,
   backendOf,
+  carriedOver,
+  carryOverLog,
   folderMade,
   folderTakenBack,
   ledgerCounts,
+  legOf,
   migrationsCrossed,
   pgliteRead,
   prefixFolderPath,
   upgradeComposeFiles,
   upgradeMapping,
+  wayBack,
+  wayBackCommands,
   type DatabaseRead,
   type MappingFile,
 } from './upgrade-gate-lib.ts';
@@ -83,6 +115,12 @@ const PROJECT = 'ownpace-upgrade-gate';
 const OVERRIDE = process.env.SELFHOST_COMPOSE_OVERRIDE ?? '';
 const BACKEND = backendOf(OVERRIDE);
 const FILES = upgradeComposeFiles(OVERRIDE);
+/** Which leg: the release before (the default), or the last release on PostgreSQL 18 (0181 T9). */
+const LEG = legOf(process.env.UPGRADE_LEG ?? '', BACKEND);
+const CARRY = LEG === 'postgresql-18';
+/** Where the PGlite appliance keeps its database (compose.pglite.yml), and the volume that holds it. */
+const PGLITE_ROOT = '/data/state';
+const VOLUME = `${PROJECT}_appdata`;
 const PG_USER = process.env.POSTGRES_USER || 'openmigrate';
 const PG_DB = process.env.POSTGRES_DB || 'openmigrate';
 
@@ -140,15 +178,30 @@ async function readTheDatabase(image: string, then: 'start it again' | 'leave it
     };
   }
   compose(image, 'stop', '--timeout', '60', 'app');
-  const read = pgliteRead(
-    compose(image, 'run', '--rm', '--no-deps', '-T', '--name', `${PROJECT}-read`, 'app', '--input-type=module', '-e', PGLITE_READ),
-  );
-  if (then === 'start it again') {
-    compose(image, 'up', '-d', '--no-build', '--no-deps', '--wait', 'app');
-    await waitHealthy(`the appliance (${image}) after its database was read`);
-  }
+  const read = readADirectory(image, 'pglite');
+  if (then === 'start it again') await startAgain(image);
   return read;
 }
+
+/**
+ * A PGlite directory on the gate's volume, read by `image`'s own Node and
+ * PGlite in a one-off container, the appliance stopped: the database, or the
+ * directory a carry-over kept beside it (0181 T9).
+ */
+function readADirectory(image: string, name: string): DatabaseRead {
+  return pgliteRead(
+    compose(image, 'run', '--rm', '--no-deps', '-T', '-e', `SELFHOST_PGLITE_DIR=${PGLITE_ROOT}/${name}`, '--name', `${PROJECT}-read`, 'app', '--input-type=module', '-e', PGLITE_READ),
+  );
+}
+
+/** The appliance started again on the same volumes, as it was, and serving. */
+async function startAgain(image: string): Promise<void> {
+  compose(image, 'up', '-d', '--no-build', '--no-deps', '--wait', 'app');
+  await waitHealthy(`the appliance (${image}) after its database was read`);
+}
+
+/** The appliance's whole log, every start of its container. */
+const applianceLog = (image: string): string => compose(image, 'logs', 'app', '--no-color');
 
 /** A pass of every data type, each read once no pass is running. */
 async function passEveryDomain(): Promise<Record<string, DomainStatus | null>> {
@@ -185,6 +238,10 @@ const down = (): void => {
 let releasedPass: Record<string, DomainStatus | null> = {};
 let before: DatabaseRead = { ledger: {}, migrations: [] };
 let afterTheUpgrade: DatabaseRead = { ledger: {}, migrations: [] };
+/** The carry-over leg's: the directory kept beside the database, read by the released engine after the upgrade. */
+let theKept: DatabaseRead = { ledger: {}, migrations: [] };
+/** How many times this build has started on the upgraded database, for the log's count. */
+let startsOfThisBuild = 0;
 
 describe('the upgrade gate: the previous release, with data, upgraded in place to this build', () => {
   beforeAll(async () => {
@@ -195,7 +252,7 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
       );
     }
     const prepared = JSON.parse(readFileSync('deploy/selfhost/config/mapping.json', 'utf8')) as MappingFile;
-    writeFileSync(join(configDir, 'mapping.json'), JSON.stringify(upgradeMapping(prepared), null, 2));
+    writeFileSync(join(configDir, 'mapping.json'), JSON.stringify(upgradeMapping(prepared, LEG), null, 2));
     // The appliance runs as uid 10001, and its launcher writes a probe file here.
     chmodSync(configDir, 0o777);
     chmodSync(join(configDir, 'mapping.json'), 0o644);
@@ -213,7 +270,18 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     // The upgrade: this build's image on the same volumes. A Postgres database stays up.
     compose(TO_IMAGE, 'up', '-d', '--no-build', '--no-deps', '--force-recreate', '--wait', 'app');
     await waitHealthy(`the upgraded appliance (${TO_IMAGE})`);
-    afterTheUpgrade = await readTheDatabase(TO_IMAGE, 'start it again');
+    startsOfThisBuild = 1;
+    if (!CARRY) {
+      afterTheUpgrade = await readTheDatabase(TO_IMAGE, 'start it again');
+      return;
+    }
+    // The carry-over leg: the carried-over directory read before anything else
+    // starts, then the kept one by the released engine, then this build again.
+    afterTheUpgrade = await readTheDatabase(TO_IMAGE, 'leave it stopped');
+    const kept = afterTheUpgrade.pglite?.kept ?? [];
+    if (kept.length === 1) theKept = readADirectory(FROM_IMAGE, kept[0]!);
+    await startAgain(TO_IMAGE);
+    startsOfThisBuild = 2;
   }, 900_000);
 
   afterAll(async () => {
@@ -253,6 +321,23 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     expect(afterTheUpgrade.ledger).toEqual(before.ledger);
   });
 
+  it.runIf(CARRY)(
+    'carried over from PostgreSQL 18: every item row equal, and the 18 directory kept untouched beside it (0181 T9)',
+    () => {
+      const { keptName, changedByTheStart } = carriedOver({ before, after: afterTheUpgrade, kept: theKept });
+      console.log(
+        `[upgrade] carried over from PostgreSQL ${before.pglite?.engine} to ${afterTheUpgrade.pglite?.engine}; ` +
+          `kept ${keptName}; every row of item equal (${afterTheUpgrade.pglite?.tables.item}); ` +
+          `the tables this build's start wrote to: ${changedByTheStart.join(', ') || 'none'}`,
+      );
+    },
+  );
+
+  it.runIf(CARRY)('restarted on the carried-over database: carried over once, the kept directory named at each start', () => {
+    const { named } = carryOverLog(applianceLog(TO_IMAGE), startsOfThisBuild);
+    console.log(`[upgrade] ${startsOfThisBuild} starts of this build, carried over at the first, the kept directory named ${named} time(s)`);
+  });
+
   it('a pass after the upgrade completes, every data type, and changes none of the counts', async () => {
     const after = await passEveryDomain();
     for (const domain of DOMAINS) {
@@ -263,4 +348,21 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     }
     expect((await readTheDatabase(TO_IMAGE, 'leave it stopped')).ledger).toEqual(before.ledger);
   }, 600_000);
+
+  it.runIf(CARRY)(
+    "the way back: the quickstart's two renames, and the release before opens the kept directory with what it left (0181 T9)",
+    async () => {
+      // This build is stopped: the pass above ended with a read that leaves it so.
+      const keptName = afterTheUpgrade.pglite!.kept[0]!;
+      for (const args of wayBackCommands(VOLUME, keptName)) {
+        execFileSync('docker', args, { stdio: ['ignore', 'inherit', 'inherit'] });
+      }
+      compose(FROM_IMAGE, 'up', '-d', '--no-build', '--no-deps', '--force-recreate', '--wait', 'app');
+      await waitHealthy(`the release before (${FROM_IMAGE}), on the kept directory`);
+      const back = await readTheDatabase(FROM_IMAGE, 'leave it stopped');
+      expect(wayBack({ before, back })).toBe(true);
+      console.log(`[upgrade] the way back: ${keptName} renamed pglite, opened by PostgreSQL ${back.pglite?.engine}, every item row as the release left it`);
+    },
+    300_000,
+  );
 });

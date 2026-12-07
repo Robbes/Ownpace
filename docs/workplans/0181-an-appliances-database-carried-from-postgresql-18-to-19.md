@@ -2,7 +2,45 @@
 
 > **In one line:** PGlite 0.6 is PostgreSQL 19, and it cannot open the PostgreSQL 18 directory every PGlite appliance holds today: how that data is carried over at the appliance's first start, how that is proved on Linux and Windows, the way back, and the owner's six decisions.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-07: T9 built, for alpha.32, not merged.** On
+`claude/ownpace-public-readiness-y7orc6-a32-pg18-upgrade-leg`, from `main` at `856e04f6`, to
+merge after alpha.31's tag. A second leg of each upgrade gate, in CI only, from `v0.2.0-alpha.27`,
+the last release on PostgreSQL 18, as it was published. *In CI only* is read as the owner's
+answer says it: in the two gates that run on GitHub's runners and the self-hosted one, beside the
+ones that start from the release before; not in the drill a person runs before a release
+(`scripts/upgrade-drill.sh` already takes any tag), and not in the Release preflight.
+- **Linux, `e2e.yml`.** Two steps after the upgrade gate, on the PGlite night and a PGlite
+  dispatch only (a Postgres appliance has no PGlite directory): `scripts/previous-release.mjs
+  --last-on-postgresql-18` names the release, and `scripts/release-image-by-digest.sh`, now the
+  first leg's check too, pulls it by digest once both signature checks hold. Then the same test,
+  `selfhost-upgrade.e2e.test.ts`, with `UPGRADE_LEG=postgresql-18`: its mapping copies only when the
+  gate asks, so a read after a start is what the start left. It requires `PG_VERSION` 18 before and
+  19 after, each read by its own engine; every row of the item table equal, by count and the md5
+  of every row as text; one `pglite.postgresql-18-<UTC stamp>` kept beside it, holding every row of
+  every table and the migrations as the release left them, read by alpha.27's engine; a restart,
+  whose log says it carried over once, every row checked equal, and named the kept directory at
+  each start; the pass of the first leg; then the way back as the quickstart gives it, its two
+  renames in its helper container, alpha.27 started on the kept directory and its engine reading
+  the ledger, the migrations and every item row it left.
+- **Windows, `windows-payload.yml`.** The same gap: its upgrade phase starts from the newest
+  release before the build. Its `smoke` job is now a matrix of two legs; the second pins
+  `v0.2.0-alpha.27`'s published zip, held to the digest the release lists, and refuses the plain
+  path. Phase 5's checks are unchanged: carried over, every item by digest, the kept directory,
+  the way back. **Not added there: the restart** on the carried-over directory. The steps' limits
+  already fill the 60 minutes `release.yml` waits for the run (build 6, smoke 40, release 10,
+  four to spare), so a further start does not fit without moving that wait; the Linux leg tries it.
+- **Where it ends.** Both legs run while D4 keeps the carry-over: while `release-line.json`'s
+  oldest supported ledger release is alpha.27 or older. When the owner moves it past alpha.27,
+  `previous-release.mjs` refuses to name the release and
+  `scripts/a-carry-over-no-gate-tried.unit.test.ts` fails until both legs are gone, with T8.
+- **Proved off the stack.** The new and changed cases failed first (29 of them, for the missing
+  functions and steps), then passed; lint, typecheck, the unit suite, actionlint (the same 14
+  findings as on `main`, none on a changed line), zizmor 1.33.1 (no findings, as on `main`),
+  shellcheck on the new script, and the docs checks. **Not yet proved on the stack:** neither
+  workflow runs on a pull request, so the PGlite E2E and the Windows payload are to be dispatched
+  on the branch, and their runs named here.
 
 **2026-12-06: T9 decided for alpha.32, and the merged rows brought up to date.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*.
 Item 7, *"7 yes"*: a second upgrade leg, from the last PostgreSQL 18 release, in alpha.32, in CI
@@ -269,7 +307,7 @@ before T5.
 | T6 The tests' engine | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
 | T7 Docs and the release notes | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28; the drill reads the carry-over since #2314 (`b292fc63`, 2026-12-03, alpha.28) | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
-| T9 A second upgrade leg, from the last PostgreSQL 18 release | builder | 📋 **Decided 2026-12-06 for alpha.32, in CI only** | The gap #2296's review recorded (Status, 2026-12-02): since alpha.28 was published, the upgrade gates start from a PostgreSQL 19 release, so the carry-over and its way back run in none of them. A second leg starts from the last PostgreSQL 18 release, alpha.27, for as long as D4 keeps the carry-over shipping (§7.1). The owner, 2026-12-06: *"7 yes"* (Status). |
+| T9 A second upgrade leg, from the last PostgreSQL 18 release | builder | 🟡 **Built 2026-12-07 for alpha.32, in CI only; not merged**, its E2E (PGlite) and Windows runs owed (Status) | The gap #2296's review recorded (Status, 2026-12-02): since alpha.28 was published, the upgrade gates start from a PostgreSQL 19 release, so the carry-over and its way back run in none of them. A second leg starts from the last PostgreSQL 18 release, alpha.27, for as long as D4 keeps the carry-over shipping (§7.1). The owner, 2026-12-06: *"7 yes"* (Status). Built 2026-12-07: `e2e.yml`'s PGlite night (carried over, every row, restarted, the way back) and a second leg of `windows-payload.yml`'s smoke (no restart there: its time is full); both end with T8, held by `a-carry-over-no-gate-tried.unit.test.ts`. |
 
 ## 1. In short
 
