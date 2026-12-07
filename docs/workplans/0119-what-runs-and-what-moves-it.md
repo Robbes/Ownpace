@@ -51,8 +51,83 @@ the four behind. The owner, 2026-12-06: *"I waive the nights and waiting."* Each
   lookup; `cmd/root.go` and `config/config.go` do not change, so `MP_DISABLE_VERSION_CHECK` holds
   (`a-service-that-phones-home` moved to v1.34.1). No schema script is added, so a rollback is the
   v1.34.0 digest. Its linux/amd64 `/mailpit` is Go 1.27.4, `CGO_ENABLED=0`, `+dirty` as v1.34.0's,
-  on Alpine 3.24.4. **Not proved here:** a stack running it; E2E (managed) is not dispatched on
-  the branch, so its first run on v1.34.1 is the nightly after the merge.
+  on Alpine 3.24.4. **Proved after:** E2E (managed) #668, dispatched on the branch at `8766ebac`
+  (2026-12-06, 23:33 to 23:40 UTC), recreated the test stack's Mailpit on v1.34.1, which came up
+  healthy, and passed.
+
+**2026-12-06: hadolint blocks, in alpha.31 (§3 item 14).** The owner's decision of 2026-11-19 was
+report only first, blocking once the two Trigger.dev Dockerfiles had had their pass; alpha.18
+removed both (0167 T9). `scripts/hadolint-report.mjs` now exits 1, on every event, when hadolint
+reports a finding neither `EXCEPTIONS` nor `KNOWN_FINDINGS` explains, with an error annotation at
+its file and line; hadolint itself still runs with `--no-fail`, since it cannot read those lists.
+A Dockerfile left unlinted still only warns on a pull request. The job is renamed from
+`hadolint (report only)` to `hadolint`, the check `docs/testing.md` and
+`every-pr-check-is-classified` now list as required alongside `ci-complete`. **Proved:** the
+pinned image, fetched by its index digest `32dac941…` from Google's mirror of Docker Hub (its
+amd64 manifest `fdf19d02…` and one layer each hashing to their digests), and its `/bin/hadolint`
+(2.15.1) run by the report's own `run()` over `main`'s ten Dockerfiles: two findings, the
+pooler's DL3066 at lines 177 and 209, both explained by `EXCEPTIONS`, exit 0; with
+`RUN cd /tmp && true` planted at the end of a scratch copy of `apps/api/Dockerfile`, DL3003 at
+line 224, not known, exit 1 on a pull request and on a push. The guard plants the same in a
+test against a stubbed docker. **Owed, the owner's step:** add `hadolint` to the ruleset that
+holds `main`'s required checks, with GitHub Actions as its source; until then a red one does not
+stop a merge.
+
+**2026-12-06, later: CI's Schemathesis moves to 4.35.0, inside its three-day floor, for alpha.31
+(the pin watch of 2026-12-05).** The owner, 2026-12-06: *"I waive the nights and waiting."* Read on
+2026-12-06: the tag's index digest `ea0be63919ce…`, as the Docker-Content-Digest of its manifest
+from Docker Hub's registry (whose body hashes to it) and from Docker Hub's tag API, which gives its
+push as 2026-12-04 11:31:48 UTC (PyPI's upload, 11:28 UTC); in it, linux/amd64 `42712abd…` and
+linux/arm64 `5c4d9834…`, beside two attestation manifests, as in 4.34.4's. Upstream's notes for
+4.35.0, read in the source distribution on PyPI (matching the SHA-256 PyPI gives for it): the
+coverage phase also probes for server errors on a malformed `Accept` or `Content-Type` header;
+fuzzing ends an operation after 30 responses in a row with nothing new; `--seed` runs send the same
+requests after a run that saved a failure; and some forty fixes, among them false `ignored_auth`
+failures and generated credentials sent beside `-H` credentials for alternative security schemes,
+and several false positives in checks this scan does not run. None is marked a security fix.
+Against 4.34.4, read in both source distributions: `src/schemathesis/cli/json_report.py`, which
+writes the report `scripts/schemathesis-report.mjs` reads, is the same byte for byte; every `st run`
+option the script passes is still taken, and the config file's top-level `headers` is still in its
+schema. One failure code is new: ST121, `AcceptServerError` (`src/schemathesis/core/failures.py`),
+a server error on a malformed `Accept` header, reported by `not_a_server_error`, one of the two
+checks that will block after 0178 T8. A code `CODES` does not name is listed under no check, so
+`CODES` now maps ST121 to `not_a_server_error`, and `a-scan-that-tried-the-running-api` holds it.
+Moved in `schemathesis.yml`'s `SCHEMATHESIS_IMAGE` and the comment above it, in `SCHEMATHESIS` in
+`a-scan-that-tried-the-running-api`, and in `docs/testing.md`. A newer Schemathesis can try more or
+fewer cases with the same settings, so the workflow, dispatched on the branch, is read against
+`main`'s nights. Schemathesis run 47710180003, dispatched on the branch at `df17abcf`, from 22:27 to
+22:29 UTC, passed: it tested all 201 operations, and the proof against the known-bad server held.
+The two checks that will block after 0178 T8 read 0 each, `ignored_auth` and `not_a_server_error`,
+as on `main`'s last three nights (47641017059, 47513357616, 47260464324), so no ST121 was raised;
+`response_schema_conformance` read 0, as there; `status_code_conformance`, which blocks nothing,
+flagged 2 operations where each of those nights flagged 3; the second identity read as on `main`
+(leak 0, answered 12, other 14, refused 186, not asked 27). The summary counts and never names an
+operation, so which one no longer reads is not known from it. No new finding.
+
+**2026-12-06, later: CI's Semgrep moves to 1.188.0, inside its three-day floor, for alpha.31 (the
+pin watch of 2026-12-05).** The owner, 2026-12-06: *"I waive the nights and waiting."* Read on
+2026-12-06: the tag's index digest `6b9720fe4840…`, as the Docker-Content-Digest of its manifest
+from Docker Hub's registry (whose body hashes to it) and from Docker Hub's tag API, which gives its
+push as 2026-12-02 23:43:43 UTC; in it, linux/amd64 `fd795536…` and linux/arm64 `182ff705…`.
+Upstream's notes for 1.188.0 (`CHANGELOG.md` at the tag `v1.188.0`): the JavaScript, TypeScript
+and TSX grammar (v0.25.0) reads `using` and `await using` declarations; TypeScript namespaces,
+generic calls with `typeof import(...)`, static blocks and TSX character references parse as
+they should; `$...X` inside an array pattern binds the rest; rule `paths.include` and
+`paths.exclude` patterns with an inner slash now match from the project root; `--x-parmap` is
+deprecated. None is marked a security fix. Its `semgrep_interfaces/lang.json`, read from both
+releases' source distributions on PyPI (each matching the SHA-256 PyPI gives for it), is
+1.187.0's byte for byte, so `scripts/semgrep-report.mjs` reads files by the same extensions. The
+rules are fetched from the registry by id at run time, so whether the path change touches one of
+them is read in the scan itself. Moved in `semgrep.yml`'s `SEMGREP_IMAGE` and the comment above
+it, in `SEMGREP` in `a-finding-only-an-outside-check-saw`, and in `docs/testing.md`. A newer
+Semgrep can read more or fewer spots with the same rules, so the job's summary on the pull request
+is read against `main`'s. On its pull request (#2345) Semgrep 1.188.0 scanned the same 2,761 files
+as 1.187.0 on `main` at `10494e06`, and listed the same 195 spots, line for line (163
+`detect-non-literal-regexp`, 29 `detect-redos`, one each of `js-open-redirect-from-function`,
+`path-join-resolve-traversal` and `unknown-value-with-script-tag`), with none from the rule that
+blocks. Its notes on what it could not read in full fell from 270 to 16, the parsing fixes its notes
+name; the places its taint analysis timed out were 7, where `main`'s run had 9 and another run of
+1.187.0 the same evening 7. No new finding.
 
 **2026-12-06: each published image builds its two platforms on runners of their own, and the
 emulator's binfmt pin goes.** The owner, asked whether to build the images natively in alpha.30:
@@ -11755,7 +11830,10 @@ is beside each; none is urgent tonight.
     only first, blocking only after the two Trigger.dev Dockerfiles
     (`deploy/compose/trigger.dev/Dockerfile`, `deploy/compose/supervisor/Dockerfile`) have had
     their pass. Built as `.github/workflows/hadolint.yml`, with `.hadolint.yaml` ignoring those
-    two rules and nothing else (the Status entry of 2026-11-19 on hadolint).
+    two rules and nothing else (the Status entry of 2026-11-19 on hadolint). **Blocking since
+    alpha.31:** alpha.18 removed both Trigger.dev Dockerfiles (0167 T9), and a finding neither
+    `EXCEPTIONS` nor `KNOWN_FINDINGS` explains now fails the job, renamed `hadolint` (the Status
+    entry of 2026-12-06 on hadolint). Requiring it is the owner's step in the ruleset.
 
 ## 4. Not done, honestly
 

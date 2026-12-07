@@ -110,22 +110,20 @@ overrides:
   # 2026-08-04 sweep. Scoped per major, like the entries above, so a package
   # that legitimately wants a different line is not forced off it.
   #
-  # The rest are transitive under DEV tooling (testcontainers, cyclonedx-npm,
-  # eslint) and reach no shipped runtime code. Pinned anyway: they are real
-  # advisories, they surface in code scanning, and an audit whose noise is
-  # tolerated is an audit nobody reads.
-  #   fast-uri   host confusion via backslash authority
+  # The rest are transitive under DEV tooling (testcontainers, eslint) and
+  # reach no shipped runtime code. Pinned anyway: they are real advisories,
+  # they surface in code scanning, and an audit whose noise is tolerated is an
+  # audit nobody reads.
   #   ip-address leading-zero octets decoded as decimal
   #   undici     five advisories, one fix (>=8.9.0)
-  # Raised 2026-10-03: GHSA-hrr3-gc8f-f4qj (MODERATE, dev-only via ajv), host case
-  # normalised inconsistently through percent-encoded octets, fixed in 3.1.8.
+  # fast-uri's floor stood here too (2026-08-04, raised 2026-09-09 and 2026-10-03) until
+  # alpha.31: see the note on the CycloneDX tool, below.
   # 2026-11-23 (alpha.18, workplan 0167 T9). Trigger.dev's removal took the packages twelve
   # entries here held, and the entries with them: ws, engine.io-client, @opentelemetry/core,
   # engine.io, socket.io-parser (PRODUCTION, via @trigger.dev/core) and systeminformation
   # (PRODUCTION, via its @opentelemetry/host-metrics); tar; and, through the deploy CLI, zod's
   # 4.x floor (nothing below 4.6.6 is left), deepmerge-ts, effect, hono and @hono/node-server.
   # No package in the lockfile matched any of them any more.
-  fast-uri@<3.1.8: ^3.1.8
   ip-address@<10.3.1: ^10.3.1
   undici@>=8.0.0 <8.9.0: ^8.9.0
   # 2026-08-08. nanoid, two advisories with two different fix floors on the 3.x
@@ -163,29 +161,18 @@ overrides:
   # parses query strings through express, so it is not reachable there, but
   # the floor moves with the advisory, as every entry here does.
   qs@<6.16.1: ^6.16.1
-  # 2026-09-09. Six HIGH advisories, all DEV-ONLY and all arriving through one
-  # package: @cyclonedx/cyclonedx-npm, the SBOM generator this repository runs
-  # in security-scan.yml. 6.0.1 is the latest release, so there is no bump to
-  # take — a pin is the only route.
-  #
-  # fast-uri's floor RAISED from 3.1.5 (set 2026-08-04, above) to 3.1.6. Four
-  # new advisories landed past the old floor, so the pin that was correct five
-  # weeks ago now lets all four through. Reached via ajv <- cyclonedx-library.
-  #   host confusion via skipped IDN canonicalization on scheme-relative refs
-  #   host confusion via percent-encoded scheme normalization
-  #   SSRF via malformed IPv6 normalization
-  #   SSRF via repeated hostname percent-decoding
-  #
-  # js-yaml is NEW here. Reached via xmlbuilder2 <- cyclonedx-library. Two
-  # advisories, two floors, and the higher one covers both — the same shape as
-  # the nanoid entry above, and the same trap: reading only the first would
-  # have stopped at 4.3.1 and left the second one live.
-  #   CVE-2026-59870  quadratic CPU in !!omap resolution   fixed 4.3.1
-  #   maxTotalMergeKeys does not bound empty merge sources fixed 4.3.2
-  #
-  # One version of each is in the tree (fast-uri 3.1.5, js-yaml 4.3.0), so
-  # neither needs the per-major scoping the entries above use.
-  js-yaml@<4.3.2: ^4.3.2
+  # THE CYCLONEDX TOOL'S ENTRIES, GONE WITH IT (alpha.31, workplan 0006 §Q). From 2026-09-09
+  # this file held fast-uri's floor (raised then to 3.1.6, later 3.1.8) and js-yaml's (4.3.2)
+  # for six HIGH advisories that all arrived through @cyclonedx/cyclonedx-npm, the SBOM
+  # generator security-scan.yml ran: fast-uri via ajv, js-yaml via xmlbuilder2, both under
+  # @cyclonedx/cyclonedx-library, and nothing else in the tree held either. From 2026-10-03 it
+  # also removed libxmljs2 ("-"), the tool's optional XML validator, which carried node-gyp ->
+  # make-fetch-happen -> http-cache-semantics into the tree. `pnpm sbom` has written bom.json
+  # since alpha.20 and nothing runs the tool now, so it left the root's devDependencies, and with
+  # it every package these three entries were for: the lockfile holds none, and an entry for a
+  # package the tree does not hold guards nothing and reads as if it did. js-yaml@4.3.2 left the
+  # cooldown exceptions below for the same reason. `a-bill-of-materials-that-read-one-package-json`
+  # holds that none comes back unnoticed.
   #
   # esbuild GHSA-67mh-4wv8-2f99, and the reasoning that used to keep it out of this file.
   #
@@ -257,19 +244,6 @@ overrides:
   # 1.16.2 changes one check, `instanceof Array` to `Array.isArray`. Published 2026-10-25 21:32
   # UTC, past the cooldown below since 2026-10-28, so again no minimumReleaseAgeExclude entry.
   "follow-redirects@<1.16.2": ^1.16.2
-  #
-  # libxmljs2 is NOT INSTALLED, on purpose. It is optional for the CycloneDX SBOM tool (an
-  # optional dependency of cyclonedx-npm and an optional peer of cyclonedx-library), which uses it
-  # for one thing: validating an XML SBOM against its schema. The security scan writes JSON
-  # (`--output-format JSON`), so it was never called. It was still installed, a native module built
-  # from source on every install, and it carried node-gyp -> make-fetch-happen ->
-  # http-cache-semantics into the tree, where GHSA-ch52-4w7c-c8xp (HIGH) is fixed in a 4.2.1
-  # nobody has published. No pin could lift that, and the gate blocks every pull request at high.
-  # "-" removes the package from every path, the optional dependency and the library's optional
-  # peer alike, so the path is gone instead of waiting for a release. Its build approval went with
-  # it (`allowBuilds`, above). An XML SBOM would need it back: take this line out with that switch,
-  # and approve the build again.
-  libxmljs2: "-"
 # A COOLDOWN ON BRAND-NEW RELEASES. Owner's decision, 2026-09-09: three days.
 #
 # THE UNIT IS MINUTES, NOT DAYS. 4320 = 3 days. Writing `3` here means three MINUTES and
@@ -328,5 +302,4 @@ minimumReleaseAgeExclude:
   # Security fix inside the cooldown (GHSA-27r3-jxmh-p828, the override above); expires by itself
   # once the tree moves past 2.4.0.
   - body-parser@2.4.0
-  - js-yaml@4.3.2
   - esbuild@0.25.12
