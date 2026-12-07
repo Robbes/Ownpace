@@ -45,6 +45,7 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml',
 };
 
 let browser: Browser;
@@ -56,8 +57,12 @@ let base: string;
  * `site/dist`. The site build serves from `dist` alone; the Alpha build below
  * serves its pages from memory, with the assets the site build wrote.
  */
-async function serve(pages: ReadonlyMap<string, string> = new Map()): Promise<{ server: Server; origin: string }> {
+async function serve(
+  pages: ReadonlyMap<string, string> = new Map(),
+  headers: Readonly<Record<string, string>> = {},
+): Promise<{ server: Server; origin: string }> {
   const server = createServer((req, res) => {
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
     const path = (req.url ?? '/').split('?')[0]!;
     const wanted = path.endsWith('/') ? `${path}index.html` : path;
     const page = pages.get(wanted);
@@ -644,4 +649,85 @@ describe('during the Alpha, every page says it under the header (0152 T1 (a))', 
     expect(await plain.page.$$eval('.visitor-line', (l) => l.length), 'a build without the setting says the line').toBe(0);
     await plain.page.close();
   }, 60_000);
+});
+
+/**
+ * THE SITEMAP AND THE STRUCTURED DATA, AS A BROWSER READS THEM (the owner,
+ * 2026-12-06: sitemap and structured data in alpha.31).
+ *
+ * `site/a-sitemap-and-structured-data.unit.test.ts` holds what they say. This
+ * asks two things only a browser answers: that the sitemap the build wrote is
+ * XML an XML parser accepts, and that the JSON-LD blocks, under the policy
+ * `deploy/compose/www-nginx.conf` sends (read from that file, not copied),
+ * are read as data and refused nothing. A page with an ordinary inline script
+ * under the same policy is the control: its refusal shows the listener hears
+ * one, so the silence on the real pages is not a deaf listener.
+ */
+describe('the sitemap and the structured data, in a browser', () => {
+  const CSP = /set \$csp_strict "([^"]+)"/.exec(readFileSync(join(REPO, 'deploy', 'compose', 'www-nginx.conf'), 'utf8'))![1]!;
+  const CONTROL = '<!doctype html><html><head><title>control</title><script>document.title = "ran";</script></head><body></body></html>';
+  let strict: { server: Server; origin: string } | undefined;
+
+  beforeAll(async () => {
+    strict = await serve(new Map([['/control.html', CONTROL]]), { 'content-security-policy': CSP });
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((r) => (strict ? strict.server.close(() => r()) : r()));
+  });
+
+  /** A page under the policy, and every refusal the browser reported on it. */
+  async function underPolicy(path: string): Promise<{ page: Page; refused: string[] }> {
+    const page = await browser.newPage();
+    const refused: string[] = [];
+    page.on('console', (m) => {
+      if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+    });
+    await page.goto(`${strict!.origin}${path}`, { waitUntil: 'networkidle' });
+    return { page, refused };
+  }
+
+  it('wrote a sitemap an XML parser accepts, every <loc> absolute', async () => {
+    expect(existsSync(join(DIST, 'sitemap.xml')), 'site/build.mjs wrote no sitemap.xml').toBe(true);
+    const { page } = await open('/');
+    const read = await page.evaluate(async () => {
+      const text = await (await fetch('/sitemap.xml')).text();
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      const urls = [...doc.getElementsByTagNameNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'url')];
+      return {
+        error: doc.getElementsByTagName('parsererror').length,
+        root: doc.documentElement.namespaceURI,
+        locs: urls.map((u) => u.getElementsByTagNameNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'loc')[0]?.textContent ?? ''),
+        alternates: urls.map((u) => u.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'link').length),
+      };
+    });
+    expect(read.error, 'sitemap.xml is not well-formed XML').toBe(0);
+    expect(read.root).toBe('http://www.sitemaps.org/schemas/sitemap/0.9');
+    expect(read.locs.length).toBeGreaterThan(0);
+    for (const loc of read.locs) expect(loc).toMatch(/^https:\/\/www\.ownpace\.eu\//);
+    for (const n of read.alternates) expect(n, 'a <url> without its alternates').toBe(3);
+    // A test build's robots.txt disallows everything and names no sitemap.
+    expect(readFileSync(join(DIST, 'robots.txt'), 'utf8')).not.toContain('Sitemap:');
+    await page.close();
+  }, 60_000);
+
+  it('hears the policy refuse an ordinary inline script — the control', async () => {
+    const { page, refused } = await underPolicy('/control.html');
+    expect(await page.title(), 'the control script ran under a policy that refuses scripts').toBe('control');
+    expect(refused.length, 'the browser reported no refusal, so silence below would prove nothing').toBeGreaterThan(0);
+    await page.close();
+  }, 60_000);
+
+  it('reads the JSON-LD as data under the site’s policy, and is refused nothing', async () => {
+    for (const path of ['/', '/nl/', '/pricing.html', '/nl/prijzen.html']) {
+      const { page, refused } = await underPolicy(path);
+      const blocks = await page.evaluate(() =>
+        [...document.querySelectorAll('script')].map((s) => ({ type: s.type, data: JSON.parse(s.textContent ?? '') as unknown })),
+      );
+      expect(blocks.length, `${path} carries no JSON-LD`).toBeGreaterThan(0);
+      for (const b of blocks) expect(b.type).toBe('application/ld+json');
+      expect(refused, `${path}: the policy refused something`).toEqual([]);
+      await page.close();
+    }
+  }, 90_000);
 });

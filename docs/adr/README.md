@@ -60,7 +60,7 @@ first.
 | [0026](./0026-one-operating-ui-one-contract.md) | One operating UI, one contract, both editions | Accepted |
 | [0027](./0027-windows-packaging-shell.md) | The Windows appliance ships as a service with a shortcut, not a native shell | Accepted — amended thrice: a **scheduled task**, not a Service, with bundled Node, premises measured 2026-08-09; **consolidated 2026-10-03**; its Node follows the self-host image since 2026-10-21 |
 | [0028](./0028-pglite-appliance-persistence.md) | PGlite as the appliance's embedded persistence (amends ADR-0023) | Accepted |
-| [0029](./0029-public-site-is-server-rendered-and-legible.md) | The public site is server-rendered, and legible to assistants | Accepted |
+| [0029](./0029-public-site-is-server-rendered-and-legible.md) | The public site is server-rendered, and legible to assistants | Accepted; amended 2026-12-06 (sitemap and JSON-LD) |
 | [0030](./0030-relocation-is-positive-evidence.md) | A correlated relocation is positive evidence, and may be applied | Accepted 2026-08-15 — gates hardened the same day; pairing by Drive id (2026-09-23) and Dropbox id (2026-09-28); **consolidated 2026-10-03** |
 | [0031](./0031-auto-apply-relocations.md) | Auto-applying relocations — what unattended would require | Accepted 2026-08-16 — built the same day |
 | [0032](./0032-sharing-queue-target-native-invites.md) | The sharing queue — re-sharing on the target as an owner decision, invites through the target's own messaging | Accepted 2026-08-16 — first slice built |

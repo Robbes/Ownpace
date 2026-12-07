@@ -4,6 +4,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The website has a `sitemap.xml`, and its home and pricing pages say what they are as data**
+  (the owner, 2026-12-06: *"Add `sitemap.xml` and structured data in alpha.31, right after the
+  pricing change? Yes."*; ADR-0029, *The 2026-12-06 amendment*). `site/build.mjs` writes
+  `sitemap.xml` from the pages `llms.txt` lists, in both languages, each by its absolute address
+  with an alternate for each language and `x-default`, and no `lastmod`, since the build has no
+  true date for a page. The public `robots.txt` names it (`Sitemap:`); a test build's still
+  disallows everything. The home page carries JSON-LD for the organisation and the website, and
+  the pricing page for the service and its four plans as offers, generated from `prices.mjs`: EUR,
+  VAT included, monthly and yearly as the cards show them, and nothing for the case past Large.
+  Nothing personal is in it. The site's Content-Security-Policy is unchanged: a
+  `<script type="application/ld+json">` is a data block, which the browser never runs. nginx
+  serves `/sitemap.xml` as `application/xml` with the headers every other file carries; that is
+  one more change to the website's nginx configuration, which the next deploy reloads for the
+  pricing change already, and needs nothing else.
+
 ### Security
 
 - **The post-quantum key exchange our connections already make is now a rule, held by a test, and

@@ -12,18 +12,31 @@
  *     2026-08-26 no page this server served carried the CSP at all.
  *  2. **Every policy keeps scripts and submissions off.** The estimate was the
  *     one page allowed a script, pinned by hash. With it gone, no policy names
- *     `script-src`, and `default-src 'none'` leaves scripts refused.
+ *     `script-src`, and `default-src 'none'` leaves scripts refused. The home
+ *     and pricing pages carry `<script type="application/ld+json">` since
+ *     2026-12-06 (the owner: sitemap and structured data in alpha.31), and
+ *     that is no exception: HTML treats a script element whose type is not
+ *     JavaScript, `module` or `importmap` as a DATA BLOCK, which it never
+ *     executes and so never puts to `script-src`. The policy is unchanged on
+ *     purpose; what keeps a block a data block (its exact type, no `src`, no
+ *     `<` in its body) is held page by page in
+ *     `a-sitemap-and-structured-data.unit.test.ts`.
  *  3. **Every text file says it is UTF-8**, once, at server level (0152 T5 (c)).
  *  4. **The estimate's old addresses answer 301** to the pricing page in the
  *     same language, as a relative `Location`, so a link or a bookmark lands
  *     on the page that replaced it rather than on the 404.
+ *  5. **`sitemap.xml` is served as XML, with every header the other files
+ *     carry** (the owner, 2026-12-06). nginx's own `mime.types` says `text/xml`
+ *     for `.xml`, a file this repository does not hold, so the type is named
+ *     here, in a location of its own, and the headers are the ones `llms.txt`
+ *     is served with.
  */
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chooseLocation, parseNginx, type NginxNode } from '../scripts/nginx-config.mjs';
+import { chooseLocation, headersFor, parseNginx, type NginxNode } from '../scripts/nginx-config.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FILE = 'deploy/compose/www-nginx.conf';
@@ -129,6 +142,28 @@ describe('the estimate’s old addresses (the owner, 2026-12-06)', () => {
         `${FILE}: ${old} redirects to an absolute address`,
       ).toEqual([['off']]);
     }
+  });
+});
+
+describe('sitemap.xml (the owner, 2026-12-06)', () => {
+  it('is served from a location of its own, as application/xml, with the headers llms.txt is served with', () => {
+    const top = parseNginx(conf, FILE);
+    const server = top.find((n) => n.name === 'server')!;
+    const location = chooseLocation(server.children!, '/sitemap.xml')?.path.at(-1);
+    expect(location?.args, `${FILE}: /sitemap.xml has no location of its own`).toEqual(['=', '/sitemap.xml']);
+    const body = location!.children ?? [];
+    // The one type this location knows, so nothing else in it is served as anything else.
+    const types = body.filter((n) => n.name === 'types');
+    expect(types, `${FILE}: /sitemap.xml names no type`).toHaveLength(1);
+    expect(types[0]!.children!.map((n) => [n.name, ...n.args])).toEqual([['application/xml', 'xml']]);
+    // It is a file of the build's, or a 404: never another file in its place.
+    expect(body.filter((n) => n.name === 'try_files').map((n) => n.args)).toEqual([['$uri', '=404']]);
+    const sent = headersFor(top, '/sitemap.xml');
+    expect(sent, `${FILE}: /sitemap.xml is sent no header`).toBeDefined();
+    expect(sent).toEqual(headersFor(top, '/llms.txt'));
+    expect(sent!.map((h) => h.name)).toEqual(
+      expect.arrayContaining(['Content-Security-Policy', 'X-Content-Type-Options', 'Cache-Control', 'Referrer-Policy']),
+    );
   });
 });
 
