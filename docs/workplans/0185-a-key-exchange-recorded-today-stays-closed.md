@@ -1,0 +1,123 @@
+# Workplan 0185 — A key exchange recorded today stays closed
+
+> **In one line:** The hybrid post-quantum key exchange our connections already make, kept on by a guard; TLS 1.3 to the named cloud providers, with the version shown; the cryptography written down (alpha.31); the stored credentials' key rotation (alpha.32).
+
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: decided; T1 and T3 built for alpha.31, T2 in hand.** After the news of 30 November
+and 2 December (§1), the owner asked: *"recent news lets me believe we need to replace some of the
+encryption. Do we have any, and can we apply PQC ciphers? Aim for the next alpha."* The code was
+read for every place it encrypts, signs or hashes (§2), four choices were put to them (§3), and
+they answered: *"A, B, C in alpha.31; D in alpha.32"*.
+
+| Task | State | Note |
+|---|---|---|
+| T0 This plan | ✅ Written 2026-12-06 | §1 to §3. |
+| T1 The default kept on by a guard | ✅ Built 2026-12-06 (alpha.31) | S. Choice A. `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`. |
+| T2 TLS 1.3 to the named providers, and the version shown | ⏳ In hand (alpha.31) | M. Choice B. ADR-0037 decision 5, its first half. §5. |
+| T3 The cryptography written down | ✅ Written 2026-12-06 (alpha.31) | S. Choice C. `docs/cryptography.md`; ADR-0037 amended. |
+| T4 The version byte as a dispatcher, and the key rotated | 📋 Planned for alpha.32 | M. Choice D. ADR-0037 decision 4; a plan of its own. |
+
+## 1. What changed, read 2026-12-06
+
+- **30 November 2026.** Four theoretical papers on structured lattices, the problems under ML-KEM
+  and ML-DSA, describe a quantum attack faster than those known, at sizes far larger than the
+  standards use. The authors say it has no practical consequence for today's systems, an outside
+  panel of cryptographers called its cost far out of reach, and both say the move to post-quantum
+  cryptography should go on, at higher security levels where they can be had; the authors' long-term
+  confidence in structured lattices is lower. ([IBM's reading](https://research.ibm.com/blog/anthropic-pqc-security))
+- **2 December 2026.** A joint statement of the US Office of the National Cyber Director, the NSA
+  and CISA: discoveries disclosed by AI companies affect some cryptography in use, without an
+  immediate and widespread threat, and the move to post-quantum cryptography should be faster. It
+  names no algorithm. ([the statement](https://www.whitehouse.gov/wp-content/uploads/2026/12/Encryption-Statement.pdf))
+- **October 2026.** A preprint estimates RSA-2048 broken by about 22,600 physical qubits in about
+  three days, an estimate and not a demonstration, the latest of a series that keeps falling.
+  ([The Quantum Insider](https://thequantuminsider.com/2026/10/29/alice-bob-22593-qubits-break-rsa-2048/))
+
+What a quantum computer threatens is public-key cryptography: key exchange and signatures.
+Symmetric encryption and hashes at the sizes used here keep their margin (ADR-0037 decision 4).
+Of the two, only key exchange is urgent: traffic recorded today can be opened once such a machine
+exists, while a signature must be forged at the moment it is used.
+
+## 2. What Ownpace encrypts, signs and hashes (read on `main` at `4c7ba1ba`, 2026-12-06)
+
+| Where | What | Quantum |
+|---|---|---|
+| Stored credentials: mail passwords, refresh tokens, keys (`packages/core/src/secrets.ts`) | AES-256-GCM, one 256-bit key, 96-bit nonce | Holds |
+| The sign-in service's own encrypted fields | AES-256 under its masterkey, 32 characters generated as 16 random bytes in hex (`deploy/compose/ensure-env-secrets.sh`): 128 bits | Holds at NIST's lowest post-quantum level, that of AES-128; a running instance's masterkey cannot be changed |
+| Links, gift codes, audit pseudonyms, OAuth state, self-hosted tokens | SHA-256, HMAC-SHA-256, HS256 with 256-bit keys | Holds |
+| TLS this code starts: providers, mail, calendars, files, token endpoints, the sign-in service's keys | Node 26's OpenSSL 3.5 with its defaults; nothing names a group | **Hybrid post-quantum** (X25519MLKEM768) with every server that takes it; X25519 with one that does not |
+| TLS the sign-in service starts | Go's defaults | Hybrid post-quantum, as above |
+| TLS a browser reaches | Ends at the managed service's front, which its operator runs outside this repository: TLS 1.3, read 2026-12-06 | The front's to say; its key-exchange group is the operator's to read |
+| Inside the machine: the web container to the API, the API to the database and its pooler | Plain HTTP and the database's own protocol on the machine's own networks | No TLS, so no key exchange |
+| Copies taken before an update, and the sign-in service's dumps | Not encrypted; a directory only its owner reads | No public-key encryption: nothing a recording could open later |
+| Signatures: website certificates, the sign-in service's RS256 tokens, Google's RS256 and Apple's ES256 assertions, cosign's image signatures, WebAuthn | RSA and ECDSA, chosen by those systems | No post-quantum option offered by any of them in December 2026 |
+
+There is no public-key encryption of stored data anywhere.
+
+## 3. The choices, and the owner's answers
+
+The advice that went with each is beside it; the owner's yes was to the advice.
+
+- **A. Keep the default on with a guard.** Yes, alpha.31 → T1.
+- **B. Build ADR-0037's TLS floor for the named providers.** TLS 1.3 to Microsoft, Google and
+  Dropbox, which all serve it, and the hybrid needs 1.3; the TLS version each connection used
+  shown in its Test result; the stricter rule for customers' own servers (1.2 with ECDHE and AEAD
+  only) later, once the versions shown say what those servers speak. Yes, alpha.31 → T2.
+- **C. Write the cryptography down,** a page of its own and a dated amendment of ADR-0037: the
+  hybrid in transit, never ML-KEM alone, signatures when their systems offer more. Yes, alpha.31
+  → T3.
+- **D. The version byte as a dispatcher, and the key rotated** (ADR-0037 decision 4): crypto
+  agility, not post-quantum, and larger. alpha.32 → T4.
+
+Why the hybrid, and never ML-KEM alone: the hybrid holds while either half holds. Should
+structured lattices weaken further, X25519 still stands against everything but a quantum computer;
+should a quantum computer come, ML-KEM stands. ML-KEM alone would lean on the half the 30
+November papers questioned.
+
+## 4. T1 — the default kept on by a guard
+
+Every TLS connection this code starts runs on Node's own OpenSSL with its defaults. From OpenSSL
+3.5 they offer X25519MLKEM768 first and keep X25519, so a server that has not moved still
+connects. `a-key-exchange-recorded-today-stays-closed.unit.test.ts`, on the Node CI runs (26,
+as the images are):
+
+- the OpenSSL is 3.5 or later;
+- a server that takes X25519MLKEM768 only still connects, so the client offers it;
+- two ends with the defaults take it;
+- a server that takes X25519 only still connects, on X25519;
+- a server that takes a group the defaults do not offer refuses, so the method can fail;
+- no product file, image or compose file names a group (`ecdhCurve`, `DEFAULT_ECDH_CURVE`,
+  `OPENSSL_CONF`): one would replace OpenSSL's list, the hybrid with it. A floor (`minVersion`)
+  names no group and stays allowed.
+
+The handshakes are TLS 1.3 with a pre-shared key and (EC)DHE on top, so they need no certificate,
+and the group is still negotiated.
+
+## 5. T2 — TLS 1.3 to the named providers, and the version shown
+
+ADR-0037 decision 5, its first half, as decided on 2026-08-19 and not built since:
+
+- Connections this code starts to Microsoft (Graph and sign-in), Google (its APIs and OAuth) and
+  Dropbox refuse anything below TLS 1.3, in every path that reaches them: the global `fetch`, and
+  the Microsoft sign-in library's own client. A provider that ever answered below 1.3 is refused
+  in a sentence that says so, in both languages.
+- Each connection check (*Test*) shows the TLS version its connections used, for every kind of
+  server, the customers' own included.
+- Customers' own servers keep today's floor, TLS 1.2: the restriction to ECDHE and AEAD waits for
+  what the versions shown say (§3, B).
+- Nothing names a key-exchange group: T1's guard holds T2 too.
+
+## 6. T3 — the cryptography written down
+
+`docs/cryptography.md` says what §2 says, for a reader outside the project: what is encrypted, with
+what, and what a quantum computer changes, and what is the operator's to check. ADR-0037's
+operative rules gain the hybrid in transit, and its amendment log the date.
+
+## 7. Not here
+
+- **T4, alpha.32:** the version byte as a dispatcher and the key rotated (ADR-0037 decision 4).
+- **The operator's own:** the front's key-exchange group, the link between the front and the machine,
+  SSH, and the copy of `.env` kept off the machine. They live outside this repository and are read there.
+- **Signatures:** none of the systems that sign for us offers a post-quantum signature yet. They
+  move when those systems do; nothing recorded today depends on them.

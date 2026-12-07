@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-05: A to Z done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-06: A to Z and AA done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -22,7 +22,7 @@
 | P — Two support lists that served every row: the routes a read-only check (PERF-2) named in `apps/api/src/routes/support.ts`, 2026-11-24 | ✅ Done 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-a20-support-paging`, merged as #2130 on 2026-11-25 (`272bcf2e`), in alpha.20: both routes page by keyset, a hundred rows a page, and both screens have *Show more*; every page is its own `support_read` row. See §P | 2026-11-24: page both, with *Show more*, in alpha.20 |
 | R — An import cycle (CQ-06), a swallowed test error (ERR-1) and the assistant's start-up hook (AIR-2b): three findings of an outside, read-only check on `20038a66`, 2026-11-24 | ✅ Done 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-outside-n`, merged as #2129 on 2026-11-25 (`b8e76eac`): the cycle broken by moving the re-measuring family to `qualify-and-remember.ts`, with a guard; the test's catch, which let go nothing, replaced by an assertion; the hook judged false and kept, with a guard that pins it. Nothing in the product changes. See §R | asked for, 2026-11-24 |
 | O — The same list read again in a loop (PERF-4, five spots) and "green in CI proves less than it seems" (QUAL-3): a read-only check on `20038a66`, 2026-11-24 | ✅ Read and done 2026-11-24 (§O): one PERF-4 spot true, the pin watch listing the open issues once per row, now once per run; four PERF-4 spots and QUAL-3 false, nothing changed | asked for, 2026-11-24 |
-| Q — The release's SBOM lists what the product runs: the gap a read-only check (SBOM-1) named in alpha.18's `bom.json`, 2026-11-24 | ✅ Fixed 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-a20-sbom-lockfile`, merged as #2133 on 2026-11-25 (`3a4ca1ae`), in alpha.20: `pnpm sbom` from the lockfile, and `scripts/sbom-complete.mjs` after it. Of the check's two findings one is explained and one was real (§Q). Its first proof in CI, Security Scan's push run on `main` at the merge (run 45537860598), passed | asked for, 2026-11-24 |
+| Q — The release's SBOM lists what the product runs: the gap a read-only check (SBOM-1) named in alpha.18's `bom.json`, 2026-11-24 | ✅ Fixed 2026-11-24 on branch `claude/ownpace-public-readiness-y7orc6-a20-sbom-lockfile`, merged as #2133 on 2026-11-25 (`3a4ca1ae`), in alpha.20: `pnpm sbom` from the lockfile, and `scripts/sbom-complete.mjs` after it. Of the check's two findings one is explained and one was real (§Q). Its first proof in CI, Security Scan's push run on `main` at the merge (run 45537860598), passed. **Its follow-up, alpha.31:** the `@cyclonedx/cyclonedx-npm` devDependency is dropped, with the three overrides that were there for it alone (`fast-uri`, `js-yaml`, `libxmljs2`) and `js-yaml@4.3.2`'s cooldown exception (§Q, *Left for later*) | asked for, 2026-11-24 |
 | S — A path from the command line (JS-06) and an address checked before it is followed (JS-10): two findings of an outside, read-only check on `49672bab`, 2026-11-25 | ✅ Read 2026-11-25: both false positives (§S); the worker CLI's own `--config`, already known to Semgrep's summary, and a consent address followed only on its provider's own host; nothing changed | the owner was given a reason to paste for each |
 | T — An error dropped where free space is read (ERR-1), two lists of packages (SBOM-1, twice), two doors open on purpose (GEN-33, twice) and a page built from constants (JS-02): six findings of an outside, read-only check on `49672bab`, 2026-11-25 | ✅ Done 2026-11-25 (§T): ERR-1 true and fixed in `destination-space.ts`, every dropped failure now a log line, with tests; SBOM-1 already fixed by §Q and #2137, and read again against alpha.20's published lists on 2026-11-25: the same as the lockfile's at C; GEN-33 both and JS-02 false positives, nothing changed | asked for, 2026-11-25 |
 | U — The api, worker and appliance images' runtime: `libzstd1` 1.5.7+dfsg-1, CVE-2026-124851 (IMG-5), code scanning alert #2098 on `ownpace-worker` at alpha.20 and `:edge`, 2026-11-25 | ✅ Fixed 2026-11-25 on branch `claude/ownpace-public-readiness-y7orc6-zstd-cve`, merged as #2172 the same day (`76244379`), in alpha.21 (§U): the distroless `nodejs26-debian13:nonroot` digest `ffa8a754…` → `a84242e7…` in the api, worker and appliance Dockerfiles, which carries `libzstd1` 1.5.7+dfsg-1+deb13u1 and moves nothing else; not reachable in the images it was found in. The first image scan after the merge (run 45720739726, on `7b3b43a0`) reads the three `:edge` images without it; the alert's legs on alpha.20's images close with alpha.21's tag | asked for, 2026-11-25 |
@@ -31,6 +31,7 @@
 | X — Twenty-nine places an outside, read-only check quoted on `963b84f0`, 2026-12-01 (RSK-01, and `auth.ts:1033`) | ✅ Done 2026-12-01, in alpha.26 (§X): seventeen true in full or in part, each fixed with a test that failed first; nine more changed all the same; F6, T2 and M1 read and left. Merged as #2273 (`888b4cb3`), #2276 (`8a8a3c0c`), #2275 (`b9ee0ecb`), #2274 (`345abede`) and #2277, the last, with managed migration 0070 | asked for, 2026-12-01; F2's Dutch, F12's retirement and F11's migration decided 2026-12-01 |
 | Y — Five places an outside, read-only check quoted under "data", 2026-12-01 at 01:00 (RSK-09) | ✅ Done 2026-12-01, in alpha.27 (§Y): D2 true, a scan whose job could not be queued answered and stored the job queue's own error, fixed in #2288 with the four more doors the sweep found, with a test that failed first; D3 fixed before by #2276; D1, D4 and D5 read and left. The worker's own failed scan is left for alpha.28 | the owner parked alpha.27 for D2, 2026-12-01: *"B"* |
 | Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
+| AA — The appliance asked public DNS servers for every name it looked up: the `dns:` list `deploy/selfhost/compose.yml` gave its `app` container from 2026-07-20, an outside question of 2026-12-06 | ✅ Done 2026-12-06 on branch `claude/ownpace-public-readiness-y7orc6-a31-appliance-dns`, for alpha.31 (§AA): the list removed, a guard that no compose file names a DNS server and nothing under `deploy/` passes Docker one | the owner, 2026-12-06: *"Remove the appliance's public DNS servers in alpha.31? Yes."* |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -442,8 +443,22 @@ describes the tree installed on the runner that builds it.
 
 **Left for later.**
 
-- Dropping the `@cyclonedx/cyclonedx-npm` devDependency, and any override that exists only for
-  it, once the new step has run on a tag.
+- ~~Dropping the `@cyclonedx/cyclonedx-npm` devDependency, and any override that exists only for
+  it, once the new step has run on a tag.~~ **Done for alpha.31** (2026-12-06): `pnpm sbom` has
+  written every tag's `bom.json` since alpha.20, and nothing ran the tool. Read before removing,
+  on `main` at `10494e06`: `pnpm why -r` finds `fast-uri@3.1.9` only under `ajv@8.20.0` and
+  `js-yaml@4.3.2` only under `xmlbuilder2@4.0.3`, both only under
+  `@cyclonedx/cyclonedx-library@10.5.0` <- `@cyclonedx/cyclonedx-npm@7.0.1`; and of every
+  installed package's manifest, only those two name `libxmljs2` (the library as an optional
+  peer). So the devDependency went, and with it `fast-uri@<3.1.8`, `js-yaml@<4.3.2`,
+  `libxmljs2: "-"` and the cooldown exception `js-yaml@4.3.2`. `pnpm install --lockfile-only`
+  with pnpm 11.29.0, the version `packageManager` pins, took 325 lines out of `pnpm-lock.yaml`
+  and added none: 35 packages, the two CycloneDX packages and the 33 they alone pulled in,
+  `libxmljs2` nowhere among what is left. Every other override still names a package the lockfile holds.
+  `pnpm sbom` on the new tree writes 610 components where `main`'s wrote 645, the 35 gone all
+  dev-only, and `scripts/sbom-complete.mjs` reads it as listing all 259 production packages,
+  none excluded. `a-bill-of-materials-that-read-one-package-json` now holds that none of them
+  comes back unnoticed.
 - An SBOM per image, for the operating-system packages of the base images, which no npm or pnpm
   BOM lists.
 
@@ -1309,6 +1324,40 @@ GEN-21's fix goes into alpha.29. The same day, offered the appliance's start-up 
 cleaner, the owner wrote *"Yes, I am happy with that"*, and *"And i waive the nights and all
 waiting"*: the start-up goes into alpha.29 in a pull request of its own, #2324; Stalwart `v1.2.3-alpine`
 reads no cleaner (IMG-1 above), so its pin stays.
+
+
+## AA — The appliance asked public DNS servers for every name it looked up (an outside question, 2026-12-06)
+
+An outside party asked on 2026-12-06 whether it was deliberate that the self-host appliance falls
+back on public DNS servers outside the network it runs on for name resolution, and whether the
+migrations' hostnames may really leave that network.
+
+- **What was there.** From 2026-07-20, `deploy/selfhost/compose.yml` gave the `app` service a
+  `dns:` list: Docker's own address, then Google's and Cloudflare's public resolvers. It came in
+  with an unrelated change, with no comment, and no decision or plan names it. On a network of its
+  own, a container asks Docker's embedded resolver, which answers the stack's own names
+  (`postgres`, `app`) and passes every other name on: by default to the resolvers the machine
+  uses, and with a `dns:` list to that list instead.
+- **What it did.** Every name the appliance looked up beyond the stack's own, the migrations'
+  servers included, went to those public resolvers rather than the network's own. A name only that
+  network knows (a NAS, `nextcloud.lan`, a name its resolver answers differently inside) did not
+  resolve, and on a network that lets no DNS out but its own resolver's, nothing did. So the answer
+  to both questions was no: it was not deliberate, and the names should not leave the network that
+  way.
+- **What changed (alpha.31).** The list is gone, and a comment in its place says why.
+  `scripts/a-name-looked-up-outside-its-network.unit.test.ts` holds that no tracked compose file
+  names a DNS server, a search domain or a resolver option for any service, that nothing under
+  `deploy/` passes Docker one by flag, and, as its control, that the removed block is caught by the
+  same rule. It failed on `deploy/selfhost/compose.yml` before the change and passes after. The 20
+  guard files that read the appliance's compose files pass unchanged. The quickstart says how names
+  are looked up, and the CHANGELOG tells an appliance that keeps an older `compose.yml` to take the
+  new one with the image.
+- **What leaves on purpose, unchanged.** On Finish's step 4 the appliance asks three public
+  resolvers over HTTPS for the MX records of the person's own, public domain, to see what the rest
+  of the world sees (`packages/core/src/dns-verify-only.ts`, `packages/shared/src/finish-mx.ts`).
+  That asks about one public name, when the person asks for it.
+- **Decided.** Offered the removal for alpha.31, the owner answered on 2026-12-06: *"Remove the
+  appliance's public DNS servers in alpha.31? Yes."*
 
 ---
 

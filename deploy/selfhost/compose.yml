@@ -134,10 +134,13 @@ services:
       timeout: 5s
       start_period: 40s
       retries: 3
-    dns:
-      - 127.0.0.11
-      - 8.8.8.8
-      - 1.1.1.1
+    # NO `dns:` HERE (alpha.31; workplan 0006 §AA). Names are looked up the
+    # way this machine looks them up: Docker's own resolver answers the
+    # stack's names and passes the rest to the machine's resolvers. A list
+    # here sent every other name, the migrations' servers included, to public
+    # resolvers outside the network the appliance runs on, and left names only
+    # that network knows unresolved.
+    # `scripts/a-name-looked-up-outside-its-network.unit.test.ts` holds it.
     networks:
       - selfhost
 

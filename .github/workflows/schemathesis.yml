@@ -75,16 +75,21 @@ jobs:
     permissions:
       contents: read
     env:
-      # Schemathesis 4.34.4 by its index digest, `1d25affc81d9…`, with
-      # linux/amd64 (`a1717b06…`) and linux/arm64 (`3937704c…`) in it beside
-      # two attestation manifests, read on 2026-11-28 as the
+      # Schemathesis 4.35.0 by its index digest, `ea0be63919ce…`, with
+      # linux/amd64 (`42712abd…`) and linux/arm64 (`5c4d9834…`) in it beside
+      # two attestation manifests, read on 2026-12-06 as the
       # Docker-Content-Digest of the tag's manifest from Docker Hub's
       # registry, whose body hashes to it, and the same digest from Docker
-      # Hub's tag API, which gives its push as 2026-11-27 12:12:53 UTC,
+      # Hub's tag API, which gives its push as 2026-12-04 11:31:48 UTC,
       # inside the three-day floor (CONTRIBUTING.md), which the owner waived
-      # on 2026-11-28: "I waive all waiting/days." It moved from 4.34.0 to
-      # 4.34.3, then to 4.34.4, the same night (workplan 0119's Status).
-      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.34.4@sha256:1d25affc81d9ba08d6a6720ec645d6b95722b510d6ca69ff4395ef146d3270fe
+      # on 2026-12-06 for alpha.31: "I waive the nights and waiting." Its
+      # report writer is 4.34.4's byte for byte; it adds one failure code,
+      # ST121, a server error on a malformed `Accept` header, which its
+      # coverage phase now sends and `not_a_server_error` reports (`CODES` in
+      # scripts/schemathesis-report.mjs). It moved from 4.34.0 to 4.34.3,
+      # then to 4.34.4, on 2026-11-28, and to 4.35.0 on 2026-12-06 (workplan
+      # 0119's Status).
+      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.35.0@sha256:ea0be63919ce3aec1fb4b1a3d26e20981af9696271b71cf23f37e3a7acd7339e
       SCHEMATHESIS_SEED: ${{ inputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -28,7 +28,6 @@
     "jmap-jam": "^0.13.9"
   },
   "devDependencies": {
-    "@cyclonedx/cyclonedx-npm": "^7.0.1",
     "@eslint/js": "10.0.1",
     "@types/node": "^26.6.11",
     "@types/pg": "catalog:",
