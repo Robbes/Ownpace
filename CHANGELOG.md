@@ -60,6 +60,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   code, ST121, a server error on a malformed `Accept` header, which the scan's report now counts
   under `not_a_server_error`. Nothing a release ships changes.
 
+### Removed
+
+- **The old SBOM generator, `@cyclonedx/cyclonedx-npm`, and what it alone brought** (workplan
+  0006 §Q, *Left for later*). `pnpm sbom` has written every release's `bom.json` since alpha.20,
+  and nothing ran the tool any more, but it stayed a root devDependency. It goes, and so do three
+  entries in `pnpm-workspace.yaml` that were there for it alone: the `fast-uri` and `js-yaml`
+  floors (both reached only through its library) and `libxmljs2: "-"`, together with
+  `js-yaml@4.3.2`'s cooldown exception. The lockfile loses 35 packages, all of them reached only through the
+  tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
+  production package.
+
 ## [0.2.0-alpha.30] - 2026-12-06
 
 A sync pass that was queued for a migration its owner then deleted ends without an error, where it
