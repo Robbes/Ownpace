@@ -11,7 +11,8 @@
  * said almost none of it.
  *
  *  - SIX HIGH advisories were live in the tree — four `fast-uri`, two
- *    `js-yaml`, all reached through `@cyclonedx/cyclonedx-npm`. The entire
+ *    `js-yaml`, all reached through `@cyclonedx/cyclonedx-npm` (a
+ *    devDependency until alpha.31, when it left with both). The entire
  *    report was one sentence saying advisories exist. Not the package, not the
  *    fix version, not whether the path was production or dev tooling: the
  *    three facts you need to choose between pinning it and living with it.
