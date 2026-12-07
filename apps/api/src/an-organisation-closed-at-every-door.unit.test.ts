@@ -534,15 +534,15 @@ beforeAll(async () => {
   await sql(
     `INSERT INTO mailbox_mapping
        (id, tenant_id, source_mailbox_id, target_mailbox_id, target_folder_prefix, target_config_override,
-        status, allow_apply_deletions)
+        status)
      VALUES
-       ($1, $8, $9, NULL, NULL, NULL, 'active', true),
-       ($2, $8, $9, NULL, NULL, NULL, 'paused', false),
-       ($3, $8, $9, NULL, NULL, NULL, 'done', false),
-       ($4, $8, $9, NULL, NULL, NULL, 'active', false),
-       ($5, $8, $9, NULL, NULL, NULL, 'cutover', false),
-       ($6, $8, $10, $11, 'added', NULL, 'paused', false),
-       ($7, $8, $10, $11, NULL, '{"user":"dest@example.invalid"}'::jsonb, 'paused', false)`,
+       ($1, $8, $9, NULL, NULL, NULL, 'active'),
+       ($2, $8, $9, NULL, NULL, NULL, 'paused'),
+       ($3, $8, $9, NULL, NULL, NULL, 'done'),
+       ($4, $8, $9, NULL, NULL, NULL, 'active'),
+       ($5, $8, $9, NULL, NULL, NULL, 'cutover'),
+       ($6, $8, $10, $11, 'added', NULL, 'paused'),
+       ($7, $8, $10, $11, NULL, '{"user":"dest@example.invalid"}'::jsonb, 'paused')`,
     [ACTIVE, DRAFT, DONE, RUNNING, KEPT, ADDING, GRANTED, TENANT, BOX, GMAIL_BOX, JMAP_BOX],
   );
   for (const [mapping, domain] of [

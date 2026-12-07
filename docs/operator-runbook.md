@@ -2199,8 +2199,8 @@ presses already, and the switch checked nothing about which item may go.
 - **An appliance file that still says `"allowApplyDeletions": false`** loads,
   and the appliance logs once at start that the key no longer turns deleting by
   hand off. It is ignored and can be removed from the file.
-- **Managed:** `mailbox_mapping.allow_apply_deletions` stays in the schema,
-  unread, until a later release drops it. `PATCH .../apply-deletions` takes
+- **Managed:** `mailbox_mapping.allow_apply_deletions`, unread since alpha.21,
+  is dropped by ledger 0076 in alpha.32 (workplan 0173 T2). `PATCH .../apply-deletions` takes
   `{ "autoApplyRelocations": true | false }` only, and refuses a body that
   still sends `allowApplyDeletions` (400 `invalid_body`).
 

@@ -7,7 +7,7 @@ The **ledger** is the table of record for the migration core: idempotency mappin
 - `0001_baseline.sql` — the squashed baseline (generated — see `scripts/squash-migrations.sh`): full schema, RLS policies, the non-owner `app_user` role, FORCE on 22 of its 24 RLS tables.
 - `0002_force_row_security_stragglers.sql` — FORCEs the two tables the squash preserved as ENABLE-only (`migration_discovery`, `migration_status`).
 - `0003_verification_fits_the_contract.sql` — widens the status CHECK to five states; adds `verification_run` (the managed verify start+poll pair's state).
-- `0004_managed_apply.sql` — `allow_apply_deletions` DEFAULT FALSE on `mailbox_mapping`; `apply_receipt` with self-consistency CHECKs (the managed apply lifecycle).
+- `0004_managed_apply.sql` — `allow_apply_deletions` DEFAULT FALSE on `mailbox_mapping` (ADR-0024's gate 1, unread since alpha.21 and dropped by `0076`); `apply_receipt` with self-consistency CHECKs (the managed apply lifecycle).
 
 > **No SQLite.** ADR-0023 made both editions Postgres-only; `schema-sqlite.ts` / `sqlite-ledger.ts` were deleted from the tree (commit `6d9ecd4`) and all migrations are Postgres-only. Do not reintroduce a second dialect.
 
