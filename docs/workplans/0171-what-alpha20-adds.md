@@ -6,8 +6,8 @@
 
 **2026-12-06: T2 decided, and the merged rows brought up to date.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 3, of
 Apple's export on the screens, guides and site (T2): *"3 now"*. It is in alpha.31 if the owner's
-read of its Dutch lands before alpha.31 is folded, otherwise in alpha.32. Another session builds
-it. Read from GitHub the same day, the rows that read open are merged: T1 as #2134 (`c44fa587`),
+read of its Dutch lands before alpha.31 is folded, otherwise in alpha.32. It is built as #2354.
+Read from GitHub the same day, the rows that read open are merged: T1 as #2134 (`c44fa587`),
 T3 as #2136 (`3f397278`), T9 as #2132 (`d0ef13ea`) and T10 as #2135 (`e490cd3e`), all on
 2026-11-25 between 00:05 and 01:36 UTC, in alpha.20; T8 as #2331 (`f008c791`, 2026-12-06 00:15
 UTC) with #2332 (`484fe124`, 02:20 UTC), in alpha.29.
@@ -127,7 +127,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | Task | Owner | Status | Notes |
 |---|---|---|---|
 | T1 Apple's export: the reader | builder | ✅ **Merged 2026-11-25 at 01:36 UTC** as #2134 (`c44fa587`), in alpha.20 | §2.2–2.4. `apple-privacy-archive-reader.ts`, in `READERS` and `ARCHIVE_PROVIDERS_WITH_READERS`; Drive and photos found by their manifests; refuses neither-manifest, fewer parts than `parts`, two exports. Dates from the zip (UTC field, else DOS stamp read as UTC). 18 unit cases; the integration case not run here (no container runtime where it was built). Adds `ArchiveLocation.parts`/`ArchiveSource.parts` and an optional `ArchiveTree.modifiedAt`. |
-| T2 Apple's export: the screens, guides and site | builder | 📋 **Decided 2026-12-06: now**, in alpha.31 if the owner's read of its Dutch lands before alpha.31 is folded, otherwise alpha.32 | The owner, 2026-12-06: *"3 now"* (Status). Another session builds it. §2.5–2.6. *To be tested* becomes *Experimental*; the part count; the Advanced Data Protection warning; the time-zone sentence corrected. M. After T1's interface. |
+| T2 Apple's export: the screens, guides and site | builder | 📋 **Decided 2026-12-06: now**, in alpha.31 if the owner's read of its Dutch lands before alpha.31 is folded, otherwise alpha.32 | The owner, 2026-12-06: *"3 now"* (Status). Built as #2354. §2.5–2.6. *To be tested* becomes *Experimental*; the part count; the Advanced Data Protection warning; the time-zone sentence corrected. M. After T1's interface. |
 | T3 Grant links: the provider seam, and Microsoft | builder | ✅ **Merged 2026-11-25 at 00:05 UTC** as #2136 (`3f397278`), in alpha.20 | §3.2–3.4. Built: `grant-providers.ts` (Google and Microsoft entries; Dropbox and Apple in the id type, no entry); readiness, routes, endings and page per provider; Microsoft bound over UPN, mail and proxy addresses, personal accounts over the sign-in name; `User.Read` on every new Microsoft consent (D7). Proven by unit tests on PGlite (20 route cases) and the pure ones; not proven: a real work tenant's grant link. Two additions to §3.2's interface, said below. Merges before T4 and T5. |
 | T4 Grant links: Dropbox | builder | ⛔ **Superseded 2026-11-25 by 0174 T2** | §3.5. Not in alpha.20. |
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
