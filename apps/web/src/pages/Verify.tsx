@@ -289,12 +289,15 @@ function Report({ mappingId, r }: { mappingId: string; r: VerificationResult }):
           <summary className="cursor-pointer select-none text-gray-600">{t('verify.technical')}</summary>
           {issues.length > 0 && (
             <ul className="mt-2 space-y-1 text-gray-800">
+              {/* A finding with no sentence of ours says the server's text in
+                  the list above already; here it is named by its id alone,
+                  not said twice (workplan 0159 §6 item 15). */}
               {issues.map(({ issue, d }) => (
                 <li key={`${d.dataType}-${issue.id}`} className="break-words">
                   <span className="font-mono text-xs text-gray-600">
                     {issue.severity} {issue.id}
-                  </span>{' '}
-                  {issue.message}
+                  </span>
+                  {issueSentence(issue, d) ? <> {issue.message}</> : null}
                 </li>
               ))}
             </ul>

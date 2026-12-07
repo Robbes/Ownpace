@@ -4,6 +4,9 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-06, later: T1 and T3 merged.** #2342 (`b2214384`) merged at 23:31 UTC, for
+alpha.31.
+
 **2026-12-06: decided; T1 and T3 built for alpha.31, T2 in hand.** After the news of 30 November
 and 2 December (§1), the owner asked: *"recent news lets me believe we need to replace some of the
 encryption. Do we have any, and can we apply PQC ciphers? Aim for the next alpha."* The code was
@@ -13,9 +16,9 @@ they answered: *"A, B, C in alpha.31; D in alpha.32"*.
 | Task | State | Note |
 |---|---|---|
 | T0 This plan | ✅ Written 2026-12-06 | §1 to §3. |
-| T1 The default kept on by a guard | ✅ Built 2026-12-06 (alpha.31) | S. Choice A. `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`. |
+| T1 The default kept on by a guard | ✅ **Merged 2026-12-06 at 23:31 UTC** as #2342 (`b2214384`), for alpha.31 | S. Choice A. `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`. |
 | T2 TLS 1.3 to the named providers, and the version shown | ⏳ In hand (alpha.31) | M. Choice B. ADR-0037 decision 5, its first half. §5. |
-| T3 The cryptography written down | ✅ Written 2026-12-06 (alpha.31) | S. Choice C. `docs/cryptography.md`; ADR-0037 amended. |
+| T3 The cryptography written down | ✅ **Merged 2026-12-06 at 23:31 UTC** as #2342 (`b2214384`), for alpha.31 | S. Choice C. `docs/cryptography.md`; ADR-0037 amended. |
 | T4 The version byte as a dispatcher, and the key rotated | 📋 Planned for alpha.32 | M. Choice D. ADR-0037 decision 4; a plan of its own. |
 
 ## 1. What changed, read 2026-12-06

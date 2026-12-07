@@ -4,6 +4,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **Apple's data export on the screens, in the guides and on the site** (workplan 0171 T2; the
+  owner's yes for alpha.20 of 2026-11-24, built now on 2026-12-06: *"3 now"*). alpha.20 gave
+  Apple's export a reader (T1), Experimental, and nothing asked the number of parts it counts, so a
+  missing part passed unseen. The archive form now asks **How many parts did Apple give you?**
+  while Apple's export is chosen, the create and connections doors carry the number to the reader
+  (`sourceConfig.parts`, a whole number from 1; Test and the count before anything moves now open
+  the reader with it too), and a folder holding fewer says *Found 2 of 3 parts; add the rest to the
+  folder.*, in English and Dutch. Choosing Apple's export, on the Accounts page and under Apple's
+  tile on *Start a migration*, says that with Advanced Data Protection on Apple leaves photos and
+  Drive out, and why. The *To be tested* tag and its *We cannot read an Apple export yet* line are
+  gone, from the screens and the guides. The archive guide says Experimental, puts Advanced Data
+  Protection before the request with Apple's own words quoted, and adds the part count and what is
+  not proven (the dates, several parts, photos); the Apple guides no longer say the export's
+  timestamps are UTC, which the one export opened showed they are not. The Leaving Apple page shows
+  iCloud Drive and photos as moving through Apple's own export, Experimental, into a Nextcloud or
+  WebDAV only.
+
 ### Security
 
 - **The post-quantum key exchange our connections already make is now a rule, held by a test, and
@@ -53,6 +72,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *No organisations to show.* stood above the hold, far from the list it is about: it now stands
   under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
   list's scrolling box is named by that heading.
+- **CI's scanner moves to Trivy v0.77.0, its migration lint to Atlas v1.4.3, the image builds'
+  SBOM generator to `docker/buildkit-syft-scanner` 1.13.0, and the test stack's Mailpit to
+  v1.34.1** (workplan 0119; the pin watch of 2026-12-05). Each is taken inside its three-day
+  floor, on the owner's words of 2026-12-06 for alpha.31: *"I waive the nights and waiting."*
+  Trivy v0.77.0 (2026-12-01) is the minor after v0.76, each architecture checked by the SHA-256 its
+  release's checksum file gives; it adds checks of cryptographic assets and fixes many of its
+  readers, so an image scan can count differently with nothing shipped changing. Atlas v1.4.3
+  (2026-12-03) is checked by the SHA-256 of `/atlas` in its community image on Docker Hub for each
+  architecture, a newer upstream commit built with v1.4.2's Go, flags and dependencies. The SBOM
+  generator is the release `stable-1` now names, by tag and digest, carrying Syft 1.57.2 where
+  1.12.1 carried 1.51.0; it first runs when `main` publishes images. Mailpit v1.34.1 (2026-11-30)
+  bounds its HTML and link checks further and hardens its message screenshot; its release check
+  stays off, read again at v1.34.1, and `mailpit.db` gains no schema step. Nothing a release ships
+  changes.
 - **CI's Semgrep moves to 1.188.0** (workplan 0119; the pin watch of 2026-12-05), from 1.187.0, by
   its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
   alpha.31: *"I waive the nights and waiting."* Its notes name a JavaScript and TypeScript grammar
@@ -80,24 +113,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   tool, and the release's `bom.json` the same 35 dev-only components; it still lists every
   production package.
 
-### Added
+### Fixed
 
-- **Apple's data export on the screens, in the guides and on the site** (workplan 0171 T2; the
-  owner's yes for alpha.20 of 2026-11-24, built now on 2026-12-06: *"3 now"*). alpha.20 gave
-  Apple's export a reader (T1), Experimental, and nothing asked the number of parts it counts, so a
-  missing part passed unseen. The archive form now asks **How many parts did Apple give you?**
-  while Apple's export is chosen, the create and connections doors carry the number to the reader
-  (`sourceConfig.parts`, a whole number from 1; Test and the count before anything moves now open
-  the reader with it too), and a folder holding fewer says *Found 2 of 3 parts; add the rest to the
-  folder.*, in English and Dutch. Choosing Apple's export, on the Accounts page and under Apple's
-  tile on *Start a migration*, says that with Advanced Data Protection on Apple leaves photos and
-  Drive out, and why. The *To be tested* tag and its *We cannot read an Apple export yet* line are
-  gone, from the screens and the guides. The archive guide says Experimental, puts Advanced Data
-  Protection before the request with Apple's own words quoted, and adds the part count and what is
-  not proven (the dates, several parts, photos); the Apple guides no longer say the export's
-  timestamps are UTC, which the one export opened showed they are not. The Leaving Apple page shows
-  iCloud Drive and photos as moving through Apple's own export, Experimental, into a Nextcloud or
-  WebDAV only.
+- **Five small slips the screen sweep left** (workplan 0159 §6, items 1, 2, 7, 11 and 15). On the
+  appliance a person's page and *Decisions* had two top headings, the bar's and the page's; now
+  the page's alone. *Billing* had no heading while its part of the app loaded; it shows its title
+  and a spinner a screen reader announces. A person's error and not-found states showed *←
+  Migrations* right above the heading *Migrations*; those two states no longer show the link. With *Technical details*
+  open, a finding we have no sentence for showed its text twice; the fold now names it by its id.
+  And three runbooks said *Trigger sync* where the button says *Sync now*, and two Microsoft 365
+  docs quoted *Through our own app* where the screen says *Through your organisation's app*. No
+  words on any screen are new or changed.
 
 ## [0.2.0-alpha.30] - 2026-12-06
 
