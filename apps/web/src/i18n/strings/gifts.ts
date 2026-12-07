@@ -37,7 +37,7 @@ export const en = {
     'We never receive the name or the message on the card. We keep that you recommended someone, a fingerprint of the code, the card’s language, its dates, and which request it became.',
   // Your name, asked once before your first card where you gave none (0177 §12,
   // T9), in the field 0176's T3 keeps (`tenants.sender.name`); the door shows it.
-  'give.yourName.hint': 'Shown where they type your code. Without a name, none is shown.',
+  'give.yourName.hint': 'Shown on the page where they type your code.',
   'give.language': 'Language of the card',
   'give.make': 'Make a recommendation',
   'give.making': 'Making your recommendation…',
@@ -165,7 +165,7 @@ export const nl: Record<keyof typeof en, string> = {
   'give.willSee': 'U ziet hier wanneer hij is gebruikt. Die persoon is dan toegelaten.',
   'give.privacy':
     'Wij ontvangen de naam en de boodschap op de kaart nooit. Wij bewaren dat u iemand aanbeval, een vingerafdruk van de code, de taal van de kaart, de datums, en welke aanvraag het werd.',
-  'give.yourName.hint': 'Wordt getoond waar zij uw code typen. Zonder naam wordt er geen getoond.',
+  'give.yourName.hint': 'Wordt getoond op de pagina waar zij uw code typen.',
   'give.language': 'Taal van de kaart',
   'give.make': 'Maak een aanbeveling',
   'give.making': 'Uw aanbeveling wordt gemaakt…',

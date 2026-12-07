@@ -328,7 +328,7 @@ describe('the giver’s name, asked once before their first card (0177 §12, T9)
     status: 'active',
   };
   const LABEL = 'Your name, as they know you';
-  const HINT = 'Shown where they type your code. Without a name, none is shown.';
+  const HINT = 'Shown on the page where they type your code.';
 
   /** The list of gifts, and the member list with your own row as given. */
   const answers = (me: Record<string, unknown>) =>
@@ -402,7 +402,7 @@ describe('the giver’s name, asked once before their first card (0177 §12, T9)
     answers({ ...ME, displayName: null });
     wrap(<Give />);
     const field = await screen.findByLabelText('Uw naam, zoals zij u kennen');
-    expect(field).toHaveAccessibleDescription('Wordt getoond waar zij uw code typen. Zonder naam wordt er geen getoond.');
+    expect(field).toHaveAccessibleDescription('Wordt getoond op de pagina waar zij uw code typen.');
   });
 });
 
