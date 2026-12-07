@@ -10,9 +10,8 @@
  * deliberately — 0086 T7), so this is a re-implementation whose agreement is
  * proved by test rather than by sharing: `tier-calculator.unit.test.ts`
  * parses the ADR's own Markdown with the same structurally-identical guard,
- * and drives this derivation and the site's over the same grid. The drift
- * this project has caught twice cannot arrive quietly in the one copy that
- * costs money.
+ * and holds this table to the site's row for row. The drift this project has
+ * caught twice cannot arrive quietly in the one copy that costs money.
  *
  * ## What decides, and from where
  *
@@ -82,12 +81,14 @@ export const MANAGED_TIERS: ReadonlyArray<ManagedTier> = [
   // Free since 2026-09-24, and free means no billing: no invoice, no payment
   // method, no top-up (ADR-0014's operative rules). It was called Tiny until
   // the price list of 2026-09-29 came into force (0152 T6 (d)).
-  // Six paths from 2026-10-04 (the owner): a whole move for one person is six,
-  // mail, contacts, calendar, tasks, files and a Google Photos export.
-  { id: 'free', name: 'Free', paths: 6, dataGb: 150, monthlyCents: 0, annualCents: 0 },
-  { id: 'small', name: 'Small', paths: 6, dataGb: 500, monthlyCents: 500, annualCents: 3000 },
-  { id: 'medium', name: 'Medium', paths: 12, dataGb: 1.5 * GB_PER_TB, monthlyCents: 1200, annualCents: 7200 },
-  { id: 'large', name: 'Large', paths: 24, dataGb: 6 * GB_PER_TB, monthlyCents: 4000, annualCents: 24000 },
+  // Counted in people since 2026-12-06 (the owner): each person is twelve at
+  // the same time, so one person leaving Google and Microsoft both (up to ten)
+  // fits Free. Free is one person, Small two, Medium a family of up to five,
+  // and Large up to ten; the people are ADR-0014's column, and the site's.
+  { id: 'free', name: 'Free', paths: 12, dataGb: 150, monthlyCents: 0, annualCents: 0 },
+  { id: 'small', name: 'Small', paths: 24, dataGb: 500, monthlyCents: 500, annualCents: 3000 },
+  { id: 'medium', name: 'Medium', paths: 60, dataGb: 1.5 * GB_PER_TB, monthlyCents: 1200, annualCents: 7200 },
+  { id: 'large', name: 'Large', paths: 120, dataGb: 6 * GB_PER_TB, monthlyCents: 4000, annualCents: 24000 },
 ];
 
 /**
@@ -139,9 +140,9 @@ export interface TierDerivation {
 /**
  * The smallest tier that fits both axes; you are on the higher of them.
  *
- * Semantically identical to `site/calculator.mjs`'s `deriveTier` — the
- * agreement is pinned over a grid by the unit test, so a change to either
- * copy that forgets the other turns red rather than quoting two prices.
+ * The site's estimate derived the same until it was removed (the owner,
+ * 2026-12-06); the site derives no tier now, and only its table is held to
+ * this one.
  */
 export function deriveTier(paths: number, gb: number): TierDerivation {
   const byPaths = MANAGED_TIERS.findIndex((t) => t.paths >= paths);

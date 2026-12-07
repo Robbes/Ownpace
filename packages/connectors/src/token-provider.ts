@@ -9,6 +9,8 @@ import type {
   TokenStatus,
 } from "@openmig/shared";
 import { microsoftAuthority } from "@openmig/shared";
+import { flooredFetch } from "@openmig/shared/tls-floor";
+import { FLOORED_MSAL_NETWORK_CLIENT } from "./msal-network-client.ts";
 
 /**
  * MSAL-based TokenProvider implementation.
@@ -189,6 +191,8 @@ export class MsalTokenProvider implements TokenProvider {
             }
           : {}),
       },
+      // Held to TLS 1.3, as every request to Microsoft is (workplan 0185 T2).
+      system: { networkClient: FLOORED_MSAL_NETWORK_CLIENT },
     };
 
     const confidentialClientApp = new msalNode.ConfidentialClientApplication(msalConfig);
@@ -238,6 +242,8 @@ export class MsalTokenProvider implements TokenProvider {
     const authority = microsoftAuthority(this.config.tenantId || "common");
     const publicClientApp = new msalNode.PublicClientApplication({
       auth: { clientId: this.config.clientId, authority },
+      // Held to TLS 1.3, as every request to Microsoft is (workplan 0185 T2).
+      system: { networkClient: FLOORED_MSAL_NETWORK_CLIENT },
     });
 
     if (this.config.username && this.config.password) {
@@ -267,7 +273,7 @@ export class MsalTokenProvider implements TokenProvider {
 
     let response: Response;
     try {
-      response = await fetch(endpoint, {
+      response = await flooredFetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body,

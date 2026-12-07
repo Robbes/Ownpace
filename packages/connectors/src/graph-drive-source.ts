@@ -26,6 +26,7 @@ import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { fileVersion, log, STREAM_FILES_LARGER_THAN_BYTES } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
 const FILES_FACE = { face: 'Files', scope: 'Files.Read' } as const;
@@ -955,7 +956,7 @@ export class GraphDriveSource implements FileSource {
 
     const attempt = async (): Promise<Response> => {
       for (;;) {
-        const response = await fetch(options.url, {
+        const response = await flooredFetch(options.url, {
           method: options.method,
           headers: {
             'Authorization': `Bearer ${token.accessToken}`,

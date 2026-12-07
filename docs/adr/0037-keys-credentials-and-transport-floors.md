@@ -22,7 +22,7 @@
 - One `KeyProvider` seam, **exactly two providers**: env (`SECRET_ENCRYPTION_KEY`, always wins) and a generated key file for Personal on **every** platform; OS keystores deferred.
 - The key is required at **first store, not at boot** — a pure files+env fleet gains no knob; a grant with no key is refused naming the fix.
 - **AES-256-GCM stands**; the blob's version byte becomes a **dispatcher, not a rejector** (the whole crypto-agility mechanism); Argon2id if a passphrase mode is ever added; no PQ KEM at rest (its future home is a KMS envelope wrap).
-- TLS floors: named cloud providers (Graph, Google, Dropbox) → **1.3**; customer/legacy endpoints → **1.2 restricted to ECDHE+AEAD**, 1.3 preferred, negotiated version surfaced. `rejectUnauthorized: false` is test-fixture-only plus the existing surfaced opt-out.
+- TLS floors: named cloud providers (Graph, Google, Dropbox) → **1.3**, built in alpha.31 with the hosts as suffix rules in `packages/shared/src/tls-floor-hosts.ts`; customer/legacy endpoints → **1.2 restricted to ECDHE+AEAD** (the restriction waits for the versions surfaced, 0185 §3 B), 1.3 preferred, negotiated version surfaced on every Test. `rejectUnauthorized: false` is test-fixture-only plus the existing surfaced opt-out.
 - Key exchange in transit is **OpenSSL's default: the hybrid X25519MLKEM768 first, X25519 for a server without it**. Nothing in product code, an image or a compose file names a group (one would replace the list, the hybrid with it), and **never ML-KEM alone**; held by `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`.
 - Managed's plaintext `.env` key is a **named open gap**; the exit is platform injection through the same env provider.
 

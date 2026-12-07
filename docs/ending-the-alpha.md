@@ -118,8 +118,8 @@ the owner's job.
 3. **Tell the testers, with their numbers.** `./deploy/compose/operator.sh testers` prints
    every tester's address, to paste into Bcc ([operator runbook](./operator-runbook.md),
    *Writing to the testers*). No yes could be taken during the alpha, so every
-   organisation is on Free at the switch: six paths at the same time (each kind of data in a
-   migration is one), 150 GB counted from the switch, and one pass a day (ADR-0014). Everything
+   organisation is on Free at the switch: one person's twelve paths at the same time (each kind
+   of data in a migration is one), 150 GB counted from the switch, and one pass a day (ADR-0014). Everything
    moved during the alpha never counts, so every organisation starts at 0 GB counted, and its
    Billing page shows what the alpha moved on a line of its own. An organisation already
    running more than Free runs keeps running: a resume never takes a new slot. But it starts

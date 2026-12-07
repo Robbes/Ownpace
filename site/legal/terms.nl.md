@@ -25,13 +25,17 @@
      the comment at the top of terms.md — it applies to both files.
      Still 1.0, edited in place on 2026-11-25 (§5: a toegangslink that asks for a password names
      the person's own aanbieder's server; the owner, workplan 0174 D8, verbatim: "terms or the privacy policy: no one but me accepted then, so change them and stay on 1.0"); the
-     end of terms.md's second comment has why. -->
+     end of terms.md's second comment has why.
+     Still 1.0, edited in place on 2026-12-06 (§6: Free is "voor één persoon, 12 migraties
+     tegelijk en tot 150 GB", where it said zes; the owner, verbatim: "We have no users yet, so
+     text versioning stayes 1.0"); the end of terms.md's second comment and its question 28 have
+     why. -->
 
 # Servicevoorwaarden
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-11-25
+**Laatst bijgewerkt:** 2026-12-06
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze
@@ -140,8 +144,8 @@ Prijzen staan volledig gepubliceerd op [de prijzenpagina](./prijzen.html).
   hogere frequentie of meer te migreren data.
 - **Migraties afronden verlaagt uw rekening automatisch**, zonder dat u erom vraagt. De
   hoeveelheid gemigreerde gegevens legt daarbij een ondergrens.
-- **Free is gratis**: zes migraties tegelijk, tot 150 GB, met één ronde per dag, zonder
-  maandbedrag en zonder factuur. Wat u krijgt voor Free kan veranderen, zoals wanneer Free
+- **Free is gratis**: voor één persoon, 12 migraties tegelijk en tot 150 GB, met één ronde per
+  dag, zonder maandbedrag en zonder factuur. Wat u krijgt voor Free kan veranderen, zoals wanneer Free
   onevenredig veel wordt gebruikt. Dan kan de frequentie en/of hoeveelheid data worden
   teruggebracht, als wijziging onder §12. U legt voor Free geen betaalwijze vast. Groeit u uit
   Free, zoals dat u meer gegevens wenst te migreren of meer gelijktijdige migraties wilt laten

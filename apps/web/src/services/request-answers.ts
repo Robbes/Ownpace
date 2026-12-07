@@ -20,10 +20,12 @@
  * to only after its first render, so the sentence reads that language's own
  * strings rather than the translator of the moment.
  *
- * The vocabularies are the site's: `from` is the estimate's *Moving away from?*
- * answers, one or a comma list since a person may leave several (the owner,
- * 2026-10-04), `what` its data types (`site/profiles.mjs`'s OBJECT_TYPES, tasks
- * among them), `who` its customer types.
+ * The vocabularies are the site's: `from` is where a person is leaving, one or
+ * a comma list since a person may leave several (the owner, 2026-10-04), and
+ * `what` the data types, tasks among them; a *Leaving…* page sends both
+ * (`site/sources.mjs`). `who`, the customer type, was sent by the site's
+ * estimate until it was removed (the owner, 2026-12-06), and a link made
+ * before then is still read.
  */
 import { STRINGS, type Locale, type StringKey } from '../i18n/strings.ts';
 import { fill } from '../i18n/fill.ts';
@@ -33,7 +35,7 @@ export const ANSWER_FROM = ['google', 'microsoft', 'apple', 'dropbox', 'box', 'o
 export const ANSWER_WHAT = ['mail', 'contacts', 'calendar', 'tasks', 'files', 'photos'] as const;
 export const ANSWER_WHO = ['individual', 'family', 'sme'] as const;
 
-/** How the app names each of the estimate's data types: the app's own words, where it has them. */
+/** How the app names each of the site's data types: the app's own words, where it has them. */
 const WHAT_KEY: Record<(typeof ANSWER_WHAT)[number], StringKey> = {
   mail: 'domain.email',
   contacts: 'domain.contact',

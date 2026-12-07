@@ -80,6 +80,7 @@ import { GOOGLE_CALDAV_SCOPE, googleCalDavPrincipalUrl } from '@openmig/orchestr
 import { STORED_GOOGLE_DWD_KEY_NAME } from '@openmig/orchestration/google-dwd';
 import { connectionKindsWithFace } from '@openmig/orchestration/source-face-builders';
 import { collectionCarries, elementsIn, namesElement, withoutElements, type ProviderClientEnv, type TokenProvider } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 // ---------------------------------------------------------------------------
 // The method guard: what may go to Google's calendars at all
@@ -1041,7 +1042,7 @@ const REQUEST_TIMEOUT_MS = 120_000;
 const TYPED_AHEAD_MS = 3_000;
 
 /** Node's own `fetch`, with a timeout: the one place this file reaches the network. */
-const timedFetch: FetchLike = (url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+const timedFetch: FetchLike = (url, init) => flooredFetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
 
 /** The next line typed, or `false` when the input closed first. */
 function nextLine(lines: Interface): Promise<boolean> {

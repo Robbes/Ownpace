@@ -38,6 +38,8 @@ import {
   type WhatHappenedAnswer,
   reasonEarnsASentence,
   soverinRecordOf,
+  tlsVersionLabel,
+  type TlsVersionSeen,
 } from '@openmig/shared';
 import type { StringKey } from './strings.ts';
 import { DOMAIN_STRING_KEY } from './domain-words.ts';
@@ -242,6 +244,11 @@ export function probeText(
       // Ours: the folder holds fewer parts than the person said Apple gave
       // them (0171 T2). Adding the missing part answers it.
       return t('account.archiveProvider.apple.fewerParts', { found: outcome.found, expected: outcome.expected });
+    case 'tlsOlderThanWeAccept':
+      // OURS (workplan 0185 T2): Microsoft, Google or Dropbox answered below
+      // TLS 1.3 and nothing was sent. The pair rides on the outcome, written
+      // beside its English in `@openmig/shared`, so the appliance says it too.
+      return locale === 'nl' ? outcome.reasonNl : outcome.reason;
     case 'credentialsRefused':
       // OURS, so it gets translated — the opposite of the case below, and the
       // distinction the outcome exists to carry. The field names inside the
@@ -256,6 +263,22 @@ export function probeText(
     default:
       return fallback;
   }
+}
+
+/**
+ * WHAT A TEST'S CONNECTIONS USED (workplan 0185 T2; ADR-0037 decision 5: the
+ * negotiated version surfaced, not logged and lost). One line: each host the
+ * Test reached, as the API named it (a finding, the same in both languages),
+ * and its TLS version as people write it, or that it was not encrypted.
+ *
+ * Null when the answer names no connection: a Test refused before it
+ * connected, or an API from before the field, so a screen renders no empty
+ * lead.
+ */
+export function tlsText(t: Translate, tls: readonly TlsVersionSeen[] | undefined): string | null {
+  if (!tls || tls.length === 0) return null;
+  const parts = tls.map(({ host, version }) => `${host} ${tlsVersionLabel(version) ?? t('probe.tls.none')}`);
+  return `${t('probe.tls.lead')} ${parts.join(' · ')}`;
 }
 
 /**

@@ -21,6 +21,7 @@ import type {
   GoogleTaskLink,
   GoogleTaskList,
 } from './google-tasks-source.types.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /**
  * GOOGLE TASKS AS A TASK SOURCE (workplan 0126 T1).
@@ -402,7 +403,7 @@ function utcStamp(iso: string | undefined): string | undefined {
 function createDefaultHttpClient(): HttpClient {
   return {
     async request(options: HttpRequestOptions): Promise<HttpResponse> {
-      const response = await fetch(options.url, {
+      const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
         body: typeof options.body === 'string' ? options.body : undefined,

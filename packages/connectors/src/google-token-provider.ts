@@ -31,6 +31,7 @@
 
 import type { OAuth2Token, TokenProvider, TokenStatus } from '@openmig/shared';
 import { tokenRefusalMessage } from './token-refusal.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** Google's token endpoint. Overridable so a test never reaches Google. */
 const GOOGLE_TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
@@ -257,7 +258,7 @@ async function safeText(response: { text(): Promise<string> }): Promise<string> 
 }
 
 const defaultTokenFetch: TokenFetch = (url, init) =>
-  fetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });
+  flooredFetch(url, { method: init.method, headers: { ...init.headers }, body: init.body });
 
 /** Convenience mirror of `createTokenProvider`, for callers that build by config. */
 export function createGoogleTokenProvider(

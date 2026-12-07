@@ -167,3 +167,4 @@ export * from './address-changes.ts';
 
 // The table of address changes, as both editions serve it (workplan 0168 T2).
 export * from './address-change-table.ts';
+export * from './tls-floor-hosts.ts';

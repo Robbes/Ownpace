@@ -535,6 +535,10 @@ export const en = {
   'probe.tooManyTests':
     'You have tested too many connections in the last hour. Wait a little, then test again.',
   'probe.measuring': 'Still measuring what this account can carry — refresh in a minute.',
+  // What a Test's connections used (workplan 0185 T2): each host as it came,
+  // and its TLS version as people write it, or that it was not encrypted.
+  'probe.tls.lead': 'Connection security:',
+  'probe.tls.none': 'not encrypted',
   // A listing that stopped at its cap saw AT LEAST this many. It used to say
   // so in the headline; the headline no longer carries a count, so it says so
   // here — beside the number it qualifies, which is the better place anyway.
@@ -1155,6 +1159,8 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.tooManyTests':
     'U hebt het afgelopen uur (te) veel verbindingen getest. Wacht even en test dan opnieuw.',
   'probe.measuring': 'Er wordt nog gemeten wat dit account kan omvatten — ververs over een minuut.',
+  'probe.tls.lead': 'Beveiliging van de verbinding:',
+  'probe.tls.none': 'niet versleuteld',
   'probe.measured.atLeast': 'ten minste {count} {unit}',
   'probe.unit.folder.one': 'map',
   'probe.unit.folder.many': 'mappen',

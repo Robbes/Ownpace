@@ -88,6 +88,7 @@ import { bodyText, escapeText, fold, recurrenceToRrule } from './graph-todo-sour
 import { ianaZoneOf, offsetMinutes, vtimezoneLines, wallIn, wallStamp } from './graph-time-zones.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
 import { log } from '@openmig/shared';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
 const CALENDAR_FACE = { face: 'Calendar', scope: 'Calendars.Read' } as const;
@@ -825,7 +826,7 @@ export function graphEventAsCalendarItem(
 function createDefaultHttpClient(): HttpClient {
   return {
     async request(options: HttpRequestOptions): Promise<HttpResponse> {
-      const response = await fetch(options.url, {
+      const response = await flooredFetch(options.url, {
         method: options.method,
         headers: options.headers,
         body: typeof options.body === 'string' ? options.body : undefined,

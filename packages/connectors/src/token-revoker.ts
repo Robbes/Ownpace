@@ -39,6 +39,7 @@ import {
   type TokenRevoker,
 } from '@openmig/shared';
 import type { TokenFetch } from './google-token-provider.ts';
+import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /**
  * Google's OAuth 2.0 revocation endpoint.
@@ -95,7 +96,7 @@ export interface HttpTokenRevokerOptions {
 const DEFAULT_TIMEOUT_MS = 30_000;
 
 const defaultFetch: RevokeFetch = (url, init) =>
-  fetch(url, { method: init.method, headers: { ...init.headers }, body: init.body, signal: init.signal });
+  flooredFetch(url, { method: init.method, headers: { ...init.headers }, body: init.body, signal: init.signal });
 
 export class HttpTokenRevoker implements TokenRevoker {
   private readonly fetchImpl: RevokeFetch;

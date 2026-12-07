@@ -45,6 +45,7 @@ const TYPES: Record<string, string> = {
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
   '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml',
 };
 
 let browser: Browser;
@@ -56,8 +57,12 @@ let base: string;
  * `site/dist`. The site build serves from `dist` alone; the Alpha build below
  * serves its pages from memory, with the assets the site build wrote.
  */
-async function serve(pages: ReadonlyMap<string, string> = new Map()): Promise<{ server: Server; origin: string }> {
+async function serve(
+  pages: ReadonlyMap<string, string> = new Map(),
+  headers: Readonly<Record<string, string>> = {},
+): Promise<{ server: Server; origin: string }> {
   const server = createServer((req, res) => {
+    for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
     const path = (req.url ?? '/').split('?')[0]!;
     const wanted = path.endsWith('/') ? `${path}index.html` : path;
     const page = pages.get(wanted);
@@ -257,91 +262,10 @@ describe('the public site renders', () => {
     }
   }, 60_000);
 
-  it('lands a small move on Free and says free and its pace, with no top-up; more data than Free holds lands on Small (ADR-0014, 2026-10-04)', async () => {
-    // The estimator's words come from the page's own script, so only a
-    // browser sees them: one person, contacts only, is one migration and a
-    // fraction of a GB.
-    const { page } = await open('/estimate.html');
-    await page.check('input[name="who"][value="individual"]');
-    for (const t of ['mail', 'contacts', 'calendar', 'files', 'photos']) {
-      if (t === 'contacts') await page.check(`#what-${t}`);
-      else await page.uncheck(`#what-${t}`);
-    }
-    const read = () =>
-      page.evaluate(() => {
-        const text = (id: string) => document.getElementById(id)!.textContent ?? '';
-        const shown = (id: string) => !(document.getElementById(id) as HTMLElement).hidden;
-        return {
-          name: text('tier-name'),
-          monthly: text('tier-monthly'),
-          year: text('tier-year'),
-          suits: shown('tier-suits') ? text('tier-suits') : null,
-          pace: shown('tier-pace') ? text('tier-pace') : null,
-          topUp: text('topup-line'),
-        };
-      });
-
-    const free = await read();
-    expect(free.name).toContain('Free');
-    expect(free.monthly).toBe('Free: nothing a month, and no invoice.');
-    expect(free.year).toContain('moves you to Small');
-    expect(free.suits, 'a free tier has no payment to suit').toBeNull();
-    expect(free.topUp, 'a free tier offers no top-up').toBe('');
-    expect(free.pace, 'Free does not say its pace').toContain('One pass a day');
-    expect(JSON.stringify(free)).not.toMatch(/€0(?![\d.,])/);
-
-    // Free and Small run as many at the same time; more data than Free's moves it.
-    await page.check('#what-files');
-    await page.fill('#gb-files', '200');
-    const small = await read();
-    expect(small.name).toContain('Small');
-    expect(small.monthly).toBe('€5 a month');
-    expect(small.year).toContain('€30 for a year');
-    expect(small.pace, 'a paid tier says Free’s pace').toBeNull();
-    expect(small.topUp).not.toBe('');
-    // Which payment suits the answer to Until when? (0152 T7 (b)): the year by
-    // default, which is "When I am ready"; a month or three paid monthly.
-    expect(small.suits).toBe('Until you are ready, a year suits this: €30 for twelve months, the price of six.');
-    await page.check('input[name="until"][value="m3"]');
-    expect((await read()).suits).toBe('For 3 months, paying monthly suits this: €15 in all.');
-    await page.check('input[name="until"][value="m1"]');
-    expect((await read()).suits).toBe('For 1 month, paying monthly suits this: €5 in all.');
-    await page.check('input[name="until"][value="m6"]');
-    expect((await read()).suits).toBe('For 6 months, a year suits this: €30 for twelve months, the price of six.');
-    await page.close();
-  }, 60_000);
-
-  it('ends in Request access that carries the answers on screen, and a Leaving page’s carries its case (0152 T7 (a))', async () => {
-    const { page } = await open('/estimate.html');
-    const order = async () => new URL((await page.getAttribute('#order', 'href'))!);
-    // The page opens on one person leaving Google with mail, contacts,
-    // calendar and files: that is four migrations, which Free runs.
-    let href = await order();
-    expect(href.origin + href.pathname).toBe('https://app.ota.ownpace.eu/request-access');
-    expect(Object.fromEntries(href.searchParams)).toEqual({
-      locale: 'en',
-      tier: 'Free',
-      from: 'google',
-      what: 'mail,contacts,calendar,files',
-      who: 'individual',
-    });
-    // Another source, a family and more data: the link follows what is on screen.
-    await page.check('input[name="from"][value="dropbox"]');
-    await page.check('input[name="who"][value="family"]');
-    href = await order();
-    expect(href.searchParams.get('from')).toBe('google,dropbox');
-    expect(href.searchParams.get('who')).toBe('family');
-    expect(href.searchParams.get('tier'), 'the link does not carry the tier the card shows').toBe(
-      ((await page.textContent('#tier-name')) ?? '').replace(/^That lands on (.+)\.$/, '$1'),
-    );
-    // A type no ticked source brings is not carried: the form would say it moves.
-    await page.uncheck('input[name="from"][value="google"]');
-    await page.check('#what-mail');
-    expect((await order()).searchParams.get('what')?.split(',')).not.toContain('mail');
-    await page.close();
-
+  it('carries a Leaving page’s case to Request access (0152 T7 (a))', async () => {
     const leaving = await open('/nl/weg-bij-dropbox.html');
     const plain = new URL((await leaving.page.getAttribute('.cta a.btn-primary', 'href'))!);
+    expect(plain.origin + plain.pathname).toBe('https://app.ota.ownpace.eu/request-access');
     expect(Object.fromEntries(plain.searchParams)).toMatchObject({ locale: 'nl', from: 'dropbox' });
     expect(plain.searchParams.get('what')).toBe('files');
     await leaving.page.close();
@@ -548,7 +472,7 @@ describe('the public site renders', () => {
     await phone.page.close();
   }, 60_000);
 
-  it('opens a Leaving… page on a phone without sideways scroll, and its estimate on the page’s own case (0152 T5)', async () => {
+  it('opens a Leaving… page on a phone without sideways scroll, and sends its reader to the pricing page (0152 T5; the owner, 2026-12-06)', async () => {
     for (const path of ['/leaving-google.html', '/nl/weg-bij-microsoft-365.html', '/leaving-another-mail-provider.html']) {
       const { page, failed } = await open(path, 390);
       const overflows = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
@@ -556,192 +480,19 @@ describe('the public site renders', () => {
       expect(failed, `${path} requested something that 4xx'd`).toEqual([]);
       await page.close();
     }
-    // Dropbox's typical case is one person's files: the estimate opens with
-    // Dropbox chosen and only files ticked, and lands where the page said.
+    // Dropbox's typical case is one person's files: one person is Free, and
+    // the button under it opens the pricing page, which replaced the estimate.
     const { page } = await open('/leaving-dropbox.html', 1200);
     const said = await page.evaluate(() => {
       const h2 = [...document.querySelectorAll('h2')].find((h) => h.textContent === 'A typical cost')!;
       return (h2.nextElementSibling as HTMLElement).textContent;
     });
-    expect(said).toContain('Free');
-    await page.click('text=Work out what yours costs');
+    expect(said).toBe('One person moving their files: Free, up to 150 GB, nothing a month and no invoice.');
+    await page.click('text=See what it costs');
     await page.waitForLoadState('networkidle');
-    const state = await page.evaluate(() => ({
-      from: (document.querySelector('input[name="from"]:checked') as HTMLInputElement | null)?.value,
-      ticked: [...document.querySelectorAll<HTMLInputElement>('input[id^="what-"]')].filter((i) => i.checked).map((i) => i.id),
-      tier: document.getElementById('tier-name')?.textContent ?? '',
-    }));
-    expect(state.from).toBe('dropbox');
-    expect(state.ticked).toEqual(['what-files']);
-    expect(state.tier, 'the estimate lands on another tier than the page said').toContain('Free');
+    expect(new URL(page.url()).pathname).toBe('/pricing.html');
+    expect(await page.textContent('h1')).toBe('Pricing');
     await page.close();
-
-    // A value the calculator does not offer changes nothing.
-    const odd = await open('/estimate.html?from=%22%3E%3Cimg&what=nothing,mail%22', 1200);
-    const kept = await odd.page.evaluate(() => ({
-      from: (document.querySelector('input[name="from"]:checked') as HTMLInputElement | null)?.value,
-      ticked: [...document.querySelectorAll<HTMLInputElement>('input[id^="what-"]')].filter((i) => i.checked).map((i) => i.id),
-    }));
-    expect(kept.from).toBe('google');
-    expect(kept.ticked).toEqual(['what-mail', 'what-contacts', 'what-calendar', 'what-files']);
-    await odd.page.close();
-  }, 90_000);
-
-  it('lays the estimate out without overlap at 1280 and 390 pixels, and says its result politely (0152 T7 (c))', async () => {
-    for (const width of [1280, 390]) {
-      const { page } = await open('/estimate.html', width);
-      // The page opens on Free, where neither number forces anything, so no
-      // card says it decides (the UX sweep: both did). A household lands on
-      // Large, decided by the migrations at the same time, and that card says so.
-      expect(await page.$$eval('.axis[data-decides]', (a) => a.map((e) => e.id)), 'a card says it decides Free').toEqual([]);
-      await page.check('input[name="who"][value="family"]');
-      expect(await page.$$eval('.axis[data-decides]', (a) => a.map((e) => e.id))).toEqual(['axis-paths']);
-      // Each field's parts stay in its own cell: the item count wraps under
-      // the box rather than running into the next field.
-      const spills = await page.$$eval('.calc .amount', (cells) =>
-        cells.flatMap((cell) => {
-          const box = cell.getBoundingClientRect();
-          return [...cell.children]
-            .filter((part) => {
-              const r = part.getBoundingClientRect();
-              return r.right > box.right + 1 || r.left < box.left - 1;
-            })
-            .map((part) => `${cell.id}: "${part.textContent?.trim()}"`);
-        }),
-      );
-      expect(spills, `${width}px: a field's parts run out of its cell`).toEqual([]);
-      const overlaps = await page.$$eval('.calc .amount', (cells) => {
-        const r = cells.map((c) => c.getBoundingClientRect());
-        const out: string[] = [];
-        for (let i = 0; i < r.length; i++)
-          for (let j = i + 1; j < r.length; j++)
-            if (r[i]!.left < r[j]!.right - 1 && r[j]!.left < r[i]!.right - 1 && r[i]!.top < r[j]!.bottom - 1 && r[j]!.top < r[i]!.bottom - 1)
-              out.push(`${cells[i]!.id} and ${cells[j]!.id}`);
-        return out;
-      });
-      expect(overlaps, `${width}px: two fields overlap`).toEqual([]);
-      // The badge sits above its card's heading, never on it.
-      const covered = await page.$$eval('.axis[data-decides]', (axes) =>
-        axes
-          .filter((axis) => {
-            const badge = axis.querySelector('.decides')!.getBoundingClientRect();
-            const heading = axis.querySelector('.decides + div')!.getBoundingClientRect();
-            return badge.bottom > heading.top + 1 && badge.right > heading.left && badge.left < heading.right;
-          })
-          .map((axis) => axis.id),
-      );
-      expect(await page.$$eval('.axis[data-decides]', (a) => a.length), 'no card says it decides').toBeGreaterThan(0);
-      expect(covered, `${width}px: the badge covers its heading`).toEqual([]);
-      await page.close();
-    }
-    // One polite region holds the result, so a screen reader hears the new tier.
-    const { page } = await open('/estimate.html');
-    const region = await page.$eval('#result', (e) => ({
-      live: e.getAttribute('aria-live'),
-      holds: ['paths-line', 'axis-paths', 'axis-data', 'tier-card'].every((id) => !!e.querySelector(`#${id}`)),
-    }));
-    expect(region).toEqual({ live: 'polite', holds: true });
-    await page.close();
-  }, 90_000);
-
-  it('takes several sources at once, counts each one’s migrations, and asks sizes only for mail, files and photos (the owner, 2026-10-04)', async () => {
-    const { page } = await open('/estimate.html');
-    const state = () =>
-      page.evaluate(() => {
-        const said = (id: string) => {
-          const el = document.getElementById(id) as HTMLElement;
-          return el.hidden ? null : el.textContent;
-        };
-        return {
-          kind: (document.querySelector('input[name="from"]') as HTMLInputElement).type,
-          from: [...document.querySelectorAll<HTMLInputElement>('input[name="from"]')].filter((i) => i.checked).map((i) => i.value),
-          sizes: [...document.querySelectorAll('.calc .amount input')].map((i) => i.id),
-          paths: document.getElementById('axis-paths-val')!.textContent,
-          line: document.getElementById('paths-line')!.textContent,
-          small: said('small-line'),
-          uncounted: said('uncounted-line'),
-          card: said('tier-card') !== null,
-        };
-      });
-
-    const google = await state();
-    expect(google.kind, 'the sources are a choice of one again').toBe('checkbox');
-    expect(google.from).toEqual(['google']);
-    expect(google.sizes, 'a size nobody can read off a storage page is asked').toEqual(['gb-mail', 'gb-files', 'gb-photos']);
-    expect(google.paths).toBe('4');
-    expect(google.small).toBe('Contacts, calendars and tasks take little room, so we count them for you: less than 1 GB.');
-    expect(google.uncounted).toBeNull();
-
-    // Dropbox as well: its files are a migration of their own, as the app makes them.
-    await page.check('input[name="from"][value="dropbox"]');
-    const both = await state();
-    expect(both.from).toEqual(['google', 'dropbox']);
-    expect(both.paths).toBe('5');
-    expect(both.line).toBe(
-      'Mail, contacts, calendar and files from Google; files from Dropbox, for one person — that is 5 migrations at the same time.',
-    );
-
-    // Tasks are a migration of their own, sized for the person rather than asked.
-    await page.check('#what-tasks');
-    expect((await state()).paths).toBe('6');
-    expect(await page.$('#gb-tasks'), 'a size field for tasks').toBeNull();
-
-    // Apple alone: iCloud Drive and photos come through Apple's export since
-    // alpha.20 (workplan 0171 T2), one migration beside mail, contacts,
-    // calendar and tasks, so nothing ticked is left uncounted.
-    await page.uncheck('input[name="from"][value="google"]');
-    await page.uncheck('input[name="from"][value="dropbox"]');
-    await page.check('input[name="from"][value="apple"]');
-    const apple = await state();
-    expect(apple.paths).toBe('5');
-    expect(apple.uncounted).toBeNull();
-
-    // Dropbox alone keeps no mail, so mail is said, not counted.
-    await page.uncheck('input[name="from"][value="apple"]');
-    await page.check('input[name="from"][value="dropbox"]');
-    const dropbox = await state();
-    expect(dropbox.paths).toBe('1');
-    expect(dropbox.uncounted).toBe(
-      'Not counted, because we cannot move this from what you ticked: Mail, Contacts, Calendar, Tasks.',
-    );
-    expect(await page.getAttribute('#amount-mail', 'data-off'), 'a size that is not counted still looks counted').toBe('');
-    // And it takes no typing, which changed nothing (the UX sweep).
-    expect(await page.isDisabled('#gb-mail'), 'a size that is not counted can still be typed in').toBe(true);
-    expect(await page.isDisabled('#gb-files'), 'a size that is counted cannot be typed in').toBe(false);
-
-    // No source at all: nothing is counted, and the page asks for one.
-    await page.uncheck('input[name="from"][value="dropbox"]');
-    const none = await state();
-    expect(none.line).toBe('Tick what you are leaving and the count appears here.');
-    expect(none.uncounted).toBeNull();
-    expect(none.card, 'a tier for no source at all').toBe(false);
-
-    // Only what takes little room: no size is asked for, and the line says the sum.
-    await page.check('input[name="from"][value="google"]');
-    for (const t of ['mail', 'files']) await page.uncheck(`#what-${t}`);
-    const small = await state();
-    expect(small.paths).toBe('3');
-    expect(small.small).toContain('less than 1 GB');
-    for (const t of ['mail', 'files', 'photos'])
-      expect(await page.getAttribute(`#amount-${t}`, 'data-off'), `${t} is asked for though nothing ticked needs it`).toBe('');
-    await page.close();
-
-    // Arriving with a list ticks exactly those, in either language.
-    const listed = await open('/nl/schatting.html?from=google,box&what=files', 1200);
-    const nl = await listed.page.evaluate(() => ({
-      from: [...document.querySelectorAll<HTMLInputElement>('input[name="from"]')].filter((i) => i.checked).map((i) => i.value),
-      line: document.getElementById('paths-line')!.textContent,
-    }));
-    expect(nl.from).toEqual(['google', 'box']);
-    expect(nl.line).toBe('Bestanden van Google; bestanden van Box, voor één persoon — dat zijn 2 migraties tegelijk.');
-    await listed.page.close();
-
-    // The Dutch page writes its sizes with a decimal comma, as its Gmail line
-    // does (the UX sweep: "38.3 GB" beside "2,5 GB").
-    const dutch = await open('/nl/schatting.html', 1200);
-    expect(await dutch.page.textContent('#axis-data-val')).toBe('38,3 GB');
-    expect(await dutch.page.textContent('#gmail-line')).toContain('Google laat een mailbox 2,5 GB per dag downloaden');
-    await dutch.page.close();
   }, 90_000);
 
   it('reaches the other language, and comes back', async () => {
@@ -898,4 +649,85 @@ describe('during the Alpha, every page says it under the header (0152 T1 (a))', 
     expect(await plain.page.$$eval('.visitor-line', (l) => l.length), 'a build without the setting says the line').toBe(0);
     await plain.page.close();
   }, 60_000);
+});
+
+/**
+ * THE SITEMAP AND THE STRUCTURED DATA, AS A BROWSER READS THEM (the owner,
+ * 2026-12-06: sitemap and structured data in alpha.31).
+ *
+ * `site/a-sitemap-and-structured-data.unit.test.ts` holds what they say. This
+ * asks two things only a browser answers: that the sitemap the build wrote is
+ * XML an XML parser accepts, and that the JSON-LD blocks, under the policy
+ * `deploy/compose/www-nginx.conf` sends (read from that file, not copied),
+ * are read as data and refused nothing. A page with an ordinary inline script
+ * under the same policy is the control: its refusal shows the listener hears
+ * one, so the silence on the real pages is not a deaf listener.
+ */
+describe('the sitemap and the structured data, in a browser', () => {
+  const CSP = /set \$csp_strict "([^"]+)"/.exec(readFileSync(join(REPO, 'deploy', 'compose', 'www-nginx.conf'), 'utf8'))![1]!;
+  const CONTROL = '<!doctype html><html><head><title>control</title><script>document.title = "ran";</script></head><body></body></html>';
+  let strict: { server: Server; origin: string } | undefined;
+
+  beforeAll(async () => {
+    strict = await serve(new Map([['/control.html', CONTROL]]), { 'content-security-policy': CSP });
+  });
+
+  afterAll(async () => {
+    await new Promise<void>((r) => (strict ? strict.server.close(() => r()) : r()));
+  });
+
+  /** A page under the policy, and every refusal the browser reported on it. */
+  async function underPolicy(path: string): Promise<{ page: Page; refused: string[] }> {
+    const page = await browser.newPage();
+    const refused: string[] = [];
+    page.on('console', (m) => {
+      if (/Content Security Policy/i.test(m.text())) refused.push(m.text());
+    });
+    await page.goto(`${strict!.origin}${path}`, { waitUntil: 'networkidle' });
+    return { page, refused };
+  }
+
+  it('wrote a sitemap an XML parser accepts, every <loc> absolute', async () => {
+    expect(existsSync(join(DIST, 'sitemap.xml')), 'site/build.mjs wrote no sitemap.xml').toBe(true);
+    const { page } = await open('/');
+    const read = await page.evaluate(async () => {
+      const text = await (await fetch('/sitemap.xml')).text();
+      const doc = new DOMParser().parseFromString(text, 'application/xml');
+      const urls = [...doc.getElementsByTagNameNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'url')];
+      return {
+        error: doc.getElementsByTagName('parsererror').length,
+        root: doc.documentElement.namespaceURI,
+        locs: urls.map((u) => u.getElementsByTagNameNS('http://www.sitemaps.org/schemas/sitemap/0.9', 'loc')[0]?.textContent ?? ''),
+        alternates: urls.map((u) => u.getElementsByTagNameNS('http://www.w3.org/1999/xhtml', 'link').length),
+      };
+    });
+    expect(read.error, 'sitemap.xml is not well-formed XML').toBe(0);
+    expect(read.root).toBe('http://www.sitemaps.org/schemas/sitemap/0.9');
+    expect(read.locs.length).toBeGreaterThan(0);
+    for (const loc of read.locs) expect(loc).toMatch(/^https:\/\/www\.ownpace\.eu\//);
+    for (const n of read.alternates) expect(n, 'a <url> without its alternates').toBe(3);
+    // A test build's robots.txt disallows everything and names no sitemap.
+    expect(readFileSync(join(DIST, 'robots.txt'), 'utf8')).not.toContain('Sitemap:');
+    await page.close();
+  }, 60_000);
+
+  it('hears the policy refuse an ordinary inline script — the control', async () => {
+    const { page, refused } = await underPolicy('/control.html');
+    expect(await page.title(), 'the control script ran under a policy that refuses scripts').toBe('control');
+    expect(refused.length, 'the browser reported no refusal, so silence below would prove nothing').toBeGreaterThan(0);
+    await page.close();
+  }, 60_000);
+
+  it('reads the JSON-LD as data under the site’s policy, and is refused nothing', async () => {
+    for (const path of ['/', '/nl/', '/pricing.html', '/nl/prijzen.html']) {
+      const { page, refused } = await underPolicy(path);
+      const blocks = await page.evaluate(() =>
+        [...document.querySelectorAll('script')].map((s) => ({ type: s.type, data: JSON.parse(s.textContent ?? '') as unknown })),
+      );
+      expect(blocks.length, `${path} carries no JSON-LD`).toBeGreaterThan(0);
+      for (const b of blocks) expect(b.type).toBe('application/ld+json');
+      expect(refused, `${path}: the policy refused something`).toEqual([]);
+      await page.close();
+    }
+  }, 90_000);
 });

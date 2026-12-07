@@ -186,6 +186,12 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // 2026-11-22, 2026-11-23 and 2026-11-25. Only the two privacy pins move. As before, an acceptance
   // of 1.0 recorded before these words reach a stack counts for them, and only the owner's own and
   // test accounts can hold one.
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
+  // versioning stayes 1.0"): §11 gains a line, after the certificate sentence, that connections to
+  // Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or are refused
+  // before anything is sent, and that every test of a connection shows the TLS version each of its
+  // connections used (workplan 0185 T2, ADR-0037's floors built). The Last updated line moved to 2026-12-06, in both languages. Only
+  // the two privacy pins move.
   'alpha.md@1.0': '4e1c6cece0e428a5d4b44f12d542eb82a5723ff7a85ab3fe8923c32247cb72ee',
   'alpha.nl.md@1.0': '8ac0875daae58e0b2bb9c151f6abb3b0f55dab652790d396c17de2297c90bcbe',
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
@@ -196,10 +202,19 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // owner's answers to two additions advised for the gift (each verbatim "Ok"): Gifts (Cadeaus)
   // says that a declined request gives the gift back, so the giver can tell, and §5 gains a row
   // for a gift, its purpose and its lawful basis.
-  'privacy.md@1.0': '9577146df18970665c4951a435e4d50c535e0172752404b0793cd87d315df1fa',
-  'privacy.nl.md@1.0': '1e26b6869d43cbe64975a0c19bd57c4f30857966763d436225794c5383da8bf7',
-  'terms.md@1.0': '0c905a3111a06bf080ec4f929c31e178eb52ef935262451448172ca7cd910d2f',
-  'terms.nl.md@1.0': '6da308638c45a9822855a8c74281ae33efd902cf586e30b850549509947bbcdb',
+  'privacy.md@1.0': 'a17a5070c4944b7226e3a69dcb7d4e1cb7c433468586b056528249bde2642357',
+  'privacy.nl.md@1.0': 'f46c456bc74d65fb63e725d9bf07c9923edd362711e6e8efffde2d145eb85e7f',
+  // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
+  // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
+  // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one
+  // person, 12 migrations at the same time and up to 150 GB" / "voor één persoon, 12 migraties
+  // tegelijk en tot 150 GB", where it said six / zes. The Last updated line moved to 2026-12-06,
+  // in both languages. No tester had accepted any version, so the number stays 1.0, edited in
+  // place, as on 2026-10-14, 2026-10-21, 2026-11-22, 2026-11-23, 2026-11-25 and 2026-11-29. Only
+  // the two terms pins move. As before, an acceptance of 1.0 recorded before these words reach a
+  // stack counts for them, and only the owner's own and test accounts can hold one.
+  'terms.md@1.0': '0f263ac9794eeb76159a7f05e522774eb0a24098ecc09302e76a18756a745e05',
+  'terms.nl.md@1.0': '42b7181270fc9a891518f6137cae1aa2ff53b324ddd29864b1621dfae7e514b5',
 };
 
 /** The digest `ACCEPTED_WORDS` pins: the text outside HTML comments, white space collapsed. */

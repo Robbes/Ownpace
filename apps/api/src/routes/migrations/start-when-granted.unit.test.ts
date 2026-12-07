@@ -226,21 +226,27 @@ describe('a grant lands on a migration of a person whose move was started', () =
   });
 
   it('past the agreed tier, leaves it a draft and throws nothing: the owner is asked at Start (0109 T6)', async () => {
-    // Without the room this file's setup agreed to, and with three more kinds
-    // running in the Google migration of Anna's that runs, Anna's six slots
-    // are as many as Free runs already, and the draft would add a seventh.
+    // Without the room this file's setup agreed to, and with four more kinds
+    // in each of the two migrations of Anna's that run and one more in the one
+    // the owner paused, Anna's twelve slots are as many as Free runs already
+    // (twelve since 2026-12-06), and the draft would add a thirteenth.
     await q('DELETE FROM data_allowance WHERE tenant_id = $1', [TENANT]);
+    const more: Array<[string, string, string]> = [
+      ...['calendar', 'contact', 'file', 'task'].map((d): [string, string, string] => [ALSO_RUNNING, d, 'active']),
+      ...['calendar', 'contact', 'file', 'task'].map((d): [string, string, string] => [RUNNING, d, 'active']),
+      [PAUSED, 'calendar', 'paused'],
+    ];
     try {
-      for (const domain of ['calendar', 'contact', 'file']) {
+      for (const [mapping, domain, state] of more) {
         await q(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1,$2,$3,true)`, [
           TENANT,
-          ALSO_RUNNING,
+          mapping,
           domain,
         ]);
         await q(
           `INSERT INTO path_lifecycle (tenant_id, mapping_id, domain, state, first_activated_at, updated_at)
-           VALUES ($1,$2,$3,'active',now(),now())`,
-          [TENANT, ALSO_RUNNING, domain],
+           VALUES ($1,$2,$3,$4,now(),now())`,
+          [TENANT, mapping, domain, state],
         );
       }
       expect(await startWhenGranted(driver, { tenantId: TENANT, mappingIds: [DRAFT] })).toEqual([]);
@@ -248,8 +254,10 @@ describe('a grant lands on a migration of a person whose move was started', () =
       expect(await q('SELECT state FROM path_lifecycle WHERE mapping_id = $1', [DRAFT])).toEqual([]);
       expect(enqueued).toEqual([]);
     } finally {
-      await q(`DELETE FROM path_lifecycle WHERE mapping_id = $1 AND domain <> 'email'`, [ALSO_RUNNING]);
-      await q(`DELETE FROM scope_selection WHERE mapping_id = $1 AND domain <> 'email'`, [ALSO_RUNNING]);
+      for (const mapping of [ALSO_RUNNING, RUNNING, PAUSED]) {
+        await q(`DELETE FROM path_lifecycle WHERE mapping_id = $1 AND domain <> 'email'`, [mapping]);
+        await q(`DELETE FROM scope_selection WHERE mapping_id = $1 AND domain <> 'email'`, [mapping]);
+      }
       await q(
         `INSERT INTO data_allowance (tenant_id, kind, tier_id, band_gb, price_eur, consented_by)
          VALUES ($1, 'tier', 'large', 6000, 0, 'room for the test')`,

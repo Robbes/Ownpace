@@ -21,6 +21,7 @@
  */
 
 import type { BilingualRefusal } from './credential-refusals.ts';
+import type { NamedProvider } from './tls-floor-hosts.ts';
 
 /**
  * What a source counts when it lists.
@@ -134,4 +135,17 @@ export type ProbeOutcome =
    * the Accounts page, and a second Test said only *fetch failed*). UNKNOWN,
    * never a refusal: the account may be fine; test again in a minute.
    */
-  | { readonly code: 'providerTemporary'; readonly status?: number };
+  | { readonly code: 'providerTemporary'; readonly status?: number }
+  /**
+   * Microsoft, Google or Dropbox answered below TLS 1.3, and we do not go
+   * lower with them (workplan 0185 T2; ADR-0037 decision 5). OURS, and
+   * nothing was sent: the sentence and its Dutch ride here as `reason` and
+   * `reasonNl` (`TlsOlderThanWeAccept`), and a screen says the one in its
+   * reader's language. A refusal, not a fault of the account's.
+   */
+  | {
+      readonly code: 'tlsOlderThanWeAccept';
+      readonly provider: NamedProvider;
+      readonly reason: string;
+      readonly reasonNl: string;
+    };

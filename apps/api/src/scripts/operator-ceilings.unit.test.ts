@@ -101,14 +101,14 @@ describe('what the command reads', () => {
 describe('what it prints', () => {
   it('says the plan, and that the plan’s ceilings apply, without a room', () => {
     expect(describeCeilings({ name: 'Example Works BV', allowance: allowanceOf([]), override: undefined }, NOW)).toEqual([
-      'Example Works BV: on Free, 6 migrations at the same time and 150 GB of data.',
-      "Applies now: 6 migrations at the same time and 150 GB of data, the higher of the plan's and the room's.",
+      'Example Works BV: on Free, 12 migrations at the same time and 150 GB of data.',
+      "Applies now: 12 migrations at the same time and 150 GB of data, the higher of the plan's and the room's.",
     ]);
   });
 
   it('says the room, its last day, the ceilings that apply and who set it', () => {
     const until = new Date('2027-01-01T00:00:00.000Z');
-    const room = { paths: 50, dataGb: 15000, until };
+    const room = { paths: 150, dataGb: 15000, until };
     const lines = describeCeilings(
       {
         name: 'Example Works BV',
@@ -118,9 +118,9 @@ describe('what it prints', () => {
       NOW,
     );
     expect(lines).toEqual([
-      'Example Works BV: on Large, 24 migrations at the same time and 6 TB of data.',
-      'Room set past it, through 2026-12-31, UTC: 50 at the same time and 15 TB.',
-      "Applies now: 50 migrations at the same time and 15 TB of data, the higher of the plan's and the room's.",
+      'Example Works BV: on Large, 120 migrations at the same time and 6 TB of data.',
+      'Room set past it, through 2026-12-31, UTC: 150 at the same time and 15 TB.',
+      "Applies now: 150 migrations at the same time and 15 TB of data, the higher of the plan's and the room's.",
       'Set by operator.sh ops@host on 2026-11-30: quoted past Large',
     ]);
   });
@@ -169,22 +169,22 @@ describe('what it writes, over the owner connection', () => {
   });
 
   it('sets the room with an audit row, and shows the ceilings it gives', async () => {
-    const command = parseCeilingsCommand([TENANT, '50', '15TB', '--until', '2026-12-31', 'quoted'], NOW);
+    const command = parseCeilingsCommand([TENANT, '150', '15TB', '--until', '2026-12-31', 'quoted'], NOW);
     if ('error' in command) throw new Error(command.error);
     const now = await runCeilingsCommand(pool(), command, 'operator.sh test', NOW);
-    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 50, ceilingGb: 15000 });
-    expect(now.override).toMatchObject({ paths: 50, dataGb: 15000, setBy: 'operator.sh test', note: 'quoted' });
+    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 150, ceilingGb: 15000 });
+    expect(now.override).toMatchObject({ paths: 150, dataGb: 15000, setBy: 'operator.sh test', note: 'quoted' });
     const audit = await owner(`SELECT action, actor, detail FROM audit_log WHERE tenant_id = $1 ORDER BY at`, [TENANT]);
     expect(audit).toEqual([
-      { action: OVERRIDE_SET_ACTION, actor: 'operator', detail: { paths: 50, dataGb: 15000, until: '2027-01-01T00:00:00.000Z' } },
+      { action: OVERRIDE_SET_ACTION, actor: 'operator', detail: { paths: 150, dataGb: 15000, until: '2027-01-01T00:00:00.000Z' } },
     ]);
   });
 
   it('replaces the room on a second set, with a second audit row', async () => {
-    const command = parseCeilingsCommand([TENANT, '30', '10TB'], NOW);
+    const command = parseCeilingsCommand([TENANT, '130', '10TB'], NOW);
     if ('error' in command) throw new Error(command.error);
     const now = await runCeilingsCommand(pool(), command, 'operator.sh test', NOW);
-    expect(now.allowance).toMatchObject({ paths: 30, ceilingGb: 10000, room: { paths: 30, dataGb: 10000, until: null } });
+    expect(now.allowance).toMatchObject({ paths: 130, ceilingGb: 10000, room: { paths: 130, dataGb: 10000, until: null } });
     expect(await owner(`SELECT count(*)::int AS n FROM ceiling_override WHERE tenant_id = $1`, [TENANT])).toEqual([{ n: 1 }]);
     expect(await owner(`SELECT count(*)::int AS n FROM audit_log WHERE tenant_id = $1`, [TENANT])).toEqual([{ n: 2 }]);
   });
@@ -193,12 +193,12 @@ describe('what it writes, over the owner connection', () => {
     const clear = parseCeilingsCommand([TENANT, '--tier'], NOW);
     if ('error' in clear) throw new Error(clear.error);
     const now = await runCeilingsCommand(pool(), clear, 'operator.sh test', NOW);
-    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 24, ceilingGb: 6000, room: null });
+    expect(now.allowance).toMatchObject({ tier: { id: 'large' }, paths: 120, ceilingGb: 6000, room: null });
     expect(now.override).toBeUndefined();
     await runCeilingsCommand(pool(), clear, 'operator.sh test', NOW);
     const audit = await owner(`SELECT action, detail FROM audit_log WHERE tenant_id = $1 ORDER BY at`, [TENANT]);
     expect(audit.map((a) => a.action)).toEqual([OVERRIDE_SET_ACTION, OVERRIDE_SET_ACTION, OVERRIDE_CLEARED_ACTION]);
-    expect(audit.at(-1)!.detail).toEqual({ paths: 30, dataGb: 10000 });
+    expect(audit.at(-1)!.detail).toEqual({ paths: 130, dataGb: 10000 });
   });
 
   it('writes nothing for an id that names no organisation', async () => {

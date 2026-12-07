@@ -79,7 +79,7 @@ import { conditionsRefusal } from '../services/acceptance.ts';
 import { useT, useLocale, type StringKey } from '../i18n/index.tsx';
 import { STRINGS } from '../i18n/strings.ts';
 import { optionName } from '../i18n/option-name.ts';
-import { measuredText, probeText, qualificationEvidence, qualificationText } from '../i18n/probe-text.ts';
+import { measuredText, probeText, qualificationEvidence, qualificationText, tlsText } from '../i18n/probe-text.ts';
 import { GuideLink } from './GuideLink.tsx';
 import { nextcloudAddress, nextcloudDavUrl } from '../services/start-plan.ts';
 import { cardGuideHref } from './front-door-cards.ts';
@@ -735,6 +735,10 @@ export const AccountForm: React.FC<AccountFormProps> = ({
           {result.qualificationPending && (
             /* The door answered before the measuring finished (2026-09-02). */
             <span className="block mt-1">{t('probe.measuring')}</span>
+          )}
+          {tlsText(t, result.tls) && (
+            /* What each of the Test's connections used (workplan 0185 T2). */
+            <span className="block mt-1 text-xs break-words">{tlsText(t, result.tls)}</span>
           )}
           {qualificationEvidence(t, result.qualification, { locale }).map((line) => (
             <span key={line} className="block mt-1 text-xs break-words">

@@ -196,10 +196,12 @@ describe('managed 0069 over a database that holds Extra large', () => {
 });
 
 describe('the readers, over what 0069 left', () => {
-  it('read a yes of Extra large as Large, with the room on top: 50 at the same time and 15 TB', async () => {
+  it('read a yes of Extra large as Large, with the room on top: 15 TB, and Large’s own 120 at the same time', async () => {
     const a = await withTenant(driver, PICKED_XL, (db) => readAllowance(db, PICKED_XL, NOW));
     expect(a.tier.id).toBe('large');
-    expect(a.paths).toBe(50);
+    // The room 0069 set is 50 at the same time; since 2026-12-06 Large runs
+    // 120 (ten people), and a room never lowers a ceiling, so Large's applies.
+    expect(a.paths).toBe(120);
     expect(a.ceilingGb).toBe(15000);
     expect(a.room).toEqual({ paths: 50, dataGb: 15000, until: null });
     const grants = await withTenant(driver, SAID_YES_XL, (db) => new PgDataAllowanceStore(db).grants(SAID_YES_XL));
@@ -246,7 +248,7 @@ describe("the operator's room, as the table holds it", () => {
     });
     expect(await withTenant(driver, ENDED, (db) => readStandingRoom(db, ENDED, NOW))).toBeNull();
     const ended = await withTenant(driver, ENDED, (db) => readAllowance(db, ENDED, NOW));
-    expect(ended).toMatchObject({ tier: { id: 'free' }, paths: 6, ceilingGb: 150, room: null });
+    expect(ended).toMatchObject({ tier: { id: 'free' }, paths: 12, ceilingGb: 150, room: null });
     // At its last moment it still stands; at the moment named, it does not.
     const until = new Date('2027-01-01T00:00:00Z');
     expect(standingRoom({ paths: 40, dataGb: 10000, until }, new Date(until.getTime() - 1))).not.toBeNull();
