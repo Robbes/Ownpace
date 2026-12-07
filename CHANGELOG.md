@@ -4,6 +4,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **Who sent it: the giver's name at the door of a code and in the yes mail** (workplan 0177 T9,
+  step B, D3 (a); the owner, 2026-12-06: *"4 yes"*). Once a code is known, the door's second step
+  shows the member who made it under *Sender* / *Afzender*, as something to check, and asks *Did
+  Anna tell you about this themselves…*. The yes mail opens *You used a code from Anna. You are
+  in.* / *U gebruikte een code van Anna. U bent toegelaten.* The name is the one a member already
+  keeps for the people they send something to (0176 T3), read for the code a session holds, while
+  it is unused, by one new function (**managed migration 0072**, `the_giver_of_this_code`); no new
+  personal data is kept. A member who gave no name is asked for it once, before their first card,
+  and may leave it empty: the door and the mail then read as before, never an address. The privacy
+  text says so in §4.4's *Gifts* and §5's row for a gift, under 1.0, edited in place.
+
 ## [0.2.0-alpha.31] - 2026-12-07
 
 Plans are counted in people: Free is one person and 12 migrations at the same time, Small two

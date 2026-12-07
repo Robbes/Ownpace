@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-07: T9 built, in draft #2360** (`claude/ownpace-public-readiness-y7orc6-a32-giver-name`),
+on the answer to the stop below: *"yes, build T9 with managed migration 0072"*. Not merged, and
+not done: the owner reads the Dutch and the privacy sentences in the pull request first. 0071 is
+the alpha.32 one-way batch's, which merges first; this branch takes `main` after it.
+
+- **Managed migration 0072, `the_giver_of_this_code()`**: one `SECURITY DEFINER` function with a
+  fixed search path, EXECUTE for `app_user` only, no argument. With an unused code in
+  `app.current_gift` it answers the `display_name` of the member who made it; NULL for anything
+  else. No column, no table, no new personal data. `gift-under-rls.unit.test.ts` holds it: the
+  name for an unused code, none for a giver with no name, none for a used, withdrawn, expired or
+  unknown code, no code or a member's own session, and still no row of `tenant_member` read.
+- **The check and the redeem** (`gift-store.ts`) answer `giver`; the redeem reads it in the code's
+  transaction before the code is spent. `POST /api/gifts/check` says `giver` only when there is a
+  name; the yes mail for a code opens *You used a code from {giver}. You are in.* / *U gebruikte
+  een code van {giver}. U bent toegelaten.*, and without a name the line the owner read.
+- **The door** shows the name under *Sender* / *Afzender* on step 2, and §7's three `{giver}`
+  drafts: what the giver sees, the question, and the calm no. Without a name it reads as before.
+- **§12's "a member with no name yet is asked for it before their first card"** was not built
+  (0176 T3 asks it where a person's link is made, and on Team; step A's card field stays in the
+  browser). Built here: *Recommend someone* asks *Your name, as they know you* while the member
+  has none, saves it first (`PUT …/members/me`), and starts the card's own name field with it.
+- **The privacy text**, 1.0 edited in place: one sentence in §4.4's *Gifts*, and §5's row for a
+  gift gains the purpose; guarded by `a-giver-named-where-the-code-is-typed`, and both pins moved.
+
 **2026-12-07: T9 needs a managed migration, and stops for its number.** Read on `main` at
 `856e04f6`: the door reads a code in its own transaction (`withGiftCode`,
 `packages/managed/src/gift-store.ts:460`), where `gift_sees_itself` opens the one `gift` row and
@@ -253,7 +277,7 @@ for that one to be merged (§19, §21).
 | T6 Size, contrast and targets on the door and the giver's page | builder | ✅ Merged, alpha.21 (#2198, #2210) | §10. S. |
 | T7 What follows: the site's page, the glossary, the privacy text, the records | builder | 🔄 Merged, alpha.21 (#2198, #2206); the privacy text under 1.0, after the lawyer (Q1) | §11. With each step. S. The privacy text: *"Q1: yes"* (the owner, 2026-11-26), changed in place under 1.0 once the lawyer has read it, as for 0176; #2198's drafts are on the lawyer's list. |
 | T8 Proofs | builder | ✅ Merged, alpha.21 (#2198) | §14. With each step. |
-| T9 Who sent it: the giver's name at the door and in the yes mail | builder | ⏸️ **Decided 2026-12-06 for alpha.32; stopped 2026-12-07 for a migration number** (managed 0072 proposed, Status) | The owner, 2026-12-06: *"4 yes"* (Status). 0176's T3, which holds the name, is merged (#2196, alpha.21). §12. Step B. D3 (a). After 0176's T3, which holds the name. M. |
+| T9 Who sent it: the giver's name at the door and in the yes mail | builder | 🔄 **Built 2026-12-07 in draft #2360, for alpha.32** (managed migration 0072); waits for the owner's read of the Dutch and the privacy sentences, and for the one-way batch (0071) to merge first | The owner, 2026-12-06: *"4 yes"* (Status). 0176's T3, which holds the name, is merged (#2196, alpha.21). §12. Step B. D3 (a). After 0176's T3, which holds the name. M. |
 | T10 What the giver hears: used, and so let in | builder | ✅ Merged, alpha.21 (#2198) | §9. Step A now, in words: under D6 *used* means *let in*, so no column is needed (D8). S. |
 | T11 A receipt by mail | builder | ✅ Met by T1 and T4 (#2198) | §12. Met by T1 and T4: under D6 the yes mail goes out at once, and it is the receipt (D10). No task of its own is left. |
 | T12 After the Alpha: a paid code at the same door | builder | 📋 Planned | §13. Step C. With payments; 0172's G2. Not designed here beyond the door. |

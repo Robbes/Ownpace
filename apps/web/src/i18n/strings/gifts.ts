@@ -16,9 +16,9 @@
  * `card.alpha`, `code.in.title` and the first sentence of `code.in.left`. The
  * ones step A wrote that §7 does not give, the door's two one-sentence field
  * hints among them, the owner read the same day in #2198's table (*"Dutch
- * read 2 (#2198's sentences): ok, as advised"*). Until T9 gives the door the
- * giver's name, a row with `{giver}` says *the person you got the code from*
- * (§7). The refusals at the door are the server's sentences, in both
+ * read 2 (#2198's sentences): ok, as advised"*). Since T9 the door knows the
+ * giver's name when they gave one, and a `.named` row says it; without one,
+ * the row beside it says *the person you got the code from*, as before (§7). The refusals at the door are the server's sentences, in both
  * languages, and not here.
  */
 
@@ -35,6 +35,9 @@ export const en = {
   'give.willSee': 'You will see here when it is used. The person is then in.',
   'give.privacy':
     'We never receive the name or the message on the card. We keep that you recommended someone, a fingerprint of the code, the card’s language, its dates, and which request it became.',
+  // Your name, asked once before your first card where you gave none (0177 §12,
+  // T9), in the field 0176's T3 keeps (`tenants.sender.name`); the door shows it.
+  'give.yourName.hint': 'Shown where they type your code. Without a name, none is shown.',
   'give.language': 'Language of the card',
   'give.make': 'Make a recommendation',
   'give.making': 'Making your recommendation…',
@@ -105,6 +108,12 @@ export const en = {
   'code.letIn': 'With this code you are let in at once.',
   'code.giverSees': 'The person you got the code from will see that the code was used.',
   'code.question': 'Did the person you got the code from tell you about this themselves: by phone, or when you saw each other?',
+  // Who sent it (0177 §12, T9): the name the giver gave, under *Sender*, as
+  // something to check; §7's drafts with `{giver}`. Without a name, the two
+  // rows above and `code.noThanks.tell`, as before.
+  'code.sender': 'Sender',
+  'code.giverSees.named': '{giver} will see that the code was used.',
+  'code.question.named': 'Did {giver} tell you about this themselves: by phone, or when you saw each other?',
   'code.yes': 'Yes',
   'code.notYet': 'No, not yet',
   'code.noThanks': 'No, I do not want this',
@@ -113,6 +122,7 @@ export const en = {
   'code.nothingSent': 'Nothing has been sent.',
   'code.noThanks.title': 'That is fine',
   'code.noThanks.tell': 'Tell the person you got the code from: they can then recommend someone else.',
+  'code.noThanks.tell.named': 'Tell {giver}: they can then recommend someone else.',
   // Step 3: the address.
   'code.step3.title': 'Fill in your email address',
   'code.email': 'Your email address',
@@ -155,6 +165,7 @@ export const nl: Record<keyof typeof en, string> = {
   'give.willSee': 'U ziet hier wanneer hij is gebruikt. Die persoon is dan toegelaten.',
   'give.privacy':
     'Wij ontvangen de naam en de boodschap op de kaart nooit. Wij bewaren dat u iemand aanbeval, een vingerafdruk van de code, de taal van de kaart, de datums, en welke aanvraag het werd.',
+  'give.yourName.hint': 'Wordt getoond waar zij uw code typen. Zonder naam wordt er geen getoond.',
   'give.language': 'Taal van de kaart',
   'give.make': 'Maak een aanbeveling',
   'give.making': 'Uw aanbeveling wordt gemaakt…',
@@ -218,6 +229,9 @@ export const nl: Record<keyof typeof en, string> = {
   'code.letIn': 'Met deze code wordt u meteen toegelaten.',
   'code.giverSees': 'Degene van wie u de code kreeg, ziet dat de code is gebruikt.',
   'code.question': 'Heeft degene van wie u de code kreeg u hier zelf over verteld: aan de telefoon, of toen u elkaar zag?',
+  'code.sender': 'Afzender',
+  'code.giverSees.named': '{giver} ziet dat de code is gebruikt.',
+  'code.question.named': 'Heeft {giver} u hier zelf over verteld: aan de telefoon, of toen u elkaar zag?',
   'code.yes': 'Ja',
   'code.notYet': 'Nee, nog niet',
   'code.noThanks': 'Nee, ik wil dit niet',
@@ -226,6 +240,7 @@ export const nl: Record<keyof typeof en, string> = {
   'code.nothingSent': 'Er is niets verstuurd.',
   'code.noThanks.title': 'Dat mag',
   'code.noThanks.tell': 'Vertel het aan degene van wie u de code kreeg: die kan dan iemand anders aanbevelen.',
+  'code.noThanks.tell.named': 'Vertel het {giver}: die kan dan iemand anders aanbevelen.',
   'code.step3.title': 'Vul uw e-mailadres in',
   'code.email': 'Uw e-mailadres',
   'code.email.hint': 'Het mag het e-mailadres zijn dat u nu gebruikt.',

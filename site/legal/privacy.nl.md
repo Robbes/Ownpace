@@ -6,6 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-07 (the owner, 2026-12-06: "We have no users yet, so text
+  versioning stayes 1.0"; and "4 yes" to workplan 0177's T9): *Cadeaus* gains one sentence, that
+  whoever types the code sees the giver's name, if the giver gave one, on that page and in the
+  e-mail that lets them in; §5's row for a gift gains that purpose. privacy.md's briefing has what changed and why.
   Still 1.0, edited in place on 2026-12-06 (the owner: "We have no users yet, so text versioning stayes 1.0"): §11 says that
   connections to Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or
   are refused, and that every test of
@@ -254,7 +258,9 @@ u de app een btw-nummer controleren, dan gebeurt dat bij de VIES-dienst van de E
 **Cadeaus.** Als iemand in de Alpha u een plaats cadeau geeft, bewaren we wie het gaf, een
 vingerafdruk van de code (nooit de code zelf), de taal van de kaart, wanneer het werd gemaakt, tot
 wanneer het geldig is, en wanneer het werd gebruikt en voor welke aanvraag, of wanneer het werd
-ingetrokken. We bewaren geen naam, adres of boodschap van degene voor wie het is. Gebruikt u een
+ingetrokken. Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die
+pagina, en in de e-mail waarmee die wordt toegelaten. We bewaren geen naam, adres of boodschap van
+degene voor wie het is. Gebruikt u een
 code, dan bewaren we uw aanvraag zoals elke aanvraag, gemarkeerd als cadeau van de gever. Wijzen
 wij uw aanvraag af, dan krijgt de gever het cadeau terug, en kan die dus merken dat u niet bent
 toegelaten. Een cadeau wordt verwijderd met de organisatie van de gever.
@@ -484,7 +490,7 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
 |---|---|---|
 | Toegangsgegevens, register, de telling bij het controleren van uw migratie | De migratie uitvoeren die u hebt gevraagd | Overeenkomst, inclusief stappen die u vooraf vraagt (art. 6 lid 1 sub b) — op uw instructie als verwerker voor een organisatie; als verwerkingsverantwoordelijke bij een migratie voor uw gezin (§3) |
 | Uw aanvraag voor toegang | Besluiten of we u toelaten, en u dat laten weten | Stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
-| Een cadeau (§4.4) | Een lid een plaats laten geven, en een aanvraag als cadeau herkennen | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
+| Een cadeau (§4.4) | Een lid een plaats laten geven, een aanvraag als cadeau herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
 | Uw account en inlogaccount, facturen, gebruikscijfers | De dienst leveren, zorgen dat u zich veilig kunt aanmelden, en factureren | Overeenkomst (art. 6 lid 1 sub b); wettelijke plicht voor het bewaren van facturen (art. 6 lid 1 sub c). Tijdens de Alpha geen facturen |
 | De vastlegging van mislukte pogingen, en de blokkering van uw inlogaccount na 10 verkeerde wachtwoorden op rij (§4.4) | Uw inlogaccount beschermen tegen gebruik door een ander | Gerechtvaardigd belang (art. 6 lid 1 sub f) — dat van u evenzeer als dat van ons |
 | Uw Google-adres op de lijst van testgebruikers bij Google (Alpha) | Google de koppeling laten toestaan waar u om vraagt | Overeenkomst (art. 6 lid 1 sub b) |
