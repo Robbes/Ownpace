@@ -6,7 +6,7 @@ die van u.
 ## 1. Zie wat het kost, voordat u iets koppelt {#stap-1}
 
 [De prijzenpagina](./prijzen.html) laat zien wat het kost, geteld in personen: één persoon,
-twee personen, een gezin van maximaal vijf personen, of tot tien. Geen account, geen
+twee personen, een gezin van maximaal vijf personen, of tot tien personen. Geen account, geen
 e-mailadres, geen verkoopgesprek. Als het bedrag u niet bevalt, houdt het daar op en bent u
 niets kwijt.
 

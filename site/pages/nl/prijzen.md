@@ -1,6 +1,6 @@
 # Prijzen
 
-**Pakketten tellen in personen:** één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien.
+**Pakketten tellen in personen:** één persoon, twee personen, een gezin van maximaal vijf personen, of tot tien personen.
 
 Elke persoon telt voor **12 migraties tegelijk**. Een migratie is één soort gegevens — uw
 e-mail, uw contacten, uw agenda, uw bestanden of uw taken — van één account naar één account,
