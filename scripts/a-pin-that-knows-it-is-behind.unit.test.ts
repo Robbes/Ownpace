@@ -81,7 +81,7 @@
  * and every other image built here keep Dependabot's line.
  *
  * THE HADOLINT THE DOCKERFILE LINT RUNS (workplan 0119, 2026-11-19). The
- * lint, report only, runs `hadolint/hadolint` by the tag and index digest of
+ * lint, blocking since alpha.31, runs `hadolint/hadolint` by the tag and index digest of
  * its job's one `HADOLINT_IMAGE`, which Dependabot cannot see in a workflow's
  * env. Its row compares the tag with Docker Hub's newest of the same shape
  * and major, past the Debian and Alpine builds and the per-commit tags the
