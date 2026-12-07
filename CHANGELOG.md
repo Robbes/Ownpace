@@ -44,6 +44,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   *No organisations to show.* stood above the hold, far from the list it is about: it now stands
   under a heading of its own, **Organisations**, after *Find a person*, where the list is, and the
   list's scrolling box is named by that heading.
+- **CI's Semgrep moves to 1.188.0** (workplan 0119; the pin watch of 2026-12-05), from 1.187.0, by
+  its tag and index digest, inside its three-day floor on the owner's words of 2026-12-06 for
+  alpha.31: *"I waive the nights and waiting."* Its notes name a JavaScript and TypeScript grammar
+  that reads `using` declarations, TypeScript and TSX parsing fixes, and rule path patterns with an
+  inner slash now matched from the project root; none is marked a security fix. Its language list
+  is 1.187.0's byte for byte. A newer Semgrep can read more or fewer spots with the same rules, so
+  its first scan here is read against `main`'s. Nothing a release ships changes.
 
 ### Added
 
