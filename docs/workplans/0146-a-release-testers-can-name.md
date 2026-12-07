@@ -2,7 +2,23 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-07: alpha.31 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.31`, dated
+2026-12-07, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries plans counted in people with the estimate page
+gone (#2350, ADR-0014), the website's `sitemap.xml` and structured data (#2355, ADR-0029), Apple's
+data export on the screens (#2354, 0171 T2), TLS 1.3 to Microsoft, Google and Dropbox (#2349) and
+the post-quantum key exchange held by a test (#2342, both 0185), the appliance's own resolver
+(#2343, 0006 §AA) and the Support page's buttons (#2340). No ledger or managed migration, no job
+schema version (48) and no pg-boss version moved since alpha.30, so live's deploy of it from
+alpha.30 is reversible by `deploy-live.sh`'s rule. **C is this fold's squash**, and `main` is
+frozen from it to the tag but for alpha.31's waiver, in the owner's words of 2026-12-06, *"I waive
+the nights and waiting."*: a pull request of its own after C (#2352). Owed at C before the
+dispatch: its push runs, the Windows run of C, the three E2E lanes, and the image scan dispatched
+on `main` at C after C's Images run. The upgrade drill from alpha.30 would be vacuous (no
+migration since alpha.30, and no carry-over), so Release lists it as not checked
+(docs/release.md §1).
 
 **2026-12-06: what alpha.32 carries, on the owner's word (T2).** The owner answered a numbered
 list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Each answer

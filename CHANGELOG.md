@@ -4,6 +4,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.31] - 2026-12-07
+
+Plans are counted in people: Free is one person and 12 migrations at the same time, Small two
+people (24), Medium a family of up to five (60) and Large up to ten (120), with prices and data
+unchanged, and the estimate page is gone (the owner's decision of 2026-12-06). The website has a
+`sitemap.xml`, and its home and pricing pages say what they are as structured data. Apple's data
+export is on the screens, in the guides and on the site, and asks how many parts Apple gave.
+Connections to Microsoft, Google and Dropbox use TLS 1.3 or are refused before anything is sent,
+and the hybrid post-quantum key exchange every connection already makes is a rule held by a test.
+The self-host appliance looks names up the way its machine does, and sends none to public DNS
+servers. No migration, no job schema version (48) and no pg-boss version moves since alpha.30, so
+live's deploy of this release from alpha.30 is reversible by `deploy-live.sh`'s rule.
+
 ### Added
 
 - **Apple's data export on the screens, in the guides and on the site** (workplan 0171 T2; the
