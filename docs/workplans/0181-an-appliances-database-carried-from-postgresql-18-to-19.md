@@ -10,9 +10,7 @@ only (T9, the gap of 2026-12-02). Not built yet. Read from GitHub the same day: 
 #2281 (`bc6237ef`, 2026-12-01 16:56 UTC); T1 and T4 as #2290 (`3f027f48`, 23:01 UTC), in alpha.27;
 T5 as #2296 (`a660a820`, 2026-12-02 12:45 UTC); T2, T3, T6 and T7 as #2293 (`db6d626a`, 13:48
 UTC); and the drill's carry-over as #2314 (`b292fc63`, 2026-12-03 06:37 UTC), all three in
-alpha.28. #2281's commit is not an ancestor of `main` as it now stands, which starts at #2279's
-commit, so `git tag --contains` names no tag for it; alpha.27's fold entry (0146) lists it, and the
-plan is in alpha.27's tree and not in alpha.26's.
+alpha.28. Each alpha is the earliest tag that contains the merge commit.
 
 **2026-12-03: released in `v0.2.0-alpha.28`.** The move (#2293), T5's upgrade in place on Windows
 (#2296) and the drill that reads the carry-over (#2314) are in alpha.28, tagged on `a9e97bf1` at

@@ -7,9 +7,9 @@
 **2026-12-06: `check-env-agreement.sh` decided (T10).** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 8, *"8 yes"*: in
 alpha.31's deploy the operator runs `deploy/compose/check-env-agreement.sh` read-only (without
 `--fix`), and it is wired into the deploy for alpha.32 if it passes. It is this plan's because T9
-left it uncalled (the entry of 2026-11-23, *Found on the way*); no other plan names it. Its own
-history cannot say more: `git log --follow` on `main` ends at #2279's commit, where `main`'s history
-now starts.
+left it uncalled (the entry of 2026-11-23, *Found on the way*); no other plan names it. Its
+history: added by #872 (`9e9d0cf9`, 2026-09-08), before a plan named it, changed by #873
+(`ffba4fb8`) the same day, and last by #2083 (`a10b2c24`, 2026-11-23), this plan's T9.
 
 **2026-11-26, latest: the smoke reads a job's organisation where the job runner writes it, for
 alpha.21.** E2E (managed) run 45887128804 failed on the same line as 45833930566: a
