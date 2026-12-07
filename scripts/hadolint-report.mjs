@@ -2,9 +2,10 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * HADOLINT OVER EVERY DOCKERFILE, REPORT ONLY (workplan 0119; the owner's
- * decisions of 2026-11-19: hadolint in CI, report only first, and no exact
- * apk or apt package versions).
+ * HADOLINT OVER EVERY DOCKERFILE, BLOCKING (workplan 0119; the owner's
+ * decisions of 2026-11-19: hadolint in CI, report only first and blocking
+ * after the two Trigger.dev Dockerfiles' pass, and no exact apk or apt
+ * package versions).
  *
  * `a-dockerfile-that-ends-as-root` holds every Dockerfile git lists to six of
  * hadolint's rules by reading the files. Nothing ran hadolint itself: its
@@ -20,22 +21,23 @@
  * A finding the guard's EXCEPTIONS explain (its rule, by hadolint's code:
  * `RULE_CODES`), or one workplan 0119 read and left (`KNOWN_FINDINGS`), is
  * marked known, with its reason, and is still listed. A known one hadolint
- * did not report is named too, so the record can shrink as files are fixed.
- * EXCEPTIONS live here, not in the guard, so that a bare checkout can read
- * them.
+ * did not report is named too, so the record can shrink as files are fixed;
+ * that fails nothing. EXCEPTIONS live here, not in the guard, so that a bare
+ * checkout can read them.
  *
- * REPORT ONLY. It was to stay so until the two Trigger.dev Dockerfiles had had
- * their pass (`deploy/compose/trigger.dev/Dockerfile` and
+ * A FINDING NOT KNOWN FAILS THE RUN, on every event. It was report only
+ * until the two Trigger.dev Dockerfiles had had their pass
+ * (`deploy/compose/trigger.dev/Dockerfile` and
  * `deploy/compose/supervisor/Dockerfile`); alpha.18 removed both with
- * Trigger.dev (workplan 0167 T9), so the condition is gone, and making it
- * blocking is a pull request of its own (workplan 0119). A finding fails nothing: hadolint runs with
- * `--no-fail`, and this exits 0 whatever it found. On a pull request this
- * exits 0 whatever happened, and warns when a Dockerfile went unlinted. On a
- * push or a dispatch it exits 1 when a Dockerfile went unlinted (the image not
- * pulled, hadolint answering with anything but a list of findings, or with a
- * finding of a rule `.hadolint.yaml` ignores, which says the config was not
- * read) or when there was none to lint: there the run is the record, and a
- * scan that skipped itself is not green (security-scan.yml's rule).
+ * Trigger.dev (workplan 0167 T9), and since alpha.31 this exits 1 when
+ * hadolint reports a finding neither list explains, with one `::error`
+ * annotation at each, file and line. hadolint itself still runs with
+ * `--no-fail`: it cannot read the lists, so this decides. A Dockerfile left
+ * unlinted (the image not pulled, hadolint answering with anything but a list
+ * of findings, or with a finding of a rule `.hadolint.yaml` ignores, which
+ * says the config was not read), or none to lint, warns on a pull request and
+ * fails a push or a dispatch: there the run is the record, and a scan that
+ * skipped itself is not green (security-scan.yml's rule).
  *
  * HOW IT RUNS HADOLINT. The image by tag and index digest (`HADOLINT_IMAGE`,
  * the workflow's), pulled once, in three attempts 5 and 15 seconds apart, then
@@ -51,9 +53,8 @@
  * stubbed `docker`.
  *
  * Usage:  HADOLINT_IMAGE=hadolint/hadolint:v<x.y.z>@sha256:<digest> node scripts/hadolint-report.mjs
- * Exit: 0 every Dockerfile was linted, whatever hadolint found, or this is a
- * pull request; 1 on any other event, when a Dockerfile went unlinted or there
- * was none.
+ * Exit: 1 when a finding is not known, on any event; 1 on a push or a
+ * dispatch when a Dockerfile went unlinted or there was none; 0 otherwise.
  */
 
 import { appendFileSync, existsSync } from 'node:fs';
@@ -224,16 +225,20 @@ const ruleLink = (code) =>
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
+/** A workflow command's message, and a value of one of its properties, as GitHub reads them back. */
+const annotationData = (text) => String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const annotationProperty = (text) => annotationData(text).replace(/:/g, '%3A').replace(/,/g, '%2C');
+
 /**
  * The report of one run: the job summary's Markdown, the log's lines and the
- * exit code (REPORT ONLY, above). `stopped` says why nothing was linted at
- * all; otherwise `results` holds one entry per file, in `files` order.
+ * exit code (A FINDING NOT KNOWN FAILS THE RUN, above). `stopped` says why
+ * nothing was linted at all; otherwise `results` holds one entry per file, in
+ * `files` order.
  */
 export function report({ image, event, files, results = [], stopped = null, exceptions = EXCEPTIONS, known = KNOWN_FINDINGS }) {
   const pr = event === 'pull_request';
   const unlinted = stopped ? files.map((file) => ({ file, error: stopped })) : results.filter((r) => r.error);
   const failed = Boolean(stopped) || files.length === 0 || unlinted.length > 0;
-  const code = failed && !pr ? 1 : 0;
   const linted = stopped ? [] : results.filter((r) => r.findings);
   const counted = linted.map((r) => {
     const findings = r.findings.map((f) => ({ ...f, known: knownAs(r.file, f.code, exceptions, known) }));
@@ -241,14 +246,16 @@ export function report({ image, event, files, results = [], stopped = null, exce
   });
   const total = counted.reduce((n, r) => n + r.findings.length, 0);
   const knownTotal = counted.reduce((n, r) => n + r.known, 0);
+  const toRead = counted.flatMap((r) => r.findings.filter((f) => !f.known).map((f) => ({ file: r.file, ...f })));
+  const code = toRead.length > 0 || (failed && !pr) ? 1 : 0;
   const stale = unreported(linted, exceptions, known);
 
-  const lines = [`hadolint: ${image || '(no image)'}, with ${CONFIG}, over ${plural(files.length, 'Dockerfile')} git lists; report only`];
+  const lines = [`hadolint: ${image || '(no image)'}, with ${CONFIG}, over ${plural(files.length, 'Dockerfile')} git lists`];
   const md = [
-    '## hadolint, report only',
+    '## hadolint',
     '',
     `\`${image || '(no image)'}\` with \`${CONFIG}\`, which ignores ${IGNORED.join(' and ')} and nothing else, one run per Dockerfile git lists. ` +
-      'No finding fails this job: it is report only, until a pull request of its own makes it blocking (workplan 0119). ' +
+      'A finding that is not known fails this job. ' +
       "A known finding is one that `a-dockerfile-that-ends-as-root`'s EXCEPTIONS explain, or one KNOWN_FINDINGS records (both in " +
       '`scripts/hadolint-report.mjs`), and is listed with why it stands.',
     '',
@@ -297,6 +304,18 @@ export function report({ image, event, files, results = [], stopped = null, exce
     );
   }
 
+  if (toRead.length) {
+    md.push('### Not known: these fail this job', '');
+    for (const f of toRead) md.push(`- \`${f.file}\` line ${f.line}: ${ruleLink(f.code)} (${cell(f.level)}) ${cell(f.message)}`);
+    md.push(
+      '',
+      'Fix the line, or, when it has a reason to stand, record that reason in KNOWN_FINDINGS (or, for a rule ' +
+        "`a-dockerfile-that-ends-as-root` holds, in its EXCEPTIONS), in `scripts/hadolint-report.mjs`. `.hadolint.yaml` ignores nothing more, " +
+        'and no `# hadolint ignore=` line is read.',
+      '',
+    );
+  }
+
   if (stale.length) {
     md.push('### Known, and not reported this run', '');
     for (const s of stale) {
@@ -309,7 +328,17 @@ export function report({ image, event, files, results = [], stopped = null, exce
 
   const tally = `${plural(total, 'finding')} in ${plural(counted.length, 'Dockerfile')} linted of ${files.length}: ${knownTotal} known, ${total - knownTotal} to read.`;
   md.push(`**${tally}**`, '');
-  lines.push(`${tally} Report only: no finding fails this job.`);
+  lines.push(`${tally} A finding not known fails this job.`);
+  for (const f of toRead) {
+    lines.push(`::error file=${annotationProperty(f.file)},line=${f.line},title=${annotationProperty(`hadolint ${f.code}`)}::${annotationData(f.message)}`);
+  }
+  if (toRead.length) {
+    const files = new Set(toRead.map((f) => f.file)).size;
+    lines.push(
+      `::error::hadolint: ${plural(toRead.length, 'finding')} in ${plural(files, 'Dockerfile')} that neither EXCEPTIONS nor KNOWN_FINDINGS explain ` +
+        `${toRead.length === 1 ? 'fails' : 'fail'} this job (the summary lists ${toRead.length === 1 ? 'it' : 'them'}).`,
+    );
+  }
   if (failed) {
     const what = files.length === 0 ? 'no Dockerfile was linted' : `${unlinted.length} of ${plural(files.length, 'Dockerfile')} not linted`;
     lines.push(pr ? `::warning::hadolint: ${what}; on a pull request the job passes all the same (the summary says why).` : `::error::hadolint: ${what}; outside a pull request the run is the record, so it fails.`);
@@ -373,7 +402,7 @@ if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.met
       process.exitCode = code;
     },
     (e) => {
-      // A fault here is no finding either: a pull request passes, and the record fails (REPORT ONLY).
+      // A fault here is no finding: like a Dockerfile left unlinted, a pull request passes, and the record fails.
       const pr = process.env.GITHUB_EVENT_NAME === 'pull_request';
       console.log(`${pr ? '::warning::' : '::error::'}hadolint-report stopped: ${e instanceof Error ? e.message : String(e)}`);
       process.exitCode = pr ? 0 : 1;

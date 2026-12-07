@@ -117,21 +117,24 @@ jobs:
       security-events: write
       actions: read
     env:
-      # Semgrep 1.187.0 by its index digest, `0c8dfa7aa1ca…`, with linux/amd64
-      # (`41508255…`) and linux/arm64 (`73ea286a…`) in it, read on 2026-11-28
-      # as the Docker-Content-Digest of the tag's manifest through Google's
-      # mirror of Docker Hub (mirror.gcr.io), whose body hashes to it, and the
-      # same digest from Docker Hub's tag API, which gives its push as
-      # 2026-11-24 21:38:42 UTC, past its three-day floor (CONTRIBUTING.md). It
-      # was Semgrep's newest release that day (the pin watch's #2219). Its notes
-      # name speed-ups (files given to workers in batches, taint rules,
-      # prefilters, less work at start) and one fix (no directory reads when
-      # only listed files are scanned); none is marked a security fix. Its
-      # language list (`semgrep_interfaces/lang.json`) is 1.186.0's byte for
-      # byte. It moved from 1.186.0 (pushed 2026-11-18), which the scan ran
-      # first; the outside check ran 1.178.0, and so did workplan 0163's three
-      # measure runs.
-      SEMGREP_IMAGE: semgrep/semgrep:1.187.0@sha256:0c8dfa7aa1ca8c50233ec9110e8cd88d139dedd603d56507493f74c6f4b3e062
+      # Semgrep 1.188.0 by its index digest, `6b9720fe4840…`, with linux/amd64
+      # (`fd795536…`) and linux/arm64 (`182ff705…`) in it, read on 2026-12-06
+      # as the Docker-Content-Digest of the tag's manifest from Docker Hub's
+      # registry, whose body hashes to it, and the same digest from Docker
+      # Hub's tag API, which gives its push as 2026-12-02 23:43:43 UTC. It is
+      # taken inside its three-day floor (CONTRIBUTING.md) on the owner's words
+      # of 2026-12-06 for alpha.31: "I waive the nights and waiting." It was
+      # Semgrep's newest release that day (the pin watch of 2026-12-05). Its
+      # notes (CHANGELOG.md at the tag) name a JavaScript and TypeScript grammar
+      # that reads `using` and `await using` declarations, TypeScript and TSX
+      # parsing fixes, `$...X` in array patterns, and rule `paths.include` and
+      # `paths.exclude` patterns with an inner slash now matched from the
+      # project root; none is marked a security fix. Its language list
+      # (`semgrep_interfaces/lang.json`) is 1.187.0's byte for byte. It moved
+      # from 1.187.0 (pushed 2026-11-24), and 1.186.0 before that, which the
+      # scan ran first; the outside check ran 1.178.0, and so did workplan
+      # 0163's three measure runs.
+      SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

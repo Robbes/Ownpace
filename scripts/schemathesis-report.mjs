@@ -131,12 +131,16 @@ export const WITHHELD = CHECKS;
 /**
  * Schemathesis's failure codes, by the check that reports each (`st explain
  * --list`, 4.34.0, read on 2026-11-26; 4.34.4's source gives the same codes
- * for the same checks, read on 2026-11-28). A code not here is listed as
- * Schemathesis gave it, under no check.
+ * for the same checks, read on 2026-11-28). 4.35.0's source adds ST121,
+ * `AcceptServerError`, a server error on a request whose `Accept` header is
+ * malformed, which its coverage phase sends and `not_a_server_error` reports
+ * (`src/schemathesis/core/failures.py`, read on 2026-12-06); the others are
+ * 4.34.4's. A code not here is listed as Schemathesis gave it, under no check.
  */
 export const CODES = {
   ST101: 'not_a_server_error',
   ST102: 'not_a_server_error',
+  ST121: 'not_a_server_error',
   ST103: 'status_code_conformance',
   ST108: 'response_schema_conformance',
   ST401: 'ignored_auth',

@@ -81,7 +81,7 @@
  * and every other image built here keep Dependabot's line.
  *
  * THE HADOLINT THE DOCKERFILE LINT RUNS (workplan 0119, 2026-11-19). The
- * lint, report only, runs `hadolint/hadolint` by the tag and index digest of
+ * lint, blocking since alpha.31, runs `hadolint/hadolint` by the tag and index digest of
  * its job's one `HADOLINT_IMAGE`, which Dependabot cannot see in a workflow's
  * env. Its row compares the tag with Docker Hub's newest of the same shape
  * and major, past the Debian and Alpine builds and the per-commit tags the
@@ -2688,6 +2688,7 @@ describe('what CI fetches names its release: no `releases/latest`, no floating d
     // A release whose name only contains the word is not a channel.
     expect(floatingFetches(mutate('curl -sSfLO https://example.org/v1.2.3/latestish-1.2.3.tar.gz'))).toEqual([]);
     // The npx this step ran until 2026-11-24, put back: allowed as it was, refused in each form that may install.
+    // (Since alpha.31 the package is no devDependency either, so the allowed form would find nothing to run.)
     const npx = (flag: string): string => mutate(`npx ${flag}@cyclonedx/cyclonedx-npm --output-format JSON --output-file bom.json`);
     expect(floatingFetches(npx('--yes=false '))).toEqual([]);
     for (const flag of ['-y ', '', '--yes ']) {
