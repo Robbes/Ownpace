@@ -1660,9 +1660,23 @@ services:
   # SMTP stays on the compose network: 1025 is not published, because the only
   # things that should reach it are services in this stack. The web UI is.
   #
+  # v1.34.1 (pushed 2026-11-30T21:20Z, taken inside its three-day floor on
+  # the owner's words of 2026-12-06 for alpha.31, "I waive the nights and
+  # waiting."; workplan 0119, Status 2026-12-06) is the patch kept current.
+  # Upstream marks two of its changes as security: the HTML check stops its
+  # remote stylesheet bookkeeping once its download budget is spent, and the
+  # message screenshot's iframe is hardened. The HTML check is also bounded
+  # in size, concurrency and memory, and the link check's result cache in
+  # size; both still fetch only when their API is asked. Its API's routes are
+  # now one table with a generated OpenAPI 3.1 document (`openapi.json`,
+  # `swagger.json` the same file), at the same paths. Built with Go 1.27.4 on
+  # the same Alpine 3.24.4, golang.org/x/net 0.63.0 and modernc.org/sqlite
+  # 1.63.0. It carries no new schema script, so mailpit.db is v1.34.0's and a
+  # rollback is the v1.34.0 digest.
+  #
   # v1.34.0 (pushed 2026-11-17T07:07Z, three days old 2026-11-20T07:07Z,
   # taken inside that floor on the owner's word of 2026-11-19; workplan
-  # 0119, Status 2026-11-18 and 2026-11-19) is the minor kept current. It fixes
+  # 0119, Status 2026-11-18 and 2026-11-19) was the minor kept current. It fixes
   # GHSA-v887-64wg-qqc9, which v1.33.1 brought in: one message whose part
   # header names a media type it cannot parse, with an RFC 2231 parameter,
   # ended the whole process. A panic in an SMTP session now drops that
@@ -1696,7 +1710,7 @@ services:
   # CVE-2026-111943 in `crypto/x509`, and its first start applied
   # `internal/storage/schemas/1.32.0.sql` to mailpit.db.
   mailpit:
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     container_name: ${COMPOSE_PROJECT_NAME}-mailpit
     restart: unless-stopped
     logging: *logging
@@ -1741,8 +1755,8 @@ services:
       MP_DATABASE: /data/mailpit.db
       # NO RELEASE CHECK (workplan 0139, 2026-09-28). Whenever its page asks
       # for the server's info, Mailpit (internal/stats/stats.go, read at v1.31.6
-      # and again at v1.32.0, v1.33.0, v1.33.1 and v1.34.0) asks GitHub for its
-      # newest release. Live runs no catcher; this is the test stack's.
+      # and again at v1.32.0, v1.33.0, v1.33.1, v1.34.0 and v1.34.1) asks
+      # GitHub for its newest release. Live runs no catcher; this is the test stack's.
       # `scripts/a-service-that-phones-home.unit.test.ts`.
       MP_DISABLE_VERSION_CHECK: "true"
     ports:

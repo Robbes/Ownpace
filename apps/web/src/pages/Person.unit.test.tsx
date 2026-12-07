@@ -395,6 +395,9 @@ describe('one heading on every state', () => {
     await answered();
     expect(await screen.findByText('Could not load this person.')).toBeInTheDocument();
     expect(h1s().map((h) => h.textContent)).toEqual(['Migrations']);
+    // Not *← Migrations* just above the h1 *Migrations* (0159 §6 item 11): the
+    // menu's Migrations is lit, and the h1 says where the reader is.
+    expect(screen.queryByRole('link', { name: '← Migrations' })).not.toBeInTheDocument();
   });
 
   it('for an address that names nobody: Migrations, over the sentence', async () => {
@@ -402,6 +405,7 @@ describe('one heading on every state', () => {
     await answered();
     expect(await screen.findByText('There is no such person here.')).toBeInTheDocument();
     expect(h1s().map((h) => h.textContent)).toEqual(['Migrations']);
+    expect(screen.queryByRole('link', { name: '← Migrations' })).not.toBeInTheDocument();
   });
 
   it('for a person: their name, and only that', async () => {

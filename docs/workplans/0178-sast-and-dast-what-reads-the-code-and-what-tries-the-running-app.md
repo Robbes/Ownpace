@@ -2,7 +2,13 @@
 
 > **In one line:** Whether this repository needs more static analysis (SAST) and a test of the running app (DAST): each class of fault against what catches it today, the tools weighed, and four guards, CodeQL and Schemathesis advised, each with its first step, its proof and what blocks.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-12-06 (update this block at the end of every session)
+
+**2026-12-06: the Microsoft 365 tenant id hardening is merged.** Read from GitHub: the
+entry of 2026-11-29 below, *not merged* when written, merged as #2231 (`81e14644`, 2026-11-29
+00:58 UTC), in alpha.22. #2284 (`141bf1ae`, 2026-12-01 20:01 UTC), in alpha.27, takes a tenant id
+only in a form Microsoft takes and refuses any other at every door that keeps one; #2317
+(`ed35a459`, 2026-12-03 23:15 UTC), in alpha.29, gave the form its words.
 
 **2026-11-29, evening: the running API's scan on alpha.23's code, quiet, and its answers as the
 description says.** Run 46280348085, dispatched by hand on `main` at `9c3ea82b` (the fold's squash,
