@@ -6,11 +6,11 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
-  Still 1.0, edited in place on 2026-12-07 (the owner, 2026-12-06: "We have no users yet, so text
-  versioning stayes 1.0"; and "4 yes" to workplan 0177's T9): *Cadeaus* gains one sentence, that
-  whoever types the code sees the giver's name, if the giver gave one, on that page and in the
-  e-mail that lets them in; §5's row for a gift gains that purpose. The Last updated line moved to
-  2026-12-07. privacy.md's briefing has what changed and why.
+  Still 1.0, edited in place on 2026-12-08 (the owner, 2026-12-06: "We have no users yet, so text
+  versioning stayes 1.0"; "4 yes" to workplan 0177's T9; and "2360: ok" on 2026-12-08): *Cadeaus*
+  gains one sentence, that whoever types the code sees the giver's name, if the giver gave one, on
+  that page and in the e-mail that lets them in; §5's row for a gift gains that purpose. The Last
+  updated line moved to 2026-12-08. privacy.md's briefing has what changed and why.
   Still 1.0, edited in place on 2026-12-06 (the owner: "We have no users yet, so text versioning stayes 1.0"): §11 says that
   connections to Microsoft Graph and Microsoft's sign-in, to Google and to Dropbox use TLS 1.3 or
   are refused, and that every test of
@@ -62,7 +62,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-07
+**Laatst bijgewerkt:** 2026-12-08
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
