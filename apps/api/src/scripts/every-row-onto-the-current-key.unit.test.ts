@@ -31,7 +31,7 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createCipheriv, randomBytes } from 'node:crypto';
 import { decryptSecretNamingKey, encryptSecret, keyIdOf, parseEncryptedSecret } from '@openmig/core/secrets';
-import { SECRET_SITES, readSecretAt, secretSummary, tallySite } from './secret-readability.ts';
+import { SECRET_SITES, countByFormat, readSecretAt, secretSummary, secretsProofLine, tallySite } from './secret-readability.ts';
 import { planRow, rotateSecrets, rotationSummary, type RotationDatabase } from './secret-rotation.ts';
 
 const CURRENT = 'SECRET_ENCRYPTION_KEY';
@@ -309,5 +309,30 @@ describe('the sweep, over a fake database', () => {
       expect(said).not.toContain(key.toString('base64'));
     }
     expect(said).toContain(keyIdOf(current));
+  });
+});
+
+describe('the one line rotate-secret-key.sh reads from operator.sh secrets (workplan 0186 T5)', () => {
+  it('counts what retire and begin decide by: unreadable, read only under the previous key, rows under its id', () => {
+    hold(current, previous);
+    const rows = [
+      { id: '1', label: 'a', ref: formatTwoUnder(current, 'a') },
+      { id: '2', label: 'b', ref: formatTwoUnder(previous, 'b') },
+      { id: '3', label: 'c', ref: formatOneUnder(previous, 'c') },
+      { id: '4', label: 'd', ref: formatOneUnder(current, 'd') },
+      { id: '5', label: 'e', ref: formatOneUnder(gone, 'e') },
+    ];
+    const line = secretsProofLine([tallySite(text, rows)], [countByFormat(rows.map((r) => r.ref))], process.env);
+    expect(line).toBe(
+      `secrets-proof: checked=5 unreadable=1 under-previous=2 previous-key-rows=1 format-one=3 current=${keyIdOf(current)} previous=${keyIdOf(previous)}`,
+    );
+  });
+
+  it('says previous=none, and zero rows under it, outside a rotation', () => {
+    hold(current);
+    const rows = [{ id: '1', label: 'a', ref: formatTwoUnder(current, 'a') }];
+    expect(secretsProofLine([tallySite(text, rows)], [countByFormat(rows.map((r) => r.ref))], process.env)).toBe(
+      `secrets-proof: checked=1 unreadable=0 under-previous=0 previous-key-rows=0 format-one=0 current=${keyIdOf(current)} previous=none`,
+    );
   });
 });

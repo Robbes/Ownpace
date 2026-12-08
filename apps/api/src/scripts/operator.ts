@@ -95,6 +95,7 @@ import {
   countByFormat,
   formatCountLines,
   secretSummary,
+  secretsProofLine,
   tallySite,
   type FormatCounts,
   type SiteTally,
@@ -1011,6 +1012,8 @@ async function main(): Promise<void> {
         }
 
         log.info(`\n${secretSummary(tallies)}`);
+        // The one line rotate-secret-key.sh reads (workplan 0186 T5): counts and ids.
+        log.info(secretsProofLine(tallies, formats, process.env));
         break;
       }
 

@@ -446,3 +446,32 @@ export function secretSummary(tallies: readonly SiteTally[]): string {
   }
   return `${bad} of ${checked} stored secret(s) CANNOT be read. Of the ${checked - bad} that can, ${underWhich}.\n` + why.join('\n');
 }
+
+/**
+ * The one line `rotate-secret-key.sh` reads from `operator.sh secrets`
+ * (workplan 0186 T5): counts and key ids, never a value.
+ *
+ *  - `unreadable`: rows no held key reads (`begin` refuses unless told how
+ *    many to accept);
+ *  - `under-previous`: readable rows only the previous key reads;
+ *  - `previous-key-rows`: format-2 rows naming the previous key's id, read
+ *    from the blobs without decrypting.
+ *
+ * `retire` refuses while either of the last two is above zero: a row still
+ * needs the previous key.
+ */
+export function secretsProofLine(
+  tallies: readonly SiteTally[],
+  formats: readonly FormatCounts[],
+  env: NodeJS.ProcessEnv,
+): string {
+  const held = heldKeyIds(env);
+  const sum = (f: (t: SiteTally) => number) => tallies.reduce((n, t) => n + f(t), 0);
+  const previousRows = held.previous ? formats.reduce((n, f) => n + (f.formatTwo[held.previous!] ?? 0), 0) : 0;
+  return (
+    `secrets-proof: checked=${sum((t) => t.checked)} unreadable=${sum((t) => t.unreadable.length)} ` +
+    `under-previous=${sum((t) => t.readUnderPrevious)} previous-key-rows=${previousRows} ` +
+    `format-one=${formats.reduce((n, f) => n + f.formatOne, 0)} ` +
+    `current=${held.current ?? 'none'} previous=${held.previous ?? 'none'}`
+  );
+}
