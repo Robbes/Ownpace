@@ -2,7 +2,38 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-07 (update this block at the end of every session)
+## Status — 2026-12-08 (update this block at the end of every session)
+
+**2026-12-08: `v0.2.0-alpha.31` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-12-08. Times are UTC.
+
+- **C is `18fdc3a5`**, the squash of the fold (#2358), merged on 2026-12-07 at 08:27:45: plans
+  counted in people (#2350), the sitemap and structured data (#2355), Apple's data export on the
+  screens, in the guides and on the site (#2354), TLS 1.3 to Microsoft, Google and Dropbox (#2349),
+  with the Support page's buttons (#2340), the post-quantum key exchange rule (#2342) and the
+  appliance's own resolver (#2343). The waiver (#2352, `856e04f6`) merged at 08:54:59, after C and
+  once the three E2E lanes had all started on it; nothing else merged before the tag. On C, all
+  green: CI run 47780566154, Security Scan run 47780566163, Images run 47780566250 (eight build
+  legs, each on a runner of its own platform, and four `publish` legs that joined both platforms),
+  Semgrep, CodeQL and Dockerfile lint. The image scan dispatched on `main` at C after its Images
+  run, 47781792815, said *"Nothing blocks a release from this commit: 6 findings are accepted"*.
+  The Windows run of C, 47780774395, green.
+- **In the counted nights' place**, waived for alpha.31 in the owner's words of 2026-12-06 (in
+  their words: "waived"), the three E2E lanes on C, one at a time from 08:28 on 2026-12-07: E2E
+  (managed) run 47780626953, E2E (self-hosted) on Postgres 47781789232 and on PGlite 47783297613,
+  each green on its first attempt.
+- **The Release.** Run 48016515380 (#71), dispatched by the owner from their own account on
+  2026-12-08 at 08:06 with C and the waiver's words: preflight green at 08:07:36, the owner's
+  approval at 08:07:49, the gate scan on exactly C, 48016734321, green at 08:09:22, the tag at
+  08:09:46, the Security Scan, the Windows zip and the images published on the tag, and verify
+  green at 08:15:59.
+- **The tag.** `v0.2.0-alpha.31` is tag object `8d14f1a2…` on `18fdc3a5`, made by Release; the
+  release page is a pre-release, published at 08:11:12.
+- **After the tag**, the image scan dispatched on `main` (`856e04f6`, the waiver on C; no image
+  moved), run 48018064960, green: it said the same, *"Nothing blocks a release from this commit: 6
+  findings are accepted"*.
+- **Live** goes from alpha.30 to alpha.31. No migration, no job schema version (48) and no pg-boss
+  version (12.40.1) moved since alpha.30, so by `deploy-live.sh`'s rule that deploy is reversible.
 
 **2026-12-07: alpha.31's counted nights waived, in the owner's words (T4).** The owner wrote, on
 2026-12-06, of alpha.31: *"I waive the nights and waiting."*; the fold said its waiver would be a
