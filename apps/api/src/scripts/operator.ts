@@ -101,6 +101,7 @@ import {
   type StoredRef,
 } from './secret-readability.ts';
 import { secretKeysAtStart } from '@openmig/core/secrets';
+import { pgRotationDatabase, rotateSecrets, rotationSummary } from './secret-rotation.ts';
 
 const USAGE = `Usage:
   operator:list
@@ -111,7 +112,7 @@ const USAGE = `Usage:
   operator:leave <subject> --all
   operator:check [kind]
   operator:clean <kind> [--confirm]
-  operator:secrets
+  operator:secrets [rotate]
   operator:testers [--list]
   operator:numbers
   operator:links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]
@@ -946,6 +947,32 @@ async function main(): Promise<void> {
         // The ids of the keys this process holds, never the keys (workplan
         // 0186 §4): the same line the api and the worker say at start.
         log.info(secretKeysAtStart(process.env));
+
+        const [sub, ...extra] = rest;
+        if (sub !== undefined && (sub !== 'rotate' || extra.length > 0)) {
+          throw new Error(`secrets takes nothing, or \`rotate\`.\n\n${USAGE}`);
+        }
+        if (sub === 'rotate') {
+          // Every row onto the current key (workplan 0186 T3): one row per
+          // transaction, under its lock, with the compare. Ctrl-C stops after
+          // the row in hand; run it again to carry on.
+          const stop = new AbortController();
+          const onInterrupt = () => {
+            log.warn('Stopping after the row in hand…');
+            stop.abort();
+          };
+          process.once('SIGINT', onInterrupt);
+          process.once('SIGTERM', onInterrupt);
+          try {
+            const report = await rotateSecrets(pgRotationDatabase(pool), { signal: stop.signal });
+            for (const line of rotationSummary(report, process.env)) log.info(line);
+            if (report.stopped || report.leftBehind > 0) process.exitCode = 1;
+          } finally {
+            process.off('SIGINT', onInterrupt);
+            process.off('SIGTERM', onInterrupt);
+          }
+          break;
+        }
 
         const tallies: SiteTally[] = [];
         const formats: FormatCounts[] = [];
