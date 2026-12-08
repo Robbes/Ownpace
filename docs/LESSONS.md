@@ -240,6 +240,7 @@ reading a file drops off its entry by itself.
 ### `.github/workflows/windows-payload.yml`
 
 - [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+- [a-colon-powershell-read-as-a-scope](../scripts/a-colon-powershell-read-as-a-scope.unit.test.ts) — A COLON POWERSHELL READ AS A SCOPE: one sentence in a Windows smoke step, "…pglite\PG_VERSION stayed $versionBefore: nothing was carried over.", stopped both upgrade legs of `windows-payload.yml` before a line of the step ran (run 479477…
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
@@ -4261,6 +4262,14 @@ Reads:
 - `docs/testing.md`
 - `scripts/clock-watch.mjs`
 - `site/security-txt.mjs`
+
+### [a-colon-powershell-read-as-a-scope](../scripts/a-colon-powershell-read-as-a-scope.unit.test.ts)
+
+A COLON POWERSHELL READ AS A SCOPE: one sentence in a Windows smoke step, "…pglite\PG_VERSION stayed $versionBefore: nothing was carried over.", stopped both upgrade legs of `windows-payload.yml` before a line of the step ran (run 479477…
+
+Reads:
+
+- `.github/workflows/windows-payload.yml`
 
 ### [a-command-the-docs-told-you-to-run](../scripts/a-command-the-docs-told-you-to-run.unit.test.ts)
 

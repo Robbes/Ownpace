@@ -1205,7 +1205,7 @@ jobs:
             $kept = @(Get-ChildItem -LiteralPath $root -Directory -Force | Where-Object { $_.Name.StartsWith('pglite.postgresql-', [System.StringComparison]::OrdinalIgnoreCase) })
             Write-Host "pglite\PG_VERSION read $versionBefore before this build's start and $versionAfter after it; beside it: $(if ($kept.Count -gt 0) { ($kept | ForEach-Object { $_.Name }) -join ', ' } else { 'nothing kept' })"
             if ($versionAfter -ceq $versionBefore) {
-              if ($env:EXPECT_CARRY_OVER -ceq 'true') { throw "This leg starts from $env:PREVIOUS_TAG, the last release on PostgreSQL 18, to try the carry-over, and pglite\PG_VERSION stayed $versionBefore: nothing was carried over." }
+              if ($env:EXPECT_CARRY_OVER -ceq 'true') { throw "This leg starts from $env:PREVIOUS_TAG, the last release on PostgreSQL 18, to try the carry-over, and pglite\PG_VERSION stayed ${versionBefore}: nothing was carried over." }
             if ($kept.Count -gt 0) { throw "pglite\PG_VERSION stayed $versionBefore, yet $($kept[0].Name) is beside the database." }
               $ran = 'plain'
               Write-Host 'Which path ran: the plain upgrade in place. Nothing was carried over, so there is no way back to try.'

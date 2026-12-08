@@ -41,6 +41,14 @@ ones that start from the release before; not in the drill a person runs before a
   shellcheck on the new script, and the docs checks. **Not yet proved on the stack:** neither
   workflow runs on a pull request, so the PGlite E2E and the Windows payload are to be dispatched
   on the branch, and their runs named here.
+- **The first Windows run, and its fix.** Windows payload run 47947721673, dispatched on
+  `f63c914d` on 2026-12-07: `build` passed, and both smoke legs failed in about 25 s at *Upgrade, 2
+  of 2*, before a line ran, with a PowerShell ParserError on the line this change added: in
+  `"…stayed $versionBefore: nothing…"`, PowerShell reads `$versionBefore:` as a scope-qualified
+  name. Written `${versionBefore}:` now. No other PowerShell string in the workflows or
+  `scripts/windows/` has that shape, and `scripts/a-colon-powershell-read-as-a-scope.unit.test.ts`
+  now refuses one, unless the prefix is a real scope or drive; it failed on `f63c914d`'s file
+  first, with that one line. Waiting for the next dispatch on the new head.
 
 **2026-12-06: T9 decided for alpha.32, and the merged rows brought up to date.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*.
 Item 7, *"7 yes"*: a second upgrade leg, from the last PostgreSQL 18 release, in alpha.32, in CI
