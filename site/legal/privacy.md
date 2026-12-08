@@ -7,6 +7,17 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-08, in both languages (the owner, 2026-12-06: "We have no
+  users yet, so text versioning stayes 1.0"; "4 yes" to workplan 0177's T9; and, having read these
+  two sentences on 2026-12-08, "2360: ok"). Why: the page where a code is typed, and the email
+  that lets its person in, now name the member who made the code, by the name that member gave for
+  the people they send something to (managed migration 0072). What changed: §4.4's Gifts gains one
+  sentence, after what we keep of a gift: "If the giver gave us their name, whoever types the code
+  sees it on that page, and in the email that lets them in." And §5's row for a gift gains that
+  purpose: "showing whoever types the code the giver's name, if they gave one". §9 is unchanged:
+  the name is not kept with the gift, but with the member, as before. The Last updated line moved
+  to 2026-12-08, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-06, in both languages, on the owner's words that day:
   "We have no users yet, so text versioning stayes 1.0". Why: ADR-0037's TLS floors for the named providers are built
   (workplan 0185 T2), and privacy-tls-wording (a) promised §11 a line once they were. What
@@ -803,7 +814,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-08
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -989,8 +1000,9 @@ European Commission's VIES service.
 
 **Gifts.** If someone in the Alpha gives you a place as a gift, we keep who gave it, a fingerprint
 of the code (never the code itself), the card's language, when it was made, until when it is valid,
-and when it was used and for which request, or when it was revoked. We keep no name, address or
-message of the person it is for. If you use a code, we keep your request like any request, marked as
+and when it was used and for which request, or when it was revoked. If the giver gave us their
+name, whoever types the code sees it on that page, and in the email that lets them in. We keep no
+name, address or message of the person it is for. If you use a code, we keep your request like any request, marked as
 a gift from the giver. If we decline your request, the giver gets the gift back, and so can tell
 that you were not let in. A gift is deleted with the giver's organisation.
 
@@ -1209,7 +1221,7 @@ A migration touches people who never signed up with us. This is what we hold abo
 |---|---|---|
 | Credentials, ledger, the count when you review your migration | Performing the migration you asked for | Contract, including steps you request before one (Art. 6(1)(b)) — on your instructions as processor for an organisation; as controller for a household migration (§3) |
 | Your request for access | Deciding whether to let you in, and telling you | Steps you ask for before a contract (Art. 6(1)(b)) |
-| A gift (§4.4) | Letting a member give a place, and recognising a request as their gift | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |
+| A gift (§4.4) | Letting a member give a place, recognising a request as their gift, and showing whoever types the code the giver's name, if they gave one | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |
 | Your account and sign-in account, invoices, usage figures | Providing the service, letting you sign in safely, and billing for it | Contract (Art. 6(1)(b)); legal obligation for invoice retention (Art. 6(1)(c)). No invoices during the Alpha |
 | The record of failed attempts, and the lock on your sign-in account after 10 wrong passwords in a row (§4.4) | Protecting your sign-in account from use by someone else | Legitimate interests (Art. 6(1)(f)) — yours as much as ours |
 | Your Google address on Google's list of test users (Alpha) | Letting Google allow the connection you ask for | Contract (Art. 6(1)(b)) |

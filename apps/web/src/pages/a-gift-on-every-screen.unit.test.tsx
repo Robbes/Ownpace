@@ -23,11 +23,12 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import RequestAccess from './RequestAccess.tsx';
 import Give from './Give.tsx';
 import Gifts from './Gifts.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { useAuthStore } from '../stores/auth-store.ts';
 import { en as giftsEn, nl as giftsNl } from '../i18n/strings/gifts.ts';
 
 const postMock = vi.fn();
@@ -312,6 +313,96 @@ describe('the giver’s page', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/^De aanbeveling kon niet worden ingetrokken\.$/);
     expect(await screen.findByText(`Gebruikt op ${day('2026-12-25T10:00:00Z', 'nl')}: toegelaten`)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/\bgifts?\b|\bunused\b|\brevoked\b/i);
+  });
+});
+
+describe('the giver’s name, asked once before their first card (0177 §12, T9)', () => {
+  const MINE = { gifts: [], limit: 1, held: 0, room: true, redeemAt: 'https://app.example.test/code' };
+  const MADE = { id: 'g-1', code: 'K7QM-3XR2-PA9D-W4HN', expiresAt: '2028-12-24T18:00:00.000Z', redeemAt: MINE.redeemAt };
+  const ME = {
+    id: 'm-1',
+    tenantId: 't-1',
+    userId: 'u-anna',
+    email: 'anna@example.test',
+    role: 'owner',
+    status: 'active',
+  };
+  const LABEL = 'Your name, as they know you';
+  const HINT = 'Shown on the page where they type your code.';
+
+  /** The list of gifts, and the member list with your own row as given. */
+  const answers = (me: Record<string, unknown>) =>
+    getMock.mockImplementation((url: string) =>
+      Promise.resolve({ data: url === '/tenants/t-1/members' ? { members: [me] } : MINE }),
+    );
+
+  beforeEach(() => {
+    useAuthStore.setState({ user: { id: 'u-anna', email: 'anna@example.test', name: 'Anna' }, tenantId: 't-1' } as never);
+  });
+  afterEach(() => {
+    useAuthStore.setState({ user: null, tenantId: null } as never);
+  });
+
+  it('asks a member who gave no name, says where it is shown, and saves it before the card is made', async () => {
+    const user = userEvent.setup();
+    answers({ ...ME, displayName: null });
+    putMock.mockResolvedValue({ data: { displayName: 'Anna de Vries', phone: null } });
+    postMock.mockResolvedValue({ data: MADE });
+    wrap(<Give />);
+    const field = await screen.findByLabelText(LABEL);
+    expect(field).toHaveAccessibleDescription(HINT);
+    await user.type(field, '  Anna de Vries ');
+    await user.click(screen.getByRole('button', { name: 'Make a recommendation' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+    expect(putMock.mock.calls).toEqual([['/tenants/t-1/members/me', { displayName: 'Anna de Vries' }]]);
+    expect(putMock.mock.invocationCallOrder[0]!).toBeLessThan(postMock.mock.invocationCallOrder[0]!);
+    expect(postMock.mock.calls[0]).toEqual(['/gifts', { locale: 'en' }]);
+    // The card names the same person the door will.
+    expect(await screen.findByLabelText(/your name on the card/i)).toHaveValue('Anna de Vries');
+  });
+
+  it('makes the card without a name when the field is left empty, and saves nothing', async () => {
+    const user = userEvent.setup();
+    answers({ ...ME, displayName: null });
+    postMock.mockResolvedValue({ data: MADE });
+    wrap(<Give />);
+    await screen.findByLabelText(LABEL);
+    await user.click(screen.getByRole('button', { name: 'Make a recommendation' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+    expect(putMock).not.toHaveBeenCalled();
+  });
+
+  it('does not ask a member who gave a name already, and puts it on the card', async () => {
+    const user = userEvent.setup();
+    answers({ ...ME, displayName: 'Anna de Vries' });
+    postMock.mockResolvedValue({ data: MADE });
+    wrap(<Give />);
+    await user.click(await screen.findByRole('button', { name: 'Make a recommendation' }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledTimes(1));
+    expect(screen.queryByLabelText(LABEL)).toBeNull();
+    expect(putMock).not.toHaveBeenCalled();
+    expect(await screen.findByLabelText(/your name on the card/i)).toHaveValue('Anna de Vries');
+  });
+
+  it('a name the server refuses makes no card, and says why in the page’s words', async () => {
+    const user = userEvent.setup();
+    answers({ ...ME, displayName: null });
+    putMock.mockRejectedValue(answer(400, { error: 'sender_name_refused', message: 'refused' }));
+    wrap(<Give />);
+    await user.type(await screen.findByLabelText(LABEL), 'Anna <script>');
+    await user.click(screen.getByRole('button', { name: 'Make a recommendation' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      "That is not a name a person’s page can show. Use only letters, spaces and ' - . (at most 60 characters).",
+    );
+    expect(postMock).not.toHaveBeenCalled();
+  });
+
+  it('asks in Dutch too', async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    answers({ ...ME, displayName: null });
+    wrap(<Give />);
+    const field = await screen.findByLabelText('Uw naam, zoals zij u kennen');
+    expect(field).toHaveAccessibleDescription('Wordt getoond op de pagina waar zij uw code typen.');
   });
 });
 

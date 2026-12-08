@@ -141,6 +141,8 @@ export function accessGrantedEvent(
     readonly email: string;
     /** The person used a code from somebody they know, and is in (workplan 0177 §8). */
     readonly withCode?: boolean;
+    /** Who sent the code, by the name they gave (0177 T9); only with `withCode`. */
+    readonly giver?: string;
     /** They said at the door that the address is a Google account to move (0177 D14 (a)). */
     readonly google?: boolean;
   },
@@ -152,6 +154,7 @@ export function accessGrantedEvent(
     appUrl: granted.appUrl,
     email: granted.email,
     ...(granted.withCode ? { withCode: true } : {}),
+    ...(granted.withCode && granted.giver ? { giver: granted.giver } : {}),
     ...(granted.google ? { google: true } : {}),
     ...(alphaFrom(env)
       ? {

@@ -276,6 +276,23 @@ describe('the check (0177 §5, step 1 of 3)', () => {
     expect(SENT).toEqual([]);
   });
 
+  it('names who sent it with its yes, by the name they gave, and never by their address (0177 T9)', async () => {
+    await rows('UPDATE tenant_member SET display_name = $1 WHERE user_id = $2', ['Anna de Vries', ANNA]);
+    try {
+      const { code, expiresAt } = await makeOne();
+      const res = await check(code);
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      expect(res.body).toEqual({ ok: true, until: expiresAt, answersFrom: 'ownpace@example.test', giver: 'Anna de Vries' });
+    } finally {
+      await rows('UPDATE tenant_member SET display_name = NULL WHERE user_id = $1', [ANNA]);
+    }
+    // A giver who gave no name: no `giver` at all, and their address nowhere.
+    const { code } = await makeOne(bram);
+    const res = await check(code);
+    expect(res.body).not.toHaveProperty('giver');
+    expect(JSON.stringify(res.body)).not.toContain('bram@example.com');
+  });
+
   it('leaves out the address the mail comes from when no mail is set up', async () => {
     const { code } = await makeOne();
     __setChannelForTests({
@@ -375,6 +392,22 @@ describe('the door (0177 §5, step 3 of 3: let in at once)', () => {
     expect((await redeem(code, 'cato@example.com', { locale: 'nl' })).status).toBe(201);
     const [mail] = SENT.filter((m) => m.to.includes('cato@example.com'));
     expect(mail!.body.split('\n')[0]).toBe('U gebruikte een code van iemand die u kent. U bent toegelaten.');
+  });
+
+  it.each([
+    ['en', 'You used a code from Anna de Vries. You are in.'],
+    ['nl', 'U gebruikte een code van Anna de Vries. U bent toegelaten.'],
+  ] as const)('names who sent the code in the yes mail, in %s (0177 T9)', async (locale, first) => {
+    await rows('UPDATE tenant_member SET display_name = $1 WHERE user_id = $2', ['Anna de Vries', ANNA]);
+    try {
+      const { code } = await makeOne();
+      expect((await redeem(code, 'cato@example.com', { locale })).status).toBe(201);
+      const [mail] = SENT.filter((m) => m.to.includes('cato@example.com'));
+      expect(mail!.body.split('\n')[0]).toBe(first);
+      expect(mail!.body).not.toContain('anna@example.com');
+    } finally {
+      await rows('UPDATE tenant_member SET display_name = NULL WHERE user_id = $1', [ANNA]);
+    }
   });
 
   it('keeps a yes about Google as the one fixed line in the note, and the notice says to add the address; a no writes nothing', async () => {

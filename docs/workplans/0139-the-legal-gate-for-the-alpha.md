@@ -2,7 +2,16 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-12-08 (update this block at the end of every session)
+
+**2026-12-08: the texts changed since the approval below, each on the owner's own word, so they
+are approved once more before the first invitation.** Edited in place under 1.0 since 2026-11-29:
+privacy on 2026-12-06 (§11, the TLS floors, workplan 0185 T2) and on 2026-12-08 (§4.4's *Gifts* and
+§5's row for a gift: whoever types a code sees the giver's name, if the giver gave one; workplan
+0177 T9, read by the owner as *"2360: ok"*), and the terms on 2026-12-06 (§6, plans counted in
+people, ADR-0014). The Alpha conditions are as approved, last updated 2026-11-25. As on
+2026-11-29, the owner approves the texts as they then read once more before the first invitation,
+and that approval is recorded here with its date and the version.
 
 **2026-11-29: the owner's approval of the final texts for the Alpha, given again, version 1.0 (T1;
 D1 as amended).** Recorded with its date and the version, as D1's amendment asks. The approval of

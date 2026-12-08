@@ -696,6 +696,28 @@ describe('the yes mail, as the owner chose it (workplan 0177 §8, D11 (a))', () 
     expect(renderEvent(byCode, locale).body.split('\n')[0]).toBe(FIRST[locale].code);
   });
 
+  it.each(LOCALES)('names who sent the code in its first line, as the door does (0177 T9), in %s', (locale) => {
+    const named = { ...byCode, giver: 'Anna de Vries' } as const;
+    expect(renderEvent(named, locale).body.split('\n')[0]).toBe(
+      locale === 'en' ? 'You used a code from Anna de Vries. You are in.' : 'U gebruikte een code van Anna de Vries. U bent toegelaten.',
+    );
+    // No name: the line the owner read, word for word. Never an address, never an empty name.
+    for (const giver of [undefined, '', '   ']) {
+      const event = giver === undefined ? byCode : { ...byCode, giver };
+      expect(renderEvent(event, locale).body.split('\n')[0], String(giver)).toBe(FIRST[locale].code);
+    }
+    // A request the owner granted names nobody, whatever it is handed.
+    expect(renderEvent({ ...asked, giver: 'Anna de Vries' }, locale).body).not.toContain('Anna de Vries');
+  });
+
+  it.each(LOCALES)('writes the name as it was given, even one that looks like a pattern, in %s', (locale) => {
+    const giver = "Anna $& $1 {email} O'Brien <b>";
+    const first = renderEvent({ ...byCode, giver }, locale).body.split('\n')[0];
+    expect(first).toBe(
+      locale === 'en' ? `You used a code from ${giver}. You are in.` : `U gebruikte een code van ${giver}. U bent toegelaten.`,
+    );
+  });
+
   it.each(LOCALES)('numbers its three steps, with the link and the address under the first two, in %s', (locale) => {
     const lines = renderEvent(asked, locale).body.split('\n');
     const at = (n: number) => lines.findIndex((line) => line.startsWith(`${n}. `));

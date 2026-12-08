@@ -300,7 +300,8 @@ const CheckSchema = z.object({ code: z.string().max(64) });
  * Writes nothing and spends nothing; behind the redeem's limit, with its one
  * refusal. Its yes carries the code's last day, which the card prints anyway,
  * and the bare address the yes mail comes from, where one can go, so the page
- * names no address the mail does not come from.
+ * names no address the mail does not come from. Since 0177's T9 it also says
+ * who sent the code, by the name they gave (`giver`), when they gave one.
  */
 router.post('/check', async (req: Request, res: Response) => {
   try {
@@ -322,7 +323,14 @@ router.post('/check', async (req: Request, res: Response) => {
       return;
     }
     const from = aMailCanGo() ? answersFrom() : null;
-    res.json({ ok: true, until: outcome.until.toISOString(), ...(from ? { answersFrom: from } : {}) });
+    res.json({
+      ok: true,
+      until: outcome.until.toISOString(),
+      ...(from ? { answersFrom: from } : {}),
+      // Who sent it (0177 T9): the name the giver gave, shown as something to
+      // check; left out when they gave none, and never their address.
+      ...(outcome.giver ? { giver: outcome.giver } : {}),
+    });
   } catch (error) {
     serverFault(res, 'gift_check_failed', 'checking this code', error);
   }
@@ -413,7 +421,7 @@ router.post('/redeem', async (req: Request, res: Response) => {
 
 /** The yes mail for a code (0177 §8), in the door's language, through `accessGrantedEvent`. */
 async function mailTheYes(
-  letIn: { requestId: string; organisation: string; email: string },
+  letIn: { requestId: string; organisation: string; email: string; giver: string | null },
   locale: 'en' | 'nl',
   google: boolean,
 ): Promise<TellOutcome> {
@@ -433,6 +441,7 @@ async function mailTheYes(
       appUrl: where,
       email: letIn.email,
       withCode: true,
+      ...(letIn.giver ? { giver: letIn.giver } : {}),
       ...(google ? { google: true } : {}),
     }),
     `access request ${letIn.requestId}`,
