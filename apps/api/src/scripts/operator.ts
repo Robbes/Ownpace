@@ -92,10 +92,15 @@ import {
 } from './operator-housekeeping.ts';
 import {
   SECRET_SITES,
+  countByFormat,
+  formatCountLines,
   secretSummary,
   tallySite,
+  type FormatCounts,
   type SiteTally,
+  type StoredRef,
 } from './secret-readability.ts';
+import { secretKeysAtStart } from '@openmig/core/secrets';
 
 const USAGE = `Usage:
   operator:list
@@ -938,26 +943,39 @@ async function main(): Promise<void> {
         // nobody is looking at.
         await requireCrossTenantSight(pool);
 
+        // The ids of the keys this process holds, never the keys (workplan
+        // 0186 §4): the same line the api and the worker say at start.
+        log.info(secretKeysAtStart(process.env));
+
         const tallies: SiteTally[] = [];
+        const formats: FormatCounts[] = [];
         for (const site of SECRET_SITES) {
-          const { rows } = await pool.query<{ id: string; label: string; ref: string }>(site.find);
+          const { rows } = await pool.query<{ id: string; label: string; ref: StoredRef }>(site.find);
           tallies.push(tallySite(site, rows));
+          // From the blobs alone, without decrypting (0186 §5, the proof's
+          // first half): counts by format and key id, nothing else.
+          formats.push(countByFormat(rows.map((r) => r.ref)));
         }
 
-        for (const tally of tallies) {
+        for (const [i, tally] of tallies.entries()) {
           const legacy = tally.site.legacy ? ' (legacy column, still read by revocation)' : '';
           if (tally.checked === 0) {
             log.info(`\n${tally.site.at}: no rows${legacy}`);
             continue;
           }
+          const byFormat = formatCountLines(formats[i]!, process.env).map((line) => `  ${line}`);
+          const underPrevious =
+            tally.readUnderPrevious > 0 ? `, ${tally.readUnderPrevious} of them only under the previous key` : '';
           if (tally.unreadable.length === 0) {
             // Said, not omitted — see secretSummary.
-            log.info(`\n${tally.site.at}: ${tally.checked} readable${legacy}`);
+            log.info(`\n${tally.site.at}: ${tally.checked} readable${underPrevious}${legacy}`);
+            for (const line of byFormat) log.info(line);
             continue;
           }
           log.info(
-            `\n${tally.site.at}: ${tally.unreadable.length} of ${tally.checked} UNREADABLE${legacy}`,
+            `\n${tally.site.at}: ${tally.unreadable.length} of ${tally.checked} UNREADABLE${underPrevious}${legacy}`,
           );
+          for (const line of byFormat) log.info(line);
           for (const bad of tally.unreadable) {
             log.info(`  ${bad.verdict}  ${bad.label}`);
             log.info(`      ${bad.id}`);

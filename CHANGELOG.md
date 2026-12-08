@@ -4,6 +4,29 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A stored credential names the key that wrote it, and two keys can be held** (workplan 0186
+  T1, T2 and T4; ADR-0037 decision 4; the owner's decisions of 2026-12-07, *"0186: all advised"*).
+  The version byte of a stored credential now dispatches instead of refusing everything but 1.
+  Every new write is **format 2**, `{"v":2,"k","n","t","c"}`: the same AES-256-GCM, and `k` the id
+  of the key that wrote it (the first 8 bytes of HMAC-SHA-256 of a fixed label under the key, in
+  hex). Format 2 is read under the key its `k` names and no other. Format 1, as every earlier
+  release wrote it, still reads, under the current key or the previous one. A credential under a key
+  this deployment does not hold, and one in a format this release does not read, are each refused
+  in a sentence of their own. No error carries a credential, a ciphertext, a key or any part of one:
+  JSON's own parse messages, which quote the start of what they read, are no longer passed on.
+  A second variable, `SECRET_ENCRYPTION_KEY_PREVIOUS`, holds one previous key during a rotation
+  only, and `managed.yml` passes it to the api and the worker. The same key in both, or a previous
+  key without a current one, stops the start. Both processes say at start the ids of the keys they
+  hold, never the keys. `operator.sh secrets` counts each column's rows by format and key id,
+  without decrypting, and how many only the previous key reads. A new guard ties its list of
+  columns to the schema, and found `person_link.secret_hash`, a hash, in neither list. The job that
+  moves the rows and the scripts that change the key follow (T3, T5). **One-way:** no release
+  before this one reads format 2, so from this build's first write of a credential, going back to
+  an earlier release without restoring the copy taken before the deploy leaves that credential
+  unreadable. Live's deploy of this release is one-way for that reason.
+
 ## [0.2.0-alpha.31] - 2026-12-07
 
 Plans are counted in people: Free is one person and 12 migrations at the same time, Small two

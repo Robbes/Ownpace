@@ -11,6 +11,7 @@
  * endpoint. The worker on a real Postgres is `worker.integration.test.ts`.
  */
 
+import { randomBytes } from 'node:crypto';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -101,6 +102,33 @@ describe('the process refuses to start, in one sentence, unless the switch names
     });
     expect(badCap.status).toBe(1);
     expect(badCap.stderr.trimEnd().split('\n')).toEqual([expect.stringMatching(/MAX_PASSES_IN_FLIGHT must be a whole number/)]);
+  });
+
+  it('main.ts refuses the credentials keys the api would refuse, and says their ids, never the keys (workplan 0186 T2)', () => {
+    const main = join(HERE, 'main.ts');
+    const key = randomBytes(32).toString('hex');
+    const started = { PATH: process.env.PATH, OWNPACE_JOB_RUNNER: 'pg-boss', JOBS_DATABASE_URL: 'y' };
+    for (const [keys, said] of [
+      [{ SECRET_ENCRYPTION_KEY_PREVIOUS: key }, /SECRET_ENCRYPTION_KEY_PREVIOUS is set and SECRET_ENCRYPTION_KEY is not/],
+      [{ SECRET_ENCRYPTION_KEY: key, SECRET_ENCRYPTION_KEY_PREVIOUS: key }, /hold the same key \(id [0-9a-f]{16}\)/],
+      [{ SECRET_ENCRYPTION_KEY: key, SECRET_ENCRYPTION_KEY_PREVIOUS: 'short' }, /SECRET_ENCRYPTION_KEY_PREVIOUS must be 32 bytes/],
+    ] as const) {
+      const ran = spawnSync(process.execPath, [main], { env: { ...started, ...keys }, encoding: 'utf8', timeout: 30_000 });
+      expect(ran.status, ran.stderr).toBe(1);
+      expect(ran.stderr.trimEnd().split('\n')).toEqual([expect.stringMatching(/^\[worker\] not started: /)]);
+      expect(ran.stderr).toMatch(said);
+      expect(ran.stdout + ran.stderr).not.toContain(key.slice(0, 8));
+    }
+    // Well formed, it says the ids at start, before the cap is read, and the
+    // cap's refusal then ends the start without connecting anywhere.
+    const previous = randomBytes(32).toString('hex');
+    const ran = spawnSync(process.execPath, [main], {
+      env: { ...started, SECRET_ENCRYPTION_KEY: key, SECRET_ENCRYPTION_KEY_PREVIOUS: previous, MAX_PASSES_IN_FLIGHT: 'many' },
+      encoding: 'utf8',
+      timeout: 30_000,
+    });
+    expect(ran.stdout + ran.stderr).toMatch(/\[worker\] credentials keys: current [0-9a-f]{16}, previous [0-9a-f]{16}/);
+    for (const k of [key, previous]) expect(ran.stdout + ran.stderr).not.toContain(k.slice(0, 8));
   });
 
   it('reads MAX_PASSES_IN_FLIGHT as the sync tick reads it, with its default', () => {
