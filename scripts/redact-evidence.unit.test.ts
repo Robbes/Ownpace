@@ -19,6 +19,7 @@
  * against a clean fixture and leaks against a real log.
  */
 
+import { randomBytes } from 'node:crypto';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync } from 'node:fs';
@@ -89,6 +90,18 @@ describe('redact-evidence.sh', () => {
       expect(out, secret.slice(0, 12)).not.toContain(secret);
     }
     expect(out).toContain('[REDACTED]');
+  });
+
+  it('removes the previous credentials key held during a rotation, hex or base64 (workplan 0186 §9)', () => {
+    // Generated here: a rotation's previous key is a key like the current one.
+    const previousHex = randomBytes(32).toString('hex');
+    const previousBase64 = randomBytes(32).toString('base64');
+    for (const previous of [previousHex, previousBase64]) {
+      writeFileSync(envFile, `${readFileSync(envFile, 'utf8')}\nSECRET_ENCRYPTION_KEY_PREVIOUS=${previous}\n`);
+      const out = redact(`SECRET_ENCRYPTION_KEY_PREVIOUS=${previous}\nbare on its own: ${previous}\n`);
+      expect(out.includes(previous), 'the previous key survived redaction').toBe(false);
+      expect(out).toContain('[REDACTED]');
+    }
   });
 
   it('removes a password we could NOT name, from a connection string', () => {

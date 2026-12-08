@@ -783,6 +783,15 @@ set TARGET_JMAP_PASSWORD=...
 
 Then restart the task and confirm the log says `loaded 1 mapping(s)`.
 
+The appliance stores no credential of its own: what `secrets.cmd` holds is the
+only copy, and there is no credentials key to keep or rotate. If a later
+release stores one, its key goes in the data root's `keys\credentials.key`,
+ACL'd as `secrets.cmd` is (`icacls /inheritance:r`, the run-as account and
+Administrators), with the previous key during a rotation beside it as
+`credentials.previous.key`; `SECRET_ENCRYPTION_KEY` and
+`SECRET_ENCRYPTION_KEY_PREVIOUS`, when set, win over both (ADR-0037, amendment
+of 2026-12-08).
+
 **If you installed before 2026-08-09, that file is read-only even to you**:
 `install-task.ps1` then granted Administrators `R`, so editing it fails with an
 access-denied error even from an elevated shell. It grants `M` now, but an
