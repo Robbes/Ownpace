@@ -690,6 +690,14 @@ reading a file drops off its entry by itself.
 - [an-integration-test-is-handed-its-database](../scripts/an-integration-test-is-handed-its-database.unit.test.ts) — AN INTEGRATION TEST IS HANDED ITS DATABASE.
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
 
+### `apps/selfhost/src/static-ui.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
+### `apps/selfhost/src/what-a-browser-may-do.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
 ### `apps/web/Dockerfile`
 
 - [a-base-image-that-carried-what-nothing-runs](../scripts/a-base-image-that-carried-what-nothing-runs.unit.test.ts) — A BASE IMAGE THAT CARRIED WHAT NOTHING RUNS (workplan 0146 T12).
@@ -722,6 +730,7 @@ reading a file drops off its entry by itself.
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
 - [the-headers-nobody-read-through-the-front](../scripts/the-headers-nobody-read-through-the-front.unit.test.ts) — THE HEADERS NOBODY READ THROUGH THE FRONT (workplan 0158 T4).
 - [what-a-browser-may-do-with-the-app](../scripts/what-a-browser-may-do-with-the-app.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APP (workplan 0158).
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `apps/web/src/AppRoutes.tsx`
 
@@ -3788,6 +3797,10 @@ reading a file drops off its entry by itself.
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
 
+### `scripts/what-a-browser-may-do-with-the-app.unit.test.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
 ### `scripts/workplan-index.mjs`
 
 - [a-count-every-merge-made-stale](../scripts/a-count-every-merge-made-stale.unit.test.ts) — A COUNT EVERY MERGE MADE STALE: both generated indexes opened with a total across every plan or guard, so every merge changed a line that every other open pull request carried too (workplan 0147, 2026-09-28).
@@ -4015,6 +4028,10 @@ reading a file drops off its entry by itself.
 
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
+
+### `test/ui/appliance-ui.ui.test.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `test/ui/managed-ui.ui.test.ts`
 
@@ -8304,6 +8321,18 @@ Reads:
 - `apps/web/src/zod-without-eval.ts`
 - `deploy/compose/www-nginx.conf`
 - `test/ui/managed-ui.ui.test.ts`
+
+### [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts)
+
+WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
+Reads:
+
+- `apps/selfhost/src/static-ui.ts`
+- `apps/selfhost/src/what-a-browser-may-do.ts`
+- `apps/web/nginx.conf.template`
+- `scripts/what-a-browser-may-do-with-the-app.unit.test.ts`
+- `test/ui/appliance-ui.ui.test.ts`
 
 ### [what-build-is-this](../scripts/what-build-is-this.unit.test.ts)
 

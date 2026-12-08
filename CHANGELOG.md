@@ -77,6 +77,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (0181 T8); a test holds the two together. The signature check both Linux legs run is one script,
   `scripts/release-image-by-digest.sh`. CI only: nothing deployed changes.
 
+### Security
+
+- **The appliance's screens under a Content-Security-Policy** (workplan 0158 T3, D11; the owner,
+  2026-12-06: *"5 yes"*). The appliance served the operating UI with `content-type` and
+  `cache-control` alone, and its JSON answers had no helmet. It now sends the managed app's policy,
+  without the sign-in host (`connect-src 'self'`), and `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`, on every answer it makes, its
+  refusals included. No Strict-Transport-Security: the appliance serves plain http and does not
+  know the name it is reached by. The policy is held to the managed template's word for word, a
+  real appliance's answers are read off the wire, and the UI suite now starts a real appliance,
+  serves the built bundle and opens `/` and 17 screens in Chromium with no policy violation. The
+  same on Windows, which runs the same server.
+
 ## [0.2.0-alpha.31] - 2026-12-07
 
 Plans are counted in people: Free is one person and 12 migrations at the same time, Small two
