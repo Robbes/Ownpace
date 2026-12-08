@@ -126,6 +126,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/e2e.yml`
 
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-domain-the-self-hosted-gate-never-sees](../scripts/a-domain-the-self-hosted-gate-never-sees.unit.test.ts) — The self-hosted gate seeds every domain the appliance it starts is configured to sync (workplan 0113 T8).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
@@ -238,6 +239,8 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/windows-payload.yml`
 
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+- [a-colon-powershell-read-as-a-scope](../scripts/a-colon-powershell-read-as-a-scope.unit.test.ts) — A COLON POWERSHELL READ AS A SCOPE: one sentence in a Windows smoke step, "…pglite\PG_VERSION stayed $versionBefore: nothing was carried over.", stopped both upgrade legs of `windows-payload.yml` before a line of the step ran (run 479477…
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
@@ -3688,8 +3691,13 @@ reading a file drops off its entry by itself.
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
 - [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts) — TWO NIGHTS READ FROM THE RECORD: the nights a release tag waits for were counted by a person reading two `gh run list` commands, and on 2026-10-06 the alpha was tagged on one green night of two (workplan 0141 T14).
 
+### `scripts/release-image-by-digest.sh`
+
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
 ### `scripts/release-line.json`
 
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
 - [every-release-is-a-starting-point](../scripts/every-release-is-a-starting-point.unit.test.ts) — EVERY RELEASE IS A STARTING POINT: the upgrade gates a pull request runs started from rc.1 (the shared chain) and alpha.1 (the managed chain) alone, so three releases later no pull request proved an upgrade from the release `ownpace-live…
 - [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
@@ -3770,6 +3778,10 @@ reading a file drops off its entry by itself.
 ### `scripts/the-alpha-said-to-a-visitor.unit.test.ts`
 
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
+
+### `scripts/the-old-engine-only-carries-over.unit.test.ts`
+
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
 
 ### `scripts/toolchain-split.unit.test.ts`
 
@@ -4008,6 +4020,10 @@ reading a file drops off its entry by itself.
 
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
 
+### `test/e2e/selfhost-upgrade.e2e.test.ts`
+
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
 ### `test/e2e/selfhost-verification.e2e.test.ts`
 
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
@@ -4113,6 +4129,19 @@ Reads:
 - `apps/api/src/index.ts`
 - `apps/web/src/pages/Login.tsx`
 - `deploy/compose/setup-zitadel.sh`
+
+### [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts)
+
+A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
+Reads:
+
+- `.github/workflows/e2e.yml`
+- `.github/workflows/windows-payload.yml`
+- `scripts/release-image-by-digest.sh`
+- `scripts/release-line.json`
+- `scripts/the-old-engine-only-carries-over.unit.test.ts`
+- `test/e2e/selfhost-upgrade.e2e.test.ts`
 
 ### [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts)
 
@@ -4270,6 +4299,14 @@ Reads:
 - `docs/testing.md`
 - `scripts/clock-watch.mjs`
 - `site/security-txt.mjs`
+
+### [a-colon-powershell-read-as-a-scope](../scripts/a-colon-powershell-read-as-a-scope.unit.test.ts)
+
+A COLON POWERSHELL READ AS A SCOPE: one sentence in a Windows smoke step, "…pglite\PG_VERSION stayed $versionBefore: nothing was carried over.", stopped both upgrade legs of `windows-payload.yml` before a line of the step ran (run 479477…
+
+Reads:
+
+- `.github/workflows/windows-payload.yml`
 
 ### [a-command-the-docs-told-you-to-run](../scripts/a-command-the-docs-told-you-to-run.unit.test.ts)
 

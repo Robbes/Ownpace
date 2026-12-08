@@ -63,6 +63,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   an earlier release without restoring the copy taken before the deploy leaves that credential
   unreadable. Live's deploy of this release is one-way for that reason.
 
+- **The upgrade gates have a second leg, from the last release on PostgreSQL 18** (workplan 0181
+  T9; the owner, 2026-12-06: *"7 yes"*). Since alpha.28 was published, both upgrade gates start
+  from a release whose PGlite is PostgreSQL 19, so the carry-over of an appliance's database from
+  PostgreSQL 18 to 19, and its way back, ran in neither, while every release still ships it. Each
+  gate now also starts from `v0.2.0-alpha.27`, the last release on 18, as it was published. On the
+  PGlite night of E2E (self-hosted), its image by digest and signature: carried over at this
+  build's first start, every row of the item table checked equal, the 18 directory kept beside it
+  with every row of every table as the release left it, a restart, a pass, and the way back the
+  quickstart gives, read by alpha.27's own engine. In the Windows payload's smoke, a second leg of
+  its matrix upgrades alpha.27's published zip and refuses the plain path. Both legs run for as
+  long as the release line supports an upgrade from a release on 18, and go with the carry-over
+  (0181 T8); a test holds the two together. The signature check both Linux legs run is one script,
+  `scripts/release-image-by-digest.sh`. CI only: nothing deployed changes.
+
 ### Security
 
 - **The appliance's screens under a Content-Security-Policy** (workplan 0158 T3, D11; the owner,
