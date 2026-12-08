@@ -46,12 +46,14 @@
  * rows by format and key id, and the previous key is removed once no row and
  * no copy of the databases needs it. Rows are never rewritten on read.
  *
- * As of alpha.32's first half (0186 T1, T2, T4), the dispatcher, the two
- * variables and the counts are built; the job that moves the rows
- * (`operator.sh secrets rotate`, T3) and the scripts that change the key (T5)
- * are not yet. Until they are, changing `SECRET_ENCRYPTION_KEY` without
- * keeping the old value in `SECRET_ENCRYPTION_KEY_PREVIOUS` strands every row
- * written under it.
+ * The commands: `deploy/compose/rotate-secret-key.sh begin` (the new key,
+ * the old one kept as the previous), `operator.sh secrets rotate` (every row
+ * onto the new key, under its row lock, with the compare a Cirrux write-back
+ * uses), `operator.sh secrets` (the proof), `rotate-secret-key.sh retire` (the
+ * old key gone). The steps: `docs/operator-runbook.md`, "Rotating the
+ * credentials key". Changing `SECRET_ENCRYPTION_KEY` by hand, without keeping
+ * the old value in `SECRET_ENCRYPTION_KEY_PREVIOUS`, strands every row written
+ * under it.
  *
  * @module secret-store
  */

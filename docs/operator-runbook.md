@@ -914,6 +914,80 @@ Never squash either migration chain during the alpha (`scripts/squash-migrations
 testers a squash is the same as a lost database: the runner refuses the old chain, and a database
 with real data is restored from a backup, never dropped.
 
+## Rotating the credentials key
+
+Every stored credential (a mail password, a refresh token, an app password) is encrypted under
+`SECRET_ENCRYPTION_KEY` in the stack's `.env` ([`docs/cryptography.md`](./cryptography.md)). From
+alpha.32 each one names the key that wrote it, by an id derived from the key (format 2), and a
+deployment can hold one previous key, `SECRET_ENCRYPTION_KEY_PREVIOUS`, while a rotation moves the
+rows off it ([workplan 0186](./workplans/0186-the-credentials-key-changed-and-no-credential-lost.md);
+ADR-0037 decision 4). Nothing prints a key; every step names keys by id.
+
+**When:** on a suspected exposure of the key (it appeared in a log, a screenshot, a paste, or a
+machine that held `.env` left your hands), and otherwise when you choose. Never by changing the
+variable by hand: rows under a key nobody holds any more are lost, which is what happened on
+2026-09-08.
+
+**Where:** from the stack's own checkout. Live: `~/ownpace-live`, a step of its own, never in a
+deploy's window (0186 decision 5). The OTA stack: `~/ownpace-managed`, which rehearses it first.
+No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or `retire` in CI.
+
+1. Copy `.env` off the machine, as before any change to it.
+2. Start the hold (the support screen, *Hold new passes*) and wait for the drain. `begin` does not
+   need it to be safe: until the bring-up the running processes keep the old key and every write
+   is under it, and the job moves those rows too. The hold keeps the window quiet.
+3. `./deploy/compose/rotate-secret-key.sh begin --dry-run`, then
+   `./deploy/compose/rotate-secret-key.sh begin`. It refuses while a previous key is already
+   held, while `operator.sh secrets` finds rows no key reads (they were lost before; once you have
+   read the list, `--accept-unreadable=N` with exactly that number), and while the api or the
+   worker holds other keys than `.env` names. On live it takes the copy first
+   (`copy-before-update.sh take <the running tag>`), the way back if the new key is lost; the OTA
+   stack keeps no copy. Then it makes a new key on the machine, moves the current one to
+   `SECRET_ENCRYPTION_KEY_PREVIOUS`, writes both in one write, and prints the two ids.
+4. Copy `.env` off the machine again: it now holds the only copy of the new key.
+5. The bring-up, from the same checkout (`./deploy/compose/bootstrap-managed.sh --only app`): the api and the
+   worker are recreated with both keys. Then `./deploy/compose/rotate-secret-key.sh check`: both
+   say `credentials keys: current <new id>, previous <old id>`. If one does not,
+   `./deploy/compose/check-env-agreement.sh --fix`, the bring-up, `check` again.
+6. `./deploy/compose/operator.sh secrets rotate`: every row onto the new key, one row at a time,
+   under the row's lock, written only if it still holds what was read, so a pass writing a
+   Cirrux token back at the same moment is never overwritten. It prints counts per column, and
+   the id and label of every row no key reads. Stopped (Ctrl-C, a dropped connection), run it
+   again: it carries on. It exits 1 while a readable row is left behind.
+7. `./deploy/compose/operator.sh secrets`: per column, *format 2 under the current key* for every
+   row, *under the previous key: 0*, *format 1: 0*, apart from rows no key reads, listed.
+8. Lift the hold. A pass succeeds (`./deploy/compose/live-pass-check.sh` on live).
+9. When no copy of the databases needs the old key: `./deploy/compose/rotate-secret-key.sh retire
+   --dry-run`, then `retire`. It refuses while a row needs the previous key, and while a copy is
+   kept in `copy-before-update`'s directory: that copy holds rows under the old key, and restored
+   without it every credential in it is unreadable. The copy goes once its update is proven or
+   after day 6 (*The copy before an update*, above); `copy-before-update.sh delete` does not count
+   a rotation as an update, so a copy taken by `begin` goes after day 6, or sooner when you remove
+   its directory yourself once the rotation is shown to work. Then the bring-up,
+   `rotate-secret-key.sh check` (both say `previous none`), a pass, and **remove the old key from
+   the copy of `.env` kept off the machine**. Until then it is kept as carefully as the current
+   one.
+
+**In an emergency** (the key is suspected exposed while a previous key is still held, so `begin`
+refuses): `operator.sh secrets rotate` first, then
+`./deploy/compose/rotate-secret-key.sh retire --give-up-the-copy`. It still refuses while a row
+needs the previous key, skips only the copy's condition, and says what it gives up: the copy
+taken at the last `begin` stays, but a restore from it means every credential in it is entered
+again. Then `begin` at once, from step 3.
+
+| What went wrong | The way back |
+|---|---|
+| The job stopped halfway | Run it again; both keys are held, everything reads |
+| A row changed under the job | Counted; run it again |
+| A row no key reads | Lost before the rotation: the credential is entered again |
+| `check` says the api and the worker differ | `check-env-agreement.sh --fix`, the bring-up, `check` |
+| The new key is lost while the old one is still held | Restore the copy taken at `begin`; the old key reads it |
+| Anything nobody foresaw, before `retire` | Swap the two values in `.env`, the bring-up, `operator.sh secrets rotate`: every row moves back under the old key, in format 2 |
+
+**One-way:** `retire`, once the old key is gone from `.env`, from the copy off the machine and from
+every copy of the databases. After that nothing under it reads again. And alpha.32 itself: it
+writes format 2, which no earlier release reads (`deploy-live.sh --dry-run` says *one-way*).
+
 ## Upgrade
 
 **Once, before the upgrade that brings `WEB_BIND` into `managed.yml`:** every port answers on

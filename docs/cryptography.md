@@ -1,13 +1,16 @@
 # Cryptography — what Ownpace encrypts, and what a quantum computer changes
 
-> Read on `main` on 2026-12-06. The plan that keeps this page true is
-> [workplan 0185](./workplans/0185-a-key-exchange-recorded-today-stays-closed.md); the rules are
-> [ADR-0037](./adr/0037-keys-credentials-and-transport-floors.md), as amended on 2026-12-06.
+> Read on `main` on 2026-12-06, and the stored credentials' key on 2026-12-08. The plans that keep
+> this page true are [workplan 0185](./workplans/0185-a-key-exchange-recorded-today-stays-closed.md)
+> and [workplan 0186](./workplans/0186-the-credentials-key-changed-and-no-credential-lost.md); the
+> rules are [ADR-0037](./adr/0037-keys-credentials-and-transport-floors.md), as amended on
+> 2026-12-06 and 2026-12-08.
 
 ## In short
 
 - **Stored credentials** (mail passwords, refresh tokens, keys) are encrypted with AES-256-GCM.
-  A quantum computer does not change that.
+  A quantum computer does not change that. From alpha.32 the key can be rotated without losing
+  one.
 - **Connections this code starts** take the hybrid post-quantum key exchange X25519MLKEM768 with
   every server that offers it, and X25519 with one that does not. Traffic recorded today on a
   hybrid connection cannot be opened later by a quantum computer. A test holds that default.
@@ -31,7 +34,7 @@ moment it is checked, so it can wait until the systems that sign move.
 
 | What | How | Against a quantum computer |
 |---|---|---|
-| Credentials a person or operator saves: mail passwords, refresh tokens, API keys (`packages/core/src/secrets.ts`) | AES-256-GCM under one 256-bit key (`SECRET_ENCRYPTION_KEY`), a fresh 96-bit nonce per value, and a version byte | Holds |
+| Credentials a person or operator saves: mail passwords, refresh tokens, API keys (`packages/core/src/secrets.ts`) | AES-256-GCM under a 256-bit key (`SECRET_ENCRYPTION_KEY`), a fresh 96-bit nonce per value, and a version byte that names the format; from alpha.32 each value names the key that wrote it, by id (*The key, and its rotation*, below) | Holds |
 | The sign-in service's own encrypted fields | AES-256 under its masterkey: 32 characters generated as 16 random bytes in hex, so 128 bits of entropy | Holds at the lowest post-quantum level (that of AES-128). A running instance's masterkey cannot be changed |
 | Links, gift codes, audit pseudonyms, OAuth state, the appliance's tokens | SHA-256, HMAC-SHA-256 and HS256 with 256-bit keys | Holds |
 | Copies taken before an update, and the sign-in service's dumps | Not encrypted; kept in a directory only its owner reads | No public-key encryption, so nothing to open later |
@@ -100,10 +103,35 @@ These live outside this repository, so the operator reads them where they run:
 - SSH to the machine;
 - the copy of `.env` kept off the machine, and how it travels.
 
+## The key, and its rotation
+
+Built for alpha.32 ([workplan 0186](./workplans/0186-the-credentials-key-changed-and-no-credential-lost.md);
+ADR-0037 decision 4).
+
+- **The version byte dispatches.** Format 1, written by every release before alpha.32, names no
+  key. Format 2, every write from alpha.32, is the same cipher and names the key that wrote it
+  by its id: the first 8 bytes of HMAC-SHA-256 of a fixed label under the key, in hex. The id is
+  derived, says nothing about the key, and lets the rows be counted by key without decrypting
+  one. A format this release does not know is refused in a sentence of its own, never tried as
+  another. No associated data: a value is not bound to its row (0186 decision 7).
+- **Two keys during a rotation only.** `SECRET_ENCRYPTION_KEY` is the current key, which every
+  write uses; `SECRET_ENCRYPTION_KEY_PREVIOUS` is one previous key, read with and never written
+  with. Format 1 is read under the current key, then the previous one; format 2 under the key it
+  names and no other. The api and the worker each log the ids of the keys they hold at start,
+  never the keys.
+- **How a rotation runs:** `rotate-secret-key.sh begin` moves the current key to the previous one
+  and makes a new current one on the machine; `operator.sh secrets rotate` moves every row onto
+  it, one row at a time under the row's lock; `operator.sh secrets` proves no row needs the old key;
+  `rotate-secret-key.sh retire` removes it once no row and no copy of the databases needs it.
+  Rows are moved by that job and by every ordinary write, never on read. The steps:
+  [`docs/operator-runbook.md`](./operator-runbook.md), *Rotating the credentials key*.
+- **How often:** on a suspected exposure of the key; otherwise when the owner chooses. Nothing
+  rotates on a schedule, and no test lane rotates a stack's key.
+- **The appliance** stores no credential today, so it holds no such key; ADR-0037 says where its
+  key would live if it ever does.
+
 ## Not done yet
 
-- **The key rotated** (alpha.32, workplan 0185 T4): the version byte in each stored credential
-  becomes a dispatcher, so a later algorithm or key can be rolled in by a rotation pass.
 - **Signatures:** they move when the systems that sign for us offer a post-quantum option. Nothing
   recorded today depends on them.
 
