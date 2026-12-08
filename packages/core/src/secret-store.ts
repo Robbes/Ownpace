@@ -20,28 +20,38 @@
  *
  * ## Key Storage
  *
- * The SECRET_ENCRYPTION_KEY must be provided via environment variable.
- * In Docker Compose deployments, use environment files or secrets:
+ * The keys are provided via environment variables: `SECRET_ENCRYPTION_KEY`,
+ * the current key every write uses, and `SECRET_ENCRYPTION_KEY_PREVIOUS`, one
+ * previous key held during a rotation only and read with, never written with
+ * (workplan 0186 §4). `deploy/compose/managed.yml` passes both to the api and
+ * the worker:
  * ```yaml
  * services:
  *   api:
  *     environment:
- *       - SECRET_ENCRYPTION_KEY=${SECRET_ENCRYPTION_KEY}
+ *       SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?set a 32-byte key in .env}
+ *       SECRET_ENCRYPTION_KEY_PREVIOUS: ${SECRET_ENCRYPTION_KEY_PREVIOUS:-}
  * ```
  *
- * The key MUST NOT be committed to version control.
+ * The keys MUST NOT be committed to version control.
  *
  * ## Key Rotation
  *
- * To rotate the encryption key:
- * 1. Generate a new 32-byte key
- * 2. Update SECRET_ENCRYPTION_KEY environment variable
- * 3. Run a migration script that:
- *    - Decrypts each secret with the old key
- *    - Re-encrypts with the new key
- *    - Updates the database
+ * Every write is format 2, which names the key that wrote it by id; rows
+ * written before alpha.32 are format 1 and name none (`secrets.ts` has the
+ * table). A rotation, as workplan 0186 §5 to §7 designs it: the current key
+ * becomes `SECRET_ENCRYPTION_KEY_PREVIOUS` and a new one
+ * `SECRET_ENCRYPTION_KEY`; both are read; every ordinary write moves its row
+ * onto the new key, and a job moves the rest; `operator.sh secrets` counts the
+ * rows by format and key id, and the previous key is removed once no row and
+ * no copy of the databases needs it. Rows are never rewritten on read.
  *
- * The version byte in the encrypted blob enables this migration.
+ * As of alpha.32's first half (0186 T1, T2, T4), the dispatcher, the two
+ * variables and the counts are built; the job that moves the rows
+ * (`operator.sh secrets rotate`, T3) and the scripts that change the key (T5)
+ * are not yet. Until they are, changing `SECRET_ENCRYPTION_KEY` without
+ * keeping the old value in `SECRET_ENCRYPTION_KEY_PREVIOUS` strands every row
+ * written under it.
  *
  * @module secret-store
  */
@@ -132,8 +142,10 @@ export class SecretStore {
     const plaintext = this.decrypt(encryptedCredential);
     try {
       return JSON.parse(plaintext);
-    } catch (error) {
-      throw new Error(`Failed to parse decrypted credentials: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    } catch {
+      // Not JSON's own message, and not as a cause: it quotes the start of what
+      // it read, which here is the plaintext credential (workplan 0186 §9).
+      throw new Error('Failed to parse decrypted credentials: the plaintext is not valid JSON');
     }
   }
 }
