@@ -85,7 +85,11 @@
 # needs the key and therefore TypeScript. A credential encrypted under a key the
 # deployment no longer holds looks perfect to every query — it fails only when
 # AES-GCM checks the tag, inside somebody's sync pass. It prints no plaintext:
-# a verdict, a name, and what to do.
+# a verdict, a name, and what to do. Since alpha.32 (workplan 0186 T4) it also
+# counts each column's rows by format and by the id of the key that wrote them,
+# read from the blobs without decrypting, and says how many only the previous
+# key (SECRET_ENCRYPTION_KEY_PREVIOUS, sourced from .env below) reads: the
+# proof that a rotation moved every row. Counts and key ids only, never a key.
 #
 # `numbers` is the service's own totals for the operator's eyes (workplan
 # 0184): access requests, organisations, members, migration runs and checks,

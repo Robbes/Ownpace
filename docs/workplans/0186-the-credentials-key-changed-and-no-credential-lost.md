@@ -4,6 +4,37 @@
 
 ## Status — 2026-12-07 (update this block at the end of every session)
 
+**2026-12-08, T1, T2 and T4 built; not merged.** On branch
+`claude/ownpace-public-readiness-y7orc6-a32-key-format-2`, a draft pull request onto this plan's
+branch, to move to `main` once this plan's own pull request merges. **T1:** `secrets.ts`'s version
+byte dispatches: format 1 reads under the current key, then the previous one; every write is format
+2, `{"v":2,"k","n","t","c"}`, with `k` the key's id as §3 defines it (label `ownpace credentials
+key id`), no associated data; format 2 reads under the key `k` names and no other; *"Key not held:
+written under key `<k>`, which this deployment does not hold."* and *"This credential was written in
+format 3, which this release does not read. A later release wrote it."* are each their own refusal.
+`k` is printed only once it is 16 hex characters, never as the blob gave it. JSON's own parse error,
+which quotes the start of its input, is no longer passed on, in `parseEncryptedSecret` and in
+`SecretStore.decryptCredentials` (whose input there is the plaintext). `secret-readability.ts` reads
+*Key not held* as `wrong-key`, and reads the legacy column's `{encrypted, encryptedAt}` wrapper as
+`SecretStore` does. The two module headers say what is true. **T2:** `SECRET_ENCRYPTION_KEY_PREVIOUS`
+read and validated beside the current key; refused when equal (by id, in either encoding) and when
+only it is set; the api and the worker log `credentials keys: current <id>, previous <id|none>` at
+start, and the worker refuses in its one line what the api refuses; `managed.yml` passes it to both
+as `${SECRET_ENCRYPTION_KEY_PREVIOUS:-}`; both `.env.example`s name it; `check-env-agreement.sh`
+names it in its refusal. **T4:** `operator.sh secrets` says the key ids it holds, per column the rows
+by format and key id from the blobs alone (the current key, the previous key, a key not held, format
+1, a later format, not an envelope), and how many rows only the previous key reads. The guard on
+`SECRET_SITES`, in a unit test over both migration chains and in the integration test against
+`information_schema`, found `person_link.secret_hash` (managed migration 0034), a hash, in neither
+list; it is in `NOT_A_DECRYPTABLE_SECRET` now. **Proved:** every new test seen failing on the old
+code first; the unit suites of `packages/core`, `packages/orchestration`, `apps/api`, `apps/worker`
+and `scripts/`; the integration tests of `secret-readability`, `sync-job`, `cirrux-grant-store` and
+`a-grant-taken-back-is-read-by-nobody` on `scripts/local-pg.sh`'s database with both chains; lint and
+typecheck. **The upgrade gates** (e2e.yml's, windows-payload.yml's upgrade phase,
+`scripts/upgrade-drill.sh`) each upgrade the appliance forward, and the appliance stores no
+credential, so none has an earlier release read what this build wrote. **Left:** T3, T5, T6 and T9
+in a second pull request built from this branch; T7 and T8 the operator's.
+
 **2026-12-07, decided.** The owner answered the seven decisions of §11 on 2026-12-07, in their
 words: *"0186: all advised"*. So (a) for each: format 2 written from alpha.32's first start (1); rows
 moved by the job and by every ordinary write, never on read (2); one previous key, held during a
@@ -26,10 +57,10 @@ before they are answered; the tasks below are sized on the advice.
 | Task | State | Note |
 |---|---|---|
 | T0 This plan | ✅ Written 2026-12-07 | §1 to §11. |
-| T1 The dispatcher and format 2 | 📋 Decided 2026-12-07 for alpha.32 | M. `packages/core/src/secrets.ts`. §3. |
-| T2 Two keys from the environment | 📋 Decided 2026-12-07 for alpha.32 | S. §4. Decision 3. |
+| T1 The dispatcher and format 2 | 🔨 Built 2026-12-08, not merged | M. `packages/core/src/secrets.ts`. §3. Draft pull request onto this plan's branch. |
+| T2 Two keys from the environment | 🔨 Built 2026-12-08, not merged | S. §4. Decision 3. The same pull request. |
 | T3 The rotation job | 📋 Decided 2026-12-07 for alpha.32 | M. `operator.sh secrets rotate`. §5. Decision 2. |
-| T4 The proof that every row moved | 📋 Decided 2026-12-07 for alpha.32 | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. |
+| T4 The proof that every row moved | 🔨 Built 2026-12-08, not merged | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
 | T5 The key's scripts | 📋 Decided 2026-12-07 for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. |
 | T6 The papers | 📋 Decided 2026-12-07 for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. |
 | T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |

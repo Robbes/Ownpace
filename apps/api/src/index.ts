@@ -77,6 +77,7 @@ import { API_BODY_LIMIT, readingTheBody, unreadableBody } from './unreadable-bod
 import { undecodablePath } from './undecodable-path.ts';
 import { nothingAtThisAddress } from './nothing-at-this-address.ts';
 import { buildIdentity } from '@openmig/core';
+import { secretKeysAtStart } from '@openmig/core/secrets';
 import { renderMetrics, METRICS_CONTENT_TYPE } from '@openmig/shared';
 import { runManagedMigrations } from '@openmig/managed';
 import { log, privacyPolicyUrl, setAppEventSink, setAuditExportSink } from '@openmig/shared';
@@ -433,6 +434,11 @@ if (process.env.NODE_ENV !== 'test') {
   // The request limit, and whether it is per caller or one budget for every
   // caller (0178 T6): without TRUST_PROXY nothing else would show which.
   log.info(apiRateLimitAtStart(apiLimit, trustProxy));
+  // The credentials' keys, by id and never by value (workplan 0186 §4): the
+  // current key and, during a rotation, the previous one. The worker says the
+  // same line, and the two must name the same ids. A malformed key, the same
+  // key twice, or a previous key without a current one stops the start here.
+  log.info(`[api] ${secretKeysAtStart(process.env)}`);
   const databaseUrl = process.env.DATABASE_URL;
   if (!databaseUrl) {
     throw new Error('DATABASE_URL is required');
