@@ -22,7 +22,14 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { previousRelease, registryFor, releasesIn, tagCommitsFrom } from './previous-release.mjs';
+import {
+  LAST_RELEASE_ON_POSTGRESQL_18,
+  carryOverRelease,
+  previousRelease,
+  registryFor,
+  releasesIn,
+  tagCommitsFrom,
+} from './previous-release.mjs';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -130,5 +137,62 @@ describe('the command the workflow runs', () => {
     expect(out.trim().split('\n')).toHaveLength(1);
     // This repository's changelog, not the fixture's: its newest release with a tag in the fixture.
     expect(parsed.image).toBe(`ghcr.io/robbes/ownpace-selfhost:${parsed.version}`);
+  });
+});
+
+/**
+ * THE SECOND LEG'S RELEASE (workplan 0181 T9; the owner's "7 yes" of
+ * 2026-12-06): since alpha.28 the release before is on PostgreSQL 19, so the
+ * carry-over from 18 runs in no leg that starts from it. The second leg starts
+ * from the last release on PostgreSQL 18, by name, for as long as D4 keeps the
+ * carry-over: while the release line's oldest supported ledger release is that
+ * one or older. Once the line moves past it, the leg is refused rather than
+ * run, and goes with the carry-over (T8).
+ */
+describe('the release the carry-over leg starts from (0181 T9)', () => {
+  const A27 = '1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b';
+  const tags = tagCommitsFrom(`${A27}\trefs/tags/v0.2.0-alpha.27\n${LS_REMOTE}`);
+  const line = {
+    releases: ['v0.1.0-rc.1', 'v0.2.0-alpha.1', 'v0.2.0-alpha.27', 'v0.2.0-alpha.28', 'v0.2.0-alpha.31'],
+    oldestSupported: { ledger: 'v0.1.0-rc.1' },
+  };
+
+  it('is alpha.27, the last release whose appliance wrote PostgreSQL 18', () => {
+    expect(LAST_RELEASE_ON_POSTGRESQL_18).toBe('0.2.0-alpha.27');
+  });
+
+  it('is named by its tag, published, with its image, whatever the newest release is', () => {
+    expect(carryOverRelease({ tags, head: HEAD, line })).toEqual({
+      version: '0.2.0-alpha.27',
+      tag: 'v0.2.0-alpha.27',
+      commit: A27,
+      image: 'ghcr.io/robbes/ownpace-selfhost:0.2.0-alpha.27',
+      skipped: [],
+    });
+  });
+
+  it('runs while the oldest supported ledger release is that one, too', () => {
+    const atIt = { ...line, oldestSupported: { ledger: 'v0.2.0-alpha.27' } };
+    expect(carryOverRelease({ tags, head: HEAD, line: atIt }).version).toBe('0.2.0-alpha.27');
+  });
+
+  it('is refused once D4 has ended the carry-over: the line supports no release on PostgreSQL 18', () => {
+    const past = { ...line, oldestSupported: { ledger: 'v0.2.0-alpha.28' } };
+    expect(() => carryOverRelease({ tags, head: HEAD, line: past })).toThrow(/D4.*v0\.2\.0-alpha\.28.*remove this leg.*T8/s);
+  });
+
+  it('is refused when its tag is not published, or the line does not name it', () => {
+    expect(() => carryOverRelease({ tags: tagCommitsFrom(LS_REMOTE), head: HEAD, line })).toThrow(/v0\.2\.0-alpha\.27.*not published/);
+    const without = { ...line, releases: line.releases.filter((r) => r !== 'v0.2.0-alpha.27') };
+    expect(() => carryOverRelease({ tags, head: HEAD, line: without })).toThrow(/release line does not name v0\.2\.0-alpha\.27/);
+  });
+
+  it("is what the command prints with --last-on-postgresql-18, from this repository's release line", () => {
+    const out = execFileSync('node', [join(REPO_ROOT, 'scripts/previous-release.mjs'), '--last-on-postgresql-18'], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      env: { ...process.env, PREVIOUS_RELEASE_TAGS: `${A27}\trefs/tags/v0.2.0-alpha.27`, PREVIOUS_RELEASE_HEAD: HEAD },
+    });
+    expect(JSON.parse(out)).toMatchObject({ version: '0.2.0-alpha.27', commit: A27 });
   });
 });

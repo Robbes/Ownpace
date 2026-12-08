@@ -1051,6 +1051,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:?generate with openssl rand -hex 32 and set in .env}
       # Required to encrypt/decrypt connection credentials (create-mapping, worker deps).
       SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?set a 32-byte key in .env}
+      # One previous key, during a rotation only (workplan 0186 §4): read with,
+      # never written with. Empty outside a rotation, so `:-`, never required.
+      # The worker below gets the same, and both say at start the ids they hold.
+      SECRET_ENCRYPTION_KEY_PREVIOUS: ${SECRET_ENCRYPTION_KEY_PREVIOUS:-}
       # The OIDC issuer (ADR-0042). SET IT AND THE SYMMETRIC JWT_SECRET STOPS
       # BEING USED — `selectAuthMode` prefers JWKS precisely so a lingering
       # secret cannot silently downgrade verification. Empty until
@@ -1349,6 +1353,9 @@ services:
       SYSTEM_DATABASE_URL: postgresql://ownpace_system:${SYSTEM_DB_PASSWORD:-}@${DB_HOST:-pgbouncer}:${DB_PORT:-6432}/${POSTGRES_DB:-openmigrate}
       APP_DATABASE_URL: postgresql://${APP_DB_USER:-app_user}:${APP_DB_PASSWORD:-app_password}@${DB_HOST:-pgbouncer}:${DB_PORT:-6432}/${POSTGRES_DB:-openmigrate}
       SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:-}
+      # The api's previous key, the same value (workplan 0186 §4): a row the api
+      # moved and a row the worker reads must be read under the same two keys.
+      SECRET_ENCRYPTION_KEY_PREVIOUS: ${SECRET_ENCRYPTION_KEY_PREVIOUS:-}
       # The rest are optional: Compose passes an empty key as empty, and every
       # reader a job reaches takes empty as unset.
       OAUTH2_CLIENT_ID: ${OAUTH2_CLIENT_ID:-}

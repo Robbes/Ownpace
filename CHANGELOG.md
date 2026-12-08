@@ -17,6 +17,90 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and may leave it empty: the door and the mail then read as before, never an address. The privacy
   text says so in §4.4's *Gifts* and §5's row for a gift, under 1.0, edited in place.
 
+- **The credentials key rotated, and no credential lost** (workplan 0186 T3, T5, T6 and T9;
+  ADR-0037 decision 4, amended 2026-12-08). `./deploy/compose/rotate-secret-key.sh begin` makes a
+  new key on the machine and keeps the current one as `SECRET_ENCRYPTION_KEY_PREVIOUS`, in one
+  write, printing only the two ids; on live it takes the copy before the rotation first
+  (`copy-before-update.sh take`). It refuses a rotation already under way, rows no key reads unless
+  their number is named (`--accept-unreadable=N`), an api and a worker that hold other keys than
+  `.env` names, CI and tracing. `check` compares the api's and the worker's start lines with
+  `.env`. `./deploy/compose/operator.sh secrets rotate` moves every stored credential onto the
+  current key, one row per transaction, under the row's lock (the one a Cirrux refresh takes,
+  ADR-0052), written only if the row still holds what was read, in the column's own shape; a row
+  already on the current key is left, so a stopped run carries on when run again. It prints
+  counts per column and the ids and labels of rows no key reads. `retire` empties the previous key
+  once no row needs it and no copy of the databases is kept; `retire --give-up-the-copy` is the
+  emergency path, which still refuses while a row needs the old key and says what it gives up.
+  Each has `--dry-run`, which writes nothing. `operator.sh secrets` ends with one
+  `secrets-proof:` line of counts and key ids, which the script reads. A row a later release wrote
+  is its own verdict, *later-format*, whose remedy says nothing is lost, instead of *malformed*.
+  `deploy-live.sh --dry-run` calls a deploy that moves the format credentials are written in
+  one-way, either way round. The procedure is in the operator runbook (*Rotating the credentials
+  key*), alpha.32's deploy sheet in the bring-up guide, and `docs/cryptography.md` and SECURITY.md
+  say a rotation exists and when it is done. The appliance stores no credential, so holds no key;
+  where its key would live if it ever does is written down in ADR-0037 and its docs, and nothing
+  is built for it. No E2E lane rotates a key: the end-to-end proof is an integration test on a
+  throwaway database.
+
+### Changed
+
+- **pg-boss 12.41.0** (Dependabot #2356), published on npm on 2026-12-04 at 02:18 UTC, so past the
+  three-day floor. Its job schema stays at version 48, as 12.40.1's, so `PG_BOSS_SCHEMA_VERSION`
+  holds and nothing in the database moves. Read from the package's own code, 12.40.1's and
+  12.41.0's as npm serves them: a background migration's command now runs only when it is one of
+  the release's own migrations', so a role that can write pg-boss's table of those commands no
+  longer chooses the SQL it runs, and a command that matches none is recorded as rejected and never
+  run; a stored schema newer than the release's is accepted at start; and a LISTEN that fails to
+  start is retried. The job runner polls (`useListenNotify: false`), so the last does not reach it.
+  By `deploy-live.sh`'s rule a move of pg-boss's version makes live's deploy one-way.
+
+- **A stored credential names the key that wrote it, and two keys can be held** (workplan 0186
+  T1, T2 and T4; ADR-0037 decision 4; the owner's decisions of 2026-12-07, *"0186: all advised"*).
+  The version byte of a stored credential now dispatches instead of refusing everything but 1.
+  Every new write is **format 2**, `{"v":2,"k","n","t","c"}`: the same AES-256-GCM, and `k` the id
+  of the key that wrote it (the first 8 bytes of HMAC-SHA-256 of a fixed label under the key, in
+  hex). Format 2 is read under the key its `k` names and no other. Format 1, as every earlier
+  release wrote it, still reads, under the current key or the previous one. A credential under a key
+  this deployment does not hold, and one in a format this release does not read, are each refused
+  in a sentence of their own. No error carries a credential, a ciphertext, a key or any part of one:
+  JSON's own parse messages, which quote the start of what they read, are no longer passed on.
+  A second variable, `SECRET_ENCRYPTION_KEY_PREVIOUS`, holds one previous key during a rotation
+  only, and `managed.yml` passes it to the api and the worker. The same key in both, or a previous
+  key without a current one, stops the start. Both processes say at start the ids of the keys they
+  hold, never the keys. `operator.sh secrets` counts each column's rows by format and key id,
+  without decrypting, and how many only the previous key reads. A new guard ties its list of
+  columns to the schema, and found `person_link.secret_hash`, a hash, in neither list. **One-way:** no release
+  before this one reads format 2, so from this build's first write of a credential, going back to
+  an earlier release without restoring the copy taken before the deploy leaves that credential
+  unreadable. Live's deploy of this release is one-way for that reason.
+
+- **The upgrade gates have a second leg, from the last release on PostgreSQL 18** (workplan 0181
+  T9; the owner, 2026-12-06: *"7 yes"*). Since alpha.28 was published, both upgrade gates start
+  from a release whose PGlite is PostgreSQL 19, so the carry-over of an appliance's database from
+  PostgreSQL 18 to 19, and its way back, ran in neither, while every release still ships it. Each
+  gate now also starts from `v0.2.0-alpha.27`, the last release on 18, as it was published. On the
+  PGlite night of E2E (self-hosted), its image by digest and signature: carried over at this
+  build's first start, every row of the item table checked equal, the 18 directory kept beside it
+  with every row of every table as the release left it, a restart, a pass, and the way back the
+  quickstart gives, read by alpha.27's own engine. In the Windows payload's smoke, a second leg of
+  its matrix upgrades alpha.27's published zip and refuses the plain path. Both legs run for as
+  long as the release line supports an upgrade from a release on 18, and go with the carry-over
+  (0181 T8); a test holds the two together. The signature check both Linux legs run is one script,
+  `scripts/release-image-by-digest.sh`. CI only: nothing deployed changes.
+
+### Security
+
+- **The appliance's screens under a Content-Security-Policy** (workplan 0158 T3, D11; the owner,
+  2026-12-06: *"5 yes"*). The appliance served the operating UI with `content-type` and
+  `cache-control` alone, and its JSON answers had no helmet. It now sends the managed app's policy,
+  without the sign-in host (`connect-src 'self'`), and `X-Content-Type-Options: nosniff`,
+  `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`, on every answer it makes, its
+  refusals included. No Strict-Transport-Security: the appliance serves plain http and does not
+  know the name it is reached by. The policy is held to the managed template's word for word, a
+  real appliance's answers are read off the wire, and the UI suite now starts a real appliance,
+  serves the built bundle and opens `/` and 17 screens in Chromium with no policy violation. The
+  same on Windows, which runs the same server.
+
 ## [0.2.0-alpha.31] - 2026-12-07
 
 Plans are counted in people: Free is one person and 12 migrations at the same time, Small two

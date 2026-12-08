@@ -119,6 +119,7 @@ import { addressTableAtStart, handleAddressChanges, readAddressDoor, seedAddress
 import { buildStatusReport, type MappingStatusInput } from './status.ts';
 import { startTransition, finishTransition, updateTransition } from './lifecycle.ts';
 import { serveUi, UI_MOUNT } from './static-ui.ts';
+import { setBrowserHeaders } from './what-a-browser-may-do.ts';
 import { landingPath, type LandingFacts } from './landing.ts';
 import { createVerifyRunner } from './verify-run.ts';
 import { fullStop, sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
@@ -1792,6 +1793,11 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
   // float. Rewriting it as a sync wrapper would change nothing but the shape.
   // eslint-disable-next-line @typescript-eslint/no-misused-promises
   const server = createServer(async (req, res) => {
+    // What a browser may do with what it is sent (workplan 0158 T3): the
+    // managed image's policy without a sign-in host, and three headers beside
+    // it, on every answer, refusals included (`what-a-browser-may-do.ts`).
+    // First, so no route can answer without them.
+    setBrowserHeaders(res);
     try {
       // A page cannot make itself this appliance's own site (DNS rebinding):
       // the appliance answers only to its IP addresses, localhost and the names

@@ -9,11 +9,13 @@
  * switch names pg-boss (`OWNPACE_JOB_RUNNER` unset, empty or `pg-boss`; an old
  * `.env`'s `trigger` is refused since alpha.18, which removed Trigger.dev) and
  * the jobs' URL is set (`JOBS_DATABASE_URL`, the `ownpace_jobs` role through
- * PgBouncer). Then it works the jobs (`./worker.ts`) until
+ * PgBouncer), and unless the credentials' keys are well formed (it says
+ * their ids, never the keys; workplan 0186 §4). Then it works the jobs (`./worker.ts`) until
  * SIGTERM or SIGINT, stops as `JobWorker#stop` says, and exits 0.
  */
 
 import { log } from '@openmig/shared';
+import { secretKeysAtStart } from '@openmig/core/secrets';
 import { JobWorker, passesInFlightFrom, refusalToStart } from './worker.ts';
 
 function refuse(why: string): never {
@@ -23,6 +25,15 @@ function refuse(why: string): never {
 
 const refusal = refusalToStart(process.env);
 if (refusal !== null) refuse(refusal);
+
+// The credentials' keys, by id and never by value (workplan 0186 §4), the line
+// the api says too: the two must name the same ids. A malformed key, the same
+// key twice, or a previous key without a current one is refused here.
+try {
+  log.info(`[worker] ${secretKeysAtStart(process.env)}`);
+} catch (err) {
+  refuse(err instanceof Error ? err.message : String(err));
+}
 
 let passesInFlight: number;
 try {

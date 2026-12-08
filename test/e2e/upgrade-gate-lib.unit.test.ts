@@ -23,26 +23,36 @@
 
 import { describe, it, expect } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  CARRY_OVER_LINE,
+  KEPT_LINE,
   LEDGER_COUNTS_SQL,
   MIGRATIONS_SQL,
+  QUIET_CRON,
   PGLITE_OVERRIDE,
   PGLITE_READ,
   READ_MARK,
   UPGRADE_MAPPING_ID,
   UPGRADE_PREFIX,
   backendOf,
+  carriedOver,
+  carryOverLog,
   folderMade,
   folderTakenBack,
   ledgerCounts,
+  legOf,
   migrationsCrossed,
   pgliteRead,
   prefixFolderPath,
   upgradeComposeFiles,
   upgradeMapping,
+  wayBack,
+  wayBackCommands,
+  type DatabaseRead,
 } from './upgrade-gate-lib.ts';
 
 const PREPARED = {
@@ -253,7 +263,10 @@ describe('the PGlite read, run against a real directory', () => {
     });
 
   it('reads the counts and the migrations a directory holds, and closes it', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ownpace-upgrade-read-'));
+    const root = mkdtempSync(join(tmpdir(), 'ownpace-upgrade-read-'));
+    const dir = join(root, 'pglite');
+    // What a carry-over keeps beside the database (0181 T9): the read names it.
+    mkdirSync(join(root, 'pglite.postgresql-18-20261202T081500Z'));
     try {
       node(
         [
@@ -269,14 +282,26 @@ describe('the PGlite read, run against a real directory', () => {
         dir,
       );
       const out = node(PGLITE_READ, dir);
-      expect(pgliteRead(out)).toEqual({
+      const read = pgliteRead(out);
+      expect(read).toMatchObject({
         ledger: { 'calendar adopted': 3, 'email copied': 5 },
         migrations: ['0001_baseline.sql', '0002_b.sql'],
+      });
+      // Every row of every table, as text, in one order whatever the engine's collation (0181 T9).
+      const digest = (rows: string[]) => `${rows.length}:${createHash('md5').update([...rows].sort().join('\n')).digest('hex')}`;
+      expect(read.pglite).toEqual({
+        engine: expect.stringMatching(/^19\./) as unknown as string,
+        pgVersion: '19',
+        kept: ['pglite.postgresql-18-20261202T081500Z'],
+        tables: {
+          item: digest([...Array<string>(3).fill('(calendar,adopted)'), ...Array<string>(5).fill('(email,copied)')]),
+          schema_migrations: digest(['(0001_baseline.sql)', '(0002_b.sql)']),
+        },
       });
       // PGlite keeps postmaster.pid while a directory is open: the read left it closed.
       expect(existsSync(join(dir, 'postmaster.pid'))).toBe(false);
     } finally {
-      rmSync(dir, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true });
     }
   }, 120_000);
 
@@ -290,4 +315,115 @@ describe('the PGlite read, run against a real directory', () => {
     expect(failed.status).not.toBe(0);
     expect(failed.stderr).toMatch(/SELFHOST_PGLITE_DIR/);
   }, 60_000);
+});
+
+/**
+ * THE SECOND LEG, FROM THE LAST RELEASE ON POSTGRESQL 18 (workplan 0181 T9;
+ * the owner's "7 yes" of 2026-12-06). Since alpha.28 the release before is on
+ * PostgreSQL 19, so the leg above no longer carries a directory over. This one
+ * starts from alpha.27 on PGlite, and holds what the carry-over must do: 18
+ * before and 19 after, each read by its own engine; every row of the item
+ * table the same; the 18 directory kept beside it, untouched, every row of
+ * every table; carried over once, the kept directory named at every start; and
+ * the way back, the quickstart's two renames, opening in the release before
+ * with what it left.
+ */
+describe('the carry-over leg (workplan 0181 T9)', () => {
+  const T = { item: '8:aaa', schema_migrations: '73:bbb', mailbox_mapping: '1:ccc', app_event: '4:ddd' };
+  const KEPT = 'pglite.postgresql-18-20261208T013512Z';
+  const MIG = ['0001_baseline.sql', '0073_last.sql'];
+  const read = (pglite: Partial<NonNullable<DatabaseRead['pglite']>>, more: Partial<DatabaseRead> = {}): DatabaseRead => ({
+    ledger: { 'email copied': 5 },
+    migrations: MIG,
+    pglite: { engine: '18.7', pgVersion: '18', kept: [], tables: T, ...pglite },
+    ...more,
+  });
+  const before = read({});
+  const after = read({ engine: '19.0', pgVersion: '19', kept: [KEPT], tables: { ...T, app_event: '6:eee' } });
+  const kept = read({});
+
+  it('is the plain leg by default, and the 18 leg only on PGlite', () => {
+    expect(legOf('', 'postgres')).toBe('previous');
+    expect(legOf('', 'pglite')).toBe('previous');
+    expect(legOf('postgresql-18', 'pglite')).toBe('postgresql-18');
+    expect(() => legOf('postgresql-18', 'postgres')).toThrow(/PGlite/);
+    expect(() => legOf('postgresql-17', 'pglite')).toThrow(/postgresql-17/);
+  });
+
+  it('copies only when the gate asks: its mapping is given a schedule that does not fire while it runs', () => {
+    const quiet = upgradeMapping(PREPARED, 'postgresql-18');
+    expect(quiet.schedule).toEqual({ cron: QUIET_CRON });
+    expect(QUIET_CRON).toBe('0 0 1 1 *');
+    expect(upgradeMapping(PREPARED).schedule).toEqual(PREPARED.schedule);
+    expect(PREPARED.schedule).toEqual({ cron: '* * * * *' });
+  });
+
+  it('passes a carry-over from 18 to 19 with every item row equal and the kept directory untouched', () => {
+    expect(carriedOver({ before, after, kept })).toEqual({ keptName: KEPT, changedByTheStart: ['app_event'] });
+  });
+
+  it('refuses a leg that did not start from PostgreSQL 18, or did not end on a newer one', () => {
+    expect(() => carriedOver({ before: read({ pgVersion: '19', engine: '19.0' }), after, kept })).toThrow(/PG_VERSION.*19.*not 18/);
+    expect(() => carriedOver({ before, after: read({ kept: [KEPT] }), kept })).toThrow(/still 18/);
+  });
+
+  it('refuses an engine that is not the major its directory names', () => {
+    expect(() => carriedOver({ before: read({ engine: '19.0' }), after, kept })).toThrow(/engine.*19\.0.*PG_VERSION.*18/);
+  });
+
+  it('refuses an item row changed by the carry-over', () => {
+    const changed = { ...after, pglite: { ...after.pglite!, tables: { ...after.pglite!.tables, item: '8:zzz' } } };
+    expect(() => carriedOver({ before, after: changed, kept })).toThrow(/item.*8:zzz.*8:aaa/);
+  });
+
+  it('refuses no kept directory, two, or one named otherwise', () => {
+    for (const k of [[], [KEPT, `${KEPT}x`], ['pglite.postgresql-18-yesterday']]) {
+      expect(() => carriedOver({ before, after: { ...after, pglite: { ...after.pglite!, kept: k } }, kept })).toThrow(/kept/);
+    }
+  });
+
+  it('refuses a kept directory whose rows, any table, are not the ones the release left', () => {
+    const touched = read({ tables: { ...T, mailbox_mapping: '1:xxx' } });
+    expect(() => carriedOver({ before, after, kept: touched })).toThrow(/mailbox_mapping/);
+    expect(() => carriedOver({ before, after, kept: read({ pgVersion: '19', engine: '19.0' }) })).toThrow(/kept/);
+  });
+
+  it('reads the log: carried over once, every row checked equal, and the kept directory named at each start', () => {
+    const carried = `{"level":"warn","msg":"${CARRY_OVER_LINE}.7 to 19.0: 812 rows in 40 tables and 73 migrations, every row checked equal, in 3 s."}`;
+    const keptAt = `${KEPT_LINE} /data/state/${KEPT} (12 MB): the way back`;
+    expect(carryOverLog([carried, keptAt, 'x', keptAt].join('\n'), 2)).toEqual({ carried: 1, named: 2 });
+    expect(() => carryOverLog([keptAt, keptAt].join('\n'), 2)).toThrow(/carried over 0 times/);
+    expect(() => carryOverLog([carried, carried, keptAt, keptAt].join('\n'), 2)).toThrow(/carried over 2 times/);
+    expect(() => carryOverLog([carried, keptAt].join('\n'), 2)).toThrow(/named.*1.*2 starts/);
+    expect(() => carryOverLog(`${CARRY_OVER_LINE}.7 to 19.0: rows\n${keptAt}`, 1)).toThrow(/every row checked equal/);
+  });
+
+  it("goes back by the quickstart's two renames, in its helper container, on the gate's volume", () => {
+    expect(wayBackCommands('ownpace-upgrade-gate_appdata', KEPT)).toEqual([
+      ['run', '--rm', '-v', 'ownpace-upgrade-gate_appdata:/data', 'alpine', 'mv', '/data/pglite', '/data/pglite.postgresql-19-aside'],
+      ['run', '--rm', '-v', 'ownpace-upgrade-gate_appdata:/data', 'alpine', 'mv', `/data/${KEPT}`, '/data/pglite'],
+    ]);
+    expect(() => wayBackCommands('v', 'pglite; rm -rf /')).toThrow(/not a kept directory/);
+    const quickstart = readFileSync('docs/selfhost-quickstart.md', 'utf8');
+    expect(quickstart).toContain('mv /data/pglite /data/pglite.postgresql-19-aside');
+    expect(quickstart).toContain('mv /data/pglite.postgresql-18-YYYYMMDDTHHMMSSZ /data/pglite');
+  });
+
+  it('passes the way back only when the release before reads what it left, with its own engine and migrations', () => {
+    const back = read({});
+    expect(wayBack({ before, back })).toBe(true);
+    expect(() => wayBack({ before, back: read({ pgVersion: '19', engine: '19.0' }) })).toThrow(/18/);
+    expect(() => wayBack({ before, back: read({ tables: { ...T, item: '7:aaa' } }) })).toThrow(/item/);
+    expect(() => wayBack({ before, back: read({}, { migrations: [...MIG, '0074_new.sql'] }) })).toThrow(/migrations/);
+    expect(() => wayBack({ before, back: read({}, { ledger: { 'email copied': 4 } }) })).toThrow(/ledger/);
+  });
+
+  it("holds the product's own words, which the log is read by", () => {
+    const ready = readFileSync('packages/ledger/src/pglite-ready.ts', 'utf8');
+    expect(ready).toContain('`[pglite] carried over from PostgreSQL ${s.fromVersion} to ${s.toVersion}: ');
+    expect(ready).toContain('every row checked equal');
+    expect(ready).toContain('`[pglite] the PostgreSQL ${CARRIED_FROM_POSTGRES_MAJOR} directory from before the carry-over is kept at `');
+    expect(CARRY_OVER_LINE).toBe('[pglite] carried over from PostgreSQL 18');
+    expect(KEPT_LINE).toBe('[pglite] the PostgreSQL 18 directory from before the carry-over is kept at');
+  });
 });

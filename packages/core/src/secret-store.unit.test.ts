@@ -54,7 +54,7 @@ describe('SecretStore', () => {
       const result = SecretStore.encrypt('my-secret');
       expect(result).toHaveProperty('encrypted');
       expect(result).toHaveProperty('encryptedAt');
-      expect(result.encrypted.v).toBe(1);
+      expect(result.encrypted.v).toBe(2);
     });
 
     it('should produce different blobs for same input (nonce randomness)', () => {
