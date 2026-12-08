@@ -6,6 +6,37 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **pg-boss 12.41.0** (Dependabot #2356), published on npm on 2026-12-04 at 02:18 UTC, so past the
+  three-day floor. Its job schema stays at version 48, as 12.40.1's, so `PG_BOSS_SCHEMA_VERSION`
+  holds and nothing in the database moves. Read from the package's own code, 12.40.1's and
+  12.41.0's as npm serves them: a background migration's command now runs only when it is one of
+  the release's own migrations', so a role that can write pg-boss's table of those commands no
+  longer chooses the SQL it runs, and a command that matches none is recorded as rejected and never
+  run; a stored schema newer than the release's is accepted at start; and a LISTEN that fails to
+  start is retried. The job runner polls (`useListenNotify: false`), so the last does not reach it.
+  By `deploy-live.sh`'s rule a move of pg-boss's version makes live's deploy one-way.
+
+- **A stored credential names the key that wrote it, and two keys can be held** (workplan 0186
+  T1, T2 and T4; ADR-0037 decision 4; the owner's decisions of 2026-12-07, *"0186: all advised"*).
+  The version byte of a stored credential now dispatches instead of refusing everything but 1.
+  Every new write is **format 2**, `{"v":2,"k","n","t","c"}`: the same AES-256-GCM, and `k` the id
+  of the key that wrote it (the first 8 bytes of HMAC-SHA-256 of a fixed label under the key, in
+  hex). Format 2 is read under the key its `k` names and no other. Format 1, as every earlier
+  release wrote it, still reads, under the current key or the previous one. A credential under a key
+  this deployment does not hold, and one in a format this release does not read, are each refused
+  in a sentence of their own. No error carries a credential, a ciphertext, a key or any part of one:
+  JSON's own parse messages, which quote the start of what they read, are no longer passed on.
+  A second variable, `SECRET_ENCRYPTION_KEY_PREVIOUS`, holds one previous key during a rotation
+  only, and `managed.yml` passes it to the api and the worker. The same key in both, or a previous
+  key without a current one, stops the start. Both processes say at start the ids of the keys they
+  hold, never the keys. `operator.sh secrets` counts each column's rows by format and key id,
+  without decrypting, and how many only the previous key reads. A new guard ties its list of
+  columns to the schema, and found `person_link.secret_hash`, a hash, in neither list. The job that
+  moves the rows and the scripts that change the key follow (T3, T5). **One-way:** no release
+  before this one reads format 2, so from this build's first write of a credential, going back to
+  an earlier release without restoring the copy taken before the deploy leaves that credential
+  unreadable. Live's deploy of this release is one-way for that reason.
+
 - **The upgrade gates have a second leg, from the last release on PostgreSQL 18** (workplan 0181
   T9; the owner, 2026-12-06: *"7 yes"*). Since alpha.28 was published, both upgrade gates start
   from a release whose PGlite is PostgreSQL 19, so the carry-over of an appliance's database from

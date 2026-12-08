@@ -1,0 +1,380 @@
+# Workplan 0186 — The credentials' key changed, and no credential lost
+
+> **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
+
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-08, T1, T2 and T4 built; not merged.** On branch
+`claude/ownpace-public-readiness-y7orc6-a32-key-format-2`, a draft pull request onto this plan's
+branch, to move to `main` once this plan's own pull request merges. **T1:** `secrets.ts`'s version
+byte dispatches: format 1 reads under the current key, then the previous one; every write is format
+2, `{"v":2,"k","n","t","c"}`, with `k` the key's id as §3 defines it (label `ownpace credentials
+key id`), no associated data; format 2 reads under the key `k` names and no other; *"Key not held:
+written under key `<k>`, which this deployment does not hold."* and *"This credential was written in
+format 3, which this release does not read. A later release wrote it."* are each their own refusal.
+`k` is printed only once it is 16 hex characters, never as the blob gave it. JSON's own parse error,
+which quotes the start of its input, is no longer passed on, in `parseEncryptedSecret` and in
+`SecretStore.decryptCredentials` (whose input there is the plaintext). `secret-readability.ts` reads
+*Key not held* as `wrong-key`, and reads the legacy column's `{encrypted, encryptedAt}` wrapper as
+`SecretStore` does. The two module headers say what is true. **T2:** `SECRET_ENCRYPTION_KEY_PREVIOUS`
+read and validated beside the current key; refused when equal (by id, in either encoding) and when
+only it is set; the api and the worker log `credentials keys: current <id>, previous <id|none>` at
+start, and the worker refuses in its one line what the api refuses; `managed.yml` passes it to both
+as `${SECRET_ENCRYPTION_KEY_PREVIOUS:-}`; both `.env.example`s name it; `check-env-agreement.sh`
+names it in its refusal. **T4:** `operator.sh secrets` says the key ids it holds, per column the rows
+by format and key id from the blobs alone (the current key, the previous key, a key not held, format
+1, a later format, not an envelope), and how many rows only the previous key reads. The guard on
+`SECRET_SITES`, in a unit test over both migration chains and in the integration test against
+`information_schema`, found `person_link.secret_hash` (managed migration 0034), a hash, in neither
+list; it is in `NOT_A_DECRYPTABLE_SECRET` now. **Proved:** every new test seen failing on the old
+code first; the unit suites of `packages/core`, `packages/orchestration`, `apps/api`, `apps/worker`
+and `scripts/`; the integration tests of `secret-readability`, `sync-job`, `cirrux-grant-store` and
+`a-grant-taken-back-is-read-by-nobody` on `scripts/local-pg.sh`'s database with both chains; lint and
+typecheck. **The upgrade gates** (e2e.yml's, windows-payload.yml's upgrade phase,
+`scripts/upgrade-drill.sh`) each upgrade the appliance forward, and the appliance stores no
+credential, so none has an earlier release read what this build wrote. **Left:** T3, T5, T6 and T9
+in a second pull request built from this branch; T7 and T8 the operator's.
+
+**2026-12-07, decided.** The owner answered the seven decisions of §11 on 2026-12-07, in their
+words: *"0186: all advised"*. So (a) for each: format 2 written from alpha.32's first start (1); rows
+moved by the job and by every ordinary write, never on read (2); one previous key, held during a
+rotation only (3); the old key retired once no row and no copy of the databases needs it (4); live's
+rotation a step of its own, a day after alpha.32's deploy is proven, rehearsed on the OTA stack first
+(5); nothing built for the appliance, its key places written down (6); no associated data in format 2
+(7). T1 to T6 and T9 are built for alpha.32; T7 and T8 are the operator's steps after its deploy.
+
+**2026-12-07, later: corrected on review.** No E2E lane rotates a key: the end-to-end proof is
+T3's integration test on a throwaway database and T7's rehearsal (§4, §10). The copy before a
+rotation is kept at most seven days, sooner if the operator deletes it (§6, decision 4). An
+emergency rotation retires early with `retire --give-up-the-copy` (§6, §8, T5). The dry run's
+*one-way* is T5's.
+
+**2026-12-07: planned; nothing built.** Choice D of workplan 0185, which the owner put in alpha.32 on
+2026-12-06 (*"A, B, C in alpha.31; D in alpha.32"*). This plan reads what exists (§1), names the gap
+(§2), designs the change (§3 to §9) and puts seven decisions to the owner (§11). No task starts
+before they are answered; the tasks below are sized on the advice.
+
+| Task | State | Note |
+|---|---|---|
+| T0 This plan | ✅ Written 2026-12-07 | §1 to §11. |
+| T1 The dispatcher and format 2 | 🔨 Built 2026-12-08, not merged | M. `packages/core/src/secrets.ts`. §3. Draft pull request onto this plan's branch. |
+| T2 Two keys from the environment | 🔨 Built 2026-12-08, not merged | S. §4. Decision 3. The same pull request. |
+| T3 The rotation job | 📋 Decided 2026-12-07 for alpha.32 | M. `operator.sh secrets rotate`. §5. Decision 2. |
+| T4 The proof that every row moved | 🔨 Built 2026-12-08, not merged | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
+| T5 The key's scripts | 📋 Decided 2026-12-07 for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. |
+| T6 The papers | 📋 Decided 2026-12-07 for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. |
+| T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |
+| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's, a day after alpha.32's deploy is proven | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
+| T9 The appliance | 📋 Decided 2026-12-07 for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. |
+
+## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)
+
+- **The cipher.** `packages/core/src/secrets.ts`: AES-256-GCM, one 32-byte key read from
+  `SECRET_ENCRYPTION_KEY` (64 hex or 44 base64 characters) on every call, a fresh 96-bit nonce, a
+  128-bit tag held on both sides (`authTagLength`, 0163 T4). The blob is JSON,
+  `{"v":1,"n":…,"t":…,"c":…}`. `decryptSecret` **rejects** any `v` but 1 (*"Unsupported encryption
+  version … Key rotation may be required"*). A failed tag is said as *"Authentication failed: …"*,
+  and `secret-readability.ts` tells a wrong key from a malformed row by that prefix.
+- **The store.** `packages/core/src/secret-store.ts` wraps it: `encryptCredentials` (a record as
+  JSON) and `decryptCredentials`, which takes the blob as a string, as an object, or wrapped as
+  `{encrypted, encryptedAt}`. Both module headers describe a rotation (*"decrypt with old key
+  (version 1), re-encrypt with new key (version 2), update the env var"*) that nothing implements.
+- **Where ciphertext lives.** Four columns, the list `SECRET_SITES` in
+  `apps/api/src/scripts/secret-readability.ts` arrived at by asking `information_schema`:
+  `connection.secret_ref` (text), `connection.encrypted_credentials` (jsonb, legacy: written by
+  nothing, still read by `revoke-stored-credentials.ts`), `mailbox_mapping.source_secret_ref`
+  (text, migration 0032) and `backup_target.secret_ref` (text). `mapping_link.secret_hash` is a
+  hash and is left out on purpose. The managed chain (`packages/managed/migrations`) holds no
+  ciphertext. No test ties `SECRET_SITES` to the schema: a fifth column would be missed silently.
+- **Who encrypts and decrypts.** Managed only. The api's routes (`connections.ts`,
+  `migrations/index.ts`, `grant-ending.ts`, `person-grant-ending.ts`, `person-progress.ts`,
+  `withdraw-grant.ts`, `grant-subject.ts`, `operating-routes.ts`), the seed
+  (`seed-managed.ts`), and in `packages/orchestration`, which the worker runs:
+  `build-deps-from-mapping.ts` (every pass reads its credentials), `revoke-stored-credentials.ts`
+  and `cirrux-grant-store.ts`. The worker's CLI `measure-google-sync.ts` and two `scripts/drive-*.ts`
+  read the key from their own environment.
+- **A pass that writes back** (ADR-0052). Only for Cirrux, whose refresh tokens rotate: under the
+  connection row's lock (`SELECT … FOR UPDATE`), the successor encrypted by `SecretStore` and
+  stored by an UPDATE that compares the ciphertext it read; a mismatch stores nothing. The
+  disconnect and the password replacement (`removeCirruxDriveGrant`, `mergeKeepingTheDriveGrant`)
+  take the same lock. A rotation that rewrites rows is a third writer of the same column.
+- **The appliance** imports none of it (ADR-0037 fact 2, still true: no `SecretStore`, no
+  `secret_ref` in `apps/selfhost/src`). Its credentials are `passwordFromEnv`/`tokenFromEnv`
+  references, filled by its `.env` on Linux and by `secrets.cmd` in the data root on Windows,
+  which `install-task.ps1` ACLs to the service account. ADR-0037 decision 2's key file for
+  Personal is decided and not built; nothing on the appliance would use it yet.
+- **Where the key is.** Live and the OTA stack: `deploy/compose/.env` (0600) in each stack's own
+  checkout, passed by `managed.yml` to the api (`:?`, required) and the worker (`:-`).
+  `ensure-env-secrets.sh` generates it when missing and **refuses to replace** an existing value
+  of any kind; it says rotating deliberately is a procedure, which does not exist. The
+  `.env.example` says *"Rotating SECRET_ENCRYPTION_KEY strands stored connection credentials —
+  re-enter those via the API."* `check-env-agreement.sh` refuses a value two parsers would read
+  differently. `redact-evidence.sh` redacts every variable named `*KEY*`.
+- **What it cost once.** 2026-09-08: rows older than a key change nobody recorded failed a tenth
+  of the reference deployment's runs for hours. `operator.sh secrets` (`secret-readability.ts`)
+  was built from that: per column, readable, wrong key or malformed, by row id and label, never a
+  value.
+- **The copies.** `copy-before-update.sh` keeps live's databases from before an update until the
+  update is proven, at most seven days. A copy holds ciphertext under the key of its day.
+
+## 2. The gap
+
+1. The version byte rejects. A blob written by any later format stops every pass that needs it,
+   and every one before it.
+2. A key can be added but not changed: one variable, one key, and nothing that moves a row.
+   Changing the variable is what stranded rows on 2026-09-08.
+3. Nothing tells which key wrote a row. `operator.sh secrets` can say *wrong key*, not *the old
+   key*, so nothing can prove a rotation finished, and so nothing can say when the old key may go.
+4. No procedure, no deploy-sheet step, no script.
+
+## 3. The dispatcher, and format 2
+
+`decryptSecret` reads `v` and hands the blob to that version's reader. A version without one is
+refused in a sentence naming it (*"This credential was written in format 3, which this release
+does not read. A later release wrote it."*), never tried as another.
+
+| `v` | Shape | Cipher | Which key | Written |
+|---|---|---|---|---|
+| 1 | `{"v":1,"n","t","c"}` | AES-256-GCM, 96-bit nonce, 128-bit tag | Not named: the current key, then the previous one; GCM's tag tells which | Never again, from the first write of format 2 (decision 1) |
+| 2 | `{"v":2,"k","n","t","c"}` | The same | The key whose id is `k`; no other is tried | Every write |
+
+- **Format 2 changes one thing: it names its key.** `k` is the key's id: the first 8 bytes of
+  HMAC-SHA-256 under that key of a fixed label, in hex. It is derived, so nobody configures it
+  and two processes cannot disagree about it; it says nothing about the key; and it lets SQL
+  count rows by key without decrypting one (§5). A later key is format 2 again with another `k`:
+  the version byte moves only when the algorithm or the blob's layout does, which is what ADR-0037
+  decision 4 asks of it.
+- **A key not held** is refused before any decryption, as *"Key not held: written under key
+  `<k>`, which this deployment does not hold"*. `secret-readability.ts` reads it as `wrong-key`,
+  with the remedy it gives today.
+- **v1 tries at most two keys.** A tag that fails under both is *"Authentication failed"* as
+  today. Trying a second key costs one GCM pass and leaks nothing: the tag either checks or not.
+- **No associated data in format 2** (decision 7): a blob is not bound to its row. Binding it
+  would stop a ciphertext being moved to another row by someone who can write the database; it
+  is a hardening of its own, with its own one-way step, so a format 3 if ever wanted, and not
+  mixed into a key change.
+- `parseEncryptedSecret` accepts `k` (a string, 16 hex characters) when `v` is 2 and refuses it
+  when `v` is 1. `EncryptedSecret` gains `k?`. `SecretStore` changes nowhere else: every caller
+  keeps calling `encryptCredentials` and `decryptCredentials`.
+
+## 4. Where each edition keeps its key or keys
+
+Two variables, read by the env provider, which always wins (ADR-0037 decision 2):
+
+- `SECRET_ENCRYPTION_KEY` — **the current key.** Every write uses it; it reads its own rows.
+- `SECRET_ENCRYPTION_KEY_PREVIOUS` — **one previous key**, during a rotation only (decision 3).
+  Read, never written with. Empty outside a rotation.
+
+The same key twice is refused at start, by id. A previous key without a current one is refused.
+Each process logs at start the ids of the keys it holds, never the keys: the api and the worker
+must log the same two ids, and T5's check compares them.
+
+| Where | Current | Previous, during a rotation | Notes |
+|---|---|---|---|
+| Live | `SECRET_ENCRYPTION_KEY` in `~/ownpace-live/deploy/compose/.env` | `SECRET_ENCRYPTION_KEY_PREVIOUS`, same file | `managed.yml` passes both to the api and the worker (`:-` for the previous). The operator's copy of `.env` kept off the machine follows each step (§6). |
+| The OTA stack | The same names in `~/ownpace-managed/deploy/compose/.env` | The same | Its own keys, never live's. |
+| CI's unit and integration lanes | A throwaway key, as today | A second throwaway key, in the integration test that runs a rotation end to end on a throwaway database (T3) | `images.yml`'s all-zero key stays a fixture. |
+| The managed E2E lane | Its long-lived stack's own key, from that stack's `.env` | None: no run rotates it | `e2e-managed.yml` leaves its stack *in a state the next run can use*; a run that rotated would rewrite that `.env` every night, leave the operator's copy kept off the machine stale, and collide with T7's rehearsal. |
+| The appliance, Linux | Nothing today: no stored credential | — | When the store arrives (ADR-0035's grant links on the appliance), ADR-0037 decision 2's key file: `/data/keys/credentials.key`, 0600, created at first store; the previous key beside it as `credentials.previous.key`, and the env variables above win. |
+| The appliance, Windows | Nothing today | — | The same two files in the data root's `keys` directory, ACL'd as `secrets.cmd` is (`icacls /inheritance:r`, the service account and Administrators). |
+
+The appliance gets the dispatcher for free, since it lives in `packages/core`; whether its key
+file is built now is decision 6.
+
+## 5. How a rotation runs, and what proves every row moved
+
+**Rows move two ways, and never on read** (decision 2):
+
+1. **Every write** already encrypts under the current key, so a credential entered, a grant
+   stored or a Cirrux token refreshed after the key changes is in format 2 under it at once.
+2. **A job does the rest:** `operator.sh secrets rotate`, cross-tenant like every operator verb
+   (`requireCrossTenantSight`). For each column of `SECRET_SITES`, in batches of 100 by id, one
+   transaction per row:
+   - `SELECT … FOR UPDATE` on the row, the lock ADR-0052's refresh takes, so a refresh in flight
+     stores its successor first and the job then moves that, or waits;
+   - skip a row already format 2 under the current key (the job is idempotent and resumable);
+   - decrypt through the dispatcher, encrypt under the current key, and write it by an UPDATE
+     that compares the ciphertext it read, as ADR-0052 does; a mismatch writes nothing and the row
+     is counted *changed underneath, run again*;
+   - keep the column's shape: text stays a JSON string, the legacy jsonb column keeps its
+     wrapper if it had one;
+   - a row neither key reads is left exactly as it is and listed, with `secret-readability`'s
+     verdict and remedy.
+
+   It prints counts per column and the ids and labels of what it could not move, and exits
+   non-zero while anything readable is left behind. Never a value, never a ciphertext.
+
+Rewriting on read is not done: every read path would gain a write, inside transactions under row
+security that today only read, and a pass that fails over a key would fail in the middle of
+somebody's migration instead of in the operator's terminal.
+
+**The proof, two halves, both in `operator.sh secrets`:**
+
+- **By SQL, without decrypting:** per column, the rows by format and key id
+  (`secret_ref::jsonb->>'v'`, `->>'k'`), said in the ids the processes logged: *format 2 under
+  the current key: 41; under the previous key: 0; format 1: 0*. It runs in a second.
+- **By decryption,** as today: every row is read, and the summary says how many under which key.
+
+A rotation is finished when the first half says every row is format 2 under the current key,
+apart from rows the second half calls unreadable under both keys (lost already, and listed). A
+new guard (T4) compares `SECRET_SITES` with `information_schema`, as the list was first made, so
+a column added later cannot be skipped by the job or the proof.
+
+## 6. The old key's retirement
+
+The previous key leaves `.env` (`rotate-secret-key.sh retire`) only when all three hold, and the
+script checks each and refuses naming which:
+
+1. **No row needs it:** the proof's first half shows no row under its id and no format-1 row the
+   current key cannot read.
+2. **No copy needs it:** no copy taken before the rotation began remains in
+   `copy-before-update`'s directory (live: at most seven days, sooner if the operator deletes the
+   copy once the rotation is shown to work). A copy restored without its key restores every credential as unreadable.
+3. **The api and the worker run without it,** recreated by the bring-up, and a pass has
+   succeeded since.
+
+Then the operator removes it from the copy of `.env` kept off the machine. Until then it is kept
+exactly as carefully as the current key. Decision 4 is whether to wait for the copy.
+
+**An emergency rotation** (a key suspected exposed) cannot wait up to seven days for the last
+rotation's copy, and `begin` refuses while a previous key is set. So the operator retires early,
+by a flag that names what it gives up:
+`rotate-secret-key.sh retire --give-up-the-copy`. It still refuses while a row needs the previous
+key (condition 1: run the job first), and it skips condition 2 only, saying so: the copy taken at
+the last `begin` stays, but its credentials become unreadable, so a restore from it means every
+credential in it is entered again. Then `begin` at once, with the exposed key as the previous one.
+If the exposed key is the **previous** one, the same flag retires it; if it is the **current**
+one, the rotation that follows moves every row off it, and its own `retire` waits for nothing
+but the rows.
+
+## 7. Live's deploy sheet
+
+The rotation is **not part of alpha.32's deploy** (decision 5): the deploy proves the dispatcher
+reads live's rows, then the rotation is a step of its own, rehearsed first on the OTA stack (T7).
+
+**alpha.32's deploy sheet** says: the dry run says one-way (decision 1, §8); `operator.sh secrets`
+before the hold and after the bring-up, both all readable, the second showing format 1 under the
+current key for the old rows and format 2 for anything written since; the api's and the worker's
+start lines with the same key id.
+
+**The rotation, on live, from `~/ownpace-live`, a day after the deploy is proven:**
+
+1. Copy `.env` off the machine, as before any change to it.
+2. Start the hold, wait for the drain.
+3. `./deploy/compose/rotate-secret-key.sh begin` — refuses a stack where a previous key is already
+   set, or where `operator.sh secrets` finds anything unreadable it was not told to accept; takes
+   a copy (`copy-before-update.sh take`); moves the current value to
+   `SECRET_ENCRYPTION_KEY_PREVIOUS` and writes a new current one with `env-upsert.sh`; prints
+   neither, only the two ids.
+4. Copy `.env` off the machine again: it now holds the only copy of the new key.
+5. Bring the stack up (the api and the worker are recreated with both keys); check both logged
+   the same two ids (`rotate-secret-key.sh check`).
+6. `./deploy/compose/operator.sh secrets rotate`, then `./deploy/compose/operator.sh secrets`:
+   every row format 2 under the new id.
+7. Lift the hold; a pass succeeds (`live-pass-check.sh`).
+8. When the copy is gone: `./deploy/compose/rotate-secret-key.sh retire`, the bring-up, and the
+   old key out of the copy kept off the machine.
+
+The operator runbook carries the same for the OTA stack, and SECURITY.md and
+`docs/cryptography.md` say a rotation exists and how often (on a suspected exposure; otherwise
+when the owner chooses).
+
+## 8. Failure, the way back, and what is one-way
+
+| What | Then | The way back |
+|---|---|---|
+| The job stops halfway (a drop, a restart) | Rows are mixed, both keys held, everything reads | Run it again; it skips what moved |
+| A row changed under the job | Nothing written for it, counted | Run it again |
+| A row neither key reads | Left as it was, listed with its remedy | The credential is entered again; it was lost before the rotation |
+| The api and the worker hold different keys (a parser read `.env` differently) | `check` refuses; a write by one is unreadable by the other | `check-env-agreement.sh --fix`, bring-up, `check` |
+| The new key is lost while the old one is still held | Rows already moved are unreadable | Restore the copy taken at `begin`; the old key reads it |
+| A key is suspected exposed while a previous key is still held | `begin` refuses | `retire --give-up-the-copy` (§6), which gives up the last `begin`'s copy for credentials, then `begin` |
+| A key change goes wrong in a way nobody foresaw, before `retire` | — | Swap the two values in `.env`, bring-up, run the job: everything moves back under the old key, in format 2 |
+
+**One-way:**
+
+- **Format 2 itself.** No release before alpha.32 reads it. From alpha.32's first write of a
+  credential (decision 1), going back to alpha.31's code without restoring the copy makes that
+  credential unreadable. `deploy-live.sh --dry-run` must say so (T5), as it says it for pg-boss's
+  schema.
+- **`retire`, once the old key is gone from `.env`, the copy off the machine and every copy of the
+  databases.** After that, nothing under it is readable again. That is the point of it, and why
+  §6 waits for the copy. `retire --give-up-the-copy` makes the same step early, and makes the
+  copy taken at the last `begin` unreadable for credentials.
+
+Everything else in a rotation can be undone while the old key is held.
+
+## 9. What never goes in a log
+
+- Neither key, in any process, script, error, test output or evidence file; only its id.
+  `redact-evidence.sh` already redacts every `*KEY*` variable, the previous one included; its test
+  gains a value for it.
+- A plaintext, at any step: the job holds one only between its decrypt and its encrypt, as
+  `readSecretAt` does.
+- A ciphertext: the job and the proof print counts, ids, labels and verdicts. An error never
+  quotes the blob (today's do not; T1 keeps it so, and a test holds it).
+- `.env`'s lines: `rotate-secret-key.sh` refuses xtrace as `ensure-env-secrets.sh` does, writes
+  through `env-upsert.sh`, and prints neither value.
+
+## 10. The tasks
+
+| Task | Size | What | Proved by |
+|---|---|---|---|
+| T1 | M | `secrets.ts`: the dispatcher, format 2 with `k`, v1 under two keys, a key not held refused, an unknown version refused. `parseEncryptedSecret` and `secret-readability.ts` read `k` and the new refusal. The two module headers say what is true. | Unit: every row of §3's table, both directions; a blob of format 3 is refused naming it; a tampered `k`; no error carries a blob. |
+| T2 | S | The two variables: read, validated, refused when equal or previous-only; the ids logged at start. `managed.yml`, both `.env.example`s, `check-env-agreement.sh`. | Unit; `scripts/` guards. |
+| T3 | M | `operator.sh secrets rotate`: §5's job, under the row lock with the compare. | Integration on a real database: a mixed table moved; a Cirrux refresh racing the job (`two-refreshes-one-token`'s pattern); stopped and resumed; all on a throwaway database (Testcontainers) with two throwaway keys. The end-to-end proof is this test and T7's rehearsal by hand; no E2E lane rotates a key (§4). |
+| T4 | S | `operator.sh secrets` by format and key id; the guard tying `SECRET_SITES` to `information_schema`. | Unit and integration. |
+| T5 | M | `deploy/compose/rotate-secret-key.sh`: `begin`, `check`, `retire`, with §6's refusals; `retire --give-up-the-copy` for an emergency rotation (§6), which skips only the copy's condition and says what it gives up; `--dry-run` for each. `deploy-live.sh --dry-run` says *one-way* for alpha.32. | Unit against a fixture `.env`, as `rotate-db-passwords.unit.test.ts` does. |
+| T6 | S | The deploy sheet (§7), the runbook, `docs/cryptography.md`, SECURITY.md, `.env.example`'s rotation paragraph, ADR-0037's amendment log. | `docs` checks. |
+| T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. | The proof's output in this plan's Status. |
+| T8 | S | Live's rotation, the operator's, a day after alpha.32's deploy is proven. | The same, and a pass. |
+| T9 | S | The appliance on the advice: §4's places written into ADR-0037 and the appliance's docs; nothing built. (M if decision 6 is (b): the key-file provider on Linux and Windows.) | `docs` checks; (b): unit on both platforms' permissions. |
+
+## 11. The owner's decisions
+
+1. **When format 2 is first written.**
+   (a) By alpha.32, from its first start: every new credential names its key; alpha.32's deploy
+   is one-way, and the way back is the copy, as for pg-boss's schema.
+   (b) alpha.32 reads format 2 and alpha.33 writes it: alpha.32 stays reversible, and the rotation
+   waits a release.
+   **Advice: (a).** The copy is already the way back for one-way deploys, and (b) moves D out of
+   the alpha it was put in.
+
+2. **How the rows move.**
+   (a) A job plus every ordinary write; never on read.
+   (b) Also rewritten whenever read.
+   (c) On read and write only, no job.
+   **Advice: (a).** It is the only one that can be proven finished in one command; (b) adds writes
+   to every read path, and (c) never finishes for a credential nobody reads.
+
+3. **How many old keys a deployment holds.**
+   (a) One previous key, during a rotation only.
+   (b) A list.
+   **Advice: (a).** One rotation finishes before the next begins; a list invites keys nobody
+   retires.
+
+4. **When the old key is retired.**
+   (a) When no row and no copy of the databases needs it (on live: at most seven days, sooner if
+   the operator deletes the copy once the rotation is shown to work).
+   (b) As soon as no row needs it, giving up a restore from the copy.
+   (c) Kept off the machine indefinitely.
+   **Advice: (a).** (b) throws away the way back; (c) keeps the exposure a rotation is for.
+
+5. **When live rotates.**
+   (a) A step of its own, a day after alpha.32's deploy is proven, rehearsed on the OTA stack
+   first.
+   (b) In the same window as the deploy.
+   **Advice: (a).** Two one-way steps in one window leave one copy as the way back for both.
+
+6. **The appliance.**
+   (a) Nothing built in alpha.32: it stores no credential, it reads both formats once it does, and
+   the places of its keys are written down (§4).
+   (b) Build ADR-0037 decision 2's key file on Linux and Windows now.
+   **Advice: (a).** A key file with nothing to encrypt is code to maintain and test for no row.
+
+7. **Binding a credential to its row** (associated data).
+   (a) Not in format 2.
+   (b) In format 2.
+   **Advice: (a).** It answers someone who can already write the database, it is a hardening with
+   its own one-way step, and every place that writes a credential would have to be read for it
+   first; a format 3 if ever wanted.

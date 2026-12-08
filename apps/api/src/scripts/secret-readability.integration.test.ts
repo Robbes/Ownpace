@@ -30,8 +30,8 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { Pool } from 'pg';
 import { randomUUID } from 'node:crypto';
-import { encryptSecret, serializeEncryptedSecret } from '@openmig/core/secrets';
-import { SECRET_SITES, tallySite } from './secret-readability.ts';
+import { encryptSecret, keyIdOf, serializeEncryptedSecret } from '@openmig/core/secrets';
+import { NOT_A_DECRYPTABLE_SECRET, SECRET_SITES, countByFormat, tallySite } from './secret-readability.ts';
 
 const KEY_OURS = 'a'.repeat(64);
 const KEY_THEIRS = 'b'.repeat(64);
@@ -168,6 +168,56 @@ describeWithDb('the four queries run against the real schema', () => {
       const ciphertext = (JSON.parse(row.ref) as { c: string }).c;
       expect(ciphertext.length).toBeGreaterThan(8);
       expect(rendered).not.toContain(ciphertext);
+    }
+  });
+
+  it('every column named like a secret is a site, or named as not one (workplan 0186 T4)', async () => {
+    // The list was first made by asking this question; asking it again here
+    // keeps it made that way. A fifth column that holds ciphertext and is not a
+    // site would be skipped by the proof that a rotation finished, and by the
+    // job that moves the rows, and stranded the day the old key goes.
+    const { rows } = await pool.query<{ at: string }>(
+      `SELECT table_name || '.' || column_name AS at
+         FROM information_schema.columns
+        WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+          AND (column_name ILIKE '%secret%' OR column_name ILIKE '%credential%')
+        ORDER BY 1`,
+    );
+    expect(
+      rows.map((r) => r.at),
+      'A column named like a secret or a credential is in neither SECRET_SITES nor\n' +
+        'NOT_A_DECRYPTABLE_SECRET (secret-readability.ts). Add it to the one it belongs in.',
+    ).toEqual([...SECRET_SITES.map((s) => s.at), ...NOT_A_DECRYPTABLE_SECRET].sort());
+  });
+
+  it('counts the rows by format and key from what the queries return, the jsonb column as an object (workplan 0186 T4)', async () => {
+    // The legacy column comes back from the driver as an object, not a
+    // string, and in SecretStore's {encrypted, encryptedAt} wrapper when it
+    // was written through it: both are counted, without decrypting.
+    const legacyId = randomUUID();
+    const wrapped = { encrypted: encryptSecret('legacy'), encryptedAt: '2026-01-01T00:00:00Z' };
+    await pool.query(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, encrypted_credentials)
+       VALUES ($1, $2, 'source', 'imap', 'legacy wrapped', '{}'::jsonb, $3::jsonb)`,
+      [legacyId, tenantId, JSON.stringify(wrapped)],
+    );
+    try {
+      const ours = keyIdOf(Buffer.from(KEY_OURS, 'hex'));
+      const theirs = keyIdOf(Buffer.from(KEY_THEIRS, 'hex'));
+      const refs = SECRET_SITES.find((s) => s.at === 'connection.secret_ref')!;
+      const { rows } = await pool.query<{ id: string; ref: string }>(refs.find);
+      const mine = rows.filter((r) => r.id === readableId || r.id === rottedId).map((r) => r.ref);
+      expect(countByFormat(mine).formatTwo).toEqual({ [ours]: 1, [theirs]: 1 });
+
+      const legacy = SECRET_SITES.find((s) => s.at === 'connection.encrypted_credentials')!;
+      const legacyRows = (await pool.query<{ id: string; label: string; ref: object }>(legacy.find)).rows.filter(
+        (r) => r.id === legacyId,
+      );
+      expect(typeof legacyRows[0]!.ref).toBe('object');
+      expect(countByFormat(legacyRows.map((r) => r.ref)).formatTwo).toEqual({ [ours]: 1 });
+      expect(tallySite(legacy, legacyRows).unreadable).toEqual([]);
+    } finally {
+      await pool.query(`DELETE FROM connection WHERE id = $1`, [legacyId]);
     }
   });
 });

@@ -235,7 +235,7 @@ describe('the summary says the good news out loud', () => {
   const site: SecretSite = SECRET_SITES[0]!;
 
   it('reports all-clear rather than printing nothing', () => {
-    const summary = secretSummary([{ site, checked: 7, unreadable: [] }]);
+    const summary = secretSummary([{ site, checked: 7, unreadable: [], readUnderPrevious: 0 }]);
     expect(
       summary,
       'A report that lists only problems cannot be told apart from a report that did\n' +
@@ -244,7 +244,7 @@ describe('the summary says the good news out loud', () => {
   });
 
   it('distinguishes an empty deployment from a clean one', () => {
-    expect(secretSummary([{ site, checked: 0, unreadable: [] }])).toContain('No stored secrets');
+    expect(secretSummary([{ site, checked: 0, unreadable: [], readUnderPrevious: 0 }])).toContain('No stored secrets');
   });
 
   it('counts the wrong-key findings separately, because only those are unrecoverable', () => {
@@ -252,6 +252,7 @@ describe('the summary says the good news out loud', () => {
       {
         site,
         checked: 3,
+        readUnderPrevious: 0,
         unreadable: [
           { at: site.at, id: 'a', label: 'A', verdict: 'wrong-key', remedy: 'x' },
           { at: site.at, id: 'b', label: 'B', verdict: 'malformed', remedy: 'y' },
@@ -267,6 +268,7 @@ describe('the summary says the good news out loud', () => {
       {
         site,
         checked: 2,
+        readUnderPrevious: 0,
         unreadable: [{ at: site.at, id: 'a', label: 'A', verdict: 'malformed', remedy: 'x' }],
       },
     ]);

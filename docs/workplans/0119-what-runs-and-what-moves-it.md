@@ -2,7 +2,26 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-08 (update this block at the end of every session)
+
+**2026-12-08: pg-boss 12.41.0 for alpha.32 (Dependabot #2356, carried in its own pull request).**
+Published on npm on 2026-12-04 at 02:18 UTC, so past the three-day floor; the lockfile's integrity
+for it is the registry's, and the tarball read on 2026-12-08 hashes to it. Read from the package's
+own code, 12.40.1's and 12.41.0's `dist/` as npm serves them, since its release notes were not
+read:
+- `pgboss` schema 48 in both (`dist/schema.json`), so `PG_BOSS_SCHEMA_VERSION` stays and
+  `a-job-schema-the-runner-was-not-proved-on` passes unchanged.
+- A background migration's command (`bam`) runs only when it matches a command one of the release's
+  own migrations enqueues, under the row's name, version and table; one that matches none is set
+  `rejected` and never run, and the claim reads only rows of the versions the release carries. A
+  role that can write `pgboss.bam` no longer chooses SQL the instance runs with its own privileges.
+- A stored schema newer than the release's is accepted at start, for a rolling upgrade or a
+  rollback on the newer schema. Here both sides are 48.
+- A LISTEN that fails to start is retried with backoff instead of left to polling. The job runner
+  polls (`useListenNotify: false` in `job-runner.ts`), so this does not reach it.
+
+By `deploy-live.sh`'s rule a move of pg-boss's version makes live's deploy one-way; alpha.32's is
+one-way by its migrations as well (0146).
 
 **2026-12-06: the identity provider to Zitadel v4.21.0 in alpha.32.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 2,
 *"2 yes"*: the pin moves from v4.20.6 to v4.21.0 in alpha.32, by the procedure v4.20.6 followed
