@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **pg-boss 12.41.0** (Dependabot #2356), published on npm on 2026-12-04 at 02:18 UTC, so past the
+  three-day floor. Its job schema stays at version 48, as 12.40.1's, so `PG_BOSS_SCHEMA_VERSION`
+  holds and nothing in the database moves. Read from the package's own code, 12.40.1's and
+  12.41.0's as npm serves them: a background migration's command now runs only when it is one of
+  the release's own migrations', so a role that can write pg-boss's table of those commands no
+  longer chooses the SQL it runs, and a command that matches none is recorded as rejected and never
+  run; a stored schema newer than the release's is accepted at start; and a LISTEN that fails to
+  start is retried. The job runner polls (`useListenNotify: false`), so the last does not reach it.
+  By `deploy-live.sh`'s rule a move of pg-boss's version makes live's deploy one-way.
+
 ## [0.2.0-alpha.31] - 2026-12-07
 
 Plans are counted in people: Free is one person and 12 migrations at the same time, Small two
