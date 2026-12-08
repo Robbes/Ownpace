@@ -43,6 +43,7 @@
 #   ./deploy/compose/operator.sh check [kind]
 #   ./deploy/compose/operator.sh clean <kind> [--confirm]
 #   ./deploy/compose/operator.sh secrets
+#   ./deploy/compose/operator.sh secrets rotate
 #   ./deploy/compose/operator.sh testers [--list]
 #   ./deploy/compose/operator.sh numbers
 #   ./deploy/compose/operator.sh moneybird check
@@ -90,6 +91,18 @@
 # read from the blobs without decrypting, and says how many only the previous
 # key (SECRET_ENCRYPTION_KEY_PREVIOUS, sourced from .env below) reads: the
 # proof that a rotation moved every row. Counts and key ids only, never a key.
+#
+# `secrets rotate` WRITES (workplan 0186 T3): every stored credential that is
+# format 1, or format 2 under the previous key, is read and written again as
+# format 2 under the current key, one row per transaction, under the row's
+# lock (the one a Cirrux refresh takes, ADR-0052), and only if the row still
+# holds what was read. A row already on the current key is left, so it is
+# safe to run again and carries on after a stop (Ctrl-C stops after the row
+# in hand). A row no held key reads is left exactly as it was and listed. It
+# prints counts per column, and the ids and labels of what it could not read;
+# it exits 1 while a readable row is left behind. It is a step of
+# rotate-secret-key.sh's procedure (docs/operator-runbook.md, "Rotating the credentials key"),
+# after `begin` and the bring-up. See secret-rotation.ts.
 #
 # `numbers` is the service's own totals for the operator's eyes (workplan
 # 0184): access requests, organisations, members, migration runs and checks,
@@ -176,6 +189,7 @@ if [ "$#" -eq 0 ]; then
   echo "  ./deploy/compose/operator.sh check [kind]" >&2
   echo "  ./deploy/compose/operator.sh clean <kind> [--confirm]" >&2
   echo "  ./deploy/compose/operator.sh secrets" >&2
+  echo "  ./deploy/compose/operator.sh secrets rotate" >&2
   echo "  ./deploy/compose/operator.sh testers [--list]" >&2
   echo "  ./deploy/compose/operator.sh numbers" >&2
   echo "  ./deploy/compose/operator.sh links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]" >&2

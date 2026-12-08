@@ -53,8 +53,10 @@
  * tried as another. A later key is format 2 again with another `k`: the
  * version byte moves only when the algorithm or the blob's layout does.
  *
- * Format 2 is one-way: no release before alpha.32 reads it. How a rotation
- * moves every row onto the current key is workplan 0186 §5.
+ * Format 2 is one-way: no release before alpha.32 reads it. A rotation moves
+ * every row onto the current key with `operator.sh secrets rotate`
+ * (`apps/api/src/scripts/secret-rotation.ts`), between
+ * `rotate-secret-key.sh begin` and `retire` (workplan 0186 §5 to §7).
  *
  * ## What no error says
  *
