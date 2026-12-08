@@ -4,6 +4,33 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The credentials key rotated, and no credential lost** (workplan 0186 T3, T5, T6 and T9;
+  ADR-0037 decision 4, amended 2026-12-08). `./deploy/compose/rotate-secret-key.sh begin` makes a
+  new key on the machine and keeps the current one as `SECRET_ENCRYPTION_KEY_PREVIOUS`, in one
+  write, printing only the two ids; on live it takes the copy before the rotation first
+  (`copy-before-update.sh take`). It refuses a rotation already under way, rows no key reads unless
+  their number is named (`--accept-unreadable=N`), an api and a worker that hold other keys than
+  `.env` names, CI and tracing. `check` compares the api's and the worker's start lines with
+  `.env`. `./deploy/compose/operator.sh secrets rotate` moves every stored credential onto the
+  current key, one row per transaction, under the row's lock (the one a Cirrux refresh takes,
+  ADR-0052), written only if the row still holds what was read, in the column's own shape; a row
+  already on the current key is left, so a stopped run carries on when run again. It prints
+  counts per column and the ids and labels of rows no key reads. `retire` empties the previous key
+  once no row needs it and no copy of the databases is kept; `retire --give-up-the-copy` is the
+  emergency path, which still refuses while a row needs the old key and says what it gives up.
+  Each has `--dry-run`, which writes nothing. `operator.sh secrets` ends with one
+  `secrets-proof:` line of counts and key ids, which the script reads. A row a later release wrote
+  is its own verdict, *later-format*, whose remedy says nothing is lost, instead of *malformed*.
+  `deploy-live.sh --dry-run` calls a deploy that moves the format credentials are written in
+  one-way, either way round. The procedure is in the operator runbook (*Rotating the credentials
+  key*), alpha.32's deploy sheet in the bring-up guide, and `docs/cryptography.md` and SECURITY.md
+  say a rotation exists and when it is done. The appliance stores no credential, so holds no key;
+  where its key would live if it ever does is written down in ADR-0037 and its docs, and nothing
+  is built for it. No E2E lane rotates a key: the end-to-end proof is an integration test on a
+  throwaway database.
+
 ### Changed
 
 - **pg-boss 12.41.0** (Dependabot #2356), published on npm on 2026-12-04 at 02:18 UTC, so past the
@@ -31,8 +58,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   key without a current one, stops the start. Both processes say at start the ids of the keys they
   hold, never the keys. `operator.sh secrets` counts each column's rows by format and key id,
   without decrypting, and how many only the previous key reads. A new guard ties its list of
-  columns to the schema, and found `person_link.secret_hash`, a hash, in neither list. The job that
-  moves the rows and the scripts that change the key follow (T3, T5). **One-way:** no release
+  columns to the schema, and found `person_link.secret_hash`, a hash, in neither list. **One-way:** no release
   before this one reads format 2, so from this build's first write of a credential, going back to
   an earlier release without restoring the copy taken before the deploy leaves that credential
   unreadable. Live's deploy of this release is one-way for that reason.

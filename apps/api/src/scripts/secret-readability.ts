@@ -69,6 +69,13 @@ import {
 export interface SecretSite {
   /** `table.column`, as an operator would say it. */
   readonly at: string;
+  /**
+   * How the column stores its envelope: `text` (a JSON string) or `jsonb` (an
+   * object, the driver's). The rotation job (workplan 0186 T3) writes each
+   * row back in the shape it read; the integration test holds this to
+   * `information_schema`.
+   */
+  readonly stored: 'text' | 'jsonb';
   /** What the row IS, in a sentence fragment that finishes "an unreadable …". */
   readonly what: string;
   /**
@@ -94,6 +101,7 @@ export interface SecretSite {
 export const SECRET_SITES: readonly SecretSite[] = [
   {
     at: 'connection.secret_ref',
+    stored: 'text',
     what: "connection's stored credentials",
     legacy: false,
     find: `
@@ -110,6 +118,7 @@ export const SECRET_SITES: readonly SecretSite[] = [
   },
   {
     at: 'connection.encrypted_credentials',
+    stored: 'jsonb',
     what: "connection's legacy credentials",
     legacy: true,
     find: `
@@ -129,6 +138,7 @@ export const SECRET_SITES: readonly SecretSite[] = [
   },
   {
     at: 'mailbox_mapping.source_secret_ref',
+    stored: 'text',
     what: "mapping's own source credentials",
     legacy: false,
     find: `
@@ -144,6 +154,7 @@ export const SECRET_SITES: readonly SecretSite[] = [
   },
   {
     at: 'backup_target.secret_ref',
+    stored: 'text',
     what: "backup target's credentials",
     legacy: false,
     find: `
@@ -181,7 +192,7 @@ export const NOT_A_DECRYPTABLE_SECRET = ['mapping_link.secret_hash', 'person_lin
  *
  * @throws Error, naming none of the input, if it is not an envelope
  */
-function envelopeIn(ref: StoredRef): EncryptedSecret {
+export function envelopeIn(ref: StoredRef): EncryptedSecret {
   if (ref !== null && typeof ref === 'object' && 'encrypted' in ref) {
     return parseEncryptedSecret((ref as { encrypted: object }).encrypted);
   }
@@ -202,8 +213,13 @@ export type StoredRef = string | object;
  *                    version/nonce/tag/ciphertext fields, or a nonce or tag of
  *                    the wrong length. That is corruption or a hand-edited row,
  *                    and it points at a different investigation entirely.
+ *  - `later-format` — a well-formed envelope in a format this release does not
+ *                    read (`v` 3 or more): a later release wrote it, and this
+ *                    one is older than the data (workplan 0186 T3). Nothing is
+ *                    lost; nothing here can read it, and re-entering it would
+ *                    replace a good credential.
  */
-export type SecretVerdict = 'readable' | 'wrong-key' | 'malformed';
+export type SecretVerdict = 'readable' | 'wrong-key' | 'malformed' | 'later-format';
 
 /**
  * Try to read one stored envelope. Returns a verdict and NOTHING ELSE.
@@ -242,10 +258,19 @@ function readSecretNamingKey(ref: StoredRef): { verdict: SecretVerdict; underPre
     const { key } = decryptSecretNamingKey(envelope);
     return { verdict: 'readable', underPrevious: key === 'previous' };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const wrongKey = message.startsWith('Authentication failed:') || message.startsWith('Key not held:');
-    return { verdict: wrongKey ? 'wrong-key' : 'malformed', underPrevious: false };
+    return { verdict: verdictOfFailure(error), underPrevious: false };
   }
+}
+
+/**
+ * The verdict a failed decryption earns, from `decryptSecret`'s own message:
+ * the only thing that crosses the boundary (see `readSecretAt`).
+ */
+export function verdictOfFailure(error: unknown): Exclude<SecretVerdict, 'readable'> {
+  const message = error instanceof Error ? error.message : String(error);
+  if (message.startsWith('Authentication failed:') || message.startsWith('Key not held:')) return 'wrong-key';
+  if (message.startsWith('This credential was written in format')) return 'later-format';
+  return 'malformed';
 }
 
 /**
@@ -340,20 +365,37 @@ export function tallySite(
     const { verdict, underPrevious } = readSecretNamingKey(row.ref);
     if (underPrevious) readUnderPrevious += 1;
     if (verdict === 'readable') continue;
-    unreadable.push({
-      at: site.at,
-      id: row.id,
-      label: row.label,
-      verdict,
-      remedy:
-        verdict === 'wrong-key'
-          ? site.remedy(row.label)
-          : `${row.label} does not hold an encryption envelope at all — the column is ` +
-            'corrupt or was written by hand. Look at the row before changing anything; ' +
-            'this is not the wrong-key case and re-entering credentials may not be the fix.',
-    });
+    unreadable.push(unreadableEntry(site, row.id, row.label, verdict));
   }
   return { site, checked: rows.length, unreadable, readUnderPrevious };
+}
+
+/**
+ * One unreadable row as every report says it, with the remedy its verdict
+ * earns: `operator.sh secrets`, and the rows `secrets rotate` leaves.
+ */
+export function unreadableEntry(
+  site: SecretSite,
+  id: string,
+  label: string,
+  verdict: Exclude<SecretVerdict, 'readable'>,
+): UnreadableSecret {
+  return {
+    at: site.at,
+    id,
+    label,
+    verdict,
+    remedy:
+      verdict === 'wrong-key'
+        ? site.remedy(label)
+        : verdict === 'later-format'
+          ? `${label} was written by a later release, in a format this one does not read. ` +
+            'Nothing is lost: run the release that wrote it (a deploy that went back without ' +
+            'restoring the copy taken before it is the usual cause). Do not enter it again.'
+          : `${label} does not hold an encryption envelope at all — the column is ` +
+          'corrupt or was written by hand. Look at the row before changing anything; ' +
+          'this is not the wrong-key case and re-entering credentials may not be the fix.',
+  };
 }
 
 /**
@@ -383,12 +425,53 @@ export function secretSummary(tallies: readonly SiteTally[]): string {
     (n, t) => n + t.unreadable.filter((u) => u.verdict === 'wrong-key').length,
     0,
   );
-  return (
-    `${bad} of ${checked} stored secret(s) CANNOT be read. Of the ${checked - bad} that can, ${underWhich}.\n` +
-    (wrongKey > 0
-      ? `${wrongKey} of those failed the authentication tag: written under a different key, ` +
+  const later = tallies.reduce(
+    (n, t) => n + t.unreadable.filter((u) => u.verdict === 'later-format').length,
+    0,
+  );
+  const malformed = bad - wrongKey - later;
+  const why: string[] = [];
+  if (wrongKey > 0) {
+    why.push(
+      `${wrongKey} of those failed the authentication tag: written under a different key, ` +
         'and unrecoverable. Every pass that needs one fails, once per tick, until the\n' +
-        'credential is entered again.'
-      : 'None of them is a wrong-key failure, so this is corruption rather than a rotation.')
+        'credential is entered again.',
+    );
+  }
+  if (later > 0) {
+    why.push(`${later} of those a later release wrote, in a format this one does not read: nothing is lost.`);
+  }
+  if (malformed > 0 && wrongKey === 0) {
+    why.push('None of them is a wrong-key failure, so this is corruption rather than a rotation.');
+  }
+  return `${bad} of ${checked} stored secret(s) CANNOT be read. Of the ${checked - bad} that can, ${underWhich}.\n` + why.join('\n');
+}
+
+/**
+ * The one line `rotate-secret-key.sh` reads from `operator.sh secrets`
+ * (workplan 0186 T5): counts and key ids, never a value.
+ *
+ *  - `unreadable`: rows no held key reads (`begin` refuses unless told how
+ *    many to accept);
+ *  - `under-previous`: readable rows only the previous key reads;
+ *  - `previous-key-rows`: format-2 rows naming the previous key's id, read
+ *    from the blobs without decrypting.
+ *
+ * `retire` refuses while either of the last two is above zero: a row still
+ * needs the previous key.
+ */
+export function secretsProofLine(
+  tallies: readonly SiteTally[],
+  formats: readonly FormatCounts[],
+  env: NodeJS.ProcessEnv,
+): string {
+  const held = heldKeyIds(env);
+  const sum = (f: (t: SiteTally) => number) => tallies.reduce((n, t) => n + f(t), 0);
+  const previousRows = held.previous ? formats.reduce((n, f) => n + (f.formatTwo[held.previous!] ?? 0), 0) : 0;
+  return (
+    `secrets-proof: checked=${sum((t) => t.checked)} unreadable=${sum((t) => t.unreadable.length)} ` +
+    `under-previous=${sum((t) => t.readUnderPrevious)} previous-key-rows=${previousRows} ` +
+    `format-one=${formats.reduce((n, f) => n + f.formatOne, 0)} ` +
+    `current=${held.current ?? 'none'} previous=${held.previous ?? 'none'}`
   );
 }

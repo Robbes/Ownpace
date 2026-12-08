@@ -4,6 +4,38 @@
 
 ## Status — 2026-12-07 (update this block at the end of every session)
 
+**2026-12-08, later: T3, T5, T6 and T9 built; not merged.** On branch
+`claude/ownpace-public-readiness-y7orc6-a32-key-rotation`, a draft pull request onto T1's branch,
+to move to `main` after it. **T3:** `operator.sh secrets rotate` (`secret-rotation.ts`): per
+column of `SECRET_SITES`, ids in batches of 100, one transaction per row, `SELECT … FOR UPDATE`,
+a row already format 2 under the current key left as it is, otherwise decrypted through the
+dispatcher and written as format 2 under the current key by an UPDATE comparing the value read;
+text stays a JSON string, the jsonb column a bare envelope or its wrapper; a row no key reads left
+and listed with its verdict. Ctrl-C stops after the row in hand; run again, it carries on. Counts,
+ids and labels only; exit 1 while a readable row is left behind. `readSecretAt` has a verdict of
+its own for a later format, `later-format`, which `secretSummary` no longer calls corruption.
+**T5:** `rotate-secret-key.sh` `begin`, `check`, `retire`, each with `--dry-run`, and `retire
+--give-up-the-copy`, as §6 and §7 write them; it reads `operator.sh secrets`'s new last line,
+`secrets-proof: …` (counts and key ids), and the api's and the worker's start lines; on live
+`begin` takes the copy (`copy-before-update.sh take <the running tag>`), and the OTA stack keeps
+none. `deploy-live.sh --dry-run` calls a move of `secrets.ts`'s `VERSION` one-way, either way
+round. **T6:** the deploy sheet (`docs/managed-bring-up.md`, *alpha.32: stored credentials in
+format 2, one-way*), the runbook (*Rotating the credentials key*), `docs/cryptography.md`,
+SECURITY.md, both `.env.example`s, both module headers, ADR-0037's amendment of 2026-12-08 and
+its operative bullets. **T9:** the appliance's key places in ADR-0037's amendment and operative
+section, `docs/selfhost-quickstart.md` and `docs/windows-appliance-runbook.md`; nothing built.
+**Proved:** every new test seen failing first; the end-to-end proof is
+`every-row-onto-the-current-key.integration.test.ts` on a throwaway database made by the test
+(the shared migration chain, which holds every encrypted column, on `scripts/local-pg.sh`'s PostgreSQL here): all four
+columns mixing format 1 and format 2 under two generated keys, a row no key reads and a later
+format, the job stopped after seven rows and run again, every count at zero for the previous key
+and format 1, every credential still read, and a Cirrux refresh racing the job both ways round;
+without `FOR UPDATE` and the compare it fails (the refresh's successor overwritten). Unit:
+`rotate-secret-key.unit.test.ts` (24, with two mutations seen caught), the deploy suite's three
+new cases, `redact-evidence`'s previous key. **One deviation:** `copy-before-update.sh delete`
+counts deploys, not rotations, so the copy `begin` takes goes after day 6, or sooner by hand; the
+runbook says so. **Left:** T7 and T8, the operator's.
+
 **2026-12-08, T1, T2 and T4 built; not merged.** On branch
 `claude/ownpace-public-readiness-y7orc6-a32-key-format-2`, a draft pull request onto this plan's
 branch, to move to `main` once this plan's own pull request merges. **T1:** `secrets.ts`'s version
@@ -59,13 +91,13 @@ before they are answered; the tasks below are sized on the advice.
 | T0 This plan | ✅ Written 2026-12-07 | §1 to §11. |
 | T1 The dispatcher and format 2 | 🔨 Built 2026-12-08, not merged | M. `packages/core/src/secrets.ts`. §3. Draft pull request onto this plan's branch. |
 | T2 Two keys from the environment | 🔨 Built 2026-12-08, not merged | S. §4. Decision 3. The same pull request. |
-| T3 The rotation job | 📋 Decided 2026-12-07 for alpha.32 | M. `operator.sh secrets rotate`. §5. Decision 2. |
+| T3 The rotation job | 🔨 Built 2026-12-08, not merged | M. `operator.sh secrets rotate`. §5. Decision 2. A second draft pull request, onto T1's. |
 | T4 The proof that every row moved | 🔨 Built 2026-12-08, not merged | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
-| T5 The key's scripts | 📋 Decided 2026-12-07 for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. |
-| T6 The papers | 📋 Decided 2026-12-07 for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. |
+| T5 The key's scripts | 🔨 Built 2026-12-08, not merged | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
+| T6 The papers | 🔨 Built 2026-12-08, not merged | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
 | T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |
 | T8 Live's rotation | 📋 Decided 2026-12-07: the operator's, a day after alpha.32's deploy is proven | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
-| T9 The appliance | 📋 Decided 2026-12-07 for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. |
+| T9 The appliance | 🔨 Built 2026-12-08, not merged: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)
 
