@@ -173,8 +173,8 @@ beforeAll(async () => {
     [BOX, TENANT, CONN],
   );
   await rows(
-    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, allow_apply_deletions)
-     VALUES ($1,$5,$6,'active',true), ($2,$5,$6,'paused',false), ($3,$5,$6,'paused',false), ($4,$5,$6,'paused',false)`,
+    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
+     VALUES ($1,$5,$6,'active'), ($2,$5,$6,'paused'), ($3,$5,$6,'paused'), ($4,$5,$6,'paused')`,
     [ACTIVE, DRAFT_EVERY_DOOR, DRAFT_START, DRAFT_UNREACHABLE, TENANT, BOX],
   );
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why

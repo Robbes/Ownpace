@@ -1,18 +1,21 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * What `0004_managed_apply.sql` must deliver (workplan 0017 T4).
+ * What `0004_managed_apply.sql` must deliver (workplan 0017 T4), as ledger
+ * `0076` leaves it.
  *
- * - `mailbox_mapping.allow_apply_deletions` exists, as `0004` made it. Since
- *   alpha.21 NOTHING READS IT (ADR-0024's amendment of 2026-11-25, workplan
- *   0173): deleting by hand needs no switch. It stays in the schema, unread,
- *   with its old default, until a later release drops it; this pins that it
- *   is still there to drop, and `deleting-by-hand-needs-no-switch` in
- *   `packages/shared` pins that no code reads it.
+ * - `mailbox_mapping.allow_apply_deletions`, the per-mapping switch `0004`
+ *   made, is gone: nothing read it since alpha.21 (ADR-0024's amendment of
+ *   2026-11-25), and `0076` drops it in alpha.32 (workplan 0173 T2).
  *
  * - `apply_receipt` refuses rows that lie about themselves — a queued row with
  *   an outcome time, a terminal row without one, a state outside the machine —
  *   the same self-consistency CHECK shape `verification_run` carries.
+ *
+ * - `apply_receipt` holds one queued receipt per mapping, row and action
+ *   (`0076`, workplan 0164 F13): two presses of one row in the same moment
+ *   queue one job. A deletion and a move of the same row are two questions,
+ *   and a receipt that has ended leaves room for the next press.
  *
  * RLS on the new table is covered by the force-rls catalog audit, by name,
  * like every other RLS table; no second copy of that assertion here.
@@ -53,7 +56,6 @@ beforeAll(async () => {
       [id, TENANT, CONN, addr],
     );
   }
-  // Deliberately WITHOUT naming the new column, because the default is the claim.
   await conn.query(
     `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status)
      VALUES ($1,$2,$3,$4,'mirror','active')`,
@@ -67,12 +69,50 @@ afterAll(async () => {
 });
 
 describe('the old enable flag, unread since alpha.21', () => {
-  it('is still in the schema with the default 0004 gave it, for a later release to drop', async () => {
-    const { rows } = await conn.query<{ allow: boolean }>(
-      `SELECT allow_apply_deletions AS allow FROM mailbox_mapping WHERE id = $1`,
-      [MAPPING],
+  it('is dropped (ledger 0076, workplan 0173 T2)', async () => {
+    const { rows } = await conn.query(
+      `SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'mailbox_mapping' AND column_name = 'allow_apply_deletions'`,
     );
-    expect(rows[0]!.allow).toBe(false);
+    expect(rows).toEqual([]);
+  });
+});
+
+describe('apply_receipt holds one queued receipt per mapping, row and action (workplan 0164 F13)', () => {
+  const queue = (hash: string, action: string) =>
+    conn.query(
+      `INSERT INTO apply_receipt (tenant_id, mapping_id, natural_key_hash, action, state)
+       VALUES ($1, $2, $3, $4, 'queued')`,
+      [TENANT, MAPPING, hash, action],
+    );
+
+  it('refuses a second queued receipt for the same row and action', async () => {
+    await queue('nk-twice', 'deletion');
+    await expect(queue('nk-twice', 'deletion')).rejects.toThrow(/apply_receipt_one_queued/);
+  });
+
+  it('queues a deletion and a move of the same row, each once', async () => {
+    await queue('nk-both', 'deletion');
+    await queue('nk-both', 'relocation');
+    await expect(queue('nk-both', 'relocation')).rejects.toThrow(/apply_receipt_one_queued/);
+  });
+
+  it('leaves room for the next press once a receipt has ended, and keeps every ended one', async () => {
+    await queue('nk-again', 'deletion');
+    await conn.query(
+      `UPDATE apply_receipt SET state = 'failed', finished_at = now(), reason = 'r'
+        WHERE natural_key_hash = 'nk-again' AND state = 'queued'`,
+    );
+    await queue('nk-again', 'deletion');
+    await conn.query(
+      `UPDATE apply_receipt SET state = 'applied', finished_at = now(), kind = 'deleted'
+        WHERE natural_key_hash = 'nk-again' AND state = 'queued'`,
+    );
+    await queue('nk-again', 'deletion');
+    const { rows } = await conn.query<{ state: string }>(
+      `SELECT state FROM apply_receipt WHERE natural_key_hash = 'nk-again' ORDER BY state`,
+    );
+    expect(rows.map((r) => r.state)).toEqual(['applied', 'failed', 'queued']);
   });
 });
 
@@ -94,7 +134,8 @@ describe('apply_receipt refuses rows that lie about themselves', () => {
       [TENANT, MAPPING],
     );
     const { rows } = await conn.query<{ n: number }>(
-      `SELECT count(*)::int AS n FROM apply_receipt WHERE mapping_id = $1`,
+      `SELECT count(*)::int AS n FROM apply_receipt
+        WHERE mapping_id = $1 AND natural_key_hash IN ('nk-queued', 'nk-applied', 'nk-refused')`,
       [MAPPING],
     );
     expect(rows[0]!.n).toBe(3);

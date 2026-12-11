@@ -176,7 +176,7 @@ export function theMarkerColumn(database: MarkerDatabase): void {
         await conn.query(
           `UPDATE mailbox_mapping
               SET status = 'paused', name = 'renamed', schedule = '0 * * * *',
-                  allow_apply_deletions = true, updated_at = now()
+                  auto_apply_relocations = true, updated_at = now()
             WHERE id = $1`,
           [marked],
         );

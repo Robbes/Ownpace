@@ -2,7 +2,73 @@
 
 > **In one line:** The owner decided on 2026-11-24 that there are four plans, Free, Small, Medium and Large, and that past Large is *contact us*: the tables, ids and words in English and Dutch, managed 0069 for a pick of Extra large, and the operator's room past Large for one organisation.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-07: L1 built, not merged.** On `claude/ownpace-public-readiness-y7orc6-a32-one-way-batch`, from `main` at `856e04f6`, one draft pull request
+for alpha.32's one-way batch with 0173 T2 and 0164 F13. Managed 0071 first counts the rows of `xl`
+in `data_allowance`, `tier_pick`, `contract_withdrawal` and `credit_draw`; if any holds one it
+refuses, before any constraint is touched, with the count per table, and the runner rolls the file
+back. Otherwise it replaces each CHECK under its own name: `free` (picks only), `small`, `medium`,
+`large`. No row is deleted or moved. The readers still read a stored `xl` as Large. Proved over
+PGlite: `the-plans-refuse-extra-large.unit.test.ts` (a database with no `xl`: the four CHECKs
+narrowed, a pick and a yes of `xl` refused, one of Large taken) and
+`the-room-past-large.unit.test.ts`, which now runs the chain to 0070 and then shows 0071 refusing
+the three yeses of `xl` that 0069 kept, *"data_allowance 3, tier_pick 0, contract_withdrawal 0,
+credit_draw 0"*, with the CHECKs and the rows as they were. Both chains also applied on a
+throwaway PostgreSQL (`scripts/local-pg.sh`).
+
+**The read before the merge, for alpha.32's deploy sheet.** Read-only, a count per table and
+column and no row's content. The last line is 0164 F13's, for ledger 0076. Two runs of the same read-only SQL, each block complete on its own. Every count must be 0.
+
+1. **Live**, from its checkout:
+
+```bash
+cd ~/ownpace-live
+docker compose -f deploy/compose/managed.yml --env-file deploy/compose/.env exec -T postgres \
+  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN TRANSACTION READ ONLY;
+SELECT 'data_allowance.tier_id = xl' AS what, count(*) AS n FROM public.data_allowance WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'tier_pick.tier_id = xl', count(*) FROM public.tier_pick WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'contract_withdrawal.tier_id = xl', count(*) FROM public.contract_withdrawal WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'credit_draw.tier_id = xl', count(*) FROM public.credit_draw WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'apply_receipt: (mapping, key, action) queued more than once', count(*)
+  FROM (SELECT 1 FROM public.apply_receipt WHERE state = 'queued'
+         GROUP BY mapping_id, natural_key_hash, action HAVING count(*) > 1) AS twice;
+ROLLBACK;
+SQL
+```
+
+2. **The OTA stack**, from its checkout. This branch's E2E (managed) applies ledger 0076 and managed 0071 to that stack's databases before the merge, so this run must read all zeros before that E2E run is dispatched:
+
+```bash
+cd ~/ownpace-managed
+docker compose -f deploy/compose/managed.yml --env-file deploy/compose/.env exec -T postgres \
+  sh -c 'psql -X -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+BEGIN TRANSACTION READ ONLY;
+SELECT 'data_allowance.tier_id = xl' AS what, count(*) AS n FROM public.data_allowance WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'tier_pick.tier_id = xl', count(*) FROM public.tier_pick WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'contract_withdrawal.tier_id = xl', count(*) FROM public.contract_withdrawal WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'credit_draw.tier_id = xl', count(*) FROM public.credit_draw WHERE tier_id = 'xl'
+UNION ALL
+SELECT 'apply_receipt: (mapping, key, action) queued more than once', count(*)
+  FROM (SELECT 1 FROM public.apply_receipt WHERE state = 'queued'
+         GROUP BY mapping_id, natural_key_hash, action HAVING count(*) > 1) AS twice;
+ROLLBACK;
+SQL
+```
+
+**Of a copy** (the owner's decision, 0180 L1): the copy alpha.32's deploy takes is of live's databases at that moment, so alpha.32's deploy sheet reads live once more, with the first block, in its read-only checks right before the take.
+
+A count above 0 does not need the deploy to find it: 0071 or 0076 refuses at the API's start,
+changes nothing, and the API of alpha.32 does not start. Not run on live or the OTA stack here:
+that is the operator's.
 
 **2026-12-06: L1 decided for alpha.32.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 1, *"1 yes"*: the CHECKs of
 `data_allowance`, `tier_pick`, `contract_withdrawal` and `credit_draw` are narrowed to refuse `xl` in
@@ -76,7 +142,7 @@ owner's reading before merge.
 | T5 The top-up stays | builder | ✅ Merged 2026-11-30 (#2260) | Another band of the plan's data for its monthly price, once; on Large 6 TB for €40; none on Free. Where the words named Extra large they say Large, or *contact us* past it. |
 | T6 Words, English and Dutch | builder | ✅ Merged 2026-11-30 (#2260); the owner read the new Dutch that day and approved it as written | Four plans, and *contact us* past Large, on the site, in the app, in the mails and in the guides (`docs/grant-links.md`, `docs/managed-bring-up.md`: as many as your plan runs migrations at the same time). Dutch copy names the plans Gratis, Klein, Middel and Groot (`copy.mjs`'s `tierName`, the app's `tierName`, `tierNameIn` for a mail); the ids and the English names stay. Beside it, `docs/ending-the-alpha.md`'s check 5 says Free's 150 GB, where it said 250 GB. |
 | T7 Tests | builder | ✅ Merged 2026-11-30 (#2260) | Five-tier and `xl` pins moved to four. New: no `xl` in `MANAGED_TIERS`, the site's prices or the API's enums; each route refuses a pick, a yes or a year of `xl`; history with `xl` is read as Large; the room's table, reader, ceilings, grant-link limit and end (`the-room-past-large.unit.test.ts`, `operator-ceilings.unit.test.ts`); 0069 over rows of Extra large; the Dutch names on the Dutch pages. |
-| L1 Narrow the CHECKs to refuse `xl` | builder, operator | 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"1 yes"* (Status): in alpha.32's one-way batch with 0173 T2 and 0164 F13, once an operator's read of live and of a copy shows no row holds `xl`. `data_allowance`, `tier_pick`, `contract_withdrawal` and `credit_draw` (managed 0037, 0044, 0049, 0056) accept `xl`. A later migration may narrow each, once live is seen to hold no row naming it, after a copy is taken before that one-way deploy. Until then the readers keep reading `xl` as Large. |
+| L1 Narrow the CHECKs to refuse `xl` | builder, operator | 🔨 **Built 2026-12-07, not merged** (managed 0071, the batch's draft pull request); decided 2026-12-06 for alpha.32 | The owner, 2026-12-06: *"1 yes"* (Status): in alpha.32's one-way batch with 0173 T2 and 0164 F13, once an operator's read of live and of a copy shows no row holds `xl`. `data_allowance`, `tier_pick`, `contract_withdrawal` and `credit_draw` (managed 0037, 0044, 0049, 0056) accept `xl`. A later migration may narrow each, once live is seen to hold no row naming it, after a copy is taken before that one-way deploy. Until then the readers keep reading `xl` as Large. |
 | L2 The free plan's name in the Dutch terms | owner | ⏳ The owner's call | `site/legal/terms.nl.md` says *Free* in Dutch text (lines above). Changing it is a new version of the terms, accepted again by every tester. |
 | L3 The plan's name on a Dutch invoice line | owner | ⏳ The owner's call | Kept in English with the owner's invoice words of 2026-10-05; the mails say it in Dutch. |
 
