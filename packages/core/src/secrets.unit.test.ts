@@ -64,6 +64,7 @@ describe('Secret Encryption', () => {
 
       expect(encrypted).toEqual({
         v: expect.any(Number),
+        k: expect.any(String),
         n: expect.any(String),
         t: expect.any(String),
         c: expect.any(String),
@@ -97,9 +98,9 @@ describe('Secret Encryption', () => {
       expect(decryptSecret(encrypted3)).toBe(plaintext);
     });
 
-    it('should include version byte in encrypted blob', () => {
+    it('should include version byte in encrypted blob: format 2 since alpha.32 (workplan 0186)', () => {
       const encrypted = encryptSecret('test');
-      expect(encrypted.v).toBe(1);
+      expect(encrypted.v).toBe(2);
     });
   });
 
@@ -175,15 +176,15 @@ describe('Secret Encryption', () => {
       expect(() => decryptSecret(tampered)).toThrow(/Decryption failed/i);
     });
 
-    it('should throw on wrong version', () => {
+    it('should throw on a version this release does not read, naming it', () => {
       const encrypted = encryptSecret('test');
-      
+
       const wrongVersion: EncryptedSecret = {
         ...encrypted,
         v: 999,
       };
 
-      expect(() => decryptSecret(wrongVersion)).toThrow(/Unsupported encryption version/i);
+      expect(() => decryptSecret(wrongVersion)).toThrow(/written in format 999, which this release does not read/);
     });
 
     it('should throw on missing fields', () => {
@@ -302,14 +303,13 @@ describe('Secret Encryption', () => {
     });
   });
 
-  describe('Key rotation readiness', () => {
-    it('should include version byte for future key rotation', () => {
+  describe('Key rotation', () => {
+    it('names the key that wrote each blob, so a rotation can be counted (workplan 0186)', () => {
+      // The dispatcher, both formats and the two keys are held in
+      // a-key-changed-and-no-credential-lost.unit.test.ts.
       const encrypted = encryptSecret('test');
-      expect(encrypted.v).toBe(1);
-
-      // Version enables migration: decrypt with old key, re-encrypt with new key
-      // This test documents the pattern without implementing full rotation
-      expect(typeof encrypted.v).toBe('number');
+      expect(encrypted.v).toBe(2);
+      expect(encrypted.k).toMatch(/^[0-9a-f]{16}$/);
     });
   });
 });

@@ -4,6 +4,10 @@
 
 ## Status — 2026-12-06 (update this block at the end of every session)
 
+**2026-12-07: T4 planned in a plan of its own.** [Workplan 0186](./0186-the-credentials-key-changed-and-no-credential-lost.md)
+designs the dispatcher, format 2 naming its key, the rotation and the old key's retirement, and
+puts seven decisions to the owner; nothing is built before they answer.
+
 **2026-12-06, later: T1 and T3 merged.** #2342 (`b2214384`) merged at 23:31 UTC, for
 alpha.31.
 
@@ -19,7 +23,7 @@ they answered: *"A, B, C in alpha.31; D in alpha.32"*.
 | T1 The default kept on by a guard | ✅ **Merged 2026-12-06 at 23:31 UTC** as #2342 (`b2214384`), for alpha.31 | S. Choice A. `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`. |
 | T2 TLS 1.3 to the named providers, and the version shown | ✅ Built 2026-12-06 (alpha.31) | M. Choice B. ADR-0037 decision 5, its first half. §5: the hosts in `packages/shared/src/tls-floor-hosts.ts`; the floor in `tls-floor.ts` (`flooredFetch`, `tenantFetch`), msal's network client, imapflow and the SMTP relay for Gmail (not Exchange Online's mail servers, §5); `tls` on every Test door, the API description and both screens. Proved against local TLS 1.2 and 1.3 servers. |
 | T3 The cryptography written down | ✅ **Merged 2026-12-06 at 23:31 UTC** as #2342 (`b2214384`), for alpha.31 | S. Choice C. `docs/cryptography.md`; ADR-0037 amended. |
-| T4 The version byte as a dispatcher, and the key rotated | 📋 Planned for alpha.32 | M. Choice D. ADR-0037 decision 4; a plan of its own. |
+| T4 The version byte as a dispatcher, and the key rotated | 📋 Planned for alpha.32 | M. Choice D. ADR-0037 decision 4; [workplan 0186](./0186-the-credentials-key-changed-and-no-credential-lost.md), its decisions open. |
 
 ## 1. What changed, read 2026-12-06
 

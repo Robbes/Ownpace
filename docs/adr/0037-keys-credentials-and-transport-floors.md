@@ -3,7 +3,8 @@
 - **Status:** Accepted 2026-08-19 — owner decisions in conversation, same exchange that
   resolved ADR-0034's open questions. Provenance is stated per decision; the one place the
   owner's instruction was adjusted rather than transcribed is decision 6, and it is flagged
-  there for overrule. Amended twice (2026-11-19, by ADR-0052; 2026-12-06, by workplan 0185).
+  there for overrule. Amended three times (2026-11-19, by ADR-0052; 2026-12-06, by workplan 0185;
+  2026-12-08, by workplan 0186).
 - **Date:** 2026-08-19
 - **Deciders:** owner
 - **Relates to:** [ADR-0034](./0034-appliance-configuration-surface.md) (amended the same
@@ -21,7 +22,8 @@
 - **One credential store in every deployment** (grants arrive from people at runtime — ADR-0035); the four env-indirection auth kinds stay per connection as the no-secret-at-rest escape hatch; files never hold secrets.
 - One `KeyProvider` seam, **exactly two providers**: env (`SECRET_ENCRYPTION_KEY`, always wins) and a generated key file for Personal on **every** platform; OS keystores deferred.
 - The key is required at **first store, not at boot** — a pure files+env fleet gains no knob; a grant with no key is refused naming the fix.
-- **AES-256-GCM stands**; the blob's version byte becomes a **dispatcher, not a rejector** (the whole crypto-agility mechanism); Argon2id if a passphrase mode is ever added; no PQ KEM at rest (its future home is a KMS envelope wrap).
+- **AES-256-GCM stands**; the version byte is a **dispatcher** (alpha.32): format 2 names its key by id, one previous key during a rotation only, rows moved by `operator.sh secrets rotate` and every write, never on read; the old key retires once no row or copy needs it (0186). Argon2id for any passphrase mode; no PQ KEM at rest.
+- **The appliance stores no credential, so holds no key**; if it ever does: `credentials.key` in its data's `keys` directory (amendment 2026-12-08).
 - TLS floors: named cloud providers (Graph, Google, Dropbox) → **1.3**, built in alpha.31 with the hosts as suffix rules in `packages/shared/src/tls-floor-hosts.ts`; customer/legacy endpoints → **1.2 restricted to ECDHE+AEAD** (the restriction waits for the versions surfaced, 0185 §3 B), 1.3 preferred, negotiated version surfaced on every Test. `rejectUnauthorized: false` is test-fixture-only plus the existing surfaced opt-out.
 - Key exchange in transit is **OpenSSL's default: the hybrid X25519MLKEM768 first, X25519 for a server without it**. Nothing in product code, an image or a compose file names a group (one would replace the list, the hybrid with it), and **never ML-KEM alone**; held by `packages/connectors/src/a-key-exchange-recorded-today-stays-closed.unit.test.ts`.
 - Managed's plaintext `.env` key is a **named open gap**; the exit is platform injection through the same env provider.
@@ -144,3 +146,28 @@ floor everywhere anyway, the change is one constant and this section's supersess
   its first half built in the same alpha (0185 T2); decision 4's dispatcher follows in alpha.32
   (0185 T4). Signatures stay as the systems that make them choose, until those offer a
   post-quantum option. The whole of it, for a reader outside the project: `docs/cryptography.md`.
+- **2026-12-08** — Amended by [workplan 0186](../workplans/0186-the-credentials-key-changed-and-no-credential-lost.md),
+  on the owner's answer of 2026-12-07 (*"0186: all advised"*). Decision 4's dispatcher is built:
+  the version byte picks the reader; format 1 (every release before alpha.32) names no key and is
+  read under the current key, then the previous one; format 2, every write from alpha.32, names
+  the key that wrote it by an id derived from it (the first 8 bytes of HMAC-SHA-256 of a fixed
+  label under the key), with no associated data; a format a release does not know is refused in
+  its own sentence. Decision 2's env provider holds two variables: `SECRET_ENCRYPTION_KEY`, the
+  current key, and `SECRET_ENCRYPTION_KEY_PREVIOUS`, one previous key during a rotation only. A
+  rotation is `rotate-secret-key.sh begin`, `operator.sh secrets rotate` (each row under its lock,
+  with ADR-0052's compare), `operator.sh secrets` as the proof, and `rotate-secret-key.sh retire`
+  once no row and no copy of the databases needs the old key. Fact 1 no longer holds: no version
+  is rejected for being later than 1.
+  **The appliance's key places, written down and not built (0186 decision 6).** Fact 2 still
+  holds: the appliance imports no `SecretStore` and names no `secret_ref`; its credentials are
+  `passwordFromEnv`/`tokenFromEnv` references, filled by its `.env` on Linux and by `secrets.cmd`
+  in the data root on Windows. So it holds no credentials key, has nothing to rotate, and decision
+  3 means it needs none until it first stores a credential. It reaches the dispatcher through
+  `packages/core` the day it does, and reads both formats. Its key then lives where decision 2
+  puts it: on Linux `/data/keys/credentials.key`, `0600`, created at the first store; on Windows
+  `keys\credentials.key` in the data root, ACL'd as `secrets.cmd` is (`icacls /inheritance:r`,
+  the service account and Administrators). During a rotation the previous key is
+  `credentials.previous.key` beside it, and `SECRET_ENCRYPTION_KEY` and
+  `SECRET_ENCRYPTION_KEY_PREVIOUS`, when set, win over both files. Building that provider is a
+  task for the release that first stores a credential on the appliance (ADR-0035's grant links
+  there), not before.

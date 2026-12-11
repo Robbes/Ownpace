@@ -2188,12 +2188,15 @@ describe("the worker's runner reads the jobs role's URL alone, its parent loads 
     }
   });
 
-  it('the parent process loads no job module, builds no pool of its own, and loads only the runner and the logger', () => {
+  it('the parent process loads no job module, builds no pool of its own, and loads only the runner, the logger and the keys\' reader', () => {
     const { files: loaded, packages } = loadedFrom(RUNNER_MAIN);
     expect(loaded).toEqual([RUNNER_MAIN, `${RUNNER_DIR}/pg-boss-context.ts`, `${RUNNER_DIR}/worker.ts`].sort());
     for (const file of loaded) expect(buildsAPool(file, texts.get(file)!), `${file} builds a pool`).toBe(false);
-    expect(packages, `${RUNNER_MAIN} loads, through its modules, more than the runner and the logger`).toEqual(
-      ['@openmig/scheduler/pg-boss', '@openmig/shared', 'node:http'].sort(),
+    // `@openmig/core/secrets` since alpha.32 (workplan 0186 T2): the parent says
+    // the credentials keys' ids at start and refuses keys the api would refuse.
+    // It imports `crypto` and nothing else, so it opens no pool and loads no job.
+    expect(packages, `${RUNNER_MAIN} loads, through its modules, more than the runner, the logger and the keys' reader`).toEqual(
+      ['@openmig/core/secrets', '@openmig/scheduler/pg-boss', '@openmig/shared', 'node:http'].sort(),
     );
   });
 

@@ -1,8 +1,31 @@
 # Workplan 0158 — What a browser may do with the app
 
-> **In one line:** The managed app tells the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
+> **In one line:** The managed app, and the appliance's screens, tell the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-07: T3 built, for alpha.32**, on branch
+`claude/ownpace-public-readiness-y7orc6-a32-appliance-csp`, not merged (it merges after
+alpha.31's tag). The appliance now sends the managed image's policy without the sign-in host,
+`nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer it makes,
+set before any route runs (`apps/selfhost/src/what-a-browser-may-do.ts`, called first in
+`index.ts`'s request handler). No HSTS (D11). The policy is a constant held to the template word
+for word, not the template itself, because the appliance cannot read it (D11). The appliance on
+Windows (`scripts/windows/run-appliance.ps1`) starts the same `start.mjs` and serves through the
+same Node server over plain http on its own address, so nothing there differs (§T3).
+
+**Evidence.** Tests first, red on `main` at `856e04f6`:
+`scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts` 23 failed, 1 passed (24): every
+answer of a real appliance on PGlite without the policy, and the constant missing.
+`test/ui/appliance-ui.ui.test.ts` 2 failed, 19 passed (21): the header read back from the
+appliance, and the listener's control, a `fetch` to another host from the page, which no policy
+refused. After: 24 of 24, and 21 of 21: `build:selfhost`'s bundle served by the real appliance
+started as `node apps/selfhost/src/index.ts` on PGlite, the policy read back on the page and on
+each asset `index.html` names, the control refused with `connect-src`, and `/` and 17 screens
+opened in Chromium with 0 violations. Mutations, each alone, all red: `'unsafe-eval'` added (19
+failed), `worker-src 'self'` (19), `connect-src` widened (20), `X-Frame-Options: SAMEORIGIN`
+(17), HSTS added (17), the call in `index.ts` removed (16), and the managed template's `img-src`
+changed without the appliance's (18). The full UI suite, lint and typecheck green.
 
 **2026-12-06: T3 for alpha.32, T2 later.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 5, *"5 yes"*: the
 Content-Security-Policy on the appliance's screens (T3) in alpha.32. Item 6, *"6 later"*: the
@@ -216,7 +239,7 @@ issuer, 0 violations, and a worker started by hand afterwards was refused with `
 |---|---|---|
 | T1 The headers on the app | ✅ **Built 2026-10-05** | D1 to D10. The policy and four headers on every page, asset and `version.json`; none added to `/api/`; zod without `eval`; the issuer from the build argument; the API at a path of the app's origin. Guarded by the template's reading, a run on the real nginx, the UI suite under the policy, and the smoke's check through the image. |
 | T2 The sign-in out of the browser's storage | 📋 **Decided 2026-12-06: later**, after alpha.32, not in it | The owner, 2026-12-06: *"6 later"* (Status). §T2. A cookie no script can read, set by the API at sign-in, with a defence against cross-site requests. Until then the policy narrows what an injected script could do with the token (§*What the policy does for the token meanwhile*). |
-| T3 The appliance's screens under a policy | 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"5 yes"* (Status). The appliance serves the same bundle from Node (`apps/selfhost/src/static-ui.ts`), with `content-type` and `cache-control` only, and its API has no helmet. The same policy fits it, without the sign-in host; it needs its own guard and its own run. Not built here, so this plan stays about the managed image. |
+| T3 The appliance's screens under a policy | 🔨 **Built 2026-12-07**, on branch `claude/ownpace-public-readiness-y7orc6-a32-appliance-csp`, not merged (after alpha.31's tag) — *was:* 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"5 yes"* (Status). §T3, D11. The managed image's policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer the appliance makes; no HSTS. Held by its own guard (the constant to the template word for word, and a real appliance's answers read off the wire) and its own run (`test/ui/appliance-ui.ui.test.ts`: the real appliance serves the built bundle, 0 violations). *Was:* the appliance served the bundle from Node (`apps/selfhost/src/static-ui.ts`) with `content-type` and `cache-control` only, and its API had no helmet. |
 | T4 The headers seen through NetBird on live | ✅ **Merged** as #1845 on 2026-11-08 (`0536708e`), and its outside half ✅ **proven** the same day: the owner's dispatch of the probe, run 42448301600 on `200185fd`, found `https://app.ownpace.eu/` carrying the policy, HSTS and the three beside them, each once, as the template at `59b91458`, the commit live's `/version.json` names (alpha.6), states them with `https://id.ownpace.eu`: the first proof through the front (Status, 2026-11-08, later). `deploy-live.sh`'s half ✅ **ran** at live's deploy of alpha.8 on 2026-11-14, the first started from alpha.7: alpha.7's script, the checkout's, printed `the app's page: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them` (Status, 2026-11-14), and again at alpha.9's on 2026-11-15, alpha.8's script, at alpha.10's on 2026-11-16, alpha.9's, at alpha.11's on 2026-11-18, alpha.10's, at alpha.12's on 2026-11-20, alpha.11's, and at alpha.14's on 2026-11-22, alpha.12's, whose *the deploy took … and answered every check* each prints only with the headers held to the template (Status, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-20 and 2026-11-22) — *was:* `deploy-live.sh`'s half to run from the first deploy started from alpha.7 (2026-11-08 to 2026-11-14); 🔨 **Built 2026-11-08**, on branch `claude/ownpace-public-readiness-y7orc6-a7-headers`, not merged; 📋 **Proposed** | §T4. `scripts/app-headers.mjs` holds the app's page to its template. The outside probe reads `https://app.ownpace.eu/` through NetBird's proxy, against the template at live's own commit, from its first dispatch after the merge; `deploy-live.sh` reads it after each deploy, against the tag's, from the first deploy started from alpha.7. *Was:* the smoke read them from the image on the gate's stack, over plain http on loopback, and nothing read them at live's https address; `deploy-live.sh` asked `/version.json` there and threw the headers away. |
 
 ## The decisions
@@ -343,6 +366,31 @@ build stage of `apps/web/Dockerfile` refuses a `VITE_API_URL` that is not a path
 not one). The default, `/api`, is what every stack uses, and the image's nginx proxies it. An
 absolute address stays possible for `pnpm dev`, which sends no policy.
 
+**D11. On the appliance: the managed policy without the sign-in host, three headers beside it,
+no HSTS, on every answer (T3, 2026-12-07).**
+
+- **The policy** is D1's, with `connect-src 'self'`: the appliance has no identity provider, and
+  its bundle calls the appliance at its own origin. It is what the managed template renders to
+  with an empty issuer.
+- **`nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`**: D3 to D5 hold for the
+  appliance as they are.
+- **No Strict-Transport-Security.** D2's reason was helmet's HSTS on `/api/` on the same host; the
+  appliance sends none. It serves plain http and does not end TLS, so it cannot know whether a
+  browser reached it over https, nor by which name. Behind somebody's own TLS proxy, HSTS would
+  pin https on that name and the names below it for a year, and the appliance could not be reached
+  over http on that name again. Over plain http a browser ignores it, so it would protect nothing
+  where the appliance runs as shipped.
+- **On every answer, not the screens' alone.** On managed, nginx adds nothing to `/api/` because
+  helmet already sends its own there (D6). The appliance has no helmet, and no route of its own
+  serves a page with an inline script, so one policy fits every answer, refusals included. Set
+  once, first in the request handler, so no route can answer without it.
+- **One source, and why it is held rather than shared.** The managed policy's source is
+  `apps/web/nginx.conf.template`, rendered by the nginx image's `envsubst` when it starts. The
+  appliance's payload does not carry it, and it is nginx's syntax with a variable in it. Sharing
+  it would mean generating the template from a module, a change to the managed image. So the
+  appliance keeps a constant, and its guard renders the template without an issuer and requires
+  the two to be the same word for word: a change to either alone fails.
+
 ## The facts this plan stands on
 
 Read from the code on 2026-10-05 (main at `5e2e32eb`).
@@ -426,6 +474,40 @@ languages, says the app sets no cookie of its own, and changes with it.
   the policy, a peer connection to a STUN host the script named sent it four packets, while a
   `fetch` to that host was refused. Chromium does not honour the draft `webrtc` directive. That
   is the supply-chain row of the threat model, and T2's reason.
+
+## T3 — the appliance's screens under the policy (built)
+
+What changed:
+
+- `apps/selfhost/src/what-a-browser-may-do.ts`: `APPLIANCE_POLICY`, `APPLIANCE_HEADERS` and
+  `setBrowserHeaders`. `apps/selfhost/src/index.ts` calls it first in the request handler, before
+  the host check, so the 421 and 403 refusals carry them too.
+
+How it is held:
+
+- `scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts` renders the managed template
+  without an issuer (`scripts/nginx-config.mjs`) and holds the constant to its policy word for
+  word, and the headers to its values less HSTS. It asks that the policy loosens nothing (its own
+  scripts only, no `unsafe-`, wildcard, nonce or other host, no worker, nothing may frame it). And
+  it starts a real appliance on PGlite and reads every header off the wire, each exactly once,
+  with no HSTS, report-only, opener or embedder policy beside them: on the screens, an asset,
+  `version.json`, a HEAD, the `/ui` redirect, a missing asset's 404, a bad path's 400, the landing
+  redirect, `/healthz`, `/version`, `/status`, an unknown route, and the 421 and 403 refusals.
+- `test/ui/appliance-ui.ui.test.ts`, in the UI suite beside `managed-ui.ui.test.ts`, builds
+  `build:selfhost`, starts the appliance as its launchers do (`node apps/selfhost/src/index.ts`,
+  PGlite, `SELFHOST_UI_DIR` the build), reads the headers back from it, and opens `/` and 17
+  screens in Chromium listening for `securitypolicyviolation`, as managed-ui does. Where managed-ui
+  serves the bundle from a fixture server with the template's headers, this has no stand-in: the
+  appliance is the server. Its first page sends a `fetch` to another host and must hear the
+  refusal, so the listener cannot pass the rest by hearing nothing (an `eval` would not do:
+  Playwright's `evaluate` is let past the page's eval check).
+
+**On Windows.** `scripts/windows/run-appliance.ps1` sets `HOST`, `PORT` and the PGlite directory
+and runs the payload's `start.mjs` with its own `node.exe`: the same bundle of `index.ts`, the same
+request handler, the same headers. It serves plain http at its own address, which the Start-menu
+shortcut opens in the default browser; D11's reason for leaving HSTS off holds there too. Nothing
+in the headers depends on the platform. Not run on Windows in this session: the Windows payload's
+own workflow and the runbook's checks are where that is seen.
 
 ## T4 — the headers seen through NetBird on live (built)
 

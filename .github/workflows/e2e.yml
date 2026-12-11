@@ -890,7 +890,8 @@ jobs:
       # `cosign verify` calls scripts/release-verify.mjs makes of a release:
       # the exact identity of the tag's images.yml run, then the regexp the
       # docs give operators (ADR-0040, either of the repository's names). The
-      # same cosign as images.yml, which signs what this checks.
+      # same cosign as images.yml, which signs what this checks. Since 0181 T9
+      # in scripts/release-image-by-digest.sh, which both legs run.
       - name: Install cosign (the upgrade gate's signature check)
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
@@ -900,42 +901,7 @@ jobs:
         run: |
           set -euo pipefail
           release="$(node scripts/previous-release.mjs)"
-          version="$(jq -r .version <<<"$release")"
-          image="$(jq -r .image <<<"$release")"
-          repo="${image%:*}"
-          path="${repo#ghcr.io/}"
-          echo "upgrading from ${version} ($(jq -r '.tag + " at " + .commit' <<<"$release"))"
-          skipped="$(jq -r '[.skipped[] | .version + ": " + .why] | join("; ")' <<<"$release")"
-          [ -z "$skipped" ] || echo "passed over: ${skipped}"
-          # GHCR's anonymous pull token, for the one read of the tag's digest.
-          token="$(curl -fsS "https://ghcr.io/token?scope=repository:${path}:pull" | jq -r .token)"
-          echo "::add-mask::${token}"
-          headers="$(curl -fsSI -H "Authorization: Bearer ${token}" \
-            -H 'Accept: application/vnd.oci.image.index.v1+json' \
-            -H 'Accept: application/vnd.docker.distribution.manifest.list.v2+json' \
-            "https://ghcr.io/v2/${path}/manifests/${version}")"
-          digest=""
-          while IFS= read -r line; do
-            line="${line%$'\r'}"
-            if [[ ${line,,} =~ ^docker-content-digest:\ (sha256:[0-9a-f]{64})$ ]]; then
-              digest="${BASH_REMATCH[1]}"
-            fi
-          done <<<"$headers"
-          [ -n "$digest" ] || { echo "::error::${image} answered no index digest, so there is nothing to verify or pull"; exit 1; }
-          ref="${repo}@${digest}"
-          if [ "$repo" = "ghcr.io/robbes/ownpace-selfhost" ]; then
-            cosign verify "$ref" \
-              --certificate-identity "https://github.com/Robbes/Ownpace/.github/workflows/images.yml@refs/tags/v${version}" \
-              --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
-          fi
-          cosign verify "$ref" \
-            --certificate-identity-regexp '^https://github\.com/Robbes/(open-migrate|ownpace|Ownpace)/' \
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com >/dev/null
-          echo "${ref}: signed by the repository's images.yml for ${version}"
-          {
-            echo "UPGRADE_FROM_IMAGE=${ref}"
-            echo "UPGRADE_FROM_VERSION=${version}"
-          } >> "$GITHUB_ENV"
+          scripts/release-image-by-digest.sh "$release" UPGRADE_FROM
 
       # The gate itself, on a port of its own: compose publishes the upgrade
       # project's appliance on SELFHOST_PORT, and the helpers it shares with the
@@ -949,6 +915,45 @@ jobs:
           started="$(date +%s)"
           SELFHOST_PORT="$SELFHOST_UPGRADE_PORT" pnpm test:e2e test/e2e/selfhost-upgrade.e2e.test.ts
           echo "the upgrade gate took $(( $(date +%s) - started ))s"
+
+      # THE CARRY-OVER LEG (workplan 0181 T9; the owner's "7 yes" of
+      # 2026-12-06), in CI only, on the PGlite night and a PGlite dispatch.
+      # Since alpha.28 was published the release before is on PostgreSQL 19,
+      # so the gate above opens its directory as it is, and the carry-over of
+      # an appliance's PGlite directory from 18 to 19, which every release
+      # still ships, ran in no gate. This leg starts from the last release on
+      # PostgreSQL 18 by name (alpha.27), as it was published: by digest and
+      # signature, as above. The same test, with UPGRADE_LEG=postgresql-18: the
+      # directory carried over at this build's first start, every row equal,
+      # the 18 directory kept untouched, a restart, and the way back the
+      # quickstart gives. A Postgres appliance has no PGlite directory, so the
+      # Postgres night skips both steps.
+      #
+      # WHERE IT ENDS. It runs for as long as D4 keeps the carry-over: while
+      # scripts/release-line.json supports an upgrade from a release on
+      # PostgreSQL 18. When the owner moves the line past alpha.27, the
+      # carry-over is removed (0181 T8) and these two steps with it:
+      # previous-release.mjs then refuses to name the release, and
+      # scripts/a-carry-over-no-gate-tried.unit.test.ts fails until both are
+      # gone. It adds about three minutes to the PGlite night.
+      - name: The PostgreSQL 18 release the carry-over leg starts from, by digest and signature (0181 T9)
+        if: env.SELFHOST_COMPOSE_OVERRIDE != ''
+        run: |
+          set -euo pipefail
+          release="$(node scripts/previous-release.mjs --last-on-postgresql-18)"
+          scripts/release-image-by-digest.sh "$release" CARRY_OVER_FROM
+
+      - name: Run Carry-Over Gate (0181 T9 — the last release on PostgreSQL 18, carried over, restarted, and back)
+        if: env.SELFHOST_COMPOSE_OVERRIDE != ''
+        env:
+          UPGRADE_LEG: postgresql-18
+          UPGRADE_TO_IMAGE: ghcr.io/robbes/ownpace-selfhost:edge
+        run: |
+          set -euo pipefail
+          started="$(date +%s)"
+          UPGRADE_FROM_IMAGE="$CARRY_OVER_FROM_IMAGE" SELFHOST_PORT="$SELFHOST_UPGRADE_PORT" \
+            pnpm test:e2e test/e2e/selfhost-upgrade.e2e.test.ts
+          echo "the carry-over leg took $(( $(date +%s) - started ))s"
 
       - name: Appliance + Stalwart + Nextcloud diagnostics
         if: always()
