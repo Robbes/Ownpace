@@ -77,6 +77,14 @@ export interface CheckedCode {
   readonly ok: true;
   readonly until: string;
   readonly answersFrom?: string;
+  /** Who sent it (0177 T9): the name the giver gave; absent when they gave none. Never an address. */
+  readonly giver?: string | null;
+}
+
+/** The giver's name to show, or null: absent, empty or blank is no name (0177 T9). */
+export function giverOf(checked: Pick<CheckedCode, 'giver'> | null | undefined): string | null {
+  const name = typeof checked?.giver === 'string' ? checked.giver.trim() : '';
+  return name === '' ? null : name;
 }
 
 /** Step 1: whether the code can be used. Writes nothing and spends nothing. */

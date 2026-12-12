@@ -6,6 +6,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **Who sent it: the giver's name at the door of a code and in the yes mail** (workplan 0177 T9,
+  step B, D3 (a); the owner, 2026-12-06: *"4 yes"*). Once a code is known, the door's second step
+  shows the member who made it under *Sender* / *Afzender*, as something to check, and asks *Did
+  Anna tell you about this themselves…*. The yes mail opens *You used a code from Anna. You are
+  in.* / *U gebruikte een code van Anna. U bent toegelaten.* The name is the one a member already
+  keeps for the people they send something to (0176 T3), read for the code a session holds, while
+  it is unused, by one new function (**managed migration 0072**, `the_giver_of_this_code`); no new
+  personal data is kept. A member who gave no name is asked for it once, before their first card,
+  and may leave it empty: the door and the mail then read as before, never an address. The privacy
+  text says so in §4.4's *Gifts* and §5's row for a gift, under 1.0, edited in place.
+
 - **The credentials key rotated, and no credential lost** (workplan 0186 T3, T5, T6 and T9;
   ADR-0037 decision 4, amended 2026-12-08). `./deploy/compose/rotate-secret-key.sh begin` makes a
   new key on the machine and keeps the current one as `SECRET_ENCRYPTION_KEY_PREVIOUS`, in one
