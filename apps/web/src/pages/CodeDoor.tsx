@@ -19,7 +19,11 @@
  * 2. **What this is, and one question**: did the person you got the code from
  *    tell you about this themselves? *No, not yet* and *No, I do not want
  *    this* end calmly. The answer is neither sent nor stored: it is there for
- *    the reader who was not told (R2, R5).
+ *    the reader who was not told (R2, R5). Since T9 (§12) the step names who
+ *    sent the code, by the name they gave, under *Sender*: something to
+ *    check, never proof, for a false page would print a name too. The
+ *    question then asks about that name. A giver who gave no name is named
+ *    nowhere, and the step reads as before: never an address.
  * 3. **The address**, a name that may be left empty, and one question about
  *    Google (D14) (`POST /api/gifts/redeem`). The address is shown back before
  *    the button, with the sentence that the code is used by this step.
@@ -80,6 +84,7 @@ import { supportAddress } from '../components/SupportLine.tsx';
 import { PersonsPageProvider } from '../components/persons-page.tsx';
 import {
   checkCode,
+  giverOf,
   keptCode,
   redeemCode,
   refusedCode,
@@ -363,6 +368,8 @@ const CodeDoor: React.FC = () => {
   };
 
   const until = full?.until ?? checked?.until;
+  /** Who sent it, by the name they gave, once the code is known (0177 T9); null without one. */
+  const giver = giverOf(checked);
   const said = (kept: KeptCode): string => (locale === 'nl' ? kept.said.nl : kept.said.en);
   const support = supportAddress();
 
@@ -431,16 +438,24 @@ const CodeDoor: React.FC = () => {
       case 'question':
         return (
           <>
+            {/* Who sent it (0177 §12, T9): the name the giver gave, as something to check,
+                never as proof; the question below asks about the same name. No name, no row. */}
+            {giver !== null && (
+              <dl data-sender className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-lg">
+                <dt className="text-gray-800">{t('code.sender')}</dt>
+                <dd className="text-gray-900 wrap-anywhere">{giver}</dd>
+              </dl>
+            )}
             <p className={SENTENCE}>{t('code.what')}</p>
             <ul className="mt-3 space-y-2 list-disc pl-6 text-lg text-gray-900">
               <li>{t('code.alpha')}</li>
               <li>{t('code.letIn')}</li>
               <li>{t('code.cost')}</li>
               <li>{t('code.after')}</li>
-              <li>{t('code.giverSees')}</li>
+              <li>{giver !== null ? t('code.giverSees.named', { giver }) : t('code.giverSees')}</li>
             </ul>
             <p id={ids.question} className="mt-6 text-lg font-semibold text-gray-900">
-              {t('code.question')}
+              {giver !== null ? t('code.question.named', { giver }) : t('code.question')}
             </p>
             {/* Three answers of one size, and none louder: not yet is as good an answer. One
                 size whatever wraps: each row of the grid is as tall as the tallest answer. */}
@@ -472,7 +487,9 @@ const CodeDoor: React.FC = () => {
         return (
           <>
             <p className={SENTENCE}>{t('code.nothingSent')}</p>
-            <p className={SENTENCE}>{t('code.noThanks.tell')}</p>
+            <p className={SENTENCE}>
+              {giver !== null ? t('code.noThanks.tell.named', { giver }) : t('code.noThanks.tell')}
+            </p>
             {backButton}
           </>
         );
@@ -621,8 +638,8 @@ const CodeDoor: React.FC = () => {
   })();
 
   return (
-    // Nothing on the door names who sent the code until T9 (step B); no part of it reads `who`.
-    <PersonsPageProvider value={{ who: '' }}>
+    // The door names who sent the code itself, in its own rows (T9); no shared part reads `who`.
+    <PersonsPageProvider value={{ who: giver ?? '' }}>
       <main data-code-door data-persons-page className="max-w-xl mx-auto px-4 py-8 sm:py-12">
         <LanguageSwitch className="justify-end mb-4" />
         <div data-step={step}>

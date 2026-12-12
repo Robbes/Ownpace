@@ -497,7 +497,12 @@ export interface GiftRequest {
 }
 
 export type CheckOutcome =
-  | { readonly kind: 'room'; readonly until: Date }
+  | {
+      readonly kind: 'room';
+      readonly until: Date;
+      /** Who sent it (0177 T9): the name its giver gave, or null when they gave none. Never an address. */
+      readonly giver: string | null;
+    }
   | { readonly kind: 'full'; readonly until: Date }
   | { readonly kind: 'refused' };
 
@@ -511,6 +516,8 @@ export type RedeemOutcome =
       readonly organisation: string;
       /** The address as the request holds it: the waiting one's, under D15 (a). */
       readonly email: string;
+      /** Who sent it, for the yes mail (0177 T9): read before the code was spent; null when they gave no name. */
+      readonly giver: string | null;
     }
   | { readonly kind: 'full'; readonly until: Date }
   | { readonly kind: 'alreadyIn' }
@@ -546,6 +553,18 @@ async function askTheDoor(
   return row;
 }
 
+/**
+ * Who sent the code the session holds (0177 §12, T9), through managed
+ * migration 0072's function: the name its giver gave, while the code is
+ * unused; null when they gave none, and for any other session. Never their
+ * address.
+ */
+async function theGiverOfThisCode(db: PgDatabase): Promise<string | null> {
+  const result = await db.execute(sql`SELECT public.the_giver_of_this_code() AS name`);
+  const [row] = (result as unknown as { rows: Array<{ name: unknown }> }).rows;
+  return typeof row?.name === 'string' && row.name !== '' ? row.name : null;
+}
+
 /** The gift a code's session sees, if it is unused (`gift_sees_itself`): its id and last day. */
 async function unusedGiftOf(db: PgDatabase, fingerprint: string, now: Date): Promise<{ id: string; until: Date } | null> {
   const [row] = await db
@@ -570,7 +589,7 @@ export async function checkGift(source: LedgerDriver | Pool, typedCode: unknown,
     const unused = await unusedGiftOf(db, fingerprint, now);
     if (!unused) return { kind: 'refused' } as const;
     const { answer } = await askTheDoor(db, { email: null, name: null, locale: 'en', google: false });
-    if (answer === 'room') return { kind: 'room', until: unused.until } as const;
+    if (answer === 'room') return { kind: 'room', until: unused.until, giver: await theGiverOfThisCode(db) } as const;
     if (answer === 'full') return { kind: 'full', until: unused.until } as const;
     return { kind: 'refused' } as const;
   });
@@ -601,6 +620,8 @@ export async function redeemGift(
   return withGiftCode(source, fingerprint, async (db) => {
     const unused = await unusedGiftOf(db, fingerprint, now);
     if (!unused) return { kind: 'refused' } as const;
+    // Before the code is spent: the function answers only while it is unused.
+    const giver = await theGiverOfThisCode(db);
     const said = await askTheDoor(db, {
       email: request.email,
       name: request.name ?? null,
@@ -616,6 +637,7 @@ export async function redeemGift(
           giftId: unused.id,
           organisation: String(said.organisation),
           email: String(said.email),
+          giver,
         } as const;
       case 'full':
         return { kind: 'full', until: unused.until } as const;

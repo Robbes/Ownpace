@@ -26,6 +26,15 @@
  * new card (`room`). A member at their own number is told to withdraw an
  * unused card first.
  *
+ * **Your name, asked once** (0177 §12, T9). The door names who sent a code,
+ * by the name a member keeps for the people they send something to (0176
+ * T3, `tenant_member.display_name`). A member who gave none is asked for it
+ * here, before their first card, in that same field (*Your name, as they know
+ * you*, as Team asks it), with where it is shown. It may be left empty: the
+ * door then names nobody. A name typed is saved first (`PUT …/members/me`),
+ * and a refused one makes no card. The card's own name field then starts
+ * with it, so the card and the door name the same person.
+ *
  * **What leaves the browser, and what does not.** Making one sends the card's
  * language and nothing else (`makeGift`). The giver's name on the card
  * (prefilled from their own account, editable), the recipient's first name
@@ -60,6 +69,8 @@ import { fill, type TemplateVars } from '../i18n/fill.ts';
 import { serverMessage } from '../services/api.ts';
 import { linkRefusal } from '../services/link-refusal.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
+import { memberApi } from '../services/mapping-service.ts';
+import { isSelfHost } from '../services/edition.ts';
 import { isAlpha } from '../components/AlphaNote.tsx';
 import { supportAddress } from '../components/SupportLine.tsx';
 import { recommendationPageUrl, siteAsTyped } from '../services/recommendation-page-link.ts';
@@ -187,11 +198,22 @@ const SMALL =
   'inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border-2 border-gray-700 bg-white ' +
   'px-3 py-2 text-base font-medium text-gray-900 hover:bg-gray-50 disabled:opacity-60';
 
+/** Your name was not saved, so no card was made: `why` is the refusal. */
+class NameNotSaved extends Error {
+  readonly why: unknown;
+  constructor(why: unknown) {
+    super('name not saved');
+    this.name = 'NameNotSaved';
+    this.why = why;
+  }
+}
+
 const Give: React.FC = () => {
   const t = useT();
   const { locale } = useLocale();
   const queryClient = useQueryClient();
   const user = useAuthStore((s) => s.user);
+  const tenantId = useAuthStore((s) => s.tenantId);
 
   const [cardLocale, setCardLocale] = useState<Locale>(locale);
   const [made, setMade] = useState<MadeGift | null>(null);
@@ -213,9 +235,36 @@ const Give: React.FC = () => {
 
   const mine = useQuery({ queryKey: ['gifts', 'mine'], queryFn: listMyGifts });
 
+  // Your own row, for whether your name is still to be asked (0177 §12, T9;
+  // 0176 T3's field, as a person's link asks it).
+  const members = useQuery({
+    queryKey: ['members', tenantId],
+    queryFn: () => memberApi.list(tenantId as string),
+    enabled: Boolean(tenantId) && !isSelfHost(),
+    retry: false,
+  });
+  const me = members.data?.find((m) => m.userId === user?.id);
+  const storedName = me?.displayName?.trim() || null;
+  const asksName = me !== undefined && storedName === null;
+  const [yourName, setYourName] = useState('');
+
   const make = useMutation({
-    mutationFn: () => makeGift(cardLocale),
-    onSuccess: (gift) => {
+    mutationFn: async () => {
+      // Your name first, where you gave none: the door shows it, and a refusal makes no card.
+      const typed = yourName.trim();
+      if (asksName && typed !== '' && tenantId) {
+        try {
+          await memberApi.setMine(tenantId, { displayName: typed });
+        } catch (err) {
+          throw new NameNotSaved(err);
+        }
+        await queryClient.invalidateQueries({ queryKey: ['members', tenantId] });
+      }
+      return { gift: await makeGift(cardLocale), name: asksName ? typed || null : storedName };
+    },
+    onSuccess: ({ gift, name }) => {
+      // The card names the person the door will, unless it was typed over.
+      if (name) setGiver((before) => (before === (user?.name ?? '') ? name : before));
       setMade(gift);
       setCopied(false);
       void queryClient.invalidateQueries({ queryKey: ['gifts', 'mine'] });
@@ -233,6 +282,10 @@ const Give: React.FC = () => {
 
   /** Why no card was made: the page's own sentence where it has one, else the server's, in the page's language. */
   const madeRefusal = (err: unknown): string => {
+    if (err instanceof NameNotSaved) {
+      const code = (err.why as { response?: { data?: { error?: unknown } } })?.response?.data?.error;
+      return code === 'sender_name_refused' ? t('tenants.sender.name.refused') : linkRefusal(err.why, locale, t);
+    }
     const refused = cardRefused(err);
     return refused ? t(CARD_REFUSED[refused]) : linkRefusal(err, locale, t);
   };
@@ -319,6 +372,25 @@ const Give: React.FC = () => {
             <p className={SENTENCE}>{t(noCard)}</p>
           ) : (
             <>
+              {asksName && (
+                <div>
+                  <label htmlFor="your-name" className={LABEL}>
+                    {t('tenants.sender.name')}
+                  </label>
+                  <p id="your-name-hint" className="text-base text-gray-800">
+                    {t('give.yourName.hint')}
+                  </p>
+                  <input
+                    id="your-name"
+                    aria-describedby="your-name-hint"
+                    autoComplete="name"
+                    maxLength={60}
+                    value={yourName}
+                    onChange={(e) => setYourName(e.target.value)}
+                    className={FIELD}
+                  />
+                </div>
+              )}
               <div>
                 <label htmlFor="card-locale" className={LABEL}>
                   {t('give.language')}
