@@ -207,12 +207,16 @@ describe('the operating UI boots in a real browser', () => {
       // each migration's section, so its summary appears only once the
       // screen's own fetch has answered; `Loading…` never says it.
       const summary = 'What this means and what you can do';
+      // A locator, NOT `waitForFunction` with a string: since 0158 T3 the
+      // appliance serves `script-src 'self'`, and Playwright polls a string
+      // predicate by `eval`ing it in the page, which that policy refuses. The
+      // first check runs outside the page's CSP, so the string form passed
+      // whenever the fold was already drawn and threw an EvalError (not a
+      // timeout) whenever it had to poll — the PGlite night of 2026-12-10.
       await r.page
-        .waitForFunction(
-          `document.body.textContent && document.body.textContent.includes(${JSON.stringify(summary)})`,
-          undefined,
-          { timeout: 15_000 },
-        )
+        .getByText(summary)
+        .first()
+        .waitFor({ state: 'attached', timeout: 15_000 })
         // Only the wait running out: the checks below then say what the
         // screen shows instead. Anything else, a page gone, is thrown.
         .catch((err: unknown) => {

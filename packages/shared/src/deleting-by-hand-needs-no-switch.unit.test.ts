@@ -12,16 +12,17 @@
  * Every delete is two presses on the page already, and the switch checked
  * nothing about WHICH item may go; gates 2 to 7 do.
  *
- * The switch left traces that would bring it back quietly: a column still in
- * the schema, a key the appliance still parses so an old file loads, and a
- * refusal code three layers knew. So this holds:
+ * The switch left traces that would bring it back quietly: a column in the
+ * schema (dropped by ledger 0076 in alpha.32, workplan 0173 T2), a key the
+ * appliance still parses so an old file loads, and a refusal code three
+ * layers knew. So this holds:
  *
  * 1. `not_enabled` is not a refusal code any more, and stops no run.
  * 2. No shipped code in `apps/` or `packages/` reads `allowApplyDeletions` or
  *    `allow_apply_deletions`, comments aside, except the places named in
  *    `ALLOWED` with how many times: the appliance's parser and its one
- *    warning, the ledger's schema (the column waits for a later release to
- *    drop it), and the managed PATCH that refuses the old key by name.
+ *    warning, and the managed PATCH that refuses the old key by name. The
+ *    ledger's schema is no longer one: its column is dropped.
  * 3. A mapping file saying `false` still loads, and is warned about once;
  *    `true` and absent say nothing. That its deletions are not refused is
  *    shown on the appliance's own path by
@@ -48,10 +49,6 @@ const ALLOWED: Record<string, { readonly count: number; readonly why: string }> 
   'packages/shared/src/config.ts': {
     count: 9,
     why: 'the field, its strict boolean parse (so an old file loads), and ignoredDeleteSwitchWarning',
-  },
-  'packages/ledger/src/schema-pg.ts': {
-    count: 2,
-    why: 'the column, unread, until a later release drops it',
   },
   'apps/api/src/routes/migrations/operating-routes.ts': {
     count: 3,

@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-08 (update this block at the end of every session)
 
+**2026-12-08, later: T9 merged for alpha.32.** #2366 merged at 11:04:25 UTC as `133ea22e`. After
+#2368 and #2369 brought the stored credentials' format 2 to `main` (workplan 0186), the branch
+took `main` in (`fc973223`) and the runs went once more, each green on its first attempt: Windows
+payload run 48037399012 (#109), E2E (self-hosted) on Postgres, run 48037398480 (#717), and on
+PGlite, run 48039199145 (#718), whose carry-over gate ran. #2363, the appliance screens' policy
+(workplan 0158 T3), came in after those runs (`f72eb864`). On `main` at `133ea22e`, which holds
+both, the scheduled PGlite night, run 48058105830 (#719), ran the new leg and passed. T8 waits,
+per D4.
+
 **2026-12-08: T9 proved on the stack, on `157a32a7`; not merged.** Every run below on the
 branch's head `157a32a7`, green on its first attempt:
 - **Windows payload run 47950962704 (#107)**, 00:08 to 00:09 UTC: `build` and both smoke legs
@@ -336,7 +345,7 @@ before T5.
 | T6 The tests' engine | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28: the rehearsals of live's SQL on PostgreSQL 18, the rest on 19 (D5 (c)) | S. |
 | T7 Docs and the release notes | builder | ✅ **Merged with T2** as #2293 (`db6d626a`), 2026-12-02, in alpha.28; the drill reads the carry-over since #2314 (`b292fc63`, 2026-12-03, alpha.28) | S. |
 | T8 The old engine and the carry-over removed | builder | 🕓 Per D4 | S. |
-| T9 A second upgrade leg, from the last PostgreSQL 18 release | builder | 🟡 **Built 2026-12-07 for alpha.32, in CI only; proved 2026-12-08 on `157a32a7`; not merged**: Windows payload 47950962704, E2E (self-hosted) 47950993099 (Postgres) and 47952434960 (PGlite) green (Status) | The gap #2296's review recorded (Status, 2026-12-02): since alpha.28 was published, the upgrade gates start from a PostgreSQL 19 release, so the carry-over and its way back run in none of them. A second leg starts from the last PostgreSQL 18 release, alpha.27, for as long as D4 keeps the carry-over shipping (§7.1). The owner, 2026-12-06: *"7 yes"* (Status). Built 2026-12-07: `e2e.yml`'s PGlite night (carried over, every row, restarted, the way back) and a second leg of `windows-payload.yml`'s smoke (no restart there: its time is full); both end with T8, held by `a-carry-over-no-gate-tried.unit.test.ts`. |
+| T9 A second upgrade leg, from the last PostgreSQL 18 release | builder | ✅ **Merged 2026-12-08 at 11:04 UTC** as #2366 (`133ea22e`), for alpha.32, in CI only: proved on `157a32a7` (Windows payload 47950962704, E2E (self-hosted) 47950993099 on Postgres and 47952434960 on PGlite) and again on `fc973223` (48037399012, 48037398480 and 48039199145), all green (Status) | The gap #2296's review recorded (Status, 2026-12-02): since alpha.28 was published, the upgrade gates start from a PostgreSQL 19 release, so the carry-over and its way back run in none of them. A second leg starts from the last PostgreSQL 18 release, alpha.27, for as long as D4 keeps the carry-over shipping (§7.1). The owner, 2026-12-06: *"7 yes"* (Status). Built 2026-12-07: `e2e.yml`'s PGlite night (carried over, every row, restarted, the way back) and a second leg of `windows-payload.yml`'s smoke (no restart there: its time is full); both end with T8, held by `a-carry-over-no-gate-tried.unit.test.ts`. |
 
 ## 1. In short
 
