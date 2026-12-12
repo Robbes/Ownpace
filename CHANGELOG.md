@@ -33,6 +33,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Three test files that start a database get the time their siblings get** (main's CI on
+  `133ea22e`, 2026-12-08). `a-grant-link-for-a-microsoft-account`,
+  `a-grant-link-for-a-dropbox-account` and `a-link-that-can-be-reported` start PGlite and run both
+  migration chains in `beforeAll`, which had 30 s; most route suites that do the same allow 120 s,
+  a few 60 s. On main's loaded run the first of them needed about 40 s and its hook timed out, with
+  every test passing. All three now allow 120 s; no product code changes.
+
 - **pg-boss 12.41.0** (Dependabot #2356), published on npm on 2026-12-04 at 02:18 UTC, so past the
   three-day floor. Its job schema stays at version 48, as 12.40.1's, so `PG_BOSS_SCHEMA_VERSION`
   holds and nothing in the database moves. Read from the package's own code, 12.40.1's and
