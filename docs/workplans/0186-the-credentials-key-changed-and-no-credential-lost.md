@@ -2,7 +2,24 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-07 (update this block at the end of every session)
+## Status — 2026-12-08 (update this block at the end of every session)
+
+**2026-12-08: T1 to T6 and T9 merged for alpha.32; T7 and T8 are the operator's, after its
+deploy.** Times are UTC.
+- **T1, T2 and T4** merged at 09:44:23 as #2368 (`0490e85f`). On its head `a25df178`, each green
+  on its first attempt: E2E (self-hosted) on Postgres, run 48028082996 (#713), and on PGlite, run
+  48029682061 (#714); then, last, E2E (managed), run 48031133151 (#675).
+- **T3, T5, T6 and T9** merged at 10:12:22 as #2369 (`a8918a95`). Its branch was built on
+  #2368's, and taking `main` in after #2368's squash changed no file. On its head `a35d4e65`,
+  each green on its first attempt: E2E (self-hosted) on Postgres, run 48032565562 (#715), and on
+  PGlite, run 48034325623 (#716); then E2E (managed), run 48035923169 (#676). No E2E lane rotates
+  a key (§4): the rotation's proof is `every-row-onto-the-current-key.integration.test.ts`, as the
+  entry below says.
+- **On `main` at `133ea22e`**, which holds both, the scheduled runs were green: the PGlite night,
+  run 48058105830 (#719), from 12:17, and E2E (managed), run 48084956930 (#677), from 14:44, the
+  managed lane's first scheduled run on code that writes format 2.
+- **Left:** T7, the rehearsal on the OTA stack after alpha.32's deploy, and T8, live's rotation a
+  day after that deploy is proven, both the operator's (Decision 5).
 
 **2026-12-08, later: T3, T5, T6 and T9 built; not merged.** On branch
 `claude/ownpace-public-readiness-y7orc6-a32-key-rotation`, a draft pull request onto T1's branch,
@@ -89,15 +106,15 @@ before they are answered; the tasks below are sized on the advice.
 | Task | State | Note |
 |---|---|---|
 | T0 This plan | ✅ Written 2026-12-07 | §1 to §11. |
-| T1 The dispatcher and format 2 | 🔨 Built 2026-12-08, not merged | M. `packages/core/src/secrets.ts`. §3. Draft pull request onto this plan's branch. |
-| T2 Two keys from the environment | 🔨 Built 2026-12-08, not merged | S. §4. Decision 3. The same pull request. |
-| T3 The rotation job | 🔨 Built 2026-12-08, not merged | M. `operator.sh secrets rotate`. §5. Decision 2. A second draft pull request, onto T1's. |
-| T4 The proof that every row moved | 🔨 Built 2026-12-08, not merged | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
-| T5 The key's scripts | 🔨 Built 2026-12-08, not merged | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
-| T6 The papers | 🔨 Built 2026-12-08, not merged | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
+| T1 The dispatcher and format 2 | ✅ **Merged 2026-12-08 at 09:44 UTC** as #2368 (`0490e85f`), for alpha.32 | M. `packages/core/src/secrets.ts`. §3. Draft pull request onto this plan's branch. |
+| T2 Two keys from the environment | ✅ **Merged 2026-12-08 at 09:44 UTC** as #2368 (`0490e85f`), for alpha.32 | S. §4. Decision 3. The same pull request. |
+| T3 The rotation job | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | M. `operator.sh secrets rotate`. §5. Decision 2. A second draft pull request, onto T1's. |
+| T4 The proof that every row moved | ✅ **Merged 2026-12-08 at 09:44 UTC** as #2368 (`0490e85f`), for alpha.32 | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
+| T5 The key's scripts | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
+| T6 The papers | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
 | T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |
 | T8 Live's rotation | 📋 Decided 2026-12-07: the operator's, a day after alpha.32's deploy is proven | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
-| T9 The appliance | 🔨 Built 2026-12-08, not merged: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
+| T9 The appliance | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)
 
