@@ -13,7 +13,11 @@ musl 1.2.6-r7, openssl 3.5.10-r0 and zlib 1.4-r0. So the step, its comment and t
 change 7 go, in a pull request that carries #2357's pin. The index's digest, `69447917…`, was
 read on 2026-12-07 through mirror.gcr.io, as Docker Hub answered 429 that hour: the same digest
 Dependabot took, listing amd64 and arm64. Kept current, not a security fix: the image scan read
-GoAccess on 3.24.4 at 0 critical and 0 high (run 47781792815).
+GoAccess on 3.24.4 at 0 critical and 0 high (run 47781792815). Before the merge, on 2026-12-12,
+Alpine's release notes for 3.25.0 were read, the announcement and the wiki's notes, as
+`.github/dependabot.yml` asks on a new Alpine line: BusyBox 1.38, as this build now expects; what
+3.25 removes or deprecates (PostgreSQL 16, Kea's control agent, raspberrypi-userland,
+py3-pycryptodomex, pipewire-launcher.sh, tiledb) is nothing this image installs.
 
 **2026-12-06: the identity provider to Zitadel v4.21.0 in alpha.32.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 2,
 *"2 yes"*: the pin moves from v4.20.6 to v4.21.0 in alpha.32, by the procedure v4.20.6 followed
