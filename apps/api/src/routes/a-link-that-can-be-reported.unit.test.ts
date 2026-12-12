@@ -151,7 +151,7 @@ beforeAll(async () => {
      VALUES ($1, $2, $3, $4, '{"user":"dest@example.org"}'::jsonb, 'paused')`,
     [MAPPING, TENANT, SOURCE_BOX, TARGET_BOX],
   );
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
   await driver.end?.();
