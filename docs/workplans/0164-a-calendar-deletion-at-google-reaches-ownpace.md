@@ -2,7 +2,12 @@
 
 > **In one line:** An event deleted in a Google calendar during a migration reaches *Deleted on the old system* as a reported removal, so its copy can be removed through the gated path: by hand, as today; in bulk, with one confirmation; and by itself only if the owner changes the rule that forbids it.
 
-## Status — 2026-12-07 (update this block at the end of every session)
+## Status — 2026-12-12 (update this block at the end of every session)
+
+**2026-12-12: F13 merged for alpha.32.** Ledger 0076's `apply_receipt_one_queued` merged at 22:07:19
+UTC as #2364 (`e0e4cee3`), with 0173 T2 and 0180 L1; its E2E runs are in 0173's entry of the same
+day. Before the merge, an operator's read-only count on live and on the OTA stack found no row
+queued twice, so 0076 has nothing to refuse there.
 
 **2026-12-07: F13 built, not merged.** On `claude/ownpace-public-readiness-y7orc6-a32-one-way-batch`, from `main` at `856e04f6`, one draft pull request
 for alpha.32's one-way batch with 0173 T2 and 0180 L1. The enqueue is `queueApply` in
@@ -508,7 +513,7 @@ Read for this plan, on `main` at `8b8fac07`:
 | T3b A keep ends when its earlier export is current again | builder | ✅ **Merged** with T3a, as #2036 on 2026-11-22 at about 15:51 UTC (`238142ca`) | The keep fix's follow-up: `clearEarlierExport` clears the keep with the mark, called by the pass before any rewrite, so a later deletion is offered afresh, the document edited in between or not. Decided from `clearAbsent`'s rule, not left to the owner |
 | T4 Removal by itself | builder | 🅿️ **Parked** | §4.3. Only if the owner changes hard rule 2 and ADR-0024 |
 | T5 The owner's test | owner | 📋 **Proposed** | §6. An event with the owner's second address as its only guest, deleted at Google, applied, no mail |
-| F13 One queued apply job per row | builder | 🔨 **Built 2026-12-07, not merged** (ledger 0076, the batch's draft pull request); decided 2026-12-06 for alpha.32 | The follow-up of 2026-11-21 (Status): two presses of one row in the same moment can queue two jobs. A unique index allows one queued apply job per row; a migration, in alpha.32's one-way batch with 0173 T2 and 0180 L1. The owner, 2026-12-06: *"1 yes"* (Status). |
+| F13 One queued apply job per row | builder | ✅ **Merged 2026-12-12** (#2364, ledger 0076); decided 2026-12-06 for alpha.32 | The follow-up of 2026-11-21 (Status): two presses of one row in the same moment can queue two jobs. A unique index allows one queued apply job per row; a migration, in alpha.32's one-way batch with 0173 T2 and 0180 L1. The owner, 2026-12-06: *"1 yes"* (Status). |
 
 ## 1. Why
 

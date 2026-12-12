@@ -2,7 +2,15 @@
 
 > **In one line:** The owner asked for *Turn on deleting by hand* to go, because every delete already asks for a second press; this plan maps where ADR-0024's gate 1 lives and what it still protects, and removes it in alpha.21, with no switch to turn it off (§10).
 
-## Status — 2026-12-07 (update this block at the end of every session)
+## Status — 2026-12-12 (update this block at the end of every session)
+
+**2026-12-12: the column's drop merged for alpha.32 (T2).** Times are UTC. Ledger 0076 merged at
+22:07:19 as #2364 (`e0e4cee3`), alpha.32's one-way batch with 0180 L1 and 0164 F13. On its head
+`2bc301f8`, each green on its first attempt: E2E (self-hosted) on PostgreSQL, run 49029413815
+(#729), and on PGlite, run 49030340982 (#730); then, last, E2E (managed), run 49031450916 (#682).
+Before the merge, an operator's read-only count on live and on the OTA stack found no row of `xl`
+and no row queued twice: all five counts were 0. Live's deploy of alpha.32 is one-way, and its sheet
+reads live once more right before the copy is taken.
 
 **2026-12-07: the column's drop is built, not merged (T2).** On `claude/ownpace-public-readiness-y7orc6-a32-one-way-batch`, from `main` at `856e04f6`,
 one draft pull request for alpha.32's one-way batch with 0180 L1 and 0164 F13. Ledger 0076 drops
@@ -85,7 +93,7 @@ their answers.
 |---|---|---|---|
 | T0 The single press ignores a double click | builder | ✅ Built | §10. #2158, with the rest, for alpha.21. |
 | T1 Gate 1 out of core, the shared contract and the appliance | builder | ✅ Built | §10. #2158. `not_enabled` left the closed set; the appliance's key is read only to warn. |
-| T2 Managed: the routes and jobs stop reading the column | builder | ✅ Built | §10. #2158. No migration; the column is dropped in a later release. **2026-12-06: the column is dropped in alpha.32**, in one one-way batch with 0180 L1 and 0164 F13; the owner: *"1 yes"* (Status). **2026-12-07: the drop built, not merged**: ledger 0076, on the batch's draft pull request (Status). |
+| T2 Managed: the routes and jobs stop reading the column | builder | ✅ Built; the drop ✅ merged 2026-12-12 (#2364) | §10. #2158. No migration; the column is dropped in a later release. **2026-12-06: the column is dropped in alpha.32**, in one one-way batch with 0180 L1 and 0164 F13; the owner: *"1 yes"* (Status). **2026-12-07: the drop built, not merged**: ledger 0076, on the batch's draft pull request (Status). **2026-12-12: the drop merged** as #2364 (Status). |
 | T3 The Deletions page and its words, EN and NL | builder | ✅ Built | §10. #2158. The owner read the Dutch on 2026-11-25. |
 | T4 Docs and the ADR amendments | builder | ✅ Built | §10. #2158. `site/legal/README.md` goes with T5. |
 | T5 The legal words: terms §2 and alpha §8 | builder + owner | ✅ Built | §10. EN and NL, in place under 1.0 (Q4, answered 2026-11-25), in the same pull request. The owner read the Dutch on 2026-11-25: *bestemming* for *doel*. |
