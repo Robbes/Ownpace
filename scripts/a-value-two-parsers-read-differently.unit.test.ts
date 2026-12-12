@@ -46,6 +46,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import {
   mkdtempSync,
   writeFileSync,
@@ -115,6 +116,31 @@ describe('the file this repository ships is accepted', () => {
       ].join('\n'),
     );
     expect(verdict.ok, verdict.output).toBe(true);
+  });
+});
+
+describe('the previous key a rotation holds (workplan 0186 T2)', () => {
+  // Generated here; no key is written down. A previous key read differently by
+  // the api and the worker is the 2026-09-08 failure for every row a rotation
+  // has not moved yet, so it is judged as the current key is.
+  it('accepts both keys as the bring-up writes them, bare hex', () => {
+    const verdict = check(
+      [
+        `SECRET_ENCRYPTION_KEY=${randomBytes(32).toString('hex')}`,
+        `SECRET_ENCRYPTION_KEY_PREVIOUS=${randomBytes(32).toString('hex')}`,
+        '',
+      ].join('\n'),
+    );
+    expect(verdict.ok, verdict.output).toBe(true);
+  });
+
+  it('refuses a previous key two parsers would read differently, naming it and not its value', () => {
+    const value = randomBytes(32).toString('hex');
+    const verdict = check(`SECRET_ENCRYPTION_KEY_PREVIOUS="${value}\\n"\n`);
+    expect(verdict.ok).toBe(false);
+    expect(verdict.output).toContain('SECRET_ENCRYPTION_KEY_PREVIOUS');
+    expect(verdict.output).toContain('the previous key a\nrotation holds');
+    expect(verdict.output).not.toContain(value.slice(0, 8));
   });
 });
 

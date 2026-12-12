@@ -87,7 +87,12 @@ Edit `deploy/selfhost/.env`:
 - **Credential variables** — your mapping references secrets by **env var name**
   (`tokenFromEnv` / `passwordFromEnv`), never inline. Add those variables here,
   e.g. `SOURCE_OAUTH_TOKEN=…`, `TARGET_JMAP_PASSWORD=…`, and match the names in
-  your mapping (step 3).
+  your mapping (step 3). The appliance stores no credential of its own, so it
+  needs no `SECRET_ENCRYPTION_KEY` and has no key to rotate. If a later
+  release stores one, its key goes in `/data/keys/credentials.key` (`0600`,
+  made at the first store), the previous key during a rotation beside it as
+  `credentials.previous.key`, and the two variables of the managed edition
+  win when set (ADR-0037, amendment of 2026-12-08).
 - Optional: `SELFHOST_BIND` (default `127.0.0.1` — localhost only).
   ⚠️ Setting it to `0.0.0.0` exposes **the whole appliance** to the LAN, not
   just `/status`: the UI, and with it the destructive routes — `apply` for

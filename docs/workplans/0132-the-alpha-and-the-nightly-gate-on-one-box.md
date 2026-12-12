@@ -2,7 +2,88 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-05 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-06, evening: live runs `v0.2.0-alpha.30`, one-way over alpha.28 by pg-boss's version
+alone, on a copy of alpha.28's databases (T6).** The owner deployed it the evening of its tag, in
+one run of alpha.28's `deploy-live.sh`, the checkout's, pasting the sheet's checked blocks one at
+a time. Live never took alpha.29, so this deploy carries alpha.29's changes too. Times are UTC, on
+2026-12-06 unless a day is named. No values.
+
+- **The deploy log (T6 step 9).** 2026-12-06, `v0.2.0-alpha.30`: took at 20:40:06; one-way.
+  - The tag is tag object `628803d7…` on `3a1d1ae5` (the fold, #2337), made on 2026-12-06 at
+    14:00 by Release run 47657967115. Its message names *Proved by: CI run #7109, Security Scan
+    run #7330 on main, its image scan, Security Scan run #7332, windows-payload run #103* and the
+    gate scan, run 47658095931.
+  - The owner waived its counted nights (`WAIVER_VERSIONS`, #2338, in the owner's words of
+    2026-12-06). Block 6d cited the tag message's waiver line in `deploys.log` at 20:45:33.
+  - One-way, as the dry run said, for one reason: pg-boss's version moved from 12.40.0 to
+    12.40.1 (#2330). Its job schema stayed at version 48, and no migration moved in either chain;
+    no identity-provider pin, no key, no unit, no page added. The privacy texts changed only in
+    their internal note on the visits, which the site does not publish (6f read it absent). Two
+    images moved: the site's nginx, a local build named by the hash of its instructions, which now
+    ends as `101:101` (#2321), and Node 26.14.0 under the api and the worker (#2330). Of the
+    scripts the deploy and its checks run, four changed: `nginx/Dockerfile` and `www.yml` with the
+    site's image, `operator.sh` by its new verb `numbers` (#2323), and `site-visits.sh` by the
+    visits' totals by day and by week (#2320).
+- **The self-hosted runner, stopped for the deploy (R1).** It was stopped after a check that it
+  ran no job, so no E2E run could start on the Docker daemon live shares, and it started again at
+  R2.
+- **The site's new image, built by name before the hold (R1b)**, from Docker Hub and Alpine's
+  mirror, its user `101:101`; Node's base was fetched for the api's and the worker's builds.
+- **Read-only checks first (0a to 0d)**, each as the sheet expects. The line in which the daily
+  duties keep the copy before alpha.28 was again missing from what 0a reads of their log, while
+  `all 8 duties passed` was there.
+- **The hold (T6 step 2)** went on at 20:29:31, with no pass in flight. The site's visits since the
+  last daily duties were counted by hand inside it (2b), before block 4 made the site's container
+  again.
+- **The dry run (block 3)** exited 0 and said one-way, naming pg-boss's version and nothing else.
+  - 3a deleted the copy taken before alpha.28 (5 entries, of alpha.26's databases), on the
+    owner's yes of 2026-12-06. The take would otherwise have kept that copy and taken none of
+    alpha.28's.
+  - 3b as the sheet expects: the take would now take the copy.
+- **The take (block 4)** at 20:40:06: one-way. The database, the pooler and the identity provider
+  ran on as they were, since none of their images moved; the api, the web app and the worker were
+  made again on alpha.30's images, and the site's container on its new image. The app answered
+  with alpha.30's commit, and the exposure check passed.
+- **The copy before alpha.30 (block 5)** was taken at 20:37:45, 5 entries, of alpha.28's
+  databases, the identity provider's included. The daily duties keep it for at most 7 days: its
+  last day starts on 2026-12-11 at 19:37, it can go from 2026-12-12 at 19:37, and the daily
+  duties delete it at their run on 2026-12-13.
+- **After the take (blocks 6a to 6g):**
+  - the api and the worker at `3a1d1ae5`, on pg-boss: Node 26.14.0, ten Debian packages and no
+    system OpenSSL; the worker at its size;
+  - the database, the pooler and the identity provider up since before the deploy, on the same
+    images and the same v4.20.6; the database, the pooler, the web image and the site's nginx
+    with OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r32, the database keeping libxml2 2.13.9-r5;
+  - the site's container on its new image as `101:101`, every process in it as uid 101 and none
+    as root, healthy since 20:39:35 and answering from inside. GEN-21 of the outside check of
+    2026-12-05 (0006 §Z), fixed by #2321, is fixed on live from here;
+  - 17 job queues, none failed, and the tick holding while the hold was on; no schema refusal in
+    the worker's or the api's logs;
+  - PostgreSQL 18.7, pg-boss's schema at version 48, no ledger migration after 0075, and managed
+    migrations to 0070 with no new one; 0070's applied time the one alpha.26's deploy wrote, so
+    the database is the one that ran;
+  - the site served from the tag, as the sheet expects: the legal texts at their versions and
+    dates, §9's row and the country line in both languages, the four plans and no page naming
+    Extra large, and the calculator's hash the same in the site's config and in its header on
+    both calculator pages;
+  - the identity provider with its organisations as `setup-zitadel.sh` expects them, and the
+    owner's own sign-in to live working.
+- **The hold went off (block 7)** at 20:49:48, after 20 minutes and 17 seconds. 7b's checks were as
+  the sheet expects: no hold open, no pass in flight, the box checks on time, and the copy as
+  block 5 showed it. `operator.sh numbers`, new in this deploy, answered and exited 0; its numbers
+  are the owner's.
+- **The first daily duties after the deploy (7c and 7d)**, on 2026-12-07:
+  - They ran at 13:17 from alpha.30's checkout, and all 8 duties passed. The visits duty ran
+    alpha.30's `site-visits.sh` for the first time: the totals by day and by week and the page
+    drawn from them are both there. GoAccess's image did not move: BusyBox 1.37.0-r32, and no
+    OpenSSL. The line in which the duties keep the copy before alpha.30, on day 1 of 7, was again
+    missing from what 7c reads of their log; the copy was as block 5 showed it, its entries and
+    its note unchanged.
+  - 7d: the 17 job queues on pg-boss, none failed, and `operator.sh jobs` exiting 0.
+- **Next.** The copy before alpha.30 has its last day from 2026-12-11 at 19:37: the next deploy
+  comes before then, or once the copy can go, from 2026-12-12 at 19:37.
 
 **2026-12-05, morning: live runs `v0.2.0-alpha.28`, reversible from alpha.26, on a copy of
 alpha.26's databases (T6).** The owner deployed it two days after its tag, in one run of

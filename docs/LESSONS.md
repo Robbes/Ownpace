@@ -126,6 +126,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/e2e.yml`
 
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-domain-the-self-hosted-gate-never-sees](../scripts/a-domain-the-self-hosted-gate-never-sees.unit.test.ts) — The self-hosted gate seeds every domain the appliance it starts is configured to sync (workplan 0113 T8).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
@@ -238,6 +239,8 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/windows-payload.yml`
 
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+- [a-colon-powershell-read-as-a-scope](../scripts/a-colon-powershell-read-as-a-scope.unit.test.ts) — A COLON POWERSHELL READ AS A SCOPE: one sentence in a Windows smoke step, "…pglite\PG_VERSION stayed $versionBefore: nothing was carried over.", stopped both upgrade legs of `windows-payload.yml` before a line of the step ran (run 479477…
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
@@ -615,6 +618,10 @@ reading a file drops off its entry by itself.
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
+### `apps/api/src/scripts/secret-rotation.ts`
+
+- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
 ### `apps/api/src/scripts/seed-managed.ts`
 
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
@@ -683,6 +690,14 @@ reading a file drops off its entry by itself.
 - [an-integration-test-is-handed-its-database](../scripts/an-integration-test-is-handed-its-database.unit.test.ts) — AN INTEGRATION TEST IS HANDED ITS DATABASE.
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
 
+### `apps/selfhost/src/static-ui.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
+### `apps/selfhost/src/what-a-browser-may-do.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
 ### `apps/web/Dockerfile`
 
 - [a-base-image-that-carried-what-nothing-runs](../scripts/a-base-image-that-carried-what-nothing-runs.unit.test.ts) — A BASE IMAGE THAT CARRIED WHAT NOTHING RUNS (workplan 0146 T12).
@@ -715,6 +730,7 @@ reading a file drops off its entry by itself.
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
 - [the-headers-nobody-read-through-the-front](../scripts/the-headers-nobody-read-through-the-front.unit.test.ts) — THE HEADERS NOBODY READ THROUGH THE FRONT (workplan 0158 T4).
 - [what-a-browser-may-do-with-the-app](../scripts/what-a-browser-may-do-with-the-app.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APP (workplan 0158).
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `apps/web/src/AppRoutes.tsx`
 
@@ -1222,6 +1238,7 @@ reading a file drops off its entry by itself.
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [one-rule-for-a-release-tag](../scripts/one-rule-for-a-release-tag.unit.test.ts) — ONE RULE FOR A RELEASE TAG, IN TWO SCRIPTS (workplan 0146 T5, 0132 T6 (a) and T1b).
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 
 ### `deploy/compose/db-roles.sh`
 
@@ -1340,6 +1357,7 @@ reading a file drops off its entry by itself.
 - [one-rule-for-a-release-tag](../scripts/one-rule-for-a-release-tag.unit.test.ts) — ONE RULE FOR A RELEASE TAG, IN TWO SCRIPTS (workplan 0146 T5, 0132 T6 (a) and T1b).
 - [one-stack-one-env](../scripts/one-stack-one-env.unit.test.ts) — ONE STACK, ONE `.env` — AND A WRITE THAT DOES NOT QUIETLY FORK IT.
 - [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
 - [the-alias-that-shadowed-the-front](../scripts/the-alias-that-shadowed-the-front.unit.test.ts) — THE ALIAS THAT SHADOWED THE FRONT.
@@ -1368,6 +1386,7 @@ reading a file drops off its entry by itself.
 - [one-stack-one-env](../scripts/one-stack-one-env.unit.test.ts) — ONE STACK, ONE `.env` — AND A WRITE THAT DOES NOT QUIETLY FORK IT.
 - [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 - [rotate-db-passwords](../scripts/rotate-db-passwords.unit.test.ts) — PASSWORDS THE REPOSITORY PRINTS, CHANGED WITHOUT PRINTING THE NEW ONES (workplan 0132 T0 step 2, T2).
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [the-alias-that-shadowed-the-front](../scripts/the-alias-that-shadowed-the-front.unit.test.ts) — THE ALIAS THAT SHADOWED THE FRONT.
 - [two-readings-of-one-env-file](../scripts/two-readings-of-one-env-file.unit.test.ts) — ONE .env, READ THREE DIFFERENT WAYS, AND THE THIRD WAS NOBODY'S JOB.
 
@@ -1450,6 +1469,7 @@ reading a file drops off its entry by itself.
 - [a-policy-link-that-answers](../scripts/a-policy-link-that-answers.unit.test.ts) — A POLICY LINK THAT ANSWERS (workplan 0139 T10 (a)).
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
+- [a-previous-key-both-processes-hold](../scripts/a-previous-key-both-processes-hold.unit.test.ts) — A PREVIOUS KEY BOTH PROCESSES HOLD (workplan 0186 T2, §4).
 - [a-provider-skipped-in-silence](../scripts/a-provider-skipped-in-silence.unit.test.ts) — A PROVIDER SKIPPED IN SILENCE IS A BUTTON SOMEBODY LOOKS FOR.
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
@@ -1520,6 +1540,7 @@ reading a file drops off its entry by itself.
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
 - [a-port-the-gate-assumed](../scripts/a-port-the-gate-assumed.unit.test.ts) — A PORT THE GATE ASSUMED.
+- [a-previous-key-both-processes-hold](../scripts/a-previous-key-both-processes-hold.unit.test.ts) — A PREVIOUS KEY BOTH PROCESSES HOLD (workplan 0186 T2, §4).
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
@@ -1567,6 +1588,7 @@ reading a file drops off its entry by itself.
 - [one-stack-one-env](../scripts/one-stack-one-env.unit.test.ts) — ONE STACK, ONE `.env` — AND A WRITE THAT DOES NOT QUIETLY FORK IT.
 - [pasteable-hints](../scripts/pasteable-hints.unit.test.ts) — A command a script prints for a human to paste is part of its interface, and it is expanded by the OPERATOR'S shell before it ever reaches a container.
 - [rotate-db-passwords](../scripts/rotate-db-passwords.unit.test.ts) — PASSWORDS THE REPOSITORY PRINTS, CHANGED WITHOUT PRINTING THE NEW ONES (workplan 0132 T0 step 2, T2).
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
 - [status-page](../scripts/status-page.unit.test.ts) — The status page's configuration says what we think it says (workplan 0094).
@@ -1613,6 +1635,7 @@ reading a file drops off its entry by itself.
 - [a-switch-the-operator-read-otherwise](../scripts/a-switch-the-operator-read-otherwise.unit.test.ts) — A SWITCH THE OPERATOR READ OTHERWISE (workplan 0167 T7; ADR-0054).
 - [a-verb-three-files-have-to-agree-on](../scripts/a-verb-three-files-have-to-agree-on.unit.test.ts) — A SUB-COMMAND IS A HANDSHAKE BETWEEN THREE FILES, and none of them checks the other two.
 - [an-image-that-shipped-what-it-never-runs](../scripts/an-image-that-shipped-what-it-never-runs.unit.test.ts) — The API image carried the whole development tree, and ran none of it.
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
 ### `deploy/compose/own-addresses.sh`
@@ -1696,6 +1719,10 @@ reading a file drops off its entry by itself.
 - [a-password-the-repository-knows](../scripts/a-password-the-repository-knows.unit.test.ts) — A PASSWORD THE REPOSITORY KNOWS (workplan 0132 T2).
 - [rotate-db-passwords](../scripts/rotate-db-passwords.unit.test.ts) — PASSWORDS THE REPOSITORY PRINTS, CHANGED WITHOUT PRINTING THE NEW ONES (workplan 0132 T0 step 2, T2).
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
+
+### `deploy/compose/rotate-secret-key.sh`
+
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 
 ### `deploy/compose/seed-demo-dav-content.sh`
 
@@ -1862,6 +1889,7 @@ reading a file drops off its entry by itself.
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [one-rule-for-a-release-tag](../scripts/one-rule-for-a-release-tag.unit.test.ts) — ONE RULE FOR A RELEASE TAG, IN TWO SCRIPTS (workplan 0146 T5, 0132 T6 (a) and T1b).
 - [one-stack-one-env](../scripts/one-stack-one-env.unit.test.ts) — ONE STACK, ONE `.env` — AND A WRITE THAT DOES NOT QUIETLY FORK IT.
+- [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
 - [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
@@ -2615,6 +2643,10 @@ reading a file drops off its entry by itself.
 ### `packages/core/src/mapping-pattern.ts`
 
 - [a-refusal-that-links-its-guide](../scripts/a-refusal-that-links-its-guide.unit.test.ts) — A REFUSAL THAT LINKS ITS GUIDE (workplan 0148 T7, the second half).
+
+### `packages/core/src/secrets.ts`
+
+- [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 
 ### `packages/core/src/verification.ts`
 
@@ -3659,8 +3691,13 @@ reading a file drops off its entry by itself.
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
 - [two-nights-read-from-the-record](../scripts/two-nights-read-from-the-record.unit.test.ts) — TWO NIGHTS READ FROM THE RECORD: the nights a release tag waits for were counted by a person reading two `gh run list` commands, and on 2026-10-06 the alpha was tagged on one green night of two (workplan 0141 T14).
 
+### `scripts/release-image-by-digest.sh`
+
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
 ### `scripts/release-line.json`
 
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
 - [every-release-is-a-starting-point](../scripts/every-release-is-a-starting-point.unit.test.ts) — EVERY RELEASE IS A STARTING POINT: the upgrade gates a pull request runs started from rc.1 (the shared chain) and alpha.1 (the managed chain) alone, so three releases later no pull request proved an upgrade from the release `ownpace-live…
 - [the-old-engine-only-carries-over](../scripts/the-old-engine-only-carries-over.unit.test.ts) — THE OLD ENGINE ONLY CARRIES OVER (workplan 0181 §3.2, D4, D5).
@@ -3742,6 +3779,10 @@ reading a file drops off its entry by itself.
 
 - [a-site-that-says-what-a-persons-page-says](../scripts/a-site-that-says-what-a-persons-page-says.unit.test.ts) — THE SITE SAYS WHAT A PERSON'S PAGE SAYS (workplan 0176 T15, with step A).
 
+### `scripts/the-old-engine-only-carries-over.unit.test.ts`
+
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
 ### `scripts/toolchain-split.unit.test.ts`
 
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
@@ -3755,6 +3796,10 @@ reading a file drops off its entry by itself.
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
+
+### `scripts/what-a-browser-may-do-with-the-app.unit.test.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `scripts/workplan-index.mjs`
 
@@ -3975,10 +4020,18 @@ reading a file drops off its entry by itself.
 
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
 
+### `test/e2e/selfhost-upgrade.e2e.test.ts`
+
+- [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts) — A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
 ### `test/e2e/selfhost-verification.e2e.test.ts`
 
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
+
+### `test/ui/appliance-ui.ui.test.ts`
+
+- [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `test/ui/managed-ui.ui.test.ts`
 
@@ -4076,6 +4129,19 @@ Reads:
 - `apps/api/src/index.ts`
 - `apps/web/src/pages/Login.tsx`
 - `deploy/compose/setup-zitadel.sh`
+
+### [a-carry-over-no-gate-tried](../scripts/a-carry-over-no-gate-tried.unit.test.ts)
+
+A CARRY-OVER NO GATE TRIED: from alpha.28's publication on, the upgrade gates started from a release on PostgreSQL 19, so the carry-over of an appliance's PGlite directory from PostgreSQL 18, and its way back, ran in none of them while e…
+
+Reads:
+
+- `.github/workflows/e2e.yml`
+- `.github/workflows/windows-payload.yml`
+- `scripts/release-image-by-digest.sh`
+- `scripts/release-line.json`
+- `scripts/the-old-engine-only-carries-over.unit.test.ts`
+- `test/e2e/selfhost-upgrade.e2e.test.ts`
 
 ### [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts)
 
@@ -4233,6 +4299,14 @@ Reads:
 - `docs/testing.md`
 - `scripts/clock-watch.mjs`
 - `site/security-txt.mjs`
+
+### [a-colon-powershell-read-as-a-scope](../scripts/a-colon-powershell-read-as-a-scope.unit.test.ts)
+
+A COLON POWERSHELL READ AS A SCOPE: one sentence in a Windows smoke step, "…pglite\PG_VERSION stayed $versionBefore: nothing was carried over.", stopped both upgrade legs of `windows-payload.yml` before a line of the step ran (run 479477…
+
+Reads:
+
+- `.github/workflows/windows-payload.yml`
 
 ### [a-command-the-docs-told-you-to-run](../scripts/a-command-the-docs-told-you-to-run.unit.test.ts)
 
@@ -4540,6 +4614,7 @@ Reads:
 - `deploy/compose/www.yml`
 - `docs/incident-runbook.md`
 - `docs/managed-bring-up.md`
+- `packages/core/src/secrets.ts`
 - `packages/scheduler/package.json`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
 - `pnpm-lock.yaml`
@@ -5765,6 +5840,15 @@ Reads:
 
 - `deploy/compose/managed.yml`
 - `deploy/compose/smoke-managed.sh`
+
+### [a-previous-key-both-processes-hold](../scripts/a-previous-key-both-processes-hold.unit.test.ts)
+
+A PREVIOUS KEY BOTH PROCESSES HOLD (workplan 0186 T2, §4).
+
+Reads:
+
+- `deploy/compose/managed.env.example`
+- `deploy/compose/managed.yml`
 
 ### [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts)
 
@@ -7722,6 +7806,20 @@ Reads:
 - `docs/rls-guide.md`
 - `packages/ledger/migrations/0001_baseline.sql`
 
+### [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts)
+
+THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
+
+Reads:
+
+- `deploy/compose/copy-before-update.sh`
+- `deploy/compose/env-read.sh`
+- `deploy/compose/env-upsert.sh`
+- `deploy/compose/managed.yml`
+- `deploy/compose/operator.sh`
+- `deploy/compose/rotate-secret-key.sh`
+- `deploy/compose/stack-kind.sh`
+
 ### [runs-without-a-transpiler](../scripts/runs-without-a-transpiler.unit.test.ts)
 
 The API image runs `node apps/api/src/index.ts`.
@@ -7795,6 +7893,7 @@ Reads:
 
 - `apps/api/src/scripts/operator-housekeeping.ts`
 - `apps/api/src/scripts/operator.ts`
+- `apps/api/src/scripts/secret-rotation.ts`
 - `apps/worker/src/cli/measure-google-sync.ts`
 - `apps/worker/src/jobs/managed-sync-tick.ts`
 - `packages/ledger/src/cutover-grace.ts`
@@ -8222,6 +8321,18 @@ Reads:
 - `apps/web/src/zod-without-eval.ts`
 - `deploy/compose/www-nginx.conf`
 - `test/ui/managed-ui.ui.test.ts`
+
+### [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts)
+
+WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
+
+Reads:
+
+- `apps/selfhost/src/static-ui.ts`
+- `apps/selfhost/src/what-a-browser-may-do.ts`
+- `apps/web/nginx.conf.template`
+- `scripts/what-a-browser-may-do-with-the-app.unit.test.ts`
+- `test/ui/appliance-ui.ui.test.ts`
 
 ### [what-build-is-this](../scripts/what-build-is-this.unit.test.ts)
 

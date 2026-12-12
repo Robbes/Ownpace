@@ -21,12 +21,13 @@ import { createRequire } from 'node:module';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { LAST_RELEASE_ON_POSTGRESQL_18 } from './previous-release.mjs';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OLD = 'pglite-postgres18';
 
-/** The last release whose appliance wrote PostgreSQL 18; the first on PGlite 0.6 follows it. */
-const LAST_RELEASE_ON_POSTGRESQL_18 = 'v0.2.0-alpha.27';
+/** The last release whose appliance wrote PostgreSQL 18, as a tag; the first on PGlite 0.6 follows it. */
+const LAST_TAG_ON_POSTGRESQL_18 = `v${LAST_RELEASE_ON_POSTGRESQL_18}`;
 
 /** What may name the old engine, besides tests. */
 const ALLOWED = new Set([
@@ -101,9 +102,9 @@ describe('the old engine, PGlite 0.5 under its own name', () => {
       oldestSupported: { ledger: string };
     };
     const oldest = line.releases.indexOf(line.oldestSupported.ledger);
-    const last18 = line.releases.indexOf(LAST_RELEASE_ON_POSTGRESQL_18);
+    const last18 = line.releases.indexOf(LAST_TAG_ON_POSTGRESQL_18);
     expect(oldest).toBeGreaterThanOrEqual(0);
-    expect(last18, `${LAST_RELEASE_ON_POSTGRESQL_18} is in the release line`).toBeGreaterThanOrEqual(0);
+    expect(last18, `${LAST_TAG_ON_POSTGRESQL_18} is in the release line`).toBeGreaterThanOrEqual(0);
     if (oldest <= last18) {
       expect(existsSync(join(REPO, 'packages', 'ledger', 'src', 'pglite-carry-over.ts'))).toBe(true);
       expect(existsSync(join(REPO, 'packages', 'ledger', 'src', 'pglite-carry-over-child.ts'))).toBe(true);

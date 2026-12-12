@@ -19,7 +19,9 @@
 #
 # For SECRET_ENCRYPTION_KEY that is not a configuration problem, it is data
 # loss: the api encrypts a credential under one value and a task cannot decrypt
-# it under the other. The failure surfaces as
+# it under the other. The same holds for SECRET_ENCRYPTION_KEY_PREVIOUS, the one
+# previous key held during a rotation (workplan 0186 §4): a process that read
+# it differently reads none of the rows still under it. The failure surfaces as
 #
 #     Authentication failed: encrypted secret may be tampered or encrypted
 #     with different key
@@ -398,7 +400,8 @@ if [ "$problems" -gt 0 ]; then
   echo "" >&2
   echo "This is refused rather than warned about because the damage is silent: the api" >&2
   echo "container and the task containers would hold DIFFERENT values for the same key," >&2
-  echo "each looking correct on its own. For SECRET_ENCRYPTION_KEY that means credentials" >&2
+  echo "each looking correct on its own. For SECRET_ENCRYPTION_KEY, or the previous key a" >&2
+  echo "rotation holds in SECRET_ENCRYPTION_KEY_PREVIOUS, that means credentials" >&2
   echo "written by one and unreadable by the other, surfacing much later as" >&2
   echo "'encrypted with different key' inside a sync pass." >&2
   if [ "$FIX" != 1 ]; then

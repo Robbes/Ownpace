@@ -2,7 +2,24 @@
 
 > **In one line:** An event deleted in a Google calendar during a migration reaches *Deleted on the old system* as a reported removal, so its copy can be removed through the gated path: by hand, as today; in bulk, with one confirmation; and by itself only if the owner changes the rule that forbids it.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-07: F13 built, not merged.** On `claude/ownpace-public-readiness-y7orc6-a32-one-way-batch`, from `main` at `856e04f6`, one draft pull request
+for alpha.32's one-way batch with 0173 T2 and 0180 L1. The enqueue is `queueApply` in
+`apps/api/src/routes/migrations/operating-routes.ts`, which both apply doors call after their read
+of the latest receipt for the row and action; the index follows from it. Ledger 0076 adds
+`apply_receipt_one_queued`, unique on `(mapping_id, natural_key_hash, action) WHERE state =
+'queued'`, and `queueApply` inserts `ON CONFLICT … DO NOTHING` against it. A press that meets a
+receipt queued between its read and its insert writes no receipt and no audit row, enqueues
+nothing, and is answered 200, `queued: false`, with the queued receipt, as a press of a queued row
+is. A database that already holds a row queued twice is refused by 0076 first, with the count,
+and nothing changes (`a-row-queued-twice-before-0076.unit.test.ts`).
+`two-presses-of-one-row.unit.test.ts` makes the race (the hold's question, between the read and
+the insert, keeps the first press until the second has read) and was red on the old code: both
+presses answered 202 and two receipts were queued. Green after, for a deletion and a move; a
+deletion and a move of one row each queue once, and a press after a receipt ended queues again.
+On a throwaway PostgreSQL the insert `ON CONFLICT … DO NOTHING` as `app_user` under row security
+wrote one row of two.
 
 **2026-12-06: F13 decided for alpha.32.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 1, *"1 yes"*: one queued
 apply job per row, through a unique index (the follow-up of 2026-11-21, now the task row F13), in
@@ -491,7 +508,7 @@ Read for this plan, on `main` at `8b8fac07`:
 | T3b A keep ends when its earlier export is current again | builder | ✅ **Merged** with T3a, as #2036 on 2026-11-22 at about 15:51 UTC (`238142ca`) | The keep fix's follow-up: `clearEarlierExport` clears the keep with the mark, called by the pass before any rewrite, so a later deletion is offered afresh, the document edited in between or not. Decided from `clearAbsent`'s rule, not left to the owner |
 | T4 Removal by itself | builder | 🅿️ **Parked** | §4.3. Only if the owner changes hard rule 2 and ADR-0024 |
 | T5 The owner's test | owner | 📋 **Proposed** | §6. An event with the owner's second address as its only guest, deleted at Google, applied, no mail |
-| F13 One queued apply job per row | builder | 📋 **Decided 2026-12-06 for alpha.32** | The follow-up of 2026-11-21 (Status): two presses of one row in the same moment can queue two jobs. A unique index allows one queued apply job per row; a migration, in alpha.32's one-way batch with 0173 T2 and 0180 L1. The owner, 2026-12-06: *"1 yes"* (Status). |
+| F13 One queued apply job per row | builder | 🔨 **Built 2026-12-07, not merged** (ledger 0076, the batch's draft pull request); decided 2026-12-06 for alpha.32 | The follow-up of 2026-11-21 (Status): two presses of one row in the same moment can queue two jobs. A unique index allows one queued apply job per row; a migration, in alpha.32's one-way batch with 0173 T2 and 0180 L1. The owner, 2026-12-06: *"1 yes"* (Status). |
 
 ## 1. Why
 

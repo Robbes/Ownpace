@@ -23,6 +23,11 @@
  *
  *   node scripts/previous-release.mjs
  *
+ * With `--last-on-postgresql-18` it names instead the release the carry-over
+ * leg starts from (workplan 0181 T9): the last release whose appliance wrote
+ * PostgreSQL 18, by name, refused once `scripts/release-line.json` no longer
+ * supports an upgrade from it (D4 (a)), when the leg goes with the carry-over.
+ *
  * Prints one line of JSON: `{ version, tag, commit, image, skipped }`. Exit 1,
  * naming every release it passed over and why, when none is left. The tags and
  * the head can be given in PREVIOUS_RELEASE_TAGS (ls-remote's output) and
@@ -87,6 +92,39 @@ export function previousRelease({ versions, tags, head }) {
   throw new Error(`There is no published release before this build to upgrade from (${passed}).`);
 }
 
+/**
+ * The last release whose appliance wrote PostgreSQL 18 (PGlite 0.5); alpha.28,
+ * on PGlite 0.6, carries its directory over to 19 at its first start (0181).
+ */
+export const LAST_RELEASE_ON_POSTGRESQL_18 = '0.2.0-alpha.27';
+
+/**
+ * The release the carry-over leg starts from (workplan 0181 T9): the last
+ * release on PostgreSQL 18, whatever the newest release is, for as long as D4
+ * keeps the carry-over, that is while the release line's oldest supported
+ * ledger release is that one or older. Throws once the line has moved past
+ * it, or when its tag is not published.
+ */
+export function carryOverRelease({ tags, head, line }) {
+  const version = LAST_RELEASE_ON_POSTGRESQL_18;
+  const tag = `v${version}`;
+  const last = line.releases.indexOf(tag);
+  if (last < 0) throw new Error(`The release line does not name ${tag}, the last release on PostgreSQL 18.`);
+  const oldest = line.releases.indexOf(line.oldestSupported.ledger);
+  if (oldest < 0) throw new Error(`The release line does not name its oldest supported ledger release, ${line.oldestSupported.ledger}.`);
+  if (oldest > last) {
+    throw new Error(
+      `D4 has ended the carry-over: the release line's oldest supported ledger release is ${line.oldestSupported.ledger}, ` +
+        `after ${tag}, the last release on PostgreSQL 18. No supported upgrade starts on 18, so remove this leg with ` +
+        'the carry-over itself (workplan 0181 T8).',
+    );
+  }
+  const commit = tags.get(tag);
+  if (!commit) throw new Error(`${tag}, the last release on PostgreSQL 18, is not published as a tag, so there is nothing to start from.`);
+  if (commit === head) throw new Error(`${tag} is this build, so it cannot be upgraded onto itself.`);
+  return { version, tag, commit, image: `${registryFor(version)}:${version}`, skipped: [] };
+}
+
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -98,8 +136,11 @@ if (isMain) {
       process.env.PREVIOUS_RELEASE_HEAD ??
       process.env.GITHUB_SHA ??
       execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim();
-    const versions = releasesIn(readFileSync(join(root, 'CHANGELOG.md'), 'utf8'));
-    process.stdout.write(`${JSON.stringify(previousRelease({ versions, tags: tagCommitsFrom(lsRemote), head }))}\n`);
+    const tags = tagCommitsFrom(lsRemote);
+    const release = process.argv.includes('--last-on-postgresql-18')
+      ? carryOverRelease({ tags, head, line: JSON.parse(readFileSync(join(root, 'scripts', 'release-line.json'), 'utf8')) })
+      : previousRelease({ versions: releasesIn(readFileSync(join(root, 'CHANGELOG.md'), 'utf8')), tags, head });
+    process.stdout.write(`${JSON.stringify(release)}\n`);
   } catch (error) {
     process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`);
     process.exit(1);

@@ -33,3 +33,19 @@ export declare function previousRelease(input: {
   readonly tags: ReadonlyMap<string, string>;
   readonly head: string;
 }): PreviousRelease;
+
+/** The last release whose appliance wrote PostgreSQL 18 (workplan 0181). */
+export declare const LAST_RELEASE_ON_POSTGRESQL_18: string;
+
+/** `scripts/release-line.json`, as far as the carry-over leg reads it. */
+export interface ReleaseLine {
+  readonly releases: readonly string[];
+  readonly oldestSupported: { readonly ledger: string };
+}
+
+/** The release the carry-over leg starts from (0181 T9); throws once D4 has ended the carry-over. */
+export declare function carryOverRelease(input: {
+  readonly tags: ReadonlyMap<string, string>;
+  readonly head: string;
+  readonly line: ReleaseLine;
+}): PreviousRelease;

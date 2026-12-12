@@ -2,7 +2,20 @@
 
 > **In one line:** The owner asked for *Turn on deleting by hand* to go, because every delete already asks for a second press; this plan maps where ADR-0024's gate 1 lives and what it still protects, and removes it in alpha.21, with no switch to turn it off (§10).
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-07 (update this block at the end of every session)
+
+**2026-12-07: the column's drop is built, not merged (T2).** On `claude/ownpace-public-readiness-y7orc6-a32-one-way-batch`, from `main` at `856e04f6`,
+one draft pull request for alpha.32's one-way batch with 0180 L1 and 0164 F13. Ledger 0076 drops
+`mailbox_mapping.allow_apply_deletions`; `schema-pg.ts` no longer declares it, and
+`deleting-by-hand-needs-no-switch` no longer allows the schema a mention. 0004 and 0014 are not
+edited: the chain only grows. The tests that wrote the column write a mapping without it
+(`a-door-whose-enqueue-failed`, `a-hold-that-holds-every-door`,
+`an-organisation-closed-at-every-door`, the marker's shared cases update `auto_apply_relocations`
+instead); `apply-receipt-schema.unit.test.ts` says the column is gone, red on the old chain;
+`apply-routes.integration.test.ts`'s case of the old column set `false` is now a mapping with no
+switch; `packages/ledger/README.md` and the operator runbook say 0076 drops it. The PATCH that
+refuses `allowApplyDeletions` by name and the appliance's parse of the key stay. Live's deploy of
+alpha.32 is one-way.
 
 **2026-12-06: the column is dropped in alpha.32 (T2).** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 1 was alpha.32's one-way
 batch, three changes together: `mailbox_mapping.allow_apply_deletions`, which nothing reads since
@@ -72,7 +85,7 @@ their answers.
 |---|---|---|---|
 | T0 The single press ignores a double click | builder | ✅ Built | §10. #2158, with the rest, for alpha.21. |
 | T1 Gate 1 out of core, the shared contract and the appliance | builder | ✅ Built | §10. #2158. `not_enabled` left the closed set; the appliance's key is read only to warn. |
-| T2 Managed: the routes and jobs stop reading the column | builder | ✅ Built | §10. #2158. No migration; the column is dropped in a later release. **2026-12-06: the column is dropped in alpha.32**, in one one-way batch with 0180 L1 and 0164 F13; the owner: *"1 yes"* (Status). |
+| T2 Managed: the routes and jobs stop reading the column | builder | ✅ Built | §10. #2158. No migration; the column is dropped in a later release. **2026-12-06: the column is dropped in alpha.32**, in one one-way batch with 0180 L1 and 0164 F13; the owner: *"1 yes"* (Status). **2026-12-07: the drop built, not merged**: ledger 0076, on the batch's draft pull request (Status). |
 | T3 The Deletions page and its words, EN and NL | builder | ✅ Built | §10. #2158. The owner read the Dutch on 2026-11-25. |
 | T4 Docs and the ADR amendments | builder | ✅ Built | §10. #2158. `site/legal/README.md` goes with T5. |
 | T5 The legal words: terms §2 and alpha §8 | builder + owner | ✅ Built | §10. EN and NL, in place under 1.0 (Q4, answered 2026-11-25), in the same pull request. The owner read the Dutch on 2026-11-25: *bestemming* for *doel*. |

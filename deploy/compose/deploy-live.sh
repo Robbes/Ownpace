@@ -261,6 +261,9 @@
 # table, a server older than 26.3 does not start on the volume at all: 0119 §3
 # item 9). Any move of that image line is called one-way, whichever release
 # it names, and the line is printed as it is. When the
+# And it is ONE-WAY when the format stored credentials are written in
+# (packages/core/src/secrets.ts's VERSION) moved, either way: alpha.32 writes
+# format 2, which no earlier release reads (workplan 0186 §8, T5). When the
 # ClickHouse pin moves it also says that the copy below holds no ClickHouse
 # volume, which is copied by hand first (docs/managed-bring-up.md, "Moving
 # ClickHouse"). Otherwise it is REVERSIBLE. A commit this clone does not have
@@ -1227,6 +1230,13 @@ image_pins() {
     sed -n "s/^[[:space:]]*image:[[:space:]]*\(.*${2}.*\)$/\1/p" | sort -u
 }
 
+# credential_format <commit> — the format that commit's secrets.ts writes
+# stored credentials in (its `const VERSION = N;`), or nothing.
+credential_format() {
+  git -C "$REPO_ROOT" show "$1:packages/core/src/secrets.ts" 2>/dev/null |
+    sed -n 's/^const VERSION = \([0-9][0-9]*\);.*$/\1/p' | sed -n 1p
+}
+
 # differences <base> <new> — what <new> does over <base> that makes it
 # one-way, one line each, or nothing.
 differences() {
@@ -1298,6 +1308,23 @@ differences() {
         fi
       fi
     done
+  fi
+  # THE FORMAT STORED CREDENTIALS ARE WRITTEN IN (workplan 0186 §8, T5).
+  # secrets.ts's VERSION is the format every write makes; a release reads
+  # only the formats up to its own. alpha.32 writes format 2, which no
+  # earlier release reads: from its first write of a credential, going back
+  # leaves that credential unreadable unless the copy is restored. So a move
+  # of VERSION, either way, is one-way. A release with no such line on one
+  # side stores no credential this rule knows about, and is not compared.
+  local fmt_old fmt_new
+  fmt_old="$(credential_format "$base")"
+  fmt_new="$(credential_format "$new")"
+  if [ -n "$fmt_old" ] && [ -n "$fmt_new" ] && [ "$fmt_old" != "$fmt_new" ]; then
+    if [ "$fmt_new" -gt "$fmt_old" ]; then
+      echo "writes stored credentials in format ${fmt_new}, which that release does not read (workplan 0186 §8): from its first write of a credential, the way back is the copy, restored"
+    else
+      echo "reads stored credentials only up to format ${fmt_new}, and that release writes format ${fmt_old}: every credential it wrote is unreadable to this one unless the copy taken before it was deployed is restored (workplan 0186 §8)"
+    fi
   fi
   for line in "${pinned[@]}"; do
     if [ "$line" = Trigger.dev ]; then

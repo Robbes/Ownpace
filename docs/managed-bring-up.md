@@ -5646,6 +5646,28 @@ what it leaves, so the way back is the copy the take makes before the
 checkout. The deploy from alpha.17 to
 alpha.18 is the owner's, once: *Trigger.dev's plane, removed*, below.
 
+#### alpha.32: stored credentials in format 2, one-way
+
+From its first write of a credential, alpha.32 stores it in format 2, which names the key that
+wrote it and which no earlier release reads
+([workplan 0186](./workplans/0186-the-credentials-key-changed-and-no-credential-lost.md) §3, §8).
+Rows written before stay format 1 and read as before. The deploy changes no key: the rotation is a
+step of its own, a day after the deploy is proven, rehearsed on the OTA stack first
+([`docs/operator-runbook.md`](./operator-runbook.md), *Rotating the credentials key*). The deploy
+sheet:
+
+1. `./deploy/compose/deploy-live.sh --dry-run <tag>`, with the hold on, says **one-way**: *writes
+   stored credentials in format 2, which that release does not read*. Going back to alpha.31
+   without restoring the copy taken before the deploy leaves every credential written since
+   unreadable.
+2. `./deploy/compose/operator.sh secrets` before the hold: every row readable, every one under the
+   current key, and per column *format 1, which names no key: N*.
+3. The deploy (`./deploy/compose/deploy-live.sh <tag>`).
+4. `./deploy/compose/operator.sh secrets` after the bring-up: still every row readable; the old
+   rows format 1, and anything written since *format 2 under the current key*.
+5. The api's and the worker's start lines name the same key id:
+   `./deploy/compose/rotate-secret-key.sh check` says both hold `current <id>, previous none`.
+
 ### The OTA stack: the nightly gate, or a pull
 
 On the OTA stack (`~/ownpace-managed`) the nightly gate is the deploy: it

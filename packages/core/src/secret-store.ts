@@ -20,28 +20,40 @@
  *
  * ## Key Storage
  *
- * The SECRET_ENCRYPTION_KEY must be provided via environment variable.
- * In Docker Compose deployments, use environment files or secrets:
+ * The keys are provided via environment variables: `SECRET_ENCRYPTION_KEY`,
+ * the current key every write uses, and `SECRET_ENCRYPTION_KEY_PREVIOUS`, one
+ * previous key held during a rotation only and read with, never written with
+ * (workplan 0186 §4). `deploy/compose/managed.yml` passes both to the api and
+ * the worker:
  * ```yaml
  * services:
  *   api:
  *     environment:
- *       - SECRET_ENCRYPTION_KEY=${SECRET_ENCRYPTION_KEY}
+ *       SECRET_ENCRYPTION_KEY: ${SECRET_ENCRYPTION_KEY:?set a 32-byte key in .env}
+ *       SECRET_ENCRYPTION_KEY_PREVIOUS: ${SECRET_ENCRYPTION_KEY_PREVIOUS:-}
  * ```
  *
- * The key MUST NOT be committed to version control.
+ * The keys MUST NOT be committed to version control.
  *
  * ## Key Rotation
  *
- * To rotate the encryption key:
- * 1. Generate a new 32-byte key
- * 2. Update SECRET_ENCRYPTION_KEY environment variable
- * 3. Run a migration script that:
- *    - Decrypts each secret with the old key
- *    - Re-encrypts with the new key
- *    - Updates the database
+ * Every write is format 2, which names the key that wrote it by id; rows
+ * written before alpha.32 are format 1 and name none (`secrets.ts` has the
+ * table). A rotation, as workplan 0186 §5 to §7 designs it: the current key
+ * becomes `SECRET_ENCRYPTION_KEY_PREVIOUS` and a new one
+ * `SECRET_ENCRYPTION_KEY`; both are read; every ordinary write moves its row
+ * onto the new key, and a job moves the rest; `operator.sh secrets` counts the
+ * rows by format and key id, and the previous key is removed once no row and
+ * no copy of the databases needs it. Rows are never rewritten on read.
  *
- * The version byte in the encrypted blob enables this migration.
+ * The commands: `deploy/compose/rotate-secret-key.sh begin` (the new key,
+ * the old one kept as the previous), `operator.sh secrets rotate` (every row
+ * onto the new key, under its row lock, with the compare a Cirrux write-back
+ * uses), `operator.sh secrets` (the proof), `rotate-secret-key.sh retire` (the
+ * old key gone). The steps: `docs/operator-runbook.md`, "Rotating the
+ * credentials key". Changing `SECRET_ENCRYPTION_KEY` by hand, without keeping
+ * the old value in `SECRET_ENCRYPTION_KEY_PREVIOUS`, strands every row written
+ * under it.
  *
  * @module secret-store
  */
@@ -132,8 +144,10 @@ export class SecretStore {
     const plaintext = this.decrypt(encryptedCredential);
     try {
       return JSON.parse(plaintext);
-    } catch (error) {
-      throw new Error(`Failed to parse decrypted credentials: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    } catch {
+      // Not JSON's own message, and not as a cause: it quotes the start of what
+      // it read, which here is the plaintext credential (workplan 0186 §9).
+      throw new Error('Failed to parse decrypted credentials: the plaintext is not valid JSON');
     }
   }
 }

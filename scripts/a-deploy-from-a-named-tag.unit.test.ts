@@ -3955,6 +3955,37 @@ describe('the deploy on one runner, and the plane it removed (0167 T7, T9)', () 
     expect(r.out).toMatch(/would be one-way/);
   }, CASE_MS);
 
+  // THE FORMAT STORED CREDENTIALS ARE WRITTEN IN (workplan 0186 §8, T5):
+  // alpha.32 writes format 2, which no earlier release reads, so a deploy
+  // that moves `secrets.ts`'s VERSION is one-way, either way round.
+  const secretsAt = (version: number) => ({
+    'packages/core/src/secrets.ts': `// stand-in\n/** The format every write makes. */\nconst VERSION = ${version};\n`,
+  });
+
+  it('a tag that writes stored credentials in a later format: one-way, naming the format (0186 T5)', () => {
+    const s = stage({ runningFiles: secretsAt(1), releases: [{ ...NEXT, files: secretsAt(2) }] });
+    const r = run(s, ['--dry-run', NEXT.tag]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toMatch(/writes stored credentials in format 2, which .* does not read/);
+    expect(r.out).toMatch(/would be one-way/);
+  }, CASE_MS);
+
+  it('a tag that goes back to an earlier format: one-way, and says what the way back is (0186 T5)', () => {
+    const s = stage({ runningFiles: secretsAt(2), releases: [{ ...NEXT, files: secretsAt(1) }] });
+    const r = run(s, ['--dry-run', NEXT.tag]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toMatch(/reads stored credentials only up to format 1, and .* writes format 2/);
+    expect(r.out).toMatch(/would be one-way/);
+  }, CASE_MS);
+
+  it('a tag that writes the same format: reversible (0186 T5)', () => {
+    const s = stage({ runningFiles: secretsAt(2), releases: [{ ...NEXT, files: secretsAt(2) }] });
+    const r = run(s, ['--dry-run', NEXT.tag]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).not.toMatch(/stored credentials/);
+    expect(r.out).toMatch(/would be reversible/);
+  }, CASE_MS);
+
   it(
     'the deploy stops and removes no worker before the checkout: the tag\'s bring-up recreates it',
     () => {

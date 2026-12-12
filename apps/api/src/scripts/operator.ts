@@ -92,10 +92,17 @@ import {
 } from './operator-housekeeping.ts';
 import {
   SECRET_SITES,
+  countByFormat,
+  formatCountLines,
   secretSummary,
+  secretsProofLine,
   tallySite,
+  type FormatCounts,
   type SiteTally,
+  type StoredRef,
 } from './secret-readability.ts';
+import { secretKeysAtStart } from '@openmig/core/secrets';
+import { pgRotationDatabase, rotateSecrets, rotationSummary } from './secret-rotation.ts';
 
 const USAGE = `Usage:
   operator:list
@@ -106,7 +113,7 @@ const USAGE = `Usage:
   operator:leave <subject> --all
   operator:check [kind]
   operator:clean <kind> [--confirm]
-  operator:secrets
+  operator:secrets [rotate]
   operator:testers [--list]
   operator:numbers
   operator:links <tenant-id> [<n> [--until YYYY-MM-DD] [note] | --tier]
@@ -938,26 +945,65 @@ async function main(): Promise<void> {
         // nobody is looking at.
         await requireCrossTenantSight(pool);
 
-        const tallies: SiteTally[] = [];
-        for (const site of SECRET_SITES) {
-          const { rows } = await pool.query<{ id: string; label: string; ref: string }>(site.find);
-          tallies.push(tallySite(site, rows));
+        // The ids of the keys this process holds, never the keys (workplan
+        // 0186 §4): the same line the api and the worker say at start.
+        log.info(secretKeysAtStart(process.env));
+
+        const [sub, ...extra] = rest;
+        if (sub !== undefined && (sub !== 'rotate' || extra.length > 0)) {
+          throw new Error(`secrets takes nothing, or \`rotate\`.\n\n${USAGE}`);
+        }
+        if (sub === 'rotate') {
+          // Every row onto the current key (workplan 0186 T3): one row per
+          // transaction, under its lock, with the compare. Ctrl-C stops after
+          // the row in hand; run it again to carry on.
+          const stop = new AbortController();
+          const onInterrupt = () => {
+            log.warn('Stopping after the row in hand…');
+            stop.abort();
+          };
+          process.once('SIGINT', onInterrupt);
+          process.once('SIGTERM', onInterrupt);
+          try {
+            const report = await rotateSecrets(pgRotationDatabase(pool), { signal: stop.signal });
+            for (const line of rotationSummary(report, process.env)) log.info(line);
+            if (report.stopped || report.leftBehind > 0) process.exitCode = 1;
+          } finally {
+            process.off('SIGINT', onInterrupt);
+            process.off('SIGTERM', onInterrupt);
+          }
+          break;
         }
 
-        for (const tally of tallies) {
+        const tallies: SiteTally[] = [];
+        const formats: FormatCounts[] = [];
+        for (const site of SECRET_SITES) {
+          const { rows } = await pool.query<{ id: string; label: string; ref: StoredRef }>(site.find);
+          tallies.push(tallySite(site, rows));
+          // From the blobs alone, without decrypting (0186 §5, the proof's
+          // first half): counts by format and key id, nothing else.
+          formats.push(countByFormat(rows.map((r) => r.ref)));
+        }
+
+        for (const [i, tally] of tallies.entries()) {
           const legacy = tally.site.legacy ? ' (legacy column, still read by revocation)' : '';
           if (tally.checked === 0) {
             log.info(`\n${tally.site.at}: no rows${legacy}`);
             continue;
           }
+          const byFormat = formatCountLines(formats[i]!, process.env).map((line) => `  ${line}`);
+          const underPrevious =
+            tally.readUnderPrevious > 0 ? `, ${tally.readUnderPrevious} of them only under the previous key` : '';
           if (tally.unreadable.length === 0) {
             // Said, not omitted — see secretSummary.
-            log.info(`\n${tally.site.at}: ${tally.checked} readable${legacy}`);
+            log.info(`\n${tally.site.at}: ${tally.checked} readable${underPrevious}${legacy}`);
+            for (const line of byFormat) log.info(line);
             continue;
           }
           log.info(
-            `\n${tally.site.at}: ${tally.unreadable.length} of ${tally.checked} UNREADABLE${legacy}`,
+            `\n${tally.site.at}: ${tally.unreadable.length} of ${tally.checked} UNREADABLE${underPrevious}${legacy}`,
           );
+          for (const line of byFormat) log.info(line);
           for (const bad of tally.unreadable) {
             log.info(`  ${bad.verdict}  ${bad.label}`);
             log.info(`      ${bad.id}`);
@@ -966,6 +1012,8 @@ async function main(): Promise<void> {
         }
 
         log.info(`\n${secretSummary(tallies)}`);
+        // The one line rotate-secret-key.sh reads (workplan 0186 T5): counts and ids.
+        log.info(secretsProofLine(tallies, formats, process.env));
         break;
       }
 
