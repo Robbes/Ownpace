@@ -228,14 +228,9 @@ export const mailboxMapping = pgTable(
     // User-facing name + optional cron schedule (migration 0013).
     name: text('name'),
     schedule: text('schedule'),
-    // UNREAD since alpha.21 (ADR-0024's amendment of 2026-11-25, workplan
-    // 0173). It was apply's gate 1 (0017 T4), a per-mapping switch for
-    // deleting by hand, DEFAULT FALSE. The owner removed that switch: no route
-    // or job reads this column any more. It stays here, and in the database,
-    // until a later release drops it (read against the migration-lock report,
-    // workplan 0165); `packages/shared/src/deleting-by-hand-needs-no-switch.
-    // unit.test.ts` fails if code reads it again.
-    allowApplyDeletions: boolean('allow_apply_deletions').notNull().default(false),
+    // `allow_apply_deletions`, apply's gate 1 (0017 T4), stood here until
+    // ledger 0076 dropped it in alpha.32 (workplan 0173 T2): nothing read it
+    // since the owner removed the switch (ADR-0024, 2026-11-25).
     // ADR-0031 (accepted 2026-08-16): apply open RELOCATIONS unattended at the
     // end of each file pass. DEFAULT FALSE: it runs with nobody looking, so
     // four extra gates stand in front of every item. The one switch left on
@@ -1032,6 +1027,12 @@ export const applyReceipt = pgTable(
   },
   (t) => [
     index('apply_receipt_item_idx').on(t.tenantId, t.mappingId, t.naturalKeyHash, t.requestedAt),
+    // One queued receipt per mapping, row and action (ledger 0076, workplan
+    // 0164 F13). The apply doors insert against it ON CONFLICT DO NOTHING and
+    // join the receipt already queued.
+    uniqueIndex('apply_receipt_one_queued')
+      .on(t.mappingId, t.naturalKeyHash, t.action)
+      .where(sql`state = 'queued'`),
   ],
 );
 

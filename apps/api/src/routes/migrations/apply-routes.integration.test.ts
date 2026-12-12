@@ -119,8 +119,8 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
       `INSERT INTO mailbox (id, tenant_id, connection_id, kind, status) VALUES ($1,$3,$2,'user','active'),($4,$3,$2,'user','active') ON CONFLICT DO NOTHING`,
       [SRC_MB, CONN, TENANT, TGT_MB],
     );
-    // No allow_apply_deletions named: the column keeps the default 0004 gave
-    // it (false), which nothing reads since alpha.21 (ADR-0024, 2026-11-25).
+    // A mapping as Start makes one: no switch to turn on, since alpha.21
+    // (ADR-0024, 2026-11-25), and no column for one since ledger 0076.
     await pool.query(
       `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, mode, status) VALUES ($1,$2,$3,$4,'mirror','active') ON CONFLICT DO NOTHING`,
       [MAPPING, TENANT, SRC_MB, TGT_MB],
@@ -415,12 +415,10 @@ describe('apply evaluate-then-queue routes (0017 T4)', () => {
       expect(res.body.receipt.state).toBe('queued');
     });
 
-    it('the old column set false refuses nothing: a real relocation is permitted (no gate 1 since alpha.21)', async () => {
-      // A mapping turned off before alpha.21 keeps `false` in the column; it
-      // is unread. Until then this was 403 `not_enabled`.
-      await pool.query(`UPDATE mailbox_mapping SET allow_apply_deletions = false WHERE id = $1`, [
-        MAPPING,
-      ]);
+    it('no switch refuses a real relocation: it is permitted (no gate 1 since alpha.21)', async () => {
+      // Until alpha.21 a mapping with its switch off answered 403
+      // `not_enabled`. The switch is gone, and its column with it (ledger
+      // 0076, workplan 0173 T2).
       // A fresh relocated pair of its own, so the joined-receipt short-circuit
       // above cannot answer first, and the arrival holds the same bytes.
       const R_FLAGGED = '5'.repeat(64);
