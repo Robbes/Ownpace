@@ -202,8 +202,14 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // owner's answers to two additions advised for the gift (each verbatim "Ok"): Gifts (Cadeaus)
   // says that a declined request gives the gift back, so the giver can tell, and §5 gains a row
   // for a gift, its purpose and its lawful basis.
-  'privacy.md@1.0': 'a17a5070c4944b7226e3a69dcb7d4e1cb7c433468586b056528249bde2642357',
-  'privacy.nl.md@1.0': 'f46c456bc74d65fb63e725d9bf07c9923edd362711e6e8efffde2d145eb85e7f',
+  // PRIVACY RE-PINNED UNDER 1.0 on 2026-12-08 (the owner, 2026-12-06, verbatim: "We have no users
+  // yet, so text versioning stayes 1.0"; "4 yes" to workplan 0177's T9; and, on reading these
+  // sentences on 2026-12-08, "2360: ok"): §4.4's Gifts (Cadeaus) gains one sentence, that whoever
+  // types a code sees the giver's name, if the giver gave one, on that page and in the email that
+  // lets them in, and §5's row for a gift gains that purpose. The Last updated line moved to
+  // 2026-12-08, in both languages. Only the two privacy pins move.
+  'privacy.md@1.0': '9490105200a686f1d6d3bbb334cd5cdc20bb2ba5ca624b8141b31fffe3167798',
+  'privacy.nl.md@1.0': '4379573ae47d1b71264c7707b890eab073edea9766b6d9b32aeb3bc09ce71728',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one

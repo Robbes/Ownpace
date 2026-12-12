@@ -2756,6 +2756,43 @@ describe('the door of a code, walked one step at a time (0177 T1, T6)', () => {
     }
   }
 
+  // Who sent it (0177 T9): the name under *Sender*, at a person's sizes, and a
+  // long one wraps inside the column, at 390 pixels and at 320, in both languages.
+  for (const locale of ['en', 'nl'] as const) {
+    for (const narrow of [false, true]) {
+      const width = narrow ? 320 : 390;
+      it(`names who sent it under ${locale === 'en' ? 'Sender' : 'Afzender'} at ${width} pixels, a long name inside the column`, async () => {
+        const said = DOOR_WORDS[locale];
+        const giver = 'Annemarie Wilhelmina van Oldenbarnevelt-Vanderzwaan';
+        const before = FIXTURES['POST /api/gifts/check'];
+        FIXTURES['POST /api/gifts/check'] = new FromBody(() => ({
+          ok: true,
+          until: '2028-12-24T18:00:00.000Z',
+          answersFrom: 'answers@example.test',
+          giver,
+        }));
+        try {
+          const l = await open(`/code#${DOOR_CODE}`, { signedIn: false, locale, phone: !narrow, narrow });
+          const page = l.page;
+          await page.getByRole('heading', { level: 1, name: said.step1, exact: true }).waitFor({ timeout: 15_000 });
+          await page.getByRole('button', { name: said.next, exact: true }).click();
+          await page.getByRole('heading', { level: 1, name: said.step2, exact: true }).waitFor({ timeout: 15_000 });
+          const row = page.locator('[data-sender]');
+          expect(await row.locator('dt').textContent()).toBe(locale === 'en' ? 'Sender' : 'Afzender');
+          expect(await row.locator('dd').textContent()).toBe(giver);
+          const question = locale === 'en' ? `Did ${giver} tell you about this themselves` : `Heeft ${giver} u hier zelf over verteld`;
+          await page.getByRole('group', { name: new RegExp(`^${question}`) }).waitFor({ timeout: 5_000 });
+          expect(await smallThings(page), `small or pale with a sender at ${width}`).toEqual([]);
+          await expectItFitsAPhone(page, `the door's second step with a sender at ${width}`, width);
+          expectClean(l, `the door with a sender at ${width}`);
+          await page.close();
+        } finally {
+          FIXTURES['POST /api/gifts/check'] = before;
+        }
+      });
+    }
+  }
+
   // Three answers of one size, whatever wraps (0177 §10). With a runner's
   // wider fonts, *No, I do not want this* took two lines at 320 pixels and
   // stood taller than the other two. The answers are narrowed here until it
