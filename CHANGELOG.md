@@ -115,6 +115,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
+- **The api, worker and appliance images take `libc6` 2.41-12+deb13u6, Debian's fix for
+  CVE-2026-136270** (workplan 0119; Security Scan's scheduled run of 2026-12-12, 49030887941, read
+  it at one high in each of the three images, a finding a release would refuse). Their runtime,
+  `gcr.io/distroless/base-nossl-debian13:nonroot`, moves from `4006ac92…` to `a6d287ec…`, which was
+  uploaded on 2026-12-09 and read from the registry on 2026-12-12: on amd64 and arm64 `libc6` is the
+  one package that moves, from deb13u5. The flaw lets a local user who can start a set-user-ID
+  program put format directives into its translated messages through `OUTPUT_CHARSET`. These images
+  hold no set-user-ID or set-group-ID file and no shell, so nothing in them reaches it; the move
+  clears the finding all the same. Node stays 26.14.0, the build stage's own.
+
 - **The appliance's screens under a Content-Security-Policy** (workplan 0158 T3, D11; the owner,
   2026-12-06: *"5 yes"*). The appliance served the operating UI with `content-type` and
   `cache-control` alone, and its JSON answers had no helmet. It now sends the managed app's policy,
