@@ -33,6 +33,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **CI's migration lint moves to Atlas v1.4.4, and its migration report to squawk v2.75.0**
+  (workplan 0119; the pin watch of 2026-12-12). Both are past their three-day floors, so the owner's
+  words of 2026-12-12 for alpha.32, *"I still waive all nights and waiting."*, are not needed for
+  them. Atlas v1.4.4 (2026-12-07) is v1.4.3 relabelled: the same upstream commit, build date, Go,
+  flags and dependencies, in a file of the same size; only the version it prints differs. Each
+  architecture is checked by the SHA-256 of `/atlas` in its community image on Docker Hub; the same
+  reading of v1.4.3's image gives, byte for byte, the sums pinned before. squawk v2.75.0
+  (2026-12-07) is checked by the SHA-256 of the `squawk` binary in squawk's own npm package for each
+  build, whose 2.74.0 gives, byte for byte, the sums pinned before. Nothing deployed changes.
+
 - **Three test files that start a database get the time their siblings get** (main's CI on
   `133ea22e`, 2026-12-08). `a-grant-link-for-a-microsoft-account`,
   `a-grant-link-for-a-dropbox-account` and `a-link-that-can-be-reported` start PGlite and run both
