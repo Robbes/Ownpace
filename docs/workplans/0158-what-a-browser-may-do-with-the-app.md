@@ -2,7 +2,22 @@
 
 > **In one line:** The managed app, and the appliance's screens, tell the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
 
-## Status — 2026-12-07 (update this block at the end of every session)
+## Status — 2026-12-12 (update this block at the end of every session)
+
+**2026-12-12: the policy caught a test, and the test changed, not the policy.** The PGlite run of
+the night of 2026-12-10, run 48586032488 on `133ea22e`, stopped at its first gate. The queue
+screens' test waited with a string, which Playwright evaluates inside the page when it has to
+poll, and the appliance's `script-src 'self'` refuses that (an `EvalError`). The other eight
+scheduled runs on the same head, PGlite and Postgres, passed. #2370 (`27dfd556`, merged
+2026-12-12 at 21:08 UTC) waits with a locator instead, which evaluates nothing in the page; its
+PGlite run, 49025036632, passed, the UI smoke included. The product did not change.
+
+**2026-12-08: T3 merged for alpha.32.** #2363 merged at 10:34:19 UTC as `ec950eac`. Its guard (24
+of 24) and the UI run against the real appliance (21 of 21: `/` and 17 screens with no violation)
+are in the pull request. E2E (self-hosted) on Postgres, run 47944297793 (#696), and on PGlite, run
+47945980739 (#697), were green on `efb66c5a` on 2026-12-07. It took `main` in twice after that
+(`84123b6a`, `6336e31b`), bringing #2367, #2368 and #2369; the PGlite night on `main` at
+`133ea22e`, run 48058105830, which holds all of it, passed. T2 stays decided for after alpha.32.
 
 **2026-12-07: T3 built, for alpha.32**, on branch
 `claude/ownpace-public-readiness-y7orc6-a32-appliance-csp`, not merged (it merges after
@@ -239,7 +254,7 @@ issuer, 0 violations, and a worker started by hand afterwards was refused with `
 |---|---|---|
 | T1 The headers on the app | ✅ **Built 2026-10-05** | D1 to D10. The policy and four headers on every page, asset and `version.json`; none added to `/api/`; zod without `eval`; the issuer from the build argument; the API at a path of the app's origin. Guarded by the template's reading, a run on the real nginx, the UI suite under the policy, and the smoke's check through the image. |
 | T2 The sign-in out of the browser's storage | 📋 **Decided 2026-12-06: later**, after alpha.32, not in it | The owner, 2026-12-06: *"6 later"* (Status). §T2. A cookie no script can read, set by the API at sign-in, with a defence against cross-site requests. Until then the policy narrows what an injected script could do with the token (§*What the policy does for the token meanwhile*). |
-| T3 The appliance's screens under a policy | 🔨 **Built 2026-12-07**, on branch `claude/ownpace-public-readiness-y7orc6-a32-appliance-csp`, not merged (after alpha.31's tag) — *was:* 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"5 yes"* (Status). §T3, D11. The managed image's policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer the appliance makes; no HSTS. Held by its own guard (the constant to the template word for word, and a real appliance's answers read off the wire) and its own run (`test/ui/appliance-ui.ui.test.ts`: the real appliance serves the built bundle, 0 violations). *Was:* the appliance served the bundle from Node (`apps/selfhost/src/static-ui.ts`) with `content-type` and `cache-control` only, and its API had no helmet. |
+| T3 The appliance's screens under a policy | ✅ **Merged 2026-12-08 at 10:34 UTC** as #2363 (`ec950eac`), for alpha.32 — *was:* 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"5 yes"* (Status). §T3, D11. The managed image's policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer the appliance makes; no HSTS. Held by its own guard (the constant to the template word for word, and a real appliance's answers read off the wire) and its own run (`test/ui/appliance-ui.ui.test.ts`: the real appliance serves the built bundle, 0 violations). *Was:* the appliance served the bundle from Node (`apps/selfhost/src/static-ui.ts`) with `content-type` and `cache-control` only, and its API had no helmet. |
 | T4 The headers seen through NetBird on live | ✅ **Merged** as #1845 on 2026-11-08 (`0536708e`), and its outside half ✅ **proven** the same day: the owner's dispatch of the probe, run 42448301600 on `200185fd`, found `https://app.ownpace.eu/` carrying the policy, HSTS and the three beside them, each once, as the template at `59b91458`, the commit live's `/version.json` names (alpha.6), states them with `https://id.ownpace.eu`: the first proof through the front (Status, 2026-11-08, later). `deploy-live.sh`'s half ✅ **ran** at live's deploy of alpha.8 on 2026-11-14, the first started from alpha.7: alpha.7's script, the checkout's, printed `the app's page: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them` (Status, 2026-11-14), and again at alpha.9's on 2026-11-15, alpha.8's script, at alpha.10's on 2026-11-16, alpha.9's, at alpha.11's on 2026-11-18, alpha.10's, at alpha.12's on 2026-11-20, alpha.11's, and at alpha.14's on 2026-11-22, alpha.12's, whose *the deploy took … and answered every check* each prints only with the headers held to the template (Status, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-20 and 2026-11-22) — *was:* `deploy-live.sh`'s half to run from the first deploy started from alpha.7 (2026-11-08 to 2026-11-14); 🔨 **Built 2026-11-08**, on branch `claude/ownpace-public-readiness-y7orc6-a7-headers`, not merged; 📋 **Proposed** | §T4. `scripts/app-headers.mjs` holds the app's page to its template. The outside probe reads `https://app.ownpace.eu/` through NetBird's proxy, against the template at live's own commit, from its first dispatch after the merge; `deploy-live.sh` reads it after each deploy, against the tag's, from the first deploy started from alpha.7. *Was:* the smoke read them from the image on the gate's stack, over plain http on loopback, and nothing read them at live's https address; `deploy-live.sh` asked `/version.json` there and threw the headers away. |
 
 ## The decisions

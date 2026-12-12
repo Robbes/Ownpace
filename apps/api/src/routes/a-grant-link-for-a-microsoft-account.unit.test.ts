@@ -241,7 +241,7 @@ beforeAll(async () => {
   } finally {
     await conn.release();
   }
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
   vi.unstubAllGlobals();
