@@ -33,6 +33,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **The identity provider moves to Zitadel v4.22.0** (workplan 0119; the pin watch's #2266), from
+  v4.20.6, past v4.20.7, v4.20.8 and v4.21.0. In what this stack runs, the event store keeps its
+  projections' cursors through upgrades and no longer locks tables whose indices exist, and the
+  authorization's fields table is fixed. v4.20.8's security fixes tighten six checks (a
+  password-reset code returned by the API, user grants, project memberships, a user id in two
+  organisations, login v2's external sign-in, and the SAML attribute authority); this stack makes
+  none of those calls. Two new setup steps make the move one-way for the identity provider's
+  database: the OTA instance's `zitadel` database is dumped by hand before E2E (managed) applies it
+  there, and live takes it from alpha.32's tag. The service ping stays off, the notifier's new rules
+  for SMTP providers are unset, and x/net's CVE-2026-78661 is still in it.
+
 - **Three test files that start a database get the time their siblings get** (main's CI on
   `133ea22e`, 2026-12-08). `a-grant-link-for-a-microsoft-account`,
   `a-grant-link-for-a-dropbox-account` and `a-link-that-can-be-reported` start PGlite and run both
