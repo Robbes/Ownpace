@@ -33,6 +33,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Two tests no longer read a random reference as a leak** (workplan 0182; a pull request's CI on
+  2026-12-12). The tests that hold a fault of ours to our own sentence check that the sentence names
+  nothing of our database, its port `6432` among it. The reference each sentence carries is eight
+  random hex digits, and that day one, `6b764322`, held `6432`, so `a-run-that-failed-on-our-side`
+  failed on a sentence that leaked nothing. That test and `a-door-whose-enqueue-failed` now match
+  the port as a whole number; no product code changes.
+
 - **Live's deploy of this release is one-way** (workplan 0146; the owner's *"1 yes"* of
   2026-12-06). Both migration chains move: ledger 0076 and managed 0071 below, applied by the API
   when it first starts. An API of an earlier release refuses the migrated schema rather than run
