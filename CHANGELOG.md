@@ -123,6 +123,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (0181 T8); a test holds the two together. The signature check both Linux legs run is one script,
   `scripts/release-image-by-digest.sh`. CI only: nothing deployed changes.
 
+- **GoAccess, which counts the site's visits, is built on Alpine 3.25.0** (workplan 0119; from
+  3.24.4, Dependabot, #2357): both stages of `deploy/compose/goaccess/Dockerfile` start from
+  `alpine:3.25.0` by tag and digest. Its base carries busybox 1.38.0-r9, past the fix for
+  CVE-2026-140044, so the run stage's BusyBox step goes, as the file's header said it would (its
+  change 7, since 2026-12-02), and the header counts six changes against upstream again. Live's
+  duty `visits` builds the image again on its first run after the deploy that brings it, which
+  needs Docker Hub, Alpine's package mirrors and GitHub. Kept current, not a security fix: the
+  image scan read GoAccess's image at 0 critical and 0 high before it (run 47781792815).
+
 ### Removed
 
 - **`mailbox_mapping.allow_apply_deletions` is dropped** (workplan 0173 T2, ledger 0076). It was
