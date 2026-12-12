@@ -553,7 +553,7 @@ describe('a code lets its person in, under row security (0177 §5, D6)', () => {
   it('the check reads the code and writes nothing', async () => {
     const { code, id, expiresAt } = await made(ANNA, OURS);
     const before = await counts();
-    expect(await checkGift(driver, code)).toEqual({ kind: 'room', until: expiresAt });
+    expect(await checkGift(driver, code)).toEqual({ kind: 'room', until: expiresAt, giver: null });
     expect(await checkGift(driver, 'ZZZZ-ZZZZ-ZZZZ-ZZZZ')).toEqual({ kind: 'refused' });
     expect(await counts()).toEqual(before);
     expect((await owner('SELECT redeemed_at FROM gift WHERE id = $1', [id]))[0]!.redeemed_at).toBeNull();
@@ -748,5 +748,78 @@ describe('a code lets its person in, under row security (0177 §5, D6)', () => {
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'public' AND p.proname = 'let_in_by_a_recommendation'`);
     expect(rows).toEqual([{ definer: true, app_user: true, system_role: false, config: 'search_path=pg_catalog, pg_temp' }]);
+  });
+});
+
+describe('who sent it: the giver’s name for the code, and nothing else (0177 §12, T9; managed migration 0072)', () => {
+  const cato = { email: 'cato@example.com', name: 'Cato', locale: 'nl' as const };
+
+  /** Migration 0072's function, asked by hand in whatever session `db` is. */
+  const giverOf = async (db: PgDatabase): Promise<unknown> =>
+    rowsOf(await db.execute(sql`SELECT public.the_giver_of_this_code() AS name`))[0]!.name;
+
+  const named = (userId: string, name: string | null) =>
+    owner('UPDATE tenant_member SET display_name = $1 WHERE user_id = $2', [name, userId]);
+
+  beforeEach(async () => {
+    await named(ANNA, 'Anna de Vries');
+    await named(BRAM, null);
+  });
+
+  it('a session that holds an unused code learns the name its giver gave, and only that', async () => {
+    const { code } = await made(ANNA, OURS);
+    expect(await withGiftCode(driver, fp(code), giverOf)).toBe('Anna de Vries');
+    // Still nobody's row: the name comes through the function, not through the table.
+    const seen = await withGiftCode(driver, fp(code), (db) => db.execute(sql`SELECT 1 FROM tenant_member`));
+    expect(rowsOf(seen)).toEqual([]);
+  });
+
+  it('a giver who gave no name is no name: never their address', async () => {
+    const { code } = await made(BRAM, THEIRS);
+    expect(await withGiftCode(driver, fp(code), giverOf)).toBeNull();
+  });
+
+  it('a used, withdrawn, expired or unknown code, no code, and a member’s own session learn no name', async () => {
+    await owner('UPDATE gift_rule SET gifts_per_person = 4');
+    const used = await made(ANNA, OURS);
+    expect((await redeemGift(driver, used.code, cato)).kind).toBe('letIn');
+    const withdrawn = await made(ANNA, OURS);
+    await withSubject(driver, ANNA, (db) => revokeGift(db, withdrawn.id, ANNA));
+    const old = await made(ANNA, OURS, new Date('2020-01-01T00:00:00Z'));
+    for (const fingerprint of ['', giftFingerprint('0000000000000000'), fp(used.code), fp(withdrawn.code), fp(old.code)]) {
+      expect(await withGiftCode(driver, fingerprint, giverOf), fingerprint || 'no code').toBeNull();
+    }
+    expect(await withSubjectAndTenant(driver, ANNA, OURS, giverOf)).toBeNull();
+  });
+
+  it('the check says the name with its yes; without one it says none', async () => {
+    const annas = await made(ANNA, OURS);
+    const brams = await made(BRAM, THEIRS);
+    expect(await checkGift(driver, annas.code)).toEqual({ kind: 'room', until: annas.expiresAt, giver: 'Anna de Vries' });
+    expect(await checkGift(driver, brams.code)).toEqual({ kind: 'room', until: brams.expiresAt, giver: null });
+  });
+
+  it('the redeem reads the name in the code’s transaction, before the code is spent, for the yes mail', async () => {
+    const annas = await made(ANNA, OURS);
+    const outcome = await redeemGift(driver, annas.code, cato);
+    expect(outcome).toMatchObject({ kind: 'letIn', giver: 'Anna de Vries' });
+    const brams = await made(BRAM, THEIRS);
+    expect(await redeemGift(driver, brams.code, { ...cato, email: 'dirk@example.com' })).toMatchObject({
+      kind: 'letIn',
+      giver: null,
+    });
+  });
+
+  it('the function runs as its owner for app_user alone, and takes no argument (0138 §2)', async () => {
+    const rows = await owner(`
+      SELECT p.prosecdef AS definer, p.pronargs AS args,
+             has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,
+             has_function_privilege('ownpace_system', p.oid, 'EXECUTE') AS system_role,
+             array_to_string(p.proconfig, ',') AS config
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE n.nspname = 'public' AND p.proname = 'the_giver_of_this_code'`);
+    expect(rows).toEqual([
+      { definer: true, args: 0, app_user: true, system_role: false, config: 'search_path=pg_catalog, pg_temp' },
+    ]);
   });
 });

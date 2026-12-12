@@ -539,3 +539,69 @@ describe('10. what the door does not show, and what stands at its foot', () => {
     await each('Fill in your email address');
   });
 });
+
+describe('11. who sent it: the giver’s name, as something to check (0177 §12, T9)', () => {
+  /** The `Sender` row of the second step: its label and its name, or null when there is none. */
+  const senderRow = (label: string): string | null => {
+    const term = screen.queryByText(label, { selector: 'dt' });
+    return term ? (term.nextElementSibling?.textContent ?? '') : null;
+  };
+
+  it('names the giver under *Sender*, and in the question, in what they will see and in the calm no', async () => {
+    postMock.mockResolvedValueOnce({ data: { ...CHECKED, giver: 'Anna de Vries' } });
+    renderAt('/code');
+    await throughTheCode();
+    expect(senderRow('Sender')).toBe('Anna de Vries');
+    expect(screen.getByText('Anna de Vries will see that the code was used.')).toBeInTheDocument();
+    const question = 'Did Anna de Vries tell you about this themselves: by phone, or when you saw each other?';
+    expect(within(screen.getByRole('group', { name: question })).getAllByRole('button')).toHaveLength(3);
+    await press('No, I do not want this');
+    expect(await screen.findByText('Tell Anna de Vries: they can then recommend someone else.')).toBeInTheDocument();
+  });
+
+  it('says it in Dutch under *Afzender*', async () => {
+    postMock.mockResolvedValueOnce({ data: { ...CHECKED, giver: 'Anna de Vries' } });
+    renderAt('/code', 'nl');
+    await throughTheCode('nl');
+    expect(senderRow('Afzender')).toBe('Anna de Vries');
+    expect(screen.getByText('Anna de Vries ziet dat de code is gebruikt.')).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: 'Heeft Anna de Vries u hier zelf over verteld: aan de telefoon, of toen u elkaar zag?' }),
+    ).toBeInTheDocument();
+    await press('Nee, ik wil dit niet');
+    expect(await screen.findByText('Vertel het Anna de Vries: die kan dan iemand anders aanbevelen.')).toBeInTheDocument();
+  });
+
+  it.each(['en', 'nl'] as const)('without a name reads as before, with no *Sender* and no empty name, in %s', async (locale) => {
+    for (const checked of [CHECKED, { ...CHECKED, giver: '' }, { ...CHECKED, giver: '   ' }, { ...CHECKED, giver: null }]) {
+      postMock.mockReset();
+      postMock.mockResolvedValueOnce({ data: checked });
+      const { unmount } = renderAt('/code', locale);
+      await throughTheCode(locale);
+      expect(senderRow(locale === 'en' ? 'Sender' : 'Afzender'), JSON.stringify(checked)).toBeNull();
+      const question =
+        locale === 'en'
+          ? 'Did the person you got the code from tell you about this themselves: by phone, or when you saw each other?'
+          : 'Heeft degene van wie u de code kreeg u hier zelf over verteld: aan de telefoon, of toen u elkaar zag?';
+      expect(screen.getByRole('group', { name: question })).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          locale === 'en'
+            ? 'The person you got the code from will see that the code was used.'
+            : 'Degene van wie u de code kreeg, ziet dat de code is gebruikt.',
+        ),
+      ).toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it('writes a name that looks like markup or a placeholder as the text it is', async () => {
+    const giver = '<img src=x onerror="alert(1)"> {giver} $& Anna';
+    postMock.mockResolvedValueOnce({ data: { ...CHECKED, giver } });
+    const { container } = renderAt('/code');
+    await throughTheCode();
+    expect(senderRow('Sender')).toBe(giver);
+    expect(screen.getByText(`${giver} will see that the code was used.`)).toBeInTheDocument();
+    expect(container.querySelector('img')).toBeNull();
+  });
+});
