@@ -4906,10 +4906,10 @@ in this project (`bootstrap-managed.sh --from data --with-demo`, then
 `up_wait nextcloud`), so that run is the upgrade, not a test before it. Every
 nightly of `main`, and every other branch's E2E, is red at `up_wait nextcloud`
 from then until the branch merges. The blocks below were written for 34 to 35;
-a patch takes them with the version it leaves in place of 34: for 35.0.2 to
-35.0.3, the copies `${project}_nextcloud_data_35_0_2`,
-`~/nextcloud-35.0.2.dump` and `~/nextcloud-35.0.2-apps.txt`, and *Back to 34*
-goes back to 35.0.2.
+a patch takes them with the version it leaves in place of 34: for 35.0.3 to
+35.0.4, the copies `${project}_nextcloud_data_35_0_3`,
+`~/nextcloud-35.0.3.dump` and `~/nextcloud-35.0.3-apps.txt`, and *Back to 34*
+goes back to 35.0.3.
 
 **The apps it upgrades.** The repository enables none: the demo uses apps that
 ship with Nextcloud and are on by default (dav, files, files_sharing,
@@ -4943,7 +4943,7 @@ after it.
 5. Ask whether it took. A healthy container does not say so: `status.php`
    answers 200 in maintenance mode and with an upgrade still owed. The
    bring-up asks `occ status` after `up_wait nextcloud` and stops on either
-   (its log says `nextcloud healthy (demo DAV backend): 35.0.3, out of
+   (its log says `nextcloud healthy (demo DAV backend): 35.0.4, out of
    maintenance, no upgrade owed` when neither), and these say it again, with
    the apps:
 
@@ -4955,7 +4955,7 @@ after it.
      | diff ~/nextcloud-34-apps.txt -
    ```
 
-   It took when the first says `"versionstring":"35.0.3"`, `"maintenance":false`
+   It took when the first says `"versionstring":"35.0.4"`, `"maintenance":false`
    and `"needsDbUpgrade":false`, the log names no app, and the list differs
    only in versions. An app gone from `Enabled:` was disabled: take its
    release for 35 from the app store, or do without it.
