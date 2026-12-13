@@ -986,9 +986,9 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
   // above, it is read against this checkout's own scripts/image-scan-accepted.json as it stands,
   // read on the day of its newest decision and judged on the scan's own day: with Gatus's five on
   // it (the owner's "5. a" of 2026-12-02, workplan 0119), the site's nginx's seven are all a
-  // release would refuse, and Scan 1 (#2308) rebuilds that image. An entry decided after the scan,
-  // as Zitadel's CVE-2026-116591 on 2026-12-13, matches nothing it read. Should the list change,
-  // this case says what the change does to this scan.
+  // release would refuse, and Scan 1 (#2308) rebuilds that image. Entries decided after the scan,
+  // as CVE-2026-116591 in Zitadel's and Gatus's images on 2026-12-13, match nothing it read. Should
+  // the list change, this case says what the change does to this scan.
   const RECORDED = read_('scripts/fixtures/image-gate/image-gate-46929686041.json');
   const doc = readGateDocument(RECORDED);
   const run = {
@@ -1042,9 +1042,11 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     expect(accepted).toHaveLength(6);
     for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-01$/);
     expect(accepted.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
-    // Zitadel's CVE-2026-116591, decided on 2026-12-13, after this scan, matches none of its findings.
+    // CVE-2026-116591 in Zitadel's and Gatus's images, decided on 2026-12-13, after this scan,
+    // matches none of its findings.
     expect(notes.filter((n) => !n.includes(' is accepted by '))).toEqual([
       'the accept list’s entry for zitadel CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
+      'the accept list’s entry for gatus CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
     ]);
   });
 

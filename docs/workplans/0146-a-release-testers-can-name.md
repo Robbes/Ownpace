@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13, night: alpha.32 no longer waits; its fold is next (T2).** The owner accepted
+CVE-2026-116591 in Gatus's image too, until 2027-01-01 (*"Yes"*, 2026-12-13;
+[0119](./0119-what-runs-and-what-moves-it.md), Status of that night): Gatus v5.38.0's binary links
+the flawed decoder and nothing in it feeds the decoder from outside, read in its source and its
+libraries', and no Gatus release has the fix yet. The image scan dispatched on `main` that night
+(run 49161054952) read nothing else a release would refuse. Gatus stays v5.38.0 and Zitadel v4.20.6
+in alpha.32. The owner's waiver for alpha.32 stands, and live, on alpha.30, takes alpha.32 when it
+is released.
+
 **2026-12-13, evening: alpha.32 waits for Gatus's fixed release alone (T2).** The owner accepted
 CVE-2026-116591 in Zitadel's image until 2027-01-01 (*"Yes"*, 2026-12-13;
 [0119](./0119-what-runs-and-what-moves-it.md), Status of that evening): Zitadel v4.20.6's binary

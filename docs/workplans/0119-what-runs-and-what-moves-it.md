@@ -4,6 +4,42 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13, night: CVE-2026-116591 accepted in Gatus's image too, to 2027-01-01, and nothing else
+refuses a release from `main` (the owner's *"Yes"*).** Security Scan run 49161054952 (#7530),
+dispatched on `main` at `47cce86d` at 20:40 UTC with the image scans on, read a release as refused
+by one finding in one image, Gatus's CVE-2026-116591, with seven accepted; the three images built
+here no longer carry CVE-2026-136270. Gatus has no release with the fix: v5.38.0 (2026-10-28) is
+still its newest tag on ghcr.io, on Docker Hub and on the Go module proxy (read 2026-12-13, around
+20:40 UTC). Read that night from the module proxy, nothing run: Gatus v5.38.0's source and the
+sources of the three of its 94 required modules that require `github.com/klauspost/compress`, fiber
+v2.52.13, fasthttp v1.71.0 and client_golang v1.23.2.
+- **Gatus's own code** imports nothing of compress and reads no request body: nothing in it calls
+  fiber's `Body()`, and its one route that takes a POST, `/api/v1/endpoints/:key/external`, reads
+  its path and its query.
+- **fiber** decodes a request body only when `Body()` is called, and then only gzip, brotli and
+  deflate; it imports nothing of compress outside its tests.
+- **fasthttp** runs the zstd decoder in `Request`'s and `Response`'s `BodyUnzstd` and
+  `BodyUncompressed` (and their limited forms), in `AppendUnzstdBytes` and `WriteUnzstd`, which
+  neither fiber nor Gatus calls, and in its file server's reading of its own compressed copies,
+  which Gatus does not use: it serves its page through fiber's filesystem middleware, from files
+  built into the binary.
+- **client_golang** uses compress only for zstd's encoder, in `promhttp/zstd`, which Gatus does not
+  import.
+- **Outgoing**, Gatus's probes go through Go's own `net/http`, which decodes no zstd.
+
+So the decoder the owner counted in Gatus's binary is linked and fed nothing from outside. Asked
+*whether to add Gatus's CVE-2026-116591 to the accepted list until 2027-01-01 and prepare alpha.32
+for the Release* (the other two options: wait for Gatus's release, or pin Gatus's unreleased
+development build, which was advised against), the owner answered on 2026-12-13: *"Yes"*.
+- **The entry.** `scripts/image-scan-accepted.json` takes the finding for the image `gatus`, decided
+  2026-12-13 by the owner, last day 2027-01-01, its reason naming the reading. Zitadel's entry of
+  that evening loses its sentence that Gatus's finding still refuses a release.
+  `a-fixable-high-nobody-handled` names both among the seeds, and
+  `a-release-preflight-that-said-yes-too-soon` reads the recorded scan of 2026-12-02 against the
+  list as it stands, in which both entries of 2026-12-13 match nothing.
+- **Gatus stays v5.38.0 in alpha.32.** The pin watch raises its next release; it is pinned then, its
+  notes and its module list read, and the entry goes.
+
 **2026-12-13, evening: CVE-2026-116591 accepted in Zitadel's image alone, to 2027-01-01; alpha.32
 waits for Gatus's fixed release only (the owner's *"Yes"*).** Read on 2026-12-13 from the Go module
 proxy (proxy.golang.org): Gatus's development branch, at `b3d68997` of 2026-12-12 18:09 UTC
