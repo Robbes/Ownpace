@@ -6,7 +6,9 @@
 
 **2026-12-13: Nextcloud 35.0.4 for the demo, the dev stack and the integration tests, inside its
 three-day floor, for alpha.32.** The pin watch of 2026-12-12 (run 49028155250) listed 35.0.4 behind
-35.0.3. The owner, 2026-12-12: *"I still waive all nights and waiting."* Read on 2026-12-13 from
+35.0.3. The owner, 2026-12-12: *"I still waive all nights and waiting."* Asked on 2026-12-13
+whether the demo's upgrade is (a) today, (b) later, with Zitadel's move, or (c) not in alpha.32,
+the owner answered *"a, today."* Read on 2026-12-13 from
 Docker Hub's tag API and Google's mirror of Docker Hub: the index, both platforms' manifests and
 configs, and the layers named below, each hashing to its digest; nothing was run. Its release notes,
 advisories and nextcloud/server's git were not read.
