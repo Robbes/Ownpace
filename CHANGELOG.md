@@ -4,6 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.32] - 2026-12-13
+
+A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from
+the name a member already keeps for the people they send something to (managed 0072). The
+credentials key can be rotated with no credential lost: a stored credential names the key that wrote
+it, two keys can be held, and `operator.sh secrets rotate` moves every row onto the new one. The
+appliance's screens are served under the managed app's Content-Security-Policy. The unread
+`allow_apply_deletions` switch is dropped, the plans' records refuse Extra large, and two presses of
+one row in the same moment queue one removal (ledger 0076, managed 0071). pg-boss is 12.41.0, its
+job schema still 48. The api, worker and appliance images take `libc6`'s fix for CVE-2026-136270,
+and the image scan accepts CVE-2026-116591 inside Zitadel's and Gatus's own binaries until
+2027-01-01, as the owner decided. Both migration chains move since alpha.31, so live's deploy of
+this release from alpha.30 is one-way.
+
 ### Added
 
 - **Who sent it: the giver's name at the door of a code and in the yes mail** (workplan 0177 T9,

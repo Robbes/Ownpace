@@ -4,6 +4,22 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13: alpha.32 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.32`, dated
+2026-12-13, and `package.json`, the API description's `info.version` and `scripts/release-line.json`
+name it. It carries the giver's name on a code (#2360, 0177 T9, managed 0072), the credentials key
+rotated with no credential lost (#2368, #2369, 0186), the appliance's screens under a
+Content-Security-Policy (#2363, 0158 T3), the one-way batch (#2364: the unread switch dropped, the
+plans' records refusing Extra large and one queued removal per row; ledger 0076, managed 0071),
+pg-boss 12.41.0 with its job schema still 48 (#2367), a second upgrade leg from the last release on
+PostgreSQL 18 (#2366), `libc6`'s fix in the images built here (#2378) and CVE-2026-116591 accepted
+in Zitadel's and Gatus's images to 2027-01-01 (#2387, #2389). Both migration chains move since
+alpha.31, so live's deploy of it from alpha.30 is one-way, as the owner agreed on 2026-12-06 (*"1
+yes"*). **C is this fold's squash**, and `main` is frozen from it to the tag but for alpha.32's
+waiver, in the owner's words of 2026-12-12, *"I still waive all nights and waiting."*: a pull
+request of its own after C. Owed at C before the dispatch: its push runs, the Windows run of C, the
+three E2E lanes, the image scan dispatched on `main` at C after C's Images run, and the upgrade
+drill from alpha.31 on the box, which ledger 0076 makes a real one (docs/release.md §1).
+
 **2026-12-13, night: alpha.32 no longer waits; its fold is next (T2).** The owner accepted
 CVE-2026-116591 in Gatus's image too, until 2027-01-01 (*"Yes"*, 2026-12-13;
 [0119](./0119-what-runs-and-what-moves-it.md), Status of that night): Gatus v5.38.0's binary links
