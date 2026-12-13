@@ -44,6 +44,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **CI's three scanners move: Semgrep 1.189.0, Schemathesis 4.35.3 and hadolint v2.16.1** (workplan
+  0119; the pin watch of 2026-12-12). Each is pinned by its tag and index digest, read from Docker
+  Hub's registry and its tag API, and each was past its three-day floor. Semgrep's language list is
+  1.188.0's byte for byte, and Schemathesis's report writer and failure codes are 4.35.0's, so
+  neither report reads differently. hadolint v2.16.1 carries ShellCheck 0.12.0 and two new rules,
+  DL3068 and DL3069, for versions pinned in pecl and composer, which no Dockerfile here runs.
+  ShellCheck 0.12.0's SC2336 meets the two `cp -r` in the appliance's build stage; `KNOWN_FINDINGS`
+  records it with its reason, so a lint alone does not rebuild the appliance image. Nothing a
+  release ships changes.
+
 - **Two tests no longer read a random reference as a leak** (workplan 0182; a pull request's CI on
   2026-12-12). The tests that hold a fault of ours to our own sentence check that the sentence names
   nothing of our database, its port `6432` among it. The reference each sentence carries is eight

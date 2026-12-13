@@ -52,7 +52,7 @@
  * it.
  *
  * HADOLINT ITSELF, IN CI, BLOCKING (the owner's decisions of 2026-11-19).
- * `.github/workflows/hadolint.yml` runs hadolint 2.15.1 over every
+ * `.github/workflows/hadolint.yml` runs hadolint 2.16.1 over every
  * Dockerfile this file finds (`dockerfiles()` is the report's, so the two
  * read the same files), with `.hadolint.yaml`, and writes each file's
  * findings to the job's summary, a finding EXCEPTIONS or KNOWN_FINDINGS
@@ -404,14 +404,14 @@ describe('each rule, broken on purpose', () => {
 const WORKFLOW = '.github/workflows/hadolint.yml';
 const JOB = 'hadolint';
 /**
- * The hadolint the job runs, as read on 2026-11-19 at 19:43 UTC: v2.15.1's
- * index, the `Docker-Content-Digest` Google's mirror of Docker Hub
- * (mirror.gcr.io) gave for the tag, its body hashing to it, and the `digest`
- * Docker Hub's tag API gave, the same, pushed 2026-07-31 09:57:38 UTC. A move
- * is a re-read: of both, and of the job's summary on the pull request that
- * moves it, since a release can bring new rules.
+ * The hadolint the job runs, as read on 2026-12-13: v2.16.1's
+ * index, the `Docker-Content-Digest` Docker Hub's registry gave for the tag,
+ * its body hashing to it, and the `digest` Docker Hub's tag API gave, the
+ * same, pushed 2026-12-07 12:32:50 UTC (v2.15.1's, read on 2026-11-19, until
+ * then). A move is a re-read: of both, and of the job's summary on the pull
+ * request that moves it, since a release can bring new rules.
  */
-const HADOLINT = 'hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d';
+const HADOLINT = 'hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d';
 /** What the header says of the job blocking: what fails it, why it may, and whose step requiring it is (10). */
 const BLOCKING = ['A FINDING NOT KNOWN FAILS THIS JOB', 'alpha.18', "the owner's step in the ruleset"] as const;
 /** The job's name, the check a ruleset requires (9). */
@@ -549,9 +549,9 @@ describe('hadolint in CI, blocking (workplan 0119, the owner’s decisions of 20
     expect(mutate(pin!, pin!.replace(/@sha256:.*/, '')).join('\n')).toMatch(/not hadolint\/hadolint:v<x\.y\.z>@sha256:<index digest>/);
     expect(mutate(pin!, pin!.replace(/:v[\d.]+@/, ':latest@')).join('\n')).toMatch(/not hadolint\/hadolint:v<x\.y\.z>@sha256:<index digest>/);
     expect(mutate(pin!, `ghcr.io/${pin!}`).join('\n')).toMatch(/not hadolint\/hadolint:v<x\.y\.z>@sha256:<index digest>/);
-    expect(mutate(pin!, pin!.replace('v2.15.1', 'v2.15.2')).join('\n')).toMatch(/does not name the release it pins \(hadolint v2\.15\.2\)/);
+    expect(mutate(pin!, pin!.replace('v2.16.1', 'v2.16.2')).join('\n')).toMatch(/does not name the release it pins \(hadolint v2\.16\.2\)/);
     expect(mutate('linux/arm64', 'arm64').join('\n')).toMatch(/does not say its index holds linux\/arm64/);
-    expect(mutate('read on 2026-11-19', 'read').join('\n')).toMatch(/does not say the day its digest was read/);
+    expect(mutate('read on 2026-12-13', 'read').join('\n')).toMatch(/does not say the day its digest was read/);
     expect(mutate('run: node scripts/hadolint-report.mjs', 'run: docker run --rm -i hadolint/hadolint:latest < apps/api/Dockerfile').join('\n')).toMatch(
       /names a hadolint image 2 times, not once/,
     );
@@ -787,10 +787,16 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
   });
 
   it('calls known exactly what EXCEPTIONS or KNOWN_FINDINGS explain, with the reason, and names a known one hadolint did not report', () => {
-    // The pooler's exception is the real one; KNOWN_FINDINGS is empty since
-    // alpha.18 removed the Dockerfiles it held (workplan 0167 T9), so a table
-    // of the same shape stands in for it, on another real Dockerfile.
-    expect(KNOWN_FINDINGS).toEqual({});
+    // The pooler's exception is a real one, and so is the appliance's one
+    // entry in KNOWN_FINDINGS, ShellCheck 0.12.0's SC2336 as hadolint v2.16.1
+    // reports it (workplan 0119, Status of 2026-12-13); a table of the same
+    // shape stands in for KNOWN_FINDINGS below, on another real Dockerfile, so
+    // that these cases do not move with what the real one holds.
+    const appliance = 'apps/selfhost/Dockerfile';
+    expect(Object.keys(KNOWN_FINDINGS)).toEqual([appliance]);
+    expect(Object.keys(KNOWN_FINDINGS[appliance]!)).toEqual(['SC2336']);
+    expect(knownAs(appliance, 'SC2336')).toEqual({ by: 'KNOWN_FINDINGS', why: KNOWN_FINDINGS[appliance]!['SC2336'] });
+    expect(knownAs(appliance, 'SC2086')).toBeNull();
     const [goaccess, pooler] = ['deploy/compose/goaccess/Dockerfile', 'deploy/compose/pgbouncer/Dockerfile'];
     const known = { [goaccess]: { DL3064: 'a stand-in reason, read and left as it stands, for this case alone' } };
     expect(knownAs(pooler, 'DL3066')).toEqual({ by: 'EXCEPTIONS, numeric-user', why: EXCEPTIONS[pooler]!['numeric-user'] });

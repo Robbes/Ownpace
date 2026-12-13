@@ -726,7 +726,7 @@ What they teach, for any test against a database or a clock:
   the workflow, Dependabot's move of its Alpine pin included. It pushes nothing.
 - `hadolint.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
   runner, a required check by its job's name, `hadolint`, in the repository ruleset that holds
-  `main`'s required checks since 2026-12-12: hadolint 2.15.1, by the tag and index
+  `main`'s required checks since 2026-12-12: hadolint 2.16.1, by the tag and index
   digest `HADOLINT_IMAGE` names, over every Dockerfile git lists (found as
   `a-dockerfile-that-ends-as-root` finds them), one run per file with no network and the checkout
   read-only, with `.hadolint.yaml`, which ignores DL3008 and DL3018 (no exact apk or apt versions,
@@ -742,7 +742,7 @@ What they teach, for any test against a database or a clock:
 - `semgrep.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
   runner, a required check by its job's name, `Semgrep`, in the repository ruleset that holds
   `main`'s required checks (workplan 0163 T3 and T5, the owner's decision D3 of 2026-11-20):
-  Semgrep 1.188.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
+  Semgrep 1.189.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
   read-only, with eight rules fetched from Semgrep's registry by id (`RULES` in
   `scripts/semgrep-report.mjs`; no copy of a rule is kept here) for the classes an outside,
   read-only check of 2026-11-20 listed: a regular expression built at run time, a path joined from
@@ -817,7 +817,7 @@ What they teach, for any test against a database or a clock:
   composed. Its jobs database is the same Postgres: the jobs role from
   `deploy/compose/jobs-role.sql`, as the bring-up makes it, with a password of the run's own, and
   pg-boss's queues installed by the worker's own runner, so a sync or a cutover is enqueued for real
-  (the jobs wait; nothing works them). Schemathesis 4.35.0, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
+  (the jobs wait; nothing works them). Schemathesis 4.35.3, by the tag and index digest `SCHEMATHESIS_IMAGE` names, scans
   every operation of `apps/api/docs/openapi.yaml`, with a token and without, for `ignored_auth`,
   `not_a_server_error`, `status_code_conformance` and `response_schema_conformance`, at most 100
   cases per operation. **The proof runs first**: the same scan against
