@@ -2,7 +2,15 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-12 (update this block at the end of every session)
+
+**2026-12-12: `hadolint` is a required check.** The owner added it to the repository ruleset that
+holds `main`'s required checks on 2026-12-12, with GitHub Actions as its source; the ruleset, read
+that evening (updated at 21:54 UTC), lists seven: `ci-complete`, `security-scan`, `Trivy`, *Check
+for committed artifacts*, `Semgrep`, `image-gate` and `hadolint`, with branches up to date before
+merging. So a red `hadolint` stops a merge, as finding 11 needed. The texts that said the step was
+still to come (`docs/testing.md`'s required checks, `hadolint.yml`, `semgrep.yml` and
+`every-pr-check-is-classified`) now say it is done.
 
 **2026-12-06: finding 11, hadolint, blocks (alpha.31).** A finding neither `EXCEPTIONS` nor
 `KNOWN_FINDINGS` explains fails the job, now named `hadolint`, on every event; the Trigger.dev
@@ -845,7 +853,7 @@ measure branch (§4).
 | 8 | A redirect to an address from input (1) | **Not covered.** | §4.3. |
 | 9 | React: a `javascript:` address (1) | **Not covered.** | §4.3. |
 | 10 | The repository's SBOM disagrees with the check's (2) | **Partly:** the SBOM is made on every run and attached at a tag. | Measured: the repository's CycloneDX lists 660 components, and syft 1.52.0 reads 934 from the lockfile alone. The difference is mostly platform-only optional packages that are never installed on the runner (`@esbuild/*` for other systems, `@depot/cli-*`). The CycloneDX SBOM describes what is installed; syft describes everything the lockfile could resolve. Which two spots the check means is not named in the screenshot. |
-| 11 | Dockerfile rules (34 in 14 Dockerfiles) | **Covered, blocking since alpha.31:** hadolint 2.15.1 in `hadolint.yml`, the same version the check uses; a finding neither list explains fails the job `hadolint`. | Nothing to add. Blocking waited for the Trigger.dev Dockerfiles' pass (0119 §3 item 14); alpha.18 removed both, and alpha.31 made the switch. Requiring the check is the owner's step in the ruleset. |
+| 11 | Dockerfile rules (34 in 14 Dockerfiles) | **Covered, blocking since alpha.31:** hadolint 2.15.1 in `hadolint.yml`, the same version the check uses; a finding neither list explains fails the job `hadolint`. | Nothing to add. Blocking waited for the Trigger.dev Dockerfiles' pass (0119 §3 item 14); alpha.18 removed both, and alpha.31 made the switch. The owner made `hadolint` a required check on 2026-12-12 (Status). |
 | 12 | Outdated base images (4) | **Covered:** Dependabot's docker entries and the pin watch's rows, both weekly. | Nothing to add. |
 | — | Passed: no secrets in history or files | Partly: Trivy's secret scanner, report only, files only. | Measured: gitleaks 8.30.1 with its default rules reports 77 in history and 67 in the files. All of them look like test fixtures, documentation placeholders or a checksum (§4.2). The check passed, so it must allowlist or verify; a CI gitleaks needs the same (D4). |
 | — | Passed: no malicious packages | Not covered in CI. | osv-scanner reads OSV's malicious-package records (`MAL-…`); pnpm audit does not. |
