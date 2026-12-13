@@ -44,6 +44,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **CI's second Nextcloud major moves to 34.0.7** (workplan 0119 T5; the pin watch of 2026-12-12).
+  `nextcloud-second-major.yml` runs the suites that talk to Nextcloud against `34.0.7-apache`, by the
+  index digest of upstream's build of 2026-12-13, which `34-apache` names. It is taken inside its
+  three-day floor on the owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and
+  waiting."* A CI fixture: nothing deployed changes, and the demo stays on 35.
+
 - **CI's migration lint moves to Atlas v1.4.4, and its migration report to squawk v2.75.0**
   (workplan 0119; the pin watch of 2026-12-12). Both are past their three-day floors, so the owner's
   words of 2026-12-12 for alpha.32, *"I still waive all nights and waiting."*, are not needed for
