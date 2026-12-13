@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13, evening: CVE-2026-116591 accepted in Zitadel's image alone, to 2027-01-01; alpha.32
+waits for Gatus's fixed release only (the owner's *"Yes"*).** Read on 2026-12-13 from the Go module
+proxy (proxy.golang.org): Gatus's development branch, at `b3d68997` of 2026-12-12 18:09 UTC
+(`v5.38.1-0.20261212180906-b3d68997e75c`), requires `github.com/klauspost/compress` v1.20.3, past
+the fix, where v5.38.0 requires v1.18.6; Zitadel's main, at `04f8441e` of 2026-12-12 21:23 UTC,
+still requires v1.19.1, and its `go.mod` replaces no compress. So Gatus's next release carries the
+fix, and no Zitadel release with it is in sight. Asked *whether to accept CVE-2026-116591 for
+Zitadel v4.20.6 only, until 2027-01-01, and hold alpha.32 for Gatus's fixed release alone*, the
+owner answered on 2026-12-13: *"Yes"*. It narrows the hold of the entry below to Gatus, by the
+count the owner made with *"116591: b"*: Zitadel v4.20.6's binary does not link the zstd decoder,
+Gatus v5.38.0's does.
+- **The entry.** `scripts/image-scan-accepted.json` takes the finding for the image `zitadel`,
+  decided 2026-12-13 by the owner, last day 2027-01-01, its reason quoting the answer and the
+  count. `a-fixable-high-nobody-handled` names it among the seeds and holds that no other image's
+  CVE-2026-116591 is accepted, and `a-release-preflight-that-said-yes-too-soon` reads the recorded
+  scan of 2026-12-02 against the list as it stands, in which the new entry matches nothing.
+  Gatus's finding keeps refusing a release.
+- **Zitadel stays v4.20.6 in alpha.32.** The entry names the image, not its version, so a move
+  before Zitadel's fixed release counts the same two names in the new binary first. #2375
+  (v4.22.0) waits for that release, for a later alpha, with the OTA instance's dump taken again
+  right before it.
+- **Gatus.** The pin watch raises its next release; it is pinned then, its notes read and its
+  module list read for compress 1.20.2 or later, and alpha.32 is folded after it.
+
 **2026-12-13: Nextcloud 35.0.4 for the demo, the dev stack and the integration tests, inside its
 three-day floor, for alpha.32.** The pin watch of 2026-12-12 (run 49028155250) listed 35.0.4 behind
 35.0.3. The owner, 2026-12-12: *"I still waive all nights and waiting."* Asked on 2026-12-13

@@ -4,6 +4,17 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13, evening: alpha.32 waits for Gatus's fixed release alone (T2).** The owner accepted
+CVE-2026-116591 in Zitadel's image until 2027-01-01 (*"Yes"*, 2026-12-13;
+[0119](./0119-what-runs-and-what-moves-it.md), Status of that evening): Zitadel v4.20.6's binary
+does not link the flawed decoder, and Zitadel's main branch still required the flawed compress
+release on 2026-12-12. Gatus's binary links it, and Gatus's development branch already carries the
+fix. So alpha.32 is folded once a Gatus release with the fix is pinned on `main` and the image scan
+of `main` reads nothing a release would refuse. Zitadel stays v4.20.6 in alpha.32; its move, #2375,
+waits for Zitadel's own fixed release, in a later alpha. The owner's waiver for alpha.32 stands.
+Live, on alpha.30, skips alpha.31 and takes alpha.32 when it is released, as the owner asked on
+2026-12-13: *"Can I skip this deployment and do the 32 when it's done?"*
+
 **2026-12-13: alpha.32 waits for Zitadel's and Gatus's fixed releases (T2).** Security Scan's
 scheduled run of 2026-12-12 (49030887941) read five findings in five images that a release would
 refuse. Three, CVE-2026-136270 in `libc6`, are fixed on `main` (#2378). The other two are

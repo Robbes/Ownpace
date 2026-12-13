@@ -183,15 +183,23 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     }
   });
 
-  it("seeds Zitadel's x/net finding and Gatus's five, the owner's decisions to wait for each project's release", () => {
+  it("seeds Zitadel's two findings and Gatus's five, the owner's decisions to wait for each project's release", () => {
     // The owner, 2026-11-27, told that v4.20.6 keeps x/net's CVE: "Keep it"; and on 2026-12-02
     // ("Scan 2: a") that its finding goes on this list. Gatus's five the same day, asked and not
     // guessed, then answered "5. a": each inside Gatus v5.38.0's own binary, which no Gatus release
-    // has rebuilt with the fix (workplan 0119, Status of 2026-12-02).
+    // has rebuilt with the fix (workplan 0119, Status of 2026-12-02). On 2026-12-13 the owner
+    // answered "Yes" to accepting CVE-2026-116591 in Zitadel's image alone, whose binary does not
+    // link the zstd decoder, while Gatus's, which does, keeps refusing a release (0119, that day).
     const zitadel = real.entries.filter((e) => e.image === 'zitadel');
-    expect(zitadel.map((e) => [e.id, e.package])).toEqual([['CVE-2026-78661', 'golang.org/x/net']]);
+    expect(zitadel.map((e) => [e.id, e.package])).toEqual([
+      ['CVE-2026-78661', 'golang.org/x/net'],
+      ['CVE-2026-116591', 'github.com/klauspost/compress'],
+    ]);
     expect(zitadel[0]!.decided).toBe('2026-12-02');
     expect(zitadel[0]!.reason).toContain('Keep it');
+    expect([zitadel[1]!.decided, zitadel[1]!.by, zitadel[1]!.expires]).toEqual(['2026-12-13', 'the owner', '2027-01-01']);
+    expect(zitadel[1]!.reason).toContain('"Yes"');
+    expect(zitadel[1]!.reason).toContain('not in the binary');
     const gatus = real.entries.filter((e) => e.image === 'gatus');
     expect(gatus.map((e) => [e.id, e.package])).toEqual([
       ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
@@ -208,7 +216,9 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
       expect(e.reason, e.id).toContain('pin watch');
       expect(e.reason, e.id).toContain('"5. a"');
     }
-    expect(real.entries).toHaveLength(6);
+    // The finding alpha.32 is held for: Gatus links the decoder, so only Zitadel's is accepted.
+    expect(real.entries.filter((e) => e.id === 'CVE-2026-116591').map((e) => e.image)).toEqual(['zitadel']);
+    expect(real.entries).toHaveLength(7);
   });
 
   it.each([
