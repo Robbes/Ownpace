@@ -417,8 +417,8 @@ beforeAll(async () => {
     [BOX, TENANT, CONN],
   );
   await sql(
-    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, allow_apply_deletions)
-     VALUES ($1,$3,$4,'active',true), ($2,$3,$4,'paused',false)`,
+    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
+     VALUES ($1,$3,$4,'active'), ($2,$3,$4,'paused')`,
     [ACTIVE, DRAFT, TENANT, BOX],
   );
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why

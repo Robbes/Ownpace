@@ -2,7 +2,34 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-12 (update this block at the end of every session)
+## Status — 2026-12-13 (update this block at the end of every session)
+
+**2026-12-13: #2359 and #2378 merged for alpha.32.** Times are UTC. GoAccess on Alpine 3.25.0 merged
+on 2026-12-12 at 23:54:22 as #2359 (`fd8eef68`), with its build, its image scan and `image-gate`
+green on its head; Dependabot's #2357 is closed as carried. The distroless base with `libc6`
+2.41-12+deb13u6 merged at 00:19:50 as #2378 (`8c99bf0b`). On its head `c547afd0`, each green on its
+first attempt: E2E (self-hosted) on PostgreSQL, run 49037898930 (#733), and on PGlite, run
+49038910359 (#734); then E2E (managed), run 49040117068 (#684). After `main` came in, the three
+changed images' scans and `image-gate` were green again on `5bff0593`. The three images, as built on
+that head, no longer carry CVE-2026-136270. CVE-2026-116591, in Zitadel's and Gatus's own binaries,
+still blocks a release until the owner decides (the entry below).
+
+**2026-12-12, late: `libc6` 2.41-12+deb13u6 in the api, worker and appliance images, by the
+distroless base's digest.** Security Scan's scheduled run of 2026-12-12 (49030887941, on `fa484359`)
+read a release from `main` as refused: five findings in five images block it. Three are
+CVE-2026-136270 in `libc6` 2.41-12+deb13u5, fixed in deb13u6, one in each of `ownpace-api-edge`,
+`ownpace-worker-edge` and `ownpace-selfhost-edge`. Their runtime,
+`gcr.io/distroless/base-nossl-debian13:nonroot`, was rebuilt upstream as `a6d287ec…`, uploaded
+2026-12-09 at 21:23 UTC. Read from gcr.io on 2026-12-12, every blob checked against its digest: on
+amd64 and arm64 the one package that moves is `libc6`, deb13u5 → deb13u6; base-files,
+ca-certificates, media-types, netbase, tzdata and tzdata-legacy stay. No layer holds a set-user-ID
+or set-group-ID file, which the flaw needs (a local user starting such a program with
+`OUTPUT_CHARSET` set). The upload is past the three-day floor and the move clears a finding a
+release would refuse, so it needs no waiver; Dependabot had not opened it yet. The other two
+findings are CVE-2026-116591, a crash of the zstd decoder in `github.com/klauspost/compress` before
+1.20.2, inside Zitadel's binary (v1.19.1, in v4.20.6 and in v4.22.0 alike) and Gatus's (v1.18.6).
+Only their own releases can clear them, and whether to accept them until then is the owner's call,
+as on 2026-12-02.
 
 **2026-12-12: the identity provider's pin moves to Zitadel v4.22.0, for alpha.32 (the pin watch's
 #2266).** Past v4.20.7, v4.20.8 and v4.21.0, read on 2026-12-12 from upstream's release notes, and
@@ -36,7 +63,9 @@ with `dump-idp.sh`: the set `20261212T214210Z`, 701 entries read back. The move 
 dump is the way back; it is deleted once `main`'s first scheduled E2E (managed) on v4.22.0 is green.
 Still to come on the branch: E2E (managed), which applies v4.22.0 on the OTA instance, and the
 owner's hand check there, one sign-in through login v1 and one forgot-password mail opened from the
-mail catcher.
+mail catcher. Its image scan finds CVE-2026-116591 in `github.com/klauspost/compress` v1.19.1, as
+v4.20.6 does (the entry of 2026-12-12, late), so its `image-gate` stays red until the owner accepts
+that finding or a Zitadel release clears it.
 
 **2026-12-08: pg-boss 12.41.0 for alpha.32 (Dependabot #2356, carried in its own pull request).**
 Published on npm on 2026-12-04 at 02:18 UTC, so past the three-day floor; the lockfile's integrity
@@ -56,6 +85,21 @@ read:
 
 By `deploy-live.sh`'s rule a move of pg-boss's version makes live's deploy one-way; alpha.32's is
 one-way by its migrations as well (0146).
+
+**2026-12-07: GoAccess on Alpine 3.25.0, and its BusyBox step gone.** Dependabot offered
+`alpine:3.25.0` for `deploy/compose/goaccess/Dockerfile` (#2357), after its three days of
+cooldown, and its build stopped where the file's header said it would: at the run stage's BusyBox
+step, which refuses a base that already carries the fix for CVE-2026-140044 (the entry of
+2026-12-02). 3.25.0's arm64 layer has busybox and busybox-binsh 1.38.0-r9, past 1.37.0-r32, with
+musl 1.2.6-r7, openssl 3.5.10-r0 and zlib 1.4-r0. So the step, its comment and the header's
+change 7 go, in a pull request that carries #2357's pin. The index's digest, `69447917…`, was
+read on 2026-12-07 through mirror.gcr.io, as Docker Hub answered 429 that hour: the same digest
+Dependabot took, listing amd64 and arm64. Kept current, not a security fix: the image scan read
+GoAccess on 3.24.4 at 0 critical and 0 high (run 47781792815). Before the merge, on 2026-12-12,
+Alpine's release notes for 3.25.0 were read, the announcement and the wiki's notes, as
+`.github/dependabot.yml` asks on a new Alpine line: BusyBox 1.38, as this build now expects; what
+3.25 removes or deprecates (PostgreSQL 16, Kea's control agent, raspberrypi-userland,
+py3-pycryptodomex, pipewire-launcher.sh, tiledb) is nothing this image installs.
 
 **2026-12-06: the identity provider to Zitadel v4.21.0 in alpha.32.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 2,
 *"2 yes"*: the pin moves from v4.20.6 to v4.21.0 in alpha.32, by the procedure v4.20.6 followed

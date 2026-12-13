@@ -57,28 +57,26 @@ const REQUIRED_OUTSIDE_CI = new Set([
   'Check for committed artifacts',
   // semgrep.yml (workplan 0163 T5): one of its rules, run-shell-injection,
   // blocks, and the workflow has no `paths:` filter, so it reports on every
-  // pull request. This set is the INTENT (WHAT THIS CANNOT DO, above): the
-  // owner adds `Semgrep` to the repository ruleset that holds main's required
-  // checks (GitHub Actions as its source), and until then a red Semgrep
-  // shows on a pull request without stopping its merge. docs/testing.md's
-  // required-checks paragraph says so.
+  // pull request. This set is the INTENT (WHAT THIS CANNOT DO, above), and
+  // the ruleset that holds main's required checks lists `Semgrep` (GitHub
+  // Actions as its source), as docs/testing.md's required-checks paragraph
+  // says.
   'Semgrep',
   // security-scan.yml's image-gate (the owner's "Scan 2: a" of 2026-12-02,
   // workplan 0119): a pull request that changes an image fails on a finding a
   // release would refuse. One job of one name, `if: always()` on every pull
   // request, and the workflow has no `paths:` filter, so it is reported on
-  // every pull request: green when nothing changed. The INTENT again: the
-  // owner adds `image-gate` to the ruleset once the change that made it has
-  // merged (their "6. Yes" of 2026-12-02), and until then a red one shows
-  // without stopping the merge.
+  // every pull request: green when nothing changed. The owner added
+  // `image-gate` to the ruleset once the change that made it had merged
+  // (their "6. Yes" of 2026-12-02).
   'image-gate',
   // hadolint.yml (workplan 0119, the owner's decisions of 2026-11-19): report
   // only first, blocking once the two Trigger.dev Dockerfiles had had their
   // pass, which alpha.18 removed. Since alpha.31 a finding neither EXCEPTIONS
   // nor KNOWN_FINDINGS explain fails the job `hadolint`, and the workflow has
-  // no `paths:` filter, so it is reported on every pull request. The INTENT
-  // again: the owner adds `hadolint` to the ruleset, with GitHub Actions as
-  // its source, and until then a red one shows without stopping the merge.
+  // no `paths:` filter, so it is reported on every pull request. The owner
+  // added `hadolint` to the ruleset on 2026-12-12, with GitHub Actions as its
+  // source.
   'hadolint',
 ]);
 

@@ -6,6 +6,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **Who sent it: the giver's name at the door of a code and in the yes mail** (workplan 0177 T9,
+  step B, D3 (a); the owner, 2026-12-06: *"4 yes"*). Once a code is known, the door's second step
+  shows the member who made it under *Sender* / *Afzender*, as something to check, and asks *Did
+  Anna tell you about this themselves…*. The yes mail opens *You used a code from Anna. You are
+  in.* / *U gebruikte een code van Anna. U bent toegelaten.* The name is the one a member already
+  keeps for the people they send something to (0176 T3), read for the code a session holds, while
+  it is unused, by one new function (**managed migration 0072**, `the_giver_of_this_code`); no new
+  personal data is kept. A member who gave no name is asked for it once, before their first card,
+  and may leave it empty: the door and the mail then read as before, never an address. The privacy
+  text says so in §4.4's *Gifts* and §5's row for a gift, under 1.0, edited in place.
+
 - **The credentials key rotated, and no credential lost** (workplan 0186 T3, T5, T6 and T9;
   ADR-0037 decision 4, amended 2026-12-08). `./deploy/compose/rotate-secret-key.sh begin` makes a
   new key on the machine and keeps the current one as `SECRET_ENCRYPTION_KEY_PREVIOUS`, in one
@@ -42,8 +53,37 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   none of those calls. Two new setup steps make the move one-way for the identity provider's
   database: the OTA instance's `zitadel` database is dumped by hand before E2E (managed) applies it
   there, and live takes it from alpha.32's tag. The service ping stays off, the notifier's new rules
-  for SMTP providers are unset, and x/net's CVE-2026-78661 is still in it.
+  for SMTP providers are unset, and x/net's CVE-2026-78661 and compress's CVE-2026-116591 are still
+  in it, as they are in v4.20.6.
 
+- **Two tests no longer read a random reference as a leak** (workplan 0182; a pull request's CI on
+  2026-12-12). The tests that hold a fault of ours to our own sentence check that the sentence names
+  nothing of our database, its port `6432` among it. The reference each sentence carries is eight
+  random hex digits, and that day one, `6b764322`, held `6432`, so `a-run-that-failed-on-our-side`
+  failed on a sentence that leaked nothing. That test and `a-door-whose-enqueue-failed` now match
+  the port as a whole number; no product code changes.
+
+- **Live's deploy of this release is one-way** (workplan 0146; the owner's *"1 yes"* of
+  2026-12-06). Both migration chains move: ledger 0076 and managed 0071 below, applied by the API
+  when it first starts. An API of an earlier release refuses the migrated schema rather than run
+  on it, so `deploy-live.sh` calls the deploy one-way; the way back is the copy taken before it.
+- **One queued removal per row: two presses of one row in the same moment queue one job**
+  (workplan 0164 F13). The *Delete* and *Remove old copy* doors joined a press to a receipt still
+  queued for the same row by reading first and inserting after, so two presses that both read
+  before either wrote queued two receipts and two jobs for one removal (the target still removed
+  it once). Ledger 0076 adds a unique index, `apply_receipt_one_queued`, allowing one queued
+  receipt per migration, row and action, and the second press now meets it and is answered as a
+  press of a queued row is: 200, `queued: false`, the queued receipt, nothing enqueued and nobody
+  recorded as ordering it. A deletion and a move of one row stay two questions, and a receipt that
+  has ended lets the next press queue again. A database that already holds a row queued twice is
+  refused by 0076 first, with the count, and nothing changes; the extra receipt is ended by hand.
+- **The plans' records refuse Extra large** (workplan 0180 L1). Since the four plans (alpha.25)
+  nothing writes `xl`, and managed 0069 left the CHECKs of `data_allowance`, `tier_pick`,
+  `contract_withdrawal` and `credit_draw` accepting it. Managed 0071 narrows each, under its own
+  name, to the plans the code offers. If any of the four still holds a row of `xl`, 0071 refuses
+  first, with the count per table, and changes nothing; an operator's read-only count of live and
+  of the OTA stack before the merge is to show none, and the deploy reads live once more right
+  before its copy is taken. The readers still read a stored `xl` as Large.
 - **Three test files that start a database get the time their siblings get** (main's CI on
   `133ea22e`, 2026-12-08). `a-grant-link-for-a-microsoft-account`,
   `a-grant-link-for-a-dropbox-account` and `a-link-that-can-be-reported` start PGlite and run both
@@ -95,7 +135,34 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (0181 T8); a test holds the two together. The signature check both Linux legs run is one script,
   `scripts/release-image-by-digest.sh`. CI only: nothing deployed changes.
 
+- **GoAccess, which counts the site's visits, is built on Alpine 3.25.0** (workplan 0119; from
+  3.24.4, Dependabot, #2357): both stages of `deploy/compose/goaccess/Dockerfile` start from
+  `alpine:3.25.0` by tag and digest. Its base carries busybox 1.38.0-r9, past the fix for
+  CVE-2026-140044, so the run stage's BusyBox step goes, as the file's header said it would (its
+  change 7, since 2026-12-02), and the header counts six changes against upstream again. Live's
+  duty `visits` builds the image again on its first run after the deploy that brings it, which
+  needs Docker Hub, Alpine's package mirrors and GitHub. Kept current, not a security fix: the
+  image scan read GoAccess's image at 0 critical and 0 high before it (run 47781792815).
+
+### Removed
+
+- **`mailbox_mapping.allow_apply_deletions` is dropped** (workplan 0173 T2, ledger 0076). It was
+  ADR-0024's gate 1, the per-migration switch for deleting by hand, and nothing has read it since
+  alpha.21, when the owner removed the switch. The managed `PATCH .../apply-deletions` still
+  refuses a body that sends `allowApplyDeletions`, by name, and an appliance's mapping file that
+  says it still loads.
+
 ### Security
+
+- **The api, worker and appliance images take `libc6` 2.41-12+deb13u6, Debian's fix for
+  CVE-2026-136270** (workplan 0119; Security Scan's scheduled run of 2026-12-12, 49030887941, read
+  it at one high in each of the three images, a finding a release would refuse). Their runtime,
+  `gcr.io/distroless/base-nossl-debian13:nonroot`, moves from `4006ac92…` to `a6d287ec…`, which was
+  uploaded on 2026-12-09 and read from the registry on 2026-12-12: on amd64 and arm64 `libc6` is the
+  one package that moves, from deb13u5. The flaw lets a local user who can start a set-user-ID
+  program put format directives into its translated messages through `OUTPUT_CHARSET`. These images
+  hold no set-user-ID or set-group-ID file and no shell, so nothing in them reaches it; the move
+  clears the finding all the same. Node stays 26.14.0, the build stage's own.
 
 - **The appliance's screens under a Content-Security-Policy** (workplan 0158 T3, D11; the owner,
   2026-12-06: *"5 yes"*). The appliance served the operating UI with `content-type` and

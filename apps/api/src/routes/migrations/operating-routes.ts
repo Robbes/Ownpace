@@ -40,7 +40,7 @@
 import { Router } from 'express';
 import { idsThatAreNoUuid } from '../../an-id-that-is-no-uuid.ts';
 import type { Response } from 'express';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import {
   PgLedger,
@@ -1648,13 +1648,20 @@ async function latestReceipt(
  * The row says ORDERED, not done — that is what is true at this moment, and
  * the outcome lands on the receipt the poller reads. One transaction, so
  * there is no window in which a queued removal has no attribution.
+ *
+ * `undefined` when a receipt for the same row and action is already queued:
+ * the door's own read found none, but a second press in the same moment
+ * queued one in between. Ledger 0076's unique index allows one queued receipt
+ * per mapping, row and action, so this insert meets it, writes nothing and
+ * records nobody as ordering (workplan 0164 F13), and the door answers as it
+ * answers a press of a queued row: joined, nothing enqueued.
  */
 async function queueApply(
   s: Scoped,
   actor: string,
   hash: string,
   action: 'deletion' | 'relocation',
-): Promise<{ id: string; requestedAt: Date }> {
+): Promise<{ id: string; requestedAt: Date } | undefined> {
   return withTenantDb(s.tenantId, pool(), async (db) => {
     const inserted = await db
       .insert(schema.applyReceipt)
@@ -1665,8 +1672,13 @@ async function queueApply(
         action,
         state: 'queued',
       })
+      .onConflictDoNothing({
+        target: [schema.applyReceipt.mappingId, schema.applyReceipt.naturalKeyHash, schema.applyReceipt.action],
+        where: sql`state = 'queued'`,
+      })
       .returning({ id: schema.applyReceipt.id, requestedAt: schema.applyReceipt.requestedAt });
-    const receipt = inserted[0]!;
+    const receipt = inserted[0];
+    if (!receipt) return undefined;
     await new PgLedger(db).recordAuditEvent(s.tenantId as TenantId, {
       actor,
       action: `apply_${action}.ordered`,
@@ -1698,8 +1710,7 @@ router.post(
 
       // Every ledger-side gate, answered on this request. No per-mapping
       // switch is read: deleting by hand needs none since alpha.21 (ADR-0024,
-      // 2026-11-25). The column `allow_apply_deletions` stays in the schema,
-      // unread, until a later release drops it.
+      // 2026-11-25), and ledger 0076 dropped its column in alpha.32.
       const verdict = await withTenantDb(s.tenantId, pool(), async (db) => {
         const ledger = new PgLedger(db);
         // Domain by domain, the appliance's order: the evaluator needs the
@@ -1750,6 +1761,12 @@ router.post(
       if (!enqueue) return;
 
       const receipt = await queueApply(s, req.userId ?? 'unknown', hash, 'deletion');
+      if (!receipt) {
+        // Joined after all: a press of the same row queued its receipt
+        // between this one's read and its insert (0164 F13).
+        const body: ApplyQueuedResponse = { queued: false, receipt: await latestReceipt(s, hash, 'deletion') };
+        return void res.status(200).json(body);
+      }
 
       try {
         await enqueue(
@@ -1885,6 +1902,12 @@ router.post(
       if (!enqueue) return;
 
       const receipt = await queueApply(s, req.userId ?? 'unknown', hash, 'relocation');
+      if (!receipt) {
+        // As the deletion's: joined to the receipt a press of the same row
+        // queued between this one's read and its insert (0164 F13).
+        const body: ApplyQueuedResponse = { queued: false, receipt: await latestReceipt(s, hash, 'relocation') };
+        return void res.status(200).json(body);
+      }
 
       try {
         await enqueue(

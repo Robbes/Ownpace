@@ -65,9 +65,14 @@ const RUN = `${P}06`;
 const RECEIPT = `${P}07`;
 const HASH = 'f'.repeat(64);
 
-/** What a fault of ours names, in the cases below: none of it is the person's to read. */
+/**
+ * What a fault of ours names, in the cases below: none of it is the person's to read.
+ * The port is matched as a whole number: the reference each sentence carries is
+ * eight random hex digits, and `6b764322` once held `6432` inside it (a pull request's CI on
+ * 2026-12-12), which read as a leak that was not there.
+ */
 const OUR_WORDS =
-  /jobs_writer|jobs_vault|jobs-db\.internal\.invalid|192\.0\.2\.10|6432|Failed query|params:|targetRef|SELECT|ECONNREFUSED|Connection terminated/;
+  /jobs_writer|jobs_vault|jobs-db\.internal\.invalid|192\.0\.2\.10|\b6432\b|Failed query|params:|targetRef|SELECT|ECONNREFUSED|Connection terminated/;
 
 /** The sentence a fault on our side is said in, for a run doing `doing`. */
 const OUR_SENTENCE = (doing: string) =>

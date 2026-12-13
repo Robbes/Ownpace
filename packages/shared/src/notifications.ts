@@ -861,9 +861,16 @@ export type NotificationEvent =
        * 0177 §8, D6): the mail went out at once, from the door, and says so in
        * its first line. Absent or false: the owner granted a request, and the
        * mail says the person asked and the answer is yes. The door passes it;
-       * after 0177's step B the mail names the giver.
+       * since 0177's T9 the mail names the giver (`giver`).
        */
       readonly withCode?: boolean;
+      /**
+       * Who sent the code (0177 §12, T9): the name its giver gave, as the door
+       * shows it under *Sender*, read before the code was spent. Only with
+       * `withCode`. Absent, empty or blank: the first line says *someone you
+       * know*, as before; never an address.
+       */
+      readonly giver?: string;
       /**
        * They said at the door that this address is a Google account they want
        * to move (0177 D14 (a)), so the mail carries the last screen's sentence:
@@ -1263,6 +1270,8 @@ interface EventLines {
   /** The yes mail (workplan 0177 §8, D11 (a)): what happened, for a request and for a code. */
   readonly grantedAsked: string;
   readonly grantedByCode: string;
+  /** The same, naming who sent the code (0177 T9): `{giver}` is the name they gave. */
+  readonly grantedByCodeFrom: string;
   /** Its three numbered steps, and the line under the link. */
   readonly grantedStep1: string;
   readonly grantedStep1Why: string;
@@ -1386,6 +1395,9 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     // in. The owner read the Dutch of the second on 2026-11-26.
     grantedAsked: 'You asked Ownpace for access. The answer is yes.',
     grantedByCode: 'You used a code from someone you know. You are in.',
+    // After 0177's T9, the same line with the name the giver gave, as the door
+    // shows it under *Sender*. No name: the line above, word for word.
+    grantedByCodeFrom: 'You used a code from {giver}. You are in.',
     // Then three numbered steps. The third is §8's until the owner's hand
     // test (T0) gives it the sign-in service's own words.
     grantedStep1: '1. Open the sign-in page with this link:',
@@ -1530,6 +1542,7 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     grantedGuide: 'Lees de handleiding:',
     grantedAsked: 'U vroeg Ownpace om toegang. Het antwoord is ja.',
     grantedByCode: 'U gebruikte een code van iemand die u kent. U bent toegelaten.',
+    grantedByCodeFrom: 'U gebruikte een code van {giver}. U bent toegelaten.',
     grantedStep1: '1. Open de aanmeldpagina met deze link:',
     grantedStep1Why: 'De link eindigt op uw eigen e-mailadres. Zo kan de pagina het voor u invullen.',
     grantedStep2: "2. Kies 'Maak uw account aan'. Gebruik dit e-mailadres:",
@@ -1702,6 +1715,16 @@ function signInPage(appUrl: string, locale: NotificationLocale): string {
   return `${appUrl.replace(/\/$/, '')}/login?locale=${locale}`;
 }
 
+/**
+ * The yes mail's first line for a code (0177 §8, T9): with the name its giver
+ * gave, else the line the owner read. The name goes in by a function, so a
+ * name that looks like a replacement pattern (`$&`) is written as it is.
+ */
+function byCodeLine(b: { readonly grantedByCode: string; readonly grantedByCodeFrom: string }, giver: string | undefined): string {
+  const name = giver?.trim();
+  return name ? b.grantedByCodeFrom.replace('{giver}', () => name) : b.grantedByCode;
+}
+
 /** One immediate event, rendered. Always sends — these are not summaries. */
 export function renderEvent(
   event: NotificationEvent,
@@ -1747,7 +1770,7 @@ export function renderEvent(
       // In the owner's order (0177 §8, D11 (a)): what happened; three numbered
       // steps; the guide before the person starts; what the account is
       // called; then the Alpha's paragraph and the conditions' address.
-      lines.push(event.withCode ? b.grantedByCode : b.grantedAsked, '');
+      lines.push(event.withCode ? byCodeLine(b, event.giver) : b.grantedAsked, '');
       // The sign-in page with the address after `#`, so "Create your account"
       // there fills it in (0095 T6), on a line of its own, and why under it.
       // The invitation below keeps the bare page.
