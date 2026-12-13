@@ -4,6 +4,23 @@
 
 ## Status — 2026-12-12 (update this block at the end of every session)
 
+**2026-12-12, late: `libc6` 2.41-12+deb13u6 in the api, worker and appliance images, by the
+distroless base's digest.** Security Scan's scheduled run of 2026-12-12 (49030887941, on `fa484359`)
+read a release from `main` as refused: five findings in five images block it. Three are
+CVE-2026-136270 in `libc6` 2.41-12+deb13u5, fixed in deb13u6, one in each of `ownpace-api-edge`,
+`ownpace-worker-edge` and `ownpace-selfhost-edge`. Their runtime,
+`gcr.io/distroless/base-nossl-debian13:nonroot`, was rebuilt upstream as `a6d287ec…`, uploaded
+2026-12-09 at 21:23 UTC. Read from gcr.io on 2026-12-12, every blob checked against its digest: on
+amd64 and arm64 the one package that moves is `libc6`, deb13u5 → deb13u6; base-files,
+ca-certificates, media-types, netbase, tzdata and tzdata-legacy stay. No layer holds a set-user-ID
+or set-group-ID file, which the flaw needs (a local user starting such a program with
+`OUTPUT_CHARSET` set). The upload is past the three-day floor and the move clears a finding a
+release would refuse, so it needs no waiver; Dependabot had not opened it yet. The other two
+findings are CVE-2026-116591, a crash of the zstd decoder in `github.com/klauspost/compress` before
+1.20.2, inside Zitadel's binary (v1.19.1, in v4.20.6 and in v4.22.0 alike) and Gatus's (v1.18.6).
+Only their own releases can clear them, and whether to accept them until then is the owner's call,
+as on 2026-12-02.
+
 **2026-12-08: pg-boss 12.41.0 for alpha.32 (Dependabot #2356, carried in its own pull request).**
 Published on npm on 2026-12-04 at 02:18 UTC, so past the three-day floor; the lockfile's integrity
 for it is the registry's, and the tarball read on 2026-12-08 hashes to it. Read from the package's

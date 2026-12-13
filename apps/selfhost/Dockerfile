@@ -162,7 +162,7 @@ RUN set -eu; \
 #   files on an existing volume keep that group, which nothing reads, and the
 #   owner's bits are uid 10001's either way.
 #   scripts/an-appliance-with-nothing-to-exec.unit.test.ts holds all of this.
-FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:4006ac92504be607b70de01d1f64f38288c69fcd8faa820f6d3aed266ea32ac5 AS runtime
+FROM gcr.io/distroless/base-nossl-debian13:nonroot@sha256:a6d287ece9070d33e24682f426e24c95f3ee30ca5a5ffc0826d6be87aba0441b AS runtime
 # Node and the libraries it links, first (the node-runtime stage above).
 COPY --from=node-runtime /rootfs/ /
 ENV NODE_ENV=production
