@@ -44,6 +44,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **The Nextcloud of the demo, the dev stack and the integration tests moves to 35.0.4** (workplan
+  0119; the pin watch of 2026-12-12), by its tag and index digest, inside its three-day floor on the
+  owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and waiting."* It runs on
+  35.0.3's Debian and PHP 8.5.13 layers, with OpenSSL 3.5.10, ImageMagick's next Debian update and
+  newer libde265 and libzstd. Its upgrade moves two shipped apps, notifications (one migration
+  that drops browser push subscriptions not bound to a session) and text (a repair step that
+  releases abandoned file locks), and what it sends out is 35.0.3's. A patch is one way for
+  Nextcloud's data, as a major is: E2E (managed) on the branch upgrades the OTA demo's volume and
+  database, after the owner's copies, and the merge follows before the next nightly. A developer's
+  `dev.yml` Nextcloud upgrades on its next `up`. Live runs neither, and nothing a release ships
+  changes.
+
 - **CI's three scanners move: Semgrep 1.189.0, Schemathesis 4.35.3 and hadolint v2.16.1** (workplan
   0119; the pin watch of 2026-12-12). Each is pinned by its tag and index digest, read from Docker
   Hub's registry and its tag API, and each was past its three-day floor. Semgrep's language list is

@@ -41,13 +41,13 @@ services:
   # Its update check, app store, announcements feed and connectivity check are
   # on, Nextcloud's defaults, and not switched off yet, as on managed.yml's
   # (workplan 0139; scripts/a-service-that-phones-home.unit.test.ts).
-  # managed.yml's image, Nextcloud 35.0.3 since 2026-11-14 (managed.yml says
+  # managed.yml's image, Nextcloud 35.0.4 since 2026-12-13 (managed.yml says
   # why). The data is in the image's anonymous volume: a developer's next `up`
   # keeps that volume and upgrades it, one way, a patch as a major; the
   # self-host E2E removes the container before each run and so installs
   # afresh.
   nextcloud:
-    image: nextcloud:35.0.3-apache@sha256:2567f3c36f59f21ba8e7f6f788cbfc96324a8306b0f19f71be8878ddbf31c38f # official multi-arch (arm64); base: Debian 13 "Trixie" via php image
+    image: nextcloud:35.0.4-apache@sha256:f5c16074b7ddf0b82f2a66083470067198480dfdf20eb3026b832cb0b70922f0 # official multi-arch (arm64); base: Debian 13 "Trixie" via php image
     container_name: ownpace-dev-nextcloud # fixed name so provisioning scripts can `docker exec` it deterministically
     environment:
       SQLITE_DATABASE: nextcloud
