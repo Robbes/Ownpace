@@ -202,6 +202,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
+- **The image scan accepts CVE-2026-116591 in Zitadel's image alone, to 2027-01-01** (workplan
+  0119; the owner, 2026-12-13: *"Yes"*). The flaw, in the zstd decoder of
+  `github.com/klauspost/compress` before 1.20.2, is inside Zitadel's and Gatus's own binaries,
+  which only their releases can clear. Zitadel's binary (v4.20.6, with v1.19.1) does not link the
+  decoder, by the owner's count of its function names, and Zitadel's main branch still required
+  v1.19.1 on 2026-12-12, so no Zitadel release with the fix is in sight:
+  `scripts/image-scan-accepted.json` takes the finding for Zitadel's image, decided 2026-12-13.
+  Gatus's binary links the decoder, and its development branch has required v1.20.3 since
+  2026-12-12, so Gatus's finding keeps refusing a release until a Gatus release with the fix is
+  pinned. Zitadel stays v4.20.6.
+
 - **The api, worker and appliance images take `libc6` 2.41-12+deb13u6, Debian's fix for
   CVE-2026-136270** (workplan 0119; Security Scan's scheduled run of 2026-12-12, 49030887941, read
   it at one high in each of the three images, a finding a release would refuse). Their runtime,

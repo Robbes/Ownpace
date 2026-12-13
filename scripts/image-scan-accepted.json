@@ -11,6 +11,15 @@
       "expires": "2027-01-01"
     },
     {
+      "image": "zitadel",
+      "id": "CVE-2026-116591",
+      "package": "github.com/klauspost/compress",
+      "reason": "In Zitadel's own binary (v4.20.6: github.com/klauspost/compress v1.19.1, fixed in 1.20.2), which only a Zitadel release can clear, and none has: v4.22.0 keeps v1.19.1, and Zitadel's main branch still required it on 2026-12-12. Its flaw is in the zstd decoder, which is not in the binary: the owner counted neither zstd.(*Decoder) nor huff0.ReadTable in it (workplan 0119, 2026-12-13). Zitadel's alone: Gatus links the decoder, and its finding still refuses a release. We wait for Zitadel's release, which the pin watch raises; the owner's \"Yes\" of 2026-12-13 put it on this list.",
+      "decided": "2026-12-13",
+      "by": "the owner",
+      "expires": "2027-01-01"
+    },
+    {
       "image": "gatus",
       "id": "CVE-2026-116587",
       "package": "github.com/go-jose/go-jose/v4",

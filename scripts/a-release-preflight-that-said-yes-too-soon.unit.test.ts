@@ -983,10 +983,12 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
   // done at 16:42:43) had built; its :edge legs read main's images as Images run 46922159742
   // published them, #2301's fix in the web image among them. Recorded as the run above was, from
   // the report job's log: scripts/fixtures/image-gate/image-gate-46929686041.json. Unlike the run
-  // above, it is read against this checkout's own scripts/image-scan-accepted.json, on the day the
-  // owner decided it: with Gatus's five on it (the owner's "5. a" of 2026-12-02, workplan 0119),
-  // the site's nginx's seven are all a release would refuse, and Scan 1 (#2308) rebuilds that
-  // image. Should the list change, this case says what the change does to this scan.
+  // above, it is read against this checkout's own scripts/image-scan-accepted.json as it stands,
+  // read on the day of its newest decision and judged on the scan's own day: with Gatus's five on
+  // it (the owner's "5. a" of 2026-12-02, workplan 0119), the site's nginx's seven are all a
+  // release would refuse, and Scan 1 (#2308) rebuilds that image. An entry decided after the scan,
+  // as Zitadel's CVE-2026-116591 on 2026-12-13, matches nothing it read. Should the list change,
+  // this case says what the change does to this scan.
   const RECORDED = read_('scripts/fixtures/image-gate/image-gate-46929686041.json');
   const doc = readGateDocument(RECORDED);
   const run = {
@@ -1000,7 +1002,9 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     run_started_at: '2026-12-02T16:54:04Z',
   };
   const images = { id: 46927860298, run_number: 3401, event: 'pull_request', status: 'completed', conclusion: 'success', head_sha: doc.commit, updated_at: '2026-12-02T16:42:43Z' };
-  const listed = readAccepted(read_(ACCEPT_FILE), { today: '2026-12-02' });
+  const ACCEPT_TEXT = read_(ACCEPT_FILE);
+  const newest = (JSON.parse(ACCEPT_TEXT) as { accepted: { decided: string }[] }).accepted.map((e) => e.decided).sort().reverse()[0]!;
+  const listed = readAccepted(ACCEPT_TEXT, { today: newest });
   const judge = (gate: GateDocument) =>
     imageScanClear({ commit: doc.commit, run, report: { name: IMAGE_REPORT_JOB, status: 'completed', conclusion: 'success' }, images, doc: gate, docError: null, accepted: listed, today: '2026-12-02' });
 
@@ -1034,9 +1038,14 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
       'nginx: CVE-2026-140044 in ssl_client 1.37.0-r31',
     ]);
     const notes = lines.filter((l) => l.kind === 'note').map((l) => l.sentence);
-    expect(notes).toHaveLength(6);
-    for (const n of notes) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-01$/);
-    expect(notes.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
+    const accepted = notes.filter((n) => n.includes(' is accepted by '));
+    expect(accepted).toHaveLength(6);
+    for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-01$/);
+    expect(accepted.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
+    // Zitadel's CVE-2026-116591, decided on 2026-12-13, after this scan, matches none of its findings.
+    expect(notes.filter((n) => !n.includes(' is accepted by '))).toEqual([
+      'the accept list’s entry for zitadel CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
+    ]);
   });
 
   it('passes once the site’s nginx is rebuilt (Scan 1, #2308), with the six accepted', () => {
