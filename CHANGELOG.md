@@ -51,6 +51,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   refuses a browser's form submission. Its release check stays off: `stats.go` is v1.34.1's byte for
   byte. Its database schema is unchanged, so v1.34.1 is still a way back. Live runs no catcher.
 
+- **CI's second Nextcloud major moves to 34.0.7** (workplan 0119 T5; the pin watch of 2026-12-12).
+  `nextcloud-second-major.yml` runs the suites that talk to Nextcloud against `34.0.7-apache`, by the
+  index digest of upstream's build of 2026-12-13, which `34-apache` names. It is taken inside its
+  three-day floor on the owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and
+  waiting."* A CI fixture: nothing deployed changes, and the demo stays on 35.
+
 - **pnpm 11.29.1, and the image builds' BuildKit v0.35.2** (workplan 0119; the pin watch of
   2026-12-12, #2373 and #2219), from 11.29.0 and v0.35.1. Each is taken inside its three-day floor,
   on the owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and waiting."* npm
