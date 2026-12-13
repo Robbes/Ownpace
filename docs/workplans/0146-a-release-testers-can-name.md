@@ -13,7 +13,8 @@ fix. So alpha.32 is folded once a Gatus release with the fix is pinned on `main`
 of `main` reads nothing a release would refuse. Zitadel stays v4.20.6 in alpha.32; its move, #2375,
 waits for Zitadel's own fixed release, in a later alpha. The owner's waiver for alpha.32 stands.
 Live, on alpha.30, skips alpha.31 and takes alpha.32 when it is released, as the owner asked on
-2026-12-13: *"Can I skip this deployment and do the 32 when it's done?"*
+2026-12-13: *"Can I skip this deployment and do the 32 when it's done?"* The acceptance merged as
+#2387 at 17:54:04 UTC (`d9a0013f`).
 
 **2026-12-13: alpha.32 waits for Zitadel's and Gatus's fixed releases (T2).** Security Scan's
 scheduled run of 2026-12-12 (49030887941) read five findings in five images that a release would
