@@ -705,26 +705,26 @@ jobs:
         #
         # WHERE THE SUMS COME FROM. Each is the SHA-256 of `/atlas` in the
         # same release's community image on Docker Hub,
-        # `arigaio/atlas:1.4.3-community@sha256:48cc4eabbf74828202ff07f9bb3776b24e8977be088343b14a713207a6a968d7`
-        # (linux/amd64 manifest `ecdd05ac…`, linux/arm64 `45ca8541…`), read
-        # through the registry's own digests, layer by layer (2026-12-06; the
-        # same reading of v1.4.2's image gave the two sums pinned before
+        # `arigaio/atlas:1.4.4-community@sha256:38526859039f286199373562f14183b8b017c0319b6fad1ae5476aff349cff0d`
+        # (linux/amd64 manifest `c76214d9…`, linux/arm64 `be4792e7…`), read
+        # through the registry's own digests, layer by layer (2026-12-12; the
+        # same reading of v1.4.3's image gave the two sums pinned before
         # these, byte for byte). So a run that passes here has two channels
         # agreeing on the bytes, both carrying one output of Ariga's own build
-        # (`-tags=official`, version v1.4.3, Go 1.26.10 as v1.4.2's). Its Go
-        # build information names a newer upstream commit, `ebac23a15220`
-        # (2026-12-01), with the same compiler, flags and 89 dependencies at
-        # the same versions, in a file of the same size for each
-        # architecture: the change is in Atlas's own code. Its release notes
-        # were not read; on the pull request that moved it (#2344) the lint
-        # found what v1.4.2 found in all 143 migrations, line for line, with
-        # the download host's copies matching these sums. It is clean for
-        # amd64, while the arm64 build reports a modified tree
+        # (`-tags=official`, version v1.4.4, Go 1.26.10 as v1.4.3's). Its Go
+        # build information is v1.4.3's in every line but the version in its
+        # `-ldflags`: the same upstream commit `ebac23a15220` (2026-12-01),
+        # the same build date, the same compiler, flags and 89 dependencies,
+        # in a file of the same size for each architecture, whose bytes differ
+        # from v1.4.3's in the version and the build IDs alone. So v1.4.4 is
+        # v1.4.3 relabelled, as v1.4.1 was v1.4.0, and the lint and its dev
+        # database run as they did. Its release notes were not read. It is
+        # clean for amd64, while the arm64 build reports a modified tree
         # (`vcs.modified=true`), as every arm64 build since v1.3.6 has.
-        # Docker Hub listed the tag on 2026-12-03 at
-        # 15:57 UTC, and it is taken inside its three-day floor
-        # (CONTRIBUTING.md) on the owner's words of 2026-12-06 for alpha.31:
-        # "I waive the nights and waiting."
+        # Docker Hub listed the tag on 2026-12-07 at 13:36 UTC, so its
+        # three-day floor (CONTRIBUTING.md) ran to 2026-12-10 13:36, before
+        # this move, and the owner's words of 2026-12-12 for alpha.32, "I
+        # still waive all nights and waiting.", are not needed for it.
         # Upstream's git has a tag for v1.3.0 and one for v1.4.0, and none
         # for the releases between them, so the release list is the image's
         # tags, and that is what the pin watch reads
@@ -737,9 +737,9 @@ jobs:
         # all three values below in one pull request, and read the version
         # line in both of its migration-lint legs' logs.
         env:
-          ATLAS_VERSION: v1.4.3
-          ATLAS_SHA256_AMD64: e57c23250833c04b5a575338b88a3561f9dfff4147dd87c1eae8fdc2d277f484
-          ATLAS_SHA256_ARM64: 06b8ee829697b03f5473f7c0e7217695dd34e095341c91ed0646973e8c86f1b5
+          ATLAS_VERSION: v1.4.4
+          ATLAS_SHA256_AMD64: 70190af3ad564dd72599ffc90cd93e807d876cd52c1ad68df28b0ac1f0b974f2
+          ATLAS_SHA256_ARM64: ddcee5765af0700a54a9996a0c934afaad00b1783349af9afc5cbb180b222f13
         run: |
           set -euo pipefail
           case "$(uname -m)" in

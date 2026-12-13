@@ -44,6 +44,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **CI's migration lint moves to Atlas v1.4.4, and its migration report to squawk v2.75.0**
+  (workplan 0119; the pin watch of 2026-12-12). Both are past their three-day floors, so the owner's
+  words of 2026-12-12 for alpha.32, *"I still waive all nights and waiting."*, are not needed for
+  them. Atlas v1.4.4 (2026-12-07) is v1.4.3 relabelled: the same upstream commit, build date, Go,
+  flags and dependencies, in a file of the same size; only the version it prints differs. Each
+  architecture is checked by the SHA-256 of `/atlas` in its community image on Docker Hub; the same
+  reading of v1.4.3's image gives, byte for byte, the sums pinned before. squawk v2.75.0
+  (2026-12-07) is checked by the SHA-256 of the `squawk` binary in squawk's own npm package for each
+  build, whose 2.74.0 gives, byte for byte, the sums pinned before. Nothing deployed changes.
+
 - **Two tests no longer read a random reference as a leak** (workplan 0182; a pull request's CI on
   2026-12-12). The tests that hold a fault of ours to our own sentence check that the sentence names
   nothing of our database, its port `6432` among it. The reference each sentence carries is eight
