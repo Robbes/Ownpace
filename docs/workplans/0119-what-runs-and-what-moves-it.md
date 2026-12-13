@@ -4,6 +4,57 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13: pnpm 11.29.1 and BuildKit v0.35.2, inside their three-day floors, for alpha.32.** The
+pin watch's run of 2026-12-12 at 21:24 UTC (49028155250, on `main` at `27dfd556`) listed both
+behind, pnpm in its own issue (#2373) and BuildKit in the summary issue (#2219). Both are taken
+inside their floors on the owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and
+waiting."* Each was read on 2026-12-13; each tarball, manifest and blob read hashes to the digest
+its registry gives for it, and nothing downloaded was run. One pull request carries both: a change
+to `images.yml` builds every published image on the pull request, each build installing with the
+pnpm `packageManager` names, on the BuildKit `images.yml` names, so its build legs try the two
+together.
+- **pnpm 11.29.1** (npm's `latest-11`; published 2026-12-10 at 19:51:31 UTC, so its floor ends on
+  2026-12-13 at 19:51), from 11.29.0 (2026-11-22 at 13:58; pinned on 2026-11-23, #2093). Its tarball
+  hashes to the registry's `dist.integrity` (`sha512-wTrf2/a6…`) and `dist.shasum` (`5c44c724…`),
+  and npm's provenance for it names pnpm's `release.yml` at the tag `v11.29.1` (commit `ad7b6d05`),
+  with that tarball as its subject; its signature was not checked. `packageManager` names a version
+  and no hash, so it is the one line that moves: CI's `pnpm/action-setup`, the images' corepack
+  0.36.0 and the hosts' `npm install -g` from the checkout read the version there. Its notes, the
+  `CHANGELOG.md` in the tarball, call it a release with security fixes: `cross-spawn`, `tar`, `glob`
+  and `minimatch` inside pnpm move to patched releases; a tarball's directory entry is read as
+  having no content, and a file entry whose path ends in `/` as a directory, as npm reads them;
+  `pnpm list --long` and `pnpm why --long` strip terminal control characters; `pnpm install` no
+  longer changes the directory a `node_modules` symlink or junction points to, with `nodeLinker:
+  hoisted`, which nothing here sets; and a package's build scripts run only after its dependencies'
+  builds. Against 11.29.0's tarball, its `package.json` differs in its version alone, and among the
+  packages bundled in `dist/node_modules` `tar` moves from 7.5.23 to 8.0.2 and the five that only
+  7.5.23 needed are gone. `pnpm install` was not run, so the lockfile is as it was; CI's frozen
+  installs read it with 11.29.1.
+- **BuildKit v0.35.2** (`806a47f6…`), a patch release, with no v0.36 tag on Docker Hub. Its registry
+  names `buildx-stable-1`, `latest` and `v0.35.2` as that one index, and its tag API gives
+  `v0.35.2`'s push as 2026-12-10 at 16:00:16 UTC and the channel's as 16:06:18 the same day, so the
+  floor ends on 2026-12-13 at 16:00; `v0.35.1` is still `baf6138e…`. Google's mirror of Docker Hub
+  (mirror.gcr.io) served the index, its body hashing to that digest: linux/amd64 `8733a132…` and
+  linux/arm64 `4ced43ef…`, each with its attestation manifest, beside linux/ppc64le, s390x, riscv64
+  and arm/v7; its annotations name the revision `44bd8481`, created 2026-12-10 at 15:59:55 UTC. Its
+  linux/amd64 provenance names upstream's tag `v0.35.2`, and runc v1.5.2 among its inputs. Its
+  linux/amd64 SBOM attestations, read against v0.35.1's from the same mirror (each blob hashing to
+  its digest), differ in the BuildKit module, `tonistiigi/fsutil` (a commit of 2026-12-09 for one of
+  2026-11-03), gRPC v1.85.0 to v1.85.1 and Go 1.27.4 to 1.27.5, and in its Alpine's OpenSSL 3.5.9
+  to 3.5.10, expat 2.10.0 to 2.11.0, xz 5.8.4 to 5.8.5 and zstd 1.5.7 to 1.6.0; the other 284 of its
+  295 package entries are the same. Its release notes were not read. `images.yml`'s `driver-opts`
+  moves, with the comment above it and §2.5's row.
+- **What runs on it.** `images.yml`'s `build` job alone starts it: each of the api, web, selfhost
+  and worker images on `ubuntu-24.04` and `ubuntu-24.04-arm`, and on the publish path the
+  provenance and SBOM attestations it makes, the SBOM generator pinned on its own
+  (`buildkit-syft-scanner` 1.13.0). `release.yml` dispatches `images.yml` on a tag, so alpha.32's
+  images are built on it. `security-scan.yml` builds nothing on it: its `docker build`s run on the
+  runner's own Docker.
+- **Owed before it merges:** CI on the pull request, whose installs take pnpm 11.29.1 with the
+  lockfile frozen, and Images' eight `build` legs on BuildKit v0.35.2, each installing with pnpm
+  11.29.1 through corepack. After the merge, `main`'s push is v0.35.2's first publish: the
+  attestations it makes, and `publish` reading each SBOM back.
+
 **2026-12-13: Semgrep 1.189.0, Schemathesis 4.35.3 and hadolint v2.16.1, past their three-day
 floors, for alpha.32.** The pin watch of 2026-12-12 (summary issue #2219) listed the three behind.
 Each was read on 2026-12-13 as the Docker-Content-Digest of the tag's manifest from Docker Hub's
@@ -10993,9 +11044,12 @@ from the checkout): a bare `pnpm@11` took 11.28.10 on 2026-11-01, published 2026
 15:30 UTC and inside the floor, and the launcher is what then switches to the checkout's
 version. A developer's `npm install -g pnpm@11` (README, CONTRIBUTING) is left as it is:
 inside the checkout it switches itself to `packageManager`'s.
-pnpm 11.28.9 (11.22.0 at the audit), moved by hand: Dependabot never touches `packageManager`,
-so a bump is the newest pnpm 11 that is three days old (`latest-11` once it is), then
-`pnpm install` to show the lockfile unchanged. PostgreSQL 18 on both stacks; PGlite (npm) current. Prisma current.
+pnpm 11.29.1 from the pull request that moves it, for alpha.32, inside its three-day floor on the
+owner's words of 2026-12-12 (Status, 2026-12-13); 11.29.0 from 2026-11-23 (#2093), 11.22.0 at the
+audit. Moved by hand: Dependabot never touches `packageManager`, so a bump is the newest pnpm 11
+that is three days old (`latest-11` once it is), then `pnpm install` to show the lockfile
+unchanged; the pin watch keeps an issue open while `latest-11` is newer (#2373 for 11.29.1).
+PostgreSQL 18 on both stacks; PGlite (npm) current. Prisma current.
 
 **The host's Docker** (the owner's readings of 2026-11-01 and 2026-11-02, on the machine that
 runs live, the OTA stack and the self-hosted runner): Docker Engine and its CLI 29.2.1,
@@ -11050,7 +11104,7 @@ it updates itself when GitHub asks it to: watched, nothing owed.
 | Atlas's dev database (`postgres`) | `.github/workflows/ci.yml`, `migration-lint`'s `--dev-url`, the disposable database Atlas replays both migration chains into | `docker://postgres/18.7-alpine@sha256:75dcac3d…/dev` since 2026-11-13, merged as #1882 (`18.6-alpine@sha256:10a5c69a…` from 2026-11-01): the base `deploy/compose/postgres/Dockerfile` builds the stacks' Postgres on, tag and index digest. Atlas's docker driver (`FromURL` at v1.3.6's commit, unchanged at v1.3.8's, at the one v1.3.9 and v1.3.10 are built from, and at v1.4.0's) takes the path's first part as the tag and runs `docker run … postgres:<tag>`, so a tag carrying `@sha256:` reaches `docker run` whole. Before it `docker://postgres/18/dev`, Docker Hub's floating `18` (Debian) | the stacks' FROM, which Dependabot moves | current | with the FROM: Dependabot's pull request for `deploy/compose/postgres/Dockerfile` fails `a-gate-on-a-version-nothing-ships` until the dev URL moves too, and the failure prints the `sed`, which since 2026-11-13 moves the `--dev-url` line alone (it rewrote the comment above it too, Status) | CI only; the major is the deployments' (that guard's older rule) |
 | binfmt (`tonistiigi/binfmt`) | `.github/workflows/images.yml`, `build`: `docker/setup-qemu-action`'s `image` input, run with `--privileged` in the job that holds `packages: write` and `id-token: write`; on a pull request too since 2026-11-01, so a moved pin runs before the merge push that publishes | `qemu-v10.2.3@sha256:400a4873…` (2026-11-01), what `latest` named that day (pushed 2026-06-08). Before it the action's default, `docker.io/tonistiigi/binfmt:latest` | `latest` = `qemu-v10.2.3` | removed 2026-12-06 — *was:* current | none since 2026-12-06: `images.yml` emulates nothing, each platform building on a runner of its own, and the pin watch's row went with the pin (Status, 2026-12-06); *was:* by hand, when the pin watch's summary issue says `latest` names another digest (its row compares the two): the tag that carries that digest, three days old | none since 2026-12-06; *was:* CI only: the emulators the published images' arm64 builds run under |
 | Trivy, the scanner every image-scan figure in this plan comes from | `.github/workflows/security-scan.yml`: the repository scan (`security-scan`: hosted arm64 for a push to `main` since 2026-11-08 and for a dispatch with `push_runner`, the self-hosted runner while the repository variable `CI_PUSH_ON_SELF_HOSTED` is `true`; hosted amd64 for a pull request, the weekly schedule and any other dispatch) and every image leg (`image-scan`: the schedule, and a dispatch with `image_scans`; hosted arm64 for an image built here, hosted amd64 for one read from its registry). One install step, word for word in both jobs, which `a-pin-that-knows-it-is-behind` holds together and runs under bash with `curl` stubbed | **v0.77.0** (from 2026-12-06, inside its floor on the owner's waiver for alpha.31): `Linux-64bit` `c9504e6f…`, `Linux-ARM64` `fd74c025…`, as its `trivy_0.77.0_checksums.txt` gives, in all three install steps (the repository scan, the image legs and the pull request's image scan), with all three `version:` lines (Status, 2026-12-06). *Was:* v0.76.2 from its GitHub release by name, `trivy_<version>_Linux-64bit.tar.gz` (`bc0fc726…`) and `trivy_<version>_Linux-ARM64.tar.gz` (`ab9d51f8…`), each checked by its SHA-256 before anything is unpacked, then by the version the binary prints; the sums are the ones the release's `trivy_0.76.2_checksums.txt` gives, and each archive's own (2026-11-07). Both trivy-action steps name the same release and install nothing (`skip-setup-trivy`). Before it v0.76.1: by this step from 2026-11-04, and before that by trivy-action's own `setup-trivy`, which fetched the archive from `get.trivy.dev` with only the checksum file from GitHub | v0.77.0 (git tag `4443afac`, 2026-12-01 10:00 UTC; assets uploaded 10:54 UTC). *Was:* v0.76.2 (git tag `3f6334d2`, 2026-11-05 11:50 UTC; assets uploaded 12:50 UTC; three days old on 2026-11-08) | current | by hand, when the pin watch's summary issue lists a newer release three days old (`scripts/idp-pin-watch.mjs`, its Trivy row, against upstream's git tags): the version and both sums in both copies of the step, and `version:` on each trivy-action step, in one pull request, as the step's header says; Dependabot moves trivy-action, not the engine it runs | CI only, never deployed. A move can change an image's counts with nothing shipped changing, so each reading in this plan names its Trivy |
-| BuildKit (`moby/buildkit`) | `.github/workflows/images.yml`, `build`: `docker/setup-buildx-action`'s `driver-opts: image=…` for its `docker-container` driver, in the same job | `v0.35.1@sha256:baf6138e…` (2026-11-22, for alpha.15), what `buildx-stable-1`, buildx's own default and Docker's stable channel, names since 2026-11-20 09:26 UTC (pushed 2026-11-19 20:12 UTC; linux/amd64 `7583a066…`, linux/arm64 `dcd3c9ec…`; upstream's tag on `412cc86a`), taken inside its three-day floor, which ends that day at 20:12 UTC, on the owner's waiver of that day, *"I waive the version bump waits"*; merged as #2031 on 2026-11-22 (`9c635825`; *was:* on its branch, not merged; Status, 2026-11-22); `v0.34.2@sha256:c5f8862f…` from 2026-11-07 (pushed 2026-11-03) and `v0.33.1@sha256:cec9f139…` from 2026-11-01 (pushed 2026-09-30) until then. Before it that default | `buildx-stable-1` = `latest` = v0.35.1 (read 2026-11-22); v0.35.0 (2026-11-11) the release before it | current — *was:* current on its branch; on `main` behind the channel until #2031 merged | by hand, when the pin watch's summary issue says `buildx-stable-1` names another digest: the release that carries it, three days old | CI only: what builds every published image. The channel, not the newest release, because the channel is the build Docker stands behind for buildx |
+| BuildKit (`moby/buildkit`) | `.github/workflows/images.yml`, `build`: `docker/setup-buildx-action`'s `driver-opts: image=…` for its `docker-container` driver, in the same job | `v0.35.2@sha256:806a47f6…` (for alpha.32, from the pull request that moves it; Status, 2026-12-13), what `buildx-stable-1`, buildx's own default and Docker's stable channel, names since 2026-12-10 16:06 UTC (pushed 2026-12-10 16:00 UTC; linux/amd64 `8733a132…`, linux/arm64 `4ced43ef…`; the revision its index names, `44bd8481`), read on 2026-12-13 from Docker Hub's registry and tag API and from Google's mirror of it, taken inside its three-day floor, which ends on 2026-12-13 at 16:00 UTC, on the owner's words of 2026-12-12, *"I still waive all nights and waiting."*; `v0.35.1@sha256:baf6138e…` from 2026-11-22 (pushed 2026-11-19 20:12 UTC; upstream's tag on `412cc86a`; inside its floor on the owner's waiver of that day, *"I waive the version bump waits"*; merged as #2031, `9c635825`), `v0.34.2@sha256:c5f8862f…` from 2026-11-07 (pushed 2026-11-03) and `v0.33.1@sha256:cec9f139…` from 2026-11-01 (pushed 2026-09-30) until then. Before it that default | `buildx-stable-1` = `latest` = v0.35.2 (read 2026-12-13), a patch release, with no v0.36 tag; v0.35.1 (2026-11-19) the release before it | current from the merge of the pull request that moves it; on `main` behind the channel from 2026-12-10 until then (the pin watch's summary issue, #2219) — *was:* current from #2031 | by hand, when the pin watch's summary issue says `buildx-stable-1` names another digest: the release that carries it, three days old | CI only: what builds every published image. The channel, not the newest release, because the channel is the build Docker stands behind for buildx |
 | The Trigger.dev deploy CLI (`trigger.dev`, npm) | `deploy/compose/deploy-tasks.sh` (`deploy`, from E2E (managed), the OTA stack's updates and live's deploys) and `trigger-cli-lib.sh` (`whoami`, for the bring-up's `login` phase and `deploy-tasks.sh`); the login lines `bootstrap-managed.sh`, `deploy-tasks.sh` and `stand-up-live.sh` print | since 2026-11-02, `apps/worker`'s devDependency at exactly the `@trigger.dev/sdk` version beside it (4.8.5 since 2026-11-13, #1883; 4.8.3 before), from the lockfile, run as `pnpm -C apps/worker exec trigger …`, with the four overrides and the build denial the Status entry of that day names, and since 2026-11-13 (for alpha.8; Status, 2026-11-13) two more, which hold hono at 4.13.18 or later and `@hono/node-server` at 2.1.7 or later under its `@modelcontextprotocol/sdk`, for seven advisories in code no command here loads. Before it `npx -y "trigger.dev@<sdk version>"`: the version pinned and nothing under it, fetched at run time outside the lockfile, the three-day floor, the overrides and the build approvals | 4.8.5 (2026-11-12 00:42:11 UTC) | current | with the SDK and the images, by `trigger-version.sh pin`, which moves it since that day; Dependabot ignores it by name; `bootstrap-managed.unit.test.ts` fails a manifest where it is not the image tag, and `deploy-tasks.sh` and the `login` phase refuse an installed CLI that is not the SDK's version | runs on the hosts and the E2E runner, never shipped in an image: the api and web installs filter it out, and the appliance's build stage installs it and its runtime stage copies only `/payload` |
 
 What these replaced, as recorded here on 2026-11-01 before the change: `stalwart-cli` from its
