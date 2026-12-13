@@ -27,6 +27,8 @@ Gatus v5.38.0's does.
   right before it.
 - **Gatus.** The pin watch raises its next release; it is pinned then, its notes read and its
   module list read for compress 1.20.2 or later, and alpha.32 is folded after it.
+- **Merged** as #2387 on 2026-12-13 at 17:54:04 UTC (`d9a0013f`), with CI run #7290 and every
+  required check green on its head `4617f76e` (recorded after the merge, read from GitHub).
 
 **2026-12-13: Nextcloud 35.0.4 for the demo, the dev stack and the integration tests, inside its
 three-day floor, for alpha.32.** The pin watch of 2026-12-12 (run 49028155250) listed 35.0.4 behind
@@ -80,6 +82,14 @@ advisories and nextcloud/server's git were not read.
   passed. It merged as #2385 at 14:01:01 (`157f0a39`), before the next nightly. The owner's
   `occ status` after the merge read 35.0.4, out of maintenance, with no database upgrade owed. The
   copies stay until `main`'s first nightly on 35.0.4 is green.
+  *(Recorded after the nightly, 2026-12-13, read from GitHub:)* `main`'s first nightly on 35.0.4,
+  E2E (managed) run 49145015835 (#687), scheduled for 03:30 UTC and created at 18:09 UTC on
+  `d9a0013f`, was green by 18:16: compose ran `f5c16074…`, the bring-up logged *nextcloud healthy
+  (demo DAV backend): 35.0.4, out of maintenance, no upgrade owed*, the smoke read *verify: done
+  apply: applied* and passed, and no app was disabled. The owner removed the three copies that
+  evening, so 35.0.4 is the demo's only way on. The migrations that write into the demo had not
+  been paused for the copies, the order's first step, so the copies were a way back only to the
+  demo as it stood at 13:31 UTC.
 
 **2026-12-13: Mailpit v1.35.1, the test stack's mail catcher, for alpha.32.** The pin watch of
 2026-12-12 (summary issue #2219) listed v1.35.0 behind; v1.35.1 followed on 2026-12-13 at 07:30
