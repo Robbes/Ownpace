@@ -2,7 +2,14 @@
 
 > **In one line:** A refusal says why in `message` in 330 answers and in `reason` in 180, and `error` holds a code in some and a sentence in others: one sentence field and its Dutch, `error` always a code, one writer for every refusal, the appliance and the worker's own faults, and the owner's eight decisions.
 
-## Status — 2026-12-02 (update this block at the end of every session)
+## Status — 2026-12-12 (update this block at the end of every session)
+
+**2026-12-12: two tests no longer read a random reference as a leak** (#2377, merged at 23:29:24 UTC
+as `6432b3b8`). `a-run-that-failed-on-our-side` and `a-door-whose-enqueue-failed` hold a fault of
+ours to our own sentence and check that it names nothing of our database, its port `6432` among it.
+The reference the sentence carries is the first eight hex digits of a random UUID, and on 2026-12-12
+`6b764322` held `6432`, which failed #2360's CI once on a sentence that leaked nothing. Both now
+match the port as a whole number. No product code changed.
 
 **2026-12-02: T7 and T8 built, for alpha.28, the last of 0182** (#2310). Every reader of a
 refusal reads the one shape and nothing else: `serverMessage`, `refusalWords`, the link pages'

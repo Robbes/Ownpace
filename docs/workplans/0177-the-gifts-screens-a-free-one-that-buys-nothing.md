@@ -2,7 +2,15 @@
 
 > **In one line:** The screens a gift's giver and recipient see: a free gift becomes a recommendation that lets a person in at once and buys nothing; the code gets a door of its own; the card reads without a screen; the two mails say what happened; the Alpha gets two ceilings; a paid gift code stays as 0172 left it.
 
-## Status — 2026-12-08 (update this block at the end of every session)
+## Status — 2026-12-12 (update this block at the end of every session)
+
+**2026-12-12: T9 merged for alpha.32.** Managed 0072 and the giver's name merged at 23:02:39 UTC as
+#2360 (`898c221b`), after the one-way batch, #2364, at 22:07:19. On its head `fa5f5b36`, with `main`
+at `e0e4cee3` merged in, each green on its first attempt: E2E (self-hosted) on PostgreSQL, run
+49032402097 (#731), and on PGlite, run 49033448299 (#732); then, last, E2E (managed), run
+49034674185 (#683), which applied 0072 to the acceptance stack after 0071. CI's `unit-tests (2)`
+failed once in a test this change does not touch, on a random reference that held `6432` (#2377),
+and its one re-run was green.
 
 **2026-12-08: the owner read T9's Dutch and its privacy sentences, in their words: *"2360: ok"*.**
 The Dutch table and the two privacy sentences in #2360 stand as written. The privacy text stays
@@ -283,7 +291,7 @@ for that one to be merged (§19, §21).
 | T6 Size, contrast and targets on the door and the giver's page | builder | ✅ Merged, alpha.21 (#2198, #2210) | §10. S. |
 | T7 What follows: the site's page, the glossary, the privacy text, the records | builder | 🔄 Merged, alpha.21 (#2198, #2206); the privacy text under 1.0, after the lawyer (Q1) | §11. With each step. S. The privacy text: *"Q1: yes"* (the owner, 2026-11-26), changed in place under 1.0 once the lawyer has read it, as for 0176; #2198's drafts are on the lawyer's list. |
 | T8 Proofs | builder | ✅ Merged, alpha.21 (#2198) | §14. With each step. |
-| T9 Who sent it: the giver's name at the door and in the yes mail | builder | 🔄 **Built 2026-12-07 in draft #2360, for alpha.32** (managed migration 0072); the owner read the Dutch and the privacy sentences on 2026-12-08 (*"2360: ok"*); waits for the one-way batch (0071) to merge first | The owner, 2026-12-06: *"4 yes"* (Status). 0176's T3, which holds the name, is merged (#2196, alpha.21). §12. Step B. D3 (a). After 0176's T3, which holds the name. M. |
+| T9 Who sent it: the giver's name at the door and in the yes mail | builder | ✅ **Merged 2026-12-12** (#2360, managed migration 0072), for alpha.32; the owner read the Dutch and the privacy sentences on 2026-12-08 (*"2360: ok"*) | The owner, 2026-12-06: *"4 yes"* (Status). 0176's T3, which holds the name, is merged (#2196, alpha.21). §12. Step B. D3 (a). After 0176's T3, which holds the name. M. |
 | T10 What the giver hears: used, and so let in | builder | ✅ Merged, alpha.21 (#2198) | §9. Step A now, in words: under D6 *used* means *let in*, so no column is needed (D8). S. |
 | T11 A receipt by mail | builder | ✅ Met by T1 and T4 (#2198) | §12. Met by T1 and T4: under D6 the yes mail goes out at once, and it is the receipt (D10). No task of its own is left. |
 | T12 After the Alpha: a paid code at the same door | builder | 📋 Planned | §13. Step C. With payments; 0172's G2. Not designed here beyond the door. |

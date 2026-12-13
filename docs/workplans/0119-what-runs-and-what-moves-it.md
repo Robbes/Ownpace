@@ -2,7 +2,17 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-12 (update this block at the end of every session)
+## Status — 2026-12-13 (update this block at the end of every session)
+
+**2026-12-13: #2359 and #2378 merged for alpha.32.** Times are UTC. GoAccess on Alpine 3.25.0 merged
+on 2026-12-12 at 23:54:22 as #2359 (`fd8eef68`), with its build, its image scan and `image-gate`
+green on its head; Dependabot's #2357 is closed as carried. The distroless base with `libc6`
+2.41-12+deb13u6 merged at 00:19:50 as #2378 (`8c99bf0b`). On its head `c547afd0`, each green on its
+first attempt: E2E (self-hosted) on PostgreSQL, run 49037898930 (#733), and on PGlite, run
+49038910359 (#734); then E2E (managed), run 49040117068 (#684). After `main` came in, the three
+changed images' scans and `image-gate` were green again on `5bff0593`. The three images, as built on
+that head, no longer carry CVE-2026-136270. CVE-2026-116591, in Zitadel's and Gatus's own binaries,
+still blocks a release until the owner decides (the entry below).
 
 **2026-12-12, late: `libc6` 2.41-12+deb13u6 in the api, worker and appliance images, by the
 distroless base's digest.** Security Scan's scheduled run of 2026-12-12 (49030887941, on `fa484359`)
