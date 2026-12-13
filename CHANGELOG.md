@@ -49,9 +49,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   Hub's registry and its tag API, and each was past its three-day floor. Semgrep's language list is
   1.188.0's byte for byte, and Schemathesis's report writer and failure codes are 4.35.0's, so
   neither report reads differently. hadolint v2.16.1 carries ShellCheck 0.12.0 and two new rules,
-  DL3068 and DL3069, for versions pinned in pecl and composer, which no Dockerfile here runs.
-  ShellCheck 0.12.0's SC2336 meets the two `cp -r` in the appliance's build stage; `KNOWN_FINDINGS`
-  records it with its reason, so a lint alone does not rebuild the appliance image. Nothing a
+  DL3068 and DL3069, for versions pinned in pecl and composer, which no Dockerfile here runs. Over
+  the ten Dockerfiles it finds two things, both known. One is ShellCheck 0.12.0's SC2336 on the
+  appliance's build-stage `RUN` with its two `cp -r`, which `KNOWN_FINDINGS` now records with its
+  reason, so a lint alone does not rebuild the appliance image. The other is the pooler's `USER
+  postgres` (DL3066), which `EXCEPTIONS` explains; its `USER root` is no longer named. Nothing a
   release ships changes.
 
 - **CI's migration lint moves to Atlas v1.4.4, and its migration report to squawk v2.75.0**

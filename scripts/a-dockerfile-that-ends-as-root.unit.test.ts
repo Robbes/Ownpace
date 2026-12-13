@@ -616,18 +616,24 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
   const files = dockerfiles();
   const ok = (stdout: string): Ran => ({ status: 0, stdout, stderr: '' });
   const POOLER = 'deploy/compose/pgbouncer/Dockerfile';
+  const APPLIANCE = 'apps/selfhost/Dockerfile';
   /** A finding as hadolint's JSON gives one. */
-  const said = (file: string, code: string, line: number, message = `a note on ${file}`) => ({ code, line, level: 'info', message, column: 1, file });
+  const said = (file: string, code: string, line: number, message = `a note on ${file}`, level = 'info') => ({ code, line, level, message, column: 1, file });
   /**
-   * What hadolint v2.15.1 said of main's Dockerfiles with `.hadolint.yaml`, run
-   * on 2026-12-06 (workplan 0119's Status of that day): nothing, but for the
-   * pooler's two named USERs (DL3066 at lines 177 and 209), which EXCEPTIONS
-   * explain.
+   * What hadolint v2.16.1 said of main's Dockerfiles with `.hadolint.yaml`, as
+   * the job's summary gave it on the pull request that moved the pin (run
+   * 49093919410; workplan 0119's Status of 2026-12-13): nothing, but for the
+   * appliance's SC2336 at line 91, which KNOWN_FINDINGS explains, and the
+   * pooler's `USER postgres` (DL3066 at line 209), which EXCEPTIONS explains.
+   * v2.15.1 named the pooler's `USER root` (line 177) too, and no SC2336.
    */
-  const asMain = (args: string[]): Ran =>
-    args[0] === 'pull'
-      ? ok('')
-      : ok(JSON.stringify(args.at(-1) === POOLER ? [177, 209].map((line) => said(POOLER, 'DL3066', line, 'Non-numeric user-id may not be resolvable by host system')) : []));
+  const asMain = (args: string[]): Ran => {
+    if (args[0] === 'pull') return ok('');
+    const file = args.at(-1);
+    if (file === POOLER) return ok(JSON.stringify([said(POOLER, 'DL3066', 209, 'Non-numeric user-id may not be resolvable by host system')]));
+    if (file === APPLIANCE) return ok(JSON.stringify([said(APPLIANCE, 'SC2336', 91, 'cp -r behavior is implementation-defined', 'warning')]));
+    return ok('[]');
+  };
   /** One finding per file, naming the file: none of them known. */
   const lintsAll = (args: string[]): Ran => (args[0] === 'pull' ? ok('') : ok(JSON.stringify([said(args.at(-1)!, 'DL3059', 3)])));
   /** A docker that answers as `answer` does, and writes down what it was asked and how long it was made to wait. */
@@ -660,12 +666,14 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
     expect(out.code).toBe(0);
   });
 
-  it('exits 0 on every event when hadolint finds what it found on main: the pooler’s two DL3066, which EXCEPTIONS explain', async () => {
+  it('exits 0 on every event when hadolint finds what it found on main: the appliance’s SC2336 and the pooler’s DL3066, which KNOWN_FINDINGS and EXCEPTIONS explain', async () => {
     expect(files).toContain(POOLER);
+    expect(files).toContain(APPLIANCE);
     for (const event of ['pull_request', 'push', 'workflow_dispatch']) {
       const out = await at(event, stub(asMain));
       expect(out.code, event).toBe(0);
-      expect(out.markdown).toContain(`| \`${POOLER}\` | 2 | 2 | 0 |`);
+      expect(out.markdown).toContain(`| \`${APPLIANCE}\` | 1 | 1 | 0 |`);
+      expect(out.markdown).toContain(`| \`${POOLER}\` | 1 | 1 | 0 |`);
       expect(out.markdown).toContain(`| **${files.length} Dockerfiles** | **2** | **2** | **0** |`);
       expect(out.lines.filter((l) => l.startsWith('::'))).toEqual([]);
       expect(out.lines.at(-1)).toMatch(/^2 findings in \d+ Dockerfiles linted of \d+: 2 known, 0 to read\. A finding not known fails this job\.$/);
@@ -745,7 +753,7 @@ describe("the hadolint report, run against a stubbed docker (11, and 9's exit)",
         const line = out.markdown.split('\n').find((l) => l.startsWith(`- \`${odd}\`: `)) ?? '';
         expect(line, why.source).toMatch(why);
         // The other files were read all the same.
-        expect(out.markdown).toContain(`| \`${POOLER}\` | 2 | 2 | 0 |`);
+        expect(out.markdown).toContain(`| \`${POOLER}\` | 1 | 1 | 0 |`);
       }
     }
   });

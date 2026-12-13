@@ -26,12 +26,16 @@ changes.
   digest (manifest, config and layer, each hashed to its digest), names ShellCheck 0.12.0 and the
   rules DL3068 and DL3069. v2.15.1's (ShellCheck 0.11.0), read out of its one layer `83cf56c1…`
   (workplan 0166), which hashes to that digest, names neither rule, and every other rule code is
-  in both; the two cover versions pinned in pecl and composer, which no Dockerfile here runs. ShellCheck
-  0.12.0's SC2336 (`cp -r`) meets the appliance's build stage twice, where GNU cp reads `-r` as `-R`
-  over directories of plain files. `KNOWN_FINDINGS` records it with that reason, so a lint alone
-  does not rebuild and rescan the appliance image; the next change to that Dockerfile writes `cp -R`
-  and drops the entry. The pull request's own hadolint job is the re-read of what v2.16.1 says of
-  every Dockerfile.
+  in both; the two cover versions pinned in pecl and composer, which no Dockerfile here runs. The
+  pull request's own `hadolint` job (run 49093919410, on its first head `484387e5`) read the ten
+  Dockerfiles with v2.16.1: two findings, both known, none to read. One is new: ShellCheck 0.12.0's
+  SC2336 (`cp -r`) on the appliance's build-stage `RUN` at line 91, whose two `cp -r` GNU cp reads
+  as `-R`, over directories of plain files. `KNOWN_FINDINGS` records it with that reason, so a lint
+  alone does not rebuild and rescan the appliance image; the next change to that Dockerfile writes
+  `cp -R` and drops the entry. The other is the pooler's `USER postgres` (DL3066, line 209), which
+  `EXCEPTIONS` explains as before. v2.16.1 no longer names the pooler's `USER root` (line 177),
+  which v2.15.1 did on `main`'s last run before the move (run 49092054956, on `a5830c23`). The
+  report test's stand-in for what hadolint says of `main` moves with it.
 
 **2026-12-13: CVE-2026-116591 is not accepted; alpha.32 waits for both fixed releases (the owner's
 *"116591: b"*).** As it was put to the owner: *(a) accept it for both until 2027-01-01, as on 12-02,
