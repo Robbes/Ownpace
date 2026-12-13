@@ -44,6 +44,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **The test stack's mail catcher moves to Mailpit v1.35.1** (workplan 0119; the pin watch of
+  2026-12-12), by tag and index digest, inside its three-day floor on the owner's words of
+  2026-12-12 for alpha.32: *"I still waive all nights and waiting."* Its notes mark one change as
+  security (GHSA-9m8h-fcwh-x67p, a size limit on a proxied stylesheet it rewrites), and its API now
+  refuses a browser's form submission. Its release check stays off: `stats.go` is v1.34.1's byte for
+  byte. Its database schema is unchanged, so v1.34.1 is still a way back. Live runs no catcher.
+
 - **CI's migration lint moves to Atlas v1.4.4, and its migration report to squawk v2.75.0**
   (workplan 0119; the pin watch of 2026-12-12). Both are past their three-day floors, so the owner's
   words of 2026-12-12 for alpha.32, *"I still waive all nights and waiting."*, are not needed for
