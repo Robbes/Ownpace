@@ -2,7 +2,19 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-08 (update this block at the end of every session)
+## Status — 2026-12-13 (update this block at the end of every session)
+
+**2026-12-13: alpha.32 waits for Zitadel's and Gatus's fixed releases (T2).** Security Scan's
+scheduled run of 2026-12-12 (49030887941) read five findings in five images that a release would
+refuse. Three, CVE-2026-136270 in `libc6`, are fixed on `main` (#2378). The other two are
+CVE-2026-116591 in `github.com/klauspost/compress` inside Zitadel's and Gatus's own binaries, which
+only their own releases can clear ([0119](./0119-what-runs-and-what-moves-it.md), Status of
+2026-12-13). Asked to accept them until 2027-01-01 or to hold alpha.32 until both projects ship the
+fix, the owner answered on 2026-12-13: *"116591: b"*. So alpha.32 is neither folded nor released
+until a Zitadel release and a Gatus release with the fix are pinned on `main` and the image scan of
+`main` reads nothing a release would refuse. The owner's waiver for alpha.32, *"I still waive all
+nights and waiting"* (2026-12-12), stands, the three-day floor of those two moves included.
+Zitadel's move is #2375, which waits for that release instead of v4.22.0.
 
 **2026-12-08: `v0.2.0-alpha.31` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-12-08. Times are UTC.

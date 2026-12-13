@@ -4,6 +4,21 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13: CVE-2026-116591 is not accepted; alpha.32 waits for both fixed releases (the owner's
+*"116591: b"*).** As it was put to the owner: *(a) accept it for both until 2027-01-01, as on 12-02,
+while the pin watch keeps looking for their fixed releases; or (b) hold alpha.32 until Zitadel and
+Gatus ship the fix.* The owner: *"116591: b"*. So no entry for it joins
+`scripts/image-scan-accepted.json`, and a release from `main` stays refused until both images are
+rebuilt with `github.com/klauspost/compress` 1.20.2 or later. With the answer, the owner counted
+the flawed code's function names in each image's binary: Zitadel v4.20.6's holds neither
+`zstd.(*Decoder)` nor `huff0.ReadTable`, and Gatus v5.38.0's holds both. In Zitadel the decoder is
+not linked, so the flaw cannot be reached there, as with three of Gatus's findings read on
+2026-11-13; in Gatus it is linked. The scan reads the finding from each binary's module list all the
+same. Neither project has a release with the fix yet: Zitadel's newest is v4.22.0 and Gatus's
+v5.38.0 (their tags on ghcr.io, read 2026-12-13 at 09:11 UTC). The pin watch raises each when it
+comes, and each is pinned then, its notes read. Zitadel's move, #2375, then takes that release
+instead of v4.22.0, with the OTA instance's dump taken again right before it.
+
 **2026-12-13: #2359 and #2378 merged for alpha.32.** Times are UTC. GoAccess on Alpine 3.25.0 merged
 on 2026-12-12 at 23:54:22 as #2359 (`fd8eef68`), with its build, its image scan and `image-gate`
 green on its head; Dependabot's #2357 is closed as carried. The distroless base with `libc6`
