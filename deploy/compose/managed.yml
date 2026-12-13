@@ -1667,9 +1667,30 @@ services:
   # SMTP stays on the compose network: 1025 is not published, because the only
   # things that should reach it are services in this stack. The web UI is.
   #
+  # v1.35.1 (pushed 2026-12-13T07:30Z, taken inside its three-day floor on
+  # the owner's words of 2026-12-12 for alpha.32, "I still waive all nights
+  # and waiting."; workplan 0119, Status 2026-12-13) is the patch kept
+  # current, over v1.35.0 (2026-12-11), which the pin watch of 2026-12-12
+  # listed. Read on 2026-12-13: its index from Docker Hub's tag API and from
+  # Google's mirror of Docker Hub, every blob of the amd64 image checked
+  # against its sha256, its source at v1.35.1 and v1.34.1 from the Go module
+  # proxy, each matching the Go checksum database, and nothing run. Its notes
+  # (CHANGELOG.md) mark one change of v1.35.1 as security: a proxied
+  # stylesheet it rewrites is limited in size (GHSA-9m8h-fcwh-x67p); the
+  # others there limit what a message, a search or a connection can make it
+  # do, and v1.35.0 stops sending TLS session tickets to SMTP clients unless
+  # MP_SMTP_TLS_SESSION_TICKETS, a new variable this file does not set, says
+  # to. Its API now refuses a browser's form submission (Sec-Fetch-Mode
+  # navigate on a request with a body), which neither curl nor the gate's
+  # requests send. Its base is Alpine 3.25.0 (BusyBox 1.38.0-r9, OpenSSL
+  # 3.5.10-r0, musl 1.2.6-r7), and /mailpit is built with Go 1.27.5,
+  # golang.org/x/net 0.65.0, golang.org/x/crypto 0.61.0 and modernc.org/sqlite
+  # 1.64.0. Its newest schema script is still 1.34.0.sql, so mailpit.db is
+  # v1.34.x's and a rollback is the v1.34.1 digest.
+  #
   # v1.34.1 (pushed 2026-11-30T21:20Z, taken inside its three-day floor on
   # the owner's words of 2026-12-06 for alpha.31, "I waive the nights and
-  # waiting."; workplan 0119, Status 2026-12-06) is the patch kept current.
+  # waiting."; workplan 0119, Status 2026-12-06) was the patch kept current.
   # Upstream marks two of its changes as security: the HTML check stops its
   # remote stylesheet bookkeeping once its download budget is spent, and the
   # message screenshot's iframe is hardened. The HTML check is also bounded
@@ -1717,7 +1738,7 @@ services:
   # CVE-2026-111943 in `crypto/x509`, and its first start applied
   # `internal/storage/schemas/1.32.0.sql` to mailpit.db.
   mailpit:
-    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
     container_name: ${COMPOSE_PROJECT_NAME}-mailpit
     restart: unless-stopped
     logging: *logging
@@ -1762,8 +1783,9 @@ services:
       MP_DATABASE: /data/mailpit.db
       # NO RELEASE CHECK (workplan 0139, 2026-09-28). Whenever its page asks
       # for the server's info, Mailpit (internal/stats/stats.go, read at v1.31.6
-      # and again at v1.32.0, v1.33.0, v1.33.1, v1.34.0 and v1.34.1) asks
-      # GitHub for its newest release. Live runs no catcher; this is the test stack's.
+      # and again at v1.32.0, v1.33.0, v1.33.1, v1.34.0, v1.34.1 and v1.35.1)
+      # asks GitHub for its newest release. Live runs no catcher; this is the
+      # test stack's.
       # `scripts/a-service-that-phones-home.unit.test.ts`.
       MP_DISABLE_VERSION_CHECK: "true"
     ports:

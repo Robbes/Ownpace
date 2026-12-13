@@ -56,6 +56,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `dev.yml` Nextcloud upgrades on its next `up`. Live runs neither, and nothing a release ships
   changes.
 
+- **The test stack's mail catcher moves to Mailpit v1.35.1** (workplan 0119; the pin watch of
+  2026-12-12), by tag and index digest, inside its three-day floor on the owner's words of
+  2026-12-12 for alpha.32: *"I still waive all nights and waiting."* Its notes mark one change as
+  security (GHSA-9m8h-fcwh-x67p, a size limit on a proxied stylesheet it rewrites), and its API now
+  refuses a browser's form submission. Its release check stays off: `stats.go` is v1.34.1's byte for
+  byte. Its database schema is unchanged, so v1.34.1 is still a way back. Live runs no catcher.
+
 - **CI's second Nextcloud major moves to 34.0.7** (workplan 0119 T5; the pin watch of 2026-12-12).
   `nextcloud-second-major.yml` runs the suites that talk to Nextcloud against `34.0.7-apache`, by the
   index digest of upstream's build of 2026-12-13, which `34-apache` names. It is taken inside its

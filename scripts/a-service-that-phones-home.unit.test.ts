@@ -25,8 +25,9 @@
  *    OTA stack's provider has sent it since it first started, as far as the
  *    machine let it out.
  *  - MAILPIT (v1.31.6, again at v1.32.0 on 2026-10-25, at v1.33.0 on
- *    2026-11-03, at v1.33.1 on 2026-11-11, at v1.34.0 on 2026-11-18 and at
- *    v1.34.1 on 2026-12-06; the test stack's catcher, live has none) asks
+ *    2026-11-03, at v1.33.1 on 2026-11-11, at v1.34.0 on 2026-11-18, at
+ *    v1.34.1 on 2026-12-06 and at v1.35.1 on 2026-12-13; the test stack's
+ *    catcher, live has none) asks
  *    GitHub for its newest release whenever its web page asks for the
  *    server's info, unless
  *    `MP_DISABLE_VERSION_CHECK` says true (`internal/stats/stats.go`, the
@@ -37,7 +38,11 @@
  *    `"disabled"` is still answered before it (`stats.go:159`). At v1.34.1
  *    stats.go changes only its structs and their API documentation, and
  *    `"disabled"` is answered first as before (`stats.go:177`). The lines of
- *    root.go that read the variable are the same at all six tags.
+ *    root.go that read the variable are the same at all six tags. At
+ *    v1.35.1 stats.go is v1.34.1's byte for byte, root.go reads the variable
+ *    by the same line, and no file that makes a request outward was added
+ *    (the source from the Go module proxy, matching the Go checksum
+ *    database).
  *    None of its other requests goes to its maker: a webhook goes out only
  *    when one is configured, and the HTML check, link check and screenshot
  *    proxy fetch what a caught message names only when its API is asked for
@@ -318,7 +323,7 @@ interface Row {
 
 const ZITADEL = 'ghcr.io/zitadel/zitadel:v4.20.6';
 const MAILPIT =
-  'axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d';
+  'axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721';
 /**
  * Read at `stable34` (config.sample.php and the two crawlers), so the line, not
  * one patch of it; read again at `v35.0.2` and nextcloud_announcements'
@@ -373,7 +378,7 @@ export const SWITCHED: Readonly<Record<string, Row>> = {
   },
   'deploy/compose/managed.yml:mailpit': {
     readAt: MAILPIT,
-    why: "a release check to GitHub when its web page asks for the server's info (internal/stats/stats.go at v1.31.6, unchanged at v1.32.0, v1.33.0 and v1.33.1; at v1.34.0 the lookup changed, and the switch still stops it first, as at v1.34.1)",
+    why: "a release check to GitHub when its web page asks for the server's info (internal/stats/stats.go at v1.31.6, unchanged at v1.32.0, v1.33.0 and v1.33.1; at v1.34.0 the lookup changed, and the switch still stops it first, as at v1.34.1 and v1.35.1)",
     holds: (svc) => exactly(environmentOf(svc), 'MP_DISABLE_VERSION_CHECK', 'true'),
   },
 };
