@@ -75,21 +75,21 @@ jobs:
     permissions:
       contents: read
     env:
-      # Schemathesis 4.35.0 by its index digest, `ea0be63919ce…`, with
-      # linux/amd64 (`42712abd…`) and linux/arm64 (`5c4d9834…`) in it beside
-      # two attestation manifests, read on 2026-12-06 as the
+      # Schemathesis 4.35.3 by its index digest, `2ecd870f728d…`, with
+      # linux/amd64 (`c5583f18…`) and linux/arm64 (`15800ff4…`) in it beside
+      # two attestation manifests, read on 2026-12-13 as the
       # Docker-Content-Digest of the tag's manifest from Docker Hub's
       # registry, whose body hashes to it, and the same digest from Docker
-      # Hub's tag API, which gives its push as 2026-12-04 11:31:48 UTC,
-      # inside the three-day floor (CONTRIBUTING.md), which the owner waived
-      # on 2026-12-06 for alpha.31: "I waive the nights and waiting." Its
-      # report writer is 4.34.4's byte for byte; it adds one failure code,
-      # ST121, a server error on a malformed `Accept` header, which its
-      # coverage phase now sends and `not_a_server_error` reports (`CODES` in
-      # scripts/schemathesis-report.mjs). It moved from 4.34.0 to 4.34.3,
-      # then to 4.34.4, on 2026-11-28, and to 4.35.0 on 2026-12-06 (workplan
-      # 0119's Status).
-      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.35.0@sha256:ea0be63919ce3aec1fb4b1a3d26e20981af9696271b71cf23f37e3a7acd7339e
+      # Hub's tag API, which gives its push as 2026-12-09 14:35:42 UTC, past
+      # its three-day floor (CONTRIBUTING.md), so the owner's words of
+      # 2026-12-12 for alpha.32, "I still waive all nights and waiting.",
+      # were not needed. It is the release `stable` names. Its report writer
+      # and its failure codes are 4.35.0's byte for byte, so `CODES` in
+      # scripts/schemathesis-report.mjs stands; its notes for 4.35.1 to
+      # 4.35.3 name fixes only, none marked a security fix. It moved from 4.34.0 to
+      # 4.34.3, then to 4.34.4, on 2026-11-28, to 4.35.0 on 2026-12-06, and
+      # to 4.35.3 on 2026-12-13 (workplan 0119's Status).
+      SCHEMATHESIS_IMAGE: schemathesis/schemathesis:4.35.3@sha256:2ecd870f728df128546c8515c75f37060879ba998c19913a5fd1fdfe631ae3b5
       SCHEMATHESIS_SEED: ${{ inputs.seed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

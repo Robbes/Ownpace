@@ -117,24 +117,23 @@ jobs:
       security-events: write
       actions: read
     env:
-      # Semgrep 1.188.0 by its index digest, `6b9720fe4840…`, with linux/amd64
-      # (`fd795536…`) and linux/arm64 (`182ff705…`) in it, read on 2026-12-06
+      # Semgrep 1.189.0 by its index digest, `2408c330d17e…`, with linux/amd64
+      # (`5884bd49…`) and linux/arm64 (`49b12cc4…`) in it beside two
+      # attestation manifests, read on 2026-12-13
       # as the Docker-Content-Digest of the tag's manifest from Docker Hub's
       # registry, whose body hashes to it, and the same digest from Docker
-      # Hub's tag API, which gives its push as 2026-12-02 23:43:43 UTC. It is
-      # taken inside its three-day floor (CONTRIBUTING.md) on the owner's words
-      # of 2026-12-06 for alpha.31: "I waive the nights and waiting." It was
-      # Semgrep's newest release that day (the pin watch of 2026-12-05). Its
-      # notes (CHANGELOG.md at the tag) name a JavaScript and TypeScript grammar
-      # that reads `using` and `await using` declarations, TypeScript and TSX
-      # parsing fixes, `$...X` in array patterns, and rule `paths.include` and
-      # `paths.exclude` patterns with an inner slash now matched from the
-      # project root; none is marked a security fix. Its language list
-      # (`semgrep_interfaces/lang.json`) is 1.187.0's byte for byte. It moved
-      # from 1.187.0 (pushed 2026-11-24), and 1.186.0 before that, which the
-      # scan ran first; the outside check ran 1.178.0, and so did workplan
-      # 0163's three measure runs.
-      SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+      # Hub's tag API, which gives its push as 2026-12-09 21:09:09 UTC. It was
+      # past its three-day floor (CONTRIBUTING.md) when read, so the owner's
+      # words of 2026-12-12 for alpha.32, "I still waive all nights and
+      # waiting.", were not needed. It was Semgrep's newest release that day
+      # (the pin watch of 2026-12-12), the index `canary` names; `latest`
+      # still named 1.188.0's. Its notes were not read. Its language list
+      # (`semgrep_interfaces/lang.json`, in both releases' source
+      # distributions on PyPI) is 1.188.0's byte for byte. It moved from
+      # 1.188.0 (pushed 2026-12-02), and 1.187.0 and 1.186.0 before that,
+      # which the scan ran first; the outside check ran 1.178.0, and so did
+      # workplan 0163's three measure runs.
+      SEMGREP_IMAGE: semgrep/semgrep:1.189.0@sha256:2408c330d17e5454690bb878ecbe48161ca20dca131c763128f0dc4b01e27d40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
