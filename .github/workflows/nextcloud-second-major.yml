@@ -110,7 +110,17 @@ jobs:
       # `031b30f0…`, pushed that day at 13:51:12 UTC, on PHP 8.5.13; its first
       # fourteen layers are again the same blobs as the demo's 35.0.3 pin,
       # now `2567f3c3…`.
-      NEXTCLOUD_IMAGE: nextcloud:34.0.6-apache@sha256:031b30f0c040d46ea124cce785fdb2da7072869e71d0f11cc35b1c5a5a50c540
+      # Since 2026-12-13 (alpha.32): 34.0.7-apache by its index digest
+      # `c1f9b4d0…`, upstream's build pushed that day at 01:50:38 UTC and the
+      # digest `34-apache` names, with linux/amd64 (`cedacad1…`) and
+      # linux/arm64 (`f84ff6dc…`) among its platforms, read that day from
+      # Docker Hub's tag API and from Google's mirror of Docker Hub
+      # (mirror.gcr.io), whose copy of the index hashes to it. Taken inside
+      # its three-day floor (which ends 2026-12-16 at 01:50:38 UTC) on the
+      # owner's words of 2026-12-12 for alpha.32: "I still waive all nights
+      # and waiting." Its release notes were not read; this leg's run on the
+      # pull request that moved it is the proof.
+      NEXTCLOUD_IMAGE: nextcloud:34.0.7-apache@sha256:c1f9b4d0b171a3ee88a00ee041a4067a0de72b1aba71bbd9a42e1ddaff189b36
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
