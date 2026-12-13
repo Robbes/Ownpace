@@ -50,6 +50,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   three-day floor on the owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and
   waiting."* A CI fixture: nothing deployed changes, and the demo stays on 35.
 
+- **pnpm 11.29.1, and the image builds' BuildKit v0.35.2** (workplan 0119; the pin watch of
+  2026-12-12, #2373 and #2219), from 11.29.0 and v0.35.1. Each is taken inside its three-day floor,
+  on the owner's words of 2026-12-12 for alpha.32: *"I still waive all nights and waiting."* npm
+  published pnpm 11.29.1 on 2026-12-10 at 19:51 UTC. It is `package.json`'s `packageManager`, which
+  CI, the images and the hosts' installs read, and its notes call it a release with security fixes:
+  `cross-spawn`, `tar`, `glob` and `minimatch` inside pnpm move to patched releases, a package
+  tarball's directory entries are read as npm reads them, `pnpm list --long` and `pnpm why --long`
+  strip terminal control characters, and a package's build scripts wait for its dependencies'
+  builds. The lockfile is as it was. BuildKit v0.35.2, pushed on 2026-12-10 at 16:00 UTC, is the
+  release `buildx-stable-1` now names, pinned by tag and index digest: a patch release, built with
+  Go 1.27.5 and gRPC 1.85.1, with OpenSSL 3.5.10 in its Alpine. It builds every published image,
+  and makes its provenance and SBOM attestations, from `main`'s first push after the merge.
+
 - **CI's three scanners move: Semgrep 1.189.0, Schemathesis 4.35.3 and hadolint v2.16.1** (workplan
   0119; the pin watch of 2026-12-12). Each is pinned by its tag and index digest, read from Docker
   Hub's registry and its tag API, and each was past its three-day floor. Semgrep's language list is
