@@ -75,15 +75,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      # hadolint v2.15.1 by its index digest, `32dac94127fd…`, with linux/amd64
-      # (`fdf19d02…`) and linux/arm64 (`84179f01…`) in it, read on 2026-11-19
-      # as the Docker-Content-Digest of the tag's manifest through Google's
-      # mirror of Docker Hub (mirror.gcr.io), and the same digest from Docker
-      # Hub's tag API, which gives its push as 2026-07-31 09:57:38 UTC, past
-      # its three-day floor (CONTRIBUTING.md). It was hadolint's newest release
-      # that day, the digest `latest` named too. The image is one file,
-      # /bin/hadolint.
-      HADOLINT_IMAGE: hadolint/hadolint:v2.15.1@sha256:32dac94127fd60b7b7e3fbfc65e1383b9b5e25c9bfd7b8536de7a539fe68a12d
+      # hadolint v2.16.1 by its index digest, `e34c5043282e…`, with linux/amd64
+      # (`fa9c44f2…`) and linux/arm64 (`70105cb1…`) in it beside two
+      # attestation manifests, read on 2026-12-13
+      # as the Docker-Content-Digest of the tag's manifest from Docker Hub's
+      # registry, whose body hashes to it, and the same digest from Docker
+      # Hub's tag API, which gives its push as 2026-12-07 12:32:50 UTC, past
+      # its three-day floor (CONTRIBUTING.md), so the owner's words of
+      # 2026-12-12 for alpha.32, "I still waive all nights and waiting.", were
+      # not needed. It was hadolint's newest release that day, the digest
+      # `latest` names too. The image is one file, /bin/hadolint, which now
+      # carries ShellCheck 0.12.0 (0.11.0 in v2.15.1) and two rules more,
+      # DL3068 and DL3069 (versions pinned in pecl and composer, which no
+      # Dockerfile here runs).
+      # It moved from v2.15.1 (pushed 2026-07-31), pinned on 2026-11-19.
+      HADOLINT_IMAGE: hadolint/hadolint:v2.16.1@sha256:e34c5043282e5d76212d5aff8e0cf002fb9348d6ccf19bd487b4a4675a16ff6d
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

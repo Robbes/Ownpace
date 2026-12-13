@@ -4,6 +4,39 @@
 
 ## Status — 2026-12-13 (update this block at the end of every session)
 
+**2026-12-13: Semgrep 1.189.0, Schemathesis 4.35.3 and hadolint v2.16.1, past their three-day
+floors, for alpha.32.** The pin watch of 2026-12-12 (summary issue #2219) listed the three behind.
+Each was read on 2026-12-13 as the Docker-Content-Digest of the tag's manifest from Docker Hub's
+registry, whose body hashes to it, and the same digest from Docker Hub's tag API. All three were
+past their floors, so the owner's waiver for alpha.32 was not needed. Nothing a release ships
+changes.
+- **Semgrep 1.189.0**, index `2408c330d17e…` (linux/amd64 `5884bd49…`, linux/arm64 `49b12cc4…`),
+  pushed 2026-12-09 at 21:09 UTC: the index `canary` names, while `latest` still named 1.188.0's.
+  Its language list (`semgrep_interfaces/lang.json`) is 1.188.0's byte for byte, read in both
+  releases' source distributions on PyPI, each matching the SHA-256 PyPI gives for it. Its notes
+  were not read.
+- **Schemathesis 4.35.3**, index `2ecd870f728d…` (amd64 `c5583f18…`, arm64 `15800ff4…`), pushed
+  2026-12-09 at 14:35 UTC, the release `stable` names. Its report writer
+  (`src/schemathesis/cli/json_report.py`) and its failure codes
+  (`src/schemathesis/core/failures.py`) are 4.35.0's byte for byte, read in both source
+  distributions on PyPI, each matching PyPI's SHA-256, so `CODES` stands. Its `CHANGELOG.md` for
+  4.35.1 to 4.35.3 names fixes only, none marked a security fix.
+- **hadolint v2.16.1**, index `e34c5043282e…` (amd64 `fa9c44f2…`, arm64 `70105cb1…`), pushed
+  2026-12-07 at 12:32 UTC, the index `latest` names. Its binary, read out of the amd64 image by
+  digest (manifest, config and layer, each hashed to its digest), names ShellCheck 0.12.0 and the
+  rules DL3068 and DL3069. v2.15.1's (ShellCheck 0.11.0), read out of its one layer `83cf56c1…`
+  (workplan 0166), which hashes to that digest, names neither rule, and every other rule code is
+  in both; the two cover versions pinned in pecl and composer, which no Dockerfile here runs. The
+  pull request's own `hadolint` job (run 49093919410, on its first head `484387e5`) read the ten
+  Dockerfiles with v2.16.1: two findings, both known, none to read. One is new: ShellCheck 0.12.0's
+  SC2336 (`cp -r`) on the appliance's build-stage `RUN` at line 91, whose two `cp -r` GNU cp reads
+  as `-R`, over directories of plain files. `KNOWN_FINDINGS` records it with that reason, so a lint
+  alone does not rebuild and rescan the appliance image; the next change to that Dockerfile writes
+  `cp -R` and drops the entry. The other is the pooler's `USER postgres` (DL3066, line 209), which
+  `EXCEPTIONS` explains as before. v2.16.1 no longer names the pooler's `USER root` (line 177),
+  which v2.15.1 did on `main`'s last run before the move (run 49092054956, on `a5830c23`). The
+  report test's stand-in for what hadolint says of `main` moves with it.
+
 **2026-12-13: CVE-2026-116591 is not accepted; alpha.32 waits for both fixed releases (the owner's
 *"116591: b"*).** As it was put to the owner: *(a) accept it for both until 2027-01-01, as on 12-02,
 while the pin watch keeps looking for their fixed releases; or (b) hold alpha.32 until Zitadel and
