@@ -129,6 +129,13 @@ export const EXCEPTIONS = {
  * Known in the summary, never ignored.
  */
 export const KNOWN_FINDINGS = {
+  'apps/selfhost/Dockerfile': {
+    SC2336:
+      "`cp -r` twice in the build stage's last RUN: GNU cp, on the node trixie-slim base, where -r is -R, over directories of " +
+      'plain files, so nothing SC2336 (ShellCheck 0.12.0, in hadolint v2.16.1) warns of can differ here. It stands so that a lint ' +
+      'alone does not rebuild and rescan the appliance image: the next change to this Dockerfile writes `cp -R` and drops this ' +
+      "entry (workplan 0119, Status of 2026-12-13)",
+  },
 };
 
 /** `table[key]` when the table holds that key itself: a path or a code is never one of Object's own names. */

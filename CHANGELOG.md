@@ -51,6 +51,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   refuses a browser's form submission. Its release check stays off: `stats.go` is v1.34.1's byte for
   byte. Its database schema is unchanged, so v1.34.1 is still a way back. Live runs no catcher.
 
+- **CI's three scanners move: Semgrep 1.189.0, Schemathesis 4.35.3 and hadolint v2.16.1** (workplan
+  0119; the pin watch of 2026-12-12). Each is pinned by its tag and index digest, read from Docker
+  Hub's registry and its tag API, and each was past its three-day floor. Semgrep's language list is
+  1.188.0's byte for byte, and Schemathesis's report writer and failure codes are 4.35.0's, so
+  neither report reads differently. hadolint v2.16.1 carries ShellCheck 0.12.0 and two new rules,
+  DL3068 and DL3069, for versions pinned in pecl and composer, which no Dockerfile here runs. Over
+  the ten Dockerfiles it finds two things, both known. One is ShellCheck 0.12.0's SC2336 on the
+  appliance's build-stage `RUN` with its two `cp -r`, which `KNOWN_FINDINGS` now records with its
+  reason, so a lint alone does not rebuild the appliance image. The other is the pooler's `USER
+  postgres` (DL3066), which `EXCEPTIONS` explains; its `USER root` is no longer named. Nothing a
+  release ships changes.
+
 - **CI's migration lint moves to Atlas v1.4.4, and its migration report to squawk v2.75.0**
   (workplan 0119; the pin watch of 2026-12-12). Both are past their three-day floors, so the owner's
   words of 2026-12-12 for alpha.32, *"I still waive all nights and waiting."*, are not needed for
