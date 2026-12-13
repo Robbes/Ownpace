@@ -53,7 +53,8 @@ const HASH = 'e'.repeat(64);
  * an address of the queue's database. None of it is the person's to read.
  */
 const QUEUE_SAID = 'relation "pgboss.job" does not exist (role jobs_writer at jobs-db.internal.invalid:6432)';
-const QUEUE_WORDS = /pgboss|jobs_writer|jobs-db\.internal\.invalid|6432/;
+// The port as a whole number: a reference is random hex, which can hold `6432`.
+const QUEUE_WORDS = /pgboss|jobs_writer|jobs-db\.internal\.invalid|\b6432\b/;
 
 /** A connection the queue's database refused, as node-postgres throws it, at a documentation address. */
 function refused(): Error {
@@ -173,8 +174,8 @@ beforeAll(async () => {
     [BOX, TENANT, CONN],
   );
   await rows(
-    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, allow_apply_deletions)
-     VALUES ($1,$5,$6,'active',true), ($2,$5,$6,'paused',false), ($3,$5,$6,'paused',false), ($4,$5,$6,'paused',false)`,
+    `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status)
+     VALUES ($1,$5,$6,'active'), ($2,$5,$6,'paused'), ($3,$5,$6,'paused'), ($4,$5,$6,'paused')`,
     [ACTIVE, DRAFT_EVERY_DOOR, DRAFT_START, DRAFT_UNREACHABLE, TENANT, BOX],
   );
   // PGlite and both migration chains; see awaiting-grant.unit.test.ts for why
@@ -295,6 +296,6 @@ describe('a queue that could not be reached: the five say its own sentence, and 
 
     expect(res.status, JSON.stringify(res.body)).toBe(FAILED_STATUS[`${M}${spec}`]);
     expect(where(res.body as Record<string, unknown>)).toBe(QUEUE_UNREACHABLE);
-    expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|203\.0\.113\.7|6432/);
+    expect(JSON.stringify(res.body)).not.toMatch(/ECONNREFUSED|203\.0\.113\.7|\b6432\b/);
   });
 });

@@ -45,11 +45,11 @@
 # blocks with no change here. On a push to main or a dispatch the run is the
 # record (security-scan.yml's rule: a scan that skipped itself is not green).
 # It is not in ci.yml, whose ci-complete cannot wait for another file's job.
-# It is to be a required check by its job's name, `Semgrep`
+# It is a required check by its job's name, `Semgrep`
 # (every-pr-check-is-classified.unit.test.ts, docs/testing.md's required
-# checks), once the owner adds it to the repository ruleset that holds main's
-# required checks, so that name is load-bearing: renamed, the merge would wait
-# for a check that never reports.
+# checks), in the repository ruleset that holds main's required checks, so
+# that name is load-bearing: renamed, the merge would wait for a check that
+# never reports.
 #
 # IT BECOMES BLOCKING rule by rule (0163 §5, step 5): each other rule fails the
 # build once it reports nothing on main and its time-outs leave every run on

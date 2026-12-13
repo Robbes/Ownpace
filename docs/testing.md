@@ -725,8 +725,8 @@ What they teach, for any test against a database or a clock:
   arm64 build-only check, `Build (<directory>)`, on a pull request that touches that directory or
   the workflow, Dependabot's move of its Alpine pin included. It pushes nothing.
 - `hadolint.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
-  runner, to be a required check by its job's name, `hadolint`, once the owner adds it to the
-  repository ruleset that holds `main`'s required checks: hadolint 2.15.1, by the tag and index
+  runner, a required check by its job's name, `hadolint`, in the repository ruleset that holds
+  `main`'s required checks since 2026-12-12: hadolint 2.15.1, by the tag and index
   digest `HADOLINT_IMAGE` names, over every Dockerfile git lists (found as
   `a-dockerfile-that-ends-as-root` finds them), one run per file with no network and the checkout
   read-only, with `.hadolint.yaml`, which ignores DL3008 and DL3018 (no exact apk or apt versions,
@@ -740,9 +740,8 @@ What they teach, for any test against a database or a clock:
   Held by `scripts/a-dockerfile-that-ends-as-root.unit.test.ts`, which runs the report against a
   stubbed docker.
 - `semgrep.yml` — on every pull request, on a push to `main` and on dispatch, on a GitHub-hosted
-  runner, to be a required check by its job's name, `Semgrep`, once the owner adds it to the
-  repository ruleset that holds `main`'s required checks (workplan 0163 T3 and T5, the owner's
-  decision D3 of 2026-11-20):
+  runner, a required check by its job's name, `Semgrep`, in the repository ruleset that holds
+  `main`'s required checks (workplan 0163 T3 and T5, the owner's decision D3 of 2026-11-20):
   Semgrep 1.188.0, by the tag and index digest `SEMGREP_IMAGE` names, over the checkout, mounted
   read-only, with eight rules fetched from Semgrep's registry by id (`RULES` in
   `scripts/semgrep-report.mjs`; no copy of a rule is kept here) for the classes an outside,
@@ -901,18 +900,14 @@ What they teach, for any test against a database or a clock:
 
 **Required status checks** on `main`, as this repository intends them, are seven: `ci-complete`,
 `security-scan`, `Trivy`, `Check for committed artifacts`, `Semgrep`, `image-gate`, and `hadolint`.
-A repository ruleset on `main` holds the first four today, not classic branch protection, whose
-required checks are off: `ci-complete`, `security-scan` and `Check for committed artifacts` from
-GitHub Actions, `Trivy` from GitHub Advanced Security, with branches up to date before merging.
-`Semgrep` joins them when the owner adds it to that ruleset, with GitHub Actions as its source
-(workplan 0163 T5); until then a red `Semgrep` shows on a pull request and does not stop its merge.
-`image-gate` (`security-scan.yml`, the owner's *"Scan 2: a"* of 2026-12-02) joins them the same way:
-the owner adds it to that ruleset, with GitHub Actions as its source, once the change that made it
-has merged (their *"6. Yes"* of the same day, workplan 0119). It reports on every pull request,
-green when the pull request changes no image, and until it is added a red one does not stop a merge.
-`hadolint` (`hadolint.yml`, blocking since alpha.31, workplan 0119) joins them the same way: the
-owner adds it to that ruleset, with GitHub Actions as its source; it reports on every pull request,
-with no `paths:` filter, and until it is added a red one does not stop a merge. `ci-complete`
+A repository ruleset on `main` holds all seven, not classic branch protection, whose required checks
+are off: `Trivy` from GitHub Advanced Security, the other six from GitHub Actions, with branches up
+to date before merging. Semgrep (workplan 0163 T5) and `image-gate` (`security-scan.yml`, the
+owner's *"Scan 2: a"* and *"6. Yes"* of 2026-12-02, workplan 0119) were in it by 2026-12-02, and
+`hadolint` (`hadolint.yml`, blocking since alpha.31) joined on 2026-12-12, each the owner's step in
+that ruleset. Each reports on every pull request, with no `paths:` filter, as a required check must:
+one that never reported would leave every merge waiting.
+`ci-complete`
 aggregates every job in `ci.yml`, so require it rather than the individual jobs — but it can only
 `needs:` jobs in its own file, which is why the other six (from `security-scan.yml`,
 `no-committed-artifacts.yml`, `semgrep.yml` and `hadolint.yml`) have to be required separately.

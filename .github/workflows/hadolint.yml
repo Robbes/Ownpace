@@ -27,8 +27,8 @@
 # is not green). It is not in ci.yml, whose ci-complete can only wait for jobs
 # in its own file, so the check `hadolint` is required on its own: that is the
 # owner's step in the ruleset that holds main's required checks, with GitHub
-# Actions as its source (docs/testing.md, every-pr-check-is-classified.unit.test.ts).
-# Until then a red one shows on a pull request without stopping its merge.
+# Actions as its source (docs/testing.md, every-pr-check-is-classified.unit.test.ts),
+# taken on 2026-12-12, so a red one stops a merge.
 #
 # WHICH IMAGE. HADOLINT_IMAGE below, by tag and index digest, which the guard
 # holds to the reference it records as read (`HADOLINT`), and moved by hand:
