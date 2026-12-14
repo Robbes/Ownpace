@@ -2,7 +2,16 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-13 (update this block at the end of every session)
+## Status — 2026-12-14 (update this block at the end of every session)
+
+**2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
+Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's
+C; no image moved) at 06:05 UTC with the image scans on, read the four images Release published for
+`v0.2.0-alpha.32`, the api, web, worker and appliance images, with no critical and no high finding.
+CVE-2026-136270 in `libc6`, which the api, worker and appliance release legs carried while they
+read alpha.31's images, is gone from them with the base's move of 2026-12-12 (#2378). Nothing
+blocks a release from `main`: 8 findings are accepted, 2 in Zitadel's image and 6 in Gatus's, all
+to 2027-01-01.
 
 **2026-12-13, night: CVE-2026-116591 accepted in Gatus's image too, to 2027-01-01, and nothing else
 refuses a release from `main` (the owner's *"Yes"*).** Security Scan run 49161054952 (#7530),

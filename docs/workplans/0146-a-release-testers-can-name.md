@@ -2,7 +2,46 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-13 (update this block at the end of every session)
+## Status — 2026-12-14 (update this block at the end of every session)
+
+**2026-12-14: `v0.2.0-alpha.32` is released, its nights waived (T2, T4).** Read from GitHub on
+2026-12-14. Times are UTC.
+
+- **C is `66fb881c`**, the squash of the fold (#2390), merged on 2026-12-13 at 22:01:04: the
+  giver's name on a code (#2360), the credentials key rotated with no credential lost (#2368,
+  #2369), the appliance's screens under a Content-Security-Policy (#2363), the one-way batch
+  (#2364), pg-boss 12.41.0 (#2367), a second upgrade leg on PostgreSQL 18 (#2366), `libc6`'s fix in
+  the images built here (#2378) and CVE-2026-116591 accepted in Zitadel's and Gatus's images to
+  2027-01-01 (#2387, #2389). The waiver (#2391, `fabc03f6`) merged at 22:27:36, after C and once
+  the three E2E lanes had all started on it; nothing else merged before the tag. On C, all green:
+  CI run 49169671711, Security Scan run 49169671687, Images run 49169671732, Semgrep, CodeQL,
+  Dockerfile lint and the second Nextcloud major. The image scan dispatched on `main` at C after
+  its Images run, 49169916511, said *"Nothing blocks a release from this commit: 8 findings are
+  accepted"*. The Windows run of C, 49169690731, green.
+- **In the counted nights' place**, waived for alpha.32 in the owner's words of 2026-12-12 (*"I
+  still waive all nights and waiting."*), the three E2E lanes on C, one at a time from 22:01 on
+  2026-12-13: E2E (managed) run 49169708107, E2E (self-hosted) on Postgres 49170515623 and on
+  PGlite 49171626447, each green on its first attempt.
+- **The upgrade drill from `v0.2.0-alpha.31`**, run by the owner on the box from a clean clone at
+  C on 2026-12-14, before the dispatch (docs/release.md §1), passed, and not as mechanics only:
+  ledger 0076 made it an upgrade across one migration, in place, on the released artifact. The
+  startup migration path ran; the upgraded appliance was healthy, kept its one mapping, and was
+  healthy again after a restart.
+- **The Release**, run 49222866023 (#72), dispatched by the owner from their own account on
+  2026-12-14 at 05:53:58 with C and the waiver's words: preflight green at 05:54:53, the owner's
+  approval at 05:55:42, the gate scan on exactly C, 49223123512, green at 05:57:36, the tag at
+  05:57:50, the Security Scan, the Windows zip and the images published on the tag, and verify
+  green at 06:04:55.
+- **The tag.** `v0.2.0-alpha.32` is tag object `80f12aaa…` on `66fb881c`, made by Release; the
+  release page is a pre-release, published at 05:59:18.
+- **After the tag**, the image scan dispatched on `main` (`fabc03f6`, the waiver on C; no image
+  moved), run 49224312662, green: it said the same, *"Nothing blocks a release from this commit: 8
+  findings are accepted"*, and read the four images published for the tag, the api, web, worker
+  and appliance images, with no critical and no high finding.
+- **Live** goes from alpha.30 to alpha.32, past alpha.31. Ledger 0076 and managed 0071 and 0072
+  are new since alpha.30, and pg-boss moved from 12.40.1 to 12.41.0 with its job schema still 48,
+  so by `deploy-live.sh`'s rule that deploy is one-way, as the owner agreed on 2026-12-06 (*"1
+  yes"*).
 
 **2026-12-13: alpha.32's counted nights waived, in the owner's words (T4).** The owner wrote, on
 2026-12-12, of alpha.32: *"I still waive all nights and waiting."*; the fold said its waiver would
