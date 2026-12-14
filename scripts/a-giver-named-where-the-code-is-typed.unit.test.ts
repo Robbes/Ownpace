@@ -30,9 +30,26 @@ import { join } from 'node:path';
 const ROOT = join(import.meta.dirname, '..');
 const read = (path: string): string => readFileSync(join(ROOT, path), 'utf8');
 
+/**
+ * The text without its HTML comments, found by scanning rather than by a regular expression that
+ * CodeQL reads as an incomplete HTML sanitizer: nothing is sanitized here, the files are our own. A
+ * comment ends at the first `-->` after its `<!--`, as in Markdown, and one left open runs to the end.
+ */
+function withoutComments(text: string): string {
+  let out = '';
+  let at = 0;
+  for (let open = text.indexOf('<!--'); open !== -1; open = text.indexOf('<!--', at)) {
+    out += text.slice(at, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    at = close + 3;
+  }
+  return out + text.slice(at);
+}
+
 /** A paragraph of the policy, by its bold lead, outside HTML comments, white space collapsed. */
 function paragraph(file: string, lead: string): string {
-  const text = read(file).replace(/<!--[\s\S]*?-->/g, '');
+  const text = withoutComments(read(file));
   const start = text.indexOf(`**${lead}.**`);
   expect(start, `${file}: no paragraph led by ${lead}`).toBeGreaterThan(-1);
   const end = text.indexOf('\n\n', start);
@@ -58,7 +75,7 @@ describe('§5 gives the purpose (the row for a gift)', () => {
     ['site/legal/privacy.md', "| A gift (§4.4) | Letting a member give a place, recognising a request as their gift, and showing whoever types the code the giver's name, if they gave one |"],
     ['site/legal/privacy.nl.md', '| Een cadeau (§4.4) | Een lid een plaats laten geven, een aanvraag als cadeau herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf |'],
   ])('%s', (file, row) => {
-    expect(read(file).replace(/<!--[\s\S]*?-->/g, '')).toContain(row);
+    expect(withoutComments(read(file))).toContain(row);
   });
 });
 
