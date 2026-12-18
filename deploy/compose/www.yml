@@ -158,7 +158,7 @@ services:
     # (brotli-libs), 1.31.8-alpine-slim 0 and 0.
     # Since alpha.29 the build also runs nginx as its own user, uid 101, from
     # its first process (HOW IT RUNS, below).
-    image: localhost/nginx:1.31.10-alpine-slim-69a6ede16568
+    image: localhost/nginx:1.31.10-alpine-slim-1071d87b477f
     build: ./nginx
     pull_policy: never
     # THE PROJECT'S NAME, NOT A FIXED ONE (workplan 0139 T10). Under the
