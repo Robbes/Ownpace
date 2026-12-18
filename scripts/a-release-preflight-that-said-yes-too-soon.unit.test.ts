@@ -1023,7 +1023,7 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     ]);
   });
 
-  it('refuses the site’s nginx’s seven alone, each by name, and notes the six the list accepts to 2027-01-01', () => {
+  it('refuses the site’s nginx’s seven alone, each by name, and notes the six the list accepts to 2027-01-17', () => {
     expect(listed.problems).toEqual([]);
     const lines = judge(doc);
     expect(refusedByImage(lines)).toEqual({ nginx: 7 });
@@ -1040,14 +1040,17 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     const notes = lines.filter((l) => l.kind === 'note').map((l) => l.sentence);
     const accepted = notes.filter((n) => n.includes(' is accepted by '));
     expect(accepted).toHaveLength(6);
-    for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-01$/);
+    for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-17$/);
     expect(accepted.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
-    // CVE-2026-116591 in Zitadel's and Gatus's images, decided on 2026-12-13, after this scan,
-    // matches none of its findings.
-    expect(notes.filter((n) => !n.includes(' is accepted by '))).toEqual([
-      'the accept list’s entry for zitadel CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
-      'the accept list’s entry for gatus CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
-    ]);
+    // The entries for findings read after this scan match none of its findings: CVE-2026-116591
+    // in Zitadel's and Gatus's images (2026-12-13), and the fifteen of Go's fixes of 2026-12-04 and
+    // 2026-12-08 (the owner's "Go findings: yes" of 2026-12-18).
+    const gone = notes.filter((n) => !n.includes(' is accepted by '));
+    expect(gone).toHaveLength(17);
+    for (const n of gone) {
+      expect(n).toMatch(/^the accept list’s entry for (zitadel|gatus) CVE-2026-(116591|970\d\d) \S+ matches no finding of Security Scan run #7218: it can go$/);
+    }
+    expect(gone.filter((n) => n.includes(' CVE-2026-116591 github.com/klauspost/compress '))).toHaveLength(2);
   });
 
   it('passes once the site’s nginx is rebuilt (Scan 1, #2308), with the six accepted', () => {

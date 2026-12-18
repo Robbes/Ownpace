@@ -2,7 +2,42 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, evening: fifteen Go findings accepted in Zitadel's and Gatus's images, and the eight
+earlier ones kept, all to 2027-01-17 (the owner's *"Go findings: yes"*).** Go 1.26.12 and 1.27.5
+(2026-12-04) and `golang.org/x/net` 0.64.0 (2026-12-08) fix six advisories, read from the Go
+vulnerability database:
+- CVE-2026-97044 (GO-2026-7051): IDNA conversion of a long, invalid host name spends CPU;
+- CVE-2026-97047 (GO-2026-7052): a backend's very many trailers, forwarded by a server, spend CPU;
+- CVE-2026-97048 (GO-2026-7037): a crafted Content-Type or Content-Disposition makes form and
+  multipart parsing allocate too much;
+- CVE-2026-97049 (GO-2026-7039): a long Content-Disposition header is held in memory while a
+  multipart form is read;
+- CVE-2026-97050 (GO-2026-7038): `encoding/json` builds many error values from hostile JSON
+  (Go 1.27 only);
+- CVE-2026-97053 (GO-2026-7049): an `https://` proxy can see requests a client sends through it.
+
+The image scan of `main` reads seven of them in Zitadel v4.20.6 (Go 1.26.10, x/net v0.61.0) and
+eight in Gatus v5.38.0 (Go 1.27.3, x/net v0.58.0). No release of either project carries the fixes.
+Zitadel v4.22.1, its newest tag on ghcr.io, carries the same Go 1.26.10, x/net v0.61.0 and
+`github.com/klauspost/compress` v1.19.1: the pull request image scan of draft #2404, which moved
+the pin line alone and closed unmerged, read it in job 155410151429. Zitadel's main branch still
+named Go 1.26.10 and x/net v0.61.0 on 2026-12-16 (the Go module proxy). Gatus's newest release on
+Docker Hub is still v5.38.0, of 2026-10-28. Read against how each runs in our stacks, from the
+advisories and the configuration, with nothing run:
+- **Zitadel**: the host-name, trailers, form and multipart findings can at worst slow it down or
+  spend memory. Its sign-in page parses forms that anyone who reaches it can send, and it serves its
+  own answers. The proxy finding is not reached: our compose files set no proxy for it.
+- **Gatus**: it serves through fiber, reads no request body and proxies nothing, and calls only the
+  fixed addresses of its reviewed configuration. The host-name, trailers and JSON findings can at
+  worst slow it down or spend memory. The form, multipart and proxy findings are not reached.
+
+Eleven can at worst cost CPU or memory, and four are not reached. Each is an entry of
+`scripts/image-scan-accepted.json`, decided 2026-12-18 and held to 2027-01-17, the most the 30-day
+rule allows. The eight entries of 2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the
+same day in the same words, each naming the decision that first put it there.
+`scripts/a-fixable-high-nobody-handled.unit.test.ts` pins all 23.
 
 **2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
 Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's
