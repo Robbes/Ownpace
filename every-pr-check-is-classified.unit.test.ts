@@ -78,6 +78,14 @@ const REQUIRED_OUTSIDE_CI = new Set([
   // added `hadolint` to the ruleset on 2026-12-12, with GitHub Actions as its
   // source.
   'hadolint',
+  // schemathesis.yml (workplan 0178 T8, the owner's D4 (a) of 2026-11-26):
+  // report only on main's nights first, and since 2026-12-18 on every pull
+  // request, where an operation `ignored_auth` or `not_a_server_error` flags
+  // fails the job `Schemathesis`. The workflow has no `paths:` filter, so it
+  // is reported on every pull request. The INTENT again (WHAT THIS CANNOT DO,
+  // above): the owner adds `Schemathesis` to the ruleset, with GitHub Actions
+  // as its source, and until then a red one shows without stopping the merge.
+  'Schemathesis',
 ]);
 
 /**

@@ -584,8 +584,9 @@ describe('hadolint in CI, blocking (workplan 0119, the owner’s decisions of 20
     const job = '  hadolint:\n    runs-on: ubuntu-24.04\n    steps:\n      - run: node scripts/hadolint-report.mjs\n';
     expect(ci.endsWith('\n'), 'ci.yml does not end in a newline, so the job below would not be one of its jobs').toBe(true);
     expect(gateProblems(`${ci}${job}`, testing)).toEqual([expect.stringMatching(/^ci\.yml runs hadolint in hadolint: ci-complete waits/)]);
-    // Seven since alpha.31, when hadolint joined them (image-gate made six on 2026-12-02).
-    const required = '**Required status checks** on `main`, as this repository intends them, are seven: ';
+    // Seven since alpha.31, when hadolint joined them (image-gate made six on 2026-12-02), and
+    // eight since 2026-12-18, with `Schemathesis` (workplan 0178 T8).
+    const required = '**Required status checks** on `main`, as this repository intends them, are eight: ';
     expect(testing, `docs/testing.md does not open its required checks with "${required}"`).toContain(required);
     const paragraph = testing.slice(testing.indexOf(required)).split('\n\n')[0]!;
     expect(gateProblems(ci, testing.replace(paragraph, paragraph.replaceAll('`hadolint`', '`hadolint (report only)`')))).toEqual([
