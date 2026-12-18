@@ -16,7 +16,10 @@
  * in 3.5.10-r0). Neither is within reach there: www-nginx.conf serves plain
  * HTTP on port 80 behind the front, with no QUIC, and nothing starts
  * BusyBox's web server. The web image took the same fixes in its own build;
- * the site could not, being no build at all.
+ * the site could not, being no build at all. On 2026-12-18 the scan read two
+ * more highs in BusyBox's three at 1.37.0-r32 (CVE-2026-38754 and
+ * CVE-2026-124747, fixed in 1.37.0-r33 and 1.37.0-r35; Security Scan run
+ * 50335273183), and the three moved to 1.37.0-r35.
  *
  * So `deploy/compose/nginx/Dockerfile` builds upstream's image with those
  * five at the versions Alpine's 3.24 serves, as the pooler's build does
@@ -108,11 +111,11 @@ const KINDS = ['FROM', 'RUN', 'RUN', 'USER'] as const;
 
 /** What the RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
 const PINS: Readonly<Record<string, string>> = {
-  busybox: '1.37.0-r32',
-  'busybox-binsh': '1.37.0-r32',
+  busybox: '1.37.0-r35',
+  'busybox-binsh': '1.37.0-r35',
   libcrypto3: '3.5.10-r0',
   libssl3: '3.5.10-r0',
-  ssl_client: '1.37.0-r32',
+  ssl_client: '1.37.0-r35',
 };
 const NAMED = Object.entries(PINS).map(([name, version]) => `${name}=${version}`);
 /** Said where the RUN and PINS disagree: the way out changes both, and so does a moved version. */
@@ -261,7 +264,7 @@ if (command === 'version' && args[0] === '-t') {
 }
 if (command === 'add') {
   if (process.env.APK_STUB_MODE === 'unserved') {
-    process.stderr.write('ERROR: unable to select packages:\n  busybox-1.37.0-r33:\n    breaks: world[busybox=1.37.0-r32]\n');
+    process.stderr.write('ERROR: unable to select packages:\n  busybox-1.37.0-r36:\n    breaks: world[busybox=1.37.0-r35]\n');
     process.exit(1);
   }
   const pins = args.filter((a) => !a.startsWith('-'));
@@ -727,8 +730,8 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     expect(problems(" -e 's|^pid        /run/nginx\\.pid;$|pid        /tmp/nginx.pid;|'", '')).toEqual([expect.stringContaining('move its pid file to /tmp')]);
     // apk asked for more than the versions the line names.
     expect(problems('apk add --no-cache busybox=', 'apk add --no-cache --upgrade busybox=')).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
-    expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r32 \|\|/, '$1ssl_client ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
-    expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r32 \|\|/, "$1'ssl_client>=1.37.0-r32' ||")).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
+    expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r35 \|\|/, '$1ssl_client ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
+    expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r35 \|\|/, "$1'ssl_client>=1.37.0-r35' ||")).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
     expect(problems('    installed /tmp/apk-before; \\\n', '    apk upgrade --no-cache; \\\n    installed /tmp/apk-before; \\\n')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
     // A package dropped from one list and not the other.
     expect(problems(/\bfor pin in busybox=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
@@ -748,7 +751,7 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     expect(unserved.status).toBe(1);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 and libcrypto3 and libssl3 3.5.10-r0 could not be installed",
+      "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 and libcrypto3 and libssl3 3.5.10-r0 could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',
@@ -775,7 +778,7 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     const { ssl_client: _gone, ...without } = BASE_PACKAGES;
     const missing = runPackages(dockerfile, 'ok', without);
     expect(missing.status).toBe(1);
-    expect(missing.stderr).toContain("The base's ssl_client is '', not older than 1.37.0-r32");
+    expect(missing.stderr).toContain("The base's ssl_client is '', not older than 1.37.0-r35");
     // A check cut out lets what it was for through: the after-check, then the before-check.
     const unchecked = swap(/if \[ "\$added" != [^\n]*; then \\$/m, 'if false; then \\');
     expect(runPackages(unchecked, 'more').status, 'without its after-check the RUN takes an install that moved more').toBe(0);

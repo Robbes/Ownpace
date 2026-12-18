@@ -4,11 +4,126 @@
 
 ## Status — 2026-12-18 (update this block at the end of every session)
 
-**2026-12-18: BusyBox 1.38.0-r12 in GoAccess's image, for CVE-2026-124747.** The image scans of
-`main` read it in GoAccess's busybox and busybox-binsh 1.38.0-r9, from Alpine 3.25.0, one high
-each, fixed in 1.38.0-r12: first the scheduled scan at 12:19 UTC (run 50293815686, #7557), then
-the full scan dispatched at 16:32 UTC (run 50339067599, #7562). Alpine's 3.25.1 (2026-12-16) still
-carries r9, so no pin move clears it.
+**2026-12-18, night: krb5-libs 1.22.4-r0 in both Postgres builds, for CVE-2026-137717.** The
+image scan of `main` read CVE-2026-137717 in krb5-libs 1.22.3-r0, the version the base's Alpine
+3.24.4 carries, at one high in `postgres-managed` and `postgres-selfhost`: Security Scan runs
+50381608988 (#7571, at `f44c1108`, the run that opened the refusal issue #2406) and 50386179601
+(#7573, at `e959de56`). Its run of 16:32 UTC (50339067599, #7562) had not read it, so the
+finding came with that evening's vulnerability database. Alpine's fix is 1.22.4-r0. What the flaw
+is was not read; the move clears what the scan reads either way.
+- **Loaded, and partly within reach, as on 2026-11-12.** PostgreSQL links krb5 for GSSAPI, so
+  every server process loads it, and the server hands a GSSENCRequest's token to krb5 before
+  `pg_hba.conf` is read (the entry of 2026-11-12, below). Nothing here signs in with Kerberos and
+  the image has no keytab, but some of krb5's parsing is within reach of whatever can open a TCP
+  connection to the database, so the fix is taken, not accepted.
+- **What moves.** A fourth RUN in both Postgres Dockerfiles takes krb5-libs at exactly 1.22.4-r0,
+  as the libxml2 RUN takes its one package: it refuses a base that carries anything but
+  1.22.3-r0 (THE WAY OUT) and anything but 1.22.4-r0 after the add. The name moves to
+  `localhost/postgres:18.7-alpine-64ab8aa9af76` (from `…-a57148a451f1`, BusyBox's alone, which
+  never reached `main`) in `managed.yml`, `dev.yml` and the appliance's `compose.yml`;
+  `a-database-started-as-root` holds the fourth RUN, and the four documents that say what the
+  build takes from Alpine's mirror name it. Taken under the three-day floor's exception for a
+  security fix (`docs/security-fix-fast-path.md`, switch 2), in #2401 with BusyBox's, so a
+  machine builds the new name once and restarts its databases once for both.
+- **Whether Alpine's aarch64 index serves it yet** was not known when it was pushed; the
+  build says. At 19:17 UTC that index did not yet serve BusyBox's r35 either (Images run
+  50369784977 and the pull request's image scans, run 50369784776), as on 2026-12-01 for OpenSSL.
+
+**2026-12-18, evening: fifteen Go findings accepted in Zitadel's and Gatus's images, and the eight
+earlier ones kept, all to 2027-01-17 (the owner's *"Go findings: yes"*).** Go 1.26.12 and 1.27.5
+(2026-12-04) and `golang.org/x/net` 0.64.0 (2026-12-08) fix six advisories, read from the Go
+vulnerability database:
+- CVE-2026-97044 (GO-2026-7051): IDNA conversion of a long, invalid host name spends CPU;
+- CVE-2026-97047 (GO-2026-7052): a backend's very many trailers, forwarded by a server, spend CPU;
+- CVE-2026-97048 (GO-2026-7037): a crafted Content-Type or Content-Disposition makes form and
+  multipart parsing allocate too much;
+- CVE-2026-97049 (GO-2026-7039): a long Content-Disposition header is held in memory while a
+  multipart form is read;
+- CVE-2026-97050 (GO-2026-7038): `encoding/json` builds many error values from hostile JSON
+  (Go 1.27 only);
+- CVE-2026-97053 (GO-2026-7049): an `https://` proxy can see requests a client sends through it.
+
+The image scan of `main` reads seven of them in Zitadel v4.20.6 (Go 1.26.10, x/net v0.61.0) and
+eight in Gatus v5.38.0 (Go 1.27.3, x/net v0.58.0). No release of either project carries the fixes.
+Zitadel v4.22.1, its newest tag on ghcr.io, carries the same Go 1.26.10, x/net v0.61.0 and
+`github.com/klauspost/compress` v1.19.1: the pull request image scan of draft #2404, which moved
+the pin line alone and closed unmerged, read it in job 155410151429. Zitadel's main branch still
+named Go 1.26.10 and x/net v0.61.0 on 2026-12-16 (the Go module proxy). Gatus's newest release on
+Docker Hub is still v5.38.0, of 2026-10-28. Read against how each runs in our stacks, from the
+advisories and the configuration, with nothing run:
+- **Zitadel**: the host-name, trailers, form and multipart findings can at worst slow it down or
+  spend memory. Its sign-in page parses forms that anyone who reaches it can send, and it serves its
+  own answers. The proxy finding is not reached: our compose files set no proxy for it.
+- **Gatus**: it serves through fiber, reads no request body and proxies nothing, and calls only the
+  fixed addresses of its reviewed configuration. The host-name, trailers and JSON findings can at
+  worst slow it down or spend memory. The form, multipart and proxy findings are not reached.
+
+Eleven can at worst cost CPU or memory, and four are not reached. Each is an entry of
+`scripts/image-scan-accepted.json`, decided 2026-12-18 and held to 2027-01-17, the most the 30-day
+rule allows. The eight entries of 2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the
+same day in the same words, each naming the decision that first put it there.
+`scripts/a-fixable-high-nobody-handled.unit.test.ts` pins all 23.
+
+**2026-12-18: a release the image scan would refuse is an issue, no longer only a warning in a green
+run.** The scheduled Security Scan runs on `main` of 2026-12-16 (#7555, run 49852200209), 2026-12-17
+(#7556, run 50055340354) and 2026-12-18 (#7557, run 50293815686), all at `9d56c781`, each said a
+release from `main` would be refused, by 14, then 32, then 49 findings, and each stayed green, as
+the gate's runs do. The refusal was a `::warning::` and the first section of the summary, the runs
+were read by their colour, and it was first read on 2026-12-18: read that way, it would have waited
+for the morning of a tag. On `main` the report job's `--issue` now also keeps one issue, *A release
+from main would be refused by the image scan* (`scripts/image-scan.mjs`, `refusalIssue`,
+`REFUSAL_ISSUE_TITLE`):
+- **opened** while a finding blocks, an entry of the accept list is past its last day, or the list
+  has a problem of its own, each named one by one with the two ways out;
+- **edited** by each run that still reads a refusal, with a comment when something new refuses,
+  which notifies where an edit does not;
+- **closed** by the first run that reads nothing a release would refuse;
+- **left as it is** by a run with a report missing and nothing else refusing: that run fails
+  already, and a scan that did not happen proves nothing either way.
+
+The runs stay green: a CVE published overnight still never turns `main` red. docs/release.md §1
+names the issue; `scripts/a-refusal-in-a-green-run.unit.test.ts` holds it, and 12 of its cases
+failed before the change.
+
+**2026-12-18, afternoon: BusyBox 1.37.0-r35 in the databases, the pooler, the site's nginx and
+the web image, for CVE-2026-38754 and CVE-2026-124747.** Security Scan's run on #2400
+(50335273183, #7560, at
+`dbe15eca`) read two new highs in each of busybox, busybox-binsh and ssl_client 1.37.0-r32, the
+build the Alpine-based images took on 2026-12-02 (CVE-2026-140044): CVE-2026-38754, fixed in
+1.37.0-r33, and CVE-2026-124747, fixed in 1.37.0-r35, both on Alpine 3.24.4. It read them in the
+web image, the one image #2400 changes; the databases, the pooler and the site's nginx carry the
+same three at the same version. The scheduled scans of `main` had read them first, as a warning
+only: CVE-2026-38754 in all five images from 2026-12-17 (run 50055340354, #7556), and
+CVE-2026-124747 as well from 2026-12-18 at 12:19 UTC (run 50293815686, #7557). A scheduled run
+stays green while it says a release would be refused, and nobody read that warning until #2400's
+gate failed.
+- **The mirror moved too.** Images' run on #2400 (50335273482) could not build the site's nginx,
+  the pooler or the Postgres image for amd64: apk was `unable to select packages`, the exact
+  `busybox=1.37.0-r32` and its two companions no longer being in x86_64's index. The same run's
+  arm64 builds of the site's nginx and the pooler took r32 still, so aarch64's index had not
+  moved yet, as on 2026-12-01 for OpenSSL. A machine that has the images is not touched; one
+  without them could not build them from `main` that afternoon. The web image built: its RUN
+  names a floor, and its layer came from the build cache.
+- **What moves.** Both Postgres Dockerfiles, the pooler's and the site's nginx take the three at
+  exactly 1.37.0-r35; the web image's floor moves from r32 to r35, which also stops the cached r32
+  layer from being reused. The names move with the instructions:
+  `localhost/postgres:18.7-alpine-64ab8aa9af76` (from `…-b1608f492988`, with the krb5-libs RUN of
+  the entry above) in `managed.yml`, `dev.yml` and the appliance's `compose.yml`, `localhost/pgbouncer:v1.26.1-p0-ffcf11c3b691` (from
+  `…-1d6a6a98df74`) and `localhost/nginx:1.31.10-alpine-slim-1071d87b477f` (from
+  `…-69a6ede16568`). Taken under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): the move clears findings the image scan read on
+  the pin, so no waiver is needed. What the two flaws are was not read; the move clears what the
+  scan reads either way.
+- **For live.** alpha.30 and alpha.32 have the same instructions for these images as `main`
+  had, so a deploy of either builds none of them, and the mirror's move does not stop it.
+  The first release with this change builds all three by name and restarts the databases and the
+  pooler once, as alpha.28's did for CVE-2026-140044.
+
+**2026-12-18, afternoon: BusyBox 1.38.0-r12 in GoAccess's image, for CVE-2026-124747.** The image
+scans of `main` read it in GoAccess's busybox and busybox-binsh 1.38.0-r9, from Alpine 3.25.0, one
+high each, fixed in 1.38.0-r12: first the scheduled scan at 12:19 UTC (run 50293815686, #7557),
+then the full scan dispatched at 16:32 UTC (run 50339067599, #7562). Alpine's 3.25.1 (2026-12-16)
+still carries r9, so no pin move clears it.
 - **What moves.** The run stage's first RUN takes busybox and busybox-binsh at 1.38.0-r12 or later
   from Alpine's signed repository, under the three-day floor's exception for a security fix
   (`docs/security-fix-fast-path.md`, switch 2): the move clears findings the image scan read on the
