@@ -1254,7 +1254,7 @@ export function refusalIssue(j, problems = [], { commit = '', run = '' } = {}) {
     ...problems.map((p) => `- The accept list: ${plain(p)}`),
   ];
   const missing = j.missing.map((name) => `- \`${name}\` has no report.`);
-  const closing = `Nothing a release would refuse: ${from} reads nothing a release would refuse.`;
+  const closing = `Closed: ${from} reads nothing a release would refuse.`;
   if (refusing.length === 0) {
     return missing.length
       ? { state: 'error', pin: commit, newest: commit, error: `${count(missing.length, 'gated image')} without a report`, closing }
