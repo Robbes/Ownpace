@@ -6,28 +6,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
-<<<<<<< ours
-- **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built here: the databases, the
-  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35** (workplan 0119;
-  the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
-  busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on 2026-12-02 for
-  CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take from Alpine's
-  signed repository, under the three-day floor's exception for a security fix
-  (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. That afternoon Alpine's
-  mirror no longer served r32 for amd64, so a machine without these images could not build them
-  either.
-  - Both Postgres builds take the three at exactly 1.37.0-r35, under a new name,
-    `localhost/postgres:18.7-alpine-a57148a451f1`, which each machine builds at its next `up`,
-    restarting its databases once.
-  - The pooler's build takes them at exactly 1.37.0-r35, as
-    `localhost/pgbouncer:v1.26.1-p0-ffcf11c3b691`, which a machine builds at its next `up`,
-    restarting the pooler once.
-  - The site's nginx takes them at exactly 1.37.0-r35, as
-    `localhost/nginx:1.31.10-alpine-slim-1071d87b477f`, which a machine builds at its next `up`.
-  - The web image's build takes the three at 1.37.0-r35 or later. Its floor was r32, and the scan
-    read r32 in a build whose BusyBox layer was cached before r35 was published: the floor moves,
-    so the layer is built again.
-=======
 - **A release the image scan would refuse is an issue, no longer only a warning in a green run**
   (workplan 0119). The daily image scan says first what a release from its commit would refuse, and
   its run stays green whatever it finds. From 2026-12-16 to 2026-12-18 three scheduled runs on
@@ -49,7 +27,37 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the same day in the owner's same words.
   `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries. Nothing deployed
   changes.
->>>>>>> theirs
+
+- **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built here: the databases, the
+  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35** (workplan 0119;
+  the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
+  busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on 2026-12-02 for
+  CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take from Alpine's
+  signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. That afternoon Alpine's
+  mirror no longer served r32 for amd64, so a machine without these images could not build them
+  either.
+  - Both Postgres builds take the three at exactly 1.37.0-r35, and krb5-libs at exactly 1.22.4-r0
+    (below), under a new name, `localhost/postgres:18.7-alpine-64ab8aa9af76`, which each machine
+    builds at its next `up`, restarting its databases once for both.
+  - The pooler's build takes them at exactly 1.37.0-r35, as
+    `localhost/pgbouncer:v1.26.1-p0-ffcf11c3b691`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The site's nginx takes them at exactly 1.37.0-r35, as
+    `localhost/nginx:1.31.10-alpine-slim-1071d87b477f`, which a machine builds at its next `up`.
+  - The web image's build takes the three at 1.37.0-r35 or later. Its floor was r32, and the scan
+    read r32 in a build whose BusyBox layer was cached before r35 was published: the floor moves,
+    so the layer is built again.
+
+- **krb5-libs' CVE-2026-137717 leaves both Postgres images: they take Alpine's krb5-libs
+  1.22.4-r0** (workplan 0119). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0, which the
+  image scan of `main` read at one high in both on the evening of 2026-12-18 (Security Scan runs
+  50381608988 and 50386179601). PostgreSQL links krb5 for GSSAPI, so every server process loads
+  it, and some of its parsing is within reach of whatever can open a connection to the database,
+  although nothing here signs in with Kerberos. What the flaw is was not read; the move clears
+  what the scan reads either way. A fourth RUN in both Postgres Dockerfiles takes it from
+  Alpine's signed repository at exactly that version, under the same exception (switch 2), in
+  the same new name as BusyBox's above, so the databases restart once for both.
 
 ## [0.2.0-alpha.32] - 2026-12-13
 
