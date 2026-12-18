@@ -1229,9 +1229,11 @@ jobs:
       # kept the reports are read and image-gate.json is written. So each
       # `gh` call is tried three times, seconds apart, and each issue is kept
       # on its own; one that still cannot be kept is a ::warning:: and a line
-      # of the summary, and the next run on main keeps it. The calls have
-      # two minutes in all, so they cannot hold this job to its limit, where
-      # it would end cancelled.
+      # of the summary, and the next run on main keeps it. That holds for a
+      # comment too, the one call that notifies of a new refusal: it is sent
+      # before the body is edited, so one that failed is still new to the
+      # next run. The calls have two minutes in all, so they cannot hold
+      # this job to its limit, where it would end cancelled.
       # Held by scripts/a-refusal-in-a-green-run.unit.test.ts.
       - name: Every image has a report, one issue per image past its end of life, and one while a release would be refused
         if: always()

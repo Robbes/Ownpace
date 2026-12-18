@@ -32,7 +32,7 @@
  *  - KEPT UP TO DATE while it lasts. Its body is the verdict, what refuses,
  *    one by one, and the two ways out; an edit notifies nobody, so a finding
  *    or a refusal that is new since the body was written also gets a
- *    comment, which does;
+ *    comment, which does, sent before the edit (below);
  *  - CLOSED, with a comment, once nothing refuses;
  *  - NOT TOUCHED by a run that lacks a gated image's report and finds nothing
  *    else to refuse: that run is red already, and a scan that did not happen
@@ -68,7 +68,28 @@
  *    seconds (`GH_SECONDS`). Past the two minutes no try is started, so a
  *    GitHub that answers nothing cannot hold the job to its five-minute
  *    limit: there it would end cancelled, and the preflight refuses over a
- *    report job that was cancelled as it did over one that failed.
+ *    report job that was cancelled as it did over one that failed. The twenty
+ *    seconds are a limit only on the line that runs the real `gh`, which no
+ *    case here runs to its end; that line is read from the source.
+ *
+ * ## What is new is said before the body is edited (2026-12-18)
+ *
+ * "The next run keeps it" was not true of a comment, and a review of the
+ * change above found it before a run did. What is new is told from the open
+ * issue's body: a finding the body does not hold yet gets the comment, the
+ * one call that notifies anybody of a new refusal. `keepIssue` edited the
+ * body first and commented after. With an edit GitHub took and a comment it
+ * refused three times, the run was green and said the next run would keep
+ * the issue, and the next run found the finding in the body already: it
+ * edited, sent no comment, and no run after it would have. The order is
+ * older than this guard. A failed comment used to fail the run, and a red
+ * run is read; only a green run with a promise made the loss silent.
+ *
+ * `keepIssue` now sends the comment first and edits the body once it was
+ * taken, for the pin watch's issues as for these. A comment that failed
+ * leaves the body as it was, so the next run finds the same news and says
+ * it. A comment that was taken before an edit that failed is said again by
+ * the next run: twice, where the other order said it never.
  */
 
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -291,10 +312,11 @@ describe('the issue, as a run on main keeps it', () => {
     const before = refusalIssue(judged({ ...ALL, 'trivy-image-zitadel.json': trivy('app/zitadel', 'lang-pkgs', [], { Family: '', Name: '' }) }).judgement, [], WHERE);
     const fresh = fakeGh([{ number: 7, title: REFUSAL_ISSUE_TITLE, body: before.body!, state: 'open' }]);
     expect(keepIssue(issue, fresh.gh, REFUSAL_ISSUE_TITLE)).toBe('updated');
-    expect(fresh.calls[0]).toEqual(['issue', 'edit', '7', '--body', issue.body]);
-    expect(fresh.calls[1]!.slice(0, 3)).toEqual(['issue', 'comment', '7']);
-    expect(fresh.calls[1]![4]).toContain('- `zitadel`: CVE-2026-97048 in `stdlib`');
-    expect(fresh.calls[1]![4]).not.toContain('`busybox`');
+    // The comment first, and the body after it: what is new is told from the body (below, "says what is new before").
+    expect(fresh.calls.map((c) => c.slice(0, 3))).toEqual([['issue', 'comment', '7'], ['issue', 'edit', '7']]);
+    expect(fresh.calls[0]![4]).toContain('- `zitadel`: CVE-2026-97048 in `stdlib`');
+    expect(fresh.calls[0]![4]).not.toContain('`busybox`');
+    expect(fresh.calls[1]).toEqual(['issue', 'edit', '7', '--body', issue.body]);
   });
 
   it('closes it once nothing refuses, and leaves it open, untouched, on a run with a report missing', () => {
@@ -395,9 +417,11 @@ type Fault = 'refused' | 'lost';
  * GitHub's issues as `gh` reaches them, with a fault where `fault` names one for the nth call of
  * its kind: `refused`, nothing happened; `lost`, it happened and the answer did not arrive. A
  * fault reads as the GitHub CLI's failure does: the command, and its own words on stderr.
+ * `comments` are the comments that arrived, which is what notified somebody.
  */
 function hub(issues: Issue[], fault: (args: string[], nth: number) => Fault | undefined = () => undefined) {
   const asked: string[][] = [];
+  const comments: string[] = [];
   const apply = (args: string[]): string => {
     const verb = args[1];
     if (verb === 'list') {
@@ -408,6 +432,7 @@ function hub(issues: Issue[], fault: (args: string[], nth: number) => Fault | un
     const issue = issues.find((i) => String(i.number) === args[2]);
     if (verb === 'create') issues.push({ number: 100 + issues.length, title: args[args.indexOf('--title') + 1]!, body, state: 'open' });
     if (verb === 'edit') issue!.body = body;
+    if (verb === 'comment') comments.push(body);
     if (verb === 'close') issue!.state = 'closed';
     return '';
   };
@@ -418,7 +443,7 @@ function hub(issues: Issue[], fault: (args: string[], nth: number) => Fault | un
     if (what) throw Object.assign(new Error(`Command failed: gh ${args.join(' ')}`), { stderr: 'HTTP 502: Server Error (https://api.github.com/graphql)\n' });
     return apply(args);
   };
-  return { gh, asked, count: (verb: string) => asked.filter((a) => a[1] === verb).length };
+  return { gh, asked, comments, count: (verb: string) => asked.filter((a) => a[1] === verb).length };
 }
 
 /** A pause that waits for nothing and records what it was asked for. */
@@ -447,6 +472,14 @@ function slowly(github: ReturnType<typeof hub>, seconds = GH_SECONDS) {
 const WHY = 'HTTP 502: Server Error (https://api.github.com/graphql)';
 /** The scan of a release's commit: every report read, and nothing a release would refuse. */
 const CLEAR = { 'trivy-image-nginx.json': NGINX_FIXED, 'trivy-image-zitadel.json': trivy('app/zitadel', 'lang-pkgs', [], { Family: '', Name: '' }), 'trivy-image-mailpit.json': MAILPIT };
+
+/** Zitadel's finding as the comment and the body name it: what is new to an issue written before it was read. */
+const NEWS = '- `zitadel`: CVE-2026-97048 in `stdlib` v1.26.10, high, fixed in 1.26.12 (app/zitadel)';
+/** The gate's issue, open as an earlier run on main wrote it: nginx's findings, and Zitadel's not read yet. */
+function writtenBefore(): Issue {
+  const earlier = judged({ ...ALL, 'trivy-image-zitadel.json': trivy('app/zitadel', 'lang-pkgs', [], { Family: '', Name: '' }) }).judgement;
+  return { number: 7, title: REFUSAL_ISSUE_TITLE, body: refusalIssue(earlier, [], WHERE).body!, state: 'open' };
+}
 
 describe('an issue call that fails is asked again, and never decides the run (2026-12-18)', () => {
   it('pauses for seconds, not minutes, between three tries', () => {
@@ -529,6 +562,54 @@ describe('an issue call that fails is asked again, and never decides the run (20
     expect(none.filter((i) => i.title === REFUSAL_ISSUE_TITLE)).toHaveLength(1);
   });
 
+  it('says what is new before it edits the body, so a comment GitHub refused every try is said by the next run', () => {
+    // The gate's issue is open with nginx's findings; this run reads Zitadel's too, and GitHub takes no comment.
+    const open = writtenBefore();
+    const was = open.body;
+    expect(was).not.toContain(NEWS);
+    const { judgement, summary } = judged(ALL);
+    const down = hub([open], (args) => (args[1] === 'comment' ? 'refused' : undefined));
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], patient(down.gh, noWait()), WHERE);
+    expect(kept[0]).toEqual({ name: 'release gate', error: `gh issue comment failed in 3 tries (the last: ${WHY})` });
+    // No edit was sent. The body still lacks the finding, and that is what makes it news to the next run:
+    // edited first, the body held it already, and no run after this one would have said it to anybody.
+    expect(down.asked.map((a) => a[1])).toEqual(['list', 'comment', 'comment', 'comment']);
+    expect(open.body).toBe(was);
+
+    // The next run on main, GitHub well again: the comment, which notifies, and then the body.
+    const later = { commit: COMMIT, run: `${RUN}0` };
+    const well = hub([open]);
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(well.gh, noWait()), later)[0]).toEqual({ name: 'release gate', outcome: 'updated' });
+    expect(well.asked.map((a) => a[1])).toEqual(['list', 'comment', 'edit']);
+    expect(well.comments).toHaveLength(1);
+    expect(well.comments[0]).toContain(NEWS);
+    expect(well.comments[0]).not.toContain('`busybox`');
+    expect(open.body).toContain(NEWS);
+
+    // And the run after that has nothing new to say, and says nothing.
+    const quiet = hub([open]);
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(quiet.gh, noWait()), later)[0]).toEqual({ name: 'release gate', outcome: 'unchanged' });
+    expect(quiet.asked.map((a) => a[1])).toEqual(['list']);
+  });
+
+  it('says it twice when the comment arrived and the edit did not: the price of never losing one', () => {
+    const open = writtenBefore();
+    const was = open.body;
+    const { judgement, summary } = judged(ALL);
+    const down = hub([open], (args) => (args[1] === 'edit' ? 'refused' : undefined));
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], patient(down.gh, noWait()), WHERE);
+    expect(kept[0]).toEqual({ name: 'release gate', error: `gh issue edit failed in 3 tries (the last: ${WHY})` });
+    expect(down.asked.map((a) => a[1])).toEqual(['list', 'comment', 'edit', 'edit', 'edit']);
+    expect(down.comments).toHaveLength(1);
+    expect(open.body).toBe(was);
+
+    // The next run finds the old body, so the same finding is news again: one comment more, and the body at last.
+    const well = hub([open]);
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(well.gh, noWait()), WHERE)[0]).toEqual({ name: 'release gate', outcome: 'updated' });
+    expect(well.comments).toEqual([down.comments[0]]);
+    expect(open.body).toContain(NEWS);
+  });
+
   it('starts no try once the calls have taken two minutes in all, and says of each issue after that why it was not kept', () => {
     // Four strays to close and the gate's issue, on a GitHub that takes every call to its limit and refuses every close.
     const strays: Issue[] = ['a', 'b', 'c', 'd'].map((name, i) => ({ number: 3 + i, title: `${ISSUE_PREFIX}gone-${name}`, body: 'old', state: 'open' }));
@@ -582,6 +663,16 @@ describe('an issue call that fails is asked again, and never decides the run (20
     const longest = ISSUE_SECONDS + Math.max(...RETRY_PAUSES) + 2 * GH_SECONDS;
     expect(longest).toBeLessThanOrEqual((job['timeout-minutes'] - 1) * 60);
     expect([ISSUE_SECONDS, GH_SECONDS]).toEqual([120, 20]);
+    // GH_SECONDS is a limit only where the real `gh` is run with it, and no case waits twenty seconds to see that. So
+    // the one line that runs it is read from the source, because the arithmetic stands on it, as
+    // `an-image-nobody-scanned` reads git's limit. Without it a `gh` that never answers holds the job to its five
+    // minutes, where it ends cancelled.
+    const script = read('scripts/image-scan.mjs');
+    const options = /^const realGh = \(args\) => execFileSync\('gh', args, (\{.*\})\);$/m.exec(script)?.[1];
+    expect(options, 'what the real gh is run with').toBe("{ encoding: 'utf8', timeout: GH_SECONDS * 1000 }");
+    // And that is the `gh` the command runs when it is handed none, which is how the report job runs it.
+    const handedNone = /^export async function main\(argv, env, \{ gh = (\w+), /m.exec(script)?.[1];
+    expect(handedNone, 'the gh the command runs when it is handed none').toBe('realGh');
   });
 });
 
@@ -655,6 +746,27 @@ describe('the report command, with a GitHub that refuses', () => {
     expect(run.stdout).toContain(`issue: gh issue close failed (try 1 of 3: ${WHY}); asking again in 2 seconds`);
     expect(run.stdout).not.toContain('::warning::issue');
     expect(run.summary).not.toContain('could not keep');
+  });
+
+  it('keeps its word of a comment too: a new refusal GitHub took no comment for is said by the next run', async () => {
+    const open = writtenBefore();
+    const down = hub([open], (args) => (args[1] === 'comment' ? 'refused' : undefined));
+    const first = await report(ALL, down.gh);
+    expect(first.status, first.stdout).toBe(0);
+    expect(first.stdout.split('\n')).toContain(
+      `::warning::issue, release gate: not kept. gh issue comment failed in 3 tries (the last: ${WHY}). An issue that was not kept fails nothing, only a report that is missing does; the next run on main keeps it.`,
+    );
+    expect(down.comments).toEqual([]);
+
+    const well = hub([open]);
+    const second = await report(ALL, well.gh);
+    expect(second.status, second.stdout).toBe(0);
+    expect(second.stdout).toContain('issue, release gate: updated');
+    expect(second.stdout).not.toContain('::warning::issue');
+    // Somebody is told of the finding after all, once.
+    expect(well.comments).toHaveLength(1);
+    expect(well.comments[0]).toContain(NEWS);
+    expect(open.body).toContain(NEWS);
   });
 
   it('exits 0 though what `gh` answered is no list of issues: whatever goes wrong while an issue is kept is said, never thrown', async () => {

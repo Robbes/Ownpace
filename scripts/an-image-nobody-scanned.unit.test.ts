@@ -1132,7 +1132,9 @@ describe('one issue per image past its end of life', () => {
     const moved = [{ ...IMAGES[0]!, ref: 'redis:7.4-alpine' }, IMAGES[1]!, IMAGES[2]!];
     const { gh, calls } = fakeGh([open]);
     keepIssues(moved, summarize(moved, all(eosl)), gh);
-    expect(calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'edit'], ['issue', 'comment']]);
+    // The comment before the edit: what is new is told from the body, so a comment that failed must find it as it
+    // was on the next run (`a-refusal-in-a-green-run`).
+    expect(calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'comment'], ['issue', 'edit']]);
   });
 });
 

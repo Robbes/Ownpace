@@ -1024,7 +1024,9 @@ const block = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4))
  * under one title would stay open with the first's old words: `keepIssue`
  * edits the first it finds. (`release-github.mjs` sends no write twice, for
  * that reason. An edit, a comment and a close are sent again here: twice
- * leaves the same issue, at worst with a comment said twice.)
+ * leaves the same issue, at worst with a comment said twice. `keepIssue`
+ * takes the same side between its own two calls: the comment before the
+ * edit, so a comment may be said again and is never lost.)
  *
  * THE CALLS HAVE `ISSUE_SECONDS` IN ALL, counted from here. Past them no try
  * is started: a call is not asked, and one that just failed is not asked
@@ -1401,8 +1403,9 @@ export function withGate(lines, gate) {
  * else refuses: that run fails already, and a scan that did not happen proves
  * nothing either way. What refuses, one by one, is also its `news`, so one that
  * the open issue's body does not hold yet is a comment, which notifies, where
- * an edit does not. `problems` are the accept list's own (`readAccepted`);
- * `commit` is the commit the run read, `run` its address.
+ * an edit does not; the comment goes before the edit, so one that failed is
+ * still news to the next run. `problems` are the accept list's own
+ * (`readAccepted`); `commit` is the commit the run read, `run` its address.
  */
 export function refusalIssue(j, problems = [], { commit = '', run = '' } = {}) {
   const at = commit ? `\`${plain(commit).slice(0, 12)}\`` : 'its commit';
@@ -1484,7 +1487,15 @@ export function keepReportIssues(images, summary, judged, problems, gh, where = 
   });
 }
 
-/** What a run says of an issue it could not keep, after the issue's name and why: in its annotation. */
+/**
+ * What a run says of an issue it could not keep, after the issue's name and
+ * why: in its annotation. THE NEXT RUN KEEPS IT, whichever call failed,
+ * because each leaves the issue as the next run needs to find it: one that
+ * was not opened, edited or closed is as it was, and a comment that failed
+ * was sent before the body's edit (`keepIssue`), so the body does not hold
+ * the news yet and the next run says it. The other order lost that comment
+ * for good (scripts/a-refusal-in-a-green-run.unit.test.ts).
+ */
 const UNKEPT_FAILS_NOTHING = 'An issue that was not kept fails nothing, only a report that is missing does; the next run on main keeps it.';
 
 /**
