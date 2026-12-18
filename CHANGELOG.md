@@ -39,6 +39,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     paths included, and on the group's run a directory's hashed name under `node_modules` held
     `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
 
+### Security
+
+- **semver 7.8.6, past GHSA-rfgr-cjwv-66j6** (a ReDoS in range parsing, moderate; its fixes, 5.7.3,
+  6.3.2 and 7.8.6, were published on 2026-11-02, and `pnpm audit` and Dependabot listed it on
+  2026-12-18). The tree's one semver, 7.8.5, comes through jsonwebtoken (the api's and
+  msal-node's), which compares only Node's own version with it, against fixed ranges, and through
+  better-sqlite3's build: no range from outside reaches it. The three semver overrides in
+  `pnpm-workspace.yaml` move to the three fixed versions, the lockfile to 7.8.6, and `pnpm audit`
+  then reads nothing.
+
 ## [0.2.0-alpha.32] - 2026-12-13
 
 A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from
