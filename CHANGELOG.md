@@ -4,6 +4,41 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Node 26.15.0, helmet 9.0.0 and Dependabot's npm group** (Dependabot, #2395 to #2397). Every
+  release here is past the three-day floor.
+  - **Node 26.15.0** (#2395), nodejs.org's security release of 2026-12-09, in the api's, worker's,
+    appliance's and web build's `FROM node:` line (`node:26.15.0-trixie-slim`, pushed 2026-12-09).
+    It fixes 17 CVEs, four of them rated high: one in HTTP/2 (a file handle let go during a read),
+    two in TLS (`authorized` kept across a renegotiation, and bracketed IPv6 server identities)
+    and one in crypto (a passphrase prompt while parsing a public PEM key). The Windows
+    payload's `node.exe` moves with it: `NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs`
+    holds the two sums the release's `SHASUMS256.txt` gives, and `scripts/node-release/` that list
+    and its signature, which `gpgv` reads as good with the pinned keyring, by the key that signed
+    26.14.0's. The clear-signed copy in nodejs.org's release announcement is good by the same key
+    and gives the same 34 lines, and each `node.exe`, downloaded and hashed, has its sum.
+  - **helmet 9.0.0** (#2397), the API's security headers. Its breaking changes are all in options
+    (a Content-Security-Policy directive's value must be a string, an array or a `Set`; HSTS's
+    `max-age` must be under about 100 years; an empty `Referrer-Policy` is refused; Node 22 or
+    later). The API mounts `helmet()` with no options, and 9.0.0's defaults set the same 13
+    headers, with the same values, as 8.3.0's.
+  - **The npm minor-and-patch group, 17 updates** (#2396): croner 11.1.0, `@types/node` 26.6.12,
+    `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint`
+    8.75.0, jsdom 31.2.0, nodemailer 10.6.6, `playwright-core` 1.66.0, undici 8.14.1,
+    express-rate-limit 8.7.6, jose 6.3.1, `@tanstack/react-query` and
+    `@tanstack/react-query-devtools` 5.108.7, lucide-react 1.90.0, react-router 8.5.4,
+    `@testing-library/user-event` 14.6.15 and vite 8.4.2. nodemailer 10.6.5 drops a caller's
+    headers when its own fetch follows a redirect to another origin; the senders here never reach
+    that fetch, since an attachment arrives as base64 content and SMTP signs in with a password.
+  - **PGlite's dump tool stays 0.5.1, with PGlite 0.6.1.** The group also offered
+    `@electric-sql/pglite-tools` 0.5.3, which pairs with PGlite 0.6.3. Dependabot now offers the
+    two together, in a group of their own (`.github/dependabot.yml`), so a release of the tool
+    never comes without the engine it pairs with.
+  - A unit test looked for a key's value (`abc`) in everything a refusal said, its stack's file
+    paths included, and on the group's run a directory's hashed name under `node_modules` held
+    `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
+
 ## [0.2.0-alpha.32] - 2026-12-13
 
 A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from

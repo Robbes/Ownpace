@@ -2,7 +2,54 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: Node 26.15.0, helmet 9.0.0 and Dependabot's npm group, for alpha.33.** One pull
+request carries #2395, #2396 and #2397; every release in it is past the three-day floor.
+- **Node 26.15.0** (#2395): `node:26.15.0-trixie-slim@sha256:d1bc497d…`, pushed 2026-12-09 17:53,
+  in the four `FROM node:` lines. nodejs.org's security release of 2026-12-09 fixes 17 CVEs, four
+  rated high (CVE-2026-143941 in HTTP/2, CVE-2026-143942 and CVE-2026-143943 in TLS,
+  CVE-2026-143948 in crypto), twelve medium and one low. **The Windows payload's `node.exe`.**
+  `SHASUMS256.txt` and `SHASUMS256.txt.sig` from `https://nodejs.org/dist/v26.15.0/`: `gpgv
+  --status-fd 1` with `scripts/node-release/release-keys.kbx` alone prints `[GNUPG:] GOODSIG` and
+  one `VALIDSIG` whose primary key is `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356`, the key that
+  signed 26.14.0's, so the keyring pinned at nodejs/release-keys `481637f8` does not move;
+  signature made 2026-12-09 08:23:59. The list's 34 lines name v26.15.0 and no other version, and
+  give win-x64 `833569f1…` and win-arm64 `f685d121…`, `NODE_RUNTIME_SHA256`'s new entry. Read twice
+  more: the clear-signed list in the release announcement, read from nodejs.org's own page for
+  v26.15.0, good by the same key and the same 34 lines; and each `node.exe` downloaded and hashed,
+  never run: 99,895,112 bytes for win-x64 (99,791,176 at 26.14.0) and 87,750,984 for win-arm64
+  (87,718,728), the first naming `v26.15.0` in its strings. `apps/api/Dockerfile`'s comment by its
+  `FROM` line says what moved. The pin watch of 2026-12-15 reads nodejs/release-keys as moved past
+  `481637f8`; the key that signed this list is in the pinned keyring, so the keyring is not this
+  pull request's to move.
+- **helmet 9.0.0** (#2397), published 2026-12-09 02:10. Its breaking changes are all in options: a
+  Content-Security-Policy directive's value must be a string, an array or a `Set`, HSTS's
+  `max-age` must be under about 100 years, an empty `Referrer-Policy` is refused, some invalid
+  inputs are errors where they were warnings, and Node 22 is the floor. `apps/api/src/index.ts`
+  mounts `helmet()` with no options. Called that way on one answer, 9.0.0 and 8.3.0 set the same
+  13 headers with the same values.
+- **The npm minor-and-patch group** (#2396), each published between 2026-12-04 12:42 (undici
+  8.14.1) and 2026-12-11 06:13 (lucide-react 1.90.0): croner 11.1.0, `@types/node` 26.6.12,
+  `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint` 8.75.0,
+  jsdom 31.2.0, nodemailer 10.6.6, `playwright-core` 1.66.0, undici 8.14.1, express-rate-limit
+  8.7.6, jose 6.3.1, `@tanstack/react-query` and `@tanstack/react-query-devtools` 5.108.7,
+  lucide-react 1.90.0, react-router 8.5.4, `@testing-library/user-event` 14.6.15 and vite 8.4.2.
+  nodemailer 10.6.5 drops a caller's headers when its own fetch follows a redirect to another
+  origin. Nothing here reaches that fetch: both places that send mail
+  (`packages/connectors/src/smtp-transport.ts`, `scripts/live-target-nightly.ts`) sign in with a
+  password, and the first passes an attachment as base64 content. The lockfile is
+  Dependabot's two, with `apps/api/package.json` taking both pull requests' lines, and `pnpm
+  install --frozen-lockfile` takes it.
+  - `@electric-sql/pglite-tools` 0.5.3, the group's eighteenth, is left out: its peer is PGlite
+    0.6.3, PGlite here is 0.6.1, and `scripts/the-old-engine-only-carries-over.unit.test.ts` holds
+    the two paired, so it failed the group's CI. `.github/dependabot.yml` takes the tool out of
+    the group and puts it with PGlite in a group of their own, `pglite`, so a release of the tool
+    comes in one pull request with the engine it pairs with.
+  - `packages/core/src/a-key-changed-and-no-credential-lost.unit.test.ts` failed the group's CI
+    for a reason of its own: it looked for a key's value (`abc`) in everything a refusal said,
+    stack included, and a vitest directory's hashed name under `node_modules/.pnpm` held `aabc`.
+    It now leaves a stack's `at …` frames out and reads only what was said.
 
 **2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
 Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's

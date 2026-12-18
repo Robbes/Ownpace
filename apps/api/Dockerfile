@@ -34,13 +34,13 @@
 # the three FROM lines to one string and the tag to a named Debian release.
 #
 # NODE 26 since 2026-10-31 (workplan 0119 §2.4): LTS ("Lithium") since
-# 2026-10-28, Debian 13.7 again. This tag, 26.14.0, is nodejs.org's minor
-# release of 2026-11-30, which names no security fix; Dependabot's image pull
-# request (#2325) moved all four FROM lines to it, and the owner took it into
-# alpha.29 on 2026-12-05. Its predecessor here, 26.13.1, was the security
-# release of 2026-11-11 (http2 and TLS). The Windows payload's node.exe moves
-# with it: scripts/package-appliance.mjs pins its sums, from the release's
-# signed list (workplan 0119).
+# 2026-10-28, Debian 13.7 again. This tag, 26.15.0, is nodejs.org's security
+# release of 2026-12-09 (17 CVEs, four of them high: http2, TLS and crypto);
+# Dependabot's image pull request (#2395) moved all four FROM lines to it. Its
+# predecessor here, 26.14.0, was the minor release of 2026-11-30, which named
+# no security fix. The Windows payload's node.exe moves with it:
+# scripts/package-appliance.mjs pins its sums, from the release's signed list
+# (workplan 0119).
 # A major moves by hand, with `engines` and CI's setup-node, in one pull request
 # (scripts/a-gate-on-a-version-nothing-ships.unit.test.ts).
 #
