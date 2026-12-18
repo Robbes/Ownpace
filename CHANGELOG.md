@@ -4,6 +4,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **BusyBox's CVE-2026-124747 leaves GoAccess's image: its run stage takes Alpine's BusyBox
+  1.38.0-r12 or later** (workplan 0119; the image scans of `main` on 2026-12-18, Security Scan runs
+  50293815686 and 50339067599, read it at one high each in busybox and busybox-binsh 1.38.0-r9, from
+  the Alpine 3.25.0 the image is built on). The fix is 1.38.0-r12, which the image takes from
+  Alpine's signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. The Dockerfile's header calls
+  it change 7, and the build checks both packages before and after. `site-visits.sh` builds the
+  image from the checkout it runs, under the same name, `localhost/goaccess:1.12`, so live's daily
+  count takes the fix with the first release that carries it; its first build after that needs
+  Alpine's mirror.
+
 ## [0.2.0-alpha.32] - 2026-12-13
 
 A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from

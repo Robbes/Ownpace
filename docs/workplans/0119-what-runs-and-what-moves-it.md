@@ -2,7 +2,23 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: BusyBox 1.38.0-r12 in GoAccess's image, for CVE-2026-124747.** The image scans of
+`main` read it in GoAccess's busybox and busybox-binsh 1.38.0-r9, from Alpine 3.25.0, one high
+each, fixed in 1.38.0-r12: first the scheduled scan at 12:19 UTC (run 50293815686, #7557), then
+the full scan dispatched at 16:32 UTC (run 50339067599, #7562). Alpine's 3.25.1 (2026-12-16) still
+carries r9, so no pin move clears it.
+- **What moves.** The run stage's first RUN takes busybox and busybox-binsh at 1.38.0-r12 or later
+  from Alpine's signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): the move clears findings the image scan read on the
+  pin, so no waiver is needed. It checks as the web image's floor does: both older than r12 before
+  (a base with the fix stops the build, and the way out is to delete the RUN), both r12 or later
+  after. The Dockerfile's header names it change 7. ssl_client, BusyBox's third package in the
+  base, leaves with OpenSSL (change 6), as before.
+- **For live.** `site-visits.sh` builds the image from the checkout it runs, as
+  `localhost/goaccess:1.12`, so the daily count takes the fix with the first release that carries
+  this change, and that first build needs Alpine's mirror.
 
 **2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
 Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's
