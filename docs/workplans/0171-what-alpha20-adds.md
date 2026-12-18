@@ -2,7 +2,13 @@
 
 > **In one line:** alpha.20's six features: Apple's export read (Experimental), grant links for Microsoft, Dropbox and Apple, shared calendars left to their owner and re-shared, flag changes kept in step, free space checked before Start, aliases and MX checked on Finish.
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3): T2 is merged.** Docs only. T2's row said *Built 2026-12-06, in
+review (draft, for alpha.31)*. It merged on 2026-12-07 at 07:59 UTC as #2354 (`6521e1a6`), and is in
+`v0.2.0-alpha.31` (0146's entry of 2026-12-08). T13, the owner's decisions, is left as written. The
+merged rows build D3 (a), D4 (a), D7 (a) and D8 (a) on the owner's *"yes on all"* (§1), and T6 and
+T7, which D1 decides, are not built; which of D1 to D9 that answer settles is the owner's to say.
 
 **2026-12-06: T2 decided, and the merged rows brought up to date.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 3, of
 Apple's export on the screens, guides and site (T2): *"3 now"*. It is in alpha.31 if the owner's
@@ -164,7 +170,7 @@ open earlier. No database change is expected (§8). Every claim about the code b
 | Task | Owner | Status | Notes |
 |---|---|---|---|
 | T1 Apple's export: the reader | builder | ✅ **Merged 2026-11-25 at 01:36 UTC** as #2134 (`c44fa587`), in alpha.20 | §2.2–2.4. `apple-privacy-archive-reader.ts`, in `READERS` and `ARCHIVE_PROVIDERS_WITH_READERS`; Drive and photos found by their manifests; refuses neither-manifest, fewer parts than `parts`, two exports. Dates from the zip (UTC field, else DOS stamp read as UTC). 18 unit cases; the integration case not run here (no container runtime where it was built). Adds `ArchiveLocation.parts`/`ArchiveSource.parts` and an optional `ArchiveTree.modifiedAt`. |
-| T2 Apple's export: the screens, guides and site | builder | ✅ **Built 2026-12-06**, in review (draft, for alpha.31) | §2.5–2.6. The part count asked of Apple's export (`askedWhen`), carried by the create schema, the connections door, Test and the count to the reader; `fewerParts` as a probe code in both languages; the Advanced Data Protection line on the archive form and under Apple's export tick; *To be tested* and its line removed; the guides Experimental, with Advanced Data Protection before the request (Apple's words quoted), the part count, the limits and the dates sentence; the Leaving Apple page's two rows through the export (`limit`, not `yes`, see the Status). |
+| T2 Apple's export: the screens, guides and site | builder | ✅ **Merged 2026-12-07 at 07:59 UTC** as #2354 (`6521e1a6`), in alpha.31 — *was:* ✅ **Built 2026-12-06**, in review (draft, for alpha.31) | §2.5–2.6. The part count asked of Apple's export (`askedWhen`), carried by the create schema, the connections door, Test and the count to the reader; `fewerParts` as a probe code in both languages; the Advanced Data Protection line on the archive form and under Apple's export tick; *To be tested* and its line removed; the guides Experimental, with Advanced Data Protection before the request (Apple's words quoted), the part count, the limits and the dates sentence; the Leaving Apple page's two rows through the export (`limit`, not `yes`, see the Status). |
 | T3 Grant links: the provider seam, and Microsoft | builder | ✅ **Merged 2026-11-25 at 00:05 UTC** as #2136 (`3f397278`), in alpha.20 | §3.2–3.4. Built: `grant-providers.ts` (Google and Microsoft entries; Dropbox and Apple in the id type, no entry); readiness, routes, endings and page per provider; Microsoft bound over UPN, mail and proxy addresses, personal accounts over the sign-in name; `User.Read` on every new Microsoft consent (D7). Proven by unit tests on PGlite (20 route cases) and the pure ones; not proven: a real work tenant's grant link. Two additions to §3.2's interface, said below. Merges before T4 and T5. |
 | T4 Grant links: Dropbox | builder | ⛔ **Superseded 2026-11-25 by 0174 T2** | §3.5. Not in alpha.20. |
 | T5 Grant links: Apple's app-specific password | builder | ⛔ **Superseded 2026-11-25 by 0174 T3–T4** | §3.6. Not in alpha.20; 0174's own-password page covers Apple and every password kind. |
