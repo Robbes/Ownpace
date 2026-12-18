@@ -2,7 +2,26 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: alpha.33's counted nights waived, in the owner's words (T4).** Asked on 2026-12-18
+whether live skips alpha.32 and goes from alpha.30 straight to alpha.33, the owner answered
+*"Skip 32: yes"* and added, in the same message: *"I also waive nights and waiting."* alpha.33
+is the release that message is about and the only one being prepared, so those words are its
+waiver. `v0.2.0-alpha.33` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with them; both
+list guards name it, and `v0.2.0-alpha.34` is now the version a waiver is refused for;
+`docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the
+E2E runs in their place are read as for alpha.32.
+- **Before the fold this time**, as alpha.19's was (#2118). The waiver touches no image and no
+  code that ships, and with it on `main` first the fold stays `main`'s head from C to the tag, so
+  every run owed on C is a run on `main`'s head.
+- **What alpha.33 waits for** is not the nights. Three pull requests carry it: #2401 (BusyBox's and
+  krb5-libs's fixes in the five images built on Alpine 3.24), #2402 (BusyBox's fix in GoAccess's
+  image) and #2400 (Node 26.15.0, helmet 9.0.0, Dependabot's npm group and semver 7.8.6). Their
+  arm64 builds wait for Alpine's aarch64 indexes to serve the fixed packages, which x86_64's have
+  served since the afternoon of 2026-12-18
+  ([0119](./0119-what-runs-and-what-moves-it.md), Status of that day). The fold follows the three
+  and is C.
 
 **2026-12-14: `v0.2.0-alpha.32` is released, its nights waived (T2, T4).** Read from GitHub on
 2026-12-14. Times are UTC.
