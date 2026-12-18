@@ -1,7 +1,7 @@
 # Schemathesis against the API, on a stack this job composes itself: TWO OF
-# ITS CHECKS FAIL A PULL REQUEST, and the night's run on main reports only
-# (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of
-# 2026-11-26).
+# ITS CHECKS FAIL A PULL REQUEST AND A DISPATCH, and the night's run on main
+# reports only (workplan 0178 T7 and T8; the owner's decisions D3 (a) and
+# D4 (a) of 2026-11-26).
 #
 # scripts/schemathesis-report.mjs does the work and its header says it in
 # full. In short: the API from this checkout, with Postgres, both migration
@@ -27,15 +27,29 @@
 # serves whichever organisation it is asked for must be read as a leak.
 #
 # WHAT FAILS IT. On every event, a scan that did not finish
-# (security-scan.yml's rule). ON A PULL REQUEST, also an operation that
-# ignored_auth or not_a_server_error flags: a door the description secures
-# that answered without a valid sign-in, or a server error (0178 §8 step 4,
-# T8, since 2026-12-18). D4 asked for 14 quiet nights on main before that,
-# and the nineteen scheduled runs from 2026-11-29 to 2026-12-18 flagged no
-# operation under either. The scheduled run on main and a dispatch stay
-# report only, whatever they find, and the two conformance checks and the
-# second identity fail nothing on any event. The script reads the event from
-# the runner (GITHUB_EVENT_NAME), so no step here names one.
+# (security-scan.yml's rule). ON A PULL REQUEST AND ON A DISPATCH, also an
+# operation that ignored_auth or not_a_server_error flags: a door the
+# description secures that answered without a valid sign-in, or a server
+# error (0178 §8 step 4, T8, since 2026-12-18). D4 asked for 14 quiet nights
+# on main before that, and the nineteen scheduled runs from 2026-11-29 to
+# 2026-12-18 flagged no operation under either. The scheduled run on main
+# alone reports only, whatever it finds, and the two conformance checks and
+# the second identity fail nothing on any event. The script reads the event
+# from the runner (GITHUB_EVENT_NAME), so no step here names one.
+#
+# ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME. The job below is named
+# `Schemathesis` on every event, and a required check is matched by its
+# name, not by the event that ran it. A dispatch on a pull request's branch
+# reports on that pull request's own commit, so it fails where the pull
+# request's run does: reporting only, it would lay a newer, green
+# `Schemathesis` over the red one for the same reading. The night's run is
+# on main's own commit, where no pull request waits for it.
+#
+# A RE-RUN IS ANOTHER SCAN. Only a dispatch can give a seed (the input
+# below). A pull request's run draws its own, so a re-run of a red job may
+# not reach the input that found the fault, and a green re-run is not a fix.
+# The blocked summary gives the seed, and a dispatch with it scans the
+# branch again with the same seed.
 #
 # A REQUIRED CHECK, BY ITS JOB'S NAME, `Schemathesis`
 # (every-pr-check-is-classified.unit.test.ts, docs/testing.md's required

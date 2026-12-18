@@ -32,6 +32,14 @@
  * repo, so nothing here reads the actually-required set. This asserts that every
  * producible check has a documented intent; it cannot assert that the intent was
  * applied. `docs/testing.md` records the set for a human to check against.
+ *
+ * TWO PLACES A HUMAN READS IT, BOTH HELD TO THIS ONE. The required-checks
+ * paragraph of `docs/testing.md`, and the `SCOPE:` comment above `ci-complete`
+ * in ci.yml, which that paragraph sends a reader to. The comment was held by
+ * nothing, and on 2026-12-18 it named four checks where this set held six:
+ * `image-gate` and `hadolint` had joined the ruleset and it was not told, and
+ * `Schemathesis` made it four of seven. Somebody setting the ruleset from it
+ * would have left three of them out, and a check left out gates nothing.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -81,7 +89,10 @@ const REQUIRED_OUTSIDE_CI = new Set([
   // schemathesis.yml (workplan 0178 T8, the owner's D4 (a) of 2026-11-26):
   // report only on main's nights first, and since 2026-12-18 on every pull
   // request, where an operation `ignored_auth` or `not_a_server_error` flags
-  // fails the job `Schemathesis`. The workflow has no `paths:` filter, so it
+  // fails the job `Schemathesis`. A dispatch fails on the same: one on a pull
+  // request's branch reports under this name on the pull request's own
+  // commit, and the ruleset matches a check by its name, so one reading has
+  // to have one verdict. The workflow has no `paths:` filter, so it
   // is reported on every pull request. The INTENT again (WHAT THIS CANNOT DO,
   // above): the owner adds `Schemathesis` to the ruleset, with GitHub Actions
   // as its source, and until then a red one shows without stopping the merge.
@@ -407,5 +418,28 @@ describe('every check a pull request can produce is classified', () => {
         'paragraph of docs/testing.md:\n' +
         missing.map((n) => `  - ${n}`).join('\n'),
     ).toEqual([]);
+  });
+
+  it("keeps the list in ci.yml's SCOPE comment in step", () => {
+    // The other place a human configuring the ruleset looks: the comment
+    // above `ci-complete` lists the checks to require beside it. One row per
+    // check, `#   <name>  (<its workflow>…`, with its notes on the lines under
+    // it, between the comment's `SCOPE:` and its `DO NOT REQUIRE`.
+    const ci = readFileSync(WORKFLOW_DIR + 'ci.yml', 'utf8');
+    const from = ci.indexOf('# SCOPE: ci.yml only.');
+    const to = ci.indexOf('# DO NOT REQUIRE', from);
+    expect(from, "ci.yml's comment above ci-complete no longer has its `SCOPE: ci.yml only.` list").toBeGreaterThan(-1);
+    expect(to, "ci.yml's SCOPE list no longer ends at `DO NOT REQUIRE`").toBeGreaterThan(from);
+
+    const listed = [...ci.slice(from, to).matchAll(/^ {2}# {3}(\S.*?) {2,}\(/gm)].map((m) => m[1]);
+    const missing = [...REQUIRED_OUTSIDE_CI].filter((n) => !listed.includes(n));
+    const extra = listed.filter((n) => !REQUIRED_OUTSIDE_CI.has(n ?? ''));
+
+    expect(
+      missing,
+      "these are required alongside ci-complete but ci.yml's SCOPE comment does not list them:\n" +
+        missing.map((n) => `  - ${n}`).join('\n'),
+    ).toEqual([]);
+    expect(extra, "ci.yml's SCOPE comment lists these as required, and REQUIRED_OUTSIDE_CI does not hold them").toEqual([]);
   });
 });

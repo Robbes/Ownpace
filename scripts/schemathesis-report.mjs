@@ -3,9 +3,9 @@
 
 /**
  * SCHEMATHESIS AGAINST THE API, ON A STACK THIS RUN COMPOSES ITSELF: TWO OF
- * ITS CHECKS FAIL A PULL REQUEST, AND THE NIGHT'S RUN ON MAIN REPORTS ONLY
- * (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of
- * 2026-11-26).
+ * ITS CHECKS FAIL A PULL REQUEST AND A DISPATCH, AND THE NIGHT'S RUN ON MAIN
+ * REPORTS ONLY (workplan 0178 T7 and T8; the owner's decisions D3 (a) and
+ * D4 (a) of 2026-11-26).
  *
  * The API's description, `apps/api/docs/openapi.yaml`, says which operations
  * need sign-in and what each may answer. Nothing else in this repository asks
@@ -15,8 +15,8 @@
  * `.github/workflows/schemathesis.yml` runs this on every pull request,
  * nightly on `main` and on dispatch.
  *
- * THE CHECKS (`CHECKS`). Two fail a pull request's job (`BLOCKS`, plan 0178
- * step 4, T8):
+ * THE CHECKS (`CHECKS`). Two fail the job of every run but the night's
+ * (`BLOCKS`, plan 0178 step 4, T8):
  *   - `ignored_auth`, an operation the description secures that answers
  *     without a valid sign-in (0178 §3, class 9, the running half);
  *   - `not_a_server_error`, a 500 on input the description allows or refuses,
@@ -32,18 +32,37 @@
  *     not come up, a report Schemathesis did not write or that says it
  *     stopped early, an operation it could not test, or the proof below not
  *     holding.
- *   - ON A PULL REQUEST (`BLOCKS_ON`), ALSO AN OPERATION EITHER OF THE TWO
- *     CHECKS FLAGS (D4 (a), T8, since 2026-12-18). D4 asked for 14 quiet
+ *   - ON A PULL REQUEST AND ON A DISPATCH, ALSO AN OPERATION EITHER OF THE
+ *     TWO CHECKS FLAGS (D4 (a), T8, since 2026-12-18). D4 asked for 14 quiet
  *     nights on `main` first, and from 2026-11-29 to 2026-12-18 nineteen
  *     scheduled runs there flagged no operation under either. A red job is
  *     read before the merge, and holds the merge once the ruleset requires
  *     its check; a night's run reads the fault after it.
- *   - NOTHING ELSE. The scheduled run on `main` and a dispatch report only,
- *     whatever they find (D4 (a): nightly and report only, then per pull
- *     request). The conformance checks, a code not in `CODES` and the second
- *     identity below fail nothing on any event.
+ *   - NOTHING ELSE. The scheduled run on `main`, alone, reports only,
+ *     whatever it finds (`REPORTS_ONLY_ON`; D4 (a): nightly and report only,
+ *     then per pull request). The conformance checks, a code not in `CODES`
+ *     and the second identity below fail nothing on any event.
+ *
+ * ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME, which is why a dispatch
+ * fails as a pull request does. The job is named `Schemathesis` on every
+ * event, and a required check is matched by its name, not by the event that
+ * ran it. A dispatch on a pull request's branch reports on that pull
+ * request's own commit. Were it report only, a door without sign-in would be
+ * a red `Schemathesis` from the pull request's run and a newer, green one
+ * from a dispatch that read the same. The night's run is on `main`'s own
+ * commit, where no pull request waits for it. The rule is written the safe
+ * way round: the night is the one exception, so an event nobody named here
+ * fails as a pull request does.
+ *
  * A pull request is scanned as the night is: the same checks, phases and cap
  * (`MAX_EXAMPLES`), so the gate and the nights that made it are one test.
+ * A RE-RUN IS ANOTHER SCAN. Only a dispatch can give a seed
+ * (`SCHEMATHESIS_SEED`); a pull request's run and a night's each draw their
+ * own and generate other cases. So a re-run of a red job may not reach the
+ * input that found the fault, and a green re-run is not a fix: the blocked
+ * summary says so and gives the seed. The other way round, a fault already
+ * on `main` that one seed in many reaches can fail a pull request that did
+ * not make it.
  *
  * THE PROOF COMES FIRST, IN THE SAME RUN (0178 §8 step 3, §10).
  * `scripts/fixtures/schemathesis-known-bad/` is a server of a few lines and
@@ -60,12 +79,15 @@
  * `scripts/another-organisations-ids.mjs` asks every operation that takes an
  * id for the FIRST organisation's ids with the SECOND organisation's owner's
  * token, by the path and by the organisation header, and each must refuse.
- * Report only, on a pull request too. Its own proof comes first: the fixture's
- * `another-organisation.yaml` has one door that serves whichever
- * organisation the path names and one that refuses, and the first must be
- * read as a leak and the second as a refusal, or the check is not believed
- * (`OTHERS`). On the API every verdict is counted and no operation is named
- * in the summary, for the reason below.
+ * Report only, on every event. Plan 0178 §7 has it block "once quiet, with
+ * the two above", and §8 step 4 and D4 (a) name the two checks only; T8 was
+ * built as the latter say, so a leak read on a pull request is a warning in
+ * a green job until the owner says which holds. Its own proof comes first:
+ * the fixture's `another-organisation.yaml` has one door that serves
+ * whichever organisation the path names and one that refuses, and the first
+ * must be read as a leak and the second as a refusal, or the check is not
+ * believed (`OTHERS`). On the API every verdict is counted and no operation
+ * is named in the summary, for the reason below.
  *
  * WHERE IT RUNS (D3 (a), 0178 §6.1). On the GitHub-hosted runner the job
  * takes, never the self-hosted one, and never against the managed E2E's
@@ -137,9 +159,9 @@ export const POSTGRES_DOCKERFILE = 'deploy/compose/postgres/Dockerfile';
 export const CHECKS = ['ignored_auth', 'not_a_server_error', 'status_code_conformance', 'response_schema_conformance'];
 
 /**
- * The two checks that fail a pull request's job when either flags an
- * operation (0178 step 4, T8; D4 (a)), each with what it found, as a blocked
- * pull request is told it.
+ * The two checks that fail the job when either flags an operation, on every
+ * run but the night's (0178 step 4, T8; D4 (a)), each with what it found, as
+ * a blocked pull request is told it.
  */
 const BLOCKED_BY = {
   ignored_auth: 'an operation the description secures answered without a valid sign-in',
@@ -148,11 +170,15 @@ const BLOCKED_BY = {
 export const BLOCKS = Object.keys(BLOCKED_BY);
 
 /**
- * The event whose run they fail, as `GITHUB_EVENT_NAME` names it (WHAT FAILS
- * THE JOB, above). On any other, the scheduled run on `main` and a dispatch
- * among them, they are counted and warned about and fail nothing.
+ * The one event whose run they do not fail, as `GITHUB_EVENT_NAME` names it:
+ * the night's run on `main`, where they are counted and warned about (WHAT
+ * FAILS THE JOB, above). On every other they fail the job, a dispatch and an
+ * event not named here among them (ONE READING, ONE VERDICT, above).
  */
-export const BLOCKS_ON = 'pull_request';
+export const REPORTS_ONLY_ON = 'schedule';
+
+/** What every summary's table says of a check in `BLOCKS`, whichever event wrote it. */
+const GATED = "Every run but the night's";
 
 /** The checks whose API operations the public summary counts and never names: all of them. */
 export const WITHHELD = CHECKS;
@@ -463,23 +489,23 @@ export function unflagged(reading, faults = FIXTURE.faults) {
 /**
  * The verdict, the summary and the log's lines. Exit 1 when the scan did not
  * finish (`stopped`, the proof's or the API's), on every event; exit 1 too
- * when `event` is `BLOCKS_ON` and a check of `BLOCKS` flags an operation;
- * else 0, whatever was found (WHAT FAILS THE JOB, above).
+ * when a check of `BLOCKS` flags an operation, unless `event` is
+ * `REPORTS_ONLY_ON`; else 0, whatever was found (WHAT FAILS THE JOB, above).
  */
 export function report({ image = '', event = '', stopped = null, proof = null, othersProof = null, others = null, scan = null }) {
-  const gated = event === BLOCKS_ON;
+  const gated = event !== REPORTS_ONLY_ON;
   const lines = [];
-  const md = [`## Schemathesis against the API (${gated ? 'two checks block a pull request' : 'report only'})`, ''];
+  const md = [`## Schemathesis against the API (${gated ? 'two checks fail this run' : 'report only'})`, ''];
   const two = `\`${BLOCKS.join('` or `')}\``;
   md.push(
     `Image \`${image || 'not set'}\`${event ? `, on \`${event}\`` : ''}. ${
       gated
-        ? `On a pull request the job fails when ${two} flags an operation, and when the scan did not finish. Nothing else found here fails it`
-        : `Nothing found here fails this run: it fails only when the scan did not finish. On a pull request ${two} flagging an operation fails the job too`
+        ? `On this run the job fails when ${two} flags an operation, as on every run but the night's on \`main\`, and when the scan did not finish. Nothing else found here fails it`
+        : `Nothing found here fails this run, the night's on \`main\`: it fails only when the scan did not finish. On a pull request and on a dispatch ${two} flagging an operation fails the job too`
     } (workplan 0178 T7 and T8).`,
     '',
   );
-  // Where a blocked pull request's verdict goes: first, above the proof and the counts.
+  // Where a failed run's verdict goes: first, above the proof and the counts.
   const verdictAt = md.length;
   const fail = (why) => {
     lines.push(`::error::The scan did not finish: ${why}`);
@@ -528,7 +554,7 @@ export function report({ image = '', event = '', stopped = null, proof = null, o
   md.push(`### The API: ${plural(scan.tested, 'operation')} tested, Schemathesis ${scan.version}, seed \`${scan.seed}\``, '');
   md.push('| Check | Operations flagged | Blocks |', '|---|---|---|');
   for (const check of CHECKS) {
-    md.push(`| \`${check}\` | ${flagged(scan, check).length} | ${BLOCKS.includes(check) ? 'On a pull request' : 'Never'} |`);
+    md.push(`| \`${check}\` | ${flagged(scan, check).length} | ${BLOCKS.includes(check) ? GATED : 'Never'} |`);
   }
   const other = scan.failures.filter((f) => f.check === null);
   for (const f of other) md.push(`| ${f.code} ${f.title} | ${f.operations.length} | Never |`);
@@ -537,18 +563,20 @@ export function report({ image = '', event = '', stopped = null, proof = null, o
   if (counted.length || other.length) {
     md.push('**No operation of the API is named here, under any check.** This summary is public: an operation `ignored_auth` flags may be a door that answers without sign-in, and the rest are put to the owner first. Reproduce the run with its seed on a stack of your own (docs/testing.md, *Schemathesis*) and hand what it finds to the maintainer privately.', '');
   }
-  // What blocks: on a pull request, either check of `BLOCKS` with an operation flagged (WHAT FAILS THE JOB, above).
+  // What blocks: on every run but the night's, either check of `BLOCKS` with an operation flagged (WHAT FAILS THE JOB, above).
   const blocking = gated ? BLOCKS.filter((c) => flagged(scan, c).length) : [];
   for (const check of counted) {
     const n = plural(flagged(scan, check).length, 'operation');
-    lines.push(blocking.includes(check) ? `::error::${check}: ${n} flagged (${BLOCKED_BY[check]}), which fails a pull request; see the summary` : `::warning::${check}: ${n} flagged; see the summary`);
+    lines.push(blocking.includes(check) ? `::error::${check}: ${n} flagged (${BLOCKED_BY[check]}), which fails this run; see the summary` : `::warning::${check}: ${n} flagged; see the summary`);
   }
   lines.push(`Schemathesis tested ${plural(scan.tested, 'operation')}; ${CHECKS.map((c) => `${c} ${flagged(scan, c).length}`).join(', ')}`);
   if (blocking.length) {
+    // A dispatch is no pull request, and is not told it is one.
+    const pr = event === 'pull_request';
     md.splice(
       verdictAt,
       0,
-      `**This pull request is blocked:** ${blocking.map((c) => `\`${c}\` flags ${plural(flagged(scan, c).length, 'operation')} (${BLOCKED_BY[c]})`).join(', and ')}. No operation is named here, since this summary is public. To see which, repeat the scan with seed \`${scan.seed}\` on a stack of your own (docs/testing.md, *Schemathesis*), and fix it in this pull request. If \`main\` answers the same way, that is the maintainer's to hear privately (SECURITY.md), not in a pull request's conversation.`,
+      `${pr ? '**This pull request is blocked:**' : '**This run fails:**'} ${blocking.map((c) => `\`${c}\` flags ${plural(flagged(scan, c).length, 'operation')} (${BLOCKED_BY[c]})`).join(', and ')}. No operation is named here, since this summary is public. To see which, repeat the scan with seed \`${scan.seed}\` on a stack of your own (docs/testing.md, *Schemathesis*)${pr ? ', and fix it in this pull request' : ''}. Only a run given that seed repeats this scan: ${pr ? "a re-run of a pull request's job" : 'any other'} draws a new seed and may not reach the same input, so a green re-run is not a fix. ${pr ? "If `main` answers the same way, that is the maintainer's to hear privately (SECURITY.md), not in a pull request's conversation." : "A fault `main` has too is the maintainer's to hear privately (SECURITY.md)."}`,
       '',
     );
     return { code: 1, lines, markdown: `${md.join('\n')}\n` };

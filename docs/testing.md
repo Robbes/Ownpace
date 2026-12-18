@@ -798,15 +798,19 @@ What they teach, for any test against a database or a clock:
   `.github/codeql/codeql.yml`), uploads nothing, and is red unless `js/sql-injection` and
   `js/reflected-xss` are both reported there. Held by
   `scripts/a-flow-across-files-nothing-followed.unit.test.ts`.
-- `schemathesis.yml` — **Schemathesis against the API: on every pull request, where an operation
-  either of two checks flags fails the job; nightly on `main` and on dispatch, report only**
+- `schemathesis.yml` — **Schemathesis against the API: on every pull request and on dispatch,
+  where an operation either of two checks flags fails the job; nightly on `main`, report only**
   (workplan 0178 T7 and T8, the owner's decisions D3 (a) and D4 (a) of 2026-11-26). The two are
   `ignored_auth`, an operation the description secures that answered without a valid sign-in, and
   `not_a_server_error`, an operation that answered with a server error. They block on a pull
   request since 2026-12-18: D4 asked for 14 quiet nights on `main` first, and the nineteen scheduled
   runs there from 2026-11-29 to 2026-12-18 flagged no operation under either. The scheduled run on
-  `main` and a dispatch fail on nothing they find, and the two conformance checks and the second
-  identity fail nothing on any event. Its job's name, `Schemathesis`, is to be a required check
+  `main` alone fails on nothing it finds. A dispatch fails as a pull request does, so that one
+  reading has one verdict under the one check name: the job is `Schemathesis` on every event, a
+  required check is matched by its name, and a dispatch on a pull request's branch reports on that
+  pull request's own commit, where a green one would lie over the pull request's red one. The two
+  conformance checks and the second identity fail nothing on any event. Its job's name,
+  `Schemathesis`, is to be a required check
   (below), so its `pull_request` trigger has no `paths:` filter, and a docs-only pull request runs
   it too; what the scan reads is not one directory either, since it runs the API from the
   checkout. A pull request is scanned as the night is, with the same checks, phases and cap: the
@@ -841,11 +845,16 @@ What they teach, for any test against a database or a clock:
   an operation `ignored_auth` flags may be a door that answers without sign-in, and the rest are
   put to the owner first. A blocked pull request's summary says so first, with the count under each
   check that blocks and the run's seed, and names no operation either. **To see them**, run the
-  same scan on a stack of your own with the
-  run's seed (dispatch the workflow with `seed`, or locally: `./scripts/local-pg.sh up`, a new
+  same scan on a stack of your own with the run's seed: `./scripts/local-pg.sh up`, a new
   empty database on it, `seed-managed.ts` against it, the API started with `JWT_SECRET` of your
-  own, and Schemathesis with `--seed <the run's seed>`), and hand a real one to the maintainer
-  privately. **The second identity** (workplan 0178 T10, D7 (a)) runs in the same job, on the
+  own, and Schemathesis with `--seed <the run's seed>`; and hand a real one to the maintainer
+  privately. A dispatch of the workflow with `seed` repeats a run and gives its verdict again, and
+  names no operation either: it says whether a fix took, not which operation to fix. **A re-run is
+  another scan**: only a dispatch can give a seed, so a re-run of a pull request's job draws a new
+  seed and may not reach the input that found the fault, and a green re-run is not a fix. The
+  other way round, a fault already on `main` that one seed in many reaches can fail a pull request
+  that did not make it; that one is the maintainer's to hear privately (SECURITY.md). **The second
+  identity** (workplan 0178 T10, D7 (a)) runs in the same job, on the
   same stack, before Schemathesis scans the API (whose deletes, signed as the first organisation's
   owner, take its seeded rows away): `scripts/another-organisations-ids.mjs` asks every secured
   operation that takes an id for the first organisation's ids with the second organisation's
@@ -855,10 +864,12 @@ What they teach, for any test against a database or a clock:
   on a body checked first, a 409, a 429) is neither. An operation with a path parameter the seed
   makes no id for is not asked, and is listed as such. Its proof runs first, against the fixture's
   `another-organisation.yaml`: a door that serves whichever organisation the path names must be
-  read as a leak, and one that refuses as a refusal. Report only, on a pull request too; every
-  verdict is counted and no operation of the API is named in the summary. Held by
-  `scripts/a-scan-that-tried-the-running-api.unit.test.ts`, which runs the report against a stubbed
-  docker; its pin is the pin watch's row `schemathesis/schemathesis`.
+  read as a leak, and one that refuses as a refusal. Report only, on every event: workplan 0178 §7
+  has it block with the two checks once quiet, its §8 step 4 and D4 name the two only, and T8 was
+  built as those say, so a leak read on a pull request is a warning in a green job until the owner
+  says which holds. Every verdict is counted and no operation of the API is named in the summary.
+  Held by `scripts/a-scan-that-tried-the-running-api.unit.test.ts`, which runs the report against
+  a stubbed docker; its pin is the pin watch's row `schemathesis/schemathesis`.
 - `migration-locks.yml` — on a pull request and a push to `main` that touch either migration chain,
   the workflow or its script, and on dispatch, on a GitHub-hosted runner, never a required check
   (workplan 0165): squawk 2.75.0, the static musl build from its GitHub release, checked by its

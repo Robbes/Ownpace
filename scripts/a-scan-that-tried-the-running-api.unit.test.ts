@@ -43,13 +43,24 @@
  *  4. WHAT FAILS THE JOB (D4 (a); 0178 §8 step 4, T8). On every event, a scan
  *     that did not finish: an image unpulled, a stack that did not come up, a
  *     report missing, stopped early, or with an operation untested, too few
- *     operations, or the proof. ON A PULL REQUEST, also an operation that
- *     `ignored_auth` or `not_a_server_error` flags (`BLOCKS`, `BLOCKS_ON`): a
- *     door that answered without a valid sign-in, or a server error. The
- *     scheduled run on `main` and a dispatch stay report only, whatever they
- *     find; the two conformance checks, a code this script does not know and
- *     the second identity fail nothing on any event. A pull request is
- *     scanned as the night is, with the same checks, phases and cap. The
+ *     operations, or the proof. ON A PULL REQUEST AND ON A DISPATCH, also an
+ *     operation that `ignored_auth` or `not_a_server_error` flags (`BLOCKS`):
+ *     a door that answered without a valid sign-in, or a server error. The
+ *     scheduled run on `main` alone reports only, whatever it finds
+ *     (`REPORTS_ONLY_ON`); the two conformance checks, a code this script
+ *     does not know and the second identity fail nothing on any event.
+ *     ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME. The job is
+ *     `Schemathesis` on every event, and a required check is matched by its
+ *     name, not by the event that ran it. As T8 was first written a dispatch
+ *     reported only: one on a pull request's branch, which reports on that
+ *     pull request's own commit, would have laid a newer, green
+ *     `Schemathesis` over the red one for the same door without sign-in (read
+ *     before it merged, 2026-12-18). So a dispatch fails as a pull request
+ *     does, and so does a run on an event nobody named.
+ *     A pull request is scanned as the night is, with the same checks, phases
+ *     and cap, and every run draws a seed of its own unless a dispatch gives
+ *     one, so a re-run is another scan: the blocked summary and
+ *     docs/testing.md say that a green re-run is not a fix. The
  *     job's name, `Schemathesis`, is the check the ruleset is to require: it
  *     is among docs/testing.md's required checks and in
  *     every-pr-check-is-classified's required set, and not in ci.yml, whose
@@ -74,7 +85,10 @@
  *     serves whichever organisation the path names must be read as a leak and
  *     its kept door as a refusal, and the reading is RED when the leak is
  *     taken out of what it flagged. On the API every verdict is counted and no
- *     operation is named.
+ *     operation is named. It fails nothing on any event: 0178 §7 has it block
+ *     with the two checks once quiet, §8 step 4 and D4 name the two only, and
+ *     which holds is the owner's to say, so the script and docs/testing.md
+ *     say that it is not built.
  * 10. A TOKEN PROVED, AND A PERSON TO ASK ABOUT (2026-11-27). Each member's
  *     token is proved accepted at `/api/me` before it is used, so a token the
  *     API refused (an expired one, a secret that did not take) is a scan that
@@ -100,7 +114,6 @@ import { parse as parseYaml } from 'yaml';
 import {
   API_DESCRIPTION,
   BLOCKS,
-  BLOCKS_ON,
   CHECKS,
   CONFIG,
   CONTAINERS,
@@ -123,6 +136,7 @@ import {
   readOthers,
   readRun,
   report,
+  REPORTS_ONLY_ON,
   run,
   SCAN_API_REQUESTS_PER_MINUTE,
   scanArgs,
@@ -279,13 +293,16 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
   it('runs the report as its one scan step, with no continue-on-error and no if: to read a broken run as green, and tells it no event of its own', () => {
     expect(YML).toMatch(/^\s*run: node scripts\/schemathesis-report\.mjs$/m);
     expect(YML).not.toMatch(/continue-on-error|^\s*if:/m);
-    // The report blocks by the event the runner names (`BLOCKS_ON`): a step
+    // The report fails by the event the runner names (`REPORTS_ONLY_ON`): a step
     // that set it would switch the gate off, or on where the plan says report only.
     expect(YML.split('\n').filter((l) => !/^\s*#/.test(l)).join('\n')).not.toContain('GITHUB_EVENT_NAME');
   });
 
   it('is a required check by its job’s name: not in ci.yml, among docs/testing.md’s required checks and the classified set, and docs/testing.md says what blocks (4)', () => {
-    expect(read('.github/workflows/ci.yml')).not.toMatch(/schemathesis/i);
+    // No job of ci.yml runs it. Its SCOPE comment names the check, as one to require beside ci-complete.
+    const ci = parseYaml(read('.github/workflows/ci.yml')) as { jobs: Record<string, unknown> };
+    expect(Object.keys(ci.jobs).length).toBeGreaterThan(5);
+    expect(Object.entries(ci.jobs).filter(([, job]) => /schemathesis/i.test(JSON.stringify(job))).map(([name]) => name)).toEqual([]);
     const testing = read('docs/testing.md');
     const marker = '**Required status checks**';
     expect(testing).toContain(marker);
@@ -296,12 +313,33 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     expect(read('every-pr-check-is-classified.unit.test.ts')).toMatch(/^ {2}'Schemathesis',$/m);
     // And the workflow's own header says what fails it, where, and whose step the ruleset is.
     const header = YML.slice(0, YML.search(/^name:/m)).replace(/\n# ?/g, ' ');
-    for (const words of ['ON A PULL REQUEST', ...BLOCKS, 'report only', "the owner's step", 'no `paths:` filter']) expect(header, words).toContain(words);
+    for (const words of ['ON A PULL REQUEST AND ON A DISPATCH', ...BLOCKS, 'reports only', 'ONE VERDICT UNDER THE ONE CHECK NAME', "the owner's step", 'no `paths:` filter']) expect(header, words).toContain(words);
     expect(testing).toContain(
-      '- `schemathesis.yml` — **Schemathesis against the API: on every pull request, where an operation\n  either of two checks flags fails the job; nightly on `main` and on dispatch, report only**',
+      '- `schemathesis.yml` — **Schemathesis against the API: on every pull request and on dispatch,\n  where an operation either of two checks flags fails the job; nightly on `main`, report only**',
     );
     expect(testing).not.toContain('it blocks nothing yet');
     for (const check of BLOCKS) expect(testing).toContain(`\`${check}\``);
+  });
+
+  it('docs/testing.md sends a blocked pull request to a stack of its own and not to a dispatch, which names nothing either, and says a green re-run is not a fix', () => {
+    const testing = read('docs/testing.md');
+    const from = testing.indexOf('- `schemathesis.yml` — ');
+    const to = testing.indexOf('\n- `', from + 1);
+    expect(from).toBeGreaterThan(-1);
+    expect(to).toBeGreaterThan(from);
+    const bullet = testing.slice(from, to).replace(/\s+/g, ' ');
+    // As T8 was first written, the first way "to see them" was a dispatch with
+    // the seed, which named no operation and, on the branch, said green.
+    expect(bullet).toContain("**To see them**, run the same scan on a stack of your own with the run's seed: ");
+    expect(bullet).not.toContain('(dispatch the workflow with `seed`, or locally');
+    expect(bullet).toContain('A dispatch of the workflow with `seed` repeats a run and gives its verdict again, and names no operation either');
+    // No seed is given on a pull request, so a re-run is another scan.
+    expect(bullet).toContain('a re-run of a pull request\'s job draws a new seed');
+    expect(bullet).toContain('a green re-run is not a fix');
+    // And the one event that reports only is named as the one.
+    expect(bullet).toContain('A dispatch fails as a pull request does');
+    // The second identity: not built as 0178 §7 has it, and said so.
+    expect(bullet).toContain('0178 §7');
   });
 
   it('reads Postgres and Node from the Dockerfiles that pin them, by tag and digest', () => {
@@ -380,6 +418,12 @@ describe('the proof: the known-bad fixture (3, 6)', () => {
 describe('the report: what fails, and what it names (4, 5)', () => {
   const proof = () => reading(FIXTURE_FLAGGED());
 
+  /** What every summary's table says of a check that blocks, whichever event wrote it. */
+  const GATED = "Every run but the night's";
+
+  /** How a failed run's summary opens its verdict: a pull request's, and any other's. */
+  const VERDICTS_OF_A_FAILED_RUN = ['**This pull request is blocked:**', '**This run fails:**'] as const;
+
   /** A scan that flagged something under every check, and under a code this script does not know. */
   const everything = () =>
     reading(reportJson({}, [
@@ -390,55 +434,79 @@ describe('the report: what fails, and what it names (4, 5)', () => {
       { code: 'ST999', operations: ['GET /api/e'] },
     ]));
 
-  it('exits 0 whatever the API scan found on the scheduled run and on a dispatch, and counts each of the four checks', () => {
+  it('exits 0 whatever the API scan found on the night’s run, the one event that reports only, and counts each of the four checks', () => {
     expect(BLOCKS).toEqual(['ignored_auth', 'not_a_server_error']);
-    expect(BLOCKS_ON).toBe('pull_request');
-    for (const event of ['schedule', 'workflow_dispatch']) {
+    expect(REPORTS_ONLY_ON).toBe('schedule');
+    const out = report({ image: SCHEMATHESIS, event: REPORTS_ONLY_ON, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: everything() });
+    expect(out.code).toBe(0);
+    expect(out.lines.join('\n')).not.toContain('::error::');
+    expect(out.markdown).toContain('## Schemathesis against the API (report only)');
+    for (const check of CHECKS) expect(out.markdown).toMatch(new RegExp(`\\| \`${check}\` \\| \\d+ \\|`));
+    expect(out.markdown).toContain(`| \`ignored_auth\` | 1 | ${GATED} |`);
+    expect(out.markdown).toContain(`| \`not_a_server_error\` | 2 | ${GATED} |`);
+    expect(out.markdown).toContain('| `status_code_conformance` | 1 | Never |');
+    expect(out.markdown).toContain('| ST999 title of ST999 | 1 | Never |');
+    // Counted, and no operation of the API named under any check.
+    for (const op of ['/api/a-door', '/api/b', '/api/c', '/api/d', '/api/e']) expect(out.markdown).not.toContain(op);
+    expect(out.markdown).toContain('seed `1`');
+    for (const check of BLOCKS) expect(out.lines.join('\n')).toContain(`::warning::${check}: `);
+  });
+
+  it('gives one reading one verdict under the one check name: every trigger of the workflow but the night’s fails on it, and so does an event nobody named', () => {
+    // The job is `Schemathesis` on every event, and a required check is
+    // matched by its name. A dispatch on a pull request's branch reports on
+    // that pull request's own commit: report only, as T8 first had it, its
+    // green would have lain over the pull request's red for the same reading.
+    // The night's run is on main's commit, where no pull request waits for it.
+    const triggers = Object.keys(triggersOf(YML));
+    expect(triggers).toContain(REPORTS_ONLY_ON);
+    expect(triggers.filter((t) => t !== REPORTS_ONLY_ON).sort()).toEqual(['pull_request', 'workflow_dispatch']);
+    for (const event of [...triggers, 'merge_group', '']) {
       const out = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: everything() });
-      expect(out.code, event).toBe(0);
-      expect(out.lines.join('\n'), event).not.toContain('::error::');
-      expect(out.markdown, event).toContain('## Schemathesis against the API (report only)');
-      for (const check of CHECKS) expect(out.markdown).toMatch(new RegExp(`\\| \`${check}\` \\| \\d+ \\|`));
-      expect(out.markdown).toContain('| `ignored_auth` | 1 | On a pull request |');
-      expect(out.markdown).toContain('| `not_a_server_error` | 2 | On a pull request |');
-      expect(out.markdown).toContain('| `status_code_conformance` | 1 | Never |');
-      expect(out.markdown).toContain('| ST999 title of ST999 | 1 | Never |');
-      // Counted, and no operation of the API named under any check.
-      for (const op of ['/api/a-door', '/api/b', '/api/c', '/api/d', '/api/e']) expect(out.markdown).not.toContain(op);
-      expect(out.markdown).toContain('seed `1`');
-      for (const check of BLOCKS) expect(out.lines.join('\n')).toContain(`::warning::${check}: `);
+      expect(out.code, event).toBe(event === REPORTS_ONLY_ON ? 0 : 1);
+      expect(out.markdown.startsWith('## Schemathesis against the API (report only)\n'), event).toBe(event === REPORTS_ONLY_ON);
+      // And every summary says the same of who it fails, whoever reads it.
+      expect(out.markdown, event).toContain(`| \`ignored_auth\` | 1 | ${GATED} |`);
     }
   });
 
-  it('fails a pull request when either blocking check flags an operation, by each of its codes, and names no operation (T8)', () => {
-    for (const [code, check] of [['ST401', 'ignored_auth'], ['ST101', 'not_a_server_error'], ['ST102', 'not_a_server_error'], ['ST121', 'not_a_server_error']] as const) {
-      const scan = reading(reportJson({}, [{ code, operations: ['GET /api/a-door'] }]));
-      const out = report({ image: SCHEMATHESIS, event: BLOCKS_ON, proof: proof(), othersProof: othersOk(), others: apiOk(), scan });
-      expect(out.code, code).toBe(1);
-      expect(out.lines.filter((l) => l.startsWith('::error::')), code).toEqual([expect.stringContaining(`${check}: 1 operation flagged`)]);
-      expect(out.markdown, code).toContain('**This pull request is blocked:**');
-      expect(out.markdown, code).toContain(`\`${check}\` flags 1 operation (an operation `);
-      expect(out.lines.join('\n') + out.markdown, code).not.toContain('undefined');
-      // The summary and the log of a pull request are public too: counted, never named.
-      expect(out.markdown, code).not.toContain('a-door');
-      expect(out.lines.join('\n'), code).not.toContain('a-door');
-      // What its author needs to see the operation on a stack of their own.
-      expect(out.markdown, code).toContain('seed `1`');
-      expect(out.markdown, code).toContain('docs/testing.md');
-      // It is not a scan that did not finish, and does not say so.
-      expect(out.markdown, code).not.toContain('The scan did not finish');
+  it('fails a pull request and a dispatch alike when either blocking check flags an operation, by each of its codes, and names no operation (T8)', () => {
+    for (const [event, verdict] of [['pull_request', VERDICTS_OF_A_FAILED_RUN[0]], ['workflow_dispatch', VERDICTS_OF_A_FAILED_RUN[1]]] as const) {
+      for (const [code, check] of [['ST401', 'ignored_auth'], ['ST101', 'not_a_server_error'], ['ST102', 'not_a_server_error'], ['ST121', 'not_a_server_error']] as const) {
+        const scan = reading(reportJson({}, [{ code, operations: ['GET /api/a-door'] }]));
+        const out = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others: apiOk(), scan });
+        const what = `${event} ${code}`;
+        expect(out.code, what).toBe(1);
+        expect(out.lines.filter((l) => l.startsWith('::error::')), what).toEqual([expect.stringContaining(`${check}: 1 operation flagged`)]);
+        expect(out.markdown, what).toContain(verdict);
+        expect(out.markdown, what).toContain(`\`${check}\` flags 1 operation (an operation `);
+        expect(out.lines.join('\n') + out.markdown, what).not.toContain('undefined');
+        // The summary and the log of a pull request are public too: counted, never named.
+        expect(out.markdown, what).not.toContain('a-door');
+        expect(out.lines.join('\n'), what).not.toContain('a-door');
+        // What its author needs to see the operation on a stack of their own.
+        expect(out.markdown, what).toContain('seed `1`');
+        expect(out.markdown, what).toContain('docs/testing.md');
+        // No seed is given on a pull request, so a re-run is another scan, and its green proves nothing.
+        expect(out.markdown, what).toContain('Only a run given that seed repeats this scan');
+        expect(out.markdown, what).toContain('a green re-run is not a fix');
+        // It is not a scan that did not finish, and does not say so.
+        expect(out.markdown, what).not.toContain('The scan did not finish');
+      }
+      // Both at once: one error each, and both said in the summary's first lines.
+      const out = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: everything() });
+      expect(out.code, event).toBe(1);
+      expect(out.lines.filter((l) => l.startsWith('::error::')), event).toHaveLength(2);
+      expect(out.markdown, event).toContain('`ignored_auth` flags 1 operation');
+      expect(out.markdown, event).toContain('`not_a_server_error` flags 2 operations');
+      expect(out.markdown.indexOf(verdict), event).toBeLessThan(out.markdown.indexOf('### The proof'));
+      expect(out.markdown, event).toContain('## Schemathesis against the API (two checks fail this run)');
+      // A dispatch is no pull request, and is not told it is one.
+      expect(out.markdown.includes('This pull request is blocked'), event).toBe(event === 'pull_request');
     }
-    // Both at once: one error each, and both said in the summary's first lines.
-    const out = report({ image: SCHEMATHESIS, event: BLOCKS_ON, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: everything() });
-    expect(out.code).toBe(1);
-    expect(out.lines.filter((l) => l.startsWith('::error::'))).toHaveLength(2);
-    expect(out.markdown).toContain('`ignored_auth` flags 1 operation');
-    expect(out.markdown).toContain('`not_a_server_error` flags 2 operations');
-    expect(out.markdown.indexOf('**This pull request is blocked:**')).toBeLessThan(out.markdown.indexOf('### The proof'));
-    expect(out.markdown).toContain('## Schemathesis against the API (two checks block a pull request)');
   });
 
-  it('fails no pull request for what the conformance checks, an unknown code or the second identity found, nor one whose scan flagged nothing', () => {
+  it('fails no pull request and no dispatch for what the conformance checks, an unknown code or the second identity found, nor one whose scan flagged nothing', () => {
     const conformance = reading(reportJson({}, [
       { code: 'ST103', operations: ['GET /api/b'] },
       { code: 'ST108', operations: ['GET /api/d'] },
@@ -448,14 +516,16 @@ describe('the report: what fails, and what it names (4, 5)', () => {
       { operation: 'GET /api/a-leaking-door/{tenantId}', via: 'path', status: 200, carries: true },
       { operation: 'PUT /api/an-answering-door/{tenantId}', via: 'path', status: 200, carries: false },
     ]);
-    const out = report({ image: SCHEMATHESIS, event: BLOCKS_ON, proof: proof(), othersProof: othersOk(), others, scan: conformance });
-    expect(out.code).toBe(0);
-    expect(out.lines.join('\n')).not.toContain('::error::');
-    expect(out.markdown).not.toContain('This pull request is blocked');
-    expect(out.markdown).toContain('| `status_code_conformance` | 1 | Never |');
-    const quiet = report({ image: SCHEMATHESIS, event: BLOCKS_ON, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: reading(reportJson()) });
-    expect(quiet.code).toBe(0);
-    expect(quiet.markdown).toContain('| `ignored_auth` | 0 | On a pull request |');
+    for (const event of ['pull_request', 'workflow_dispatch']) {
+      const out = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others, scan: conformance });
+      expect(out.code, event).toBe(0);
+      expect(out.lines.join('\n'), event).not.toContain('::error::');
+      for (const verdict of VERDICTS_OF_A_FAILED_RUN) expect(out.markdown, event).not.toContain(verdict);
+      expect(out.markdown, event).toContain('| `status_code_conformance` | 1 | Never |');
+      const quiet = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: reading(reportJson()) });
+      expect(quiet.code, event).toBe(0);
+      expect(quiet.markdown, event).toContain(`| \`ignored_auth\` | 0 | ${GATED} |`);
+    }
   });
 
   it("counts 4.35.0's ST121, a server error on a malformed Accept header, under not_a_server_error", () => {
@@ -467,11 +537,11 @@ describe('the report: what fails, and what it names (4, 5)', () => {
   it('counts the operations every check flags on the API and never names one', () => {
     expect(WITHHELD).toEqual(CHECKS);
     const scan = reading(reportJson({}, [{ code: 'ST401', operations: ['GET /api/a-door', 'GET /api/another-door'] }]));
-    const out = report({ image: SCHEMATHESIS, proof: proof(), othersProof: othersOk(), others: apiOk(), scan });
+    const out = report({ image: SCHEMATHESIS, event: REPORTS_ONLY_ON, proof: proof(), othersProof: othersOk(), others: apiOk(), scan });
     expect(out.code).toBe(0);
     expect(out.markdown).not.toContain('a-door');
     expect(out.lines.join('\n')).not.toContain('a-door');
-    expect(out.markdown).toContain('| `ignored_auth` | 2 | On a pull request |');
+    expect(out.markdown).toContain(`| \`ignored_auth\` | 2 | ${GATED} |`);
     expect(out.markdown).toContain('**No operation of the API is named here, under any check.**');
     // The fixture's are named: they are faults on purpose.
     expect(out.markdown).toContain('`ignored_auth` on `GET /answers-without-a-token`: flagged');
@@ -491,7 +561,7 @@ describe('the report: what fails, and what it names (4, 5)', () => {
       const scan = readReport(d);
       expect(scan.stopped).toMatch(why);
       // On every event: on a pull request the job vouches for the two checks, and a scan that did not finish vouches for nothing.
-      for (const event of ['schedule', 'workflow_dispatch', BLOCKS_ON]) {
+      for (const event of ['schedule', 'workflow_dispatch', 'pull_request']) {
         const out = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others: apiOk(), scan });
         expect(out.code, event).toBe(1);
         expect(out.markdown, event).toContain('The scan did not finish');
@@ -643,14 +713,14 @@ describe('the run, against a stubbed docker (1, 3, 4, 7)', () => {
     }
   });
 
-  it('fails a pull request’s run whose scan of the API flags a blocking check, passes the same reading on main, and scans both alike (4)', async () => {
+  it('fails a pull request’s run and a dispatch’s whose scan of the API flags a blocking check, passes the same reading at night, and scans all three alike (4)', async () => {
     const flaggedApi = () => reportJson({}, [{ code: 'ST401', operations: ['GET /api/a-door'] }]);
     const scanned: string[] = [];
-    for (const [event, code] of [[BLOCKS_ON, 1], ['schedule', 0], ['workflow_dispatch', 0]] as const) {
+    for (const [event, code] of [['pull_request', 1], ['workflow_dispatch', 1], [REPORTS_ONLY_ON, 0]] as const) {
       const { calls, docker } = stub(FIXTURE_FLAGGED(), flaggedApi());
       const { v, out } = await go(docker, { GITHUB_EVENT_NAME: event });
       expect(v.code, event).toBe(code);
-      expect(v.markdown.includes('This pull request is blocked'), event).toBe(code === 1);
+      expect(v.markdown.includes(event === 'pull_request' ? '**This pull request is blocked:**' : '**This run fails:**'), event).toBe(code === 1);
       // The stack is removed whatever the verdict.
       expect(calls.at(-1)!.args).toEqual(['rm', '-f', ...Object.values(CONTAINERS)]);
       const api = calls.find((c) => c.args.includes(`/src/${API_DESCRIPTION}`))!;
