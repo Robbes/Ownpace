@@ -58,6 +58,79 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..');
 const read = (p: string) => readFileSync(join(REPO, p), 'utf8');
 
+/**
+ * The text without its HTML comments, found by scanning rather than by a regular expression that
+ * CodeQL reads as an incomplete HTML sanitizer: nothing is sanitized here, the pages are our own build. A
+ * comment ends at the first `-->` after its `<!--`, as in Markdown, and one left open runs to the end.
+ */
+function withoutComments(text: string): string {
+  let out = '';
+  let at = 0;
+  for (let open = text.indexOf('<!--'); open !== -1; open = text.indexOf('<!--', at)) {
+    out += text.slice(at, open);
+    const close = text.indexOf('-->', open + 4);
+    if (close === -1) return out;
+    at = close + 3;
+  }
+  return out + text.slice(at);
+}
+
+/**
+ * Every `<name …>…</name>` element in `html`: where it starts and ends, its start tag's attributes as
+ * written, and its body. Found the way an HTML parser ends such an element, in any case, rather than
+ * by a regular expression (CodeQL's "bad HTML filtering regexp"): it runs from `<name` to the first
+ * `</name` that white space, `/` or `>` follows, up to that tag's `>`.
+ */
+function elementsOf(html: string, name: string): { start: number; end: number; attrs: string; body: string }[] {
+  const lower = html.toLowerCase();
+  const found: { start: number; end: number; attrs: string; body: string }[] = [];
+  for (let at = 0; ; ) {
+    const start = tagAt(lower, `<${name}`, at);
+    if (start === -1) return found;
+    const open = endOfTag(html, start + name.length + 1);
+    if (open === -1) return found;
+    const close = tagAt(lower, `</${name}`, open + 1);
+    if (close === -1) return found;
+    const shut = endOfTag(html, close + name.length + 2);
+    const end = shut === -1 ? html.length : shut + 1;
+    found.push({ start, end, attrs: html.slice(start + name.length + 1, open), body: html.slice(open + 1, close) });
+    at = end;
+  }
+}
+
+/** The first `prefix` in `lower` from `at` that white space, `/`, `>` or the end follows: that tag, not a longer name. */
+function tagAt(lower: string, prefix: string, at: number): number {
+  for (let i = lower.indexOf(prefix, at); i !== -1; i = lower.indexOf(prefix, i + 1)) {
+    const next = lower.charAt(i + prefix.length);
+    if (next === '' || next === '/' || next === '>' || next.trim() === '') return i;
+  }
+  return -1;
+}
+
+/** Where a tag whose name ends just before `from` ends: its `>`, outside quoted attribute values. */
+function endOfTag(html: string, from: number): number {
+  let quote = '';
+  for (let i = from; i < html.length; i++) {
+    const c = html.charAt(i);
+    if (quote !== '') {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '>') return i;
+  }
+  return -1;
+}
+
+/** `html` with each `<name …>…</name>` element in it replaced by a space. */
+function withoutElements(html: string, name: string): string {
+  let out = '';
+  let at = 0;
+  for (const e of elementsOf(html, name)) {
+    out += `${html.slice(at, e.start)} `;
+    at = e.end;
+  }
+  return out + html.slice(at);
+}
+
 /** One page the build renders, as `site/build.mjs` returns it. */
 interface Page {
   readonly locale: string;
@@ -154,7 +227,7 @@ describe('four plans, and past Large we talk (the owner, 2026-11-24)', () => {
    * the name (`</SCRIPT >`, `</script foo>`): CodeQL's js/bad-tag-filter.
    */
   const words = (html: string) =>
-    html.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>/gi, ' ').replace(/<[^>]+>/g, ' ');
+    withoutElements(html, 'script').replace(/<[^>]+>/g, ' ');
 
   it('reads a page without its scripts, whatever the case of their tags', () => {
     const read = words('<p>a</p><SCRIPT>no</SCRIPT ><script type="module">no</script foo>b');
@@ -616,7 +689,7 @@ describe('both locales are complete', () => {
   it('writes Dutch on every Dutch page: its own link words, a decimal comma, and e-mail for mail', async () => {
     const dutch = [...(await renderedPages()), ...(await alphaBuild())].filter((p) => p.file.startsWith('nl/'));
     const seen = (html: string) =>
-      (html.split('<main')[1] ?? '').replace(/<script\b[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ');
+      withoutElements(html.split('<main')[1] ?? '', 'script').replace(/<[^>]+>/g, ' ');
     for (const page of dutch) {
       expect(seen(page.html), `${page.file} says "talk to us"`).not.toMatch(/talk to us/i);
       expect(seen(page.html).match(/€\d+\.\d+/g) ?? [], `${page.file} writes a price the English way`).toEqual([]);
@@ -642,7 +715,8 @@ describe('both locales are complete', () => {
     expect(pages.map((p) => p.file)).not.toContain('nl/schatting.html');
     for (const page of pages) {
       expect(page.html, `${page.file} links the estimate`).not.toMatch(/estimate\.html|schatting\.html/);
-      expect(page.html, `${page.file} still runs the estimate's script`).not.toMatch(/<script>|calc-config/);
+      expect(page.html, `${page.file} still runs the estimate's script`).not.toContain('<script>');
+      expect(page.html, `${page.file} still carries the estimate's configuration`).not.toContain('calc-config');
     }
     expect(html('how-it-works.html')).toContain('<a href="./pricing.html">The pricing page</a> says what it costs');
     expect(html('nl/hoe-het-werkt.html')).toContain('<a href="./prijzen.html">De prijzenpagina</a> laat zien wat het kost');
@@ -1749,11 +1823,7 @@ describe('the count before a migration has the app’s name (the owner, 2026-10-
   const LEGAL = ['privacy', 'terms', 'alpha'];
   /** What a visitor reads: the page without its scripts, styles and tags. */
   const visible = (html: string): string =>
-    html
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, ' ')
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/g, ' ')
-      .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<[^>]+>/g, ' ');
+    withoutComments(withoutElements(withoutElements(html, 'script'), 'style')).replace(/<[^>]+>/g, ' ');
 
   it('says neither old name on any page but the legal texts', async () => {
     const pages = (await renderedPages()).filter((p) => !LEGAL.includes(p.key));

@@ -88,9 +88,64 @@ function urlsOf(xml: string): Array<{ loc: string; alternates: Record<string, st
   }));
 }
 
-/** Every `<script …>…</script>` a page carries, its opening tag and its body. */
-const scriptsOf = (html: string) =>
-  [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)].map(([, attrs, body]) => ({ attrs: attrs!, body: body! }));
+/** Every `<script …>…</script>` a page carries, its opening tag's attributes and its body. */
+const scriptsOf = (html: string) => elementsOf(html, 'script').map(({ attrs, body }) => ({ attrs, body }));
+
+/**
+ * Every `<name …>…</name>` element in `html`: where it starts and ends, its start tag's attributes as
+ * written, and its body. Found the way an HTML parser ends such an element, in any case, rather than
+ * by a regular expression (CodeQL's "bad HTML filtering regexp"): it runs from `<name` to the first
+ * `</name` that white space, `/` or `>` follows, up to that tag's `>`.
+ */
+function elementsOf(html: string, name: string): { start: number; end: number; attrs: string; body: string }[] {
+  const lower = html.toLowerCase();
+  const found: { start: number; end: number; attrs: string; body: string }[] = [];
+  for (let at = 0; ; ) {
+    const start = tagAt(lower, `<${name}`, at);
+    if (start === -1) return found;
+    const open = endOfTag(html, start + name.length + 1);
+    if (open === -1) return found;
+    const close = tagAt(lower, `</${name}`, open + 1);
+    if (close === -1) return found;
+    const shut = endOfTag(html, close + name.length + 2);
+    const end = shut === -1 ? html.length : shut + 1;
+    found.push({ start, end, attrs: html.slice(start + name.length + 1, open), body: html.slice(open + 1, close) });
+    at = end;
+  }
+}
+
+/** The first `prefix` in `lower` from `at` that white space, `/`, `>` or the end follows: that tag, not a longer name. */
+function tagAt(lower: string, prefix: string, at: number): number {
+  for (let i = lower.indexOf(prefix, at); i !== -1; i = lower.indexOf(prefix, i + 1)) {
+    const next = lower.charAt(i + prefix.length);
+    if (next === '' || next === '/' || next === '>' || next.trim() === '') return i;
+  }
+  return -1;
+}
+
+/** Where a tag whose name ends just before `from` ends: its `>`, outside quoted attribute values. */
+function endOfTag(html: string, from: number): number {
+  let quote = '';
+  for (let i = from; i < html.length; i++) {
+    const c = html.charAt(i);
+    if (quote !== '') {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '>') return i;
+  }
+  return -1;
+}
+
+/** `html` with each `<name …>…</name>` element in it replaced by a space. */
+function withoutElements(html: string, name: string): string {
+  let out = '';
+  let at = 0;
+  for (const e of elementsOf(html, name)) {
+    out += `${html.slice(at, e.start)} `;
+    at = e.end;
+  }
+  return out + html.slice(at);
+}
 
 /** A page's JSON-LD, parsed, flattened out of `@graph`. */
 function dataOf(html: string): Json[] {
@@ -105,10 +160,16 @@ function dataOf(html: string): Json[] {
 
 /** What a visitor reads: the page without its scripts and tags. */
 const seen = (html: string) =>
-  html
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, ' ')
+  withoutElements(html, 'script')
     .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ');
+
+/**
+ * An attribute value as a reader gets it: `&amp;`, `&quot;` and `&#39;` decoded in one pass, so a
+ * written `&amp;quot;` reads `&quot;`, not `"` (decoding `&amp;` first would decode it twice).
+ */
+const ENTITIES: Record<string, string> = { '&amp;': '&', '&quot;': '"', '&#39;': "'" };
+const unescaped = (value: string) => value.replace(/&amp;|&quot;|&#39;/g, (entity) => ENTITIES[entity] ?? entity);
 
 /** Every string anywhere in a JSON value. */
 const stringsIn = (v: unknown): string[] =>
@@ -201,7 +262,7 @@ describe('structured data (JSON-LD)', () => {
       expect(web.publisher).toEqual({ '@id': `${PUBLIC_SITE_URL}/#organization` });
       // The description is the page's own, in its language.
       const description = /<meta name="description" content="([^"]*)"/.exec(home.html)![1]!;
-      expect(web.description).toBe(description.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'"));
+      expect(web.description).toBe(unescaped(description));
     }
   });
 
