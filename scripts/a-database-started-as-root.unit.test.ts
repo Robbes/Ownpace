@@ -60,9 +60,12 @@
  *    one RUN takes libxml2 2.13.9-r5 (workplan 0166 T3, the owner's D3; -r3,
  *    Alpine's fix, until its mirror served -r5 on 2026-11-26), since
  *    2026-12-01 a second takes libcrypto3 and libssl3 3.5.10-r0 (with the fix
- *    for CVE-2026-124709, workplan 0119), and since 2026-12-02 a third takes
+ *    for CVE-2026-124709, workplan 0119), since 2026-12-02 a third takes
  *    busybox, busybox-binsh and ssl_client 1.37.0-r32 (with the fix for
- *    CVE-2026-140044, workplan 0119); each refuses a base that already
+ *    CVE-2026-140044, workplan 0119), 1.37.0-r35 since 2026-12-18 (with the
+ *    fixes for CVE-2026-38754 and CVE-2026-124747), and since 2026-12-18 a
+ *    fourth takes krb5-libs 1.22.4-r0 (with the fix for CVE-2026-137717,
+ *    workplan 0119); each refuses a base that already
  *    carries its fix, so it goes when the base moves;
  *    the documents say the build needs Alpine's mirror while it is there and
  *    Docker Hub alone once it has gone. Any `apk add` takes each package at the exact
@@ -415,15 +418,16 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     }
     // Alpine's packages (0119): the RUN that took four of them went with 18.7's base, which carries every
     // fix (2026-11-13). Since 2026-11-21 one RUN takes libxml2 again (workplan 0166 T3, D3), 2.13.9-r5 since 2026-11-26,
-    // since 2026-12-01 a second takes OpenSSL's two libraries, 3.5.10-r0 (0119, CVE-2026-124709), and since 2026-12-02
-    // a third takes BusyBox's three packages, 1.37.0-r32 (0119, CVE-2026-140044), and nothing else; whatever comes
+    // since 2026-12-01 a second takes OpenSSL's two libraries, 3.5.10-r0 (0119, CVE-2026-124709), since 2026-12-02
+    // a third takes BusyBox's three packages, 1.37.0-r35 (0119; CVE-2026-140044, CVE-2026-38754, CVE-2026-124747), and since
+    // 2026-12-18 a fourth takes krb5-libs 1.22.4-r0 (0119, CVE-2026-137717), and nothing else; whatever comes
     // back takes each package at the exact version its line names, and nothing that moves with the day.
     const added = (run: string) => dockerfileProblems(real.replace(/^(USER 70:70)$/m, `${run}\n$1`));
     const apkRuns = instructionLines(real).filter((l) => /(?:^|[^\w.-])apk\s/.test(l));
     expect(
       apkRuns.map((l) => [...l.matchAll(/\bapk add --no-cache ([^;]+);/g)].flatMap((m) => m[1]!.trim().split(/\s+/))),
-      "the Dockerfile takes Alpine's packages: the self-host quickstart, docs/testing.md, deploy/selfhost/README.md and docs/managed-bring-up.md say which, and this guard's header says what it reads. When the base carries libxml2 2.13.9-r3 or later the libxml2 RUN goes, when it carries libcrypto3 and libssl3 of its own, past 3.5.9-r0, the OpenSSL RUN goes, and when it carries busybox, busybox-binsh and ssl_client of its own, past 1.37.0-r31, the BusyBox RUN goes (each one's THE WAY OUT), and so does its entry here",
-    ).toEqual([['libxml2=2.13.9-r5'], ['libcrypto3=3.5.10-r0', 'libssl3=3.5.10-r0'], ['busybox=1.37.0-r32', 'busybox-binsh=1.37.0-r32', 'ssl_client=1.37.0-r32']]);
+      "the Dockerfile takes Alpine's packages: the self-host quickstart, docs/testing.md, deploy/selfhost/README.md and docs/managed-bring-up.md say which, and this guard's header says what it reads. When the base carries libxml2 2.13.9-r3 or later the libxml2 RUN goes, when it carries libcrypto3 and libssl3 of its own, past 3.5.9-r0, the OpenSSL RUN goes, when it carries busybox, busybox-binsh and ssl_client of its own, past 1.37.0-r31, the BusyBox RUN goes, and when it carries krb5-libs of its own, past 1.22.3-r0, the krb5-libs RUN goes (each one's THE WAY OUT), and so does its entry here",
+    ).toEqual([['libxml2=2.13.9-r5'], ['libcrypto3=3.5.10-r0', 'libssl3=3.5.10-r0'], ['busybox=1.37.0-r35', 'busybox-binsh=1.37.0-r35', 'ssl_client=1.37.0-r35'], ['krb5-libs=1.22.4-r0']]);
     // The RUN refuses a base that already carries the fix, and checks what the add left (its own checks).
     expect(apkRuns[0], 'the RUN reads the version before the add and refuses any but 2.13.9-r2').toMatch(/was="\$\(installed libxml2\)"; +if \[ "\$was" != 2\.13\.9-r2 \]; then [^;]*; exit 1; fi; +apk add --no-cache libxml2=2\.13\.9-r5;/);
     expect(apkRuns[0], 'and the version after it, which must be 2.13.9-r5').toMatch(/now="\$\(installed libxml2\)"; +if \[ "\$now" != 2\.13\.9-r5 \]; then [^;]*; exit 1; fi;/);
@@ -433,9 +437,13 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     expect(apkRuns[1], 'and both after it, which must be 3.5.10-r0').toMatch(/; +for pkg in libcrypto3 libssl3; do +now="\$\(installed "\$pkg"\)"; +if \[ "\$now" != 3\.5\.10-r0 \]; then [^;]*; exit 1; fi; +done;/);
     expect(apkRuns[1], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
     // The BusyBox RUN the same way, for each of its three packages.
-    expect(apkRuns[2], 'the BusyBox RUN reads the three versions before the add and refuses any but 1.37.0-r31').toMatch(/for pkg in busybox busybox-binsh ssl_client; do +was="\$\(installed "\$pkg"\)"; +if \[ "\$was" != 1\.37\.0-r31 \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache busybox=1\.37\.0-r32 busybox-binsh=1\.37\.0-r32 ssl_client=1\.37\.0-r32;/);
-    expect(apkRuns[2], 'and the three after it, which must be 1.37.0-r32').toMatch(/; +for pkg in busybox busybox-binsh ssl_client; do +now="\$\(installed "\$pkg"\)"; +if \[ "\$now" != 1\.37\.0-r32 \]; then [^;]*; exit 1; fi; +done;/);
+    expect(apkRuns[2], 'the BusyBox RUN reads the three versions before the add and refuses any but 1.37.0-r31').toMatch(/for pkg in busybox busybox-binsh ssl_client; do +was="\$\(installed "\$pkg"\)"; +if \[ "\$was" != 1\.37\.0-r31 \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache busybox=1\.37\.0-r35 busybox-binsh=1\.37\.0-r35 ssl_client=1\.37\.0-r35;/);
+    expect(apkRuns[2], 'and the three after it, which must be 1.37.0-r35').toMatch(/; +for pkg in busybox busybox-binsh ssl_client; do +now="\$\(installed "\$pkg"\)"; +if \[ "\$now" != 1\.37\.0-r35 \]; then [^;]*; exit 1; fi; +done;/);
     expect(apkRuns[2], "and reads them from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
+    // The krb5-libs RUN as the libxml2 one, for its one package.
+    expect(apkRuns[3], 'the krb5-libs RUN reads the version before the add and refuses any but 1.22.3-r0').toMatch(/was="\$\(installed krb5-libs\)"; +if \[ "\$was" != 1\.22\.3-r0 \]; then [^;]*; exit 1; fi; +apk add --no-cache krb5-libs=1\.22\.4-r0;/);
+    expect(apkRuns[3], 'and the version after it, which must be 1.22.4-r0').toMatch(/now="\$\(installed krb5-libs\)"; +if \[ "\$now" != 1\.22\.4-r0 \]; then [^;]*; exit 1; fi;/);
+    expect(apkRuns[3], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
     const pinned ='apk add --no-cache krb5-libs=1.22.3-r0 libxslt=1.1.43-r4';
     const apk = (to: string) => added(`RUN ${to}`);
     expect(apk(pinned), 'each package at its exact version, with --no-cache').toEqual([]);

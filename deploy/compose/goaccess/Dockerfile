@@ -6,7 +6,7 @@
 # v0.76.1's table), and upstream's Dockerfile at `master` still says
 # `FROM alpine:3.20` in both stages (read on 2026-10-25). Alpine's own package
 # is GoAccess 1.10.2 on 3.24, and 1.12 only on edge. So this is upstream's own
-# Dockerfile at the tag v1.12, with six changes and no other:
+# Dockerfile at the tag v1.12, with seven changes and no other:
 #
 #   1. Both stages start from a supported Alpine, by exact tag and the digest
 #      of its index. The pin taken on 2026-12-07 is 3.25.0: its index, read
@@ -15,7 +15,8 @@
 #      carries musl 1.2.6-r7, openssl 3.5.10-r0, zlib 1.4-r0 and busybox
 #      1.38.0-r9, each at or past its fix (CVE-2026-107891 in musl 1.2.6-r3,
 #      CVE-2026-124709 in openssl 3.5.10-r0, CVE-2026-140044 in busybox
-#      1.37.0-r32).
+#      1.37.0-r32). BusyBox's CVE-2026-124747, read on 2026-12-18, is fixed
+#      in 1.38.0-r12, after this base: change 7.
 #      Dependabot moves this pin, tag and digest together, a new Alpine line
 #      included, in a pull request of its own (.github/dependabot.yml), and
 #      that pull request builds this file (.github/workflows/script-images.yml).
@@ -56,6 +57,25 @@
 #      libraries is left, or if the binary loads one. Nothing can install a
 #      package in the image after that, and nothing needs to: a change is a
 #      new build from this file.
+#   7. BusyBox 1.38.0-r12 or later (since 2026-12-18, workplan 0119). The
+#      base's busybox and busybox-binsh are 1.38.0-r9, which the image scan
+#      read at CVE-2026-124747 that day, one high each, fixed in 1.38.0-r12
+#      (Security Scan run 50339067599); Alpine's 3.25.1 of 2026-12-16 still
+#      carries r9. So the run stage's first RUN takes the fix from Alpine's
+#      signed repository, under the three-day floor's exception for a
+#      security fix (docs/security-fix-fast-path.md, switch 2). A floor, not
+#      an exact version: site-visits.sh builds this file on the machine that
+#      counts, and Alpine's mirror keeps only a package's newest build, so an
+#      exact version it had replaced would stop the count at its build. It
+#      comes before anything that changes from one build to the next, so a
+#      machine's build cache keeps it, and reads apk's own database:
+#        - before, both must be older than 1.38.0-r12. A base that carries
+#          the fix (a newer Alpine, which Dependabot offers) stops the build
+#          there, and THE WAY OUT is to delete that RUN and this item;
+#        - after, both must be 1.38.0-r12 or later.
+#      ssl_client, BusyBox's third package in the base, goes with change 6.
+#      Until then a build of this image needs Alpine's mirror
+#      (dl-cdn.alpinelinux.org) as well as Docker Hub.
 #
 # The configure flags, the compiler, the volume, the port, the entrypoint and
 # the command are upstream's, so GoAccess behaves as the 1.12 the script was
@@ -104,6 +124,22 @@ RUN ldd /dist/usr/bin/goaccess && echo "Dependencies checked"
 
 # Runtime stage
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+# Not upstream's: BusyBox 1.38.0-r12 or later (the header's change 7), first,
+# so a machine's build cache keeps it. It runs as root, before the USER line
+# below, and before change 6 takes apk away.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    for pkg in busybox busybox-binsh; do \
+      was="$(installed "$pkg")"; \
+      if [ -z "$was" ] || [ "$(apk version -t "$was" 1.38.0-r12)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 1.38.0-r12: the base carries the fix, so this RUN goes (THE WAY OUT, the header's change 7)" >&2; exit 1; fi; \
+    done; \
+    apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12'; \
+    for pkg in busybox busybox-binsh; do \
+      now="$(installed "$pkg")"; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.38.0-r12)" = '<' ]; then echo "$pkg is '$now' after the add, older than 1.38.0-r12" >&2; exit 1; fi; \
+      echo "$pkg $now"; \
+    done
+# The libraries the binary loads, and tzdata (the header's change 3).
 RUN apk add --no-cache \
     libintl \
     libmaxminddb-libs \
