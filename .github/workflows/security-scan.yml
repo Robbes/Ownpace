@@ -1203,7 +1203,19 @@ jobs:
       # Release's preflight, which reads the newest such run on main at the
       # commit it tags and refuses the tag on it (release-preflight.mjs,
       # image-scan-clear); the log carries the same file, folded.
-      - name: Every image has a report, and one issue per image past its end of life
+      #
+      # A RELEASE THAT WOULD BE REFUSED (2026-12-18, workplan 0119). The
+      # gate's ::warning:: leaves the run green, and from 2026-12-16 to
+      # 2026-12-18 three scheduled runs said a release would be refused and
+      # nothing else did. So on main `--issue` also keeps one issue, "A
+      # release from main would be refused by the image scan"
+      # (image-scan.mjs, REFUSAL_ISSUE_TITLE): opened while anything would
+      # refuse a release from this commit, edited by each run that still
+      # reads a refusal, with a comment when one is new, and closed by the
+      # first run that reads none. A run with a missing report and nothing
+      # else refusing touches it not at all: that run fails already.
+      # Held by scripts/a-refusal-in-a-green-run.unit.test.ts.
+      - name: Every image has a report, one issue per image past its end of life, and one while a release would be refused
         if: always()
         env:
           GH_TOKEN: ${{ github.token }}

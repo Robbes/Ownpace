@@ -2,7 +2,28 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: a release the image scan would refuse is an issue, no longer only a warning in a green
+run.** The scheduled Security Scan runs on `main` of 2026-12-16 (#7555, run 49852200209), 2026-12-17
+(#7556, run 50055340354) and 2026-12-18 (#7557, run 50293815686), all at `9d56c781`, each said a
+release from `main` would be refused, by 14, then 32, then 49 findings, and each stayed green, as
+the gate's runs do. The refusal was a `::warning::` and the first section of the summary, the runs
+were read by their colour, and it was first read on 2026-12-18: read that way, it would have waited
+for the morning of a tag. On `main` the report job's `--issue` now also keeps one issue, *A release
+from main would be refused by the image scan* (`scripts/image-scan.mjs`, `refusalIssue`,
+`REFUSAL_ISSUE_TITLE`):
+- **opened** while a finding blocks, an entry of the accept list is past its last day, or the list
+  has a problem of its own, each named one by one with the two ways out;
+- **edited** by each run that still reads a refusal, with a comment when something new refuses,
+  which notifies where an edit does not;
+- **closed** by the first run that reads nothing a release would refuse;
+- **left as it is** by a run with a report missing and nothing else refusing: that run fails
+  already, and a scan that did not happen proves nothing either way.
+
+The runs stay green: a CVE published overnight still never turns `main` red. docs/release.md §1
+names the issue; `scripts/a-refusal-in-a-green-run.unit.test.ts` holds it, and 12 of its cases
+failed before the change.
 
 **2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
 Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's

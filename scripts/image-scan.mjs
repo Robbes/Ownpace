@@ -69,7 +69,11 @@
  *           and one issue, kept open while it lasts and closed when it ends,
  *           by a run on main only (`ISSUES_REF`): a run dispatched on a pull
  *           request's branch scans that branch's images, and its report says
- *           what it found and touches no issue.
+ *           what it found and touches no issue. Since 2026-12-18 a run on
+ *           main also keeps one issue while a release from its commit would
+ *           be refused (`refusalIssue`, `REFUSAL_ISSUE_TITLE`): for three
+ *           days the refusal was a warning in a green run, and nobody read
+ *           it (scripts/a-refusal-in-a-green-run.unit.test.ts).
  *           Findings fail nothing: a CVE published upstream on a Sunday
  *           cannot turn main red. They go to code scanning as SARIF, one
  *           category per image, except a test-only image's (the tiers,
@@ -156,6 +160,14 @@ export const OWNPACE_IMAGES = ['api', 'web', 'selfhost', 'worker'];
 
 /** Every image issue's title starts with this, and ends with the image's name. */
 export const ISSUE_PREFIX = "An image's operating system is past its end of life: ";
+
+/**
+ * The one issue a run on main keeps while a release from its commit would be
+ * refused (`refusalIssue`; a refusal in a green run, workplan 0119,
+ * 2026-12-18). It never starts with `ISSUE_PREFIX`, whose strays the same run
+ * closes.
+ */
+export const REFUSAL_ISSUE_TITLE = 'A release from main would be refused by the image scan';
 
 /**
  * The only ref whose run keeps the issues: main, where the schedule runs and
@@ -1221,6 +1233,73 @@ export function withGate(lines, gate) {
   return at < 0 ? [...lines, '', ...gate] : [...lines.slice(0, at), ...gate, '', ...lines.slice(at)];
 }
 
+/**
+ * The release gate's issue, as `keepIssue` keeps it (a refusal in a green run,
+ * workplan 0119, 2026-12-18): `behind` while a release from the commit would be
+ * refused, by a finding that blocks, an entry of the accept list past its last
+ * day, or a problem of the list itself; `current` once nothing refuses; and
+ * `error`, which touches nothing, while a gated image has no report and nothing
+ * else refuses: that run fails already, and a scan that did not happen proves
+ * nothing either way. What refuses, one by one, is also its `news`, so one that
+ * the open issue's body does not hold yet is a comment, which notifies, where
+ * an edit does not. `problems` are the accept list's own (`readAccepted`);
+ * `commit` is the commit the run read, `run` its address.
+ */
+export function refusalIssue(j, problems = [], { commit = '', run = '' } = {}) {
+  const at = commit ? `\`${plain(commit).slice(0, 12)}\`` : 'its commit';
+  const from = `the image scan of \`main\` at ${at}${run ? ` (${plain(run)})` : ''}`;
+  const refusing = [
+    ...j.blocking.map((b) => `- \`${b.image}\`: ${findingText(b.finding)}`),
+    ...j.expired.map((e) => `- The accept list's entry for ${entryKey(e)} held to ${e.expires}, and that day has passed.`),
+    ...problems.map((p) => `- The accept list: ${plain(p)}`),
+  ];
+  const missing = j.missing.map((name) => `- \`${name}\` has no report.`);
+  const closing = `Nothing a release would refuse: ${from} reads nothing a release would refuse.`;
+  if (refusing.length === 0) {
+    return missing.length
+      ? { state: 'error', pin: commit, newest: commit, error: `${count(missing.length, 'gated image')} without a report`, closing }
+      : { state: 'current', pin: commit, newest: commit, closing };
+  }
+  const { said } = gateVerdict({ ...j, clear: false });
+  const body = [
+    `**${said}**`,
+    '',
+    `So says ${from}. Release's preflight refuses a tag while an image it ships has a critical or high finding with a fixed version that \`scripts/image-scan-accepted.json\` does not accept to a day not yet past, and while an entry of that list is past its last day (docs/release.md, section 1). The scan's run stays green whatever it finds, so between releases this issue is where a refusal is said.`,
+    '',
+    'What refuses it, one by one:',
+    '',
+    ...refusing,
+    ...(missing.length ? ['', 'Not read by this run, which fails for it:', '', ...missing] : []),
+    '',
+    'Each goes one of two ways, in a pull request:',
+    '',
+    "- **A fix**: the pin or the floor that takes the fixed version. A move that clears a finding the scan reads on the current pin is taken under the three-day floor's exception for a security fix (`docs/security-fix-fast-path.md`, switch 2), with no waiver.",
+    "- **The owner's acceptance**, while nothing of ours can fix it: an entry of `scripts/image-scan-accepted.json` in the owner's words, to a day at most 30 days after the decision. An entry past its last day goes, or is extended in the owner's new words.",
+    '',
+    'This issue is kept by the image scan in `.github/workflows/security-scan.yml` (daily, and on dispatch), from runs on `main` only. It is updated while a release from `main` would be refused, with a comment when something new refuses it, and closed when nothing does.',
+  ].join('\n');
+  return {
+    state: 'behind',
+    pin: commit,
+    newest: commit,
+    body,
+    news: refusing,
+    update: (fresh) => [`New since this issue was written, by ${from}:`, '', ...fresh].join('\n'),
+    closing,
+  };
+}
+
+/**
+ * Every issue a run on main keeps (`--issue`): one per image past its end of
+ * life (`keepIssues`), and the release gate's (`refusalIssue`), under
+ * `REFUSAL_ISSUE_TITLE`. Each outcome is a line, the gate's as `release gate:`.
+ */
+export function keepReportIssues(images, summary, judged, problems, gh, where = {}) {
+  const lines = keepIssues(images, summary, gh);
+  lines.push(`release gate: ${keepIssue(refusalIssue(judged, problems, where), gh, REFUSAL_ISSUE_TITLE)}`);
+  return lines;
+}
+
 // ------------------------------------- a pull request that changes an image --
 
 /**
@@ -1351,8 +1430,9 @@ async function main(argv, env) {
       if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${line}\n`);
     } else if (flags.has('--issue')) {
       const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' });
+      const run = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : '';
       try {
-        for (const line of keepIssues(images, summary, gh)) console.log(`issue, ${line}`);
+        for (const line of keepReportIssues(images, summary, judged, problems, gh, { commit: env.GITHUB_SHA ?? '', run })) console.log(`issue, ${line}`);
       } catch (error) {
         console.error(`issue: ${error instanceof Error ? error.message : String(error)}`);
         failed = true;

@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **A release the image scan would refuse is an issue, no longer only a warning in a green run**
+  (workplan 0119). The daily image scan says first what a release from its commit would refuse, and
+  its run stays green whatever it finds. From 2026-12-16 to 2026-12-18 three scheduled runs on
+  `main` said a release would be refused, by 14, then 32, then 49 findings, and nothing else said
+  it. Now a run on `main` that reads a refusal also keeps one issue open, *A release from main would
+  be refused by the image scan*: what refuses, one by one, and the two ways out, a fix under
+  `docs/security-fix-fast-path.md` or the owner's acceptance in `scripts/image-scan-accepted.json`.
+  A later run edits it, comments when something new refuses, and closes it once nothing does.
+  `scripts/a-refusal-in-a-green-run.unit.test.ts` holds it. Nothing deployed changes.
+
 ## [0.2.0-alpha.32] - 2026-12-13
 
 A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from
