@@ -44,11 +44,14 @@
  * what the list accepts and until when, and an entry past its day. What the
  * report job says and writes for the preflight (`image-gate.json`, kept as
  * the run's artifact `image-gate`), run from the command line as the job runs
- * it, and that it fails nothing for a finding. The command a pull request's
- * leg runs on one image. The workflow's steps that carry it.
+ * it, and that it fails nothing for a finding, nor for an issue GitHub did
+ * not let it keep (2026-12-18: the preflight reads the report job's result as
+ * "every image left a report", so only a report that is missing may fail
+ * it; `a-refusal-in-a-green-run` holds how an issue is kept). The command a
+ * pull request's leg runs on one image. The workflow's steps that carry it.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -73,6 +76,7 @@ import {
   gateLines,
   gatesRelease,
   judgeGate,
+  main,
   readAccepted,
   readGateDocument,
   readReport,
@@ -452,6 +456,36 @@ describe('the report job and a pull request’s leg, from the command line', () 
     expect(doc).toMatchObject({ commit: 'd'.repeat(40), ref: 'refs/heads/main', run: '1' });
     // And the log carries the document, folded, so it can be read from the run without its artifact.
     expect(r.stdout).toContain(`::group::${GATE_FILE}, what Release's preflight reads`);
+  });
+
+  it('the report exits 0 and writes image-gate.json with every report read, though GitHub let it keep no issue: only a missing report fails it (2026-12-18)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'image-gate-'));
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const files = { ...REPORTS, 'trivy-image-postgres-selfhost.json': trivy('db (alpine 3.24.4)', 'os-pkgs', []), 'accepted.json': accepted };
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+      const env = { IMAGES: JSON.stringify(IMAGES), GITHUB_SHA: 'd'.repeat(40), GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '1' };
+      const args = ['report', dir, '--issue', '--gate', join(dir, GATE_FILE), '--accepted', join(dir, 'accepted.json')];
+      // A GitHub that answers no call, as `gh` says it; the pause between two tries waits for nothing.
+      const io = {
+        gh: (): string => {
+          throw Object.assign(new Error('Command failed: gh issue list'), { stderr: 'HTTP 503: Service Unavailable\n' });
+        },
+        pause: () => undefined,
+      };
+      expect(await main(args, env, io)).toBe(0);
+      // What the preflight reads is whole, and its verdict is the document's, whatever became of the issue.
+      const doc = readGateDocument(readFileSync(join(dir, GATE_FILE), 'utf8'));
+      expect(doc.images.every((i) => i.report)).toBe(true);
+      expect(judgeGate(doc, [entry({}, TODAY)], TODAY).blocking).toHaveLength(5);
+      expect(out.mock.calls.map((call) => String(call[0]))).toContainEqual(expect.stringMatching(/^::warning::issue, every issue: not kept\. gh issue list failed in 3 tries \(the last: HTTP 503: Service Unavailable\)/));
+      // And a report that is missing still fails it, as it did.
+      rmSync(join(dir, 'trivy-image-zitadel.json'));
+      expect(await main(args, env, io)).toBe(1);
+    } finally {
+      out.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("a pull request's leg fails on a finding a release would refuse, naming it, and passes on one the list accepts", () => {

@@ -40,23 +40,59 @@
  *
  * Still no failure for a finding, and still no issue from any other ref: a run
  * on a pull request's branch says what it found and keeps none.
+ *
+ * ## An issue is bookkeeping, and never the run's verdict (2026-12-18)
+ *
+ * Read the same day, before a release met it. Any error thrown while the
+ * issues were kept failed the report job, though every report had been read
+ * and `image-gate.json` written. So one `gh` call that GitHub answers with a
+ * 5xx, on the scan of a release's commit, which reads nothing to refuse and
+ * has only to close this issue, would have had Release's preflight refuse the
+ * tag over a report job that "left no report". The first call that failed
+ * also ended the keeping, so one image's issue could keep this one from being
+ * written at all; and every image's issue listed the open issues again.
+ *
+ * Now the report job fails for a report that is missing or cannot be read,
+ * and for nothing an issue does:
+ *
+ *  - EACH CALL IS ASKED AGAIN after a pause (`patient`, `RETRY_PAUSES`: three
+ *    tries). A create is looked for before it is sent again: one that failed
+ *    may have happened, and a second issue under one title would stay open
+ *    with the first's old words;
+ *  - EACH ISSUE IS KEPT ON ITS OWN, from one read of the open issues, this
+ *    one first (`keepReportIssues`): one that cannot be kept leaves the
+ *    others kept;
+ *  - ONE THAT STILL CANNOT BE KEPT IS SAID, in a `::warning::` and in the job
+ *    summary, and the next run on `main` keeps it;
+ *  - THE CALLS HAVE TWO MINUTES IN ALL (`ISSUE_SECONDS`), and one `gh` twenty
+ *    seconds (`GH_SECONDS`). Past the two minutes no try is started, so a
+ *    GitHub that answers nothing cannot hold the job to its five-minute
+ *    limit: there it would end cancelled, and the preflight refuses over a
+ *    report job that was cancelled as it did over one that failed.
  */
 
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { parse as parseYaml } from 'yaml';
 
 import {
   ACCEPT_BY,
+  GH_SECONDS,
   ISSUE_PREFIX,
+  ISSUE_SECONDS,
   ISSUES_REF,
   REFUSAL_ISSUE_TITLE,
+  RETRY_PAUSES,
   gateDocument,
   judgeGate,
   keepReportIssues,
+  main,
+  patient,
+  readGateDocument,
   refusalIssue,
   summarize,
   type AcceptEntry,
@@ -277,8 +313,10 @@ describe('the issue, as a run on main keeps it', () => {
     const { judgement, summary } = judged(ALL);
     const eol: Issue = { number: 3, title: `${ISSUE_PREFIX}gone`, body: 'old', state: 'open' };
     const { gh, calls } = fakeGh([eol]);
-    const lines = keepReportIssues(IMAGES, summary, judgement, [], gh, WHERE);
-    expect(lines).toContain('release gate: opened');
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], gh, WHERE);
+    expect(kept).toContainEqual({ name: 'release gate', outcome: 'opened' });
+    expect(kept).toContainEqual({ name: 'gone', outcome: 'closed, no longer scanned' });
+    expect(kept.filter((k) => 'error' in k)).toEqual([]);
     // The stray end-of-life issue of an image no longer scanned is closed as before.
     expect(calls).toContainEqual(['issue', 'close', '3', '--comment', expect.stringContaining('No image of this name')]);
     expect(calls).toContainEqual(['issue', 'create', '--title', REFUSAL_ISSUE_TITLE, '--body', expect.stringContaining('would be refused')]);
@@ -349,6 +387,294 @@ describe('the report command keeps it on main, and on no other ref', () => {
   });
 });
 
+// ------------------------------------- an issue never decides the run ---
+
+type Fault = 'refused' | 'lost';
+
+/**
+ * GitHub's issues as `gh` reaches them, with a fault where `fault` names one for the nth call of
+ * its kind: `refused`, nothing happened; `lost`, it happened and the answer did not arrive. A
+ * fault reads as the GitHub CLI's failure does: the command, and its own words on stderr.
+ */
+function hub(issues: Issue[], fault: (args: string[], nth: number) => Fault | undefined = () => undefined) {
+  const asked: string[][] = [];
+  const apply = (args: string[]): string => {
+    const verb = args[1];
+    if (verb === 'list') {
+      const fields = (args[args.indexOf('--json') + 1] ?? '').split(',');
+      return JSON.stringify(issues.filter((i) => i.state === 'open').map((i) => Object.fromEntries(fields.map((f) => [f, i[f as keyof Issue]]))));
+    }
+    const body = args[args.indexOf('--body') + 1] ?? '';
+    const issue = issues.find((i) => String(i.number) === args[2]);
+    if (verb === 'create') issues.push({ number: 100 + issues.length, title: args[args.indexOf('--title') + 1]!, body, state: 'open' });
+    if (verb === 'edit') issue!.body = body;
+    if (verb === 'close') issue!.state = 'closed';
+    return '';
+  };
+  const gh = (args: string[]) => {
+    asked.push(args);
+    const what = fault(args, asked.filter((a) => a[1] === args[1]).length);
+    if (what === 'lost') apply(args);
+    if (what) throw Object.assign(new Error(`Command failed: gh ${args.join(' ')}`), { stderr: 'HTTP 502: Server Error (https://api.github.com/graphql)\n' });
+    return apply(args);
+  };
+  return { gh, asked, count: (verb: string) => asked.filter((a) => a[1] === verb).length };
+}
+
+/** A pause that waits for nothing and records what it was asked for. */
+function noWait() {
+  const pauses: number[] = [];
+  return { pauses, pause: (ms: number) => void pauses.push(ms) };
+}
+
+/**
+ * A clock that moves only when told to: by a pause, and by each `gh`, which takes `seconds`, its
+ * whole limit, as a call GitHub does not answer does. `github` is the `hub` it slows.
+ */
+function slowly(github: ReturnType<typeof hub>, seconds = GH_SECONDS) {
+  let at = 0;
+  return {
+    now: () => at,
+    pause: (ms: number) => void (at += ms),
+    gh: (args: string[]) => {
+      at += seconds * 1000;
+      return github.gh(args);
+    },
+    seconds: () => at / 1000,
+  };
+}
+
+const WHY = 'HTTP 502: Server Error (https://api.github.com/graphql)';
+/** The scan of a release's commit: every report read, and nothing a release would refuse. */
+const CLEAR = { 'trivy-image-nginx.json': NGINX_FIXED, 'trivy-image-zitadel.json': trivy('app/zitadel', 'lang-pkgs', [], { Family: '', Name: '' }), 'trivy-image-mailpit.json': MAILPIT };
+
+describe('an issue call that fails is asked again, and never decides the run (2026-12-18)', () => {
+  it('pauses for seconds, not minutes, between three tries', () => {
+    expect(RETRY_PAUSES).toEqual([2, 5]);
+  });
+
+  it("closes the gate's issue on the second try, when GitHub refused the first: the scan of a release's commit", () => {
+    const open: Issue = { number: 7, title: REFUSAL_ISSUE_TITLE, body: 'old', state: 'open' };
+    const { judgement, summary } = judged(CLEAR);
+    expect(judgement.clear).toBe(true);
+    const github = hub([open], (args, nth) => (args[1] === 'close' && nth === 1 ? 'refused' : undefined));
+    const { pauses, pause } = noWait();
+    const said: string[] = [];
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], patient(github.gh, { pause, say: (line) => said.push(line) }), WHERE);
+    expect(kept).toContainEqual({ name: 'release gate', outcome: 'closed' });
+    expect(kept.filter((k) => 'error' in k)).toEqual([]);
+    expect(open.state).toBe('closed');
+    // One pause, the first and shorter one, and the try that failed is said, not swallowed.
+    expect(pauses).toEqual([RETRY_PAUSES[0]! * 1000]);
+    expect(said).toEqual([`gh issue close failed (try 1 of 3: ${WHY}); asking again in 2 seconds`]);
+  });
+
+  it('says which issue was not kept when its call fails every try, and keeps the others', () => {
+    const stray: Issue = { number: 3, title: `${ISSUE_PREFIX}gone`, body: 'old', state: 'open' };
+    const open: Issue = { number: 7, title: REFUSAL_ISSUE_TITLE, body: 'old', state: 'open' };
+    const { judgement, summary } = judged(CLEAR);
+    const github = hub([stray, open], (args) => (args[1] === 'close' && args[2] === '3' ? 'refused' : undefined));
+    const { pauses, pause } = noWait();
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], patient(github.gh, { pause }), WHERE);
+    expect(kept).toContainEqual({ name: 'gone', error: `gh issue close failed in 3 tries (the last: ${WHY})` });
+    expect(kept).toContainEqual({ name: 'release gate', outcome: 'closed' });
+    expect([stray.state, open.state]).toEqual(['open', 'closed']);
+    expect(pauses).toEqual(RETRY_PAUSES.map((s) => s * 1000));
+
+    // And the other way round: the gate's issue cannot be closed, and the one after it is closed all the same.
+    const stray2: Issue = { ...stray, state: 'open' };
+    const open2: Issue = { ...open, state: 'open' };
+    const other = hub([stray2, open2], (args) => (args[1] === 'close' && args[2] === '7' ? 'refused' : undefined));
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(other.gh, noWait()), WHERE)).toEqual([
+      { name: 'release gate', error: `gh issue close failed in 3 tries (the last: ${WHY})` },
+      { name: 'nginx', outcome: 'untouched' },
+      { name: 'zitadel', outcome: 'untouched' },
+      { name: 'mailpit', outcome: 'untouched' },
+      { name: 'gone', outcome: 'closed, no longer scanned' },
+    ]);
+    expect([stray2.state, open2.state]).toEqual(['closed', 'open']);
+  });
+
+  it('reads the open issues once for all of them, and keeps none, said once, when they cannot be read', () => {
+    const { judgement, summary } = judged(ALL);
+    const fine = hub([]);
+    keepReportIssues(IMAGES, summary, judgement, [], patient(fine.gh, noWait()), WHERE);
+    expect(fine.count('list')).toBe(1);
+    expect(fine.count('create')).toBe(1);
+
+    const down = hub([], (args) => (args[1] === 'list' ? 'refused' : undefined));
+    const { pauses, pause } = noWait();
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(down.gh, { pause }), WHERE)).toEqual([
+      { name: 'every issue', error: `gh issue list failed in 3 tries (the last: ${WHY})` },
+    ]);
+    // Three tries of the one read, and nothing written on a list nobody read.
+    expect(down.asked.map((a) => a[1])).toEqual(['list', 'list', 'list']);
+    expect(pauses).toEqual(RETRY_PAUSES.map((s) => s * 1000));
+  });
+
+  it('looks before it sends a create again: one that failed may have happened', () => {
+    const { judgement, summary } = judged(ALL);
+    // The create happened, and its answer did not arrive: a second one would open a second issue.
+    const issues: Issue[] = [];
+    const lost = hub(issues, (args, nth) => (args[1] === 'create' && nth === 1 ? 'lost' : undefined));
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(lost.gh, noWait()), WHERE)).toContainEqual({ name: 'release gate', outcome: 'opened' });
+    expect(lost.count('create')).toBe(1);
+    expect(issues.filter((i) => i.title === REFUSAL_ISSUE_TITLE)).toHaveLength(1);
+
+    // The create was refused, and nothing happened: the look finds none, and it is sent again.
+    const none: Issue[] = [];
+    const refused = hub(none, (args, nth) => (args[1] === 'create' && nth === 1 ? 'refused' : undefined));
+    expect(keepReportIssues(IMAGES, summary, judgement, [], patient(refused.gh, noWait()), WHERE)).toContainEqual({ name: 'release gate', outcome: 'opened' });
+    expect(refused.count('create')).toBe(2);
+    expect(none.filter((i) => i.title === REFUSAL_ISSUE_TITLE)).toHaveLength(1);
+  });
+
+  it('starts no try once the calls have taken two minutes in all, and says of each issue after that why it was not kept', () => {
+    // Four strays to close and the gate's issue, on a GitHub that takes every call to its limit and refuses every close.
+    const strays: Issue[] = ['a', 'b', 'c', 'd'].map((name, i) => ({ number: 3 + i, title: `${ISSUE_PREFIX}gone-${name}`, body: 'old', state: 'open' }));
+    const open: Issue = { number: 9, title: REFUSAL_ISSUE_TITLE, body: 'old', state: 'open' };
+    const { judgement, summary } = judged(CLEAR);
+    const github = hub([...strays, open], (args) => (args[1] === 'close' ? 'refused' : undefined));
+    const slow = slowly(github);
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], patient(slow.gh, { pause: slow.pause, now: slow.now }), WHERE);
+    const noTime = `this run's issue calls have used their ${ISSUE_SECONDS} seconds, so no more are asked`;
+    // The gate's issue first: it is the one that says a release would be refused.
+    expect(kept.filter((k) => 'error' in k)).toEqual([
+      { name: 'release gate', error: `gh issue close failed in 3 tries (the last: ${WHY})` },
+      // 87 seconds in: a first try, a second at 109, and at 129 the time is up.
+      { name: 'gone-a', error: `gh issue close failed in 2 tries (the last: ${WHY}), and ${noTime}` },
+      { name: 'gone-b', error: `gh issue close was not asked: ${noTime}` },
+      { name: 'gone-c', error: `gh issue close was not asked: ${noTime}` },
+      { name: 'gone-d', error: `gh issue close was not asked: ${noTime}` },
+    ]);
+    expect(github.count('close')).toBe(5);
+    // The longest it can take: the limit, the longer pause, and one try, which for a create is two calls.
+    expect(slow.seconds()).toBeLessThanOrEqual(ISSUE_SECONDS + Math.max(...RETRY_PAUSES) + 2 * GH_SECONDS);
+  });
+
+  it('holds a create to the same limit, though each later try of one is the look and the write', () => {
+    // Four issues to open: the gate's, and one for each of three images past their end of life.
+    const os = { Family: 'alpine', Name: '3.21.9', EOSL: true };
+    const old = (target: string) => trivy(`${target} (alpine 3.21.9)`, 'os-pkgs', [['CVE-2026-38754', 'HIGH', 'busybox', '1.37.0-r32', '1.37.0-r33']], os);
+    const { judgement, summary } = judged({ 'trivy-image-nginx.json': old('nginx'), 'trivy-image-zitadel.json': old('zitadel'), 'trivy-image-mailpit.json': old('mailpit') });
+    expect(summary.read.map((r) => r.report.eosl)).toEqual([true, true, true]);
+    expect(judgement.clear).toBe(false);
+    // Every create is refused, and every call takes its whole limit.
+    const github = hub([], (args) => (args[1] === 'create' ? 'refused' : undefined));
+    const slow = slowly(github);
+    const kept = keepReportIssues(IMAGES, summary, judgement, [], patient(slow.gh, { pause: slow.pause, now: slow.now }), WHERE);
+    const noTime = `this run's issue calls have used their ${ISSUE_SECONDS} seconds, so no more are asked`;
+    expect(kept).toEqual([
+      // A create, then twice the look and the create: five calls and two pauses, 127 seconds with the list before them.
+      { name: 'release gate', error: `gh issue create failed in 3 tries (the last: ${WHY})` },
+      { name: 'nginx', error: `gh issue create was not asked: ${noTime}` },
+      { name: 'zitadel', error: `gh issue create was not asked: ${noTime}` },
+      { name: 'mailpit', error: `gh issue create was not asked: ${noTime}` },
+    ]);
+    expect([github.count('create'), github.count('list')]).toEqual([3, 3]);
+    expect(slow.seconds()).toBe(127);
+    expect(slow.seconds()).toBeLessThanOrEqual(ISSUE_SECONDS + Math.max(...RETRY_PAUSES) + 2 * GH_SECONDS);
+  });
+
+  it('leaves the report job a minute of its own, whatever GitHub does', () => {
+    const job = (parseYaml(read('.github/workflows/security-scan.yml')) as { jobs: Record<string, { 'timeout-minutes': number }> }).jobs['image-scan-report']!;
+    // The limit, the longer pause, and the one try that may start just inside it: for a create, the look and the write.
+    const longest = ISSUE_SECONDS + Math.max(...RETRY_PAUSES) + 2 * GH_SECONDS;
+    expect(longest).toBeLessThanOrEqual((job['timeout-minutes'] - 1) * 60);
+    expect([ISSUE_SECONDS, GH_SECONDS]).toEqual([120, 20]);
+  });
+});
+
+describe('the report command, with a GitHub that refuses', () => {
+  /** Runs `report` in this process over these reports, as a run on main, with this `gh` and no real pause. */
+  async function report(files: Record<string, string>, gh: (args: string[]) => string) {
+    const dir = mkdtempSync(join(tmpdir(), 'image-scan-unkept-'));
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+      const accepted = join(dir, 'accepted.json');
+      const summary = join(dir, 'summary.md');
+      const gate = join(dir, 'image-gate.json');
+      writeFileSync(accepted, JSON.stringify({ about: 'a list for this test', accepted: [] }));
+      writeFileSync(summary, '');
+      const { pauses, pause } = noWait();
+      const status = await main(
+        ['report', dir, '--issue', '--gate', gate, '--accepted', accepted],
+        {
+          IMAGES: JSON.stringify(IMAGES),
+          GITHUB_REF: ISSUES_REF,
+          GITHUB_SHA: COMMIT,
+          GITHUB_RUN_ID: '50293815686',
+          GITHUB_SERVER_URL: 'https://github.com',
+          GITHUB_REPOSITORY: 'example/example',
+          GITHUB_STEP_SUMMARY: summary,
+        },
+        { gh, pause },
+      );
+      return {
+        status,
+        stdout: log.mock.calls.map((call) => String(call[0])).join('\n'),
+        summary: readFileSync(summary, 'utf8'),
+        gate: existsSync(gate) ? readFileSync(gate, 'utf8') : null,
+        pauses,
+      };
+    } finally {
+      log.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('exits 0 with every report read though GitHub answered no call, writes what the preflight reads, and says no issue was kept', async () => {
+    const down = hub([{ number: 7, title: REFUSAL_ISSUE_TITLE, body: 'old', state: 'open' }], () => 'refused');
+    const run = await report(CLEAR, down.gh);
+    expect(run.status, run.stdout).toBe(0);
+    expect(run.stdout).toContain('**Nothing blocks a release from this commit**');
+    // What the preflight reads is there, and says every image was read.
+    const doc = readGateDocument(run.gate);
+    expect(doc.commit).toBe(COMMIT);
+    expect(doc.images.map((i) => i.report)).toEqual([true, true, true]);
+    // Said where a green run is read: an annotation, and the job summary.
+    const why = `not kept. gh issue list failed in 3 tries (the last: ${WHY})`;
+    expect(run.stdout.split('\n')).toContain(
+      `::warning::issue, every issue: ${why}. An issue that was not kept fails nothing, only a report that is missing does; the next run on main keeps it.`,
+    );
+    expect(run.summary).toContain('### Issues this run could not keep');
+    expect(run.summary).toContain(`- \`every issue\`: ${why}`);
+    // And each try that failed is in the log.
+    expect(run.stdout).toContain(`issue: gh issue list failed (try 1 of 3: ${WHY}); asking again in 2 seconds`);
+    expect(run.pauses).toEqual(RETRY_PAUSES.map((s) => s * 1000));
+  });
+
+  it("closes the gate's issue on the second try, exits 0 and warns of nothing", async () => {
+    const open: Issue = { number: 7, title: REFUSAL_ISSUE_TITLE, body: 'old', state: 'open' };
+    const github = hub([open], (args, nth) => (args[1] === 'close' && nth === 1 ? 'refused' : undefined));
+    const run = await report(CLEAR, github.gh);
+    expect(run.status, run.stdout).toBe(0);
+    expect(open.state).toBe('closed');
+    expect(run.stdout).toContain('issue, release gate: closed');
+    expect(run.stdout).toContain(`issue: gh issue close failed (try 1 of 3: ${WHY}); asking again in 2 seconds`);
+    expect(run.stdout).not.toContain('::warning::issue');
+    expect(run.summary).not.toContain('could not keep');
+  });
+
+  it('exits 0 though what `gh` answered is no list of issues: whatever goes wrong while an issue is kept is said, never thrown', async () => {
+    const run = await report(CLEAR, (args) => (args[1] === 'list' ? '{"message":"Bad credentials"}' : ''));
+    expect(run.status, run.stdout).toBe(0);
+    expect(run.stdout).toMatch(/^::warning::issue, every issue: not kept\. gh issue list answered something that is no list of issues\. /m);
+    expect(run.summary).toContain('- `every issue`: not kept. gh issue list answered something that is no list of issues');
+    expect(readGateDocument(run.gate).images.map((i) => i.report)).toEqual([true, true, true]);
+  });
+
+  it('still exits 1 for a report that is missing, whether GitHub answers or not', async () => {
+    const rest = Object.fromEntries(Object.entries(CLEAR).filter(([name]) => name !== 'trivy-image-zitadel.json'));
+    for (const github of [hub([]), hub([], () => 'refused')]) {
+      const run = await report(rest, github.gh);
+      expect(run.status).toBe(1);
+      expect(run.stdout).toMatch(/^::error::zitadel: no report was written/m);
+    }
+  });
+});
+
 // --------------------------------------------------- the words around it ---
 
 describe('the workflow and the release guide say so', () => {
@@ -356,6 +682,7 @@ describe('the workflow and the release guide say so', () => {
     const workflow = read('.github/workflows/security-scan.yml');
     expect(workflow).toContain('- name: Every image has a report, one issue per image past its end of life, and one while a release would be refused');
     expect(workflow).toContain('A RELEASE THAT WOULD BE REFUSED');
+    expect(workflow).toContain('AN ISSUE THAT COULD NOT BE KEPT');
   });
 
   it('says in docs/release.md where the refusal shows between releases', () => {
