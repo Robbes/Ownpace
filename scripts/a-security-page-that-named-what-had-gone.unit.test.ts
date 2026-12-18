@@ -19,6 +19,11 @@
  *   compares. alpha.18 removed Trigger.dev and everything it ran (0167 T9);
  *   fourteen releases later the page still named pins nothing carries.
  *
+ * The README's *Status* said the same of the product itself: every managed
+ * job "as a deployed Trigger.dev task ... there is no worker container", and
+ * the managed images as `-api` and `-web`. Since alpha.18 the jobs run on
+ * pg-boss in the `worker` service, whose image every release publishes.
+ *
  * What this holds, each against the tree and not against a sentence:
  *
  * - while the appliance sends a policy, the page's browser line says so, says
@@ -28,7 +33,11 @@
  *   page's supply-chain line names none of them, nor the tasks' Node;
  * - what the page says Dependabot ignores by name, majors and the database
  *   image built where it runs, is what `.github/dependabot.yml` ignores. A
- *   new ignore of another kind fails here until the page says it.
+ *   new ignore of another kind fails here until the page says it;
+ * - while the managed stack has a `worker` service and the images workflow
+ *   publishes its image, the README says the jobs run there, on pg-boss,
+ *   lists `-worker` among the managed images, and names Trigger.dev only in
+ *   a sentence that says it was removed.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -122,5 +131,27 @@ describe('SECURITY.md and the pins the stacks carry', () => {
       'dependabot.yml ignores a name that is neither a major nor the database image built where it runs: say it in SECURITY.md',
     ).toEqual([]);
     expect(supply).toMatch(/ignores by name \(some major versions, and the database image[^)]*no registry serves\)/);
+  });
+});
+
+describe('the README and what runs the managed jobs', () => {
+  const readme = read('README.md');
+  const folded = readme.replace(/\s+/g, ' ');
+
+  it('the managed stack has a worker service, and the images workflow publishes its image', () => {
+    expect(read('deploy/compose/managed.yml')).toMatch(/^ {2}worker:\s*$/m);
+    expect(read('.github/workflows/images.yml')).toMatch(/^\s*image: \[api, web, selfhost, worker\]\s*$/m);
+  });
+
+  it('so the README says the jobs run on pg-boss in the worker service, and lists its image', () => {
+    expect(folded).toMatch(/managed edition\*\* runs every job [^.]*on pg-boss, in the `worker` service/);
+    expect(folded).toContain("the managed stack's images are `-api`, `-worker` and `-web`");
+    expect(folded).not.toContain('there is no worker container');
+  });
+
+  it('and names Trigger.dev only where it says it was removed', () => {
+    const sentences = folded.split(/(?<=[.;:]) /).filter((sentence) => /Trigger\.dev/.test(sentence));
+    expect(sentences.length).toBeGreaterThan(0);
+    for (const sentence of sentences) expect(sentence, sentence).toMatch(/\bremoved\b/);
   });
 });

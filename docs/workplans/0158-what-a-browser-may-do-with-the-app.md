@@ -14,10 +14,15 @@ appliance sends: the managed app's policy without the sign-in host, `nosniff`,
 The same read found `SECURITY.md`'s supply-chain line naming the Trigger.dev SDK and images,
 ClickHouse, MinIO and the tasks' Node as pins that are ignored or watched, fourteen releases after
 alpha.18 removed them (0167 T9); the line now names what `.github/dependabot.yml` ignores today
-and no pin that is gone. `scripts/a-security-page-that-named-what-had-gone.unit.test.ts` holds
-the page to the tree: to the headers the appliance sets, to the stack files' image lines and to
-Dependabot's ignores. Four of its six cases failed on the text before. The entry of 2026-10-05
-below says *"send no policy yet"* as it was true that day, and stays.
+and no pin that is gone. The README's *Status* said the same of the product itself: every managed
+job *"as a deployed Trigger.dev task ... there is no worker container"*, the managed images as
+`-api` and `-web`, and no invoice made *"until invoices are raised by tier"*. It now says the jobs
+run on pg-boss in the `worker` service (ADR-0054), lists `-worker`, and says a scheduled job
+drafts the month invoices by tier and makes none while `OWNPACE_BILLING_FROM` is empty.
+`scripts/a-security-page-that-named-what-had-gone.unit.test.ts` holds both pages to the tree: to
+the headers the appliance sets, to the stack files' image lines and services, to Dependabot's
+ignores and to the images the workflow publishes. Six of its nine cases failed on the text before.
+The entry of 2026-10-05 below says *"send no policy yet"* as it was true that day, and stays.
 
 **2026-12-12: the policy caught a test, and the test changed, not the policy.** The PGlite run of
 the night of 2026-12-10, run 48586032488 on `133ea22e`, stopped at its first gate. The queue
