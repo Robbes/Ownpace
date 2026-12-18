@@ -4722,13 +4722,13 @@ the user gosu dropped to, it never does. What that means for you:
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
   tag. The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
-  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
+  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, since
   2026-12-02 busybox, busybox-binsh and ssl_client, 1.37.0-r35 since
-  2026-12-18 (1.37.0-r32 before), from Alpine's mirror
-  (`dl-cdn.alpinelinux.org`), with Alpine's fixes for CVE-2026-86144
-  (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709,
-  CVE-2026-140044, CVE-2026-38754 and CVE-2026-124747 (workplan 0119), which
-  the base does not carry yet. On
+  2026-12-18 (1.37.0-r32 before), and since 2026-12-18 krb5-libs 1.22.4-r0,
+  from Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for
+  CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709,
+  CVE-2026-140044, CVE-2026-38754, CVE-2026-124747 and CVE-2026-137717
+  (workplan 0119), which the base does not carry yet. On
   `v0.2.0-alpha.4` to `v0.2.0-alpha.7` it also took four of Alpine's security
   updates from that mirror, which PostgreSQL 18.7's image, from alpha.8 to
   alpha.13, carried itself, so those releases needed no package mirror. The

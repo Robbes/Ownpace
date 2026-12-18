@@ -55,7 +55,8 @@
 # so that RUN went, and an appliance's first `up` needed Docker Hub alone
 # again, until the libxml2 RUN below (2026-11-21, workplan 0166 T3), which
 # needs Alpine's mirror too, as the OpenSSL RUN after it does (2026-12-01,
-# workplan 0119) and the BusyBox RUN after that (2026-12-02, workplan 0119).
+# workplan 0119), the BusyBox RUN after that (2026-12-02, workplan 0119) and
+# the krb5-libs RUN last (2026-12-18, workplan 0119).
 # 18.7's notes asked for no REINDEX of anything the appliance's database
 # holds.
 #
@@ -176,6 +177,35 @@ RUN set -eu; \
       if [ "$now" != 1.37.0-r35 ]; then echo "$pkg is '$now' after the add, not 1.37.0-r35"; exit 1; fi; \
     done; \
     echo "busybox, busybox-binsh and ssl_client 1.37.0-r31 -> 1.37.0-r35"
+
+# KRB5-LIBS 1.22.4-r0, WITH THE FIX FOR CVE-2026-137717 (workplan 0119,
+# 2026-12-18). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0, which the
+# image scan of `main` read at one high on the evening of 2026-12-18 (Security
+# Scan runs 50381608988 and 50386179601; its run of 16:32 UTC, 50339067599,
+# had not), and PostgreSQL links krb5 for GSSAPI, so every server process loads
+# it (workplan 0119's entry of 2026-11-12). Alpine's fix is 1.22.4-r0. Taken
+# under the three-day floor's exception for a security fix
+# (docs/security-fix-fast-path.md, switch 2). This RUN takes it from Alpine's
+# signed repository at that exact version, as the three RUNs above do, and
+# reads it from apk's own database, before and after:
+#   - before, the base must carry 1.22.3-r0. A base that carries a later build
+#     (a rebuild of the tag, or the next PostgreSQL release, which Dependabot
+#     offers) stops the build here, and THE WAY OUT is to delete this RUN and
+#     its comment in both Postgres Dockerfiles, move the names the guard
+#     prints, and take krb5-libs out of what the four documents the guard
+#     names say the build takes from Alpine's mirror;
+#   - after, it must be 1.22.4-r0.
+# Alpine's mirror keeps only a package's newest build. Once it serves a newer
+# krb5-libs than 1.22.4-r0, a machine without the image cannot build it: the
+# same way out, or a newer exact version.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    was="$(installed krb5-libs)"; \
+    if [ "$was" != 1.22.3-r0 ]; then echo "krb5-libs is '$was' in the base, not 1.22.3-r0: the base carries its own, so this RUN goes (THE WAY OUT, above)"; exit 1; fi; \
+    apk add --no-cache krb5-libs=1.22.4-r0; \
+    now="$(installed krb5-libs)"; \
+    if [ "$now" != 1.22.4-r0 ]; then echo "krb5-libs is '$now' after the add, not 1.22.4-r0"; exit 1; fi; \
+    echo "krb5-libs $was -> $now"
 
 # uid 70's home is /var/lib/postgresql, the data volume. An interactive psql or
 # shell in the container would leave its history there, kept for as long as the
