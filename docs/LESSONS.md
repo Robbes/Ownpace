@@ -51,6 +51,7 @@ reading a file drops off its entry by itself.
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-rebuild-upstream-has-not-made](../scripts/a-rebuild-upstream-has-not-made.unit.test.ts) — A REBUILD UPSTREAM HAS NOT MADE (workplan 0119, 2026-11-13, for alpha.8): the pooler's image carried 79 high findings, every one fixed in Alpine, because the image was built once and never again.
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
 - [a-workflow-zizmor-would-flag](../scripts/a-workflow-zizmor-would-flag.unit.test.ts) — A WORKFLOW ZIZMOR WOULD FLAG (a read-only check of the repository, 2026-11-20: GEN-26, by zizmor 1.30.1's rules; workplan 0119).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
@@ -292,6 +293,7 @@ reading a file drops off its entry by itself.
 ### `SECURITY.md`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
 
@@ -697,6 +699,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/selfhost/src/what-a-browser-may-do.ts`
 
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [what-a-browser-may-do-with-the-appliance](../scripts/what-a-browser-may-do-with-the-appliance.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APPLIANCE (workplan 0158 T3; the owner, 2026-12-06: *"5 yes"*).
 
 ### `apps/web/Dockerfile`
@@ -720,6 +723,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/web/README.md`
 
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
 
 ### `apps/web/nginx.conf.template`
@@ -1295,6 +1299,7 @@ reading a file drops off its entry by itself.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
@@ -1561,6 +1566,7 @@ reading a file drops off its entry by itself.
 - [a-scope-class-the-product-does-not-decide](../scripts/a-scope-class-the-product-does-not-decide.unit.test.ts) — A SETTING THE OPERATOR CANNOT FIND, OR THE API NEVER RECEIVES.
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
@@ -1967,6 +1973,7 @@ reading a file drops off its entry by itself.
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 - [a-refusal-in-a-green-run](../scripts/a-refusal-in-a-green-run.unit.test.ts) — A REFUSAL IN A GREEN RUN: for three days the daily image scan of `main` said that a release from `main` would be refused, and nobody read it (workplan 0119, 2026-12-18).
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
@@ -2037,6 +2044,7 @@ reading a file drops off its entry by itself.
 - [a-network-the-tenant-cannot-see](../scripts/a-network-the-tenant-cannot-see.unit.test.ts) — A NETWORK THE TENANT CANNOT SEE (workplan 0136 T4's guard, built for its first bullet, the socket proxy, on 2026-11-02): until then every container of the stack, every task run included, could ask the Docker API to start a container.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
@@ -6477,6 +6485,21 @@ Reads:
 - `deploy/compose/ensure-env-secrets.sh`
 - `deploy/compose/env-upsert.sh`
 - `deploy/compose/managed.env.example`
+
+### [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts)
+
+A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
+
+Reads:
+
+- `.github/dependabot.yml`
+- `SECURITY.md`
+- `apps/selfhost/src/what-a-browser-may-do.ts`
+- `apps/web/README.md`
+- `deploy/compose/dev.yml`
+- `deploy/compose/managed.yml`
+- `deploy/compose/www.yml`
+- `deploy/selfhost/compose.yml`
 
 ### [a-sentence-the-screen-and-the-api-word-apart](../scripts/a-sentence-the-screen-and-the-api-word-apart.unit.test.ts)
 
