@@ -435,6 +435,19 @@ test says why.
   that timed tries of a few milliseconds read 1,474 once for a process given a small share of four
   busy cores: a try longer than the slice a busy machine hands out can be cut in all five tries,
   so each try now stays well under a millisecond.
+- **2026-12-08, `apps/api/src/routes/a-grant-link-for-a-microsoft-account.unit.test.ts`**
+  (unit-tests on a hosted runner, the push run of `main`, once). No test failed: the `beforeAll`
+  that starts PGlite and applies both migration chains ran out of its 30 seconds. #2371 gave that
+  hook and two beside it 120 seconds. On 2026-12-18, of the 269 hooks that migrate, 242 had 120
+  seconds, those three among them, twelve had 180, and fifteen had less: four had 30 seconds and
+  eleven 60. Reproduced that day with a suite's own processes stopped for part of every 100 ms, on
+  a machine doing other work:
+  `support-paging`'s hook ran out of its 30 seconds in 4 runs of 4 when stopped for 90 ms, and
+  `a-voice-per-person`'s out of its 60 in 4 of 4 when stopped for 97, after passing its one run at
+  96. Unstopped, each file runs from start to end in under ten seconds. All fifteen now have 120
+  seconds, and 3 runs of 3 of each of those two passed under the same stops.
+  `scripts/a-fixture-with-ten-seconds.unit.test.ts`, which asked only that such a hook name a
+  limit, now holds every one to at least 120 seconds, as a number it can read.
 
 What they teach, for any test against a database or a clock:
 
@@ -453,6 +466,9 @@ What they teach, for any test against a database or a clock:
 - **A wall-clock budget measures the machine as well as the code.** A test that holds a growth
   rate compares two sizes on the same machine a moment apart, each at its least of several tries,
   and shows that its measure tells the two rates apart.
+- **A fixture's time limit is not a measurement.** It says when to give up on a hook, and what a
+  hook costs is the machine's as much as the code's: a hook that starts a database has at least
+  120 seconds, and one that runs out fails a run in which every assertion would have held.
 
 ## CI mapping (.github/workflows)
 - `ci.yml` — `detect-changes -> docs-hygiene + fixture-uuid-check + migration-lint + lint +

@@ -335,6 +335,10 @@ reading a file drops off its entry by itself.
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
 - [what-a-browser-may-do-with-the-app](../scripts/what-a-browser-may-do-with-the-app.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APP (workplan 0158).
 
+### `apps/api/src/a-report-that-reaches-support-by-mail.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
 ### `apps/api/src/access-log.ts`
 
 - [a-log-that-kept-the-link](../scripts/a-log-that-kept-the-link.unit.test.ts) — A LOG THAT KEPT THE LINK, on the web image's nginx.
@@ -419,6 +423,18 @@ reading a file drops off its entry by itself.
 
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
 
+### `apps/api/src/routes/a-grant-link-for-a-dropbox-account.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
+### `apps/api/src/routes/a-grant-link-for-a-microsoft-account.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
+### `apps/api/src/routes/a-link-that-can-be-reported.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
 ### `apps/api/src/routes/access-request-grant-alpha.unit.test.ts`
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
@@ -451,6 +467,10 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/grant.ts`
 
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
+
+### `apps/api/src/routes/grant.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `apps/api/src/routes/migrations/a-progress-link-you-can-copy.unit.test.ts`
 
@@ -576,6 +596,14 @@ reading a file drops off its entry by itself.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
 - [status-page](../scripts/status-page.unit.test.ts) — The status page's configuration says what we think it says (workplan 0094).
+
+### `apps/api/src/routes/support-paging.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
+### `apps/api/src/routes/support-routes.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `apps/api/src/routes/support.ts`
 
@@ -3760,7 +3788,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/runs-without-a-transpiler.unit.test.ts`
 
-- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets more than ten seconds to do it.
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `scripts/sast-guard-source.ts`
 
@@ -5049,10 +5077,17 @@ Reads:
 
 ### [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts)
 
-A hook that builds a database gets more than ten seconds to do it.
+A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 Reads:
 
+- `apps/api/src/a-report-that-reaches-support-by-mail.unit.test.ts`
+- `apps/api/src/routes/a-grant-link-for-a-dropbox-account.unit.test.ts`
+- `apps/api/src/routes/a-grant-link-for-a-microsoft-account.unit.test.ts`
+- `apps/api/src/routes/a-link-that-can-be-reported.unit.test.ts`
+- `apps/api/src/routes/grant.unit.test.ts`
+- `apps/api/src/routes/support-paging.unit.test.ts`
+- `apps/api/src/routes/support-routes.unit.test.ts`
 - `scripts/runs-without-a-transpiler.unit.test.ts`
 
 ### [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts)
