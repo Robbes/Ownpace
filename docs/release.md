@@ -62,6 +62,11 @@ one line per check, `pass` or `refuse`, every reason at once):
   quoting the owner, and the preflight reads the list at C, so it merges before the fold.
   The scan's own runs stay report only: a CVE published overnight never turns `main` red, and
   the scan's summary leads with what a release from its commit would refuse, image by image.
+  Between releases a run on `main` that reads a refusal also keeps one issue open,
+  *A release from main would be refused by the image scan*: what refuses, one by one, and the two
+  ways out, with a comment when something new refuses, and closed by the first run that reads
+  nothing a release would refuse (since 2026-12-18, workplan 0119). Its being open is the sign to
+  act before the fold, not on the morning of the tag.
 - **C's payload ran on Windows:** the newest dispatched run of
   `windows-payload.yml` on C is green and its `smoke` job passed, which starts
   the win-x64 payload on a hosted `windows-2025` runner (Phases 1 and 2 of the
