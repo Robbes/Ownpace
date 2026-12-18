@@ -10,8 +10,11 @@ for CVE-2026-38754 and CVE-2026-124747.** Security Scan's run on #2400 (50335273
 build the Alpine-based images took on 2026-12-02 (CVE-2026-140044): CVE-2026-38754, fixed in
 1.37.0-r33, and CVE-2026-124747, fixed in 1.37.0-r35, both on Alpine 3.24.4. It read them in the
 web image, the one image #2400 changes; the databases, the pooler and the site's nginx carry the
-same three at the same version. The scheduled scan of `main` at 12:19 UTC that day had read none
-of the six.
+same three at the same version. The scheduled scans of `main` had read them first, as a warning
+only: CVE-2026-38754 in all five images from 2026-12-17 (run 50055340354, #7556), and
+CVE-2026-124747 as well from 2026-12-18 at 12:19 UTC (run 50293815686, #7557). A scheduled run
+stays green while it says a release would be refused, and nobody read that warning until #2400's
+gate failed.
 - **The mirror moved too.** Images' run on #2400 (50335273482) could not build the site's nginx,
   the pooler or the Postgres image for amd64: apk was `unable to select packages`, the exact
   `busybox=1.37.0-r32` and its two companions no longer being in x86_64's index. The same run's
