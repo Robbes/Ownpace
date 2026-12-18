@@ -2,7 +2,37 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: BusyBox 1.37.0-r35 in the databases, the pooler, the site's nginx and the web image,
+for CVE-2026-38754 and CVE-2026-124747.** Security Scan's run on #2400 (50335273183, #7560, at
+`dbe15eca`) read two new highs in each of busybox, busybox-binsh and ssl_client 1.37.0-r32, the
+build the Alpine-based images took on 2026-12-02 (CVE-2026-140044): CVE-2026-38754, fixed in
+1.37.0-r33, and CVE-2026-124747, fixed in 1.37.0-r35, both on Alpine 3.24.4. It read them in the
+web image, the one image #2400 changes; the databases, the pooler and the site's nginx carry the
+same three at the same version. The scheduled scan of `main` at 12:19 UTC that day had read none
+of the six.
+- **The mirror moved too.** Images' run on #2400 (50335273482) could not build the site's nginx,
+  the pooler or the Postgres image for amd64: apk was `unable to select packages`, the exact
+  `busybox=1.37.0-r32` and its two companions no longer being in x86_64's index. The same run's
+  arm64 builds of the site's nginx and the pooler took r32 still, so aarch64's index had not
+  moved yet, as on 2026-12-01 for OpenSSL. A machine that has the images is not touched; one
+  without them could not build them from `main` that afternoon. The web image built: its RUN
+  names a floor, and its layer came from the build cache.
+- **What moves.** Both Postgres Dockerfiles, the pooler's and the site's nginx take the three at
+  exactly 1.37.0-r35; the web image's floor moves from r32 to r35, which also stops the cached r32
+  layer from being reused. The names move with the instructions:
+  `localhost/postgres:18.7-alpine-a57148a451f1` (from `…-b1608f492988`) in `managed.yml`, `dev.yml`
+  and the appliance's `compose.yml`, `localhost/pgbouncer:v1.26.1-p0-ffcf11c3b691` (from
+  `…-1d6a6a98df74`) and `localhost/nginx:1.31.10-alpine-slim-1071d87b477f` (from
+  `…-69a6ede16568`). Taken under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): the move clears findings the image scan read on
+  the pin, so no waiver is needed. What the two flaws are was not read; the move clears what the
+  scan reads either way.
+- **For live.** alpha.30 and alpha.32 have the same instructions for these images as `main`
+  had, so a deploy of either builds none of them, and the mirror's move does not stop it.
+  The first release with this change builds all three by name and restarts the databases and the
+  pooler once, as alpha.28's did for CVE-2026-140044.
 
 **2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
 Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's

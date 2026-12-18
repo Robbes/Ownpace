@@ -22,7 +22,9 @@
  * read in the same base, is 3.5.9-r2; workplan 0119); and since 2026-12-02
  * with BusyBox's busybox, busybox-binsh and ssl_client at 1.37.0-r32 (the fix
  * for CVE-2026-140044, which the image scan of that day read in the same base;
- * workplan 0119). Its header says what was read, the risk
+ * workplan 0119), at 1.37.0-r35 since 2026-12-18 (the fixes for
+ * CVE-2026-38754 and CVE-2026-124747, which the image scan of that day read in
+ * r32; workplan 0119). Its header says what was read, the risk
  * taken and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND TWO RUNS. One FROM,
@@ -96,15 +98,15 @@ const NAME = 'localhost/pgbouncer';
 
 /** What the first RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
 const PINS: Readonly<Record<string, string>> = {
-  busybox: '1.37.0-r32',
-  'busybox-binsh': '1.37.0-r32',
+  busybox: '1.37.0-r35',
+  'busybox-binsh': '1.37.0-r35',
   libcrypto3: '3.5.10-r0',
   libpq: '18.7-r0',
   libssl3: '3.5.10-r0',
   musl: '1.2.6-r3',
   'musl-utils': '1.2.6-r3',
   'postgresql18-client': '18.7-r0',
-  ssl_client: '1.37.0-r32',
+  ssl_client: '1.37.0-r35',
   zlib: '1.4-r0',
 };
 const NAMED = Object.entries(PINS).map(([name, version]) => `${name}=${version}`);
@@ -627,7 +629,7 @@ describe("the pooler is upstream's image with ten Alpine packages at exact versi
     expect(unserved.status).toBe(1);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's busybox 1.37.0-r32, busybox-binsh 1.37.0-r32, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r32 and zlib 1.4-r0 could not be installed",
+      "Alpine's busybox 1.37.0-r35, busybox-binsh 1.37.0-r35, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r35 and zlib 1.4-r0 could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',

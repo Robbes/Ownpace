@@ -23,6 +23,12 @@
 # versions are younger than the three-day floor, and are taken under its
 # exception for a security fix (docs/security-fix-fast-path.md, switch 2):
 # the move clears findings the image scan read on the pin.
+# On 2026-12-18 the image scan read two more highs in busybox, busybox-binsh
+# and ssl_client 1.37.0-r32, the build this file took then: CVE-2026-38754,
+# fixed in 1.37.0-r33, and CVE-2026-124747, fixed in 1.37.0-r35, in each of
+# the three (Security Scan run 50335273183). Alpine's mirror no longer served
+# r32 for amd64 that afternoon (THE RISK, below), so this file takes
+# 1.37.0-r35, under the same exception.
 #
 # WHAT LOADS THEM, read on 2026-12-02 from the layers of both platform images
 # (linux/arm64 70006048…, linux/amd64 836c5af5…, each blob checked against its
@@ -136,13 +142,13 @@
 # pulled image had, and its code scanning category stays the same.
 FROM nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
 
-# busybox, busybox-binsh and ssl_client 1.37.0-r32, and libcrypto3 and
+# busybox, busybox-binsh and ssl_client 1.37.0-r35, and libcrypto3 and
 # libssl3 3.5.10-r0, exactly, from Alpine's signed repository, and nothing
 # else (WHAT IT IS, above).
 RUN set -eu; \
     installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed > /tmp/apk-listed; sort /tmp/apk-listed > "$1"; rm /tmp/apk-listed; }; \
     installed /tmp/apk-before; \
-    for pin in busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r32; do \
+    for pin in busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35; do \
       name="${pin%%=*}"; fixed="${pin#*=}"; \
       have="$(awk -F= -v name="$name" '$1 == name { print $2 }' /tmp/apk-before)"; \
       if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
@@ -150,15 +156,15 @@ RUN set -eu; \
         exit 1; \
       fi; \
     done; \
-    apk add --no-cache busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r32 || { \
-      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 and libcrypto3 and libssl3 3.5.10-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
+    apk add --no-cache busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35 || { \
+      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 and libcrypto3 and libssl3 3.5.10-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
       exit 1; \
     }; \
     installed /tmp/apk-after; \
     added="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was) { printf "%s%s", sep, $0; sep = " " }' /tmp/apk-before /tmp/apk-after)"; \
     gone="$(awk 'NR == FNR { now[$0] = 1; next } !($0 in now) { sub(/=.*/, ""); printf "%s%s", sep, $0; sep = " " }' /tmp/apk-after /tmp/apk-before)"; \
     rm /tmp/apk-before /tmp/apk-after; \
-    if [ "$added" != 'busybox-binsh=1.37.0-r32 busybox=1.37.0-r32 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r32' ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ]; then \
+    if [ "$added" != 'busybox-binsh=1.37.0-r35 busybox=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35' ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ]; then \
       echo "The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client, or took other versions of them. Installed: ${added}. Replaced or removed: ${gone}." >&2; \
       exit 1; \
     fi; \

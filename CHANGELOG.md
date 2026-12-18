@@ -4,6 +4,29 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built here: the databases, the
+  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35** (workplan 0119;
+  the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
+  busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on 2026-12-02 for
+  CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take from Alpine's
+  signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. That afternoon Alpine's
+  mirror no longer served r32 for amd64, so a machine without these images could not build them
+  either.
+  - Both Postgres builds take the three at exactly 1.37.0-r35, under a new name,
+    `localhost/postgres:18.7-alpine-a57148a451f1`, which each machine builds at its next `up`,
+    restarting its databases once.
+  - The pooler's build takes them at exactly 1.37.0-r35, as
+    `localhost/pgbouncer:v1.26.1-p0-ffcf11c3b691`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The site's nginx takes them at exactly 1.37.0-r35, as
+    `localhost/nginx:1.31.10-alpine-slim-1071d87b477f`, which a machine builds at its next `up`.
+  - The web image's build takes the three at 1.37.0-r35 or later. Its floor was r32, and the scan
+    read r32 in a build whose BusyBox layer was cached before r35 was published: the floor moves,
+    so the layer is built again.
+
 ## [0.2.0-alpha.32] - 2026-12-13
 
 A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from
