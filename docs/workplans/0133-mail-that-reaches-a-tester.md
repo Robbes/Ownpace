@@ -7,14 +7,15 @@
 **2026-12-18, index pass (0147 T3): T2 and T3 are done.** Docs only. T2's row opened with *Decided*
 and listed all five of its items as merged: item 1 in #1137 (2026-09-24), item 5 in #1245 and items
 2 to 4 in #1249 (both 2026-09-27). T3's row opened with *Decided* for the switch on `ownpace-live`,
-with (b) and (c) merged in #1260 (2026-09-28). The switch needed no step of its own: live's first
-bring-up refuses a `.env` whose `SMTP_HOST` is empty or `mailpit`, or whose sender is empty or at
-`.invalid` (`deploy/compose/stand-up-live.sh`:774-796), so live has named the relay since it was
-stood up, and a password-reset mail from live's identity provider arrived on 2026-10-28 (the owner;
-0131 T5's row for this plan). Two things T3's section names are not this row's, and stay open where
-they are kept: closing public registration at live's identity provider, which is 0135 T0, the
-owner's on live, its read-back not recorded; and whether every mail reaches an outside inbox, which
-is T4's walk, the owner's and 📋.
+with (b) and (c) merged in #1260 (`1ed2c2dc`, on 2026-09-27 at 23:26 UTC; the row dates it
+2026-09-28). The switch needed no step of its own: live's first bring-up refuses a `.env` whose
+`SMTP_HOST` is empty or `mailpit`, or whose sender is empty or at `.invalid`
+(`deploy/compose/stand-up-live.sh`:774-796), so live has named the relay since it was stood up, and
+a password-reset mail from live's identity provider arrived on 2026-10-28 (the owner; 0131 T5's row
+for this plan). Two things T3's section names are not this row's, and stay open where they are
+kept: closing public registration at live's identity provider, which is 0135 T0, the owner's on
+live, its read-back not recorded; and whether every mail reaches an outside inbox, which is T4's
+walk, the owner's and 📋.
 
 **2026-11-08, records: what Proton publishes about its sending limit (T0).** Docs only, on the
 branch `claude/ownpace-public-readiness-y7orc6-a7-records-cleanup`, merged as #1844 (`200185fd`).

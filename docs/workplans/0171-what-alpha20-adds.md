@@ -7,8 +7,12 @@
 **2026-12-18, index pass (0147 T3): T2 is merged.** Docs only. T2's row said *Built 2026-12-06, in
 review (draft, for alpha.31)*. It merged on 2026-12-07 at 07:59 UTC as #2354 (`6521e1a6`), and is in
 `v0.2.0-alpha.31` (0146's entry of 2026-12-08). T13, the owner's decisions, is left as written. The
-merged rows build D3 (a), D4 (a), D7 (a) and D8 (a) on the owner's *"yes on all"* (§1), and T6 and
-T7, which D1 decides, are not built; which of D1 to D9 that answer settles is the owner's to say.
+merged rows build seven of §11's nine as advised, on the owner's *"yes on all"* (§1), each in a
+released tag. In alpha.20: D3 (a) and D4 (a) by T9, D6 (a) and D9 (a) by T1, D7 (a) by T3 and T10,
+and D8 (a) by T10. In alpha.29: D2 (a) by T8. D5 asked which of T3, T4 and T5 comes first if time
+ran short: T3 is merged, and T4 and T5 were built as 0174 T2 to T4 (#2167, alpha.21), so no row
+waits on it. Only D1 has nothing built: T6 and T7, which it decides, are 📋. Which of D1 to D9 the
+*"yes on all"* settles is the owner's to say.
 
 **2026-12-06: T2 decided, and the merged rows brought up to date.** The owner answered a numbered list on 2026-12-06 with *"1 yes, 2 yes, 3 now, 4 yes, 5 yes, 6 later, 7 yes, 8 yes"*. Item 3, of
 Apple's export on the screens, guides and site (T2): *"3 now"*. It is in alpha.31 if the owner's

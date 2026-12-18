@@ -9,10 +9,10 @@ screens on 2026-12-18, each part of §3's T2 is built, or went with the screen i
 
 - the chooser's cards carry `aria-pressed`, and the picked one a check mark
   (`apps/web/src/components/FrontDoorChooser.tsx`:80; guard `a-state-said-in-words.unit.test.tsx`),
-  merged in #1617 (2026-10-18);
+  merged in #1617 (2026-10-17);
 - each Finish step says its state in words beside its icon, *done*, *needs attention* or *not yet*,
   in both languages (`apps/web/src/pages/Finish.tsx`:116-118; guard
-  `a-finish-state-said-in-words.unit.test.tsx`), merged in #1624 (2026-10-18);
+  `a-finish-state-said-in-words.unit.test.tsx`), merged in #1624 (2026-10-17);
 - the two labels are translated, and a literal word in an `aria-label` is refused
   (`apps/web/src/i18n/hardcoded-text.unit.test.ts`, 0153 T6 (c), #1347); the scope manifest's is
   `scope.title` (`apps/web/src/components/confirm/ScopeManifestPanel.tsx`:100);
