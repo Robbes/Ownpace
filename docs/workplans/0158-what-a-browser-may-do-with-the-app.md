@@ -2,7 +2,27 @@
 
 > **In one line:** The managed app, and the appliance's screens, tell the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
 
-## Status — 2026-12-12 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: `SECURITY.md` still said the appliance sends no policy.** T3 gave the appliance the
+policy in alpha.32, and its pull request changed the code, the guard and this plan. Two documents
+kept the sentence from before it: `SECURITY.md`'s browser line (*"the appliance's screens send no
+policy yet"*) and `apps/web/README.md` (*"The appliance sends no policy yet"*). A read of the
+documents against the tree found both on 2026-12-18, a release late. Both now say what the
+appliance sends: the managed app's policy without the sign-in host, `nosniff`,
+`X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer, and no HSTS (D11).
+The same read found `SECURITY.md`'s supply-chain line naming the Trigger.dev SDK and images,
+ClickHouse, MinIO and the tasks' Node as pins that are ignored or watched, fourteen releases after
+alpha.18 removed them (0167 T9); the line now names what `.github/dependabot.yml` ignores today
+and no pin that is gone. The README's *Status* said the same of the product itself: every managed
+job *"as a deployed Trigger.dev task ... there is no worker container"*, the managed images as
+`-api` and `-web`, and no invoice made *"until invoices are raised by tier"*. It now says the jobs
+run on pg-boss in the `worker` service (ADR-0054), lists `-worker`, and says a scheduled job
+drafts the month invoices by tier and makes none while `OWNPACE_BILLING_FROM` is empty.
+`scripts/a-security-page-that-named-what-had-gone.unit.test.ts` holds both pages to the tree: to
+the headers the appliance sets, to the stack files' image lines and services, to Dependabot's
+ignores and to the images the workflow publishes. Six of its nine cases failed on the text before.
+The entry of 2026-10-05 below says *"send no policy yet"* as it was true that day, and stays.
 
 **2026-12-12: the policy caught a test, and the test changed, not the policy.** The PGlite run of
 the night of 2026-12-10, run 48586032488 on `133ea22e`, stopped at its first gate. The queue
