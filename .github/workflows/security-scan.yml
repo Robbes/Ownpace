@@ -135,6 +135,18 @@ jobs:
     # arm64 runner for such a push while it does not, and for a dispatch that
     # asks for the push's runner; `ubuntu-24.04` for everything else.
     runs-on: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || (github.event_name == 'push' && github.ref == 'refs/heads/main' || inputs.push_runner) && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    # A LIMIT, AS THE IMAGE JOBS BELOW HAVE (workplan 0119, 2026-12-18): this
+    # was the one job of this workflow without a `timeout-minutes`, so a scan
+    # that hung had GitHub's 360, and on main the next push's scan waited
+    # behind it in the group above. It takes 0.9 minutes, 1.3 at worst (the 148
+    # runs created from 2026-12-08 to 2026-12-18). 15 leaves room for the
+    # longest path it has: the Trivy step's five attempts at each of its two
+    # archives (200 seconds of waiting for one), a vulnerability database
+    # fetched afresh, and on a tag the release's files. It stays inside the
+    # 60 minutes release.yml's `publish-scan` has for this workflow's run on
+    # a tag, and the 90 its `gate-scan` has. Held, with every other job's
+    # limit, by scripts/a-job-with-six-hours-to-hang.unit.test.ts.
+    timeout-minutes: 15
     env:
       # THE SAME CONDITION `runs-on` USES FOR THE SELF-HOSTED RUNNER, a few
       # lines above, written out again because `runs-on` is evaluated before

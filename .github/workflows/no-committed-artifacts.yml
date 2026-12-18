@@ -32,6 +32,10 @@ jobs:
     #
     # Nothing here wants the machine regardless: no Docker, no arm64, no cache.
     runs-on: ubuntu-24.04
+    # 0.2 minutes usually, 0.3 at worst (the 90 runs created from 2026-12-08 to
+    # 2026-12-18): a checkout and a `git diff`. Without a limit it had GitHub's
+    # 360; scripts/a-job-with-six-hours-to-hang.unit.test.ts holds every job to one.
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

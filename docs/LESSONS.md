@@ -64,6 +64,7 @@ reading a file drops off its entry by itself.
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-lock-a-migration-takes](../scripts/a-lock-a-migration-takes.unit.test.ts) — A lock a migration takes, read before the merge, and reported only (workplan 0165).
 - [a-machine-called-by-its-product-name](../scripts/a-machine-called-by-its-product-name.unit.test.ts) — A MACHINE CALLED BY ITS PRODUCT NAME.
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
@@ -130,6 +131,7 @@ reading a file drops off its entry by itself.
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-domain-the-self-hosted-gate-never-sees](../scripts/a-domain-the-self-hosted-gate-never-sees.unit.test.ts) — The self-hosted gate seeds every domain the appliance it starts is configured to sync (workplan 0113 T8).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-nightly-that-drove-the-wrong-backend](../scripts/a-nightly-that-drove-the-wrong-backend.unit.test.ts) — A cron moved, and both nightlies quietly ran the same backend.
@@ -166,6 +168,7 @@ reading a file drops off its entry by itself.
 
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-password-a-workflow-spells-out](../scripts/a-password-a-workflow-spells-out.unit.test.ts) — A PASSWORD A WORKFLOW SPELLS OUT (workplan 0163, Status of 2026-11-23: an outside, read-only check of 5b51a82b found nine).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-platform-built-under-an-emulator](../scripts/a-platform-built-under-an-emulator.unit.test.ts) — A PLATFORM BUILT UNDER AN EMULATOR: the published images' linux/arm64 halves were built under QEMU on an amd64 runner, and from Node 26.14.0 the emulator killed `pnpm install` now and then (`main`, 2026-12-05 and 06; the owner's yes of 2…
@@ -190,11 +193,13 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/no-committed-artifacts.yml`
 
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 
 ### `.github/workflows/release.yml`
 
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
@@ -216,6 +221,7 @@ reading a file drops off its entry by itself.
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-malicious-package-nothing-read](../scripts/a-malicious-package-nothing-read.unit.test.ts) — A MALICIOUS PACKAGE NOTHING HERE WOULD HAVE NAMED (workplan 0163 T2; the owner's D1 of 2026-11-20).
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
@@ -3703,6 +3709,7 @@ reading a file drops off its entry by itself.
 ### `scripts/release-dispatch.mjs`
 
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
 
@@ -5235,6 +5242,20 @@ Reads:
 - `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
 - `pnpm-lock.yaml`
+
+### [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts)
+
+A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/e2e.yml`
+- `.github/workflows/images.yml`
+- `.github/workflows/no-committed-artifacts.yml`
+- `.github/workflows/release.yml`
+- `.github/workflows/security-scan.yml`
+- `scripts/release-dispatch.mjs`
 
 ### [a-journal-that-outlived-the-container](../scripts/a-journal-that-outlived-the-container.unit.test.ts)
 

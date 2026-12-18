@@ -79,6 +79,16 @@ jobs:
   build:
     name: build (${{ matrix.image }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    # A LIMIT, AS EVERY OTHER JOB HERE HAS (workplan 0119, 2026-12-18): this was
+    # the one job of this workflow without a `timeout-minutes`, so a build that
+    # hung had GitHub's 360, longer than the 140 minutes Release waits for
+    # this workflow's run on a tag. A leg takes 1.1 minutes, 3.1 at worst (the
+    # 72 runs created from 2026-12-08 to 2026-12-18), starting from the
+    # registry's layer cache. 20 leaves room for the longest path a leg has:
+    # a build that finds nothing in that cache, the two-minute wait after a
+    # refused push, and the second attempt. Held, with every other job's
+    # limit, by scripts/a-job-with-six-hours-to-hang.unit.test.ts.
+    timeout-minutes: 20
     permissions:
       contents: read
       # The ghcr.io login below pushes with this token: this platform's image,

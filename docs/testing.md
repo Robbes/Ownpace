@@ -948,6 +948,21 @@ from `hadolint.yml` are to be required, by the same rule turned round: each repo
 request, with no `paths:` filter, and fails on a finding (since workplan 0163 T5 for one of
 Semgrep's rules, since alpha.31 for a hadolint finding that is not known).
 
+**Every job says when to give up.** Each job of each workflow names a `timeout-minutes`, a whole
+number in the file, and none names more than 90, except `release.yml`'s `publish-images`, which
+waits up to 140 minutes for the Images run on a tag. A job that names none has GitHub's 360. Fifteen
+had none until 2026-12-18: every job of `ci.yml`, `e2e.yml`'s gate, `images.yml`'s `build`, the
+`security-scan` job and the artifact check. On 2026-12-13 the push run of `main` lost
+`integration-tests` 51 minutes into a job that takes 13, and it ended then only because GitHub
+noticed that its runner had stopped answering. Each of the fifteen now has about three times what
+it usually takes, at least twice its longest run that passed, and never under five minutes, read
+from the runs created from 2026-12-08 to 2026-12-18; the comment beside each limit gives the two
+figures and what else the limit leaves room for. At its limit GitHub cancels the job, which no gate
+reads as passed, and the steps that say `if: always()` still run.
+`scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with no limit, on one over the
+ceiling, and on one of the fifteen moved under its measured room, so a new job arrives with its
+number.
+
 **No `pull_request` trigger filters by base branch**, and a guard holds that —
 `every-pr-gets-checked.unit.test.ts`. A `branches: [main]` filter gives a pull request opened
 against any other branch *no checks at all*. That is the same "Expected — waiting for status to be
