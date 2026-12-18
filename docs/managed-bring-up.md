@@ -2742,7 +2742,8 @@ host out of a *Request access* link in the page source.
 `localhost/nginx:<base tag>-<12 hex>`, which compose builds from
 `deploy/compose/nginx`: the `nginx:1.31.10-alpine-slim` digest the web image's
 runtime stage pins, with Alpine's busybox, busybox-binsh and ssl_client
-1.37.0-r32 and OpenSSL's libcrypto3 and libssl3 3.5.10-r0. As pulled, the image
+1.37.0-r35 (1.37.0-r32 until 2026-12-18) and OpenSSL's libcrypto3 and libssl3
+3.5.10-r0. As pulled, the image
 held seven high findings in those five (the image scan of 2026-12-02), none
 within reach here, and upstream had not rebuilt it. nginx itself, its user
 (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
@@ -4660,7 +4661,8 @@ services; an update from alpha.17 to alpha.18 removes what is left of its
 containers in the `plane` phase (*Trigger.dev's plane, removed*). Since
 2026-12-01 the web image's build also takes OpenSSL's libcrypto3 and libssl3,
 3.5.9-r2 or later, and since 2026-12-02 busybox, busybox-binsh and
-ssl_client, 1.37.0-r32 or later, from Alpine's mirror
+ssl_client, 1.37.0-r35 or later since 2026-12-18 (1.37.0-r32 or later before),
+from Alpine's mirror
 (`dl-cdn.alpinelinux.org`), until nginx's own image carries those fixes
 (`apps/web/Dockerfile`, workplan 0119), so an update needs that mirror as
 well as Docker Hub.
@@ -4720,11 +4722,13 @@ the user gosu dropped to, it never does. What that means for you:
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
   tag. The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
-  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
-  2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's
-  mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for CVE-2026-86144
-  (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709 and
-  CVE-2026-140044 (workplan 0119), which the base does not carry yet. On
+  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, since
+  2026-12-02 busybox, busybox-binsh and ssl_client, 1.37.0-r35 since
+  2026-12-18 (1.37.0-r32 before), and since 2026-12-18 krb5-libs 1.22.4-r0,
+  from Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for
+  CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709,
+  CVE-2026-140044, CVE-2026-38754, CVE-2026-124747 and CVE-2026-137717
+  (workplan 0119), which the base does not carry yet. On
   `v0.2.0-alpha.4` to `v0.2.0-alpha.7` it also took four of Alpine's security
   updates from that mirror, which PostgreSQL 18.7's image, from alpha.8 to
   alpha.13, carried itself, so those releases needed no package mirror. The
@@ -4827,7 +4831,8 @@ Dockerfile pins, with ten Alpine packages at the versions that carry their
 fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
 zlib 1.4-r0, since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0
 (with the fix for CVE-2026-124709), and since 2026-12-02 busybox,
-busybox-binsh and ssl_client 1.37.0-r32 (with the fix for CVE-2026-140044).
+busybox-binsh and ssl_client, 1.37.0-r35 since 2026-12-18 (with the fixes for
+CVE-2026-140044, CVE-2026-38754 and CVE-2026-124747; 1.37.0-r32 before).
 As pulled, the image held 79 high findings in the first five
 (the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its

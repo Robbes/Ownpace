@@ -183,24 +183,25 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     }
   });
 
-  it("seeds Zitadel's two findings and Gatus's six, the owner's decisions to wait for each project's release", () => {
-    // The owner, 2026-11-27, told that v4.20.6 keeps x/net's CVE: "Keep it"; and on 2026-12-02
-    // ("Scan 2: a") that its finding goes on this list. Gatus's five the same day, asked and not
-    // guessed, then answered "5. a": each inside Gatus v5.38.0's own binary, which no Gatus release
-    // has rebuilt with the fix (workplan 0119, Status of 2026-12-02). On 2026-12-13 the owner
-    // answered "Yes" to accepting CVE-2026-116591 in Zitadel's image, whose binary does not link
-    // the zstd decoder, and that night "Yes" to Gatus's, whose binary links it and feeds it nothing
-    // from outside, read in its source (0119, that day).
+  it("holds Zitadel's and Gatus's findings inside their own Go binaries, each to the owner's decision to wait for that project's release", () => {
+    // The owner, 2026-11-27, told that v4.20.6 keeps x/net's CVE: "Keep it"; on 2026-12-02
+    // ("Scan 2: a") its finding went on this list, and Gatus's five, asked and not guessed ("5.
+    // a"); on 2026-12-13 "Yes" to CVE-2026-116591 in both images. On 2026-12-18 the owner's
+    // "Go findings: yes" accepted the findings that Go's fixes of 2026-12-04 and 2026-12-08 left in both
+    // binaries, which no release of either project carries yet, and kept the eight to 2027-01-17
+    // (workplan 0119, that day).
     const zitadel = real.entries.filter((e) => e.image === 'zitadel');
     expect(zitadel.map((e) => [e.id, e.package])).toEqual([
       ['CVE-2026-78661', 'golang.org/x/net'],
       ['CVE-2026-116591', 'github.com/klauspost/compress'],
+      ['CVE-2026-97044', 'golang.org/x/net'],
+      ['CVE-2026-97044', 'stdlib'],
+      ['CVE-2026-97047', 'golang.org/x/net'],
+      ['CVE-2026-97047', 'stdlib'],
+      ['CVE-2026-97048', 'stdlib'],
+      ['CVE-2026-97049', 'stdlib'],
+      ['CVE-2026-97053', 'stdlib'],
     ]);
-    expect(zitadel[0]!.decided).toBe('2026-12-02');
-    expect(zitadel[0]!.reason).toContain('Keep it');
-    expect([zitadel[1]!.decided, zitadel[1]!.by, zitadel[1]!.expires]).toEqual(['2026-12-13', 'the owner', '2027-01-01']);
-    expect(zitadel[1]!.reason).toContain('"Yes"');
-    expect(zitadel[1]!.reason).toContain('not in the binary');
     const gatus = real.entries.filter((e) => e.image === 'gatus');
     expect(gatus.map((e) => [e.id, e.package])).toEqual([
       ['CVE-2026-116587', 'github.com/go-jose/go-jose/v4'],
@@ -209,25 +210,34 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
       ['CVE-2026-78661', 'golang.org/x/net'],
       ['CVE-2026-78669', 'golang.org/x/net'],
       ['CVE-2026-116591', 'github.com/klauspost/compress'],
+      ['CVE-2026-97044', 'golang.org/x/net'],
+      ['CVE-2026-97044', 'stdlib'],
+      ['CVE-2026-97047', 'golang.org/x/net'],
+      ['CVE-2026-97047', 'stdlib'],
+      ['CVE-2026-97048', 'stdlib'],
+      ['CVE-2026-97049', 'stdlib'],
+      ['CVE-2026-97050', 'stdlib'],
+      ['CVE-2026-97053', 'stdlib'],
     ]);
-    for (const e of gatus.slice(0, 5)) {
-      expect([e.decided, e.by, e.expires], e.id).toEqual(['2026-12-02', 'the owner', '2027-01-01']);
-      expect(e.reason, e.id).toContain("Gatus's own binary (v5.38.0");
-      expect(e.reason, e.id).toContain('no Gatus release carries the fix');
-      expect(e.reason, e.id).toContain('read-only status page');
-      expect(e.reason, e.id).toContain('pin watch');
-      expect(e.reason, e.id).toContain('"5. a"');
+    for (const e of real.entries) {
+      const at = `${e.image} ${e.id} ${e.package}`;
+      expect([e.decided, e.by, e.expires], at).toEqual(['2026-12-18', 'the owner', '2027-01-17']);
+      expect(e.reason, at).toContain(e.image === 'zitadel' ? "Zitadel's own binary" : "Gatus's own binary (v5.38.0");
+      expect(e.reason, at).toContain('pin watch');
+      expect(e.reason, at).toContain('"Go findings: yes" of 2026-12-18');
     }
-    const compress = gatus[5]!;
-    expect([compress.decided, compress.by, compress.expires]).toEqual(['2026-12-13', 'the owner', '2027-01-01']);
-    expect(compress.reason).toContain("Gatus's own binary (v5.38.0");
-    expect(compress.reason).toContain('no Gatus release carries the fix');
-    expect(compress.reason).toContain('nothing in it feeds from outside');
-    expect(compress.reason).toContain('pin watch');
-    expect(compress.reason).toContain('"Yes"');
+    for (const e of gatus) expect(e.reason, e.id).toContain('no Gatus release carries the fix');
+    // Each entry kept from before still names the decision that first put it here.
+    expect(zitadel[0]!.reason).toContain('"Keep it"');
+    expect(zitadel[0]!.reason).toContain('"Scan 2: a" of 2026-12-02');
+    expect(zitadel[1]!.reason).toContain('not in the binary');
+    expect(zitadel[1]!.reason).toContain('"Yes" of 2026-12-13');
+    for (const e of gatus.slice(0, 5)) expect(e.reason, e.id).toContain('"5. a" of 2026-12-02');
+    expect(gatus[5]!.reason).toContain('nothing in it feeds from outside');
+    expect(gatus[5]!.reason).toContain('"Yes" of 2026-12-13');
     // The finding alpha.32 was held for, accepted in both images that carry it.
     expect(real.entries.filter((e) => e.id === 'CVE-2026-116591').map((e) => e.image)).toEqual(['zitadel', 'gatus']);
-    expect(real.entries).toHaveLength(8);
+    expect(real.entries).toHaveLength(23);
   });
 
   it.each([

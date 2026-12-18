@@ -130,29 +130,36 @@ RUN set -eu; \
       if [ -z "$now" ] || [ "$(apk version -t "$now" 3.5.9-r2)" = '<' ]; then echo "$pkg is '$now' after the add, older than 3.5.9-r2" >&2; exit 1; fi; \
       echo "$pkg $now"; \
     done
-# BUSYBOX 1.37.0-r32 OR LATER, WITH ALPINE'S FIX FOR CVE-2026-140044
-# (workplan 0119, 2026-12-02). The base above carries busybox, busybox-binsh
-# and ssl_client 1.37.0-r31, which the image scan reads at one high each
-# (Security Scan run 46872284145). Upstream had not rebuilt the tag that day,
-# so this RUN takes the fix from Alpine's signed repository, under the
+# BUSYBOX 1.37.0-r35 OR LATER, WITH ALPINE'S FIXES FOR CVE-2026-140044,
+# CVE-2026-38754 AND CVE-2026-124747 (workplan 0119, 2026-12-02 and
+# 2026-12-18). The base above carries busybox, busybox-binsh and ssl_client
+# 1.37.0-r31, which the image scan read at one high each on 2026-12-02
+# (Security Scan run 46872284145); this RUN took 1.37.0-r32, the fix. On
+# 2026-12-18 the scan read two more highs in r32, CVE-2026-38754 (fixed in
+# 1.37.0-r33) and CVE-2026-124747 (fixed in 1.37.0-r35), in each of the three
+# (Security Scan run 50335273183), so the floor is r35. Moving the floor is
+# what moves a built image: a machine's build cache keeps this RUN's layer
+# while its instruction stays the same, and the scan read r32 in a layer
+# cached before r35 was published. Upstream had not rebuilt the tag on either
+# day, so this RUN takes the fix from Alpine's signed repository, under the
 # three-day floor's exception for a security fix
 # (docs/security-fix-fast-path.md, switch 2). A floor, not an exact version,
 # and before anything that changes from one build to the next, for the
 # reasons the OpenSSL RUN above gives. It reads apk's own database:
-#   - before, all three must be older than 1.37.0-r32. A base that carries
+#   - before, all three must be older than 1.37.0-r35. A base that carries
 #     the fix (upstream's rebuild of the tag, or a newer nginx) stops the
 #     build here, and THE WAY OUT is to delete this RUN and this comment;
-#   - after, all three must be 1.37.0-r32 or later.
+#   - after, all three must be 1.37.0-r35 or later.
 RUN set -eu; \
     installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
     for pkg in busybox busybox-binsh ssl_client; do \
       was="$(installed "$pkg")"; \
-      if [ -z "$was" ] || [ "$(apk version -t "$was" 1.37.0-r32)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 1.37.0-r32: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
+      if [ -z "$was" ] || [ "$(apk version -t "$was" 1.37.0-r35)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 1.37.0-r35: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
     done; \
-    apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' 'ssl_client>=1.37.0-r32'; \
+    apk add --no-cache 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'; \
     for pkg in busybox busybox-binsh ssl_client; do \
       now="$(installed "$pkg")"; \
-      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r32)" = '<' ]; then echo "$pkg is '$now' after the add, older than 1.37.0-r32" >&2; exit 1; fi; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r35)" = '<' ]; then echo "$pkg is '$now' after the add, older than 1.37.0-r35" >&2; exit 1; fi; \
       echo "$pkg $now"; \
     done
 ENV API_UPSTREAM=api:3001
