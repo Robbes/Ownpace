@@ -16,6 +16,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   A later run edits it, comments when something new refuses, and closes it once nothing does.
   `scripts/a-refusal-in-a-green-run.unit.test.ts` holds it. Nothing deployed changes.
 
+- **The image scan accepts the fifteen findings Go's December fixes left inside Zitadel's and
+  Gatus's own binaries, and keeps the eight earlier ones, all to 2027-01-17** (workplan 0119; the
+  owner, 2026-12-18: *"Go findings: yes"*). Go 1.26.12 and 1.27.5 (2026-12-04) and
+  `golang.org/x/net` 0.64.0 (2026-12-08) fix six advisories that the image scan of `main` reads in
+  Zitadel v4.20.6 (Go 1.26.10, x/net v0.61.0: seven findings) and Gatus v5.38.0 (Go 1.27.3, x/net
+  v0.58.0: eight). Neither project has a release with the fixes: Zitadel's newest, v4.22.1, carries
+  the same Go and x/net, and Gatus's newest is still v5.38.0. Read against how each runs in our
+  stacks, eleven can at worst cost CPU or memory and four are not reached. The eight entries of
+  2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the same day in the owner's same words.
+  `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries. Nothing deployed
+  changes.
+
 ## [0.2.0-alpha.32] - 2026-12-13
 
 A gift code says who sent it: the giver's name at the door's second step and in the yes mail, from
