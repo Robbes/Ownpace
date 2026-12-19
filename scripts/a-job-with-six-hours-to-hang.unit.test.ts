@@ -34,23 +34,44 @@
  *
  * Each of the fifteen is at least three times what the job usually takes and
  * at least twice the longest run of it that passed, read from every run
- * created from 2026-12-08 to 2026-12-18 (126 of CI, 51 of E2E (self-hosted),
- * 72 of Images, 148 of Security Scan, 90 of the artifact check), and never
- * under five minutes: a job of twenty seconds is mostly a checkout and an
- * action's download, and those have slow days. MEASURED below keeps the two
- * figures beside each job, and a limit moved under either rule fails here.
- * Where a job has a longer path that those days did not take, the limit
- * leaves room for it, and the comment beside it in the workflow says which:
- * five attempts at a download, with 200 seconds of waiting between them, in
- * `integration-tests` and `security-scan`; a pull request that lints every
- * file cold; an image built with no layer cache, the two-minute wait and the
- * second attempt in `build`; the appliance's image built with nothing cached
- * on the machine in `e2e-selfhost`.
+ * created from 2026-12-08 to 2026-12-18 (133 of CI, 51 of E2E (self-hosted),
+ * 76 of Images, 155 of Security Scan, 94 of the artifact check), and never
+ * under ten minutes. MEASURED below keeps the two figures beside each job,
+ * and a limit moved under any of the three fails here. Where a job has a
+ * longer path that those days did not take, the limit leaves room for it,
+ * and the comment beside it in the workflow says which: five attempts at a
+ * download, with 200 seconds of waiting between them, in `integration-tests`
+ * and `security-scan`; a pull request that lints every file cold; an image
+ * built with no layer cache, the two-minute wait and the second attempt in
+ * `build`; the appliance's image built with nothing cached on the machine in
+ * `e2e-selfhost`; a second connection that waits five minutes, as told
+ * below, in `gitleaks` and `security-scan`.
  *
  * `unit-tests` has one limit for both of its shapes. A push runs the suite in
  * one leg, which sets it (22 minutes usually, 35 at worst); a pull request's
  * four shards take 7 each and get the same 70, which still ends a hung shard
  * in a fifth of the time it had.
+ *
+ * ## Why ten minutes and not five
+ *
+ * A job of twenty seconds is a checkout and a download or two, and on
+ * 2026-12-18 three of those waited five minutes and then succeeded: at 20:26
+ * UTC the checkout of a `publish` leg of Images (run 50381299879), and at
+ * 22:31 the download of gitleaks' second archive in a pull request's CI run
+ * (50402134849) and of osv-scanner's first in the same pull request's
+ * Security Scan (50402134893). Each time one connection to GitHub never
+ * finished its handshake, seconds after the same job had fetched from GitHub
+ * without trouble. `git` or `curl` gave it up after five minutes, which is
+ * what both allow a connection unless told otherwise, and the next attempt
+ * had its answer within seconds. All three jobs passed: `gitleaks` after 5.3
+ * minutes where it takes 0.3, `security-scan` after 5.8 where it takes 0.9.
+ *
+ * A limit of five minutes cancels a job in that wait. `gitleaks` is required
+ * on a pull request, so `ci-complete` would have failed one that added no
+ * secret. Ten minutes outlasts one such wait in a job that otherwise takes
+ * under five. `gitleaks` and `security-scan` fetch two archives and four that
+ * way, and their 15 outlasts two. The floor is held for the fifteen measured
+ * here; a job that already had a limit keeps the one it was given.
  *
  * ## The ceiling
  *
@@ -71,10 +92,12 @@
  * as YAML, as `a-token-the-job-never-asked-for` reads them. A limit has to be
  * a whole number in the file: an expression is refused, because this guard
  * cannot read what it would come to. A job that calls a reusable workflow
- * cannot carry the key at all. One in this repository is passed over, since
- * the workflow it calls is a file this walk reads; one outside it is refused,
- * since its jobs' limits are in a tree this guard cannot see. There is
- * neither today.
+ * cannot carry the key at all. One that calls a workflow of this repository
+ * is passed over, and nothing here has to change to add one: the workflow it
+ * calls has to be a file this walk reads, and its jobs are then held like any
+ * other file's. One that calls a workflow outside this repository is
+ * refused, since its jobs' limits are in a tree this guard cannot see. There
+ * was neither on 2026-12-18.
  *
  * A step's own `timeout-minutes` is not asked for: the job's bounds every
  * step in it.
@@ -123,30 +146,53 @@ const OVER_THE_CEILING: Readonly<Record<string, number>> = {
  * `e2e-selfhost`'s the PGlite nights (the Postgres ones: 9.3 and 9.9), and
  * `build`'s every platform of the four application images.
  *
+ * The worst of `gitleaks` and of `security-scan` is one run each, both of
+ * 2026-12-18, in which a download waited five minutes for its connection
+ * (the header's "Why ten minutes and not five"). Without that run the worst
+ * is 0.4 and 1.3. It stays in: the run passed, and a limit has to let it.
+ *
  * When a job grows, measure it again and move its line and its limit
  * together; the limit's comment in the workflow says how.
  */
 const MEASURED: Readonly<Record<string, { readonly usual: number; readonly worst: number }>> = {
   '.github/workflows/ci.yml job detect-changes': { usual: 0.3, worst: 0.6 },
   '.github/workflows/ci.yml job commit-convention': { usual: 0.3, worst: 0.4 },
-  '.github/workflows/ci.yml job gitleaks': { usual: 0.3, worst: 0.4 },
+  '.github/workflows/ci.yml job gitleaks': { usual: 0.3, worst: 5.3 },
   '.github/workflows/ci.yml job docs-hygiene': { usual: 0.3, worst: 0.4 },
   '.github/workflows/ci.yml job fixture-uuid-check': { usual: 0.1, worst: 0.3 },
   '.github/workflows/ci.yml job migration-lint': { usual: 1.5, worst: 2.0 },
   '.github/workflows/ci.yml job lint': { usual: 0.8, worst: 3.0 },
   '.github/workflows/ci.yml job unit-tests': { usual: 22.4, worst: 34.5 },
-  '.github/workflows/ci.yml job ui-tests': { usual: 3.8, worst: 4.3 },
-  '.github/workflows/ci.yml job integration-tests': { usual: 12.7, worst: 14.2 },
+  '.github/workflows/ci.yml job ui-tests': { usual: 3.9, worst: 4.3 },
+  '.github/workflows/ci.yml job integration-tests': { usual: 12.8, worst: 14.2 },
   '.github/workflows/ci.yml job ci-complete': { usual: 0.1, worst: 0.1 },
   '.github/workflows/e2e.yml job e2e-selfhost': { usual: 11.6, worst: 12.6 },
   '.github/workflows/images.yml job build': { usual: 1.1, worst: 3.1 },
-  '.github/workflows/security-scan.yml job security-scan': { usual: 0.9, worst: 1.3 },
+  '.github/workflows/security-scan.yml job security-scan': { usual: 0.9, worst: 5.8 },
   '.github/workflows/no-committed-artifacts.yml job check-artifacts': { usual: 0.2, worst: 0.3 },
 };
 
-/** The least a measured job may be given: three times its usual, twice its worst, and five minutes. */
+/**
+ * The least any measured job is given, however short it is. One connection to
+ * GitHub that waits its five minutes and then succeeds is the whole of a
+ * five-minute limit, and three jobs passed after such a wait on 2026-12-18.
+ */
+const FLOOR = 10;
+
+/** The least a measured job may be given: three times its usual, twice its worst, and the floor. */
 function leastFor(measured: { readonly usual: number; readonly worst: number }): number {
-  return Math.max(5, 3 * measured.usual, 2 * measured.worst);
+  return Math.max(FLOOR, 3 * measured.usual, 2 * measured.worst);
+}
+
+/** Every measured job whose limit is under what its figures allow, or that has none to read. */
+function underItsRoom(jobs: ReadonlyArray<{ readonly where: string; readonly limit: unknown }>): ReadonlyArray<string> {
+  return Object.entries(MEASURED).flatMap(([where, measured]) => {
+    const limit = jobs.find((e) => e.where === where)?.limit;
+    const least = leastFor(measured);
+    return typeof limit === 'number' && limit >= least
+      ? []
+      : [`${where}: timeout-minutes ${JSON.stringify(limit)}, and it usually takes ${measured.usual} and took ${measured.worst} at worst, so at least ${Math.ceil(least)}`];
+  });
 }
 
 function workflowFiles(): ReadonlyArray<string> {
@@ -155,6 +201,9 @@ function workflowFiles(): ReadonlyArray<string> {
     .sort()
     .map((f) => `.github/workflows/${f}`);
 }
+
+/** Every workflow file this guard reads, by its path from the root of the repository. */
+const files = workflowFiles();
 
 function parse(text: string): Workflow {
   return parseYaml(text) as Workflow;
@@ -178,20 +227,41 @@ function limits(path: string, workflow: Workflow): ReadonlyArray<{ where: string
   }));
 }
 
-/** Every job whose limit is missing, or is not a whole number of minutes this guard can read. */
+/**
+ * Every job whose limit is missing, or is not a whole number of minutes this
+ * guard can read. A job that calls a workflow has no limit of its own: it is
+ * passed over when the workflow it calls is one of the files read here, whose
+ * jobs this same walk holds, and refused when it is not.
+ */
 function unbounded(path: string, workflow: Workflow): ReadonlyArray<string> {
   return limits(path, workflow).flatMap(({ where, job, limit }) => {
     const called = calls(job);
     if (called !== undefined) {
-      return called.startsWith('./.github/workflows/')
+      // A path that begins `./` is in this repository; anything else is `owner/repo/…@ref`.
+      if (!called.startsWith('./')) return [`${where}: calls ${called}, a workflow outside this repository, whose jobs' limits this tree cannot hold`];
+      return files.includes(called.slice(2))
         ? []
-        : [`${where}: calls ${called}, a workflow outside this repository, whose jobs' limits this tree cannot hold`];
+        : [`${where}: calls ${called}, which is not a workflow file read here, so nothing holds its jobs to a limit`];
     }
     if (limit === undefined) return [`${where}: no timeout-minutes, so 360`];
     if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1) {
       return [`${where}: timeout-minutes ${JSON.stringify(limit)} is not a whole number of minutes`];
     }
     return [];
+  });
+}
+
+/**
+ * What the walk above says of a workflow with one job's limit taken away, for
+ * each job in turn. A job that calls a workflow has no limit to take away, and
+ * is left out.
+ */
+function withoutItsLimit(path: string, source: string): ReadonlyArray<{ readonly job: string; readonly said: ReadonlyArray<string> }> {
+  return Object.keys(parse(source).jobs ?? {}).flatMap((name) => {
+    const mutated = parse(source) as { jobs: Record<string, Record<string, unknown>> };
+    if (calls(mutated.jobs[name] as Job) !== undefined) return [];
+    delete mutated.jobs[name]!['timeout-minutes'];
+    return [{ job: name, said: unbounded(path, mutated as Workflow) }];
   });
 }
 
@@ -205,7 +275,6 @@ function overTheCeiling(path: string, workflow: Workflow): ReadonlyArray<string>
   });
 }
 
-const files = workflowFiles();
 const docs = files.map((path) => ({ path, workflow: parse(text(path)) }));
 const every = docs.flatMap(({ path, workflow }) => limits(path, workflow));
 
@@ -221,20 +290,22 @@ describe('every job says when to give up', () => {
     expect(
       docs.flatMap(({ path, workflow }) => unbounded(path, workflow)),
       'a job with no timeout-minutes has GitHub’s 360: a step that hangs holds its runner, and whatever waits ' +
-        'for the run, for six hours. Give the job about three times what it usually takes and at least twice its ' +
-        'worst, as a number in the file, with a comment saying what was measured',
+        'for the run, for six hours. Give the job about three times what it usually takes, at least twice its ' +
+        `worst and not under ${FLOOR} minutes, as a number in the file, with a comment saying what was measured`,
     ).toEqual([]);
   });
 
   it('refuses each job without its limit, one at a time, on the real files', () => {
+    let asked = 0;
     for (const { path } of docs) {
-      const names = Object.keys(parse(text(path)).jobs ?? {});
-      for (const name of names) {
-        const mutated = parse(text(path)) as { jobs: Record<string, Record<string, unknown>> };
-        delete mutated.jobs[name]!['timeout-minutes'];
-        expect(unbounded(path, mutated as Workflow), `${path} job ${name}`).toEqual([`${path} job ${name}: no timeout-minutes, so 360`]);
+      for (const { job, said } of withoutItsLimit(path, text(path))) {
+        asked += 1;
+        expect(said, `${path} job ${job}`).toEqual([`${path} job ${job}: no timeout-minutes, so 360`]);
       }
     }
+    // Every job that can carry a limit was asked: the ones that call a workflow cannot.
+    expect(asked).toBe(every.filter((e) => calls(e.job) === undefined).length);
+    expect(asked, 'almost no job was asked').toBeGreaterThan(40);
   });
 
   it('refuses a limit it cannot read: an expression, a fraction, zero', () => {
@@ -248,12 +319,22 @@ describe('every job says when to give up', () => {
     expect(unbounded('x.yml', job("'30'"))).toHaveLength(1);
   });
 
-  it('passes over a job that calls a workflow of this repository, and refuses one that calls another’s', () => {
+  it('passes over a job that calls a workflow of this repository, and takes no limit away from it', () => {
+    const source = 'jobs:\n  j:\n    runs-on: ubuntu-24.04\n    timeout-minutes: 10\n    steps: []\n  caller:\n    uses: ./.github/workflows/ci.yml\n';
+    expect(unbounded('x.yml', parse(source))).toEqual([]);
+    // Only `j` is asked for its limit back: GitHub takes no `timeout-minutes` on `caller`.
+    expect(withoutItsLimit('x.yml', source)).toEqual([{ job: 'j', said: ['x.yml job j: no timeout-minutes, so 360'] }]);
+  });
+
+  it('refuses a job that calls a workflow outside this repository, or one of this repository that is not read here', () => {
     const caller = (uses: string): Workflow => parse(`jobs:\n  j:\n    uses: ${uses}\n`);
-    expect(unbounded('x.yml', caller('./.github/workflows/ci.yml'))).toEqual([]);
-    expect(unbounded('x.yml', caller('someone/else/.github/workflows/build.yml@0000000000000000000000000000000000000000'))).toHaveLength(1);
-    // None today: were there one, its called workflow's jobs are read above like any other file's.
-    expect(every.filter((e) => calls(e.job) !== undefined).map((e) => e.where)).toEqual([]);
+    expect(unbounded('x.yml', caller('someone/else/.github/workflows/build.yml@0000000000000000000000000000000000000000'))).toEqual([
+      "x.yml job j: calls someone/else/.github/workflows/build.yml@0000000000000000000000000000000000000000, a workflow outside this repository, whose jobs' limits this tree cannot hold",
+    ]);
+    expect(unbounded('x.yml', caller('./.github/workflows/no-such-workflow.yml'))).toEqual([
+      'x.yml job j: calls ./.github/workflows/no-such-workflow.yml, which is not a workflow file read here, so nothing holds its jobs to a limit',
+    ]);
+    expect(unbounded('x.yml', caller('./somewhere/else.yml'))).toHaveLength(1);
   });
 });
 
@@ -292,24 +373,30 @@ describe('no limit is one nobody could reach', () => {
 });
 
 describe('the fifteen jobs that had none are given room, by what they were seen to take', () => {
-  it('each has at least three times its usual, twice its worst, and five minutes', () => {
-    const tight = Object.entries(MEASURED).flatMap(([where, measured]) => {
-      const limit = every.find((e) => e.where === where)?.limit;
-      const least = leastFor(measured);
-      return typeof limit === 'number' && limit >= least
-        ? []
-        : [`${where}: timeout-minutes ${JSON.stringify(limit)}, and it usually takes ${measured.usual} and took ${measured.worst} at worst, so at least ${Math.ceil(least)}`];
-    });
+  it('each has at least three times its usual, twice its worst, and ten minutes', () => {
     expect(
-      tight,
-      'a limit under twice the longest run that passed cancels a slow run that would have passed: raise the limit, ' +
-        'or measure the job again and move its line in MEASURED',
+      underItsRoom(every),
+      'a limit under twice the longest run that passed cancels a slow run that would have passed, and one under ' +
+        `${FLOOR} minutes cancels a job whose checkout or download waited five for a connection: raise the limit, or ` +
+        'measure the job again and move its line in MEASURED',
     ).toEqual([]);
   });
 
+  it('refuses five minutes for a job of seconds, and for gitleaks a limit its slowest run that passed does not fit in twice', () => {
+    const given: Readonly<Record<string, number>> = {
+      '.github/workflows/ci.yml job detect-changes': 5,
+      '.github/workflows/ci.yml job gitleaks': 10,
+    };
+    expect(underItsRoom(every.map((e) => ({ where: e.where, limit: given[e.where] ?? e.limit })))).toEqual([
+      '.github/workflows/ci.yml job detect-changes: timeout-minutes 5, and it usually takes 0.3 and took 0.6 at worst, so at least 10',
+      '.github/workflows/ci.yml job gitleaks: timeout-minutes 10, and it usually takes 0.3 and took 5.3 at worst, so at least 11',
+    ]);
+  });
+
   it('the rule is the one the header states', () => {
-    expect(leastFor({ usual: 0.1, worst: 0.3 })).toBe(5);
+    expect(leastFor({ usual: 0.1, worst: 0.3 })).toBe(10);
+    expect(leastFor({ usual: 0.3, worst: 5.3 })).toBeCloseTo(10.6, 5);
     expect(leastFor({ usual: 22.4, worst: 34.5 })).toBeCloseTo(69, 5);
-    expect(leastFor({ usual: 12.7, worst: 14.2 })).toBeCloseTo(38.1, 5);
+    expect(leastFor({ usual: 12.8, worst: 14.2 })).toBeCloseTo(38.4, 5);
   });
 });

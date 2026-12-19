@@ -971,10 +971,15 @@ had none until 2026-12-18: every job of `ci.yml`, `e2e.yml`'s gate, `images.yml`
 `security-scan` job and the artifact check. On 2026-12-13 the push run of `main` lost
 `integration-tests` 51 minutes into a job that takes 13, and it ended then only because GitHub
 noticed that its runner had stopped answering. Each of the fifteen now has about three times what
-it usually takes, at least twice its longest run that passed, and never under five minutes, read
+it usually takes, at least twice its longest run that passed, and never under ten minutes, read
 from the runs created from 2026-12-08 to 2026-12-18; the comment beside each limit gives the two
-figures and what else the limit leaves room for. At its limit GitHub cancels the job, which no gate
-reads as passed, and the steps that say `if: always()` still run.
+figures and what else the limit leaves room for. Ten and not five, because a connection to GitHub
+can wait five minutes and then succeed: on 2026-12-18 a checkout and two downloads of a release's
+archive did, `git` or `curl` gave the connection up after five minutes, the next attempt had its
+answer within seconds, and each job passed. A limit of five minutes cancels a job in that wait.
+`gitleaks` and `security-scan`, which fetch two archives and four that way, have 15, which outlasts
+two. At its limit GitHub cancels the job, which no gate reads as passed, and the steps that say
+`if: always()` still run.
 `scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with no limit, on one over the
 ceiling, and on one of the fifteen moved under its measured room, so a new job arrives with its
 number.

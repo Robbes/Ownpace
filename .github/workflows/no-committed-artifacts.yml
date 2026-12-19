@@ -32,10 +32,13 @@ jobs:
     #
     # Nothing here wants the machine regardless: no Docker, no arm64, no cache.
     runs-on: ubuntu-24.04
-    # 0.2 minutes usually, 0.3 at worst (the 90 runs created from 2026-12-08 to
-    # 2026-12-18): a checkout and a `git diff`. Without a limit it had GitHub's
-    # 360; scripts/a-job-with-six-hours-to-hang.unit.test.ts holds every job to one.
-    timeout-minutes: 5
+    # 0.2 minutes usually, 0.3 at worst (the 94 runs created from 2026-12-08 to
+    # 2026-12-18): a checkout and a `git diff`. Ten and not five, because a
+    # checkout can wait five minutes for its connection and then succeed, as
+    # one did on 2026-12-18 (ci.yml, above its `jobs:`). Without a limit it had
+    # GitHub's 360; scripts/a-job-with-six-hours-to-hang.unit.test.ts holds
+    # every job to one.
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

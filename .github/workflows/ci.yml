@@ -218,11 +218,20 @@ permissions:
 # that run is the one Release's preflight reads.
 #
 # Each limit is about three times what the job usually takes, at least twice
-# the longest run of it that passed, and never under five minutes, read from
-# the 126 runs created from 2026-12-08 to 2026-12-18. The comment beside each
+# the longest run of it that passed, and never under ten minutes, read from
+# the 133 runs created from 2026-12-08 to 2026-12-18. The comment beside each
 # gives the two figures, in minutes, and what else the limit leaves room for.
 # At its limit GitHub cancels the job. That is not `success`, so `ci-complete`
 # fails the run; the steps that say `if: always()`, the uploads, still run.
+#
+# TEN AND NOT FIVE, for a job that takes twenty seconds: a connection to
+# GitHub can wait five minutes and then succeed. On 2026-12-18 three did, a
+# checkout in Images at 20:26 UTC and, at 22:31, the download of a release's
+# archive in `gitleaks` below and in Security Scan. Each time the connection
+# never finished its handshake, `git` or `curl` gave it up after five
+# minutes, the next attempt had its answer within seconds, and the job
+# passed. A limit of five minutes cancels a job in that wait, and
+# `ci-complete` then fails a run in which nothing was wrong.
 #
 # TO MOVE ONE: measure the job again, then change the number here and the
 # job's line in scripts/a-job-with-six-hours-to-hang.unit.test.ts together.
@@ -232,7 +241,7 @@ jobs:
     name: detect-changes
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # 0.3 minutes usually, 0.6 at worst (how each limit was chosen: above `jobs:`).
-    timeout-minutes: 5
+    timeout-minutes: 10
     outputs:
       any_changed: ${{ steps.filter.outputs.any_changed }}
       migrations_changed: ${{ steps.migrations.outputs.any_changed }}
@@ -410,7 +419,7 @@ jobs:
     # policy in the header never touches the machine.
     runs-on: ubuntu-24.04
     # 0.3 minutes usually, 0.4 at worst.
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -463,8 +472,12 @@ jobs:
     # Hosted unconditionally: it only ever runs on a pull request, which by the
     # policy in the header never touches the machine.
     runs-on: ubuntu-24.04
-    # 0.3 minutes usually, 0.4 at worst, with both of gitleaks' archives fetched.
-    timeout-minutes: 5
+    # 0.3 minutes usually, 5.3 at worst: the one run of 2026-12-18 in which the
+    # second archive's connection waited five minutes (above `jobs:`). Without
+    # it the worst is 0.4. The install step fetches two archives and gives
+    # each download four more tries, so 15 outlasts two such waits. A third
+    # ends the job at its limit, and the pull request's check with it.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -548,7 +561,7 @@ jobs:
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # Quality gate for all changes (incl. docs-only)
     # 0.3 minutes usually, 0.4 at worst.
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -670,7 +683,7 @@ jobs:
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # Runs on all PRs — fast check before heavier jobs
     # 0.1 minutes usually, 0.3 at worst.
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -966,7 +979,7 @@ jobs:
     name: unit-tests (${{ matrix.shard }})
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     # ONE LIMIT FOR BOTH SHAPES. The `all` leg of a push sets it: 22.4 minutes
-    # usually, 34.5 at worst. A pull request's shard takes 6.7, 10.9 at worst,
+    # usually, 34.5 at worst. A pull request's shard takes 6.8, 10.9 at worst,
     # and gets the same 70, which still ends a hung shard in a fifth of the 360
     # it had. A number and not an expression per leg: the guard named above
     # `jobs:` reads it from this file.
@@ -1075,7 +1088,7 @@ jobs:
   ui-tests:
     name: ui-tests
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # 3.8 minutes usually, 4.3 at worst. Chromium usually comes from the cache;
+    # 3.9 minutes usually, 4.3 at worst. Chromium usually comes from the cache;
     # a run that downloads it, into an empty pnpm store, takes longer.
     timeout-minutes: 15
     needs: lint
@@ -1189,7 +1202,7 @@ jobs:
   integration-tests:
     name: integration-tests (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    # THE JOB THAT SAT 51 MINUTES ON 2026-12-13 (above `jobs:`). 12.7 minutes
+    # THE JOB THAT SAT 51 MINUTES ON 2026-12-13 (above `jobs:`). 12.8 minutes
     # usually, 14.2 at worst, on either architecture. 40 leaves room for the
     # stalwart-cli step's five attempts at each of its two archives (200
     # seconds of waiting for one, below) and for a slow pull of the images
@@ -1482,9 +1495,11 @@ jobs:
     # hosted unconditionally rather than taking a slot on the box that also
     # serves production.
     runs-on: ubuntu-24.04
-    # Seconds: two `jq` readings of the other jobs' results. Cancelled at its
-    # limit it reports no success, and the required check stays unpassed.
-    timeout-minutes: 5
+    # Seconds: two `jq` readings of the other jobs' results. It fetches
+    # nothing, and has the ten minutes that are the least any job here is
+    # given. Cancelled at its limit it reports no success, and the required
+    # check stays unpassed.
+    timeout-minutes: 10
     if: always()
     needs:
       - detect-changes

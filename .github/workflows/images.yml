@@ -83,7 +83,7 @@ jobs:
     # the one job of this workflow without a `timeout-minutes`, so a build that
     # hung had GitHub's 360, longer than the 140 minutes Release waits for
     # this workflow's run on a tag. A leg takes 1.1 minutes, 3.1 at worst (the
-    # 72 runs created from 2026-12-08 to 2026-12-18), starting from the
+    # 76 runs created from 2026-12-08 to 2026-12-18), starting from the
     # registry's layer cache. 20 leaves room for the longest path a leg has:
     # a build that finds nothing in that cache, the two-minute wait after a
     # refused push, and the second attempt. Held, with every other job's
