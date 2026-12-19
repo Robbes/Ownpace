@@ -100,7 +100,7 @@ your family member gives permission themselves.
 2. **Make the link.** Open the person under *Migrations* and choose *Create grant link*. Choose
    how the page speaks to them: Dutch with *u*, Dutch with *je*, or English. Tick that you told
    them. The link comes with a message, which you may change. Send both yourself, the way you
-   always reach that person. We never send it.
+   always reach that person. We never send them.
 3. **Do the Google step together if you can:** on the phone, or at the table. Your family member
    types their own password. You do not need to know it, and you do not ask for it. At the table,
    paper helps: *Print a sheet for …* opens everything the link says on one page.

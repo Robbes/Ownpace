@@ -4294,7 +4294,9 @@ procedure holds no secrets, so it belongs in the public repository. It covers:
 4. **Notify the Autoriteit Persoonsgegevens** without undue delay, and where feasible within 72
    hours of becoming aware (Art. 33), unless the breach is unlikely to result in a risk.
 5. **Tell the testers**, in Dutch, when the risk to them is high (Art. 34). For a business tester
-   under the data-processing agreement, tell the controller (its §7).
+   under the data-processing agreement, tell the controller (its §7). *(2026-12-19: every tester
+   whose data a breach affects, whatever the risk, as privacy §11 and the Alpha conditions §4
+   promise, with Art. 34 as the floor; 0186's Status.)*
 6. **Register every breach**, notified or not (Art. 33(5)).
 
 It includes the tester message as a template in Dutch and English, and one line on key rotation.
