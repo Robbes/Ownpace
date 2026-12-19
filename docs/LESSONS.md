@@ -65,6 +65,7 @@ reading a file drops off its entry by itself.
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-lock-a-migration-takes](../scripts/a-lock-a-migration-takes.unit.test.ts) — A lock a migration takes, read before the merge, and reported only (workplan 0165).
 - [a-machine-called-by-its-product-name](../scripts/a-machine-called-by-its-product-name.unit.test.ts) — A MACHINE CALLED BY ITS PRODUCT NAME.
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
@@ -131,6 +132,7 @@ reading a file drops off its entry by itself.
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-domain-the-self-hosted-gate-never-sees](../scripts/a-domain-the-self-hosted-gate-never-sees.unit.test.ts) — The self-hosted gate seeds every domain the appliance it starts is configured to sync (workplan 0113 T8).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-nightly-that-drove-the-wrong-backend](../scripts/a-nightly-that-drove-the-wrong-backend.unit.test.ts) — A cron moved, and both nightlies quietly ran the same backend.
@@ -167,6 +169,7 @@ reading a file drops off its entry by itself.
 
 - [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-password-a-workflow-spells-out](../scripts/a-password-a-workflow-spells-out.unit.test.ts) — A PASSWORD A WORKFLOW SPELLS OUT (workplan 0163, Status of 2026-11-23: an outside, read-only check of 5b51a82b found nine).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-platform-built-under-an-emulator](../scripts/a-platform-built-under-an-emulator.unit.test.ts) — A PLATFORM BUILT UNDER AN EMULATOR: the published images' linux/arm64 halves were built under QEMU on an amd64 runner, and from Node 26.14.0 the emulator killed `pnpm install` now and then (`main`, 2026-12-05 and 06; the owner's yes of 2…
@@ -192,11 +195,13 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/no-committed-artifacts.yml`
 
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 
 ### `.github/workflows/release.yml`
 
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
@@ -218,6 +223,7 @@ reading a file drops off its entry by itself.
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-flow-across-files-nothing-followed](../scripts/a-flow-across-files-nothing-followed.unit.test.ts) — A FLOW ACROSS FILES NOTHING FOLLOWED (workplan 0178 T5; the owner's D1 (a) and D8 (a) of 2026-11-26).
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-malicious-package-nothing-read](../scripts/a-malicious-package-nothing-read.unit.test.ts) — A MALICIOUS PACKAGE NOTHING HERE WOULD HAVE NAMED (workplan 0163 T2; the owner's D1 of 2026-11-20).
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
@@ -294,7 +300,7 @@ reading a file drops off its entry by itself.
 ### `SECURITY.md`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
@@ -332,6 +338,10 @@ reading a file drops off its entry by itself.
 - [a-verb-three-files-have-to-agree-on](../scripts/a-verb-three-files-have-to-agree-on.unit.test.ts) — A SUB-COMMAND IS A HANDSHAKE BETWEEN THREE FILES, and none of them checks the other two.
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
 - [what-a-browser-may-do-with-the-app](../scripts/what-a-browser-may-do-with-the-app.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APP (workplan 0158).
+
+### `apps/api/src/a-report-that-reaches-support-by-mail.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `apps/api/src/access-log.ts`
 
@@ -417,6 +427,18 @@ reading a file drops off its entry by itself.
 
 - [a-screenshot-the-front-door-lets-through](../scripts/a-screenshot-the-front-door-lets-through.unit.test.ts) — A SCREENSHOT THE FRONT DOOR LETS THROUGH (workplan 0130).
 
+### `apps/api/src/routes/a-grant-link-for-a-dropbox-account.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
+### `apps/api/src/routes/a-grant-link-for-a-microsoft-account.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
+### `apps/api/src/routes/a-link-that-can-be-reported.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
 ### `apps/api/src/routes/access-request-grant-alpha.unit.test.ts`
 
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
@@ -449,6 +471,10 @@ reading a file drops off its entry by itself.
 ### `apps/api/src/routes/grant.ts`
 
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
+
+### `apps/api/src/routes/grant.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `apps/api/src/routes/migrations/a-progress-link-you-can-copy.unit.test.ts`
 
@@ -574,6 +600,14 @@ reading a file drops off its entry by itself.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
 - [status-page](../scripts/status-page.unit.test.ts) — The status page's configuration says what we think it says (workplan 0094).
+
+### `apps/api/src/routes/support-paging.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
+
+### `apps/api/src/routes/support-routes.unit.test.ts`
+
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `apps/api/src/routes/support.ts`
 
@@ -1739,7 +1773,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/rotate-secret-key.sh`
 
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 
 ### `deploy/compose/seed-demo-dav-content.sh`
@@ -2158,7 +2192,7 @@ reading a file drops off its entry by itself.
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
 - [a-journal-that-outlived-the-container](../scripts/a-journal-that-outlived-the-container.unit.test.ts) — A JOURNAL THAT OUTLIVED THE CONTAINER (the owner, 2026-09-28, ops-log-driver (a): *"Docker's default, as the text says"*, with the note *"needs checking"*; privacy §9, *Server logs*).
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 
 ### `docs/cutover-communication-templates.md`
@@ -2293,7 +2327,7 @@ reading a file drops off its entry by itself.
 - [a-password-the-repository-knows](../scripts/a-password-the-repository-knows.unit.test.ts) — A PASSWORD THE REPOSITORY KNOWS (workplan 0132 T2).
 - [a-placeholder-with-no-way-to-fill-it](../scripts/a-placeholder-with-no-way-to-fill-it.unit.test.ts) — A PLACEHOLDER WITH NO WAY TO FILL IT.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
@@ -3719,6 +3753,7 @@ reading a file drops off its entry by itself.
 ### `scripts/release-dispatch.mjs`
 
 - [a-dispatch-that-waited-for-the-wrong-run](../scripts/a-dispatch-that-waited-for-the-wrong-run.unit.test.ts) — A DISPATCH THAT WAITED FOR THE WRONG RUN: a workflow dispatch takes a branch or a tag and never a commit, answers without saying which run it started unless asked, and a dispatch sent twice starts two publishers on one tag (the design re…
+- [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts) — A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
 - [a-release-attached-twice](../scripts/a-release-attached-twice.unit.test.ts) — A RELEASE ATTACHED TWICE: alpha.15's image scan after the tag ran on the tag, replaced the `bom.json` verify had read and appended its body a second time (workplan 0146, Status of 2026-11-22).
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
 
@@ -3769,7 +3804,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/runs-without-a-transpiler.unit.test.ts`
 
-- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets more than ten seconds to do it.
+- [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 ### `scripts/sast-guard-source.ts`
 
@@ -3935,9 +3970,14 @@ reading a file drops off its entry by itself.
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 
+### `site/legal/dpa.md`
+
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
+
 ### `site/legal/privacy.md`
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
@@ -3949,6 +3989,7 @@ reading a file drops off its entry by itself.
 ### `site/legal/privacy.nl.md`
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
@@ -5061,10 +5102,17 @@ Reads:
 
 ### [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts)
 
-A hook that builds a database gets more than ten seconds to do it.
+A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
 Reads:
 
+- `apps/api/src/a-report-that-reaches-support-by-mail.unit.test.ts`
+- `apps/api/src/routes/a-grant-link-for-a-dropbox-account.unit.test.ts`
+- `apps/api/src/routes/a-grant-link-for-a-microsoft-account.unit.test.ts`
+- `apps/api/src/routes/a-link-that-can-be-reported.unit.test.ts`
+- `apps/api/src/routes/grant.unit.test.ts`
+- `apps/api/src/routes/support-paging.unit.test.ts`
+- `apps/api/src/routes/support-routes.unit.test.ts`
 - `scripts/runs-without-a-transpiler.unit.test.ts`
 
 ### [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts)
@@ -5254,6 +5302,20 @@ Reads:
 - `packages/scheduler/src/pg-boss/job-runner.integration.test.ts`
 - `packages/scheduler/src/pg-boss/job-runner.ts`
 - `pnpm-lock.yaml`
+
+### [a-job-with-six-hours-to-hang](../scripts/a-job-with-six-hours-to-hang.unit.test.ts)
+
+A JOB WITH SIX HOURS TO HANG: fifteen jobs in five workflows named no `timeout-minutes`, so a step that stopped answering could hold its runner for the 360 minutes GitHub gives a job that names none (workplan 0119, 2026-12-18).
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/e2e.yml`
+- `.github/workflows/images.yml`
+- `.github/workflows/no-committed-artifacts.yml`
+- `.github/workflows/release.yml`
+- `.github/workflows/security-scan.yml`
+- `scripts/release-dispatch.mjs`
 
 ### [a-journal-that-outlived-the-container](../scripts/a-journal-that-outlived-the-container.unit.test.ts)
 
@@ -5934,7 +5996,7 @@ Reads:
 
 ### [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts)
 
-A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 
 Reads:
 
@@ -5942,6 +6004,9 @@ Reads:
 - `deploy/compose/rotate-secret-key.sh`
 - `docs/breach-procedure.md`
 - `docs/operator-runbook.md`
+- `site/legal/dpa.md`
+- `site/legal/privacy.md`
+- `site/legal/privacy.nl.md`
 
 ### [a-project-for-one-organisation](../scripts/a-project-for-one-organisation.unit.test.ts)
 

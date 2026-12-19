@@ -94,11 +94,24 @@
  * Stalwart, Mailpit), so moving an image into it, or out, is a change made on
  * purpose here.
  *
+ * And the list asked for the repository's tags once (2026-12-08). The newest
+ * release tag is the one request the list makes, a `git ls-remote` of this
+ * repository, and that day the git host answered it with an HTTP 403: the
+ * list job failed within twenty seconds, and every scan and the report of
+ * that day's scheduled run were skipped. The next day's, on the same commit,
+ * read the same tags without a word. The request is now asked three times,
+ * seconds apart (`RETRY_PAUSES`), each try that failed is said in the log,
+ * and an answer that names no release is still refused at once: only a
+ * request that failed is asked again. One that took a minute to fail is not
+ * (`TAGS_SECONDS`): the network gives a hung `git` two minutes, the list job
+ * has five, and a job that ends at its limit is cancelled and says nothing.
+ *
  * The network is stubbed (the git tags) and so is `gh`; the compose files
- * and the scripts are the real ones.
+ * and the scripts are the real ones. No case waits: the pause between two
+ * tries is stubbed too.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -115,7 +128,9 @@ import {
   OWNPACE_IMAGES,
   SCRIPT_DIRS,
   OWNPACE_REGISTRY,
+  RETRY_PAUSES,
   SCAN_FILES,
+  TAGS_SECONDS,
   TIERS,
   TIER_MEANS,
   compareVersions,
@@ -124,6 +139,7 @@ import {
   imagesToScan,
   isFloating,
   keepIssues,
+  main,
   neededFix,
   newestReleaseTag,
   readReport,
@@ -165,6 +181,35 @@ function fakeNet(tags = TAGS): Net & { asked: string[] } {
     digest: refuse,
     npm: refuse,
   };
+}
+
+/**
+ * The repository's tags behind a git host that refuses the first `times` requests, each after
+ * `seconds`, as git's failure reads: Node's error names the command, and git's own words are on
+ * stderr. With a clock that only a request and a pause move, so no case waits, and what was said
+ * of each try that failed.
+ */
+function refusing(times: number, seconds = 1) {
+  const net = fakeNet();
+  const answer = net.lsRemote;
+  let requests = 0;
+  let at = 0;
+  net.lsRemote = async (url) => {
+    requests += 1;
+    if (requests > times) return answer(url);
+    at += seconds * 1000;
+    net.asked.push(url);
+    throw Object.assign(new Error(`Command failed: git ls-remote --tags --refs ${url}`), {
+      stderr: "fatal: unable to access 'https://example.org/example/example.git/': The requested URL returned error: 403\n",
+    });
+  };
+  const pauses: number[] = [];
+  const said: string[] = [];
+  const pause = async (ms: number) => {
+    pauses.push(ms);
+    at += ms;
+  };
+  return { net, pauses, said, pause, say: (line: string) => void said.push(line), now: () => at };
 }
 
 /** The real checkout, with some files replaced. */
@@ -504,6 +549,76 @@ describe('which images it scans', () => {
 
   it('refuses rather than lists less: no release tag', async () => {
     await expect(imagesToScan(REAL, fakeNet(lsRemote('edge')))).rejects.toThrow(/no v\* release tag/);
+  });
+
+  it("asks for the repository's tags again when the request is refused, and lists the release from the second answer (2026-12-08)", async () => {
+    const { net, pauses, said, pause, say, now } = refusing(1);
+    const images = await imagesToScan(REAL, net, { pause, say, now });
+    expect(images.find((i) => i.name === 'ownpace-api-release')?.ref).toBe(`${OWNPACE_REGISTRY}/ownpace-api:0.2.0-alpha.10`);
+    expect(net.asked).toEqual(['origin', 'origin']);
+    // One pause, the first and shorter one, and the try that failed is said, not swallowed.
+    expect(pauses).toEqual([RETRY_PAUSES[0]! * 1000]);
+    expect(said).toEqual([
+      "the repository's tags could not be listed (try 1 of 3: fatal: unable to access 'https://example.org/example/example.git/': The requested URL returned error: 403); asking again in 2 seconds",
+    ]);
+  });
+
+  it('fails after three tries, with the last refusal in git’s words, having paused twice, for seconds', async () => {
+    const { net, pauses, pause, say, now } = refusing(3);
+    await expect(imagesToScan(REAL, net, { pause, say, now })).rejects.toThrow(
+      "the repository's tags could not be listed in 3 tries (the last: fatal: unable to access 'https://example.org/example/example.git/': The requested URL returned error: 403)",
+    );
+    expect(net.asked).toEqual(['origin', 'origin', 'origin']);
+    expect(pauses).toEqual(RETRY_PAUSES.map((seconds) => seconds * 1000));
+    // The list job has five minutes: the pauses are seconds.
+    expect(RETRY_PAUSES).toEqual([2, 5]);
+  });
+
+  it('does not ask again for a request that took a minute to fail: a git that hung has used two of the job’s five already', async () => {
+    // The network gives one git two minutes, and the first try used all of them.
+    const { net, pauses, said, pause, say, now } = refusing(3, 120);
+    await expect(imagesToScan(REAL, net, { pause, say, now })).rejects.toThrow(
+      /^the repository's tags could not be listed in 1 try, and it took 120 seconds, so it is not asked again \(the last: fatal: unable to access /,
+    );
+    expect(net.asked).toEqual(['origin']);
+    expect([pauses, said]).toEqual([[], []]);
+    expect(TAGS_SECONDS).toBe(60);
+  });
+
+  it('leaves the list job a minute of its own, whatever the git host does', () => {
+    // The network's limit for one git, read from the source because the arithmetic stands on it.
+    const limit = /execFileSync\(command, args, \{ encoding: 'utf8', timeout: ([\d_]+), stdio \}\)/.exec(REAL.read('scripts/idp-pin-watch.mjs')!)?.[1];
+    const git = Number(limit?.replaceAll('_', '')) / 1000;
+    expect(git).toBe(120);
+    const job = (parseYaml(WORKFLOW) as { jobs: Record<string, { 'timeout-minutes': number }> }).jobs['image-list']!;
+    // A try starts inside TAGS_SECONDS, or one pause after it, and lasts one git at most.
+    expect(TAGS_SECONDS + Math.max(...RETRY_PAUSES) + git).toBeLessThanOrEqual((job['timeout-minutes'] - 1) * 60);
+  });
+
+  it('asks once for an answer it could read: tags that name no release are refused as they are, with no pause', async () => {
+    const pauses: number[] = [];
+    const net = fakeNet(lsRemote('edge'));
+    await expect(imagesToScan(REAL, net, { pause: async (ms) => void pauses.push(ms) })).rejects.toThrow(/no v\* release tag/);
+    expect(net.asked).toEqual(['origin']);
+    expect(pauses).toEqual([]);
+  });
+
+  it('the list command asks again too: one refusal still ends in the matrix, and the try that failed is in the log', async () => {
+    const { net, pauses, pause, now } = refusing(1);
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      expect(await main(['list'], {}, { net, wait: pause, now })).toBe(0);
+      const matrix = out.mock.calls.map((call) => String(call[0])).find((line) => line.startsWith('images='));
+      expect((JSON.parse(matrix!.slice('images='.length)) as ScanImage[]).map((i) => i.name)).toContain('ownpace-api-release');
+      // On stderr, never stdout: the step appends stdout to GITHUB_OUTPUT.
+      expect(out.mock.calls).toHaveLength(1);
+      expect(log.mock.calls.map((call) => String(call[0]))).toContainEqual(expect.stringMatching(/^image-scan: the repository's tags could not be listed \(try 1 of 3: /));
+      expect(pauses).toEqual([RETRY_PAUSES[0]! * 1000]);
+    } finally {
+      out.mockRestore();
+      log.mockRestore();
+    }
   });
 });
 
@@ -1017,7 +1132,9 @@ describe('one issue per image past its end of life', () => {
     const moved = [{ ...IMAGES[0]!, ref: 'redis:7.4-alpine' }, IMAGES[1]!, IMAGES[2]!];
     const { gh, calls } = fakeGh([open]);
     keepIssues(moved, summarize(moved, all(eosl)), gh);
-    expect(calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'edit'], ['issue', 'comment']]);
+    // The comment before the edit: what is new is told from the body, so a comment that failed must find it as it
+    // was on the next run (`a-refusal-in-a-green-run`).
+    expect(calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'comment'], ['issue', 'edit']]);
   });
 });
 

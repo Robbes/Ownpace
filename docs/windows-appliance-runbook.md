@@ -165,7 +165,7 @@ guard fails it until somebody does, in the same pull request, from the
 repository root:
 
 ```bash
-v=v26.14.0   # the version the Dockerfile's FROM line now names
+v=v26.15.0   # the version the Dockerfile's FROM line now names
 curl -fsSLo scripts/node-release/SHASUMS256.txt "https://nodejs.org/dist/$v/SHASUMS256.txt"
 curl -fsSLo scripts/node-release/SHASUMS256.txt.sig "https://nodejs.org/dist/$v/SHASUMS256.txt.sig"
 gpgv --status-fd 1 --keyring "$PWD/scripts/node-release/release-keys.kbx" \

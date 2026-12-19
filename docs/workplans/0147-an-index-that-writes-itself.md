@@ -2,7 +2,38 @@
 
 > **In one line:** Generating the workplan table in `docs/workplans/README.md` with `scripts/workplan-index.mjs` and a CI drift check, keeping the old hand-written sections as history, correcting stale plan Status blocks, explaining 0048 to 0050, and a numbering rule.
 
-## Status — 2026-10-03 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: T3 (b) run, with the rows a reading of every plan added to it.** Docs only. §3's list
+for (b) was written on 2026-09-24 and waited. Each item was read again against the tree on
+2026-12-18, on `main` at `e959de56`, and corrected only where it still stood. A reading of every
+plan's open rows the same day found more rows whose marker said open, planned or not merged while
+the code or a later record showed them done. Each was verified first and corrected by §3's recipe:
+the right marker first in the cell, the old cell kept after *was:*, and a dated note at the top of
+the plan's own Status block that names the proof. The index is regenerated.
+
+- **From §3's list, a marker corrected:** 0001 T7 (✅); 0086 T1 to T4 (✅) and T5 (still 🟡, saying
+  what is final); 0088 T4 (✅); 0092 T4 (✅); 0113 T6 (🟢, 0126's own marker).
+- **From §3's list, a note and no marker:** 0007, 0017, 0022 T2, 0026 row 24, 0029 T1, 0041, 0082,
+  0085 T6, 0092 T5 and 0093 T2. Each says something that a later change settled or made untrue, in
+  prose that no marker carries.
+- **The two banners:** 0012 (superseded by 0009) and 0112 (superseded by 0116), under the title,
+  where the index reads them.
+- **From §3's list, dropped:** 0044 and 0045, corrected on 2026-11-01; 0119's question, corrected in
+  place on 2026-11-08 and 2026-11-23; and 0038's hint rewrite, which is the owner's (open question
+  3) and is left exactly as it was.
+- **Further rows, corrected to ✅:** 0025 T5; 0064 T4; 0091 T1, T3 and T4; 0095 T4; 0109 T1; 0116
+  T3b; 0131 T1 and T3; 0133 T2 and T3; 0138 T0; 0139 T2 and T3; 0145 T2; 0172 T7. 0144 T6 (a) said
+  *not merged* and 0171 T2 *in review*, and both now name their merge.
+- **Further rows, read and left:** 0109 T5, whose row names a consequence for the usage history that
+  nothing has closed, and T6, which is not for the Alpha; 0122 T8, because a person's own start and
+  pause is not built (0176's step A built *Stop copying*, which is neither, and ADR-0035 still lists
+  it as open); 0139 T8, which stays 🔨 and now says what is written and what is left to the owner;
+  0171 T13, the owner's decisions; and 0131's T5 table and 0132 T0, which are left for the records
+  of live's next deploy.
+
+Not done here: the pass read the rows that say open, not every ✅ in every plan, so a done row that
+is wrong would not have been caught.
 
 **2026-10-03: a merge conflict left in any file fails `docs-hygiene` and the unit suite, and
 0099's markers are a declared quotation, not merged yet.** A suggested task asked for "stray merge
@@ -167,7 +198,7 @@ never reads `docs/workplans/`. 0026 row 24 is in T3 (b), not (a): since 0132 D7 
 |---|---|---|
 | T1 The index table is generated from each plan's own first line, Status heading and task table | ✅ **done** in #1155, merged 2026-09-24, with the one-line summaries (D5) — *was:* 📋 Proposed | §3. `scripts/workplan-index.mjs --write` / `--check`, a generated region in `docs/workplans/README.md`, and the check in CI's `docs-hygiene` job. A plan the rules cannot read is listed as such, never guessed. **After.** |
 | T2 The hand-written sections stay, under a heading that says they are history | ✅ **done** in #1155, merged 2026-09-24, with T1 — *was:* 📋 Proposed | §3. Text unchanged. One dated note names the rows known to be wrong and says where the current order is kept (0131 T5). **After.** |
-| T3 The stale Status blocks, corrected as dated notes, in one pull request | (a) ✅ **done** in #1155, merged 2026-09-24, with T1. (b) 📋 **Proposed** | §3. (a) 0009, 0008 T7 and 0026 row 14: **before the first invitation**. (b) 0026 row 24 and 19 more plans: **after**, when the session writing the alpha's plans is idle. |
+| T3 The stale Status blocks, corrected as dated notes, in one pull request | (a) ✅ **done** in #1155, merged 2026-09-24, with T1. (b) ✅ **run 2026-12-18**, in the change that carries this row: every item of §3's list re-read against the tree and corrected where it still stood, with the further rows a reading of every plan found on 2026-12-18; 0044 and 0045 were done on 2026-11-01, 0119's question was corrected in place on 2026-11-08 and 2026-11-23, and 0038's stays the owner's (open question 3) — *was:* (b) 📋 **Proposed** | §3. (a) 0009, 0008 T7 and 0026 row 14: **before the first invitation**. (b) 0026 row 24 and 19 more plans: **after**, when the session writing the alpha's plans is idle. |
 | T4 The numbers 0048, 0049 and 0050, explained in the index | ✅ **done** in #1155, merged 2026-09-24, with T1: the full history confirms no file was ever added — *was:* 📋 Proposed | §3. They were used in PR #416's description and in code comments, and no file was written, as far as GitHub's API shows. A full-history `git log` confirms it first, because both local clones are shallow. **After.** |
 | T5 How a plan gets its number, written down | 🔨 **Built 2026-09-24**, with T1 (the README's `## Numbering`); the owner still confirms the rule (open question 5) — *was:* 📋 Proposed | §3. The next free number when the file is created, in creation order. T1's check refuses a duplicate number. **After.** |
 | T6 Neither generated index carries a total (D6) | ✅ **done** in #1283, merged 2026-09-28 (`bbcb443e`) — *was:* 🔨 **Built 2026-09-28** on branch `claude/ownpace-public-readiness-y7orc6-an-index-without-counts`, not merged | §3 T1, *What it writes*. `workplan-index.mjs` writes no line above the table, and `lessons.mjs` no guard count. Guard: `scripts/a-count-every-merge-made-stale.unit.test.ts`. |

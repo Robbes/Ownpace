@@ -51,6 +51,9 @@
  *             - Ownpace's own three images, at `:edge` (what main publishes,
  *               which the OTA stack builds every night) and at the newest
  *               release tag (what live runs: it builds the tag it deploys).
+ *               That tag is read from the repository's own tags, the one
+ *               request the list makes; since 2026-12-18 a request that
+ *               fails is asked again, three tries in all (`repositoryTags`).
  *           The FROM bases of apps/*\/Dockerfile (node, distroless, nginx)
  *           are inside Ownpace's images and are not scanned twice.
  *           www.yml's nginx was, while the site ran it as it ships; since
@@ -74,6 +77,13 @@
  *           be refused (`refusalIssue`, `REFUSAL_ISSUE_TITLE`): for three
  *           days the refusal was a warning in a green run, and nobody read
  *           it (scripts/a-refusal-in-a-green-run.unit.test.ts).
+ *           An issue is bookkeeping and fails nothing: each `gh` call that
+ *           fails is asked again (`patient`), each issue is kept on its own
+ *           (`keepReportIssues`), and one that still could not be kept is a
+ *           `::warning::` and a line of the summary; the calls of one
+ *           run have two minutes in all (`ISSUE_SECONDS`). Until 2026-12-18
+ *           any error there failed the job, and Release's preflight reads a
+ *           report job that failed as a report that is missing.
  *           Findings fail nothing: a CVE published upstream on a Sunday
  *           cannot turn main red. They go to code scanning as SARIF, one
  *           category per image, except a test-only image's (the tiers,
@@ -143,8 +153,10 @@
 import { appendFileSync, existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { basename, dirname, join } from 'node:path';
+import { performance } from 'node:perf_hooks';
+import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { COMPOSE_FILES, keepIssue, parseRef, readImages, realNet, repoReader, tagsOf } from './idp-pin-watch.mjs';
+import { COMPOSE_FILES, keepIssue, openIssues, parseRef, readImages, realNet, repoReader, tagsOf } from './idp-pin-watch.mjs';
 import { compareSemVer, parseSemVer } from './release-names-agree.mjs';
 import { publishedAt } from './release-verify.mjs';
 
@@ -179,6 +191,40 @@ export const REFUSAL_ISSUE_TITLE = 'A release from main would be refused by the 
  * would have opened it again under a new number).
  */
 export const ISSUES_REF = 'refs/heads/main';
+
+/**
+ * The seconds between the tries of a request that is asked again when it
+ * fails: three tries, then it has failed (2026-12-18). Two requests are asked
+ * again: the repository's own tags, the one request the list makes
+ * (`repositoryTags`), and each call that keeps an issue (`patient`). Seconds,
+ * not minutes: the list job and the report job have five minutes each, and a
+ * job that ends at its limit is cancelled, with no reason said.
+ */
+export const RETRY_PAUSES = [2, 5];
+
+/**
+ * The tags are asked for again only while the request has taken less than
+ * this many seconds in all. A request the git host refuses is answered within
+ * a second or two; one that hung has used two of the list job's five minutes
+ * by the time the network gives it up (`realNet`'s limit for one `git`), and
+ * two more like it would run past the job's limit.
+ */
+export const TAGS_SECONDS = 60;
+
+/**
+ * The seconds one run's issue calls may take in all: past them `patient`
+ * starts no try, so the report job ends well inside its five minutes whatever
+ * GitHub does. A job that ends at its limit is cancelled, and Release's
+ * preflight refuses a tag over a report job that was cancelled as it does over
+ * one that failed.
+ */
+export const ISSUE_SECONDS = 120;
+
+/** The longest one `gh` may run, in seconds: it then counts as a call that failed. GitHub answers an issue call in one or two. */
+export const GH_SECONDS = 20;
+
+/** Milliseconds on a clock that only goes forward. */
+const clock = () => performance.now();
 
 /**
  * WHERE EACH IMAGE RUNS, AND SO WHAT ITS FINDINGS WEIGH (the owner, 2026-11-03,
@@ -415,12 +461,63 @@ export function stackImages(repo) {
   return entries;
 }
 
-export async function imagesToScan(repo, net, { upstream = 'origin' } = {}) {
+/**
+ * Why a request failed, in one line: what the command said on stderr, as
+ * `gh` and `git` say why there, or else the error's own first line. Never the
+ * whole message: Node's names the command with its arguments, and those of a
+ * `gh issue create` hold the issue's body.
+ */
+function whyOf(error, most = 200) {
+  const stderr = typeof error?.stderr === 'string' ? error.stderr : '';
+  const message = error instanceof Error ? error.message : String(error);
+  const line = [...stderr.split('\n'), ...message.split('\n')].map((l) => l.trim()).find(Boolean);
+  return plain(line ?? 'it gave no reason').slice(0, most);
+}
+
+/** How many tries a request took, as its failure says it. */
+const triesSaid = (n) => `${n} ${n === 1 ? 'try' : 'tries'}`;
+
+/**
+ * The repository's tags, asked for again when the request fails: a pause
+ * (`RETRY_PAUSES`) and the same request, three tries in all, while the
+ * request has taken less than `TAGS_SECONDS`. It is the one request the list
+ * makes, and on 2026-12-08 the git host refused it once, with an HTTP 403 for
+ * a public repository: the list job failed within twenty seconds, and that
+ * day's scheduled run scanned no image. Only the request is asked again. An
+ * answer that names no release is an answer, and `newestReleaseTag` refuses
+ * it as it is.
+ */
+async function repositoryTags(net, upstream, { pause, say, now }) {
+  const tries = RETRY_PAUSES.length + 1;
+  const started = now();
+  for (let failed = 0; ; failed += 1) {
+    try {
+      return await net.lsRemote(upstream);
+    } catch (error) {
+      const why = whyOf(error);
+      const seconds = (now() - started) / 1000;
+      if (failed === RETRY_PAUSES.length) throw new Error(`the repository's tags could not be listed in ${triesSaid(tries)} (the last: ${why})`, { cause: error });
+      if (seconds >= TAGS_SECONDS) {
+        throw new Error(`the repository's tags could not be listed in ${triesSaid(failed + 1)}, and it took ${Math.round(seconds)} seconds, so it is not asked again (the last: ${why})`, { cause: error });
+      }
+      say(`the repository's tags could not be listed (try ${failed + 1} of ${tries}: ${why}); asking again in ${RETRY_PAUSES[failed]} seconds`);
+      await pause(RETRY_PAUSES[failed] * 1000);
+    }
+  }
+}
+
+/**
+ * Every image the list names: the stacks' (`stackImages`), then Ownpace's own
+ * at `:edge` and at the newest release tag. `pause` (milliseconds), `say`
+ * and `now` (milliseconds) serve the one request it makes, the repository's
+ * tags (`repositoryTags`): the guard's to stub, so no case waits.
+ */
+export async function imagesToScan(repo, net, { upstream = 'origin', pause = wait, say = (line) => console.error(`image-scan: ${line}`), now = clock } = {}) {
   const ownpace = `${OWNPACE_REGISTRY}/ownpace-`;
   const entries = stackImages(repo);
 
   // Ownpace's own: what main publishes, and the newest release.
-  const release = newestReleaseTag(await net.lsRemote(upstream));
+  const release = newestReleaseTag(await repositoryTags(net, upstream, { pause, say, now }));
   for (const image of OWNPACE_IMAGES) {
     const edge = `ownpace-${image}-edge`;
     const tagged = `ownpace-${image}-release`;
@@ -878,26 +975,90 @@ export function summarize(images, readFile) {
 }
 
 /**
+ * The end-of-life issues as jobs, each `[name, keep]`: one per image whose
+ * report was read, kept as `eoslIssue` says; and, once every listed image was
+ * read, one per open issue of an image no longer listed, which closes it. An
+ * image with no report has no job, so nothing of it is touched. `listed` is
+ * the open issues, read once for all the jobs: each has a title of its own,
+ * so what one writes is never what another finds (the pin watch's
+ * `keepIssues` says the same of its rows).
+ */
+function eoslJobs(images, summary, listed) {
+  const jobs = summary.read.map(({ image, report }) => [image.name, (gh) => keepIssue(eoslIssue(image, report), gh, `${ISSUE_PREFIX}${image.name}`, listed)]);
+  if (summary.missing.length > 0) return jobs;
+  const names = new Set(images.map((i) => i.name));
+  for (const issue of listed) {
+    const name = issue.title.slice(ISSUE_PREFIX.length);
+    if (!issue.title.startsWith(ISSUE_PREFIX) || names.has(name)) continue;
+    jobs.push([
+      name,
+      (gh) => {
+        gh(['issue', 'close', String(issue.number), '--comment', 'No image of this name is scanned any more: it left the stacks, or was renamed.']);
+        return 'closed, no longer scanned';
+      },
+    ]);
+  }
+  return jobs;
+}
+
+/**
  * One issue per image past its end of life: opened, kept up to date, closed
  * when the scan no longer says so. An image with no report touches nothing.
  * Once every listed image was read, an open issue for an image no longer
- * listed is closed too.
+ * listed is closed too. Each outcome is a line; a call that fails is thrown.
  */
-export function keepIssues(images, summary, gh) {
-  const outcome = [];
-  for (const { image, report } of summary.read) {
-    outcome.push(`${image.name}: ${keepIssue(eoslIssue(image, report), gh, `${ISSUE_PREFIX}${image.name}`)}`);
-  }
-  if (summary.missing.length === 0) {
-    const listed = new Set(images.map((i) => i.name));
-    const open = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title']) || '[]');
-    for (const issue of open) {
-      if (!issue.title.startsWith(ISSUE_PREFIX) || listed.has(issue.title.slice(ISSUE_PREFIX.length))) continue;
-      gh(['issue', 'close', String(issue.number), '--comment', 'No image of this name is scanned any more: it left the stacks, or was renamed.']);
-      outcome.push(`${issue.title.slice(ISSUE_PREFIX.length)}: closed, no longer scanned`);
+export function keepIssues(images, summary, gh, listed = openIssues(gh)) {
+  return eoslJobs(images, summary, listed).map(([name, keep]) => `${name}: ${keep(gh)}`);
+}
+
+/** A pause that blocks, as running `gh` does: milliseconds. */
+const block = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/**
+ * `gh`, asked again when a call fails: a pause (`RETRY_PAUSES`) and the same
+ * call, three tries in all, so one call GitHub answers with a 5xx is not what
+ * an issue was not kept for.
+ *
+ * A CREATE IS LOOKED FOR BEFORE IT IS SENT AGAIN. One that failed may have
+ * happened all the same, its answer lost on the way back, and a second issue
+ * under one title would stay open with the first's old words: `keepIssue`
+ * edits the first it finds. (`release-github.mjs` sends no write twice, for
+ * that reason. An edit, a comment and a close are sent again here: twice
+ * leaves the same issue, at worst with a comment said twice. `keepIssue`
+ * takes the same side between its own two calls: the comment before the
+ * edit, so a comment may be said again and is never lost.)
+ *
+ * THE CALLS HAVE `ISSUE_SECONDS` IN ALL, counted from this point. Past them
+ * no try is started: a call is not asked, and one that just failed is not
+ * asked again. So the longest they can take is that, the longer pause, and
+ * one try, which for a create is the look and the write.
+ *
+ * `pause` takes milliseconds and blocks, as `gh` does; `say` is told of each
+ * try that failed and is asked again; `now` gives milliseconds. All three are
+ * the guard's to stub.
+ */
+export function patient(gh, { pause = block, say = () => {}, now = clock } = {}) {
+  const tries = RETRY_PAUSES.length + 1;
+  const started = now();
+  const late = () => now() - started >= ISSUE_SECONDS * 1000;
+  const noTime = `this run's issue calls have used their ${ISSUE_SECONDS} seconds, so no more are asked`;
+  return (args) => {
+    const what = `gh ${args.slice(0, 2).join(' ')}`;
+    if (late()) throw new Error(`${what} was not asked: ${noTime}`);
+    const title = args[1] === 'create' && args.includes('--title') ? args[args.indexOf('--title') + 1] : null;
+    for (let failed = 0; ; failed += 1) {
+      try {
+        if (failed > 0 && title !== null && openIssues(gh).some((issue) => issue.title === title)) return '';
+        return gh(args);
+      } catch (error) {
+        const why = whyOf(error);
+        if (failed === RETRY_PAUSES.length) throw new Error(`${what} failed in ${triesSaid(tries)} (the last: ${why})`, { cause: error });
+        if (late()) throw new Error(`${what} failed in ${triesSaid(failed + 1)} (the last: ${why}), and ${noTime}`, { cause: error });
+        say(`${what} failed (try ${failed + 1} of ${tries}: ${why}); asking again in ${RETRY_PAUSES[failed]} seconds`);
+        pause(RETRY_PAUSES[failed] * 1000);
+      }
     }
-  }
-  return outcome;
+  };
 }
 
 // ------------------------------------------------------------ the run ----
@@ -1242,8 +1403,9 @@ export function withGate(lines, gate) {
  * else refuses: that run fails already, and a scan that did not happen proves
  * nothing either way. What refuses, one by one, is also its `news`, so one that
  * the open issue's body does not hold yet is a comment, which notifies, where
- * an edit does not. `problems` are the accept list's own (`readAccepted`);
- * `commit` is the commit the run read, `run` its address.
+ * an edit does not; the comment goes before the edit, so one that failed is
+ * still news to the next run. `problems` are the accept list's own
+ * (`readAccepted`); `commit` is the commit the run read, `run` its address.
  */
 export function refusalIssue(j, problems = [], { commit = '', run = '' } = {}) {
   const at = commit ? `\`${plain(commit).slice(0, 12)}\`` : 'its commit';
@@ -1290,15 +1452,64 @@ export function refusalIssue(j, problems = [], { commit = '', run = '' } = {}) {
 }
 
 /**
- * Every issue a run on main keeps (`--issue`): one per image past its end of
- * life (`keepIssues`), and the release gate's (`refusalIssue`), under
- * `REFUSAL_ISSUE_TITLE`. Each outcome is a line, the gate's as `release gate:`.
+ * Every issue a run on main keeps (`--issue`): the release gate's
+ * (`refusalIssue`), under `REFUSAL_ISSUE_TITLE` and the name `release gate`,
+ * and one per image past its end of life (`eoslJobs`). The gate's comes
+ * first: it is the one that says a release would be refused, and the calls
+ * have a limit in all (`patient`, `ISSUE_SECONDS`).
+ *
+ * EACH IS KEPT ON ITS OWN, from one read of the open issues, and none is
+ * thrown (2026-12-18): the outcome of each is `{ name, outcome }`, or
+ * `{ name, error }` for one that could not be kept, which ends nothing for
+ * the issues after it. Open issues that cannot be read, or an answer that is
+ * no list of them, are one error, for `every issue`. Until then the first
+ * call that failed ended the keeping and failed the report job, though every
+ * report had been read: the scan of a release's commit, which has only to
+ * close the gate's issue, would have had the preflight refuse the tag over
+ * one call GitHub answered with a 5xx.
  */
 export function keepReportIssues(images, summary, judged, problems, gh, where = {}) {
-  const lines = keepIssues(images, summary, gh);
-  lines.push(`release gate: ${keepIssue(refusalIssue(judged, problems, where), gh, REFUSAL_ISSUE_TITLE)}`);
-  return lines;
+  let jobs;
+  try {
+    const listed = openIssues(gh);
+    if (!Array.isArray(listed)) throw new Error('gh issue list answered something that is no list of issues');
+    const gate = ['release gate', (ask) => keepIssue(refusalIssue(judged, problems, where), ask, REFUSAL_ISSUE_TITLE, listed)];
+    jobs = [gate, ...eoslJobs(images, summary, listed)];
+  } catch (error) {
+    return [{ name: 'every issue', error: whyOf(error, 400) }];
+  }
+  return jobs.map(([name, keep]) => {
+    try {
+      return { name, outcome: keep(gh) };
+    } catch (error) {
+      return { name, error: whyOf(error, 400) };
+    }
+  });
 }
+
+/**
+ * What a run says of an issue it could not keep, after the issue's name and
+ * why: in its annotation. THE NEXT RUN KEEPS IT, whichever call failed,
+ * because each leaves the issue as the next run needs to find it: one that
+ * was not opened, edited or closed is as it was, and a comment that failed
+ * was sent before the body's edit (`keepIssue`), so the body does not hold
+ * the news yet and the next run says it. The other order lost that comment
+ * for good (scripts/a-refusal-in-a-green-run.unit.test.ts).
+ */
+const UNKEPT_FAILS_NOTHING = 'An issue that was not kept fails nothing, only a report that is missing does; the next run on main keeps it.';
+
+/**
+ * The job summary's section on the issues a run could not keep, each by its
+ * name and why. A name is an image's, or what follows `ISSUE_PREFIX` in an
+ * open issue's title, which anybody may have written: it is printed as code.
+ */
+const unkeptLines = (unkept) => [
+  '### Issues this run could not keep',
+  '',
+  `Each call that keeps an issue is tried ${RETRY_PAUSES.length + 1} times, and the calls of one run have ${ISSUE_SECONDS} seconds in all. An issue that was not kept fails nothing: only a report that is missing fails this run, and the next run on \`main\` keeps what this one could not.`,
+  '',
+  ...unkept.map(({ name, error }) => `- \`${plain(name)}\`: not kept. ${error}`),
+];
 
 // ------------------------------------- a pull request that changes an image --
 
@@ -1377,6 +1588,9 @@ function parseArgs(rest, withValue = ['--gate', '--accepted']) {
   return { flags, values, positional };
 }
 
+/** The GitHub CLI, as the report job runs it: a call that hangs ends after `GH_SECONDS`, and is a call that failed. */
+const realGh = (args) => execFileSync('gh', args, { encoding: 'utf8', timeout: GH_SECONDS * 1000 });
+
 /** The accept list a command reads: `--accepted`, or the repository's own. */
 function acceptedFor(values, root, today) {
   const path = values['--accepted'] ?? join(root, ACCEPT_FILE);
@@ -1384,12 +1598,17 @@ function acceptedFor(values, root, today) {
   return text === null ? { entries: [], problems: [`${ACCEPT_FILE} is not in this checkout`] } : readAccepted(text, { today });
 }
 
-async function main(argv, env) {
+/**
+ * The commands. `gh`, the network, the two pauses between tries (`pause`,
+ * which blocks, for an issue call; `wait` for the tags) and the clock are the
+ * guard's to stub; left out, they are the real ones.
+ */
+export async function main(argv, env, { gh = realGh, net = realNet(), pause, wait: waitFor, now } = {}) {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const [command, ...rest] = argv;
   if (command === 'list') {
     const upstream = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}.git` : 'origin';
-    const images = await imagesToScan(repoReader(root), realNet(), { upstream });
+    const images = await imagesToScan(repoReader(root), net, { upstream, pause: waitFor, now });
     for (const image of images) console.error(`${image.name.padEnd(28)} ${image.tier.padEnd(20)} ${shortRef(image.ref)}  (${image.where})`);
     console.log(`images=${JSON.stringify(images)}`);
     return 0;
@@ -1423,22 +1642,26 @@ async function main(argv, env) {
       console.log(text.trimEnd());
       console.log('::endgroup::');
     }
-    let failed = summary.missing.length > 0;
     if (flags.has('--issue') && env.GITHUB_REF !== ISSUES_REF) {
       const line = `Issues are kept by a run on main only. This run is on ${env.GITHUB_REF || 'no ref'}, so no issue was opened, updated or closed.`;
       console.log(`issue, none: ${line}`);
       if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${line}\n`);
     } else if (flags.has('--issue')) {
-      const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' });
       const run = env.GITHUB_SERVER_URL && env.GITHUB_REPOSITORY && env.GITHUB_RUN_ID ? `${env.GITHUB_SERVER_URL}/${env.GITHUB_REPOSITORY}/actions/runs/${env.GITHUB_RUN_ID}` : '';
-      try {
-        for (const line of keepReportIssues(images, summary, judged, problems, gh, { commit: env.GITHUB_SHA ?? '', run })) console.log(`issue, ${line}`);
-      } catch (error) {
-        console.error(`issue: ${error instanceof Error ? error.message : String(error)}`);
-        failed = true;
+      // AN ISSUE THAT COULD NOT BE KEPT FAILS NOTHING (2026-12-18). The reports are read and the
+      // gate's document is written by now, and an issue is bookkeeping: each call is asked again
+      // (`patient`), and one that still fails is a ::warning:: and a line of the summary.
+      const ask = patient(gh, { pause, now, say: (line) => console.log(`issue: ${line}`) });
+      const unkept = [];
+      for (const kept of keepReportIssues(images, summary, judged, problems, ask, { commit: env.GITHUB_SHA ?? '', run })) {
+        if ('error' in kept) unkept.push(kept);
+        else console.log(`issue, ${kept.name}: ${kept.outcome}`);
       }
+      for (const { name, error } of unkept) console.log(`::warning::issue, ${plain(name)}: not kept. ${error}. ${UNKEPT_FAILS_NOTHING}`);
+      if (unkept.length > 0 && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `\n${unkeptLines(unkept).join('\n')}\n`);
     }
-    return failed ? 1 : 0;
+    // A report that is missing or cannot be read fails the run. An issue never does.
+    return summary.missing.length > 0 ? 1 : 0;
   }
   if (command === 'changed') {
     // A pull request's list (security-scan.yml, pr-image-list): the images its merge commit
