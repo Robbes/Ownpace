@@ -159,9 +159,10 @@ jobs:
     # backend behind it: the group above cancels nothing. A night takes 9.3
     # minutes on Postgres and 11.6 on PGlite, 12.6 at worst (the 51 runs
     # created from 2026-12-08 to 2026-12-18). 45 is three times the longer
-    # night and ten minutes more, for the appliance's image: it is built here
-    # from this runner's layer cache (built and started in under a minute on
-    # those nights), and from nothing after a changed base or a cleared cache.
+    # night and ten minutes more, for the appliance's image: it is built in
+    # this job from this runner's layer cache (built and started in under a
+    # minute on those nights), and from nothing after a changed base or a
+    # cleared cache.
     # At the limit GitHub cancels the job, and a cancelled night resets the
     # count a release waits for, as a failed one does
     # (scripts/release-nights.mjs); the diagnostics, their upload and the
