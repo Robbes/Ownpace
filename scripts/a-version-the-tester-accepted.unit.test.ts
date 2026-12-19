@@ -58,6 +58,16 @@
  * without `OWNPACE_APP_URL`. And the build's `SOURCE`, so every accepted text
  * is a page the site writes, under the key the app links it by
  * (`apps/web/src/services/legal-links.ts`).
+ *
+ * ## Where each text stands, in the legal README
+ *
+ * The legal README's table says each text's number and the day it was last
+ * updated, and lists every edit in place by its day. On `main` at `4f0c0cde`
+ * the privacy row still said 2026-12-06, while the text said 2026-12-08, and
+ * named no edit of 2026-12-08 or of 2026-11-29: each edit changed the text and
+ * its pin, and the table was left behind. So this guard reads the table too:
+ * its *Version* cell is the number and the *Last updated* date of both files,
+ * and its row names that date.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -239,13 +249,33 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   'terms.nl.md@1.0': '95a253c3d06ca39da633155d7777c2003dc304a8caac2508852e0692720d3da5',
 };
 
+/** A text outside its HTML comments, where the lawyer's briefings quote old lines on purpose. */
+function proseOf(file: string): string {
+  return readFileSync(join(LEGAL, file), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+}
+
 /** The digest `ACCEPTED_WORDS` pins: the text outside HTML comments, white space collapsed. */
 function wordsOf(file: string): string {
-  const text = readFileSync(join(LEGAL, file), 'utf8')
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  const text = proseOf(file).replace(/\s+/g, ' ').trim();
   return createHash('sha256').update(text).digest('hex');
+}
+
+/** The legal README, whose table says where each text stands. */
+const README = 'site/legal/README.md';
+
+/** The date on a text's *Last updated* / *Laatst bijgewerkt* line, outside HTML comments. */
+const lastUpdatedOf = (file: string): string | undefined =>
+  /^\*\*(?:Last updated|Laatst bijgewerkt):\*\*\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(proseOf(file))?.[1];
+
+/** The README's row for one document, found by its two files: its *Version* cell and the rest. */
+function readmeRow(en: string, nl: string): { version: string; stands: string } | undefined {
+  const lead = `| \`${en}\`, \`${nl}\` | `;
+  const line = readFileSync(join(REPO_ROOT, README), 'utf8')
+    .split('\n')
+    .find((l) => l.startsWith(lead));
+  if (line === undefined) return undefined;
+  const [version = '', ...rest] = line.slice(lead.length).split(' | ');
+  return { version: version.trim(), stands: rest.join(' | ') };
 }
 
 /** The number on a version line: the first word after `**Version:**` / `**Versie:**`. */
@@ -388,4 +418,26 @@ describe('the versions the app asks a tester to accept', () => {
       expect(sources?.nl?.[document], `the site renders no Dutch "${document}" page`).toBe(`legal/${nl}`);
     }
   });
+
+  it.each(Object.entries(FILES))(
+    '%s: the legal README says its number and its last date, and what changed that day',
+    (document, [en, nl]) => {
+      const date = lastUpdatedOf(en);
+      expect(date, `site/legal/${en} has no **Last updated:** line`).toBeTruthy();
+      expect(lastUpdatedOf(nl), `site/legal/${nl} and site/legal/${en} were last updated on different days`).toBe(date);
+      const row = readmeRow(en, nl);
+      expect(row, `${README} has no row for ${en} and ${nl}`).toBeDefined();
+      const number = numberOf(read().lines?.[en]);
+      expect(
+        row?.version,
+        `${README} says "${row?.version}" for ${document}, and the text says ${number}, last updated ${date}. ` +
+          'Every change to the text moves its row: the Version cell, and an entry for the day.',
+      ).toBe(`\`${number}\`; ${date}`);
+      expect(
+        row?.stands.includes(`${date}**`),
+        `${README}'s row for ${document} names no edit of ${date}, the day the text was last updated. ` +
+          'Add it in the row\'s own shape: **Edited in place on <day>** (the owner\'s words), and what changed.',
+      ).toBe(true);
+    },
+  );
 });
