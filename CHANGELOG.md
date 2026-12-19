@@ -15,8 +15,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on PGlite, and E2E (managed), were green on its branch.
 
 - **Live's deploy builds the images a tag builds on the machine before anything moves, or refuses**
-  (#2413, workplan 0132 T6, with 0119). Three images are built on the machine and pulled from
-  nowhere, each under a name that ends in the hash of its Dockerfile's instructions: the database's
+  (#2413, workplan 0132 T6, with 0119). Three images are built on the machine itself, never pulled,
+  each under a name that ends in the hash of its Dockerfile's instructions: the database's
   and the pooler's (`managed.yml`) and the site's nginx (`www.yml`). A release that changes one of
   those Dockerfiles names an image the machine does not have, and `deploy-live.sh` met its build
   late: inside the hold for the first two, and after the release's migrations for the third. The
