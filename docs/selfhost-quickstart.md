@@ -286,13 +286,16 @@ compose pulls the official `postgres:18.7-alpine` image by the digest
 `deploy/selfhost/postgres/Dockerfile` pins, removes gosu from it (a critical
 finding a scanner reports in that image, which needs gosu only to drop from
 root), takes libxml2 2.13.9-r5, OpenSSL's libcrypto3 and libssl3 3.5.10-r0,
-busybox, busybox-binsh and ssl_client 1.37.0-r35, and krb5-libs 1.22.4-r0 from
-Alpine's mirror (`dl-cdn.alpinelinux.org`; with Alpine's fixes for
-CVE-2026-86144, CVE-2026-124709, CVE-2026-140044, CVE-2026-38754,
-CVE-2026-124747 and CVE-2026-137717, which the image does not carry yet), and
-starts
-it as PostgreSQL's own user, uid 70. So the first start needs Docker Hub and
-Alpine's mirror, and nothing else. No registry serves the built image's name,
+busybox, busybox-binsh and ssl_client 1.37.0-r35, and krb5-libs 1.22.4-r0, or
+any later build of them, from Alpine's mirror (`dl-cdn.alpinelinux.org`; with
+Alpine's fixes for CVE-2026-86144, CVE-2026-124709, CVE-2026-140044,
+CVE-2026-38754, CVE-2026-124747 and CVE-2026-137717, which the image does not
+carry yet), and starts it as PostgreSQL's own user, uid 70. So the first
+start needs Docker Hub and Alpine's mirror, and nothing else. Those versions
+are floors, not exact versions (since 2026-12-19): Alpine's mirror keeps only
+a package's newest build, and an exact version stops building once Alpine
+rebuilds the package. So two machines can hold different builds under the
+same image name, and the build prints which it took. No registry serves the built image's name,
 so nothing ever pulls it, and no login is needed. Then Postgres comes up and
 passes its healthcheck → the app applies the ledger migrations under an
 advisory lock → the app becomes healthy. Check it:
@@ -982,20 +985,25 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   builds with the engine's classic builder where the engine still has one:
   the Dockerfile needs nothing BuildKit adds.
 - **`up` stops while it builds the database's image, at the step that takes
-  libxml2 2.13.9-r5, at the one that takes libcrypto3 and libssl3 3.5.10-r0,
-  at the one that takes busybox, busybox-binsh and ssl_client 1.37.0-r35, or
-  at the one that takes krb5-libs 1.22.4-r0** (apk says it is `unable to
-  select packages`, or the step says `libxml2 is … in the base, not
-  2.13.9-r2`, `libcrypto3 is … in the base, not 3.5.9-r0`, `busybox is … in
-  the base, not 1.37.0-r31` or `krb5-libs is … in the base, not 1.22.3-r0`):
-  this release's database build takes those packages from Alpine's mirror at
-  exactly those versions.
+  libxml2 2.13.9-r5 or later, at the one that takes libcrypto3 and libssl3
+  3.5.10-r0 or later, at the one that takes busybox, busybox-binsh and
+  ssl_client 1.37.0-r35 or later, or at the one that takes krb5-libs
+  1.22.4-r0 or later** (apk says it is `unable to select packages`, or the
+  step says `libxml2 is … in the base, not older than 2.13.9-r5`, and so on
+  for the others): this release's database build takes those packages from
+  Alpine's mirror at those versions or later.
   If this machine cannot reach `dl-cdn.alpinelinux.org`, let it, and run
-  `up -d` again. If it can, Alpine's
-  mirror serves a newer build of one of them by now and no longer this one (it
-  keeps only the newest), or the base already carries it: update Ownpace to
-  its newest release (*Upgrades*, above), whose build takes the versions it
-  names, or none. A machine that already has the image keeps running it.
+  `up -d` again. If it can, and apk is `unable to select packages`, the
+  mirror does not serve one of them at that version yet for this machine's
+  platform (Alpine builds each platform on its own, and an arm64 machine can
+  wait longer than an amd64 one): run `up -d` again once it does. If the step
+  says the base already carries one, update Ownpace to its newest release
+  (*Upgrades*, above), whose build takes the versions it names, or none. A
+  machine that already has the image keeps running it.
+  A release before 2026-12-19 named exact versions there (the step said
+  `libxml2 is … in the base, not 2.13.9-r2` and so on), and stops for good
+  once Alpine's mirror serves a newer build of one of them: update to a newer
+  release.
 - **`up` stops while it builds the database's image, saying `Alpine's
   brotli-libs 1.2.1-r0 and libcurl 8.23.0-r0 could not be installed`** (or
   naming four, `brotli-libs 1.2.1-r0, krb5-libs 1.22.3-r0, libcurl 8.23.0-r0
@@ -1011,8 +1019,8 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   yet (a new install, an update that moves its name, or after `docker image
   prune -a`). Update Ownpace to its newest release (*Upgrades*, above: back
   up, check out its tag, pull, `up -d`), whose build takes only the packages
-  it names, at the versions it names. A machine that already has the image
-  keeps running it, and nothing here removes it.
+  it names, at the versions it names or later builds of them. A machine that
+  already has the image keeps running it, and nothing here removes it.
 - **The database exits with `exec: gosu: not found`:** something starts the
   database as root (a `user:` on the `postgres` service, or `-u 0` on a `run`
   that starts the server rather than another command). Remove it: the image

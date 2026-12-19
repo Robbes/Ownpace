@@ -137,20 +137,22 @@ services:
     # BUILT HERE SINCE 2026-12-02 (workplan 0119, for alpha.28; the owner's
     # decision of that day, "Scan 1: a"): the web image's nginx, by the tag
     # and digest apps/web/Dockerfile's runtime stage pins, with five of
-    # Alpine's packages at the versions that carry their fixes, until upstream
-    # rebuilds its image. As pulled, it carried busybox, busybox-binsh and
+    # Alpine's packages at the versions that carry their fixes or later builds
+    # (floors since 2026-12-19, not exact versions), until upstream rebuilds
+    # its image. As pulled, it carried busybox, busybox-binsh and
     # ssl_client 1.37.0-r31 (CVE-2026-140044) and OpenSSL's libcrypto3 and
     # libssl3 3.5.9-r1 (CVE-2026-107494 and CVE-2026-124709, in QUIC), seven
     # high findings in the image scan of that day, none within reach here and
     # every one fixed in Alpine; upstream had not rebuilt the tag.
-    # deploy/compose/nginx/Dockerfile says which versions it takes, why exact
-    # ones, what the build risks, when it goes again, and why the name carries
-    # the hash of its instructions. Compose builds it on the first `up` that
-    # finds no image of this name, before it touches the running container,
-    # reaching Docker Hub and Alpine's mirror (dl-cdn.alpinelinux.org); `never`:
-    # no registry serves this name. Dependabot moves the Dockerfile's FROM in an
-    # entry of its own and apps/web/Dockerfile's in the apps', and the pin
-    # watch says when the two differ.
+    # deploy/compose/nginx/Dockerfile says which versions it takes, why floors
+    # and what they give up, what the build risks, when it goes again, and why
+    # the name carries the hash of its instructions. Compose builds it on the
+    # first `up` that finds no image of this name, before it touches the
+    # running container, reaching Docker Hub and Alpine's mirror
+    # (dl-cdn.alpinelinux.org); `never`: no registry serves this name.
+    # Dependabot moves the Dockerfile's FROM in an entry of its own and
+    # apps/web/Dockerfile's in the apps', and the pin watch says when the two
+    # differ.
     # -alpine-slim since 2026-10-25 (workplan 0146 T12a): the same nginx package
     # on the same base layers as -alpine, without the modules and tools
     # -alpine adds (njs, xslt, geoip, image-filter, acme, curl), which
@@ -158,7 +160,7 @@ services:
     # (brotli-libs), 1.31.8-alpine-slim 0 and 0.
     # Since alpha.29 the build also runs nginx as its own user, uid 101, from
     # its first process (HOW IT RUNS, below).
-    image: localhost/nginx:1.31.10-alpine-slim-1071d87b477f
+    image: localhost/nginx:1.31.10-alpine-slim-05d136f4fab4
     build: ./nginx
     pull_policy: never
     # THE PROJECT'S NAME, NOT A FIXED ONE (workplan 0139 T10). Under the

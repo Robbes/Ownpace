@@ -68,13 +68,25 @@
  *    workplan 0119); each refuses a base that already
  *    carries its fix, so it goes when the base moves;
  *    the documents say the build needs Alpine's mirror while it is there and
- *    Docker Hub alone once it has gone. Any `apk add` takes each package at the exact
- *    version its instruction line names, so the line still says what is
- *    built, or the build fails: `--no-cache` and `name=version-rN` and
- *    nothing else (no floor, no `--upgrade`, which moves the named packages'
- *    dependencies too, and no other repository or an unsigned one), and apk
- *    does nothing else here but compare versions (no `upgrade`, `update`,
- *    `del` or `fix`). apk is read wherever the shell could run it, by its
+ *    Docker Hub alone once it has gone. Until 2026-12-18 any `apk add` took
+ *    each package at the exact version its line named. Alpine's mirror keeps
+ *    only a package's newest build, and twice an exact version stopped
+ *    building when Alpine rebuilt the package (OpenSSL on 2026-12-01,
+ *    BusyBox on 2026-12-18), so a machine without the image could no longer
+ *    build it. Since 2026-12-19 (the owner, that day: "B:minimum") any
+ *    `apk add` takes each package at a floor its line names, as the web
+ *    image's and GoAccess's do: `--no-cache` and `'name>=version-rN'`,
+ *    quoted so the shell does not read the `>` as a redirection, and nothing
+ *    else (no exact version, no bare name, no `--upgrade`, which moves the
+ *    named packages' dependencies too, and no other repository or an
+ *    unsigned one), and apk does nothing else here but compare versions (no
+ *    `upgrade`, `update`, `del` or `fix`). What a floor gives up: the name no
+ *    longer says which build the image holds. Each RUN reads the version
+ *    before and after the add (run here on a stand-in package database and a
+ *    stand-in apk): before, the base must be older than the floor, or the
+ *    RUN goes; after, the package must be at the floor or later, which it
+ *    prints, and the image scan reads what the image holds. apk is read
+ *    wherever the shell could run it, by its
  *    path, after `if`, `{`, `!`, `xargs` or a quote, and in a heredoc, not
  *    only where a command starts (the review of #1758, 2026-10-31, got six
  *    such forms past the first reading);
@@ -267,12 +279,23 @@ function instructionLines(text: string): string[] {
 const APK_COMMAND = /(?:^|[^\w.-])(?:\/[\w./-]*\/)?apk\s+(\S+)([^;&|)}]*)/g;
 
 /**
- * What the Dockerfile asks of apk that the image's name would not say: a
- * package without its exact version, an option that reaches further than the
- * named versions, or a subcommand that changes what is installed by the day.
- * Anything the line does not let it read as one of the two forms it allows,
- * `apk add --no-cache name=1.2.3-r0 …` and `apk version -t`, is refused, so a
- * message the RUN prints must not say "apk" before a space.
+ * A package as an `apk add` here names it since 2026-12-19: a floor,
+ * `'name>=1.2.3-r0'`, quoted so the shell hands apk the whole word and does
+ * not read its `>` as a redirection.
+ */
+const FLOOR = /^(['"])[a-z0-9][a-z0-9._+-]*>=\d[0-9a-z._]*-r\d+\1$/;
+
+/** Why anything else is refused: what happened twice, and the owner's answer to it. */
+const WHY_A_FLOOR =
+  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as OpenSSL's did on 2026-12-01 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
+
+/**
+ * What the Dockerfile asks of apk that its line would not say: a package
+ * without its floor, an option that reaches further than the named packages,
+ * or a subcommand that changes what is installed by the day. Anything the
+ * line does not let it read as one of the two forms it allows,
+ * `apk add --no-cache 'name>=1.2.3-r0' …` and `apk version -t`, is refused,
+ * so a message the RUN prints must not say "apk" before a space.
  */
 function apkProblems(text: string): string[] {
   const problems: string[] = [];
@@ -284,29 +307,147 @@ function apkProblems(text: string): string[] {
         continue;
       }
       if (subcommand.startsWith('-')) {
-        problems.push(`\`apk ${subcommand}\`: an option before the subcommand, where this guard does not read it. Write \`apk add --no-cache name=1.2.3-r0\``);
+        problems.push(`\`apk ${subcommand}\`: an option before the subcommand, where this guard does not read it. Write \`apk add --no-cache 'name>=1.2.3-r0'\``);
         continue;
       }
       if (subcommand !== 'add') {
-        problems.push(`\`apk ${subcommand}\` changes what is installed by what Alpine's mirror holds that day, which the image's name does not say. Name each package at its exact version in an \`apk add --no-cache\``);
+        problems.push(`\`apk ${subcommand}\` changes what is installed by what Alpine's mirror holds that day, which the instruction line does not say. Name each package at its floor in an \`apk add --no-cache\``);
         continue;
       }
-      const words = rest.trim().split(/\s+/).filter(Boolean).map((w) => w.replace(/^(['"])(.*)\1$/, '$2'));
-      const options = words.filter((w) => w.startsWith('-'));
-      const packages = words.filter((w) => !w.startsWith('-'));
+      const raw = rest.trim().split(/\s+/).filter(Boolean);
+      const unquoted = (w: string) => w.replace(/^(['"])(.*)\1$/, '$2');
+      const options = raw.map(unquoted).filter((w) => w.startsWith('-'));
+      const packages = raw.filter((w) => !unquoted(w).startsWith('-'));
       for (const option of options.filter((o) => o !== '--no-cache')) {
-        problems.push(`\`apk add ${option}\`: an option beyond --no-cache reaches past the versions the line names (--upgrade moves their dependencies too; a repository of its own, or an unsigned one, is a source the name does not carry)`);
+        problems.push(`\`apk add ${option}\`: an option beyond --no-cache reaches past the packages the line names (--upgrade moves their dependencies too; a repository of its own, or an unsigned one, is a source the line does not carry)`);
       }
       if (!options.includes('--no-cache')) problems.push('`apk add` without --no-cache leaves the index it fetched in the image');
-      if (!packages.length) problems.push('`apk add` names no package on its line (a list piped or read in is one the name does not say)');
+      if (!packages.length) problems.push('`apk add` names no package on its line (a list piped or read in is one the line does not say)');
       for (const pkg of packages) {
-        if (!/^[a-z0-9][a-z0-9._+-]*=\d[0-9a-z._]*-r\d+$/.test(pkg)) {
-          problems.push(`\`apk add\` takes \`${pkg}\`, not one exact version (\`name=1.2.3-r0\`): a floor, or no version, builds whatever Alpine's mirror holds that day under the same name`);
+        if (FLOOR.test(pkg)) continue;
+        if (/^[a-z0-9][a-z0-9._+-]*>=/.test(pkg)) {
+          problems.push(`\`apk add\` takes \`${pkg}\` unquoted: the shell reads its \`>\` as a redirection, and apk gets the bare name. Quote the floor (\`'name>=1.2.3-r0'\`)`);
+        } else {
+          problems.push(`\`apk add\` takes \`${pkg}\`, not a floor (\`'name>=1.2.3-r0'\`, quoted): ${WHY_A_FLOOR}`);
         }
       }
     }
   }
   return problems;
+}
+
+/**
+ * What each RUN that asks apk for packages takes, in order, at its floor
+ * (since 2026-12-19, the owner's "B:minimum"): the version that was the fix,
+ * or the build Alpine's mirror served in its place, when the RUN came.
+ */
+const FLOORS: ReadonlyArray<Readonly<Record<string, string>>> = [
+  { libxml2: '2.13.9-r5' },
+  { libcrypto3: '3.5.10-r0', libssl3: '3.5.10-r0' },
+  { busybox: '1.37.0-r35', 'busybox-binsh': '1.37.0-r35', ssl_client: '1.37.0-r35' },
+  { 'krb5-libs': '1.22.4-r0' },
+];
+
+/**
+ * The base's packages as the RUNs read them, from /lib/apk/db/installed: the
+ * seven they move, at the versions the Dockerfile's header says Alpine 3.24.4
+ * carries in `postgres:18.7-alpine@0115267a…`, and three they must leave
+ * alone (musl and ICU, which the collation rests on, and zlib).
+ */
+const BASE_PACKAGES: Readonly<Record<string, string>> = {
+  busybox: '1.37.0-r31',
+  'busybox-binsh': '1.37.0-r31',
+  'icu-libs': '78.1-r0',
+  'krb5-libs': '1.22.3-r0',
+  libcrypto3: '3.5.9-r0',
+  libssl3: '3.5.9-r0',
+  libxml2: '2.13.9-r2',
+  musl: '1.2.6-r3',
+  ssl_client: '1.37.0-r31',
+  zlib: '1.4-r0',
+};
+
+/** The next build of a version, `-r<n+1>`: what Alpine's mirror serves once it has rebuilt a package. */
+const rebuilt = (version: string) => version.replace(/-r(\d+)$/, (_, n: string) => `-r${Number(n) + 1}`);
+
+/** Each RUN that asks apk to add, as a build hands it to /bin/sh, with the floors its add names. */
+function apkRuns(dockerfile: string): Array<{ run: string; floors: Array<[string, string]> }> {
+  return instructionLines(dockerfile)
+    .filter((l) => /^RUN\s/.test(l) && /\bapk add\b/.test(l))
+    .map((l) => ({
+      run: l.replace(/^RUN\s+/, ''),
+      floors: [...l.matchAll(/\bapk add --no-cache ([^;|]+)/g)]
+        .flatMap((m) => m[1]!.trim().split(/\s+/))
+        .map((w): [string, string] => {
+          const floor = /^(['"])([^'">=]+)>=(\S+)\1$/.exec(w);
+          return floor ? [floor[2]!, floor[3]!] : [w, ''];
+        }),
+    }));
+}
+
+/**
+ * A stand-in for apk in a RUN's shell. `version -t` compares as apk does for
+ * the versions given here. `add` takes floors only, `name>=version` as the
+ * shell hands them on: in `ok` it installs each at its floor, in `newer` at
+ * the build after it (the mirror has rebuilt it), in `stale` at none (an add
+ * that left the base's), and in `unserved` it fails as apk does when the
+ * mirror serves no build at or past a floor, or cannot be reached.
+ */
+const APK_STUB = String.raw`const fs = require('node:fs');
+const [command, ...args] = process.argv.slice(2);
+fs.appendFileSync(process.env.APK_STUB_LOG, [command, ...args].join(' ') + '\n');
+if (command === 'version' && args[0] === '-t') {
+  const c = args[1].localeCompare(args[2], 'en', { numeric: true });
+  process.stdout.write(c < 0 ? '<\n' : c > 0 ? '>\n' : '=\n');
+  process.exit(0);
+}
+if (command === 'add') {
+  const mode = process.env.APK_STUB_MODE;
+  if (mode === 'unserved') {
+    process.stderr.write('ERROR: unable to select packages:\n  busybox-1.37.0-r31:\n    breaks: world[busybox>=1.37.0-r35]\n');
+    process.exit(1);
+  }
+  let db = fs.readFileSync(process.env.APK_STUB_DB, 'utf8');
+  for (const arg of args.filter((a) => !a.startsWith('-'))) {
+    const floor = /^([^<>=~]+)>=(.+)$/.exec(arg);
+    if (!floor) {
+      process.stderr.write('the stand-in apk takes floors only, not ' + arg + '\n');
+      process.exit(2);
+    }
+    if (mode === 'stale') continue;
+    const version = mode === 'newer' ? floor[2].replace(/-r(\d+)$/, (_, n) => '-r' + (Number(n) + 1)) : floor[2];
+    db = db.replace(new RegExp('^(P:' + floor[1].replace(/[.+]/g, '\\$&') + '\\nV:).*$', 'm'), '$1' + version);
+  }
+  fs.writeFileSync(process.env.APK_STUB_DB, db);
+  process.exit(0);
+}
+process.stderr.write('the stand-in apk has no ' + command + '\n');
+process.exit(2);
+`;
+
+/**
+ * Runs one RUN on a package database of `base` and the stand-in apk: what it
+ * exited with, what it said, what it asked apk and what it left installed.
+ */
+function runApk(run: string, mode: 'ok' | 'newer' | 'stale' | 'unserved', base: Readonly<Record<string, string>> = BASE_PACKAGES) {
+  const dir = mkdtempSync(join(tmpdir(), 'database-apk-'));
+  try {
+    mkdirSync(join(dir, 'bin'));
+    writeFileSync(join(dir, 'bin/package.json'), '{"type":"commonjs"}\n');
+    writeFileSync(join(dir, 'bin/apk'), `#!${process.execPath}\n${APK_STUB}`, { mode: 0o755 });
+    writeFileSync(join(dir, 'installed'), Object.entries(base).map(([name, version]) => `P:${name}\nV:${version}\nA:aarch64\n`).join('\n'));
+    const script = run.replaceAll('/lib/apk/db/installed', join(dir, 'installed'));
+    expect(script, 'the RUN reads a package database this test did not stand in for').not.toContain('/lib/apk/');
+    writeFileSync(join(dir, 'log'), '');
+    const ran = spawnSync('sh', ['-c', script], {
+      encoding: 'utf8',
+      env: { PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, LC_ALL: 'C', APK_STUB_MODE: mode, APK_STUB_DB: join(dir, 'installed'), APK_STUB_LOG: join(dir, 'log') },
+    });
+    const installed = Object.fromEntries([...readFileSync(join(dir, 'installed'), 'utf8').matchAll(/^P:(.+)\nV:(.+)$/gm)].map((m) => [m[1]!, m[2]!]));
+    return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /** The 1-based line of a service's `image:` in a compose file's text. */
@@ -420,51 +561,43 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     // fix (2026-11-13). Since 2026-11-21 one RUN takes libxml2 again (workplan 0166 T3, D3), 2.13.9-r5 since 2026-11-26,
     // since 2026-12-01 a second takes OpenSSL's two libraries, 3.5.10-r0 (0119, CVE-2026-124709), since 2026-12-02
     // a third takes BusyBox's three packages, 1.37.0-r35 (0119; CVE-2026-140044, CVE-2026-38754, CVE-2026-124747), and since
-    // 2026-12-18 a fourth takes krb5-libs 1.22.4-r0 (0119, CVE-2026-137717), and nothing else; whatever comes
-    // back takes each package at the exact version its line names, and nothing that moves with the day.
+    // 2026-12-18 a fourth takes krb5-libs 1.22.4-r0 (0119, CVE-2026-137717), and nothing else. Since 2026-12-19 each
+    // names a floor at that version, not the exact version (the owner, that day: "B:minimum"); whatever comes back
+    // takes each package at a floor its line names, and nothing that moves with the day past it. The checks
+    // each RUN makes before and after its add are run below, on a stand-in.
     const added = (run: string) => dockerfileProblems(real.replace(/^(USER 70:70)$/m, `${run}\n$1`));
-    const apkRuns = instructionLines(real).filter((l) => /(?:^|[^\w.-])apk\s/.test(l));
     expect(
-      apkRuns.map((l) => [...l.matchAll(/\bapk add --no-cache ([^;]+);/g)].flatMap((m) => m[1]!.trim().split(/\s+/))),
-      "the Dockerfile takes Alpine's packages: the self-host quickstart, docs/testing.md, deploy/selfhost/README.md and docs/managed-bring-up.md say which, and this guard's header says what it reads. When the base carries libxml2 2.13.9-r3 or later the libxml2 RUN goes, when it carries libcrypto3 and libssl3 of its own, past 3.5.9-r0, the OpenSSL RUN goes, when it carries busybox, busybox-binsh and ssl_client of its own, past 1.37.0-r31, the BusyBox RUN goes, and when it carries krb5-libs of its own, past 1.22.3-r0, the krb5-libs RUN goes (each one's THE WAY OUT), and so does its entry here",
-    ).toEqual([['libxml2=2.13.9-r5'], ['libcrypto3=3.5.10-r0', 'libssl3=3.5.10-r0'], ['busybox=1.37.0-r35', 'busybox-binsh=1.37.0-r35', 'ssl_client=1.37.0-r35'], ['krb5-libs=1.22.4-r0']]);
-    // The RUN refuses a base that already carries the fix, and checks what the add left (its own checks).
-    expect(apkRuns[0], 'the RUN reads the version before the add and refuses any but 2.13.9-r2').toMatch(/was="\$\(installed libxml2\)"; +if \[ "\$was" != 2\.13\.9-r2 \]; then [^;]*; exit 1; fi; +apk add --no-cache libxml2=2\.13\.9-r5;/);
-    expect(apkRuns[0], 'and the version after it, which must be 2.13.9-r5').toMatch(/now="\$\(installed libxml2\)"; +if \[ "\$now" != 2\.13\.9-r5 \]; then [^;]*; exit 1; fi;/);
-    expect(apkRuns[0], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
-    // The OpenSSL RUN the same way, for each of its two packages.
-    expect(apkRuns[1], 'the OpenSSL RUN reads both versions before the add and refuses any but 3.5.9-r0').toMatch(/for pkg in libcrypto3 libssl3; do +was="\$\(installed "\$pkg"\)"; +if \[ "\$was" != 3\.5\.9-r0 \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache libcrypto3=3\.5\.10-r0 libssl3=3\.5\.10-r0;/);
-    expect(apkRuns[1], 'and both after it, which must be 3.5.10-r0').toMatch(/; +for pkg in libcrypto3 libssl3; do +now="\$\(installed "\$pkg"\)"; +if \[ "\$now" != 3\.5\.10-r0 \]; then [^;]*; exit 1; fi; +done;/);
-    expect(apkRuns[1], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
-    // The BusyBox RUN the same way, for each of its three packages.
-    expect(apkRuns[2], 'the BusyBox RUN reads the three versions before the add and refuses any but 1.37.0-r31').toMatch(/for pkg in busybox busybox-binsh ssl_client; do +was="\$\(installed "\$pkg"\)"; +if \[ "\$was" != 1\.37\.0-r31 \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache busybox=1\.37\.0-r35 busybox-binsh=1\.37\.0-r35 ssl_client=1\.37\.0-r35;/);
-    expect(apkRuns[2], 'and the three after it, which must be 1.37.0-r35').toMatch(/; +for pkg in busybox busybox-binsh ssl_client; do +now="\$\(installed "\$pkg"\)"; +if \[ "\$now" != 1\.37\.0-r35 \]; then [^;]*; exit 1; fi; +done;/);
-    expect(apkRuns[2], "and reads them from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
-    // The krb5-libs RUN as the libxml2 one, for its one package.
-    expect(apkRuns[3], 'the krb5-libs RUN reads the version before the add and refuses any but 1.22.3-r0').toMatch(/was="\$\(installed krb5-libs\)"; +if \[ "\$was" != 1\.22\.3-r0 \]; then [^;]*; exit 1; fi; +apk add --no-cache krb5-libs=1\.22\.4-r0;/);
-    expect(apkRuns[3], 'and the version after it, which must be 1.22.4-r0').toMatch(/now="\$\(installed krb5-libs\)"; +if \[ "\$now" != 1\.22\.4-r0 \]; then [^;]*; exit 1; fi;/);
-    expect(apkRuns[3], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
-    const pinned ='apk add --no-cache krb5-libs=1.22.3-r0 libxslt=1.1.43-r4';
+      apkRuns(real).map((r) => r.floors),
+      "the Dockerfile takes Alpine's packages: the self-host quickstart, docs/testing.md, deploy/selfhost/README.md and docs/managed-bring-up.md say which, and this guard's header says what it reads. When the base carries libxml2 2.13.9-r5 or later the libxml2 RUN goes, when it carries libcrypto3 and libssl3 3.5.10-r0 or later the OpenSSL RUN goes, when it carries busybox, busybox-binsh and ssl_client 1.37.0-r35 or later the BusyBox RUN goes, and when it carries krb5-libs 1.22.4-r0 or later the krb5-libs RUN goes (each one's THE WAY OUT), and so does its entry here and in FLOORS",
+    ).toEqual(FLOORS.map((run) => Object.entries(run)));
+    const floored = "apk add --no-cache 'krb5-libs>=1.22.3-r0' 'libxslt>=1.1.43-r4'";
     const apk = (to: string) => added(`RUN ${to}`);
-    expect(apk(pinned), 'each package at its exact version, with --no-cache').toEqual([]);
-    expect(apk(pinned.replace('krb5-libs=1.22.3-r0', "'krb5-libs>=1.22.3-r0'"))).toEqual([expect.stringContaining('takes `krb5-libs>=1.22.3-r0`, not one exact version')]);
-    expect(apk(pinned.replace('libxslt=1.1.43-r4', 'libxslt'))).toEqual([expect.stringContaining('takes `libxslt`, not one exact version')]);
-    expect(apk('apk add --no-cache krb5-libs=1.22.3-r0 libxslt~1.1')).toEqual([expect.stringContaining('takes `libxslt~1.1`, not one exact version')]);
+    expect(apk(floored), 'each package at its floor, quoted, with --no-cache').toEqual([]);
+    expect(apk(floored.replaceAll("'", '"')), 'in double quotes too').toEqual([]);
+    // An exact version: what stopped building twice, and what the owner answered (2026-12-19, "B:minimum").
+    const exact = apk(floored.replace("'krb5-libs>=1.22.3-r0'", 'krb5-libs=1.22.3-r0'));
+    expect(exact).toEqual([expect.stringContaining('takes `krb5-libs=1.22.3-r0`, not a floor')]);
+    expect(exact[0]).toContain('The owner, 2026-12-19: "B:minimum"');
+    expect(apk(floored.replace("'libxslt>=1.1.43-r4'", 'libxslt'))).toEqual([expect.stringContaining('takes `libxslt`, not a floor')]);
+    expect(apk("apk add --no-cache 'krb5-libs>=1.22.3-r0' libxslt~1.1")).toEqual([expect.stringContaining('takes `libxslt~1.1`, not a floor')]);
+    expect(apk("apk add --no-cache 'krb5-libs>=1.22.3-r0' 'libxslt>1.1.43-r4'")).toEqual([expect.stringContaining("takes `'libxslt>1.1.43-r4'`, not a floor")]);
+    // Unquoted, the shell takes `>=1.22.3-r0` for a redirection, and apk the bare name.
+    expect(apk('apk add --no-cache krb5-libs>=1.22.3-r0')).toEqual([expect.stringContaining('takes `krb5-libs>=1.22.3-r0` unquoted: the shell reads its `>` as a redirection')]);
     for (const option of ['--upgrade', '-u', '--repository=https://dl-cdn.alpinelinux.org/alpine/edge/main', '--allow-untrusted']) {
-      expect(apk(`apk add --no-cache ${option} krb5-libs=1.22.3-r0`), option).toEqual([expect.stringContaining(`\`apk add ${option}\`: an option beyond --no-cache`)]);
+      expect(apk(`apk add --no-cache ${option} 'krb5-libs>=1.22.3-r0'`), option).toEqual([expect.stringContaining(`\`apk add ${option}\`: an option beyond --no-cache`)]);
     }
-    expect(apk('apk add krb5-libs=1.22.3-r0')).toEqual(['`apk add` without --no-cache leaves the index it fetched in the image']);
+    expect(apk("apk add 'krb5-libs>=1.22.3-r0'")).toEqual(['`apk add` without --no-cache leaves the index it fetched in the image']);
     expect(apk('apk upgrade --no-cache')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
-    expect(apk(`apk update && ${pinned}`)).toEqual([expect.stringContaining('`apk update` changes what is installed')]);
+    expect(apk(`apk update && ${floored}`)).toEqual([expect.stringContaining('`apk update` changes what is installed')]);
     expect(apk('[ "$(apk version -t 1.22.2-r1 1.22.3-r0)" = "<" ]'), 'a comparison').toEqual([]);
     expect(apk('apk version krb5-libs'), 'a version that is no comparison').toEqual([expect.stringContaining('`apk version krb5-libs`: apk compares versions here with `-t`')]);
     // Every way the shell could run apk, in a RUN of its own (the review of #1758, 2026-10-31).
     for (const [run, problem] of [
-      ['RUN apk add --no-cache zlib', 'takes `zlib`, not one exact version'],
-      ['RUN /sbin/apk add --no-cache zlib', 'takes `zlib`, not one exact version'],
-      ['RUN if apk add --no-cache zlib; then true; fi', 'takes `zlib`, not one exact version'],
-      ['RUN { apk add --no-cache zlib; }', 'takes `zlib`, not one exact version'],
-      ["RUN sh -c 'apk add --no-cache zlib'", "takes `zlib'`, not one exact version"],
+      ['RUN apk add --no-cache zlib', 'takes `zlib`, not a floor'],
+      ['RUN /sbin/apk add --no-cache zlib', 'takes `zlib`, not a floor'],
+      ['RUN if apk add --no-cache zlib; then true; fi', 'takes `zlib`, not a floor'],
+      ['RUN { apk add --no-cache zlib; }', 'takes `zlib`, not a floor'],
+      ["RUN sh -c 'apk add --no-cache zlib'", "takes `zlib'`, not a floor"],
       ['RUN ! apk upgrade --no-cache', '`apk upgrade` changes what is installed'],
       ['RUN echo zlib | xargs apk add --no-cache', '`apk add` names no package on its line'],
       ['RUN apk --no-cache add zlib', '`apk --no-cache`: an option before the subcommand'],
@@ -478,6 +611,57 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     // USER moved above the rm: the build's rm would run as uid 70, and fail.
     const moved = real.replace(/^USER 70:70\n/m, '').replace(/^(RUN rm \/usr\/local\/bin\/gosu)$/m, 'USER 70:70\n$1');
     expect(dockerfileProblems(moved)).toEqual(['USER 70:70 comes before the rm, which needs root']);
+  });
+
+  it("each RUN takes its packages at their floors or later, refuses a base that carries them, and reads what it took", () => {
+    const runs = apkRuns(read(DOCKERFILE));
+    expect(runs.map((r) => r.floors), 'the RUNs and FLOORS name the same packages and versions: change both').toEqual(FLOORS.map((f) => Object.entries(f)));
+    for (const [i, { run }] of runs.entries()) {
+      const floors = FLOORS[i]!;
+      const names = Object.keys(floors);
+      const what = names.join(', ');
+      // Alpine's mirror serves the floor: taken, and nothing else changed.
+      const ok = runApk(run, 'ok');
+      expect(ok.stderr, what).toBe('');
+      expect(ok.status, what).toBe(0);
+      expect(ok.asked, what).toContain(`add --no-cache ${names.map((name) => `${name}>=${floors[name]}`).join(' ')}\n`);
+      expect(ok.asked.split('\n').filter((l) => l.startsWith('add ')), `${what}: apk is asked to add once`).toHaveLength(1);
+      expect(ok.installed, what).toEqual({ ...BASE_PACKAGES, ...floors });
+      // It serves a newer build, as it does once Alpine rebuilds a package: taken too, and said. An exact
+      // version stopped these images' builds twice (the owner, 2026-12-19: "B:minimum").
+      const newer = runApk(run, 'newer');
+      expect(newer.stderr, what).toBe('');
+      expect(newer.status, what).toBe(0);
+      expect(newer.installed, what).toEqual({ ...BASE_PACKAGES, ...Object.fromEntries(names.map((name) => [name, rebuilt(floors[name]!)])) });
+      for (const name of names) expect(newer.stdout, `${what}: the RUN does not say which build of ${name} it took`).toContain(rebuilt(floors[name]!));
+      // The base carries a floor already, at it or past it: the RUN goes (THE WAY OUT), before it adds anything.
+      for (const name of names) {
+        for (const version of [floors[name]!, rebuilt(floors[name]!)]) {
+          const fixed = runApk(run, 'ok', { ...BASE_PACKAGES, [name]: version });
+          expect(fixed.status, `${name} ${version}`).toBe(1);
+          expect(fixed.stderr, `${name} ${version}`).toContain(`${name} is '${version}' in the base, not older than ${floors[name]}: the base carries the fix, so this RUN goes (THE WAY OUT`);
+          expect(fixed.asked, `${name} ${version}: it added before it refused`).not.toMatch(/^add /m);
+        }
+        // A base without it at all: refused too, rather than installing it.
+        const { [name]: _gone, ...without } = BASE_PACKAGES;
+        const missing = runApk(run, 'ok', without);
+        expect(missing.status, `${name} missing`).toBe(1);
+        expect(missing.stderr, `${name} missing`).toContain(`${name} is '' in the base`);
+      }
+      // An add that left a package below its floor: refused after it.
+      const stale = runApk(run, 'stale');
+      expect(stale.status, what).toBe(1);
+      expect(stale.stderr, what).toContain(`${names[0]} is '${BASE_PACKAGES[names[0]!]}' after the add, older than ${floors[names[0]!]}`);
+      // apk fails (the mirror cannot be reached, or serves no build at the floor yet for this platform): so does the RUN.
+      expect(runApk(run, 'unserved').status, what).not.toBe(0);
+    }
+    // A check cut out lets what it was for through: the after-check, then the before-check.
+    const [first] = runs;
+    const unchecked = first!.run.replace(/("\$now" [^)]*\)") = '<'/, "$1 = 'never'");
+    expect(unchecked).not.toBe(first!.run);
+    expect(runApk(unchecked, 'stale').status, 'without its after-check the RUN takes an add that left the base\'s').toBe(0);
+    const unasked = first!.run.replace(`!= '<' ]; then`, `= 'never' ]; then`);
+    expect(runApk(unasked, 'ok', { ...BASE_PACKAGES, libxml2: FLOORS[0]!['libxml2']! }).stderr, 'without its before-check the RUN adds on a base that has the fix').not.toContain('carries the fix');
   });
 
   it('every Postgres the deploy/compose files run is that build, by the name its instructions give it', () => {

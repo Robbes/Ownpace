@@ -24,8 +24,12 @@
  * for CVE-2026-140044, which the image scan of that day read in the same base;
  * workplan 0119), at 1.37.0-r35 since 2026-12-18 (the fixes for
  * CVE-2026-38754 and CVE-2026-124747, which the image scan of that day read in
- * r32; workplan 0119). Its header says what was read, the risk
- * taken and the way out. This holds:
+ * r32; workplan 0119). Since 2026-12-19 it takes each at that version or
+ * later, a floor, not the exact version (the owner, that day: "B:minimum"):
+ * Alpine's mirror keeps only a package's newest build, and twice an exact
+ * version stopped building when Alpine rebuilt the package (OpenSSL on
+ * 2026-12-01, BusyBox on 2026-12-18). Its header says what was read, the
+ * risk taken, what a floor gives up and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND TWO RUNS. One FROM,
  *    `edoburu/pgbouncer:v<x.y.z>-p<n>` by tag and index digest; since
@@ -37,14 +41,19 @@
  *    hashes the instruction lines and nothing else, and the directory also
  *    holds the pooler's configuration), and no ENTRYPOINT, CMD or ENV, which
  *    would make the image's interface other than upstream's;
- *  - THE FIRST RUN TAKES EXACTLY THE VERSIONS IT NAMES. apk is asked for
- *    `add --no-cache name=version …` and `version -t` and nothing else: never
- *    a floor, an upgrade or another repository. The RUN is run here, on a
- *    stand-in package database and a stand-in apk: it takes the ten and
- *    nothing else, refuses a base that already carries any one of them
- *    before it installs (upstream's image has that fix, and the build is on
- *    its way out), says what to do when apk cannot install them, and refuses
- *    an install that moved anything else;
+ *  - THE FIRST RUN TAKES THE TEN AT THEIR FLOORS OR LATER, AND NOTHING ELSE.
+ *    apk is asked for `add --no-cache 'name>=version' …` and `version -t`
+ *    and nothing else: never an exact version, a bare name, an upgrade or
+ *    another repository. The RUN is run here, on a stand-in package
+ *    database and a stand-in apk: it takes the ten, at their floors or at a
+ *    newer build the mirror serves, and nothing else, refuses a base that
+ *    already carries any one of them at its floor before it installs
+ *    (upstream's image has that fix, and the build is on its way out), says
+ *    what to do when apk cannot install them, and refuses an install that
+ *    moved anything else or left one of the ten below its floor. What a
+ *    floor gives up: the image's name no longer says which build it holds.
+ *    The RUN prints what it took, images.yml's job reads it back, and the
+ *    image scan reads what the image holds;
  *  - THE SECOND RUN PROVES THE USER AND WHAT STARTS. Run here against
  *    stand-ins too: as anybody but postgres, uid 70, with a pooler that is
  *    not the FROM's release, or with a psql that is not the client the first
@@ -71,7 +80,7 @@
  *    is moved by hand (`a-pin-that-knows-it-is-behind`).
  *
  * TAKING A PACKAGE OUT, once upstream's image carries it (the Dockerfile's
- * header, THE WAY OUT): out of the RUN and out of PINS below in one change.
+ * header, THE WAY OUT): out of the RUN and out of FLOORS below in one change.
  * With the RUN alone changed, the Dockerfile's checks here ask for the
  * package back; they say so now.
  */
@@ -96,8 +105,8 @@ const SERVICE = 'pgbouncer';
 const UPSTREAM = 'edoburu/pgbouncer';
 const NAME = 'localhost/pgbouncer';
 
-/** What the first RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
-const PINS: Readonly<Record<string, string>> = {
+/** What the first RUN installs, each at its floor or later (the Dockerfile's header, WHAT IT IS; the owner, 2026-12-19: "B:minimum"). */
+const FLOORS: Readonly<Record<string, string>> = {
   busybox: '1.37.0-r35',
   'busybox-binsh': '1.37.0-r35',
   libcrypto3: '3.5.10-r0',
@@ -109,10 +118,20 @@ const PINS: Readonly<Record<string, string>> = {
   ssl_client: '1.37.0-r35',
   zlib: '1.4-r0',
 };
-const NAMED = Object.entries(PINS).map(([name, version]) => `${name}=${version}`);
-/** Said where the RUN and PINS disagree: the way out changes both, and so does a moved version. */
-const PINS_MOVE_TOO =
-  "Where the RUN is right (a package upstream's image carries now was taken out, or a version moved), PINS in this file names the same packages and versions: change it with the RUN, and then the cases here that name that package";
+/** The RUN's list of floors, `name=version`, which images.yml reads too. */
+const NAMED = Object.entries(FLOORS).map(([name, version]) => `${name}=${version}`);
+/** The RUN's apk add, as the line writes it: each floor quoted, so the shell hands apk the `>=`. */
+const ASKED = Object.entries(FLOORS).map(([name, version]) => `'${name}>=${version}'`);
+/** Said where the RUN and FLOORS disagree: the way out changes both, and so does a moved floor. */
+const FLOORS_MOVE_TOO =
+  "Where the RUN is right (a package upstream's image carries now was taken out, or a floor moved), FLOORS in this file names the same packages and versions: change it with the RUN, and then the cases here that name that package";
+
+/** The next build of a version, `-r<n+1>`: what Alpine's mirror serves once it has rebuilt a package. */
+const rebuilt = (version: string) => version.replace(/-r(\d+)$/, (_, n: string) => `-r${Number(n) + 1}`);
+
+/** Why an apk add that names no floor is refused: what happened twice, and the owner's answer to it. */
+const WHY_A_FLOOR =
+  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as OpenSSL's did on 2026-12-01 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
 
 /**
  * The base's packages as the RUN reads them, from /lib/apk/db/installed: the
@@ -163,9 +182,9 @@ function instructionsOf(text: string): string[] {
 const APK_COMMAND = /(?:^|[^\w.-])(?:\/[\w./-]*\/)?apk\s+(\S+)([^;&|)}]*)/g;
 
 /**
- * What the Dockerfile asks of apk that the image's name would not say. Only
- * `apk add --no-cache name=1.2.3-r0 …` and `apk version -t` pass, so a message
- * a RUN prints must not say "apk" before a space.
+ * What the Dockerfile asks of apk that its line would not say. Only
+ * `apk add --no-cache 'name>=1.2.3-r0' …` and `apk version -t` pass, so a
+ * message a RUN prints must not say "apk" before a space.
  */
 function apkProblems(instructions: readonly string[]): string[] {
   const problems: string[] = [];
@@ -177,19 +196,19 @@ function apkProblems(instructions: readonly string[]): string[] {
         continue;
       }
       if (subcommand !== 'add') {
-        problems.push(`\`apk ${subcommand}\` changes what is installed by what Alpine's mirror holds that day, which the image's name does not say. Name each package at its exact version in an \`apk add --no-cache\``);
+        problems.push(`\`apk ${subcommand}\` changes what is installed by what Alpine's mirror holds that day, which the instruction line does not say. Name each package at its floor in an \`apk add --no-cache\``);
         continue;
       }
       const words = rest.trim().split(/\s+/).filter(Boolean);
       const options = words.filter((w) => w.startsWith('-'));
       const packages = words.filter((w) => !w.startsWith('-'));
-      for (const option of options.filter((o) => o !== '--no-cache')) problems.push(`\`apk add ${option}\`: an option beyond --no-cache reaches past the versions the line names`);
+      for (const option of options.filter((o) => o !== '--no-cache')) problems.push(`\`apk add ${option}\`: an option beyond --no-cache reaches past the packages the line names`);
       if (!options.includes('--no-cache')) problems.push('`apk add` without --no-cache');
       if (!packages.length) problems.push('`apk add` names no package on its line');
       for (const pkg of packages) {
-        if (!/^[a-z0-9][a-z0-9._+-]*=\d[0-9a-z._]*-r\d+$/.test(pkg)) {
-          problems.push(`\`apk add\` takes \`${pkg}\`, not one exact version (\`name=1.2.3-r0\`): a floor, or no version, builds whatever Alpine's mirror holds that day under the same name`);
-        }
+        if (/^(['"])[a-z0-9][a-z0-9._+-]*>=\d[0-9a-z._]*-r\d+\1$/.test(pkg)) continue;
+        if (/^[a-z0-9][a-z0-9._+-]*>=/.test(pkg)) problems.push(`\`apk add\` takes \`${pkg}\` unquoted: the shell reads its \`>\` as a redirection, and apk gets the bare name. Quote the floor (\`'name>=1.2.3-r0'\`)`);
+        else problems.push(`\`apk add\` takes \`${pkg}\`, not a floor (\`'name>=1.2.3-r0'\`, quoted): ${WHY_A_FLOOR}`);
       }
     }
   }
@@ -225,28 +244,35 @@ function dockerfileProblems(text: string): string[] {
   if (asUpstream !== 'USER postgres') problems.push(`the image's user is \`${asUpstream}\`, not USER postgres, which upstream's config names: the pooler would start as somebody else`);
   for (const i of instructions) if (/--mount\b/i.test(i)) problems.push(`\`${i.split('\n')[0]}\` mounts something the name does not cover`);
   problems.push(...apkProblems(instructions));
-  // The packages' RUN names the ten once, the same in each of its three lists.
+  // The packages' RUN names the ten once in its list of floors, which both of its checks read, and once in its apk add.
   if (!/^RUN set -eu;/.test(packages)) problems.push('the packages\' RUN does not start with `set -eu;`: a check that fails could be passed by');
-  const listed = /\bfor pin in ([^;]*); do\b/.exec(packages)?.[1]?.trim().split(/\s+/) ?? [];
-  if (JSON.stringify(listed) !== JSON.stringify(NAMED)) problems.push(`the RUN checks ${JSON.stringify(listed)} against the base, not ${NAMED.join(' ')}. ${PINS_MOVE_TOO}`);
-  if (!packages.includes(`apk add --no-cache ${NAMED.join(' ')} ||`)) problems.push(`the RUN's apk add does not take ${NAMED.join(' ')}, each at its exact version. ${PINS_MOVE_TOO}`);
+  const listed = /\bset -- ([^;]*);/.exec(packages)?.[1]?.trim().split(/\s+/) ?? [];
+  if (JSON.stringify(listed) !== JSON.stringify(NAMED)) problems.push(`the RUN checks ${JSON.stringify(listed)} against the base, not ${NAMED.join(' ')}. ${FLOORS_MOVE_TOO}`);
+  if ([...packages.matchAll(/\bfor floor in "\$@"; do\b/g)].length !== 2) problems.push('the RUN does not read its list of floors twice, before the add and after it (`for floor in "$@"; do`)');
+  if (!packages.includes(`apk add --no-cache ${ASKED.join(' ')} ||`)) problems.push(`the RUN's apk add does not take ${ASKED.join(' ')}, each at its floor. ${FLOORS_MOVE_TOO}`);
   // The proof names the release the FROM does, and the client the first RUN installs.
   if (!/^RUN set -eu;/.test(proof)) problems.push('the last RUN does not start with `set -eu;`');
   if (!proof.includes('[ "$who" = postgres:70 ] ||')) problems.push('the last RUN does not hold its user to postgres:70');
   const pooler = /\[ "\$pooler" = 'PgBouncer ([\d.]+)' \] \|\|/.exec(proof)?.[1];
   if (!pooler) problems.push('the last RUN does not ask pgbouncer for one release');
   else if (release && pooler !== release) problems.push(`the last RUN asks pgbouncer for ${pooler}, and the FROM is PgBouncer ${release}: re-read the header, the new image's packages and its NEWS, and move the RUNs with it`);
-  const client = /\[ "\$client" = 'psql \(PostgreSQL\) ([\d.]+)' \] \|\|/.exec(proof)?.[1];
-  const installed = PINS['postgresql18-client']!.replace(/-r\d+$/, '');
-  if (client !== installed) problems.push(`the last RUN asks psql for ${String(client)}, and the first installs the client of ${installed}`);
+  // The client the first RUN installs, at its floor's release or a later minor of the same major: psql names the release.
+  const major = /\bminor="\$\{client#'psql \(PostgreSQL\) (\d+)\.'\}"/.exec(proof)?.[1];
+  const least = /\[ "\$minor" -ge (\d+) \] \|\|/.exec(proof)?.[1];
+  const client = major && least ? `${major}.${least}` : null;
+  const installed = FLOORS['postgresql18-client']!.replace(/-r\d+$/, '');
+  if (client !== installed) problems.push(`the last RUN asks psql for ${String(client)} or a later minor, and the first installs the client of ${installed} or later`);
   return problems;
 }
 
 /**
  * A stand-in for apk in the RUN's shell: `version -t` compares as apk does
- * for the versions the tests give it, and `add` takes the named versions into
- * the package database, takes one package more besides (`more`), or fails as
- * apk fails when the mirror no longer serves a version (`unserved`).
+ * for the versions the tests give it. `add` takes floors, `name>=version` as
+ * the shell hands them on: it installs each at its floor (`ok`), at the build
+ * after it, as once Alpine has rebuilt it (`newer`), or at none, an add that
+ * left the base's (`stale`); takes one package more besides (`more`, given as
+ * `name=version`); or fails as apk fails when the mirror serves no build at
+ * or past a floor, or cannot be reached (`unserved`).
  */
 const APK_STUB = String.raw`const fs = require('node:fs');
 const [command, ...args] = process.argv.slice(2);
@@ -257,15 +283,24 @@ if (command === 'version' && args[0] === '-t') {
   process.exit(0);
 }
 if (command === 'add') {
-  if (process.env.APK_STUB_MODE === 'unserved') {
-    process.stderr.write('ERROR: unable to select packages:\n  zlib-1.4-r1:\n    breaks: world[zlib=1.4-r0]\n');
+  const mode = process.env.APK_STUB_MODE;
+  if (mode === 'unserved') {
+    process.stderr.write('ERROR: unable to select packages:\n  zlib-1.3.2-r0:\n    breaks: world[zlib>=1.4-r0]\n');
     process.exit(1);
   }
-  const pins = args.filter((a) => !a.startsWith('-'));
-  if (process.env.APK_STUB_MODE === 'more') pins.push(process.env.APK_STUB_MORE);
+  const moves = [];
+  for (const arg of args.filter((a) => !a.startsWith('-'))) {
+    const floor = /^([^<>=~]+)>=(.+)$/.exec(arg);
+    if (!floor) {
+      process.stderr.write('the stand-in apk takes floors only, not ' + arg + '\n');
+      process.exit(2);
+    }
+    if (mode === 'stale') continue;
+    moves.push([floor[1], mode === 'newer' ? floor[2].replace(/-r(\d+)$/, (_, n) => '-r' + (Number(n) + 1)) : floor[2]]);
+  }
+  if (mode === 'more') moves.push(process.env.APK_STUB_MORE.split('='));
   let db = fs.readFileSync(process.env.APK_STUB_DB, 'utf8');
-  for (const pin of pins) {
-    const [name, version] = pin.split('=');
+  for (const [name, version] of moves) {
     db = db.replace(new RegExp('^(P:' + name + '\\nV:).*$', 'm'), '$1' + version);
   }
   fs.writeFileSync(process.env.APK_STUB_DB, db);
@@ -291,7 +326,7 @@ function runsOf(dockerfile: string): [string, string] {
  * (which, in `more`, also moves `more`): what it exited with, what it said,
  * what it asked apk and what it left installed.
  */
-function runPackages(dockerfile: string, mode: 'ok' | 'more' | 'unserved', base: Readonly<Record<string, string>> = BASE_PACKAGES, more = 'libevent=2.1.13-r1') {
+function runPackages(dockerfile: string, mode: 'ok' | 'newer' | 'stale' | 'more' | 'unserved', base: Readonly<Record<string, string>> = BASE_PACKAGES, more = 'libevent=2.1.13-r1') {
   const dir = mkdtempSync(join(tmpdir(), 'pooler-apk-'));
   try {
     mkdirSync(join(dir, 'bin'));
@@ -307,7 +342,7 @@ function runPackages(dockerfile: string, mode: 'ok' | 'more' | 'unserved', base:
       env: { PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, LC_ALL: 'C', APK_STUB_MODE: mode, APK_STUB_MORE: more, APK_STUB_DB: join(dir, 'installed'), APK_STUB_LOG: join(dir, 'log') },
     });
     const installed = Object.fromEntries([...readFileSync(join(dir, 'installed'), 'utf8').matchAll(/^P:(.+)\nV:(.+)$/gm)].map((m) => [m[1]!, m[2]!]));
-    return { status: ran.status, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed, left: readdirSync(join(dir, 'tmp')) };
+    return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed, left: readdirSync(join(dir, 'tmp')) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -466,8 +501,10 @@ function workflowProblems(workflow: string, managed: string): string[] {
  * inspect` answers upstream's configuration for the base, and for the build
  * too unless WRONG_FIELD names a field, and the platform PLATFORM names;
  * `exec` answers the healthcheck with HEALTH, the package database with
- * PACKAGES, process 1 with PID1_UID and PID1_COMM, and SHOW POOLS with POOLS.
- * `openssl` and `sleep` return.
+ * PACKAGES, process 1 with PID1_UID and PID1_COMM, SHOW POOLS with POOLS,
+ * and the image's own `apk version -t` as apk compares (sort -V, which
+ * agrees with it on every version here), or with nothing unless
+ * APK_ANSWERS is yes. `openssl` and `sleep` return.
  */
 const STUBS = String.raw`docker() {
   printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -501,6 +538,11 @@ const STUBS = String.raw`docker() {
         awk*' /proc/1/status') echo "$PID1_UID" ;;
         'cat /proc/1/comm') echo "$PID1_COMM" ;;
         'psql --version') echo 'psql (PostgreSQL) 18.7' ;;
+        'apk version -t '*)
+          [ "$APK_ANSWERS" = yes ] || return 0
+          if [ "$4" = "$5" ]; then echo '='; return 0; fi
+          first="$(printf '%s\n%s\n' "$4" "$5" | sort -V | sed -n 1p)"
+          if [ "$first" = "$4" ]; then echo '<'; else echo '>'; fi ;;
         *) echo "unexpected: docker exec $*" >&2; return 3 ;;
       esac ;;
     *) echo "unexpected: docker $*" >&2; return 3 ;;
@@ -515,7 +557,8 @@ const RIGHT: Readonly<Record<string, string>> = {
   WRONG_FIELD: '',
   PLATFORM: 'linux/amd64',
   HEALTH: '0',
-  PACKAGES: [...Object.entries({ ...BASE_PACKAGES, ...PINS })].map(([name, version]) => `${name}=${version}`).join('\n'),
+  PACKAGES: [...Object.entries({ ...BASE_PACKAGES, ...FLOORS })].map(([name, version]) => `${name}=${version}`).join('\n'),
+  APK_ANSWERS: 'yes',
   PID1_UID: '70',
   PID1_COMM: 'pgbouncer',
   POOLS: 'pgbouncer|pgbouncer|1|0|0|0|0|0|0|0|0|0|0|statement|0',
@@ -529,7 +572,10 @@ const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, strin
   ['a build for another platform', { PLATFORM: 'linux/arm64' }],
   ['a pooler that never passes the healthcheck', { HEALTH: '1' }],
   ['a package still at the base\'s version', { PACKAGES: RIGHT['PACKAGES']!.replace('zlib=1.4-r0', 'zlib=1.3.2-r0') }],
+  ['a package below its floor by one build', { PACKAGES: RIGHT['PACKAGES']!.replace('busybox=1.37.0-r35', 'busybox=1.37.0-r34') }],
+  ['a package the image does not carry', { PACKAGES: RIGHT['PACKAGES']!.replace(/^zlib=.*$/m, '') }],
   ['an exec that reads no package database', { PACKAGES: '' }],
+  ["an image whose apk compares nothing", { APK_ANSWERS: 'no' }],
   ['process 1 as root', { PID1_UID: '0' }],
   ['process 1 a shell, not the pooler', { PID1_COMM: 'sh' }],
   ['no pool listed', { POOLS: '' }],
@@ -560,6 +606,11 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   const want = `${NAME}:${builtTag(dockerfile)}`;
   const right = runStep(run);
   if (right.status !== 0 || /^::error::/m.test(right.out)) return [`with a build as it should be, the step exits ${right.status}:\n${right.out}`];
+  // Each of the ten past its floor, as once Alpine has rebuilt them: what a floor is for (the owner, 2026-12-19: "B:minimum").
+  const past = [...Object.entries({ ...BASE_PACKAGES, ...Object.fromEntries(Object.entries(FLOORS).map(([name, version]) => [name, rebuilt(version)])) })];
+  const newer = runStep(run, { PACKAGES: past.map(([name, version]) => `${name}=${version}`).join('\n') });
+  if (newer.status !== 0 || /^::error::/m.test(newer.out)) return [`with each package past its floor, the step exits ${newer.status}: a floor takes a newer build\n${newer.out}`];
+  if (!newer.out.includes(`busybox=${rebuilt(FLOORS['busybox']!)}`)) return [`the step does not say which build of each package the image carries:\n${newer.out}`];
   if (!right.docker.includes(`build --pull --progress=plain --tag ${want} ${CONTEXT}`)) return [`the step does not build ${CONTEXT} as ${want}: ${JSON.stringify(right.docker)}`];
   if (!right.docker.includes(`pull --quiet ${dockerfileBase(dockerfile).ref}`)) return [`the step does not pull the Dockerfile's base to compare with: ${JSON.stringify(right.docker)}`];
   for (const [what, answers] of WRONG) {
@@ -569,7 +620,7 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   return [];
 }
 
-describe("the pooler is upstream's image with ten Alpine packages at exact versions, and nothing else changed", () => {
+describe("the pooler is upstream's image with ten Alpine packages at their floors or later, and nothing else changed", () => {
   const dockerfile = read(DOCKERFILE);
   const swap = (from: RegExp | string, to: string) => {
     const text = dockerfile.replace(from, to);
@@ -604,36 +655,53 @@ describe("the pooler is upstream's image with ten Alpine packages at exact versi
     expect(problems(/^USER postgres$/m, 'USER 70')).toEqual([expect.stringContaining('not USER postgres')]);
     expect(problems(/^USER root$/m, 'USER postgres')).toEqual([expect.stringContaining('not USER root')]);
     expect(problems(/^RUN set -eu; \\$/m, 'RUN --mount=type=bind,target=/src set -eu; \\')).toEqual(expect.arrayContaining([expect.stringContaining('mounts something')]));
-    // apk asked for more than the versions the line names.
-    expect(problems('apk add --no-cache busybox=', 'apk add --no-cache --upgrade busybox=')).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
-    expect(problems(/(apk add --no-cache [^|]*)zlib=1\.4-r0 \|\|/, '$1zlib ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
-    expect(problems(/(apk add --no-cache [^|]*)zlib=1\.4-r0 \|\|/, '$1"zlib>=1.4-r0" ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
+    // apk asked for more than the packages the line names, or for less than a floor.
+    expect(problems("apk add --no-cache 'busybox>=", "apk add --no-cache --upgrade 'busybox>=")).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
+    expect(problems(/(apk add --no-cache [^|]*)'zlib>=1\.4-r0' \|\|/, '$1zlib ||')).toEqual(expect.arrayContaining([expect.stringContaining('takes `zlib`, not a floor')]));
+    // An exact version: what stopped building twice, and what the owner answered (2026-12-19, "B:minimum").
+    const exact = problems(/(apk add --no-cache [^|]*)'zlib>=1\.4-r0' \|\|/, '$1zlib=1.4-r0 ||');
+    expect(exact).toEqual(expect.arrayContaining([expect.stringContaining('takes `zlib=1.4-r0`, not a floor')]));
+    expect(exact.join('\n')).toContain('The owner, 2026-12-19: "B:minimum"');
+    expect(problems(/(apk add --no-cache [^|]*)'zlib>=1\.4-r0' \|\|/, '$1zlib>=1.4-r0 ||')).toEqual(expect.arrayContaining([expect.stringContaining('takes `zlib>=1.4-r0` unquoted')]));
+    expect(problems(/(apk add --no-cache [^|]*)'zlib>=1\.4-r0' \|\|/, '$1"zlib>=1.4-r0" ||')).toEqual([expect.stringContaining("apk add does not take")]);
     expect(problems('    installed > /tmp/apk-before; \\\n', '    apk upgrade --no-cache; \\\n    installed > /tmp/apk-before; \\\n')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
-    // A package dropped from one list and not the others, and a proof that asks for less.
-    expect(problems(/\bfor pin in busybox=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
-    expect(problems(/(apk add --no-cache busybox=\S+ busybox-binsh=\S+ libcrypto3=\S+ libpq=\S+ libssl3=\S+ )musl=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
+    // A package dropped from one list and not the other, a check that no longer reads the list, and a proof that asks for less.
+    expect(problems(/\bset -- busybox=\S+ /, 'set -- ')).toEqual([expect.stringContaining('against the base, not')]);
+    expect(problems(/ 'musl>=1\.2\.6-r3'/, '')).toEqual([expect.stringContaining("apk add does not take")]);
+    expect(problems(/(installed > \/tmp\/apk-after; \\\n(?:.*\n)*?\s*)for floor in "\$@"; do/, '$1for floor in zlib=1.4-r0; do')).toEqual([expect.stringContaining('does not read its list of floors twice')]);
     expect(problems("[ \"$pooler\" = 'PgBouncer 1.26.1' ] ||", "[ -n \"$pooler\" ] ||")).toEqual([expect.stringContaining('does not ask pgbouncer for one release')]);
-    expect(problems("'psql (PostgreSQL) 18.7' ] ||", "'psql (PostgreSQL) 18.6' ] ||")).toEqual([expect.stringContaining('asks psql for 18.6')]);
+    expect(problems('[ "$minor" -ge 7 ] ||', '[ "$minor" -ge 6 ] ||')).toEqual([expect.stringContaining('asks psql for 18.6')]);
     expect(problems('[ "$who" = postgres:70 ] ||', '[ -n "$who" ] ||')).toEqual([expect.stringContaining('postgres:70')]);
   });
 
-  it("the packages' RUN takes exactly the ten versions, refuses a base that carries one, and says what to do when it cannot", () => {
+  it("the packages' RUN takes the ten at their floors or later, refuses a base that carries one, and says what to do when it cannot", () => {
     const ok = runPackages(dockerfile, 'ok');
     expect(ok.stderr).toBe('');
     expect(ok.status).toBe(0);
-    expect(ok.asked).toContain(`add --no-cache ${NAMED.join(' ')}\n`);
-    expect(ok.installed).toEqual({ ...BASE_PACKAGES, ...PINS });
+    expect(ok.asked).toContain(`add --no-cache ${ASKED.map((w) => w.replaceAll("'", '')).join(' ')}\n`);
+    expect(ok.asked.split('\n').filter((l) => l.startsWith('add ')), 'apk is asked to add once').toHaveLength(1);
+    expect(ok.installed).toEqual({ ...BASE_PACKAGES, ...FLOORS });
+    // What it took, in the order the RUN's sort gives it (bytes, as here).
+    expect(ok.stdout).toContain(`Taken from Alpine's mirror: ${[...NAMED].sort().join(' ')}`);
     expect(ok.left, 'the RUN leaves files in /tmp').toEqual([]);
-    // Alpine's mirror no longer serves a version, or cannot be reached: apk's error, then the build's own words.
+    // The mirror serves a newer build of each, as it does once Alpine rebuilds a package: taken, and said.
+    // An exact version stopped this build on 2026-12-18 (the owner, 2026-12-19: "B:minimum").
+    const newer = runPackages(dockerfile, 'newer');
+    expect(newer.stderr).toBe('');
+    expect(newer.status).toBe(0);
+    expect(newer.installed).toEqual({ ...BASE_PACKAGES, ...Object.fromEntries(Object.entries(FLOORS).map(([name, version]) => [name, rebuilt(version)])) });
+    for (const [name, version] of Object.entries(FLOORS)) expect(newer.stdout, name).toContain(`${name}=${rebuilt(version)}`);
+    expect(newer.left, 'the RUN leaves files in /tmp').toEqual([]);
+    // Alpine's mirror serves none at a floor yet for this platform, or cannot be reached: apk's error, then the build's own words.
     const unserved = runPackages(dockerfile, 'unserved');
     expect(unserved.status).toBe(1);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's busybox 1.37.0-r35, busybox-binsh 1.37.0-r35, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r35 and zlib 1.4-r0 could not be installed",
+      "Alpine's busybox 1.37.0-r35, busybox-binsh 1.37.0-r35, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r35 and zlib 1.4-r0, or later builds of them, could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
-      'the mirror no longer serves those versions',
+      "the mirror does not serve one of them at its floor or later for this machine's platform yet",
+      'run the same command again once it does',
       'a machine that has the image keeps running it',
-      `a pull request moves the versions ${DOCKERFILE} names`,
     ]) {
       expect(said, `the failure does not say "${words}"`).toContain(words);
     }
@@ -642,33 +710,49 @@ describe("the pooler is upstream's image with ten Alpine packages at exact versi
     for (const extra of ['libevent=2.1.13-r1', 'postgresql-common=1.3-r1']) {
       const more = runPackages(dockerfile, 'more', BASE_PACKAGES, extra);
       expect(more.status, extra).toBe(1);
-      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client, ssl_client and zlib');
+      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client, ssl_client and zlib, or left one of them below its floor');
       expect(more.stderr, extra).toContain(` ${extra}`);
     }
-    // The base carries a fix already, any of the ten: refused before anything is installed, with the way out.
-    for (const [name, version] of Object.entries(PINS)) {
-      const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: version });
-      expect(fixed.status, name).toBe(1);
-      expect(fixed.stderr, name).toContain(`The base's ${name} is '${version}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the whole build out once it names none`);
-      expect(fixed.asked, `${name}: it installed before it refused`).not.toMatch(/^add /m);
+    // An add that left the ten where they were: below their floors.
+    const stale = runPackages(dockerfile, 'stale');
+    expect(stale.status).toBe(1);
+    expect(stale.stderr).toContain('or left one of them below its floor');
+    expect(stale.stderr).toContain(`Below its floor: busybox=${BASE_PACKAGES['busybox']}`);
+    // The base carries a fix already, any of the ten, at its floor or past it: refused before anything is installed, with the way out.
+    for (const [name, version] of Object.entries(FLOORS)) {
+      for (const carried of [version, rebuilt(version)]) {
+        const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: carried });
+        expect(fixed.status, `${name} ${carried}`).toBe(1);
+        expect(fixed.stderr, `${name} ${carried}`).toContain(`The base's ${name} is '${carried}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the whole build out once it names none`);
+        expect(fixed.asked, `${name} ${carried}: it installed before it refused`).not.toMatch(/^add /m);
+      }
     }
-    // A check cut out lets what it was for through: the after-check, then the before-check.
-    const unchecked = swap(/if \[ "\$added" != [^\n]*; then \\$/m, 'if false; then \\');
+    // A check cut out lets what it was for through: the after-checks, then the before-check.
+    const unchecked = swap(/if \[ "\$took" != [^\n]*; then \\$/m, 'if false; then \\');
     expect(runPackages(unchecked, 'more').status, 'without its after-check the RUN takes an install that moved more').toBe(0);
+    expect(runPackages(unchecked, 'stale').status, 'without its after-check the RUN takes an install below a floor').toBe(0);
     const unasked = swap(`!= '<' ]; then`, `= 'never' ]; then`);
-    expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, zlib: PINS['zlib']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
+    expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, zlib: FLOORS['zlib']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
   });
 
   it("the last RUN passes as upstream's user with the pooler and client it names, and fails each other way", () => {
     const ok = runProof(dockerfile);
     expect(ok.out).toContain('as postgres:70, PgBouncer 1.26.1 and psql (PostgreSQL) 18.7 start.');
     expect(ok.status).toBe(0);
+    // A later PostgreSQL 18 client is what the floor lets Alpine's mirror serve: it passes.
+    for (const client of ['psql (PostgreSQL) 18.8', 'psql (PostgreSQL) 18.10']) {
+      const later = runProof(dockerfile, { client });
+      expect(later.status, client).toBe(0);
+      expect(later.out, client).toContain(`and ${client} start.`);
+    }
     for (const [what, answers, says] of [
       ['root', { user: 'root', uid: '0' }, 'runs as root:0, not postgres:70'],
       ['another uid under the same name', { uid: '1000' }, 'runs as postgres:1000, not postgres:70'],
       ['another PgBouncer', { pooler: 'PgBouncer 1.26.0' }, "printed 'PgBouncer 1.26.0', not PgBouncer 1.26.1"],
       ['a pooler that printed nothing', { pooler: '' }, "printed '', not PgBouncer 1.26.1"],
-      ["the base's client", { client: 'psql (PostgreSQL) 18.6' }, "printed 'psql (PostgreSQL) 18.6', not psql (PostgreSQL) 18.7"],
+      ["the base's client", { client: 'psql (PostgreSQL) 18.6' }, "printed 'psql (PostgreSQL) 18.6', not psql (PostgreSQL) 18.7 or a later 18"],
+      ['another major', { client: 'psql (PostgreSQL) 19.1' }, "printed 'psql (PostgreSQL) 19.1', not psql (PostgreSQL) 18.7 or a later 18"],
+      ['a client that printed nothing', { client: '' }, "printed '', not psql (PostgreSQL) 18.7 or a later 18"],
     ] as const) {
       const r = runProof(dockerfile, answers);
       expect(r.status, what).toBe(1);
@@ -768,7 +852,8 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
       expect.stringMatching(/^with a build whose user is not upstream's, the step exits 0/),
     ]);
     expect(verdict(swapped(workflow, 'if [ "$uid" != 70 ] || [ "$comm" != pgbouncer ]; then', 'if [ "$comm" != pgbouncer ]; then'))).toEqual([expect.stringMatching(/^with process 1 as root, the step exits 0/)]);
-    expect(verdict(swapped(workflow, 'if ! grep -qxF "$pin" <<<"$have"; then', 'if false; then'))).toEqual([expect.stringMatching(/^with a package still at the base's version, the step exits 0/)]);
+    expect(verdict(swapped(workflow, `if [ "$order" != '>' ] && [ "$order" != '=' ]; then`, 'if false; then'))).toEqual([expect.stringMatching(/^with a package still at the base's version, the step exits 0/)]);
+    expect(verdict(swapped(workflow, `if [ "$order" != '>' ] && [ "$order" != '=' ]; then`, `if [ "$order" = '<' ]; then`))).toEqual([expect.stringMatching(/^with a package the image does not carry, the step exits 0/)]);
     expect(verdict(swapped(workflow, 'if [ "$healthy" != yes ]; then', 'if false; then'))).toEqual([expect.stringMatching(/^with a pooler that never passes the healthcheck, the step exits 0/)]);
   }, 120_000);
 });

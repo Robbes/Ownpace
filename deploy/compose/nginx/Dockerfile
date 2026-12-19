@@ -1,7 +1,9 @@
 # The website's nginx (www.yml's `www`) as upstream builds it, with five of
-# Alpine's packages at the versions that carry their fixes, until upstream's
-# image carries them (workplan 0119, 2026-12-02, for alpha.28; the owner's
-# decision of that day, "Scan 1: a"), and run as nginx's own user from its
+# Alpine's packages at the versions that carry their fixes or later, until
+# upstream's image carries them (workplan 0119, 2026-12-02, for alpha.28; the
+# owner's decision of that day, "Scan 1: a"; floors, not exact versions,
+# since 2026-12-19: A FLOOR, AS THE WEB IMAGE'S, below), and run as nginx's
+# own user from its
 # first process (an outside, read-only check of 2026-12-05, GEN-21, for
 # alpha.29; workplan 0006 §Z): AS NGINX'S OWN USER, below.
 #
@@ -49,18 +51,19 @@
 # RUN runs as the image's own user, root, before the USER line, and takes the
 # five from Alpine's own repository, the base's
 # /etc/apk/repositories, which apk checks against the index Alpine signs with
-# the keys in the base, at the exact versions it names: never a floor, so a
-# later day cannot build anything else under the same name. It fails loudly
+# the keys in the base, each at the version it names or later: a floor (A
+# FLOOR, AS THE WEB IMAGE'S, below). It fails loudly
 #   - before it installs, when the base's copy of any of the five is no older
-#     than the version named here. Upstream's image carries that fix then:
-#     THE WAY OUT, below;
-#   - when apk cannot install those exact versions, with a message of its own
-#     after apk's. Either the machine cannot reach Alpine's mirror
+#     than its floor. Upstream's image carries that fix then: THE WAY OUT,
+#     below;
+#   - when apk cannot install them at their floors or later, with a message
+#     of its own after apk's. Either the machine cannot reach Alpine's mirror
 #     (dl-cdn.alpinelinux.org), and the same command goes through once it
-#     can, or the mirror no longer serves those versions: THE RISK, below;
-#   - after it installs, unless exactly those five packages changed, to
-#     exactly those versions, and nothing else was installed, upgraded or
-#     removed.
+#     can, or the mirror does not serve a floor yet for the machine's
+#     platform: THE RISK, below;
+#   - after it installs, unless exactly those five packages changed, each to
+#     its floor or later, and nothing else was installed, upgraded or
+#     removed. It prints the versions it took.
 # Neither RUN pipes anything, so they need no SHELL of their own, and the
 # image keeps upstream's shell, entrypoint (/docker-entrypoint.sh), command
 # (nginx -g 'daemon off;'), stop signal (SIGQUIT), working directory, port and
@@ -96,33 +99,51 @@
 # readable by others, which a checkout under the usual umask (022) leaves
 # them.
 #
-# WHY EXACT VERSIONS, AND NOT THE WEB IMAGE'S FLOORS. The web image names a
-# floor because live builds it at every deploy, and Alpine's mirror keeps
-# only a package's newest build. This image is built where its name is
-# missing and only then (THE NAME, below), as the pooler's and the databases'
-# builds are, so its name must say what is in it, as theirs do.
+# A FLOOR, AS THE WEB IMAGE'S (workplan 0119, 2026-12-19; the owner's answer
+# that day: "B:minimum"). Until 2026-12-18 this RUN took the five at exact
+# versions, unlike the web image's floors, so that the name said what the
+# image held: this image is built where its name is missing and only then
+# (THE NAME, below), as the pooler's and the databases' are. But Alpine's
+# mirror keeps only a package's newest build, and twice an exact version in
+# the images this repository builds stopped building when Alpine rebuilt it:
+# OpenSSL's on 2026-12-01, BusyBox's on 2026-12-18, when images.yml's amd64
+# build of this file could no longer take busybox 1.37.0-r32 (run
+# 50335273482). A floor takes whatever build the mirror serves at or past it.
+# WHAT A FLOOR GIVES UP. The name no longer says which build the image holds:
+# it hashes the instruction lines, and a floor is the same line whichever
+# build it took. Two machines can hold different builds under one name, each
+# the one its first build found, and a machine that has the name never takes
+# a newer one. The RUN prints the versions it took, images.yml's build reads them
+# back from the running image, and the image scan reads what the image
+# holds. To take a newer build everywhere, raise the floor: that moves the
+# name, and every machine builds it again. The after-check still refuses an
+# install that moved anything but the five.
 #
 # THE RISK, taken as the pooler's build takes it. A build reaches Alpine's
-# mirror as well as Docker Hub, once per machine and name. And Alpine keeps
-# only its newest build of a package: the day it moves one of the five again,
-# a machine without this name cannot build it, and `up` stops at the build,
-# before it touches the running container, with the RUN's message. A machine
-# that has the name is not touched. It shows first where the image is built
-# afresh: the image scan's `nginx` leg (security-scan.yml), which then has no
-# image to scan, writes no report and fails its run; and images.yml's
-# `build (nginx, …)` on a pull request that touches deploy/. The remedy is a
-# pull request that moves the versions here, which moves the name, or THE WAY
-# OUT.
+# mirror as well as Docker Hub, once per machine and name. `up` stops at the
+# build, before it touches the running container, with the RUN's message,
+# when the machine cannot reach the mirror, when the mirror does not serve
+# one of the five at its floor yet for the machine's platform (Alpine builds
+# each platform on its own, and on the evening of 2026-12-18 its aarch64
+# index did not yet serve the BusyBox build its x86_64 index did), or when
+# the newest build moves a package besides the five. A machine that has the
+# name is not touched. It shows first where the image is built afresh: the
+# image scan's `nginx` leg (security-scan.yml), which then has no image to
+# scan, writes no report and fails its run; and images.yml's
+# `build (nginx, …)` on a pull request that touches deploy/. A floor not
+# served yet needs no change here: the same build goes through once the
+# mirror serves it. Anything else is a pull request that moves the RUN,
+# which moves the name, or THE WAY OUT.
 #
 # THE WAY OUT is upstream's rebuild: this tag under a new digest, or a newer
 # nginx, either one Dependabot's pull request (.github/dependabot.yml, this
 # directory's own entry; the web image's base moves in the apps' entry). That
 # pull request fails here until this file is read again: the RUN names the
 # package the new base carries already. Take it out of the RUN, its list, its
-# apk add and the messages that name the five, and out of PINS in
+# apk add and the messages that name the five, and out of FLOORS in
 # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, in one change. Once
 # the RUN names none, upstream's image carries all five, and the packages'
-# RUN goes, with PINS and that guard's reading of it, and images.yml's check of
+# RUN goes, with FLOORS and that guard's reading of it, and images.yml's check of
 # the five. The build stays, for nginx's own user (AS NGINX'S OWN USER,
 # above), as the web image's runtime stage does on the same base.
 #
@@ -143,29 +164,39 @@
 FROM nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
 
 # busybox, busybox-binsh and ssl_client 1.37.0-r35, and libcrypto3 and
-# libssl3 3.5.10-r0, exactly, from Alpine's signed repository, and nothing
-# else (WHAT IT IS, above).
+# libssl3 3.5.10-r0, or later builds, from Alpine's signed repository, and
+# nothing else (WHAT IT IS and A FLOOR, AS THE WEB IMAGE'S, above). The
+# floors are listed once, in `set --`, which the checks before and after the
+# add both read.
 RUN set -eu; \
     installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed > /tmp/apk-listed; sort /tmp/apk-listed > "$1"; rm /tmp/apk-listed; }; \
+    set -- busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35; \
     installed /tmp/apk-before; \
-    for pin in busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35; do \
-      name="${pin%%=*}"; fixed="${pin#*=}"; \
+    for floor in "$@"; do \
+      name="${floor%%=*}"; least="${floor#*=}"; \
       have="$(awk -F= -v name="$name" '$1 == name { print $2 }' /tmp/apk-before)"; \
-      if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
-        echo "The base's ${name} is '${have}', not older than ${fixed}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none (this file's header, THE WAY OUT)." >&2; \
+      if [ -z "$have" ] || [ "$(apk version -t "$have" "$least")" != '<' ]; then \
+        echo "The base's ${name} is '${have}', not older than ${least}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none (this file's header, THE WAY OUT)." >&2; \
         exit 1; \
       fi; \
     done; \
-    apk add --no-cache busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35 || { \
-      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 and libcrypto3 and libssl3 3.5.10-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
+    apk add --no-cache 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0' 'ssl_client>=1.37.0-r35' || { \
+      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 and libcrypto3 and libssl3 3.5.10-r0, or later builds of them, could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror does not serve one of them at its floor or later for this machine's platform yet (Alpine builds each platform on its own): run the same command again once it does, and until then a machine that has the image keeps running it (deploy/compose/nginx/Dockerfile's header, THE RISK)." >&2; \
       exit 1; \
     }; \
     installed /tmp/apk-after; \
     added="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was) { printf "%s%s", sep, $0; sep = " " }' /tmp/apk-before /tmp/apk-after)"; \
+    took="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was) { sub(/=.*/, ""); printf "%s%s", sep, $0; sep = " " }' /tmp/apk-before /tmp/apk-after)"; \
     gone="$(awk 'NR == FNR { now[$0] = 1; next } !($0 in now) { sub(/=.*/, ""); printf "%s%s", sep, $0; sep = " " }' /tmp/apk-after /tmp/apk-before)"; \
+    below=''; \
+    for floor in "$@"; do \
+      name="${floor%%=*}"; least="${floor#*=}"; \
+      now="$(awk -F= -v name="$name" '$1 == name { print $2 }' /tmp/apk-after)"; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" "$least")" = '<' ]; then below="${below} ${name}=${now}"; fi; \
+    done; \
     rm /tmp/apk-before /tmp/apk-after; \
-    if [ "$added" != 'busybox-binsh=1.37.0-r35 busybox=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35' ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ]; then \
-      echo "The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client, or took other versions of them. Installed: ${added}. Replaced or removed: ${gone}." >&2; \
+    if [ "$took" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ] || [ -n "$below" ]; then \
+      echo "The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client, or left one of them below its floor. Installed: ${added}. Replaced or removed: ${gone}. Below its floor:${below:- none}." >&2; \
       exit 1; \
     fi; \
     echo "Taken from Alpine's mirror: ${added}"

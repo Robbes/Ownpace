@@ -2,7 +2,48 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: Alpine's packages at minimum versions, not exact ones, in the images this
+repository builds on Alpine.** The question that morning: *"Alpine packages: exact versions or
+minimum versions? I advise minimum versions; the exact pins broke twice when Alpine rebuilt."* The
+owner answered on 2026-12-19: *"B:minimum"*. Alpine's mirror keeps only a package's newest build,
+and twice an exact version in those images stopped building when Alpine rebuilt the package:
+OpenSSL's on 2026-12-01, and BusyBox's 1.37.0-r32 on 2026-12-18, for amd64 (Images run
+50335273482). A machine without the image could no longer build it.
+- **What moves.** Every exact apk version in both Postgres Dockerfiles, the pooler's and the
+  site's nginx is a floor at the same version: `apk add --no-cache 'name>=version'`, quoted so the
+  shell does not read the `>` as a redirection, as the web image's and GoAccess's builds already
+  did. libxml2 2.13.9-r5, libcrypto3 and libssl3 3.5.10-r0, busybox, busybox-binsh and ssl_client
+  1.37.0-r35, krb5-libs 1.22.4-r0, libpq and postgresql18-client 18.7-r0, musl and musl-utils
+  1.2.6-r3, and zlib 1.4-r0. Each RUN reads apk's own database before the add (the base must be
+  older than the floor, or the RUN goes: THE WAY OUT) and after it (each package at its floor or
+  later, which it prints). The pooler's and the site's RUNs still refuse an install that moved
+  anything but their own packages. The pooler's proof takes psql 18.7 or a later PostgreSQL 18,
+  since the client's floor lets the mirror serve one. images.yml's `build (pgbouncer, …)` and
+  `build (nginx, …)` read each package back from the running image at its floor or later, as the
+  image's own apk compares them, and say which build they found.
+- **What a floor gives up.** The image's name hashes the instruction lines, and a floor is the
+  same line whichever build it took, so the name no longer says which build the image holds. Two
+  machines can hold different builds under one name, and a machine that has the name never takes
+  a newer one: raising a floor moves the name. The RUNs' output, images.yml's builds and the image
+  scan say what a build holds. Each Dockerfile's header says so.
+- **The guards.** `a-database-started-as-root`, `a-rebuild-upstream-has-not-made` and
+  `an-nginx-upstream-has-not-rebuilt` refused a floor. They now refuse an exact version, a bare
+  name and an unquoted floor, with the owner's words as the reason. Each runs the RUNs on a
+  stand-in package database and a stand-in apk: the floor served, a newer build served, a base
+  that carries the floor, an add that left a package below it, and a mirror that serves none.
+  The database guard ran no RUN before; it runs all four now.
+- **The names move:** `localhost/postgres:18.7-alpine-cd283cf4b842` (from `…-64ab8aa9af76`) in
+  `managed.yml`, `dev.yml` and the appliance's `compose.yml`,
+  `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` (from `…-ffcf11c3b691`) and
+  `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4` (from `…-1071d87b477f`). A machine builds
+  each once at its next `up`, and the databases and the pooler restart once.
+- **Not tried.** No image was built with this change; the guards and their stand-ins are the
+  proof. The arm64 builds wait for Alpine's aarch64 index to serve BusyBox r35, which it did not on
+  the evening of 2026-12-18: r35 is the floor, so a floor does not change that. Whether the
+  image's own `apk version -t` answers as uid 70 and as uid 101, which images.yml's two checks ask
+  it to, is first seen in those jobs; a check that gets no answer fails.
 
 **2026-12-18, night: krb5-libs 1.22.4-r0 in both Postgres builds, for CVE-2026-137717.** The
 image scan of `main` read CVE-2026-137717 in krb5-libs 1.22.3-r0, the version the base's Alpine
