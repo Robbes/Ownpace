@@ -219,6 +219,10 @@ export interface OpenIssue {
   body: string;
 }
 export declare function openIssues(gh: (args: string[]) => string): OpenIssue[];
+/**
+ * One issue kept under `title`; `listed` is the open issues, read here when left out. A call that fails is thrown.
+ * What is new is said in a comment before the body is edited, so a comment that failed is still new to the next run.
+ */
 export declare function keepIssue(
   result: PinResult | Row,
   gh: (args: string[]) => string,

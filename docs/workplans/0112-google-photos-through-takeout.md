@@ -2,6 +2,13 @@
 
 > **In one line:** Superseded by 0116; planned Google Photos migration through Takeout archives: a reader pairing media with JSON sidecars, a `google-photos-archive` source, albums as folders on Nextcloud, the two-monthly incremental pickup, and why the Picker API is not used.
 
+> ⚠️ **SUPERSEDED by [workplan 0116](./0116-the-data-they-give-the-person-not-us.md)** (2026-09-05) —
+> kept as history, do not build from the rows of this file. Its Status entry of 2026-09-05 says
+> where each row went: T0's decisions were taken in 0116 T0; T1, T2, T3 and T6 were built in
+> 0116; T4, the two-monthly pickup, is 0116 T9 and still planned there; T5, the Picker, was
+> withdrawn here on 2026-09-28. What this plan found out about Takeout and about the Picker stays
+> the record 0116 reads. Banner added 2026-12-18 (0147 T3); the rows are left as written.
+
 ## Status — 2026-09-28 (update this block at the end of every session)
 
 **2026-09-28, later: T5 withdrawn by the owner — Google Photos stays with Takeout.** Asked

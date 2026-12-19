@@ -413,9 +413,7 @@ be limited. Where this DPA and the terms conflict about the processing of person
   procedure tells the controller, which decides about its own people (§7). A status page
   watches each part of the service, and can mail an alert when a part stays down for three
   minutes. *Open:* a timing and a template for the notice to a controller: the procedure's
-  template is for a tester, and the step that tells a controller is the one for a high risk,
-  while §7 covers every breach that affects the controller's data; that the alert is switched
-  on for the live service.
+  template is for a tester; that the alert is switched on for the live service.
 - **Copies.** There are no backups. Right before an update, one copy of the databases is made,
   to undo a failed update. It stays on the machine, and is deleted once the update works, and
   never later than 7 days. *Open:* the script that makes and deletes this copy is not built;

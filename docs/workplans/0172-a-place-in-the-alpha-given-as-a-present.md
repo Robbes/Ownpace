@@ -2,7 +2,14 @@
 
 > **In one line:** Gift invitations for alpha.21: a person in the alpha makes one gift code for a loved one, prints it on a card, and the code turns into an access request marked as a gift, which the owner approves like any other.
 
-## Status — 2026-11-26 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3): T7's run happened.** Docs only. T7 asked for the managed E2E
+smoke on the OTA stack once #2141 merged, for the access-request path and the new migration, and
+still read *Maintainer*. #2141 merged on 2026-11-25 (`7d5803f9`). E2E (managed) run 45933257146
+passed on `main` at `c34b30f8` on 2026-11-27: that commit is alpha.21's fold, which carries #2141
+and managed migration 0065 (0146's entry of 2026-11-27; the run read from GitHub again on
+2026-12-18). No lane was added, as §5 said.
 
 **2026-11-26: two of this plan's answers are changed by workplan 0177.** Its G1, *a redeemed gift
 lets nobody in by itself*, is changed for a free one by 0177's D6: a recommendation lets its person
@@ -87,7 +94,7 @@ is not edited: the sentence it needs is proposed in §6, for the owner.
 | T4 The operator | builder | ✅ Built | `GET /api/gifts/operator`, revoke, the limit for everyone and for one person, the alpha's count. English only. §3.5. |
 | T5 The screens | builder | ✅ Built | *Give Ownpace* with its card (print or save as PDF), the code field at the door, the operator's *Gifts*. §3.6. |
 | T6 The site | builder | ✅ Built | `gift.html` and `nl/cadeau.html`, alpha builds only. §3.7. |
-| T7 E2E | maintainer | ⏳ **Maintainer** | Which runs: §5, last paragraph. Not dispatched by the builder. |
+| T7 E2E | maintainer | ✅ **Corrected 2026-12-18 (0147 T3): the managed E2E passed on `main` with #2141 in it, run 45933257146 on 2026-11-27** — *was:* ⏳ **Maintainer** | Which runs: §5, last paragraph. Not dispatched by the builder. |
 | T8 The owner's answers | owner | ✅ Answered 2026-11-25 | *"ok, I take your advice"*, with a declined request giving the gift back and the new words; applied (Status block, §7). The privacy sentence of §6 is applied at the merge. |
 
 ## 1. The owner's words (2026-11-24)

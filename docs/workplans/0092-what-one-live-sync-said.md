@@ -2,7 +2,17 @@
 
 > **In one line:** Fixes from a live Soverin to Stalwart sync: `JmapTargetWriter.ensureMailbox` matching by role and returning the server's mailbox id, `targetFolderPrefix` nesting via `parentId` on JMAP, and a first sync pass on activation in both editions.
 
-## Status — 2026-09-20 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** T4's row said the front door had nothing behind it, and that
+the build was 0086 T1/T4. It was built in two other plans. Asking for access is 0093 T1 to T7
+(2026-08-22): the site's buttons lead to the app (`site/build.mjs`:1001, *"It was `mailto:`"*). The
+sign-in is 0093 T5 to T5c and 0102 T1 (2026-08-25): a button and a redirect, and the paste box only
+where the API accepts a seed token. T5's row says *Written 2026-08-22, not yet run*. That was true
+where it was written, with no container runtime. CI's integration job runs every
+`*.integration.test.ts` (`vitest.config.ts`:60),
+`packages/connectors/src/jmap-mailbox-creation.integration.test.ts` among them. What a given run
+answered is read from CI and not claimed here. T5 stays ✅.
 
 | Task | Status | Evidence |
 |---|---|---|
@@ -12,7 +22,7 @@
 | T3 A cadence is not a delay | ✅ **Done 2026-08-22** | Activation now runs the first pass in **both** editions. Appliance: `apps/selfhost/src/first-pass-on-activation.unit.test.ts` proves it on a schedule (`0 5 31 2 *`, the 31st of February) that can never fire, so the run row it asserts could only have come from the activation. Managed: `POST /:mappingId/start` enqueues `run-delta-sync` on the transition into `active`, `concurrencyKey: mappingId` (the tick's own key), reported as `firstRun` on the response. Wizard copy says so, EN and NL. |
 | T5 The create path nothing had ever run | ✅ **Written 2026-08-22, not yet run** | `packages/connectors/src/jmap-mailbox-creation.integration.test.ts` — 4 cases against a real Stalwart. Every existing integration test that touched `ensureMailbox` passed it `INBOX`, so all of them exercised ADOPTION and none exercised CREATION; that is the gap T2 lived in. Mailbox assertions go over **IMAP**, deliberately — asking JMAP whether JMAP did the right thing lets one wrong id agree with itself. Needs docker: not run in this sandbox. |
 | T6 The choice the JMAP target ignored | ✅ **Done 2026-08-22, proven on a real Stalwart** | `targetFolderPrefix` (owner decision 2026-08-16) is offered by the wizard, validated, stored and honoured by the IMAP and WebDAV targets — and silently dropped by JMAP, which read `folder.name` before `folder.path` where they read `path` first, and never sent a `parentId`. Probed against the real code path before touching it: prefixed `Sent` returned the account's ROOT Sent with no `Mailbox/set` at all; prefixed `Projects` was created at the root with no `Gmail` above it. JMAP now walks the tree, and a source hierarchy nests instead of flattening (`Archive/2024` was becoming a root mailbox called `2024`). 6 more unit cases, 2 more integration cases. |
-| T4 A front door with nothing behind it | 📋 **Answered in 0086 (2026-08-18)** — request access, the owner provisions; self-serve later. The build is 0086 T1/T4, owner-gated | `site/build.mjs:412` — the site's only CTA is `mailto:`. `apps/web/src/pages/Login.tsx:44` — the app's sign-in is a textarea you paste a JWT into. `apps/api/src/routes/tenants/index.ts:110` — `POST /api/tenants` answers **501** by design. The only path from visitor to account is the owner running `deploy/compose/seed-managed.sh` and emailing a token that expires in 7 days. |
+| T4 A front door with nothing behind it | ✅ **Corrected 2026-12-18 (0147 T3): built as 0093 T1 to T7 (asking for access) and 0093 T5 to T5c with 0102 T1 (the sign-in)** — *was:* 📋 **Answered in 0086 (2026-08-18)** — request access, the owner provisions; self-serve later. The build is 0086 T1/T4, owner-gated | `site/build.mjs:412` — the site's only CTA is `mailto:`. `apps/web/src/pages/Login.tsx:44` — the app's sign-in is a textarea you paste a JWT into. `apps/api/src/routes/tenants/index.ts:110` — `POST /api/tenants` answers **501** by design. The only path from visitor to account is the owner running `deploy/compose/seed-managed.sh` and emailing a token that expires in 7 days. |
 
 ## Why this exists
 
