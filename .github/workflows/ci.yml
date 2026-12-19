@@ -1420,9 +1420,18 @@ jobs:
   #                                   separate workflow; this comment used to
   #                                   list it as one)
   #   Check for committed artifacts  (no-committed-artifacts.yml)
-  #   Semgrep                        (semgrep.yml, workplan 0163 T5: required
-  #                                   once the owner adds it to the ruleset
-  #                                   that holds the other three and this one)
+  #   Semgrep                        (semgrep.yml, workplan 0163 T5)
+  #   image-gate                     (also security-scan.yml: one job that
+  #                                   carries the verdict on the images a
+  #                                   pull request changes, workplan 0119)
+  #   hadolint                       (hadolint.yml, workplan 0119)
+  #   Schemathesis                   (schemathesis.yml, workplan 0178 T8)
+  #
+  # every-pr-check-is-classified.unit.test.ts holds this list to its own
+  # (REQUIRED_OUTSIDE_CI), since 2026-12-18: until then nothing did, and it
+  # named four where the ruleset held six beside this one. Which of them the
+  # ruleset holds, and since when, is docs/testing.md's "Required status
+  # checks" paragraph.
   #
   # DO NOT REQUIRE `build (api|web|selfhost|worker, amd64|arm64)` from
   # images.yml (`build (api|web|selfhost)` until 2026-12-06), nor its
