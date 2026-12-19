@@ -44,10 +44,11 @@ changelog lines are under `[Unreleased]`, for alpha.34.
   nginx, whose base carries OpenSSL's fix, and Alpine 3.25.1 for GoAccess, which still carries
   BusyBox 1.38.0-r9) is not taken into #2400. The two conflict in `apps/web/Dockerfile`,
   `deploy/compose/nginx/Dockerfile`, `deploy/compose/goaccess/Dockerfile`, `deploy/compose/www.yml`,
-  `.github/workflows/images.yml`, `docs/managed-bring-up.md` and
-  `an-nginx-upstream-has-not-rebuilt` (`git merge-tree` of the two heads). Whichever merges second
-  resolves them against the other: the web image and the site's nginx keep BusyBox's floor and
-  drop the OpenSSL RUN, and the site's nginx name moves again.
+  `.github/workflows/images.yml`, `docs/managed-bring-up.md`,
+  `an-nginx-upstream-has-not-rebuilt` and this Status block, where each adds an entry (`git
+  merge-tree` of the two heads). Whichever merges second resolves them against the other: the web
+  image and the site's nginx keep BusyBox's floor and take OpenSSL's packages from their base, not
+  from Alpine's mirror, and the site's nginx name moves again.
 
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
