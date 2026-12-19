@@ -658,6 +658,73 @@ describe('an unwritable data directory fails as an unwritable data directory', (
   }, 90_000);
 });
 
+describe('a config directory it may only read (workplan 0010, 2026-12-19)', () => {
+  /**
+   * The appliance reads its mapping files there and writes none. The self-host
+   * compose file mounts the host's `deploy/selfhost/config/` at `/data/config`
+   * read-only, and until 2026-12-19 this launcher wrote a probe file there
+   * first and stopped when it could not: an appliance set up as the quickstart
+   * says would never have started. Below, the probe's own name is a DIRECTORY,
+   * so a write there fails for every user, root included (see above for why
+   * not `chmod`), as a read-only mount does.
+   * scripts/a-mapping-the-appliance-never-saw.unit.test.ts holds the mount.
+   */
+
+  /** Start the payload and stop it once it listens, exits, or `ms` runs out; return what it said. */
+  async function startOnce(env: Record<string, string>, ms = 40_000) {
+    const proc = spawn(process.execPath, ['start.mjs'], {
+      cwd: payload,
+      env: { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '', ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    const listening = new Promise<'listening'>((r) => {
+      const said = (b: Buffer) => {
+        out += b;
+        if (out.includes('listening on')) r('listening');
+      };
+      proc.stdout?.on('data', said);
+      proc.stderr?.on('data', said);
+    });
+    const exited = new Promise<number | null>((r) => proc.once('exit', (c) => r(c)));
+    const timer = new Promise<null>((r) => setTimeout(() => r(null), ms));
+    const first = await Promise.race([listening, exited, timer]);
+    const code = first === 'listening' || first === null ? await stop(proc) : first;
+    return { code, out };
+  }
+
+  it('starts on a config directory it cannot write, and loads the mapping in it', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'openmig-roconfig-'));
+    const config = join(dir, 'config');
+    mkdirSync(join(config, '.ownpace-write-probe'), { recursive: true });
+    writeFileSync(join(config, 'mapping.json'), MAPPING_JSON);
+    try {
+      const { out } = await startOnce({ PORT: '18440', SELFHOST_PGLITE_DIR: join(dir, 'pglite'), CONFIG_DIR: config });
+      expect(out).not.toContain('cannot write its config directory');
+      expect(out).toContain(`loaded 1 mapping(s) from ${config}`);
+      expect(out).toContain('listening on');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 90_000);
+
+  it('cannot read it: names it, and the variable to set, and does not serve', async () => {
+    // A directory beneath a regular FILE: ENOTDIR for everyone, everywhere.
+    const dir = mkdtempSync(join(tmpdir(), 'openmig-noconfig-'));
+    writeFileSync(join(dir, 'not-a-directory'), 'a file, where the config directory would have to be');
+    const wanted = join(dir, 'not-a-directory', 'config');
+    try {
+      const { code, out } = await startOnce({ PORT: '18441', SELFHOST_PGLITE_DIR: join(dir, 'pglite'), CONFIG_DIR: wanted }, 25_000);
+      expect(code).not.toBe(0);
+      expect(out).toContain(`cannot read its config directory:\n  ${wanted}`);
+      expect(out).toContain('CONFIG_DIR');
+      expect(out).not.toContain('listening on');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 60_000);
+});
+
 describe('the Postgres path survived bundling too', () => {
   /**
    * The payload supports both backends — an operator who already runs Postgres

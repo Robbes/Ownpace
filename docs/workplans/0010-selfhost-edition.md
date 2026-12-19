@@ -2,7 +2,51 @@
 
 > **In one line:** The self-host appliance: startup migration runner under an advisory lock, the `apps/selfhost` entrypoint with the in-process scheduler and `/status`, compose with bundled Postgres, env-file secrets, the restart-resume e2e gate and quickstart docs.
 
-## Status — 2026-07-27 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: the config folder is mounted from the host, read-only (T3, T6).** Found on
+2026-12-18: the quickstart's step 3 has a person copy the template to
+`deploy/selfhost/config/mapping.json` on the host, and `compose.yml` mounted only the state volume.
+The appliance read `/data/config` inside its image, which the published image fills from the
+repository's folder, the template alone, so someone who followed the quickstart got an appliance
+with no migration. It was item 12 of the numbered list of what blocked work put to the owner, with
+the advice to mount the config folder from the host. The owner's reply of 2026-12-19, *"No wait in
+accept for now, drop the §4.4 sentence, rest as advised"*, does not name item 12, so its advice
+stands.
+
+- **The mount.** `compose.yml` mounts `./config` (`deploy/selfhost/config/`, beside it) at
+  `/data/config`, read-only: the `CONFIG_DIR` it sets, the image's own and the appliance's default.
+  `compose.pglite.yml` keeps it, since compose merges volumes by their target. Credentials stay in
+  `.env`, outside the folder. The image still carries its own copy, which a plain `docker run`
+  reads.
+- **The launcher only reads that folder now.** `start.mjs` (`scripts/package-appliance.mjs`) wrote
+  a probe file in `CONFIG_DIR` from 2026-08-06 on and stopped when it could not, so a read-only
+  folder alone would have stopped every appliance. It now makes the directory when it is missing,
+  as before, and lists it; the database's directory is still probed for a write. An image built
+  before this change stops on the new `compose.yml` with *The appliance cannot write its config
+  directory*: the quickstart's *Upgrades* and Troubleshooting say so, and say to keep the checkout
+  and the image together.
+- **The drill and the upgrade gate** start a release from before, whose launcher still writes its
+  probe. `compose.drill.yml` now replaces the base file's volumes (`!override`), so that release
+  keeps the image's own writable `/data/config` with the drill's file in it, as before.
+  `compose.upgrade.yml` already points `CONFIG_DIR` at a writable directory of its own; only its
+  comment changed.
+- **E2E (self-hosted)** writes its mappings into `deploy/selfhost/config/` before it builds the
+  image. The image it builds carries them as before, and the mount shows the same files at the same
+  path; the step now makes them 644 in a 755 folder, so uid 10001 reads them whatever the runner's
+  umask.
+- **Docs**: the quickstart's step 3 (the mount, read-only, the restart after an edit, the modes for
+  uid 10001, no secret in the folder), *Upgrades* and Troubleshooting; `deploy/selfhost/README.md`;
+  the comments in the compose files and `apps/selfhost/Dockerfile`. The quickstart is in English
+  only; there is no Dutch one.
+- **Held by** `scripts/a-mapping-the-appliance-never-saw.unit.test.ts`: on the tree before, 5 of its
+  8 tests failed (nothing mounted at `/data/config`; no folder for the quickstart's path; step 3
+  silent on the mount); after, 8 of 8 pass. Two new cases in `scripts/package-appliance.unit.test.ts`
+  start the payload on a config directory it cannot write (passes) and on one it cannot read
+  (refused, naming it); before the change both failed, the first with *The appliance cannot write
+  its config directory* (EISDIR).
+- **Not tried yet:** the appliance started in Docker with the mount. The next E2E (self-hosted) run
+  is the first, and the next upgrade drill the first of the drill's override.
 
 > **T1–T6 all done — 0010 is fully closed.** T5, the acceptance centerpiece, closed 2026-07-27
 > with real evidence for all three proven domains (mail, calendar, contact) — see the T5 row.

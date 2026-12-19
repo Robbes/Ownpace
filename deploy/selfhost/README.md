@@ -14,6 +14,7 @@ cp deploy/selfhost/selfhost.env.example deploy/selfhost/.env
 chmod 600 deploy/selfhost/.env                       # then set POSTGRES_PASSWORD + creds
 cp deploy/selfhost/config/mapping.json.example \
    deploy/selfhost/config/mapping.json               # then edit (one file per mapping)
+chmod 644 deploy/selfhost/config/mapping.json        # uid 10001 in the app reads it
 docker compose -f deploy/selfhost/compose.yml up -d
 curl -s http://127.0.0.1:8081/status | jq            # per-domain state
 
@@ -34,9 +35,9 @@ The full NAS/Pi/WSL2 walkthrough, backup (different on PGlite — no
 | `compose.pglite.yml` | Override: drops the Postgres service, `SELFHOST_PERSISTENCE=pglite` — the single-container shape (and what the future native installer ships). |
 | `compose.dev.yml` | Dev conveniences (source mounts); not for production. |
 | `selfhost.env.example` | Env template — copy to `.env`, `chmod 600`. |
-| `config/*.json` | Your mapping configs (each is scheduled). `*.example` is ignored. |
+| `config/*.json` | Your mapping configs (each is scheduled). `*.example` is ignored. `compose.yml` mounts this folder read-only at `/data/config`, where the app reads them when it starts; it writes nothing there. The app runs as uid 10001, so the folder and the files must be readable by everyone (755 and 644). No secret goes in it: credentials are in `.env`. Until 2026-12-19 nothing was mounted, and the app read the image's own copy, which holds only the example (workplan 0010). |
 | `setup-stalwart.sh` / `setup-nextcloud-users.sh` | Test/e2e target provisioning (Stalwart's two-phase bring-up can't be one compose service). |
-| `../../apps/selfhost/Dockerfile` | The app image — runs the bundled appliance payload (`start.mjs` on Node, no `tsx`), the same directory the Windows appliance ships. It runs as uid 10001, which owns `/data` (config and state) and nothing under `/app`: the payload there is root's and read-only to the appliance. Distroless (from 0.2.0-alpha.5), on the API's base: Node at `/nodejs/bin/node`, off the PATH, and no shell, coreutils or package manager. Its HEALTHCHECK and `compose.yml`'s healthcheck for `app` run that Node by its path, in exec form, so a `compose.yml` from before alpha.5 reports `app` unhealthy on this image while it serves: update the checkout with the image (`docs/selfhost-quickstart.md`, *Upgrades*). There is no shell to open with `docker compose exec`; run `docker compose exec app /nodejs/bin/node -e '…'` to ask the container something, and read its files from the volume. |
+| `../../apps/selfhost/Dockerfile` | The app image — runs the bundled appliance payload (`start.mjs` on Node, no `tsx`), the same directory the Windows appliance ships. It runs as uid 10001, which owns `/data` (the image's own config, and state) and nothing under `/app`: the payload there is root's and read-only to the appliance. Under `compose.yml`, `/data/config` is the host's `config/`, read-only, and the appliance only reads it: an image built before that mount (2026-12-19) wrote a probe file there and cannot start on it. Distroless (from 0.2.0-alpha.5), on the API's base: Node at `/nodejs/bin/node`, off the PATH, and no shell, coreutils or package manager. Its HEALTHCHECK and `compose.yml`'s healthcheck for `app` run that Node by its path, in exec form, so a `compose.yml` from before alpha.5 reports `app` unhealthy on this image while it serves: update the checkout with the image (`docs/selfhost-quickstart.md`, *Upgrades*). There is no shell to open with `docker compose exec`; run `docker compose exec app /nodejs/bin/node -e '…'` to ask the container something, and read its files from the volume. |
 
 ## Image channels (§22.1)
 
