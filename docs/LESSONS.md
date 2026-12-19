@@ -3932,6 +3932,10 @@ reading a file drops off its entry by itself.
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 
+### `site/legal/dpa.md`
+
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
+
 ### `site/legal/privacy.md`
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
@@ -5938,6 +5942,7 @@ Reads:
 - `deploy/compose/rotate-secret-key.sh`
 - `docs/breach-procedure.md`
 - `docs/operator-runbook.md`
+- `site/legal/dpa.md`
 - `site/legal/privacy.md`
 - `site/legal/privacy.nl.md`
 

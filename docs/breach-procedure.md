@@ -126,6 +126,10 @@ to whoever got it, the mail says so.
 ends with the line of addresses for Bcc, where the words are the same for all
 ([operator runbook](./operator-runbook.md), *Writing to the testers*).
 
+A family member who gave access on a grant link is told too: Ownpace holds that access and their
+account's address (privacy §4.6). Write to the address the tester gave for that person's grant
+links, or, where there is none, ask the tester who made the link to pass the mail on.
+
 A business tester under the data-processing agreement is the controller of its own people's
 data: tell it, and it decides about its people (the agreement's §7).
 

@@ -45,7 +45,12 @@
  *   whose data a breach affects, whatever the risk;
  * - step 5 keeps Art. 34 as the floor and names it as the floor, not as the
  *   rule it follows;
- * - step 3, *Assess*, no longer sends only a high risk to step 5.
+ * - step 3, *Assess*, no longer sends only a high risk to step 5;
+ * - step 5 tells a family member who gave access on a grant link too, while
+ *   privacy §4.6 says Ownpace keeps that access and their account's address;
+ * - the data-processing agreement's draft no longer says the step that tells
+ *   a controller is the one for a high risk, while step 5 still tells a
+ *   business tester, the controller.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -129,5 +134,19 @@ describe('the breach procedure tells a tester what the privacy policy promises (
     expect(assess, 'docs/breach-procedure.md has no section "3. Assess"').not.toBe('');
     expect(assess).not.toMatch(/A high risk: you also tell the testers/);
     expect(assess).toMatch(/\(step 5\)/);
+  });
+
+  it('step 5 tells a family member who gave access on a grant link, whose access and address Ownpace holds', () => {
+    expect(
+      prose(read('site/legal/privacy.md')),
+      'site/legal/privacy.md §4.6 no longer says what is kept of a family member: read step 5 again',
+    ).toContain('We keep that access (encrypted, §4.1), the address of their account');
+    expect(tell).toMatch(/A family member who gave access on a grant link is told too/);
+    expect(tell).toMatch(/privacy §4\.6/);
+  });
+
+  it("the DPA's draft no longer says the step that tells a controller is the one for a high risk", () => {
+    expect(tell, 'step 5 no longer tells a business tester, the controller').toMatch(/A business tester under the data-processing agreement is the controller/);
+    expect(prose(read('site/legal/dpa.md'))).not.toMatch(/the step that tells a controller is the one for a high risk/);
   });
 });
