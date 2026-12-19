@@ -2,7 +2,19 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: alpha.34's counted nights waived, in the owner's words (T4).** On the morning of
+2026-12-19 the owner answered a numbered list. Its item E asked whether alpha.34's counted nights
+are waived again, or the 30-hour gap between two counted nights widened, since this week's
+scheduled runs started 3 to 20 hours late. The answer: *"E: waived"*. `v0.2.0-alpha.34` joins
+`WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words; both list guards name it,
+and `v0.2.0-alpha.35` is now the version a waiver is refused for; `docs/release.md` lists it. It
+waives the nights and nothing else: the commit, the gates and the E2E runs in their place are read
+as for alpha.33. The gap of 30 hours is not changed.
+- **After alpha.33's tag.** alpha.33 is not tagged yet: it waits for Alpine's aarch64 indexes (the
+  entry below). This merges once alpha.33 is tagged, so `main` does not move under alpha.33's
+  last pull request and its fold.
 
 **2026-12-18: alpha.33's counted nights waived, in the owner's words (T4).** Asked on 2026-12-18
 whether live skips alpha.32 and goes from alpha.30 straight to alpha.33, the owner answered
