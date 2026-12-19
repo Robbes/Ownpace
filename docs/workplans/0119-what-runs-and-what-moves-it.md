@@ -4,6 +4,51 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19, after alpha.33's fold: #2400 is alpha.34's Alpine fix, re-scoped.** #2400 was built
+as alpha.33's, and alpha.33 goes without it (the entry below). #2418 (`0aded919`) put on `main`
+what #2400 had carried besides Alpine's fixes, Node 26.15.0, helmet 9.0.0, Dependabot's npm group
+and semver 7.8.6, with the 34 BusyBox and krb5 findings accepted to 2027-01-02; alpha.33's fold
+(#2425, `f61efd16`) put them in `CHANGELOG.md` under alpha.33, with `[Unreleased]` empty. #2400
+merged `main`, and against it now carries Alpine's fixes at minimum versions and nothing else; its
+changelog lines are under `[Unreleased]`, for alpha.34.
+- **What it carries.** BusyBox 1.37.0-r35 or later in both Postgres builds, the pooler, the site's
+  nginx and the web image, and 1.38.0-r12 or later in GoAccess's run stage; krb5-libs 1.22.4-r0 or
+  later in both Postgres builds; every exact apk version of the Postgres, pooler and site's nginx
+  builds a floor (the owner's *"B:minimum"*, the second entry below); the three guards that run
+  those RUNs on a stand-in; images.yml's read-back of each floor; the documents that say what the
+  builds take; and the names `localhost/postgres:18.7-alpine-cd283cf4b842` (from alpha.30's
+  `…-b1608f492988`, which alpha.33 kept), `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` (from
+  `…-1d6a6a98df74`) and `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4` (from
+  `…-69a6ede16568`). The merge moved no Dockerfile, so the names are those of #2400 before it.
+- **The 34 accept entries go with the fixes.** Each of the six builds refuses, after its add, a
+  busybox, busybox-binsh or ssl_client older than 1.37.0-r35 (1.38.0-r12 in GoAccess's) and, in
+  both databases, a krb5-libs older than 1.22.4-r0; each floor is Alpine's fix or later, so no
+  image built from #2400 can carry the 34 findings. The gate and the preflight treat an entry that
+  matches no finding as a note (*it can go*), but an entry past its last day as a refusal of its
+  own whether it matches or not (`judgeGate`'s `expired` in `scripts/image-scan.mjs`), so the 34
+  would refuse every release from 2027-01-03 until a pull request took them out. #2400 takes them
+  out: `scripts/image-scan-accepted.json` holds the 23 Go entries to 2027-01-17 again,
+  `a-fixable-high-nobody-handled` pins 23, and the preflight's recorded-scan case reads 17
+  unmatched entries, as before #2418. The proof is #2400's own image scan: `image-scan.mjs
+  changed` lists all six images against `main`, each leg builds its image on arm64 and reads it
+  against the pull request's own list, so a finding left fails that leg by name.
+- **Not proved yet.** No image was built with this change. Its arm64 builds, and so its image
+  scan, cannot pass until Alpine's aarch64 index serves BusyBox 1.37.0-r35 and 1.38.0-r12 and
+  krb5-libs 1.22.4-r0, which it did not on the morning of 2026-12-19 (the entry below). A floor
+  not served yet needs no change: the same build goes through once the index serves it.
+- **For live.** alpha.33 keeps alpha.30's names for the databases, the pooler and the site's
+  nginx, so alpha.34's deploy builds all three by name and restarts each once. `site-visits.sh`
+  builds GoAccess's image from the checkout it runs, so the daily count takes its fix from
+  alpha.34's checkout on.
+- **What collides with it.** Dependabot's #2429 (nginx 1.31.11 for the web image and the site's
+  nginx, whose base carries OpenSSL's fix, and Alpine 3.25.1 for GoAccess, which still carries
+  BusyBox 1.38.0-r9) is not taken into #2400. The two conflict in `apps/web/Dockerfile`,
+  `deploy/compose/nginx/Dockerfile`, `deploy/compose/goaccess/Dockerfile`, `deploy/compose/www.yml`,
+  `.github/workflows/images.yml`, `docs/managed-bring-up.md` and
+  `an-nginx-upstream-has-not-rebuilt` (`git merge-tree` of the two heads). Whichever merges second
+  resolves them against the other: the web image and the site's nginx keep BusyBox's floor and
+  drop the OpenSSL RUN, and the site's nginx name moves again.
+
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
 `main` at `e959de56` (Security Scan run 50386179601, 2026-12-18) read a release as refused by 34

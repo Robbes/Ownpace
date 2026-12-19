@@ -23,18 +23,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it again. Each machine builds the new names once at its next `up`, which restarts the databases,
   the pooler and, where www.yml runs, the site's nginx once:
   `localhost/postgres:18.7-alpine-cd283cf4b842`, `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` and
-  `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`. `a-database-started-as-root`,
-  `a-rebuild-upstream-has-not-made` and `an-nginx-upstream-has-not-rebuilt` now refuse an exact
-  version and run every RUN on a stand-in.
+  `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`, in place of alpha.30's names, which alpha.33
+  kept. `a-database-started-as-root`, `a-rebuild-upstream-has-not-made` and
+  `an-nginx-upstream-has-not-rebuilt` now refuse an exact version and run every RUN on a stand-in.
 
 ### Security
 
-- **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built here: the databases, the
-  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35 or later** (workplan
-  0119; the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
-  busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on 2026-12-02 for
-  CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take from Alpine's
-  signed repository, under the three-day floor's exception for a security fix
+- **The 34 BusyBox and krb5 findings alpha.33 accepted are fixed, and their entries leave the image
+  scan's accept list** (workplan 0119). alpha.33 shipped without the Alpine fixes below and accepted
+  the 34 findings they clear in six images to 2027-01-02 (the owner, 2026-12-19: *"Accept, tag
+  now"*), while Alpine's aarch64 index did not serve the fixed builds and CI builds these images on
+  arm64. This release takes them: each of the six builds refuses, after its add, a BusyBox older
+  than 1.37.0-r35 (1.38.0-r12 in GoAccess's) and, in both databases, a `krb5-libs` older than
+  1.22.4-r0, so no image built from it carries the 34. Their entries leave
+  `scripts/image-scan-accepted.json`, which holds the 23 entries for Go's findings in Zitadel's and
+  Gatus's own binaries again, to 2027-01-17. An entry that matches no finding is only a note to the
+  gate and the preflight, but one past its last day refuses a release whether it matches or not, so
+  the 34 had to go before 2027-01-03 in any case.
+  `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries.
+
+- **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built on Alpine 3.24: the
+  databases, the pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35 or
+  later** (workplan 0119; the image scan of 2026-12-18, Security Scan run 50335273183, read both at
+  one high each in busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on
+  2026-12-02 for CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take
+  from Alpine's signed repository, under the three-day floor's exception for a security fix
   (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. That afternoon Alpine's
   mirror no longer served r32 for amd64, so a machine without these images could not build them
   either.
@@ -56,9 +69,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   1.22.4-r0 or later** (workplan 0119). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0, which
   the image scan of `main` read at one high in both on the evening of 2026-12-18 (Security Scan runs
   50381608988 and 50386179601). PostgreSQL links krb5 for GSSAPI, so every server process loads
-  it, and some of its parsing is within reach of whatever can open a connection to the database,
-  although nothing here signs in with Kerberos. What the flaw is was not read; the move clears
-  what the scan reads either way. A fourth RUN in both Postgres Dockerfiles takes it from
+  it, although no stack signs in with Kerberos. As its public summaries describe the flaw, it
+  exhausts the stack of a KDC, Kerberos's server, which no stack runs (alpha.33's entry); the move
+  clears what the scan reads either way. A fourth RUN in both Postgres Dockerfiles takes it from
   Alpine's signed repository at that version or later, under the same exception (switch 2), in
   the same new name as BusyBox's above, so the databases restart once for both.
 
@@ -70,8 +83,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. The Dockerfile's header calls
   it change 7, and the build checks both packages before and after. `site-visits.sh` builds the
   image from the checkout it runs, under the same name, `localhost/goaccess:1.12`, so live's daily
-  count takes the fix with the first release that carries it; its first build after that needs
-  Alpine's mirror.
+  count takes the fix with this release; its first build after that needs Alpine's mirror.
 
 ## [0.2.0-alpha.33] - 2026-12-19
 
