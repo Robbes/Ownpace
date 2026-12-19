@@ -5444,14 +5444,22 @@ the shell's `PATH` below what the tag's `package.json` asks for (`engines.node`,
 read from the tag after the fetch), no `node` at all, one whose `node -v` fails,
 or an `engines.node` it cannot read (*The Node in the shell you deploy from*,
 below; from the deploy after alpha.4, since the deploy runs the script the
-checkout had before it moved); a database it
+checkout had before it moved); an image the tag builds on this machine that
+the machine does not have and the script cannot build: it asks Docker for
+each `image: localhost/…` name in the tag's `managed.yml`, and in its
+`www.yml` when `WWW_LIVE=true`, builds each missing one from the tag's own
+Dockerfile, which can take minutes, and refuses a build that fails, a Docker
+it cannot ask for an image, a tag without the Dockerfile its `build:` names,
+and a build after which the machine still has no image of that name (*The
+images a release builds on this machine*, above; from the deploy after the
+one that moves live onto the first release whose script does it); a database it
 cannot read; no open hold; a pass still in flight; a hold less than five minutes old, since a pass
 queued just before it is in no count until it starts; a deploy log it cannot
 append to; and a copy before the update that `copy-before-update.sh take`
 could not take or refused. Then it runs `git fetch --tags origin` and
 `git checkout --detach <tag>`, `pnpm install --frozen-lockfile`, and
 `bootstrap-managed.sh --from data`, never with `--with-demo`; the bring-up
-builds the images with the tag's commit as `GIT_SHA`. Then the checks, at the
+builds the app's own images with the tag's commit as `GIT_SHA`. Then the checks, at the
 origin in `WEB_URL`: `/api/version` names the tag's commit **and** its version,
 and so does `/version.json`, the web app's own build (a web image that did not
 move beside the API is a deploy that did not take), the app's page `/` carries the policy, HSTS and
@@ -5486,11 +5494,19 @@ section). And the tag must be cut from a commit that has
 `deploy/compose/exposure-check.sh`; the script runs the tag's own copy, and
 refuses a tag without one before anything moves.
 
-**`--dry-run`** runs everything up to the checkout (every refusal above, the tag
+**`--dry-run`** runs everything up to the checkout except the image builds
+(every refusal above but the two only a build makes, the tag
 fetch, one-way or reversible, by the same comparison, and `copy-before-update.sh
 take --dry-run`, which writes nothing) and then stops, exit 0: no checkout, no
 copy, no install, no bring-up, none of the checks after it, and no line in the
-deploy log, which it does not even create. With `WWW_LIVE=true`
+deploy log, which it does not even create. It builds no image: it asks Docker
+for each image the tag builds on this machine, names each missing one the
+deploy would build before anything moves, and then says at the end that it
+cannot say whether that build passes. So of the image
+step's four refusals it makes the two that need no build, a Docker it cannot
+ask and a tag without the Dockerfile, and not a build that fails or one that
+leaves the machine without the name (*The images a release builds on this
+machine*, above). With `WWW_LIVE=true`
 the site's refusals are among those it runs, and so is their test build of the
 tag's site, in a directory of its own that it removes; nothing is built in the
 checkout. A refusal exits 1, as in the deploy. Step 3 above is what it is for.
