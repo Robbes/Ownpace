@@ -2,7 +2,14 @@
 
 > **In one line:** Tenant offboarding: close, grace window and purge replacing the cascading tenant DELETE, detached invoices and an `erasure_record`, token revocation also on connection delete, standing-grant reminders, backup retention wording and self-host `forget-me`.
 
-## Status — 2026-09-28 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** T6's row says *"There is no close UI to put it in yet — 0086
+T1 is that front door"*. 0086 T1 became the public site (0091 T2), which closes nothing. A screen on
+which an owner closes their own organisation is 0144 T8, proposed and not built: the only close a
+page in `apps/web` asks for is the operator's, from the support screens
+(`apps/web/src/services/support.ts`:362; 0139 T7 (b)). The row stays ✅. What it built, the text on
+what erasure never touches and its place in the API's answer, stands.
 
 **2026-09-28: a closed organisation kept syncing. It no longer does (T2).**
 

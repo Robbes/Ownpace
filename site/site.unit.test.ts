@@ -1088,6 +1088,39 @@ describe('the tester guide is rendered for the alpha only (workplan 0144 T1)', (
     }
   });
 
+  /**
+   * Who sends a family member's link (0144 T1; 0176 step B). The member sends
+   * two things, the link and the message that comes with it, so the guide
+   * says *Stuur ze zelf … Wij sturen ze nooit* and *Send both yourself … We
+   * never send them*. It said *hem* and *it* there, as if one thing were
+   * sent. The fix was put to the owner with the three passages of 2026-11-30
+   * that had no read, and accepted on 2026-12-19 (0144's Status). The home
+   * page's block for families speaks of the link alone and keeps *We never
+   * send it*; its own case above holds that.
+   */
+  it('says the member sends the link and its message, and we never send them', async () => {
+    const SENDS = {
+      nl: {
+        says: 'Stuur ze zelf, zoals u die persoon altijd bereikt. Wij sturen ze nooit.',
+        old: 'Wij sturen hem nooit.',
+      },
+      en: {
+        says: 'Send both yourself, the way you always reach that person. We never send them.',
+        old: 'We never send it.',
+      },
+    } as const;
+    const pages = await alphaBuild();
+    for (const locale of ['nl', 'en'] as const) {
+      const text = body(page(pages, GUIDE[locale])).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      expect(text, `the ${locale} guide does not say who sends the link and its message`).toContain(
+        SENDS[locale].says,
+      );
+      expect(text, `the ${locale} guide speaks of one thing sent, where the member sends two`).not.toContain(
+        SENDS[locale].old,
+      );
+    }
+  });
+
   it('links nothing that does not answer: a page the alpha build writes, an app route, or the support address', async () => {
     const pages = await alphaBuild();
     const { APP_URL, SUPPORT_EMAIL } = (await import('./prices.mjs')) as unknown as {

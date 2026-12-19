@@ -223,7 +223,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
       ['CVE-2026-97050', 'stdlib'],
       ['CVE-2026-97053', 'stdlib'],
     ]);
-    for (const e of real.entries) {
+    for (const e of [...zitadel, ...gatus]) {
       const at = `${e.image} ${e.id} ${e.package}`;
       expect([e.decided, e.by, e.expires], at).toEqual(['2026-12-18', 'the owner', '2027-01-17']);
       expect(e.reason, at).toContain(e.image === 'zitadel' ? "Zitadel's own binary" : "Gatus's own binary (v5.38.0");
@@ -241,7 +241,82 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     expect(gatus[5]!.reason).toContain('"Yes" of 2026-12-13');
     // The finding alpha.32 was held for, accepted in both images that carry it.
     expect(real.entries.filter((e) => e.id === 'CVE-2026-116591').map((e) => e.image)).toEqual(['zitadel', 'gatus']);
-    expect(real.entries).toHaveLength(23);
+    expect([...zitadel, ...gatus]).toHaveLength(23);
+  });
+
+  it("holds Alpine's BusyBox and krb5 findings in the six images that carry them, each to the owner's decision to wait for Alpine's aarch64 index", () => {
+    // The owner's words, and the two days, as every one of the 34 entries carries them. Alpine
+    // fixed CVE-2026-38754 and CVE-2026-124747 in BusyBox and CVE-2026-137717 in krb5-libs. Its
+    // x86_64 index served the fixed builds and its aarch64 index did not yet, so no arm64 build
+    // could take them, and the fixes waited in #2400 (workplan 0119, 2026-12-19).
+    const WORDS = 'Accept, tag now';
+    const DECIDED = '2026-12-19';
+    const EXPIRES = '2027-01-02';
+    const alpine = real.entries.slice(23);
+    expect(alpine).toHaveLength(34);
+    expect(alpine.filter((e) => e.image === 'zitadel' || e.image === 'gatus')).toEqual([]);
+    // How many each image carries, and how many each CVE is read.
+    const count = (key: 'image' | 'id') => alpine.reduce<Record<string, number>>((n, e) => ({ ...n, [e[key]]: (n[e[key]] ?? 0) + 1 }), {});
+    expect(Object.entries(count('image'))).toEqual([
+      ['nginx', 6],
+      ['ownpace-web-edge', 6],
+      ['postgres-managed', 7],
+      ['pgbouncer', 6],
+      ['goaccess', 2],
+      ['postgres-selfhost', 7],
+    ]);
+    expect(count('id')).toEqual({ 'CVE-2026-38754': 15, 'CVE-2026-124747': 17, 'CVE-2026-137717': 2 });
+    // One entry per image, CVE and package, in the image scan's own order.
+    const busybox = ['busybox', 'busybox-binsh', 'ssl_client'];
+    const shell = busybox.map((p) => ['CVE-2026-38754', p]);
+    const wget = busybox.map((p) => ['CVE-2026-124747', p]);
+    const kdc = [['CVE-2026-137717', 'krb5-libs']];
+    const of = (image: string) => alpine.filter((e) => e.image === image).map((e) => [e.id, e.package]);
+    expect(of('nginx')).toEqual([...shell, ...wget]);
+    expect(of('ownpace-web-edge')).toEqual([...shell, ...wget]);
+    expect(of('postgres-managed')).toEqual([...shell, ...wget, ...kdc]);
+    expect(of('pgbouncer')).toEqual([...shell, ...wget]);
+    // GoAccess is on Alpine 3.25: the scan reads the wget flaw alone in it, and its image has no ssl_client.
+    expect(of('goaccess')).toEqual(wget.slice(0, 2));
+    expect(of('postgres-selfhost')).toEqual([...shell, ...wget, ...kdc]);
+    const fix: Record<string, string> = { 'CVE-2026-38754': '1.37.0-r33', 'CVE-2026-124747': '1.37.0-r35', 'CVE-2026-137717': '1.22.4-r0' };
+    // What BusyBox's shell runs in each image that carries its flaw, and where its wget runs in
+    // each of the six, as this repository's files have it: a reason says so in these words.
+    const shellRuns: Record<string, string> = {
+      nginx: "the image's entrypoint at start",
+      'ownpace-web-edge': "the image's entrypoint at start and the incident runbook's command",
+      'postgres-managed': "the database's health check and the operator's scripts",
+      pgbouncer: "the image's start, its health check and the operator's scripts",
+      'postgres-selfhost': "the database's health check",
+    };
+    const wgetRuns: Record<string, string> = {
+      nginx: 'Here wget runs only as the health check, against http://127.0.0.1:80/, with no FTP and no resume.',
+      'ownpace-web-edge': "Here wget runs as the health check, against http://127.0.0.1:80/, and by hand in the incident runbook, against the stack's own API, with no FTP and no resume.",
+      'postgres-managed': 'No file here runs wget in this image.',
+      pgbouncer: 'No file here runs wget in this image.',
+      goaccess: 'No file here runs wget in this image, which site-visits.sh runs with no network.',
+      'postgres-selfhost': 'No file here runs wget in this image.',
+    };
+    for (const e of alpine) {
+      const at = `${e.image} ${e.id} ${e.package}`;
+      expect([e.decided, e.by, e.expires], at).toEqual([DECIDED, 'the owner', EXPIRES]);
+      // The build the scan read, and Alpine's fix of it. GoAccess is on Alpine 3.25, with its own.
+      const was = e.image === 'goaccess' ? '1.38.0-r9' : e.id === 'CVE-2026-137717' ? '1.22.3-r0' : '1.37.0-r32';
+      const fixed = e.image === 'goaccess' ? '1.38.0-r12' : fix[e.id]!;
+      // What the flaw is, said as read and no further, and how it reaches this image.
+      const reach =
+        e.id === 'CVE-2026-38754'
+          ? `As its public summaries describe it, crafted input overflows the heap in the shell's word splitting: the shell crashes. Here the shell runs ${shellRuns[e.image]!}, on the operator's own environment: no file here hands it outside input.`
+          : e.id === 'CVE-2026-124747'
+            ? `As its public summaries describe it, the flaw is in wget's FTP resume: an integer error, then a heap overflow. ${wgetRuns[e.image]!}`
+            : "As its public summaries describe it, an unauthenticated request exhausts the stack of a KDC, Kerberos's server. No stack here runs a KDC, and no stack file configures GSSAPI or Kerberos.";
+      // Where the fix waits.
+      const pr = '#2400';
+      // The whole reason, word for word: why no build of ours can take the fix yet, the flaw and
+      // its reach here, where the fix waits, and the owner's words with their day.
+      expect(e.reason, at).toBe(`In Alpine's ${e.package} (${was}, fixed in ${fixed}): Alpine's aarch64 index does not serve the fix yet, so an arm64 build cannot take it. ${reach} The fix waits in ${pr}; the owner's "${WORDS}" of ${DECIDED} put it on this list.`);
+    }
+    expect(real.entries).toHaveLength(57);
   });
 
   it.each([

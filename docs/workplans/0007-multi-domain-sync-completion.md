@@ -2,7 +2,12 @@
 
 > **In one line:** Calendar, contacts and files synced beside mail: ledger `item_type`, per-domain sync in `domain-sync.ts`, CalDAV, CardDAV and WebDAV sources and writers against Stalwart and Nextcloud, and `runAllDomains` in the worker.
 
-## Status — 2026-07-09 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** *Remaining Work*, under *Implementation Summary* below, still
+lists *Integration Tests (T4)* and *Documentation Updates (T8)*. That list was written before the
+rows of this table, which have both at ✅ Done. The rows are right. The list is history, and it is
+left as written.
 
 | Task | Status | Evidence |
 |---|---|---|
