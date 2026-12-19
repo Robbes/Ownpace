@@ -13,19 +13,20 @@
   Why: three of the four are this policy's, each drafted and decided before, and parked until the
   lawyer's read; testers accept before the lawyer reads. What changed:
   (a) §4.4's Gifts is Recommendations, in the words drafted in #2198 for workplan 0177 T7 (the
-  owner, 2026-11-26: "Q1: yes"), with the giver's name of 2026-12-08 kept: a code lets its person
-  in at once (managed migration 0066), the giver sees that it was used, a request with a code that
-  we decline lets the giver recommend someone else, and a yes at the door that the address is a
-  Google account puts it on Google's list. The sentence that a declined request gives the gift
-  back, so the giver can tell, goes. §5's row and §9's row say a recommendation. §5's sentence on
-  automated decisions says that a person decides every request for access made without a code,
-  and that a code lets its person in at once, on the recommendation of the member who made it.
-  For the lawyer, with question 22 (c): whether a code that lets its person in at once, and the
-  door's "full" at the Alpha's ceiling, are decisions by automated means alone (Art. 22(1)). §5's
-  next sentence still names the lock as the only thing that happens by itself. Left for the owner:
-  §4.4's request paragraph still says it keeps our decision and who made it; for a request with a
-  code, nobody made one (managed migration 0066). No draft covers that sentence, so it stands, and
-  its words are the owner's to choose.
+  owner, 2026-11-26: "Q1: yes"), with the giver's name of 2026-12-08 kept: a code lets its person in
+  at once (managed migration 0066), the giver sees that it was used, and a yes at the door that the
+  address is a Google account puts it on Google's list. The sentence that a declined request gives
+  the gift back, so the giver can tell, goes, and so does the sentence #2198 drafted that a request
+  with a code we decline lets the giver recommend someone else (the owner, the same day: "drop the
+  §4.4 sentence"). §5's row and §9's row say a recommendation. §5's sentence on automated decisions
+  says that a person decides every request for access made without a code, and that a code lets its
+  person in at once, on the recommendation of the member who made it. For the lawyer, with question
+  22 (c): whether a code that lets its person in at once, and the door's "full" at the Alpha's
+  ceiling, are decisions by automated means alone (Art. 22(1)). §5's next sentence still names the
+  lock as the only thing that happens by itself. Left for the owner: §4.4's request paragraph still
+  says it keeps our decision and who made it; for a request with a code, nobody made one (managed
+  migration 0066). No draft covers that sentence, so it stands, and its words are the owner's to
+  choose.
   (b) §3 says that only private individuals take part, as the Alpha conditions' §1 now says
   (workplan 0176 D19). §3's household case is unchanged: whether helping an acquaintance stays a
   personal activity is still a question for the lawyer.
@@ -1028,12 +1029,11 @@ European Commission's VIES service.
 
 **Recommendations.** If someone in the Alpha recommends you, we keep who recommended you, a
 fingerprint of the code (never the code itself), the card's language, when it was made, until when
-it is valid, and when it was used and for which request, or when it was withdrawn. If the giver
-gave us their name, whoever types the code sees it on that page, and in the email that lets them
-in. We keep no name, address or message of the person it is for. If you use a code, you are let in
-at once: we keep your request like any request that is granted, marked as a recommendation from
-the giver, and the giver sees that the code was used. If we decline a request that came with a
-code, the giver can recommend someone else. If you say at the door that your address is a Google
+it is valid, and when it was used and for which request, or when it was withdrawn. If the giver gave
+us their name, whoever types the code sees it on that page, and in the email that lets them in. We
+keep no name, address or message of the person it is for. If you use a code, you are let in at once:
+we keep your request like any request that is granted, marked as a recommendation from the giver,
+and the giver sees that the code was used. If you say at the door that your address is a Google
 account you want to move, we keep that answer with your request, and enter the address in the list
 of test users that Google keeps for our app (§6). A recommendation is deleted with the giver's
 organisation.

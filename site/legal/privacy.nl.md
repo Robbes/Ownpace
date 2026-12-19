@@ -7,12 +7,14 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
   Still 1.0, edited in place on 2026-12-19 (the owner, that day: "D: yes and now", to four parked
-  changes going in now rather than after the lawyer): *Cadeaus* is *Aanbevelingen* (a code lets
-  its person in at once, workplan 0177 T7), §5's and §9's rows follow, and §5 says that a person
-  decides every request made without a code; §3 says *alleen particulieren*, as the Alpha
-  conditions' §1 now does (workplan 0176 D19); §4.6 keeps how a person's own pages speak to them,
-  and gains a bullet on what those pages show of the member who sent the link (workplan 0176 T10).
-  The Last updated line moved to 2026-12-19. privacy.md's briefing has what changed and why.
+  changes going in now rather than after the lawyer): *Cadeaus* is *Aanbevelingen* (a code lets its
+  person in at once, workplan 0177 T7; #2198's sentence that a declined request with a code lets the
+  giver recommend someone else stays out, the owner, the same day: "drop the §4.4 sentence"), §5's
+  and §9's rows follow, and §5 says that a person decides every request made without a code; §3 says
+  *alleen particulieren*, as the Alpha conditions' §1 now does (workplan 0176 D19); §4.6 keeps how a
+  person's own pages speak to them, and gains a bullet on what those pages show of the member who
+  sent the link (workplan 0176 T10). The Last updated line moved to 2026-12-19. privacy.md's
+  briefing has what changed and why.
   Still 1.0, edited in place on 2026-12-08 (the owner, 2026-12-06: "We have no users yet, so text
   versioning stayes 1.0"; "4 yes" to workplan 0177's T9; and "2360: ok" on 2026-12-08): *Cadeaus*
   gains one sentence, that whoever types the code sees the giver's name, if the giver gave one, on
@@ -263,16 +265,15 @@ betaaldienstverlener (§7); **wij vragen of bewaren uw kaartnummer niet**. Vult 
 waarheen uw facturen worden gestuurd — dan bewaren we die tot uw gegevens worden gewist, en laat
 u de app een btw-nummer controleren, dan gebeurt dat bij de VIES-dienst van de Europese Commissie.
 
-**Aanbevelingen.** Als iemand in de Alpha u aanbeveelt, bewaren we wie u aanbeval, een
-vingerafdruk van de code (nooit de code zelf), de taal van de kaart, wanneer die werd gemaakt, tot
-wanneer die geldig is, en wanneer die werd gebruikt en voor welke aanvraag, of wanneer die werd
-ingetrokken. Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die
-pagina, en in de e-mail waarmee die wordt toegelaten. We bewaren geen naam, adres of boodschap van
-degene voor wie die is. Gebruikt u een code, dan wordt u meteen toegelaten: we bewaren uw aanvraag
-zoals elke aanvraag die is toegekend, gemarkeerd als aanbeveling van de gever, en de gever ziet dat
-de code is gebruikt. Wijzen wij een aanvraag af die met een code kwam, dan kan de gever iemand
-anders aanbevelen. Zegt u bij het gebruiken van de code dat uw e-mailadres een Google-account is
-waar u weg wilt, dan bewaren we dat antwoord bij uw aanvraag, en zetten we het adres op de lijst van
+**Aanbevelingen.** Als iemand in de Alpha u aanbeveelt, bewaren we wie u aanbeval, een vingerafdruk
+van de code (nooit de code zelf), de taal van de kaart, wanneer die werd gemaakt, tot wanneer die
+geldig is, en wanneer die werd gebruikt en voor welke aanvraag, of wanneer die werd ingetrokken.
+Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die pagina, en in de
+e-mail waarmee die wordt toegelaten. We bewaren geen naam, adres of boodschap van degene voor wie
+die is. Gebruikt u een code, dan wordt u meteen toegelaten: we bewaren uw aanvraag zoals elke
+aanvraag die is toegekend, gemarkeerd als aanbeveling van de gever, en de gever ziet dat de code is
+gebruikt. Zegt u bij het gebruiken van de code dat uw e-mailadres een Google-account is waar u weg
+wilt, dan bewaren we dat antwoord bij uw aanvraag, en zetten we het adres op de lijst van
 testgebruikers die Google voor onze app bijhoudt (§6). Een aanbeveling wordt verwijderd met de
 organisatie van de gever.
 

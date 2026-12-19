@@ -9,16 +9,17 @@
 now"* (0139's Status, 2026-12-19). So #2198's drafts go in, in both languages, as Q1 said (*"Q1:
 yes"*, in place under 1.0), now and not after the lawyer's read. Privacy §4.4's *Gifts* is
 *Recommendations* / *Aanbevelingen*: a code lets its person in at once, the giver sees that it was
-used, a request with a code that is declined lets the giver recommend someone else, and a yes at
-the door that the address is a Google account (D14) puts it on Google's list. T9's sentence on
-the giver's name stays in it. §5's row and §9's row say *A recommendation* / *Een aanbeveling*,
-§5's with T9's purpose kept. §5 also no longer says that a person decides every request: a person
-decides every request made without a code, and a code lets its person in at once, on the
-recommendation of the member who made it. Whether that, and the door's *full* at the ceiling, are
-decisions by automated means alone stays a question for the lawyer. §4.4's paragraph on a request
-for access still says that it keeps our decision and who made it; for a request with a code nobody
-made one (managed 0066), and no draft covers that sentence, so its words are the owner's to choose.
-Built, not merged; the owner reads the Dutch in the pull request first.
+used, and a yes at the door that the address is a Google account (D14) puts it on Google's list.
+T9's sentence on the giver's name stays in it. #2198's sentence that a declined request with a code
+lets the giver recommend someone else stays out: the owner, asked the same day what blocked,
+answered *"drop the §4.4 sentence"*. §5's row and §9's row say *A recommendation* / *Een
+aanbeveling*, §5's with T9's purpose kept. §5 also no longer says that a person decides every
+request: a person decides every request made without a code, and a code lets its person in at once,
+on the recommendation of the member who made it. Whether that, and the door's *full* at the ceiling,
+are decisions by automated means alone stays a question for the lawyer. §4.4's paragraph on a
+request for access still says that it keeps our decision and who made it; for a request with a code
+nobody made one (managed 0066), and no draft covers that sentence, so its words are the owner's to
+choose. Built, not merged; the owner reads the Dutch in the pull request first.
 
 **2026-12-12: T9 merged for alpha.32.** Managed 0072 and the giver's name merged at 23:02:39 UTC as
 #2360 (`898c221b`), after the one-way batch, #2364, at 22:07:19. On its head `fa5f5b36`, with `main`

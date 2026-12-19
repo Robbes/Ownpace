@@ -18,8 +18,11 @@
  *
  *   (a) privacy §4.4, §5 and §9: a free gift is a recommendation, and a code
  *       lets its person in at once (workplan 0177 T7, the owner's *"Q1: yes"*;
- *       managed migration 0066), in the words drafted in #2198. §5 says that
- *       a person decides every request made without a code.
+ *       managed migration 0066), in the words drafted in #2198, but for one
+ *       sentence the owner dropped the same day (*"drop the §4.4 sentence"*): that
+ *       a declined request with a code lets the giver recommend someone
+ *       else. §5 says that a person decides every request made without a
+ *       code.
  *   (b) the Alpha conditions §1: private individuals, with their own accounts
  *       or those of family and acquaintances they help, as the tester guide
  *       says (workplan 0176 D19). Privacy §3 cites §1, and follows it.
@@ -74,7 +77,6 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
       'If the giver gave us their name, whoever types the code sees it on that page, and in the email that lets them in.',
       'We keep no name, address or message of the person it is for.',
       'If you use a code, you are let in at once: we keep your request like any request that is granted, marked as a recommendation from the giver, and the giver sees that the code was used.',
-      'If we decline a request that came with a code, the giver can recommend someone else.',
       'If you say at the door that your address is a Google account you want to move, we keep that answer with your request, and enter the address in the list of test users that Google keeps for our app (§6).',
       "A recommendation is deleted with the giver's organisation.",
       "| A recommendation (§4.4) | Letting a member recommend someone, letting that person in, recognising their request as the member's recommendation, and showing whoever types the code the giver's name, if they gave one | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |",
@@ -86,7 +88,6 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
       'Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die pagina, en in de e-mail waarmee die wordt toegelaten.',
       'We bewaren geen naam, adres of boodschap van degene voor wie die is.',
       'Gebruikt u een code, dan wordt u meteen toegelaten: we bewaren uw aanvraag zoals elke aanvraag die is toegekend, gemarkeerd als aanbeveling van de gever, en de gever ziet dat de code is gebruikt.',
-      'Wijzen wij een aanvraag af die met een code kwam, dan kan de gever iemand anders aanbevelen.',
       'Zegt u bij het gebruiken van de code dat uw e-mailadres een Google-account is waar u weg wilt, dan bewaren we dat antwoord bij uw aanvraag, en zetten we het adres op de lijst van testgebruikers die Google voor onze app bijhoudt (§6).',
       'Een aanbeveling wordt verwijderd met de organisatie van de gever.',
       '| Een aanbeveling (§4.4) | Een lid iemand laten aanbevelen, die persoon toelaten, een aanvraag als die aanbeveling herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |',
@@ -95,19 +96,25 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
     ],
   } as const;
 
-  /** What the policy said before: a gift, given back on a decline, and a person deciding every request. */
+  /**
+   * What the policy said before: a gift, given back on a decline, and a person deciding every request.
+   * And the sentence #2198 drafted for a declined request with a code, which the owner dropped on
+   * 2026-12-19 (*"drop the §4.4 sentence"*).
+   */
   const GONE = {
     en: [
       '**Gifts.**',
       'the giver gets the gift back',
       '| A gift (§4.4) |',
       'a person decides every request for access.',
+      'If we decline a request that came with a code',
     ],
     nl: [
       '**Cadeaus.**',
       'krijgt de gever het cadeau terug',
       '| Een cadeau (§4.4) |',
       'over elke aanvraag voor toegang beslist een mens.',
+      'Wijzen wij een aanvraag af die met een code kwam',
     ],
   } as const;
 

@@ -231,9 +231,11 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // types a code sees the giver's name, if the giver gave one, on that page and in the email that
   // lets them in, and §5's row for a gift gains that purpose. The Last updated line moved to
   // 2026-12-08, in both languages. Only the two privacy pins move.
-  // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins).
-  'privacy.md@1.0': '4e4a5e5be0e6ace89fe7dc440f81d26b809d6f613f5d863ce7fba9bf8f28a189',
-  'privacy.nl.md@1.0': 'a19751e1a516d4906a10fe9c2d6b418c78982b7c39bf494a075c0f241a7fb0d0',
+  // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins), and again
+  // the same day when the owner dropped #2198's sentence that a declined request with a code lets
+  // the giver recommend someone else (verbatim: "drop the §4.4 sentence"), in both languages.
+  'privacy.md@1.0': '8b999cadc44a1d48e05061863d52766927021baa8190cc234e4bc5dea1bd76e0',
+  'privacy.nl.md@1.0': 'b4750f742237aca238924610f71d66cd947ddeff3a7215c7bbf82fb1e706bcf1',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one

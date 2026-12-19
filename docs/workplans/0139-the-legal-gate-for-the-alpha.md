@@ -21,13 +21,14 @@ testers accept before the lawyer reads) or after the lawyer?"* The owner's answe
 - **The four changes, now, not after the lawyer.** Each was drafted and decided before, and parked
   until the lawyer's read. Nobody has accepted any version, so each goes in under 1.0, edited in
   place, as alpha-version-number (a) allows until the first tester accepts:
-  - (a) Privacy §4.4's *Gifts* is *Recommendations*: a code lets its person in at once (managed
+  - - (a) Privacy §4.4's *Gifts* is *Recommendations*: a code lets its person in at once (managed
     migration 0066), the giver sees that it was used, and a yes at the door that the address is a
-    Google account puts it on Google's list. §5's and §9's rows say a recommendation. §5 no
-    longer says that a person decides every request for access: a person decides every request
-    made without a code, and a code lets its person in on the recommendation of the member who
-    made it. Workplan 0177 T7, the owner's *"Q1: yes"* of 2026-11-26, in the words drafted in
-    #2198, with the giver's name of 2026-12-08 kept.
+    Google account puts it on Google's list. §5's and §9's rows say a recommendation. §5 no longer
+    says that a person decides every request for access: a person decides every request made without
+    a code, and a code lets its person in on the recommendation of the member who made it. Workplan
+    0177 T7, the owner's *"Q1: yes"* of 2026-11-26, in the words drafted in #2198, with the giver's
+    name of 2026-12-08 kept. #2198's sentence that a declined request with a code lets the giver
+    recommend someone else stays out (the owner, 2026-12-19: *"drop the §4.4 sentence"*).
   - (b) The Alpha conditions §1: *Private individuals only*, with your own accounts, or those of
     family and acquaintances you help, as the tester guide says since alpha.21. Privacy §3 cites
     §1, and says *only private individuals* too. Workplan 0176 D19, in the words drafted there.
