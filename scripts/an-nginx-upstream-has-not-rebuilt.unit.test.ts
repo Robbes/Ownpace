@@ -23,10 +23,11 @@
  * (`a-rebuild-upstream-has-not-made`), until upstream's image carries them.
  * Upstream's `1.31.11-alpine-slim` (`16e1ee26…`, Dependabot's #2420) carries
  * libcrypto3 3.5.10-r0, which its build read on 2026-12-19 on both platforms
- * (Images run 50486289810), and libssl3 with it, the same build of Alpine's
- * openssl: the two left the RUN that day, the way out below. busybox and
- * busybox-binsh, which the same check found older than 1.37.0-r32 there,
- * stay, and ssl_client with them.
+ * (Images run 50486289810), and libssl3, which upstream's build takes in the
+ * same step and the check did not reach (the image scan of the changed
+ * `nginx` reads it): the two left the RUN that day, the way out below.
+ * busybox and busybox-binsh, which the same check found older than
+ * 1.37.0-r32 there, stay, and ssl_client with them.
  * Its header says what was read, the risk taken and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE, THE PACKAGES' RUN, AND NGINX'S OWN
@@ -135,7 +136,8 @@ const PINS_MOVE_TOO =
  * and libssl3 at 3.5.10-r0 since `16e1ee26…` (1.31.11-alpine-slim), whose
  * build read libcrypto3 there on 2026-12-19, on both platforms, and found
  * busybox and busybox-binsh older than 1.37.0-r32 (Images run 50486289810).
- * libssl3 is the same build of Alpine's openssl. The rest, nginx's own
+ * libssl3, taken in the same step of upstream's build, was not reached by the
+ * check; the image scan of the changed `nginx` reads it. The rest, nginx's own
  * package among them, were not read again: the RUN reads only what it names.
  */
 const BASE_PACKAGES: Readonly<Record<string, string>> = {

@@ -29,10 +29,12 @@
 # `nginx:1.31.11-alpine-slim` (#2420; its index 16e1ee26…, pushed 2026-12-12),
 # and its build stopped at this file's RUN on both platforms (Images run
 # 50486289810): the base's libcrypto3 is 3.5.10-r0, the version the RUN named.
-# libssl3 is the same build of Alpine's openssl. So the two left the RUN, as
-# THE WAY OUT says, and the RUN takes busybox, busybox-binsh and ssl_client
-# alone: the same check found the base's busybox and busybox-binsh still
-# older than 1.37.0-r32.
+# The check stopped there. libssl3, which upstream's build takes in the same
+# step as libcrypto3 (nginx's dependencies, from Alpine's index on the day it
+# built: the image's layer history on Docker Hub), is read by the image scan
+# of this build. So the two left the RUN, as THE WAY OUT says, and the RUN
+# takes busybox, busybox-binsh and ssl_client alone: the same check found the
+# base's busybox and busybox-binsh still older than 1.37.0-r32.
 #
 # WHAT LOADS THEM, read on 2026-12-02 from the layers of both platform images
 # (linux/arm64 70006048…, linux/amd64 836c5af5…, each blob checked against its

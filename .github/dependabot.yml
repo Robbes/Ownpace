@@ -292,13 +292,14 @@ updates:
 
   # The website's nginx (deploy/compose/nginx/Dockerfile, workplan 0119,
   # 2026-12-02, for alpha.28): upstream's nginx at the digest the web image's
-  # runtime stage pins, with five Alpine packages at the versions that carry
-  # their fixes, which www.yml builds as `localhost/nginx:<tag>-<12 hex>`, the
-  # hex being the hash of the Dockerfile's instructions. This pull request is
-  # the way out of that build: upstream's rebuild of the tag, a new digest, or
-  # a newer nginx. It fails on purpose until the file is read again. The build
-  # stops where the new base already carries one of the five, and says which:
-  # take it out of the RUN and out of PINS in
+  # runtime stage pins, with three Alpine packages (five until 2026-12-19) at
+  # the versions that carry their fixes, which www.yml builds as
+  # `localhost/nginx:<tag>-<12 hex>`, the hex being the hash of the
+  # Dockerfile's instructions. This pull request is the way out of that
+  # build: upstream's rebuild of the tag, a new digest, or a newer nginx. It
+  # fails on purpose until the file is read again. The build stops where the
+  # new base already carries one of the three, and says which: take it out of
+  # the RUN and out of PINS in
   # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, which otherwise
   # asks for it back, and the RUN itself once it names none; the build stays,
   # for nginx's own user (since alpha.29, the Dockerfile's header). A

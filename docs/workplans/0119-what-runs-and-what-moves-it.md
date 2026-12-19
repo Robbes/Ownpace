@@ -9,8 +9,10 @@ in one change (Dependabot's #2420, #2421 and #2419).** Upstream's `nginx:1.31.11
 (index `16e1ee26…`, pushed 2026-12-12) carries OpenSSL's libcrypto3 at 3.5.10-r0: both builds
 stopped at their OpenSSL check on both platforms, the site's (`libcrypto3 is '3.5.10-r0', not older
 than 3.5.10-r0`, Images run 50486289810) and the web image's (`libcrypto3 is '3.5.10-r0' in the
-base, not older than 3.5.9-r2`, Images run 50486317475). libssl3 is the same build of Alpine's
-openssl. So, as each Dockerfile's way out says:
+base, not older than 3.5.9-r2`, Images run 50486317475). libssl3, taken in the same step of
+upstream's build (nginx's dependencies, from Alpine's index on the day it built: the image's layer
+history on Docker Hub), was not reached by either check; the image scans of the changed `nginx`
+and `ownpace-web-edge` read it. So, as each Dockerfile's way out says:
 - the web image's OpenSSL RUN is gone, with its comment; its BusyBox RUN stays, and its comment now
   carries the reasons the OpenSSL one gave for a floor;
 - the site's build takes busybox, busybox-binsh and ssl_client 1.37.0-r32 alone, out of the five:
@@ -20,6 +22,7 @@ openssl. So, as each Dockerfile's way out says:
   in `www.yml`. The same check found the base's busybox and busybox-binsh older than 1.37.0-r32, so
   the BusyBox pins stay, and the 1.37.0-r32 findings accepted to 2027-01-02 still describe both
   images.
+
 GoAccess's 3.25.1 (index `deacde40…`, pushed 2026-12-16) built on arm64 and its image scan passed
 (Security Scan run 50486288181): the base still carries busybox 1.38.0-r9, so its two accepted
 CVE-2026-124747 entries still match, 2 accepted and 0 blocking. An entry that matches no finding is
@@ -30,9 +33,18 @@ What only CI shows: the site's `build (nginx, arm64)` and `build (web, arm64)` o
 image scans of the changed `nginx` and `ownpace-web-edge` (libssl3 at 3.5.10-r0, and no new
 finding), and ssl_client in the new base older than 1.37.0-r32, which the check never reached. The
 amd64 builds of the site's nginx, the pooler and the databases still fail at BusyBox 1.37.0-r32,
-which Alpine's x86_64 index no longer serves, as on `main`; and a machine without the new name
-builds it with the same need. #2400, when brought up to date, keeps the site's RUN to BusyBox's
-three at their floors, and has no web OpenSSL RUN left to keep.
+which Alpine's x86_64 index no longer serves, as on `main`. And from the release that carries this
+change, a machine builds the site's nginx again at its first `up` (its name moved), with exact
+BusyBox 1.37.0-r32 from its platform's Alpine index. Alpine's x86_64 index no longer serves it, and
+Alpine's aarch64 index stops the day it serves r35 (Alpine keeps only its newest build), the day
+#2400 waits for. So this change ships in the same release as #2400. A release that carries it
+without #2400 builds the site's nginx only on a platform whose Alpine index still serves r32;
+elsewhere `up` stops at the build, before it touches the running site, and on live the site step
+fails, so the deploy does not take (`docs/managed-bring-up.md`, *When the build cannot take the
+packages*). The entry below says the three images built on a machine keep alpha.30's names: for the
+site's nginx that holds for alpha.33 only, and #2400 moves all three. #2400, when brought up to
+date, keeps the site's RUN to BusyBox's three at their floors, and has no web OpenSSL RUN left to
+keep.
 
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of

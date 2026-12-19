@@ -432,7 +432,7 @@ export const NO_SWITCH: Readonly<Record<string, Row>> = {
   },
   'deploy/compose/www.yml:www': {
     readAt: 'build',
-    why: `${NONE('nginx')}; built here since 2026-12-02 from upstream's image, with five Alpine packages moved to the versions that carry their fixes and nothing added that runs`,
+    why: `${NONE('nginx')}; built here since 2026-12-02 from upstream's image, with Alpine packages moved to the versions that carry their fixes (BusyBox's three since 2026-12-19, five before) and nothing added that runs`,
     holds: (svc, entry) => {
       const { from, problems } = builtFrom(svc, entry);
       if (from !== undefined && repositoryOf(from) !== 'nginx') problems.push(`built FROM ${from}, not nginx: read what it sends by default`);
