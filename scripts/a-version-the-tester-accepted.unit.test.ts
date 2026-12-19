@@ -192,8 +192,21 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // before anything is sent, and that every test of a connection shows the TLS version each of its
   // connections used (workplan 0185 T2, ADR-0037's floors built). The Last updated line moved to 2026-12-06, in both languages. Only
   // the two privacy pins move.
-  'alpha.md@1.0': '4e1c6cece0e428a5d4b44f12d542eb82a5723ff7a85ab3fe8923c32247cb72ee',
-  'alpha.nl.md@1.0': '8ac0875daae58e0b2bb9c151f6abb3b0f55dab652790d396c17de2297c90bcbe',
+  // ALL SIX RE-PINNED UNDER 1.0 on 2026-12-19 (the owner, that day, asked whether to approve the
+  // texts as they read and whether four parked wording changes go in now or after the lawyer,
+  // verbatim: "D: yes and now"; workplan 0139's Status). Alpha §1 says private individuals, with
+  // their own accounts or those of family and acquaintances they help (workplan 0176 D19). Privacy
+  // §4.4's Gifts is Recommendations, a code letting its person in at once, with §5's and §9's rows
+  // and §5's sentence on automated decisions (workplan 0177 T7); §3 cites alpha §1; §4.6 keeps how
+  // a person's own pages speak to them and says what they show of the member who sent the link
+  // (workplan 0176 T10). The Dutch terms name the free plan Gratis in §6 and §8 (workplan 0180 L2).
+  // The Last updated line moved to 2026-12-19 in all six files. No tester had accepted any
+  // version, so the numbers stay 1.0, edited in place, as on every date above. As before, an
+  // acceptance of 1.0 recorded before these words reach a stack counts for them, and only the
+  // owner's own and test accounts can hold one. four-changes-that-waited-for-the-lawyer holds the
+  // new words and refuses the old ones.
+  'alpha.md@1.0': '517a714b6059fb7ba359fd97fde5ee2c07d112e16006c8044536acd6dbb14bf0',
+  'alpha.nl.md@1.0': '3857bb59704eed9ce085eae65e5139b981ead396d5a909917ec32be834a36ac3',
   // PRIVACY RE-PINNED UNDER 1.0 AGAIN on 2026-11-25, for alpha.21's gift invitations (workplan
   // 0172; the owner's read of the gift's privacy sentence, verbatim: "ok, I take your advice"):
   // §4.4 ends with Gifts (Cadeaus): what is kept of a gift, and nothing of the person it is for;
@@ -208,8 +221,9 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // types a code sees the giver's name, if the giver gave one, on that page and in the email that
   // lets them in, and §5's row for a gift gains that purpose. The Last updated line moved to
   // 2026-12-08, in both languages. Only the two privacy pins move.
-  'privacy.md@1.0': '9490105200a686f1d6d3bbb334cd5cdc20bb2ba5ca624b8141b31fffe3167798',
-  'privacy.nl.md@1.0': '4379573ae47d1b71264c7707b890eab073edea9766b6d9b32aeb3bc09ce71728',
+  // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins).
+  'privacy.md@1.0': '4e4a5e5be0e6ace89fe7dc440f81d26b809d6f613f5d863ce7fba9bf8f28a189',
+  'privacy.nl.md@1.0': 'a19751e1a516d4906a10fe9c2d6b418c78982b7c39bf494a075c0f241a7fb0d0',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one
@@ -219,8 +233,10 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // place, as on 2026-10-14, 2026-10-21, 2026-11-22, 2026-11-23, 2026-11-25 and 2026-11-29. Only
   // the two terms pins move. As before, an acceptance of 1.0 recorded before these words reach a
   // stack counts for them, and only the owner's own and test accounts can hold one.
-  'terms.md@1.0': '0f263ac9794eeb76159a7f05e522774eb0a24098ecc09302e76a18756a745e05',
-  'terms.nl.md@1.0': '42b7181270fc9a891518f6137cae1aa2ff53b324ddd29864b1621dfae7e514b5',
+  // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins): the Dutch
+  // names the free plan Gratis; the English moves only its Last updated line.
+  'terms.md@1.0': 'c51009e68216102ef257816a6a50465717eeb095537df0a28db43c576972739f',
+  'terms.nl.md@1.0': '95a253c3d06ca39da633155d7777c2003dc304a8caac2508852e0692720d3da5',
 };
 
 /** The digest `ACCEPTED_WORDS` pins: the text outside HTML comments, white space collapsed. */

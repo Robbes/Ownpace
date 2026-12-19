@@ -907,6 +907,10 @@ reading a file drops off its entry by itself.
 
 - [the-alpha-said-to-a-visitor](../scripts/the-alpha-said-to-a-visitor.unit.test.ts) — THE ALPHA, SAID TO A VISITOR WHO WAS NOT INVITED (workplan 0152 T1 (a), open question 5; the owner, 2026-10-05: *"Do suggestions for non alpha viewers"*).
 
+### `apps/web/src/pages/a-link-page-that-asks-one-thing-at-a-time.unit.test.tsx`
+
+- [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
+
 ### `apps/web/src/pages/end-user-docs.unit.test.tsx`
 
 - [a-doc-a-test-reads-that-ci-skipped](../scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts) — A DOC A TEST READS, ON A PATH CI SKIPS THE TESTS FOR.
@@ -3583,6 +3587,10 @@ reading a file drops off its entry by itself.
 
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
 
+### `scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts`
+
+- [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
+
 ### `scripts/gate-coverage.unit.test.ts`
 
 - [connector-coverage](../scripts/connector-coverage.unit.test.ts) — Which connectors any gate has ever actually driven.
@@ -3923,12 +3931,14 @@ reading a file drops off its entry by itself.
 ### `site/legal/alpha.md`
 
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
+- [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 
 ### `site/legal/alpha.nl.md`
 
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
+- [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 
@@ -3939,6 +3949,7 @@ reading a file drops off its entry by itself.
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [an-account-nobody-let-in](../scripts/an-account-nobody-let-in.unit.test.ts) — AN ACCOUNT NOBODY LET IN (workplan 0135 T8).
+- [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
@@ -3949,6 +3960,7 @@ reading a file drops off its entry by itself.
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
+- [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
@@ -3961,6 +3973,7 @@ reading a file drops off its entry by itself.
 ### `site/legal/terms.nl.md`
 
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
+- [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 
 ### `site/maintained-docs.mjs`
@@ -5164,6 +5177,7 @@ Reads:
 - `apps/web/src/pages/CodeDoor.tsx`
 - `packages/managed/migrations/0072_who_sent_the_code.sql`
 - `packages/shared/src/notifications.ts`
+- `scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts`
 - `site/legal/privacy.md`
 - `site/legal/privacy.nl.md`
 
@@ -7555,6 +7569,19 @@ Reads:
 - `.github/workflows/exposure-probe.yml`
 - `scripts/exposure-probe-ports.mjs`
 - `scripts/exposure-probe.mjs`
+
+### [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts)
+
+FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
+
+Reads:
+
+- `apps/web/src/pages/a-link-page-that-asks-one-thing-at-a-time.unit.test.tsx`
+- `site/legal/alpha.md`
+- `site/legal/alpha.nl.md`
+- `site/legal/privacy.md`
+- `site/legal/privacy.nl.md`
+- `site/legal/terms.nl.md`
 
 ### [gate-coverage](../scripts/gate-coverage.unit.test.ts)
 
