@@ -219,7 +219,7 @@ beforeAll(async () => {
     await conn.release();
   }
 },
-  // 30s, not vitest's default 10s for hooks. This builds BOTH migration chains
+  // 120s, not vitest's default 10s for hooks. This builds BOTH migration chains
   // in an in-memory Postgres before a single test runs, which is most of a
   // second per migration and grew past the default when the managed chain
   // reached eleven. It passed alone and failed only in a full `--project unit`
@@ -227,7 +227,10 @@ beforeAll(async () => {
   // way to find out, and the reason the number is stated here rather than left
   // to luck. The root config's own note records the same class of trap: inline
   // `projects` entries do not inherit root timeouts.
-  30_000,
+  // It had 30s until 2026-12-18. On 2026-12-08 a sibling's 30s ran out on a
+  // slow runner, with no test failing, so this has the 120s its siblings get
+  // (#2371).
+  120_000,
 );
 
 afterAll(async () => {

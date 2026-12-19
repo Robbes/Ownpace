@@ -67,6 +67,18 @@
  * repository scan's, and `trivy-image-<name>` for images the image scan
  * lists); the rule ids and their counts are illustrative.
  *
+ * ## The report job's result is about reports (2026-12-18)
+ *
+ * The image gate reads a report job that did not pass as "an image scan left
+ * no report". Until 2026-12-18 that job also failed when GitHub refused one
+ * call that keeps an issue, with every report read and the gate document
+ * written: the scan of a clean C would have been refused for a report no
+ * image lacked. The report command now fails for a report alone
+ * (`a-refusal-in-a-green-run` holds how an issue is kept), and this holds the
+ * two scripts together: the command is run as the job runs it, with a `gh`
+ * that answers no call, and what it exits with and writes is what the gate
+ * is given.
+ *
  * ## The owner's waiver of the nights (2026-10-30)
  *
  * The owner, for alpha.3: *"I approve alpha.3 tag now, we skip the waiting
@@ -84,7 +96,7 @@
  * and nothing is made.
  *
  * The review of 2026-10-30 narrowed it. It is taken only for a version in
- * `WAIVER_VERSIONS` (alpha.3, alpha.4, alpha.5, alpha.6, alpha.7, alpha.8, alpha.9, alpha.10, alpha.11, alpha.12, alpha.13, alpha.14, alpha.15, alpha.16, alpha.17, alpha.18, alpha.19, alpha.20, alpha.21, alpha.22, alpha.23, alpha.24, alpha.25, alpha.26, alpha.27, alpha.28, alpha.29, alpha.30, alpha.31, alpha.32 and alpha.33, the ones the owner named), each a pre-release,
+ * `WAIVER_VERSIONS` (alpha.3, alpha.4, alpha.5, alpha.6, alpha.7, alpha.8, alpha.9, alpha.10, alpha.11, alpha.12, alpha.13, alpha.14, alpha.15, alpha.16, alpha.17, alpha.18, alpha.19, alpha.20, alpha.21, alpha.22, alpha.23, alpha.24, alpha.25, alpha.26, alpha.27, alpha.28, alpha.29, alpha.30, alpha.31, alpha.32, alpha.33 and alpha.34, the ones the owner named), each a pre-release,
  * and never from an app's bot, whose name the tag would put on the owner's
  * words. A run that refused before it read the nights says so, never that
  * they were waived. The check step's `waived` output says whether it used
@@ -92,7 +104,7 @@
  * that said "not used".
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
@@ -137,7 +149,7 @@ import {
   imageScanClear,
   readImageScan,
 } from './release-preflight.mjs';
-import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
+import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, main as imageScan, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
 import { countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_VERSIONS } from './release-nights.mjs';
 import { parseSemVer } from './release-names-agree.mjs';
 import type { Line, Alert } from './release-preflight.mjs';
@@ -741,6 +753,47 @@ describe('an image scan on main at C leaves nothing a release would refuse (the 
     expect(refusals(read({ doc: missing }))).toEqual(['nginx (production-public) has no report in Security Scan run #5000: what C ships was not all read']);
   });
 
+  it('passes on the scan of C though GitHub let the report job keep no issue: the job fails for a report alone, so its refusal says what happened (2026-12-18)', async () => {
+    // The report command as the job runs it, on main at C: every report read, nothing a release
+    // would refuse but what the list accepts, and a `gh` that answers no call.
+    const dir = mkdtempSync(join(tmpdir(), 'preflight-image-scan-'));
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const files: Record<string, string> = {
+        'trivy-image-nginx.json': CLEAN,
+        'trivy-image-zitadel.json': XNET,
+        'trivy-image-ownpace-web-release.json': BUSYBOX,
+        'trivy-image-mailpit.json': BUSYBOX,
+        'accepted.json': JSON.stringify({ about: 'a list for this test', accepted: [ZITADEL] }),
+      };
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+      const gate = join(dir, GATE_FILE);
+      const job = async () => {
+        const status = await imageScan(
+          ['report', dir, '--issue', '--gate', gate, '--accepted', join(dir, 'accepted.json')],
+          { IMAGES: JSON.stringify(IMAGES), GITHUB_SHA: C, GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '900' },
+          {
+            gh: (): string => {
+              throw Object.assign(new Error('Command failed: gh issue list'), { stderr: 'HTTP 502: Server Error\n' });
+            },
+            pause: () => undefined,
+          },
+        );
+        // The step's exit code is the job's conclusion, and the document is what the job keeps.
+        return { report: { ...reportJob, conclusion: status === 0 ? 'success' : 'failure' }, doc: readGateDocument(readFileSync(gate, 'utf8')) };
+      };
+      expect(refusals(read(await job()))).toEqual([]);
+      // A report that is missing still fails the job, and then the refusal's words are true of it.
+      rmSync(join(dir, 'trivy-image-nginx.json'));
+      const said = refusals(read(await job()));
+      expect(said[0]).toMatch(/^Security Scan run #5000’s Image scan report ended failure: an image scan left no report/);
+      expect(said).toContain('nginx (production-public) has no report in Security Scan run #5000: what C ships was not all read');
+    } finally {
+      out.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('refuses a scan that began before C’s own images were published, and Images that are not green on C', () => {
     expect(refusals(read({ images: { ...imagesRun, updated_at: `${DAY}T11:40:00Z` } }))).toEqual([
       'Security Scan run #5000 began at 2026-12-02T11:32:53Z, before Images run #4000 had published C’s images (2026-12-02T11:40:00Z): its :edge legs may have read the images before C; dispatch it again',
@@ -1045,7 +1098,14 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     // The entries for findings read after this scan match none of its findings: CVE-2026-116591
     // in Zitadel's and Gatus's images (2026-12-13), and the fifteen of Go's fixes of 2026-12-04 and
     // 2026-12-08 (the owner's "Go findings: yes" of 2026-12-18).
-    const gone = notes.filter((n) => !n.includes(' is accepted by '));
+    const unmatched = notes.filter((n) => !n.includes(' is accepted by '));
+    // Nor do the 34 of Alpine's BusyBox and krb5 fixes, in the six images that carry them
+    // (decided 2026-12-19, workplan 0119).
+    const alpine = unmatched.filter((n) =>
+      /^the accept list’s entry for (nginx|ownpace-web-edge|postgres-managed|pgbouncer|goaccess|postgres-selfhost) CVE-2026-(38754|124747|137717) (busybox|busybox-binsh|ssl_client|krb5-libs) matches no finding of Security Scan run #7218: it can go$/.test(n),
+    );
+    expect(alpine).toHaveLength(34);
+    const gone = unmatched.filter((n) => !alpine.includes(n));
     expect(gone).toHaveLength(17);
     for (const n of gone) {
       expect(n).toMatch(/^the accept list’s entry for (zitadel|gatus) CVE-2026-(116591|970\d\d) \S+ matches no finding of Security Scan run #7218: it can go$/);
@@ -1165,6 +1225,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
   const V31 = 'v0.2.0-alpha.31';
   const V32 = 'v0.2.0-alpha.32';
   const V33 = 'v0.2.0-alpha.33';
+  const V34 = 'v0.2.0-alpha.34';
   const refusedAt = (lines: Line[], check: string) => lines.filter((l) => l.kind === 'refuse' && l.check === check);
   /** Every full check but the nights, passed. */
   const passing = (): Line[] =>
@@ -1246,18 +1307,18 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
   // 2026-11-22, alpha.16 and alpha.17 by others of the same day, alpha.18 by those of
   // 2026-11-23, alpha.19 by those of 2026-11-24, alpha.20 by others of the same day, alpha.21 by those of 2026-11-27, alpha.22 by those of 2026-11-29, alpha.23 by others of the same day, alpha.24 by others again of the same day, alpha.25 by those of 2026-11-30, alpha.26 by those of 2026-12-01, alpha.27 by others of the same day, alpha.28 by the same words, alpha.29 by those of 2026-12-05, alpha.30 by those of 2026-12-06, alpha.31 by others of the same day, and nothing else.
   it('is taken only for a version the owner named, each a pre-release', () => {
-    expect(WAIVER_VERSIONS).toEqual([V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V32, V33]);
+    expect(WAIVER_VERSIONS).toEqual([V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V32, V33, V34]);
     for (const v of WAIVER_VERSIONS) {
       const semver = parseSemVer(v.slice(1));
       expect(semver, v).not.toBeNull();
       expect(semver!.prerelease.length, `${v} is a pre-release, one no tester runs yet`).toBeGreaterThan(0);
     }
-    for (const version of ['v1.0.0', 'v0.3.0', 'v0.2.0-alpha.34', 'v0.2.0-alpha.2', 'v0.2.0-alpha.3+x', 'v0.2.0-alpha.4+x', 'v0.2.0-alpha.5+x', 'v0.2.0-alpha.6+x', 'v0.2.0-alpha.7+x', 'v0.2.0-alpha.8+x', 'v0.2.0-alpha.9+x', 'v0.2.0-alpha.10+x', 'v0.2.0-alpha.11+x', 'v0.2.0-alpha.12+x', 'v0.2.0-alpha.13+x', 'v0.2.0-alpha.14+x', 'v0.2.0-alpha.15+x', 'v0.2.0-alpha.16+x', 'v0.2.0-alpha.17+x', 'v0.2.0-alpha.18+x', 'v0.2.0-alpha.19+x', 'v0.2.0-alpha.20+x', 'v0.2.0-alpha.21+x', 'v0.2.0-alpha.22+x', 'v0.2.0-alpha.23+x', 'v0.2.0-alpha.24+x', 'v0.2.0-alpha.25+x', 'v0.2.0-alpha.26+x', 'v0.2.0-alpha.27+x', 'v0.2.0-alpha.28+x', 'v0.2.0-alpha.29+x', 'v0.2.0-alpha.30+x', '', undefined]) {
+    for (const version of ['v1.0.0', 'v0.3.0', 'v0.2.0-alpha.35', 'v0.2.0-alpha.2', 'v0.2.0-alpha.3+x', 'v0.2.0-alpha.4+x', 'v0.2.0-alpha.5+x', 'v0.2.0-alpha.6+x', 'v0.2.0-alpha.7+x', 'v0.2.0-alpha.8+x', 'v0.2.0-alpha.9+x', 'v0.2.0-alpha.10+x', 'v0.2.0-alpha.11+x', 'v0.2.0-alpha.12+x', 'v0.2.0-alpha.13+x', 'v0.2.0-alpha.14+x', 'v0.2.0-alpha.15+x', 'v0.2.0-alpha.16+x', 'v0.2.0-alpha.17+x', 'v0.2.0-alpha.18+x', 'v0.2.0-alpha.19+x', 'v0.2.0-alpha.20+x', 'v0.2.0-alpha.21+x', 'v0.2.0-alpha.22+x', 'v0.2.0-alpha.23+x', 'v0.2.0-alpha.24+x', 'v0.2.0-alpha.25+x', 'v0.2.0-alpha.26+x', 'v0.2.0-alpha.27+x', 'v0.2.0-alpha.28+x', 'v0.2.0-alpha.29+x', 'v0.2.0-alpha.30+x', '', undefined]) {
       for (const mode of WAIVER_MODES) {
         const { waiver, lines } = readWaiver({ text: WORDS, mode, actor: OWNER, version });
         expect(waiver, `${String(version)} ${mode}`).toBeNull();
         expect(refusedAt(lines, 'waiver').map((l) => l.sentence)).toEqual([
-          `waive_nights is set, and the owner waived the nights for ${V3}, ${V4}, ${V5}, ${V6}, ${V7}, ${V8}, ${V9}, ${V10}, ${V11}, ${V12}, ${V13}, ${V14}, ${V15}, ${V16}, ${V17}, ${V18}, ${V19}, ${V20}, ${V21}, ${V22}, ${V23}, ${V24}, ${V25}, ${V26}, ${V27}, ${V28}, ${V29}, ${V30}, ${V31}, ${V32}, ${V33} only, not for this version: ` +
+          `waive_nights is set, and the owner waived the nights for ${V3}, ${V4}, ${V5}, ${V6}, ${V7}, ${V8}, ${V9}, ${V10}, ${V11}, ${V12}, ${V13}, ${V14}, ${V15}, ${V16}, ${V17}, ${V18}, ${V19}, ${V20}, ${V21}, ${V22}, ${V23}, ${V24}, ${V25}, ${V26}, ${V27}, ${V28}, ${V29}, ${V30}, ${V31}, ${V32}, ${V33}, ${V34} only, not for this version: ` +
             'dispatch it again with waive_nights empty, or first add the version to WAIVER_VERSIONS with the owner’s words',
         ]);
       }
@@ -1414,7 +1475,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
   });
 
   it('refuses a waiver for a version the owner did not name before anything is read, and from a bot', async () => {
-    const overs: Array<Record<string, string>> = [{ VERSION: 'v1.0.0' }, { VERSION: 'v0.2.0-alpha.34' }, { GITHUB_ACTOR: 'claude[bot]' }];
+    const overs: Array<Record<string, string>> = [{ VERSION: 'v1.0.0' }, { VERSION: 'v0.2.0-alpha.35' }, { GITHUB_ACTOR: 'claude[bot]' }];
     for (const over of overs) {
       const asked: string[] = [];
       const { lines, out } = await resolveStep(recording(asked), resolveEnv({ COMMIT_INPUT: C, WAIVE_NIGHTS: WORDS, ...over }));
