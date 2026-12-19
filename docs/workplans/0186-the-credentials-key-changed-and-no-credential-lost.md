@@ -34,9 +34,11 @@ neither item, so each takes its advice.
   `scripts/a-procedure-that-said-no-rotation.unit.test.ts` gains four cases: the privacy
   policy's promise in both languages, step 5 quoting it and telling whatever the risk, Art. 34
   named as the floor, and step 3. Three of the four failed on the procedure before the change;
-  all eight cases pass after it. **Not changed:** `site/legal/dpa.md`, a draft offered to nobody,
-  whose *Open* note under *Incidents* still says the step that tells a controller is the one for
-  a high risk. That note is the DPA's own, for its pass before the first business customer.
+  all eight cases passed after it. `site/legal/dpa.md`'s *Open* note under *Incidents* no longer
+  says the step that tells a controller is the one for a high risk. Step 5 also tells a family
+  member who gave access on a grant link, since Ownpace holds that access and their account's
+  address (privacy §4.6). The guard gains two cases for these, the DPA's note and the family
+  member; both failed on the documents before the change, and all ten cases pass after it.
 
 **2026-12-18: the breach procedure says the key has a rotation.** `docs/breach-procedure.md`'s
 *Keys* section still quoted `SECURITY.md` as saying the stored credentials have no rotation, two
@@ -421,8 +423,8 @@ Everything else in a rotation can be undone while the old key is held.
 | T4 | S | `operator.sh secrets` by format and key id; the guard tying `SECRET_SITES` to `information_schema`. | Unit and integration. |
 | T5 | M | `deploy/compose/rotate-secret-key.sh`: `begin`, `check`, `retire`, with §6's refusals; `retire --give-up-the-copy` for an emergency rotation (§6), which skips only the copy's condition and says what it gives up; `--dry-run` for each. `deploy-live.sh --dry-run` says *one-way* for alpha.32. | Unit against a fixture `.env`, as `rotate-db-passwords.unit.test.ts` does. |
 | T6 | S | The deploy sheet (§7), the runbook, `docs/cryptography.md`, SECURITY.md, `.env.example`'s rotation paragraph, ADR-0037's amendment log. | `docs` checks. |
-| T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. | The proof's output in this plan's Status. |
-| T8 | S | Live's rotation, the operator's, a day after alpha.32's deploy is proven. | The same, and a pass. |
+| T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. The day after alpha.33's tag (the owner, 2026-12-19, item 8, as advised). | The proof's output in this plan's Status. |
+| T8 | S | Live's rotation, the operator's, a day after alpha.33's deploy on live is proven, and after T7 (the owner, 2026-12-19, item 8, as advised; *was:* alpha.32's). | The same, and a pass. |
 | T9 | S | The appliance on the advice: §4's places written into ADR-0037 and the appliance's docs; nothing built. (M if decision 6 is (b): the key-file provider on Linux and Windows.) | `docs` checks; (b): unit on both platforms' permissions. |
 
 ## 11. The owner's decisions

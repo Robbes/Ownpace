@@ -15,8 +15,9 @@ reply does not name item 5, so item 5 takes its advice. **The owner's step, afte
 add `Schemathesis` to the required checks of the repository ruleset that holds `main`'s required
 checks, by the job's name, as `Semgrep` and `hadolint` were. It is a change in GitHub's settings,
 which nothing in this repository makes. Until it is made, a red `Schemathesis` on a pull request
-does not stop its merge. Once it is made, `docs/testing.md` names it among the required checks
-(§10, steps 4 to 6).
+does not stop its merge. #2412's `docs/testing.md` already counts `Schemathesis` among the eight
+required checks and says the ruleset holds the first seven. Once the step is made, that sentence
+says the ruleset holds all eight (§10, steps 4 to 6).
 
 **2026-12-06: the Microsoft 365 tenant id hardening is merged.** Read from GitHub: the
 entry of 2026-11-29 below, *not merged* when written, merged as #2231 (`81e14644`, 2026-11-29

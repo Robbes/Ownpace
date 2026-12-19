@@ -10,9 +10,9 @@ with the advice to plan it now and build it in alpha.35. The owner answered: *"N
 for now, drop the §4.4 sentence, rest as advised"*. The reply does not name item 11, so item 11
 takes its advice. The plan is §T2's new part, *The change for alpha.35*: where the token lives
 today, read from the code on `main` at `4f0c0cde`; what changes; the privacy sentence it changes,
-in both languages; and what has to be proved before it merges. Nothing is built, and no code
-changed: this entry plans only. T2's row says alpha.35 from today. The entry of 2026-12-06 below
-stays, as that day's decision.
+in both languages, and `SECURITY.md`'s; and what has to be proved before it merges. Nothing is
+built, and no code changed: this entry plans only. T2's row says alpha.35 from today. The entry
+of 2026-12-06 below stays, as that day's decision.
 
 **2026-12-18: `SECURITY.md` still said the appliance sends no policy.** T3 gave the appliance the
 policy in alpha.32, and its pull request changed the code, the guard and this plan. Two documents
@@ -532,14 +532,20 @@ it as it is.
   header says why: the API needs `email`, and Zitadel puts it in the ID token only). The API takes
   no part in the exchange.
 - **The browser keeps it, twice.** `AuthCallback.tsx` hands it to the auth store's `login`
-  (`apps/web/src/stores/auth-store.ts`), which writes it to `localStorage` as `auth_token`, and
-  holds it as the store's `token`, which the store's `persist` writes to `localStorage` as
-  `auth-storage`. Sign-out removes both.
-- **Script sends it.** Every call to the API carries `Authorization: Bearer <token>`, read back
-  from `localStorage`'s `auth_token`: the axios client's request interceptor
-  (`apps/web/src/services/api.ts`), the operating screens' client
-  (`services/operating-service.ts`), and the `fetch` calls of `services/address-change-service.ts`
-  and `services/unreadable-answer.ts`.
+  (`apps/web/src/stores/auth-store.ts`), as the sign-in page's paste box (`pages/Login.tsx`)
+  does with a pasted token on a deployment that has no issuer yet. `login` writes it to
+  `localStorage` as `auth_token`, and holds it as the store's `token`, which the store's
+  `persist` writes to `localStorage` as `auth-storage`. Sign-out removes both.
+- **Script sends it.** Every call to the API carries `Authorization: Bearer <token>`. Most read
+  it back from `localStorage`'s `auth_token`: the request interceptors of `apiClient` in
+  `apps/web/src/services/api.ts` and of the axios clients in `services/operating-service.ts` and
+  `services/address-change-service.ts`, and the `fetch` of `services/unreadable-answer.ts`. Two
+  calls are handed the token instead. `fetchMe` in `services/session.ts` sends the token just
+  exchanged through `signInClient`, which has no interceptor; `AuthCallback.tsx`,
+  `pages/Invitations.tsx` and the paste box of `pages/Login.tsx` call it. `answerInvitation` sets
+  the header itself; `Invitations.tsx` calls it. `Invitations.tsx`, `components/SignOut.tsx`,
+  `components/Layout.tsx` and `components/SendItToUs.tsx` read the store's `token`; the last two
+  use it only to tell whether someone is signed in.
 - **The sign-out hands it to the issuer.** `signOutUrl` in `oidc.ts` puts it in the end-session
   address as `id_token_hint`, so the issuer's own session ends too.
 - **The API reads that header and nothing else.** `authenticate`, `authenticateSubject` and
@@ -553,11 +559,13 @@ it as it is.
    `Path=/`, no `Domain`, ending no later than the token does. Either the API makes the exchange
    itself, with the code and the verifier the page hands it, so no script ever holds the token;
    or the page hands it the token once, at the callback. Which one is chosen when it is built;
-   the first is advised, because it is the one that keeps the token out of every script.
+   the first is advised, because it is the one that keeps the token out of every script. The
+   paste box has only the token, so it hands it to the API once, the second way.
 2. **The app stops keeping it.** `login` stops writing `auth_token`, and the store stops
-   persisting `token` in `auth-storage`. The four clients above stop setting `Authorization`: the
-   API is at a path of the app's own origin (`/api`), so the browser sends the cookie with each of
-   their requests by itself.
+   persisting `token` in `auth-storage`. The clients above stop setting `Authorization`, `fetchMe`
+   and `answerInvitation` stop taking a token, and whether someone is signed in is read from the
+   store's `isAuthenticated`, not from `token`: the API is at a path of the app's own origin
+   (`/api`), so the browser sends the cookie with each of their requests by itself.
 3. **The API reads the cookie** in the three functions above. Callers that are not a browser keep
    the header: the managed smoke (`deploy/compose/smoke-managed.sh`), the scan of the running API
    (`scripts/schemathesis-report.mjs`) and the second identity
@@ -568,7 +576,11 @@ it as it is.
    `Sec-Fetch-Site` is `same-origin`, beside `SameSite`.
 5. **The link pages send no cookie.** Their client promises to attach nothing
    (`apps/web/src/services/link-client.ts`), and a request to the same origin sends cookies unless
-   told `credentials: 'omit'`, so its requests are told that.
+   told `credentials: 'omit'`. `linkClient` is an axios instance, and axios sends with
+   XMLHttpRequest in a browser, which cannot be told that. So `linkClient` takes axios's `fetch`
+   adapter (`adapter: 'fetch'`, with which `withCredentials: false` becomes
+   `credentials: 'omit'`). `grantApi.putPassword`'s `fetch` is told `credentials: 'omit'` already
+   (`services/grant-service.ts`, held by `a-password-sent-by-fetch.unit.test.ts`).
 6. **The sign-out ends both sessions.** The API's answer to a sign-out expires the cookie. No
    script can read the ID token for `id_token_hint` any more, so the end-session address is built
    where the token is, by the API.
@@ -582,7 +594,8 @@ ook niet."* With T2, the app sets one cookie of its own, for the sign-in, and ke
 language and the choices in the browser's storage; the website still sets none. Both languages
 change in the same pull request as the code, with the policy's version line (1.0 of 2026-12-08
 today). The new words, and whether §13's notice of a material change applies, are put to the
-owner before it merges.
+owner before it merges. `SECURITY.md`'s *The browser* bullet ("The sign-in token is still kept in
+the browser's `localStorage`") changes in the same pull request.
 
 **What has to be proved before it merges.**
 
@@ -596,8 +609,8 @@ owner before it merges.
   the cookie and another site's `Origin`, or `Sec-Fetch-Site: cross-site`, is refused; a guard over
   the routes, as G3 holds sign-in (0178), fails on a route that changes something without the
   check.
-- **The link pages carry no cookie:** a test of `link-client.ts` sees `credentials: 'omit'` on its
-  requests.
+- **The link pages carry no cookie:** a test reads `credentials: 'omit'` on the `Request` each
+  one sends, `linkClient`'s through axios's `fetch` adapter and `grantApi.putPassword`'s.
 - **The sign-out still ends the issuer's session:** the end-session address carries the ID token
   as `id_token_hint`.
 - **The lanes still sign in.** E2E (managed) passes, its smoke's requests signed as before; the
