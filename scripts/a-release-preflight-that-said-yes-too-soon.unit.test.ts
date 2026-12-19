@@ -84,7 +84,7 @@
  * and nothing is made.
  *
  * The review of 2026-10-30 narrowed it. It is taken only for a version in
- * `WAIVER_VERSIONS` (alpha.3, alpha.4, alpha.5, alpha.6, alpha.7, alpha.8, alpha.9, alpha.10, alpha.11, alpha.12, alpha.13, alpha.14, alpha.15, alpha.16, alpha.17, alpha.18, alpha.19, alpha.20, alpha.21, alpha.22, alpha.23, alpha.24, alpha.25, alpha.26, alpha.27, alpha.28, alpha.29, alpha.30, alpha.31 and alpha.32, the ones the owner named), each a pre-release,
+ * `WAIVER_VERSIONS` (alpha.3, alpha.4, alpha.5, alpha.6, alpha.7, alpha.8, alpha.9, alpha.10, alpha.11, alpha.12, alpha.13, alpha.14, alpha.15, alpha.16, alpha.17, alpha.18, alpha.19, alpha.20, alpha.21, alpha.22, alpha.23, alpha.24, alpha.25, alpha.26, alpha.27, alpha.28, alpha.29, alpha.30, alpha.31, alpha.32 and alpha.33, the ones the owner named), each a pre-release,
  * and never from an app's bot, whose name the tag would put on the owner's
  * words. A run that refused before it read the nights says so, never that
  * they were waived. The check step's `waived` output says whether it used
@@ -1023,7 +1023,7 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     ]);
   });
 
-  it('refuses the site’s nginx’s seven alone, each by name, and notes the six the list accepts to 2027-01-01', () => {
+  it('refuses the site’s nginx’s seven alone, each by name, and notes the six the list accepts to 2027-01-17', () => {
     expect(listed.problems).toEqual([]);
     const lines = judge(doc);
     expect(refusedByImage(lines)).toEqual({ nginx: 7 });
@@ -1040,14 +1040,17 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     const notes = lines.filter((l) => l.kind === 'note').map((l) => l.sentence);
     const accepted = notes.filter((n) => n.includes(' is accepted by '));
     expect(accepted).toHaveLength(6);
-    for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-01$/);
+    for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-17$/);
     expect(accepted.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
-    // CVE-2026-116591 in Zitadel's and Gatus's images, decided on 2026-12-13, after this scan,
-    // matches none of its findings.
-    expect(notes.filter((n) => !n.includes(' is accepted by '))).toEqual([
-      'the accept list’s entry for zitadel CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
-      'the accept list’s entry for gatus CVE-2026-116591 github.com/klauspost/compress matches no finding of Security Scan run #7218: it can go',
-    ]);
+    // The entries for findings read after this scan match none of its findings: CVE-2026-116591
+    // in Zitadel's and Gatus's images (2026-12-13), and the fifteen of Go's fixes of 2026-12-04 and
+    // 2026-12-08 (the owner's "Go findings: yes" of 2026-12-18).
+    const gone = notes.filter((n) => !n.includes(' is accepted by '));
+    expect(gone).toHaveLength(17);
+    for (const n of gone) {
+      expect(n).toMatch(/^the accept list’s entry for (zitadel|gatus) CVE-2026-(116591|970\d\d) \S+ matches no finding of Security Scan run #7218: it can go$/);
+    }
+    expect(gone.filter((n) => n.includes(' CVE-2026-116591 github.com/klauspost/compress '))).toHaveLength(2);
   });
 
   it('passes once the site’s nginx is rebuilt (Scan 1, #2308), with the six accepted', () => {
@@ -1161,6 +1164,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
   const V30 = 'v0.2.0-alpha.30';
   const V31 = 'v0.2.0-alpha.31';
   const V32 = 'v0.2.0-alpha.32';
+  const V33 = 'v0.2.0-alpha.33';
   const refusedAt = (lines: Line[], check: string) => lines.filter((l) => l.kind === 'refuse' && l.check === check);
   /** Every full check but the nights, passed. */
   const passing = (): Line[] =>
@@ -1242,18 +1246,18 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
   // 2026-11-22, alpha.16 and alpha.17 by others of the same day, alpha.18 by those of
   // 2026-11-23, alpha.19 by those of 2026-11-24, alpha.20 by others of the same day, alpha.21 by those of 2026-11-27, alpha.22 by those of 2026-11-29, alpha.23 by others of the same day, alpha.24 by others again of the same day, alpha.25 by those of 2026-11-30, alpha.26 by those of 2026-12-01, alpha.27 by others of the same day, alpha.28 by the same words, alpha.29 by those of 2026-12-05, alpha.30 by those of 2026-12-06, alpha.31 by others of the same day, and nothing else.
   it('is taken only for a version the owner named, each a pre-release', () => {
-    expect(WAIVER_VERSIONS).toEqual([V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V32]);
+    expect(WAIVER_VERSIONS).toEqual([V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16, V17, V18, V19, V20, V21, V22, V23, V24, V25, V26, V27, V28, V29, V30, V31, V32, V33]);
     for (const v of WAIVER_VERSIONS) {
       const semver = parseSemVer(v.slice(1));
       expect(semver, v).not.toBeNull();
       expect(semver!.prerelease.length, `${v} is a pre-release, one no tester runs yet`).toBeGreaterThan(0);
     }
-    for (const version of ['v1.0.0', 'v0.3.0', 'v0.2.0-alpha.33', 'v0.2.0-alpha.2', 'v0.2.0-alpha.3+x', 'v0.2.0-alpha.4+x', 'v0.2.0-alpha.5+x', 'v0.2.0-alpha.6+x', 'v0.2.0-alpha.7+x', 'v0.2.0-alpha.8+x', 'v0.2.0-alpha.9+x', 'v0.2.0-alpha.10+x', 'v0.2.0-alpha.11+x', 'v0.2.0-alpha.12+x', 'v0.2.0-alpha.13+x', 'v0.2.0-alpha.14+x', 'v0.2.0-alpha.15+x', 'v0.2.0-alpha.16+x', 'v0.2.0-alpha.17+x', 'v0.2.0-alpha.18+x', 'v0.2.0-alpha.19+x', 'v0.2.0-alpha.20+x', 'v0.2.0-alpha.21+x', 'v0.2.0-alpha.22+x', 'v0.2.0-alpha.23+x', 'v0.2.0-alpha.24+x', 'v0.2.0-alpha.25+x', 'v0.2.0-alpha.26+x', 'v0.2.0-alpha.27+x', 'v0.2.0-alpha.28+x', 'v0.2.0-alpha.29+x', 'v0.2.0-alpha.30+x', '', undefined]) {
+    for (const version of ['v1.0.0', 'v0.3.0', 'v0.2.0-alpha.34', 'v0.2.0-alpha.2', 'v0.2.0-alpha.3+x', 'v0.2.0-alpha.4+x', 'v0.2.0-alpha.5+x', 'v0.2.0-alpha.6+x', 'v0.2.0-alpha.7+x', 'v0.2.0-alpha.8+x', 'v0.2.0-alpha.9+x', 'v0.2.0-alpha.10+x', 'v0.2.0-alpha.11+x', 'v0.2.0-alpha.12+x', 'v0.2.0-alpha.13+x', 'v0.2.0-alpha.14+x', 'v0.2.0-alpha.15+x', 'v0.2.0-alpha.16+x', 'v0.2.0-alpha.17+x', 'v0.2.0-alpha.18+x', 'v0.2.0-alpha.19+x', 'v0.2.0-alpha.20+x', 'v0.2.0-alpha.21+x', 'v0.2.0-alpha.22+x', 'v0.2.0-alpha.23+x', 'v0.2.0-alpha.24+x', 'v0.2.0-alpha.25+x', 'v0.2.0-alpha.26+x', 'v0.2.0-alpha.27+x', 'v0.2.0-alpha.28+x', 'v0.2.0-alpha.29+x', 'v0.2.0-alpha.30+x', '', undefined]) {
       for (const mode of WAIVER_MODES) {
         const { waiver, lines } = readWaiver({ text: WORDS, mode, actor: OWNER, version });
         expect(waiver, `${String(version)} ${mode}`).toBeNull();
         expect(refusedAt(lines, 'waiver').map((l) => l.sentence)).toEqual([
-          `waive_nights is set, and the owner waived the nights for ${V3}, ${V4}, ${V5}, ${V6}, ${V7}, ${V8}, ${V9}, ${V10}, ${V11}, ${V12}, ${V13}, ${V14}, ${V15}, ${V16}, ${V17}, ${V18}, ${V19}, ${V20}, ${V21}, ${V22}, ${V23}, ${V24}, ${V25}, ${V26}, ${V27}, ${V28}, ${V29}, ${V30}, ${V31}, ${V32} only, not for this version: ` +
+          `waive_nights is set, and the owner waived the nights for ${V3}, ${V4}, ${V5}, ${V6}, ${V7}, ${V8}, ${V9}, ${V10}, ${V11}, ${V12}, ${V13}, ${V14}, ${V15}, ${V16}, ${V17}, ${V18}, ${V19}, ${V20}, ${V21}, ${V22}, ${V23}, ${V24}, ${V25}, ${V26}, ${V27}, ${V28}, ${V29}, ${V30}, ${V31}, ${V32}, ${V33} only, not for this version: ` +
             'dispatch it again with waive_nights empty, or first add the version to WAIVER_VERSIONS with the owner’s words',
         ]);
       }
@@ -1410,7 +1414,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
   });
 
   it('refuses a waiver for a version the owner did not name before anything is read, and from a bot', async () => {
-    const overs: Array<Record<string, string>> = [{ VERSION: 'v1.0.0' }, { VERSION: 'v0.2.0-alpha.33' }, { GITHUB_ACTOR: 'claude[bot]' }];
+    const overs: Array<Record<string, string>> = [{ VERSION: 'v1.0.0' }, { VERSION: 'v0.2.0-alpha.34' }, { GITHUB_ACTOR: 'claude[bot]' }];
     for (const over of overs) {
       const asked: string[] = [];
       const { lines, out } = await resolveStep(recording(asked), resolveEnv({ COMMIT_INPUT: C, WAIVE_NIGHTS: WORDS, ...over }));

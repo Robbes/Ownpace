@@ -174,10 +174,23 @@ the record of processing (0139 T8), outside this repository.
 
 ## Keys
 
-`SECURITY.md` says the stored credentials have **no rotation**. So a leaked
-`SECRET_ENCRYPTION_KEY` means every stored credential must be treated as read. Every tester
-withdraws what they granted, at their provider, and reconnects once live has a new key; a new key
-makes the old stored credentials unreadable anyway. The OAuth client secrets are replaced in each
-provider's console, and `ZITADEL_MASTERKEY` guards the identity provider's own data. What losing
-live's `.env` costs testers is in
+From alpha.32 the key that encrypts the stored credentials, `SECRET_ENCRYPTION_KEY`, can be
+rotated with no credential lost ([operator-runbook.md](./operator-runbook.md), *Rotating the
+credentials key*; `SECURITY.md`). What a leak asks for depends on what may have been read:
+
+- **The key alone** (it appeared in a log, a screenshot or a paste, and nothing says the
+  databases or a copy of them were read): rotate it, by the runbook's steps, or by its *In an
+  emergency* steps while a previous key is still held. Once the old key is retired and no copy of
+  the databases under it is left, it reads nothing. No tester has to act. It is still an incident:
+  assess it (step 3) and register it (step 6).
+- **The key and the stored values together** (live's `.env` with the databases, a dump or a copy
+  taken before an update; or the machine itself): every stored credential must be treated as
+  read. A rotation does not undo that: what was read still signs in at its provider. Every tester
+  withdraws what they granted, at their provider, and connects again. Rotate the key as well, so
+  that the old one is worth nothing against a copy found later.
+- **A stack on a release before alpha.32** has no rotation. There a leaked key is handled as the
+  second case, and a new key makes the old stored credentials unreadable.
+
+The OAuth client secrets are replaced in each provider's console, and `ZITADEL_MASTERKEY` guards
+the identity provider's own data. What losing live's `.env` costs testers is in
 [workplan 0134](./workplans/0134-no-backups-during-the-alpha-said-truthfully.md) T3.

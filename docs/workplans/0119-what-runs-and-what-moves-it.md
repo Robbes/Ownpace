@@ -4,6 +4,62 @@
 
 ## Status — 2026-12-18 (update this block at the end of every session)
 
+**2026-12-18, evening: fifteen Go findings accepted in Zitadel's and Gatus's images, and the eight
+earlier ones kept, all to 2027-01-17 (the owner's *"Go findings: yes"*).** Go 1.26.12 and 1.27.5
+(2026-12-04) and `golang.org/x/net` 0.64.0 (2026-12-08) fix six advisories, read from the Go
+vulnerability database:
+- CVE-2026-97044 (GO-2026-7051): IDNA conversion of a long, invalid host name spends CPU;
+- CVE-2026-97047 (GO-2026-7052): a backend's very many trailers, forwarded by a server, spend CPU;
+- CVE-2026-97048 (GO-2026-7037): a crafted Content-Type or Content-Disposition makes form and
+  multipart parsing allocate too much;
+- CVE-2026-97049 (GO-2026-7039): a long Content-Disposition header is held in memory while a
+  multipart form is read;
+- CVE-2026-97050 (GO-2026-7038): `encoding/json` builds many error values from hostile JSON
+  (Go 1.27 only);
+- CVE-2026-97053 (GO-2026-7049): an `https://` proxy can see requests a client sends through it.
+
+The image scan of `main` reads seven of them in Zitadel v4.20.6 (Go 1.26.10, x/net v0.61.0) and
+eight in Gatus v5.38.0 (Go 1.27.3, x/net v0.58.0). No release of either project carries the fixes.
+Zitadel v4.22.1, its newest tag on ghcr.io, carries the same Go 1.26.10, x/net v0.61.0 and
+`github.com/klauspost/compress` v1.19.1: the pull request image scan of draft #2404, which moved
+the pin line alone and closed unmerged, read it in job 155410151429. Zitadel's main branch still
+named Go 1.26.10 and x/net v0.61.0 on 2026-12-16 (the Go module proxy). Gatus's newest release on
+Docker Hub is still v5.38.0, of 2026-10-28. Read against how each runs in our stacks, from the
+advisories and the configuration, with nothing run:
+- **Zitadel**: the host-name, trailers, form and multipart findings can at worst slow it down or
+  spend memory. Its sign-in page parses forms that anyone who reaches it can send, and it serves its
+  own answers. The proxy finding is not reached: our compose files set no proxy for it.
+- **Gatus**: it serves through fiber, reads no request body and proxies nothing, and calls only the
+  fixed addresses of its reviewed configuration. The host-name, trailers and JSON findings can at
+  worst slow it down or spend memory. The form, multipart and proxy findings are not reached.
+
+Eleven can at worst cost CPU or memory, and four are not reached. Each is an entry of
+`scripts/image-scan-accepted.json`, decided 2026-12-18 and held to 2027-01-17, the most the 30-day
+rule allows. The eight entries of 2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the
+same day in the same words, each naming the decision that first put it there.
+`scripts/a-fixable-high-nobody-handled.unit.test.ts` pins all 23.
+
+**2026-12-18: a release the image scan would refuse is an issue, no longer only a warning in a green
+run.** The scheduled Security Scan runs on `main` of 2026-12-16 (#7555, run 49852200209), 2026-12-17
+(#7556, run 50055340354) and 2026-12-18 (#7557, run 50293815686), all at `9d56c781`, each said a
+release from `main` would be refused, by 14, then 32, then 49 findings, and each stayed green, as
+the gate's runs do. The refusal was a `::warning::` and the first section of the summary, the runs
+were read by their colour, and it was first read on 2026-12-18: read that way, it would have waited
+for the morning of a tag. On `main` the report job's `--issue` now also keeps one issue, *A release
+from main would be refused by the image scan* (`scripts/image-scan.mjs`, `refusalIssue`,
+`REFUSAL_ISSUE_TITLE`):
+- **opened** while a finding blocks, an entry of the accept list is past its last day, or the list
+  has a problem of its own, each named one by one with the two ways out;
+- **edited** by each run that still reads a refusal, with a comment when something new refuses,
+  which notifies where an edit does not;
+- **closed** by the first run that reads nothing a release would refuse;
+- **left as it is** by a run with a report missing and nothing else refusing: that run fails
+  already, and a scan that did not happen proves nothing either way.
+
+The runs stay green: a CVE published overnight still never turns `main` red. docs/release.md §1
+names the issue; `scripts/a-refusal-in-a-green-run.unit.test.ts` holds it, and 12 of its cases
+failed before the change.
+
 **2026-12-18: Node 26.15.0, helmet 9.0.0 and Dependabot's npm group, for alpha.33.** One pull
 request carries #2395, #2396 and #2397; every release in it is past the three-day floor.
 - **Node 26.15.0** (#2395): `node:26.15.0-trixie-slim@sha256:d1bc497d…`, pushed 2026-12-09 17:53,

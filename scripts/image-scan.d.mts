@@ -18,6 +18,8 @@ export declare const STACKS: Record<string, string>;
 export declare const OWNPACE_REGISTRY: string;
 export declare const OWNPACE_IMAGES: string[];
 export declare const ISSUE_PREFIX: string;
+/** The one issue a run on main keeps open while a release from its commit would be refused (`refusalIssue`). */
+export declare const REFUSAL_ISSUE_TITLE: string;
 export declare const TASK_IMAGE: string;
 export declare const TASK_CONFIG: string;
 /** The only ref whose run keeps the issues: `refs/heads/main`. */
@@ -188,6 +190,17 @@ export declare function judgeGate(doc: GateDocument, entries: AcceptEntry[], tod
 export declare function gateVerdict(judgement: Pick<GateJudgement, 'clear' | 'blocking' | 'missing' | 'expired' | 'accepted'>): { head: string; said: string };
 export declare function gateLines(judgement: GateJudgement, problems?: string[], options?: { title?: string }): string[];
 export declare function withGate(lines: string[], gate: string[]): string[];
+/** The release gate as an issue row: 'behind' while a release from `commit` would be refused, 'current' when nothing would, 'error' when only a report is missing. */
+export declare function refusalIssue(judgement: GateJudgement, problems?: string[], where?: { commit?: string; run?: string }): Row;
+/** `keepIssues`, then the release gate's issue (`REFUSAL_ISSUE_TITLE`): one line each. */
+export declare function keepReportIssues(
+  images: ScanImage[],
+  summary: Summary,
+  judged: GateJudgement,
+  problems: string[],
+  gh: (args: string[]) => string,
+  where?: { commit?: string; run?: string },
+): string[];
 export declare function imageFromEnv(text: string | undefined): ScanImage;
 
 /** One image a pull request changes: the image as the list names it, why, and for one built here the Dockerfile its leg builds. */
