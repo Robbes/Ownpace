@@ -4,6 +4,113 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19: pg-boss 12.42.1 (Dependabot #2422), and with it the job schema from 48 to 49, one
+way; for alpha.34, to merge after alpha.33's tag.** npm lists 12.42.1 at 2026-12-15 01:09 UTC
+(12.42.0, the release that brings schema 49, at 2026-12-13 23:49 UTC), so past the three-day
+floor; the lockfile's integrity for it (`sha512-5W2PDxCy…`) is the registry's, and the tarball
+read on 2026-12-19 hashes to it. Read from 12.41.0's and 12.42.1's packages as npm serves them
+(`dist/migrationStore.js`, `dist/plans.js`, `dist/bam.js`, `dist/contractor.js`, `dist/manager.js`,
+`dist/worker.js`, `dist/schema.json`); neither package carries release notes, and none were read
+elsewhere.
+- **What the migration from 48 to 49 does.** It adds one partial index on the job table, `job_i18`,
+  `(name, group_id, priority DESC, created_on, start_after) WHERE state < 'active' AND NOT blocked
+  AND group_id IS NOT NULL`, for 12.42's fetch by group. With partitioning, pg-boss's default and
+  ours, it comes in two halves:
+  - in one transaction, under pg-boss's advisory lock on the schema and a `lock_timeout` of 30 s,
+    after an assertion that the version row reads 48: `create_queue()` replaced by one that also
+    builds `job_i18` on a partitioned queue's own table; one row in `pgboss.bam` per job table
+    (`job_common`, and a partitioned queue's own, of which the runner makes none) holding that
+    table's `CREATE INDEX CONCURRENTLY IF NOT EXISTS job_common_i18 …`; and the version row set to
+    49. No table is altered or rewritten, and nothing in it locks `job` or `job_common`.
+  - after it, pg-boss's background migrations, which run only in an instance started with
+    `migrate: true` (the worker, never the API's producer), claim that row and run its command as
+    the role that owns the schema, `ownpace_jobs`. `CREATE INDEX CONCURRENTLY` takes SHARE UPDATE
+    EXCLUSIVE on `job_common`, on which no read, insert, update or delete waits (another build,
+    `VACUUM` and DDL on that table do), and waits for the transactions older than it to end. A
+    build that fails or is interrupted leaves an invalid index, which the next attempt drops and
+    builds again (`bamHealProbe`, `bamHealDrop`). The runner sets no `group_id`, so the index
+    stays empty.
+
+  This is the first migration on our stacks whose work is not all in its transaction: 47 and 48
+  queued nothing, and pg-boss came in at 12.38.2, whose schema 46 is installed whole, so no stack
+  of ours has had a `bam` row to run until now.
+- **Measured** on a throwaway PostgreSQL 16 cluster (`scripts/local-pg.sh`; live runs 18.7): a
+  schema installed at 48 by the runner, `job_common` filled with 30,000 and then 300,000 settled
+  jobs (10 MB, 100 MB), and the statements above applied by hand as the migration and the
+  background build run them, written from the code read; nothing of 12.42.1's package was run.
+  The transaction took 17 ms and 50 ms, holding the advisory lock, ROW EXCLUSIVE on `bam` and
+  `version` and ACCESS SHARE on `queue`, and an insert and a claim on `job_common` from another
+  connection went through while it was open. The build took 27 ms and 128 ms, under SHARE UPDATE
+  EXCLUSIVE on `job_common` (seen in `pg_locks` at 300,000), while 149 inserts from another
+  connection went through, the slowest in 8 ms; the index came out valid, at 8 kB. Live's job
+  table is of the smaller size's order: a settled job is kept seven days, and its busiest
+  schedule sends one a minute.
+- **The way back.** pg-boss's rollback of 49 (its `uninstall`, which nothing of ours runs) deletes
+  the unfinished `bam` rows of 49, puts `create_queue()` back as 46 left it, drops `job_i18` from
+  every job table (`DROP INDEX`, ACCESS EXCLUSIVE on `job_common` for that moment) and sets the
+  version row to 48: 7 ms, measured as above, after which the runner at 48 started again. Without
+  it, alpha.33's worker and API refuse schema 49 before pg-boss starts (*is at pg-boss schema
+  version 49, and this runner was proved on version 48 only*): measured as above, and held by the
+  refusal tests of `job-runner.integration.test.ts`, which passed against the same cluster with the
+  runner at 48. pg-boss 12.41.0 itself would start on 49 (it accepts a newer schema, the entry of
+  2026-12-08); our `start()` does not. So for us it is one way, and the way back is the copy taken
+  before the checkout, as for 47 and 48.
+- **What else 12.42 changes in what the runner asks of it**, read in the same diff:
+  - a fetch with a group option (`groupConcurrency`, `ignoreGroups`) reads a window of the waiting
+    jobs and then hops between groups on `job_i18`. The runner's `fetch(queue, { batchSize: 1 })`
+    passes neither, and the statement it gets is 12.41.0's, moved into a function the group fetch
+    shares, with the same conditions in the same order;
+  - an option set to `undefined` now counts as not set, in the constructor, `send`, `fetch`,
+    `createQueue` and `updateQueue`. The runner passes none (`queueOptions`, the send options and
+    the constructor's spreads name only values);
+  - a NOTIFY can carry a delay, and a worker of pg-boss's own `work()` looks up its next deferred
+    job; the runner polls with LISTEN off and calls no `work()`;
+  - a dead-letter copy takes its queue's policy and is not inserted where that policy refuses it;
+    no queue of the runner's has a dead-letter queue (its `deadletter` settlement fails the job in
+    place);
+  - a completed job still marked `blocking`, a flow's, is kept until its dependents are released;
+    the runner makes no flows;
+  - `stop()` waits up to 2 s for its pool's sockets to close, and no longer sleeps 10 ms after;
+  - the command line's `--config` and the event-loop delay the monitor reports, neither of which
+    the runner reads.
+
+  The failure sentences `operator.sh jobs` reads (`job heartbeat timeout`, `job timed out`,
+  `pg-boss shut down while active`), the absence of an archive table, the seven days before a
+  settled job is deleted, and the cron pass with its `__pgboss__send-it` rows (`timekeeper.js` is
+  12.41.0's byte for byte) are unchanged; the comments that name them say 12.42.1. Of its
+  dependencies, `rrule-temporal` moves from 2.3.0 to 2.3.2 in the lockfile; `pg` 8.23.1,
+  `cron-parser` 5.10.7 and `serialize-error` 13.1.0 stay, and so do its engines and its one peer
+  dependency.
+- **What moved.** Dependabot's commit: `packages/scheduler/package.json` pins `12.42.1`, and
+  `pnpm-lock.yaml` with it and `rrule-temporal` 2.3.2. Then `PG_BOSS_SCHEMA_VERSION` in
+  `packages/scheduler/src/pg-boss/job-runner.ts` is 49, the one guard #2422 failed on
+  (`a-job-schema-the-runner-was-not-proved-on`: *pg-boss 12.42.1 migrates the jobs schema to version
+  49: read that migration, then move PG_BOSS_SCHEMA_VERSION: expected 48 to be 49*); the comments
+  that name a pg-boss release in `operator-jobs.ts` and its test, `smoke-managed.sh` and
+  `.github/dependabot.yml`; and `docs/managed-bring-up.md`'s paragraph on the job runner, with the
+  two reads after the deploy. The pin watch has no pg-boss row. 12.42.2 and 12.43.0 (2026-12-17,
+  both schema 49) are inside the floor; 12.42.2 narrows the flow resolver's reads to the queues
+  that hold flows, of which the runner has none.
+- **For live:** one-way. `deploy-live.sh` reads both moves (*moves pg-boss in pnpm-lock.yaml:
+  12.41.0 -> 12.42.1*, *moves pg-boss's schema version (PG_BOSS_SCHEMA_VERSION): 48 -> 49*), and the
+  version's move alone made Dependabot's commit one-way. alpha.34 is one-way by its identity
+  provider as well if #2375 (Zitadel v4.22.1) is in it; were it not, this would be what makes
+  alpha.34 one-way. Its sheet holds: alpha.34's worker migrates `pgboss` to 49 when it first starts,
+  and until it has, each enqueue of the API's is refused (*is not at pg-boss schema version 49*) and
+  the next one tries again, so the hold stays on until the worker is healthy; after the bring-up,
+  `SELECT version FROM pgboss.version` reads 49 and `SELECT status FROM pgboss.bam WHERE version =
+  49` reads `completed`; the take before the checkout holds `pgboss` at 48 and is the way back.
+  0146's record of alpha.34 takes these at its fold. **For OTA:** an E2E (managed) run on the
+  branch migrates OTA's shared database to 49, and `main`'s next nightly then refuses until the
+  branch merges, so that run is the branch's last, dispatched just before the merge, which waits
+  for alpha.33's tag.
+- **Not run for this change:** pg-boss 12.42.1 itself. The install these checks ran on holds
+  12.40.0 (schema 48), so on it `a-job-schema-the-runner-was-not-proved-on` fails on the install
+  (*node_modules holds another pg-boss than the pin*) and, with the constant at 49, on the schema;
+  CI installs 12.42.1 and runs that guard, the unit suite and the runner's integration tests on a
+  schema 12.42.1 installs whole. The migration from 48, its background build included, first runs
+  in that E2E (managed) run on OTA.
+
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
 `main` at `e959de56` (Security Scan run 50386179601, 2026-12-18) read a release as refused by 34
