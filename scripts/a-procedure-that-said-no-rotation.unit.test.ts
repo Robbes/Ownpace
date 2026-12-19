@@ -1,8 +1,11 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186,
- * 2026-12-18).
+ * A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO
+ * ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186,
+ * 2026-12-18 and 2026-12-19).
+ *
+ * THE KEY (2026-12-18).
  *
  * `docs/breach-procedure.md` is what the operator follows when a key or
  * live's `.env` may have leaked. Its *Keys* section quoted `SECURITY.md`:
@@ -25,6 +28,24 @@
  *   its key is read, and is withdrawn at its provider;
  * - it does not say the stored credentials have no rotation while
  *   `SECURITY.md` says the key has one.
+ *
+ * THE TESTERS (2026-12-19). Step 5, *Tell the testers*, told a tester only of
+ * a breach likely to result in a high risk to them, which is what GDPR
+ * Art. 34 requires. The privacy policy promises more, in both languages: if
+ * a breach of security affects your personal data, *"we tell you"* (§11, *If
+ * a breach happens*); the Alpha conditions §4 say the same. An operator
+ * following the procedure would have kept from a tester a breach the texts
+ * promised to tell them of. Put to the owner on 2026-12-19 with the advice
+ * to make the procedure follow the texts, and accepted. What this holds:
+ *
+ * - the privacy policy still makes the promise, word for word, in English
+ *   and in Dutch, so that a change to it fails this guard until step 5 is
+ *   read again;
+ * - step 5 quotes the English promise word for word, and tells every tester
+ *   whose data a breach affects, whatever the risk;
+ * - step 5 keeps Art. 34 as the floor and names it as the floor, not as the
+ *   rule it follows;
+ * - step 3, *Assess*, no longer sends only a high risk to step 5.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -33,6 +54,9 @@ import { join } from 'node:path';
 
 const ROOT = join(import.meta.dirname, '..');
 const read = (rel: string): string => readFileSync(join(ROOT, rel), 'utf8');
+
+/** Markdown as a reader meets it: no HTML comments, one space between words. */
+const prose = (markdown: string): string => markdown.replace(/<!--[\s\S]*?-->/g, ' ').replace(/\s+/g, ' ');
 
 /** A document's section, from its `## ` heading to the next one, with its line breaks folded. */
 function section(text: string, heading: string): string {
@@ -70,5 +94,40 @@ describe("the breach procedure and the credentials key's rotation", () => {
       /\*\*a rotation of that key\*\*/,
     );
     expect(keys).not.toMatch(/have \*\*no rotation\*\*/);
+  });
+});
+
+describe('the breach procedure tells a tester what the privacy policy promises (the owner, 2026-12-19)', () => {
+  /** The promise, as each language of the privacy policy makes it (§11, *If a breach happens*). */
+  const PROMISE = {
+    en: 'If a breach of security affects your personal data, we report it to the Autoriteit Persoonsgegevens where the law requires that, and we tell you.',
+    nl: 'Raakt een beveiligingsincident uw persoonsgegevens, dan melden we dat aan de Autoriteit Persoonsgegevens waar de wet dat vereist, en melden we het u.',
+  } as const;
+  const procedure = read('docs/breach-procedure.md');
+  const tell = section(procedure, '5. Tell the testers');
+  const assess = section(procedure, '3. Assess');
+
+  it('the privacy policy still promises to tell every person a breach affects, in both languages', () => {
+    expect(prose(read('site/legal/privacy.md')), 'site/legal/privacy.md changed its promise: read step 5 again').toContain(PROMISE.en);
+    expect(prose(read('site/legal/privacy.nl.md')), 'site/legal/privacy.nl.md changed its promise: read step 5 again').toContain(PROMISE.nl);
+  });
+
+  it('step 5 quotes the promise and tells every tester whose data a breach affects, whatever the risk', () => {
+    expect(tell, 'docs/breach-procedure.md has no section "5. Tell the testers"').not.toBe('');
+    expect(tell).toContain(PROMISE.en);
+    expect(tell).toMatch(/Tell each tester whose personal data the breach affects/);
+    expect(tell).toMatch(/whatever the risk/);
+  });
+
+  it('step 5 keeps Art. 34 as the floor, not as the rule it follows', () => {
+    expect(tell).toMatch(/Art\. 34/);
+    expect(tell).toMatch(/That is the floor/);
+    expect(tell, 'step 5 opens on the high-risk test again').not.toMatch(/^ ## 5\. Tell the testers When the breach is likely to result in a high risk/);
+  });
+
+  it('step 3 does not send only a high risk to step 5', () => {
+    expect(assess, 'docs/breach-procedure.md has no section "3. Assess"').not.toBe('');
+    expect(assess).not.toMatch(/A high risk: you also tell the testers/);
+    expect(assess).toMatch(/\(step 5\)/);
   });
 });

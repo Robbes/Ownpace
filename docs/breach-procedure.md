@@ -90,8 +90,9 @@ Write down, with the time:
 - **Both stacks.** They share one Docker daemon, and their separation is not a security boundary
   (0132 D-new), so start from both.
 - **The risk to the people.** How likely harm is, and how bad. Unlikely to result in a risk: you
-  register it (step 6) and need not notify. A risk: you notify the Autoriteit Persoonsgegevens
-  (step 4). A high risk: you also tell the testers (step 5).
+  register it (step 6) and need not notify the Autoriteit Persoonsgegevens. A risk: you notify
+  it (step 4). Whatever the risk, you tell each tester whose data the breach affects (step 5):
+  the risk decides what the mail says, not whether it is sent.
 
 ## 4. Notify the Autoriteit Persoonsgegevens
 
@@ -106,13 +107,24 @@ limit the harm.
 
 ## 5. Tell the testers
 
-When the breach is likely to result in a high risk to them (Art. 34), tell each tester without
-undue delay, in plain words, Dutch first. `./deploy/compose/operator.sh testers --list` names
-every tester and their organisation, and ends with the line of addresses for Bcc, where the words
-are the same for all ([operator runbook](./operator-runbook.md), *Writing to the testers*). It is not needed when the data was unreadable to
-whoever got it (encrypted, and the key not compromised), when what you did since makes the high
-risk unlikely, or when telling each person would take disproportionate effort; in that last case
-a public notice takes its place (Art. 34(3)).
+Tell each tester whose personal data the breach affects, whatever the risk, without undue
+delay, in plain words, Dutch first. That is what the privacy policy promises (§11, *If a breach
+happens*): *"If a breach of security affects your personal data, we report it to the Autoriteit
+Persoonsgegevens where the law requires that, and we tell you."* The Dutch text promises the
+same, and so do the Alpha conditions §4: *"We tell you about a data breach that affects your
+data"*.
+
+The law asks less. Art. 34 requires telling people only when a breach is likely to result in a
+high risk to them, and not even then when the data was unreadable to whoever got it (encrypted,
+and the key not compromised), when what you did since makes the high risk unlikely, or when
+telling each person would take disproportionate effort, where a public notice takes its place
+(Art. 34(3)). That is the floor, and the texts' promise is what we do: a tester whose data the
+breach affects is told, even where Art. 34 would not require it. Where the data was unreadable
+to whoever got it, the mail says so.
+
+`./deploy/compose/operator.sh testers --list` names every tester and their organisation, and
+ends with the line of addresses for Bcc, where the words are the same for all
+([operator runbook](./operator-runbook.md), *Writing to the testers*).
 
 A business tester under the data-processing agreement is the controller of its own people's
 data: tell it, and it decides about its people (the agreement's §7).
