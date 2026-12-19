@@ -88,6 +88,20 @@ function hold(current: Buffer | string | null, previous: Buffer | string | null 
   else process.env[PREVIOUS] = typeof previous === 'string' ? previous : hex(previous);
 }
 
+/**
+ * A stack with its `at …` frames taken out. A frame says where the code that
+ * threw it lives, not what it said: its path names directories by a hash, and
+ * any hex can turn up there (on 2026-12-14 a vitest directory under
+ * node_modules/.pnpm held `aabc`, so the refusal of `k: 'abc'` failed on a
+ * directory's name, not on anything the refusal said).
+ */
+function withoutFrames(stack: string): string {
+  return stack
+    .split('\n')
+    .filter((line) => !/^\s+at /.test(line))
+    .join('\n');
+}
+
 /** The message of what `fn` threw, and of every cause under it. */
 function everythingSaid(fn: () => unknown): string {
   try {
@@ -96,7 +110,7 @@ function everythingSaid(fn: () => unknown): string {
     const said: string[] = [];
     let at: unknown = error;
     while (at instanceof Error) {
-      said.push(at.message, String(at.stack ?? ''));
+      said.push(at.message, withoutFrames(String(at.stack ?? '')));
       at = at.cause;
     }
     if (at !== undefined) said.push(String(at));
