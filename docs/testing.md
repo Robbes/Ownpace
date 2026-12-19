@@ -435,6 +435,19 @@ test says why.
   that timed tries of a few milliseconds read 1,474 once for a process given a small share of four
   busy cores: a try longer than the slice a busy machine hands out can be cut in all five tries,
   so each try now stays well under a millisecond.
+- **2026-12-08, `apps/api/src/routes/a-grant-link-for-a-microsoft-account.unit.test.ts`**
+  (unit-tests on a hosted runner, the push run of `main`, once). No test failed: the `beforeAll`
+  that starts PGlite and applies both migration chains ran out of its 30 seconds. #2371 gave that
+  hook and two beside it 120 seconds. On 2026-12-18, of the 269 hooks that migrate, 242 had 120
+  seconds, those three among them, twelve had 180, and fifteen had less: four had 30 seconds and
+  eleven 60. Reproduced that day with a suite's own processes stopped for part of every 100 ms, on
+  a machine doing other work:
+  `support-paging`'s hook ran out of its 30 seconds in 4 runs of 4 when stopped for 90 ms, and
+  `a-voice-per-person`'s out of its 60 in 4 of 4 when stopped for 97, after passing its one run at
+  96. Unstopped, each file runs from start to end in under ten seconds. All fifteen now have 120
+  seconds, and 3 runs of 3 of each of those two passed under the same stops.
+  `scripts/a-fixture-with-ten-seconds.unit.test.ts`, which asked only that such a hook name a
+  limit, now holds every one to at least 120 seconds, as a number it can read.
 
 What they teach, for any test against a database or a clock:
 
@@ -453,6 +466,9 @@ What they teach, for any test against a database or a clock:
 - **A wall-clock budget measures the machine as well as the code.** A test that holds a growth
   rate compares two sizes on the same machine a moment apart, each at its least of several tries,
   and shows that its measure tells the two rates apart.
+- **A fixture's time limit is not a measurement.** It says when to give up on a hook, and what a
+  hook costs is the machine's as much as the code's: a hook that starts a database has at least
+  120 seconds, and one that runs out fails a run in which every assertion would have held.
 
 ## CI mapping (.github/workflows)
 - `ci.yml` — `detect-changes -> docs-hygiene + fixture-uuid-check + migration-lint + lint +
@@ -947,6 +963,26 @@ for status to be reported", with nothing queued in Actions to explain it. Full r
 from `hadolint.yml` are to be required, by the same rule turned round: each reports on every pull
 request, with no `paths:` filter, and fails on a finding (since workplan 0163 T5 for one of
 Semgrep's rules, since alpha.31 for a hadolint finding that is not known).
+
+**Every job says when to give up.** Each job of each workflow names a `timeout-minutes`, a whole
+number in the file, and none names more than 90, except `release.yml`'s `publish-images`, which
+waits up to 140 minutes for the Images run on a tag. A job that names none has GitHub's 360. Fifteen
+had none until 2026-12-18: every job of `ci.yml`, `e2e.yml`'s gate, `images.yml`'s `build`, the
+`security-scan` job and the artifact check. On 2026-12-13 the push run of `main` lost
+`integration-tests` 51 minutes into a job that takes 13, and it ended then only because GitHub
+noticed that its runner had stopped answering. Each of the fifteen now has about three times what
+it usually takes, at least twice its longest run that passed, and never under ten minutes, read
+from the runs created from 2026-12-08 to 2026-12-18; the comment beside each limit gives the two
+figures and what else the limit leaves room for. Ten and not five, because a connection to GitHub
+can wait five minutes and then succeed: on 2026-12-18 a checkout and two downloads of a release's
+archive did, `git` or `curl` gave the connection up after five minutes, the next attempt had its
+answer within seconds, and each job passed. A limit of five minutes cancels a job in that wait.
+`gitleaks` and `security-scan`, which fetch two archives and four that way, have 15, which outlasts
+two. At its limit GitHub cancels the job, which no gate reads as passed, and the steps that say
+`if: always()` still run.
+`scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with no limit, on one over the
+ceiling, and on one of the fifteen moved under its measured room, so a new job arrives with its
+number.
 
 **No `pull_request` trigger filters by base branch**, and a guard holds that —
 `every-pr-gets-checked.unit.test.ts`. A `branches: [main]` filter gives a pull request opened
