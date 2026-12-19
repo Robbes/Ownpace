@@ -4,6 +4,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.33] - 2026-12-19
+
+A maintenance release: a newer runtime, and the image scan's findings in the images built
+on Alpine accepted for a short time. Node is 26.15.0, nodejs.org's security release of 2026-12-09,
+with helmet 9.0.0, Dependabot's npm group and semver 7.8.6. BusyBox's CVE-2026-38754 and
+CVE-2026-124747 and krb5-libs' CVE-2026-137717 are fixed in Alpine's x86_64 index and not yet in its
+aarch64 index, so an arm64 build cannot take them: the owner accepted the 34 findings they make in
+six images until 2027-01-02, and the next release takes the fixes. The database, the pooler and the
+site's nginx keep alpha.30's images. A release the image scan would refuse now keeps an issue open
+on `main`, and the scan accepts Go's December findings inside Zitadel's and Gatus's own binaries
+until 2027-01-17, as the owner decided. Three documents catch up with the tree: the breach
+procedure says the credentials key has a rotation, `SECURITY.md` says the appliance's screens are
+served under a Content-Security-Policy, and the README says the managed jobs run on pg-boss in the
+worker. No migration, no job schema version (48) and no pg-boss version moves since alpha.32. Live
+takes this release from alpha.30, past alpha.31 and alpha.32 (the owner, 2026-12-18: *"Skip 32:
+yes"*), so its deploy applies their three migrations and is one-way.
+
 ### Changed
 
 - **Node 26.15.0, helmet 9.0.0 and Dependabot's npm group** (Dependabot, #2395 to #2397). Every
@@ -38,6 +55,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   - A unit test looked for a key's value (`abc`) in everything a refusal said, its stack's file
     paths included, and on the group's run a directory's hashed name under `node_modules` held
     `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
+
+- **CI's CodeQL action moves to v4.39.6** (#2394, Dependabot's actions group), in the three
+  workflows that analyse or upload with it. Nothing deployed changes.
+
+- **Three test files take scripts and comments out of HTML by scanning, not with regular
+  expressions** (#2392): two of the site's tests and one of the scripts' guards. Test files only.
 
 ### Security
 
@@ -87,6 +110,33 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   better-sqlite3's build: no range from outside reaches it. The three semver overrides in
   `pnpm-workspace.yaml` move to the three fixed versions, the lockfile to 7.8.6, and `pnpm audit`
   then reads nothing.
+
+### Fixed
+
+- **The breach procedure says the credentials key has a rotation** (workplan 0186). Its *Keys*
+  section still quoted `SECURITY.md` as saying the stored credentials have no rotation, after
+  alpha.32 gave the key one, so a leaked key would have sent every tester to their provider. It now
+  says what a leak asks for by what may have been read: the key alone (rotate it, by the runbook's
+  *Rotating the credentials key* or its *In an emergency* steps; no tester acts), the key and the
+  stored values together (every credential is treated as read and withdrawn at its provider; a
+  rotation does not undo that), and a stack on a release before alpha.32 (no rotation).
+  `scripts/a-procedure-that-said-no-rotation.unit.test.ts` holds the procedure, the runbook and
+  `SECURITY.md` together.
+
+- **`SECURITY.md` and the README say what runs today, and name nothing that is gone** (workplan
+  0158). It still said *"the appliance's screens send no policy yet"*, after alpha.32 gave the
+  appliance the managed app's policy, and `apps/web/README.md` said the same. Both now say what it
+  sends: the policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and
+  `Referrer-Policy: no-referrer` on every answer, and no HSTS, because it serves plain http and does
+  not end TLS. The page's supply-chain line still named the Trigger.dev SDK and images, ClickHouse,
+  MinIO and the tasks' Node, which alpha.18 removed; it now names what `.github/dependabot.yml`
+  ignores today and no pin that is gone. The README's *Status* still described every managed job
+  *"as a deployed Trigger.dev task"* with *"no worker container"*; it now says the jobs run on
+  pg-boss in the `worker` service (ADR-0054), lists `-worker` among the managed images, and says a
+  scheduled job drafts the month invoices by tier and makes none while `OWNPACE_BILLING_FROM` is
+  empty. `scripts/a-security-page-that-named-what-had-gone.unit.test.ts` holds both pages to the
+  headers the appliance sets, the stack files' image lines and services, Dependabot's ignores and
+  the images the workflow publishes.
 
 ## [0.2.0-alpha.32] - 2026-12-13
 
