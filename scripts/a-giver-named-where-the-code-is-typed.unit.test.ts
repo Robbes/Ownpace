@@ -17,7 +17,7 @@
  * `site/legal/privacy.nl.md`), under 1.0, edited in place. Since 2026-12-19
  * that paragraph is *Recommendations* / *Aanbevelingen*, and §5's row *A
  * recommendation*, in the words workplan 0177 T7 drafted (the owner, *"D: yes
- * and now"*; `four-changes-that-waited-for-the-lawyer.unit.test.ts`). The
+ * and now"*; `four-changes-that-waited-for-the-lawyer`). The
  * giver's name stays in both. This holds:
  *
  *   - each text says that whoever types the code sees the giver's name, if

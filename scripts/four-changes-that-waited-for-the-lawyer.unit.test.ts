@@ -34,7 +34,7 @@
  * lines on purpose. White space is made single before comparing, as the
  * texts wrap their lines. The link page's sentence above the two links (0176
  * D18) is the app's, and its own test holds it
- * (`a-link-page-that-asks-one-thing-at-a-time.unit.test.tsx`).
+ * (`a-link-page-that-asks-one-thing-at-a-time`).
  */
 
 import { describe, it, expect } from 'vitest';

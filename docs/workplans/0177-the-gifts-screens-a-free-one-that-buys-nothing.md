@@ -15,8 +15,10 @@ the giver's name stays in it. §5's row and §9's row say *A recommendation* / *
 §5's with T9's purpose kept. §5 also no longer says that a person decides every request: a person
 decides every request made without a code, and a code lets its person in at once, on the
 recommendation of the member who made it. Whether that, and the door's *full* at the ceiling, are
-decisions by automated means alone stays a question for the lawyer. Built on the branch
-`a34-local-legal-texts`, not merged; the owner reads the Dutch in the pull request first.
+decisions by automated means alone stays a question for the lawyer. §4.4's paragraph on a request
+for access still says that it keeps our decision and who made it; for a request with a code nobody
+made one (managed 0066), and no draft covers that sentence, so its words are the owner's to choose.
+Built, not merged; the owner reads the Dutch in the pull request first.
 
 **2026-12-12: T9 merged for alpha.32.** Managed 0072 and the giver's name merged at 23:02:39 UTC as
 #2360 (`898c221b`), after the one-way batch, #2364, at 22:07:19. On its head `fa5f5b36`, with `main`

@@ -20,6 +20,12 @@
   back, so the giver can tell, goes. §5's row and §9's row say a recommendation. §5's sentence on
   automated decisions says that a person decides every request for access made without a code,
   and that a code lets its person in at once, on the recommendation of the member who made it.
+  For the lawyer, with question 22 (c): whether a code that lets its person in at once, and the
+  door's "full" at the Alpha's ceiling, are decisions by automated means alone (Art. 22(1)). §5's
+  next sentence still names the lock as the only thing that happens by itself. Left for the owner:
+  §4.4's request paragraph still says it keeps our decision and who made it; for a request with a
+  code, nobody made one (managed migration 0066). No draft covers that sentence, so it stands, and
+  its words are the owner's to choose.
   (b) §3 says that only private individuals take part, as the Alpha conditions' §1 now says
   (workplan 0176 D19). §3's household case is unchanged: whether helping an acquaintance stays a
   personal activity is still a question for the lawyer.

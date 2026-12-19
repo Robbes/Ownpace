@@ -19,9 +19,10 @@ so the texts stay 1.0, edited in place.
   part as a private individual, with your own accounts, or those of family and acquaintances you
   help.* / *Alleen particulieren. U doet mee als particulier, met uw eigen accounts, of die van
   familie en kennissen die u helpt.* Privacy §3 cites §1 and says *only private individuals*. The
-  tester guide's own bullet under *Wat de Alpha is* still says *Alleen voor huishoudens* and *uw
-  gezin*; the guide names acquaintances once (point 5 of
-  `a-site-that-says-what-a-persons-page-says`), so that bullet's words are the owner's to choose.
+  tester guide's bullet under *What the Alpha is* / *Wat de Alpha is* still says *Households
+  only* / *Alleen voor huishoudens* and *your family's* / *uw gezin*; the guide names
+  acquaintances once (point 5 of `a-site-that-says-what-a-persons-page-says`), so that bullet's
+  words are the owner's to choose.
   The legal texts still say *gezinslid* / *a family member* for the person a link goes to.
 - **D18 (b)'s sentence on the link page**: *How Ownpace handles your data:* / *Zo gaat Ownpace
   met uw gegevens om:* (with *je*: *Zo gaat Ownpace met je gegevens om:*), where it said *By
@@ -30,8 +31,7 @@ so the texts stay 1.0, edited in place.
   anything?
 - **Still for the lawyer:** whether helping an acquaintance stays a personal activity (Art.
   2(2)(c)), and the window on a stop (D6).
-- Built on the branch `a34-local-legal-texts`, not merged; the owner reads the Dutch in the pull
-  request first.
+- Built, not merged; the owner reads the Dutch in the pull request first.
 
 **2026-12-06: the merged rows brought up to date.** Read from GitHub: step A merged as #2180
 (`fdff4256`, 2026-11-26 17:45 UTC), D15 (a) and D16 (a) as #2189 (`deae2a1f`, 18:47 UTC), step B
