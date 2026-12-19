@@ -38,13 +38,13 @@ change, a machine builds the site's nginx again at its first `up` (its name move
 BusyBox 1.37.0-r32 from its platform's Alpine index. Alpine's x86_64 index no longer serves it, and
 Alpine's aarch64 index stops the day it serves r35 (Alpine keeps only its newest build), the day
 #2400 waits for. So this change ships in the same release as #2400. A release that carries it
-without #2400 builds the site's nginx only on a platform whose Alpine index still serves r32;
-elsewhere `up` stops at the build, before it touches the running site, and on live the site step
-fails, so the deploy does not take (`docs/managed-bring-up.md`, *When the build cannot take the
-packages*). The entry below says the three images built on a machine keep alpha.30's names: for the
-site's nginx that holds for alpha.33 only, and #2400 moves all three. #2400, when brought up to
-date, keeps the site's RUN to BusyBox's three at their floors, and has no web OpenSSL RUN left to
-keep.
+without #2400 builds the site's nginx only on a platform whose Alpine index still serves r32. On
+any other, `up` stops at the build, before it touches the running site, and a deploy of live on
+such a platform stops at its site step and does not take (`docs/managed-bring-up.md`, *When the
+build cannot take the packages*). The entry below says the three images built on a machine keep
+alpha.30's names: for the site's nginx that holds for alpha.33 only, and #2400 moves all three.
+#2400, when brought up to date, keeps the site's RUN to BusyBox's three at their floors, and has no
+web OpenSSL RUN left to keep.
 
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
