@@ -5647,10 +5647,12 @@ checkout. The move to schema 49 (pg-boss 12.42.1; workplan 0119,
 2026-12-19) is the first whose work is not all in the migration's
 transaction: that transaction queues one index build in `pgboss.bam`, and
 the worker runs it once it has started (`CREATE INDEX CONCURRENTLY` of
-`job_common_i18`, which holds up no write). After that deploy,
-`SELECT version FROM pgboss.version` reads 49 and
-`SELECT status FROM pgboss.bam WHERE version = 49` reads `completed`.
-The deploy from alpha.17 to
+`job_common_i18`, which holds up no write). After that deploy, read as
+`deploy-live.sh` reads pg-boss's queue (as the owner the postgres image
+created, over the `postgres` service's own socket: no grant on `pgboss`'s
+tables goes to `app_user`), `SELECT version FROM pgboss.version` reads 49,
+`SELECT status FROM pgboss.bam WHERE version = 49` reads `completed`, and
+`pgboss.job_common_i18` is valid in `pg_index`. The deploy from alpha.17 to
 alpha.18 is the owner's, once: *Trigger.dev's plane, removed*, below.
 
 #### alpha.32: stored credentials in format 2, one-way

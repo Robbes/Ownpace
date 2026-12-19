@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The managed edition's job runner is on pg-boss 12.42.1, from 12.41.0, and its job schema moves
+  from version 48 to 49, one way** (workplan 0119). pg-boss's migration adds one partial index,
+  `job_i18`, for a fetch by group that the runner does not use. In one transaction under its own
+  lock, it replaces `create_queue()` and queues the index's build. The worker then builds it with
+  `CREATE INDEX CONCURRENTLY`, which holds up no read or write. The runner's
+  `PG_BOSS_SCHEMA_VERSION` is 49, so a worker or API of an earlier release refuses the migrated
+  schema rather than run on it. The deploy to this release is therefore one-way, which
+  `deploy-live.sh` says; the way back is the copy taken before it.
+
 ## [0.2.0-alpha.33] - 2026-12-19
 
 A maintenance release: a newer runtime, and the image scan's findings in the images built
