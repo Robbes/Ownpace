@@ -663,43 +663,54 @@ services:
     # (managed) on its branch, and the owner's hand check there, as for
     # v4.20.5.
     #
-    # v4.22.0, from the pin watch (issue #2266), past v4.20.7, v4.20.8 and
-    # v4.21.0, read on 2026-12-12 from upstream's release notes, and from
-    # cmd/setup, go.mod and cmd/defaults.yaml at both tags. In what runs here:
-    # the event store writes its projections' cursors twice for rolling
-    # upgrades (v4.20.7) and no longer locks projection tables whose indices
-    # exist (v4.21.0), and the authorization's fields table is fixed
-    # (v4.22.0). v4.20.8's six security fixes tighten checks this stack does
-    # not reach: a password-reset code returned by the API needs user.write,
-    # user grants are written in the caller's organisation, project
-    # memberships hold project roles only, a user id can no longer be used in
-    # two organisations, login v2's external sign-in returns only to a trusted
-    # host, and the SAML attribute authority is gone. The API reads only the
-    # provider's keys, and setup-zitadel.sh writes no grant and no membership.
-    # The rest is login v2 and the console, which do not run here, metrics,
-    # and two faster queries. cmd/setup gains steps 81 and 82 and the step
-    # that finishes the projections' cursors, and no longer holds the v4.20
-    # line's step 77, so the move is one-way for the identity provider's
-    # database. go.mod moves etree to v1.7.1 and saml to v0.4.2 and adds an
-    # HTML sanitizer (bluemonday); x/net is v4.20.6's, so its CVE-2026-78661
-    # stays (scripts/image-scan-accepted.json, until 2027-01-01).
-    # cmd/defaults.yaml keeps the service ping's default and the telemetry
-    # switch; it drops two metric instruments by default and gains the
-    # notifier's operator rules for SMTP providers, none by default
-    # (`SMTPRules: []`). So the rule that holds back mail to reserved domains
-    # (example.com, .test, .invalid and the like) applies nowhere here, and
-    # the smoke's mail to an `example.invalid` address still reaches the
-    # catcher. Its images, read through ghcr.io's registry on 2026-12-12
+    # v4.22.1, from the pin watch (issue #2266), past v4.20.7, v4.20.8, v4.21.0
+    # and v4.22.0. Those four were read on 2026-12-12 from upstream's release
+    # notes, and from cmd/setup, go.mod and cmd/defaults.yaml at their tags. In
+    # what this stack runs: the event store writes its projections' cursors
+    # twice for rolling upgrades (v4.20.7) and no longer locks projection
+    # tables whose indices exist (v4.21.0), and the authorization's fields
+    # table is fixed (v4.22.0). v4.20.8's six security fixes tighten checks
+    # this stack does not reach: a password-reset code returned by the API
+    # needs user.write, user grants are written in the caller's organisation,
+    # project memberships hold project roles only, a user id can no longer be
+    # used in two organisations, login v2's external sign-in returns only to a
+    # trusted host, and the SAML attribute authority is gone. The API reads
+    # only the provider's keys, and setup-zitadel.sh writes no grant and no
+    # membership. The rest is login v2 and the console, which this stack does
+    # not run, metrics, and two faster queries. cmd/setup gains steps 81 and 82
+    # and the step that finishes the projections' cursors, and no longer holds
+    # the v4.20 line's step 77, so the move is one-way for the identity
+    # provider's database. go.mod moves etree to v1.7.1 and saml to v0.4.2 and
+    # adds an HTML sanitizer (bluemonday). cmd/defaults.yaml keeps the service
+    # ping's default and the telemetry switch; it drops two metric instruments
+    # by default and gains the notifier's operator rules for SMTP providers,
+    # none by default (`SMTPRules: []`). So the rule that holds back mail to
+    # reserved domains (example.com, .test, .invalid and the like) applies
+    # nowhere in this stack, and the smoke's mail to an `example.invalid`
+    # address still reaches the catcher.
+    # v4.22.1 itself was read on 2026-12-19. Its release notes were not read,
+    # and the Go module proxy does not serve its tag: upstream's go.mod names
+    # the module without /v4. So cmd/setup, go.mod and cmd/defaults.yaml were
+    # read on upstream's v4.x branch, which its .releaserc.js releases 4.x
+    # from, at its head 1b27e35f (2026-12-16). They hold all of the above as
+    # v4.22.0 did: cmd/setup's last step is still 82, the defaults still ship
+    # `LoginV2.Required: true`, and go.mod still names toolchain go1.26.10,
+    # golang.org/x/net v0.61.0 and github.com/klauspost/compress v1.19.1. The
+    # image scan of draft #2404 read v4.22.1's binary on 2026-12-18 with the
+    # same three, and with the nine findings scripts/image-scan-accepted.json
+    # accepts in Zitadel's image until 2027-01-17, and no other critical or
+    # high finding. Its images, read through ghcr.io's registry on 2026-12-19
     # without being run: per platform, the two base layers are v4.20.6's byte
-    # for byte, and the layer that holds the binary grows by 163,389 bytes
-    # (linux/amd64) and 148,039 bytes (linux/arm64) compressed. Published
-    # 2026-12-09 at 10:30 UTC, so past its three-day floor. The owner said yes
-    # on 2026-12-06 to moving it in alpha.32 ("2 yes", when v4.21.0 was the
-    # newest), and v4.22.0 is taken in its place. It takes the route issue
-    # #2266 gives: the OTA instance's `zitadel` database dumped by hand first
-    # (2026-12-12, on v4.20.6), E2E (managed) on its branch, and the owner's
-    # hand check there, as for v4.20.6.
-    image: ghcr.io/zitadel/zitadel:v4.22.0
+    # for byte, and the layer that holds the binary grows by 159,154 bytes
+    # (linux/amd64) and 150,233 bytes (linux/arm64) compressed. The pin watch
+    # did not list it on 2026-12-15, and #2404 pulled it on 2026-12-18 at 19:44
+    # UTC, so its three-day floor ends by 2026-12-21 at 19:44 UTC at the
+    # latest. The owner said yes on 2026-12-19 to moving it in alpha.34
+    # ("A: yes"). It takes the route issue #2266 gives, after alpha.33's tag:
+    # the OTA instance's identity provider dumped by hand with
+    # deploy/compose/dump-idp.sh right before E2E (managed) on its branch, and
+    # the owner's hand check there, as for v4.20.6.
+    image: ghcr.io/zitadel/zitadel:v4.22.1
     container_name: ${COMPOSE_PROJECT_NAME}-idp
     restart: unless-stopped
     logging: *logging

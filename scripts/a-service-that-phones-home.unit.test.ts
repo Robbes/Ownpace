@@ -321,7 +321,7 @@ interface Row {
   readonly holds?: (svc: Service, entry: Entry) => string[];
 }
 
-const ZITADEL = 'ghcr.io/zitadel/zitadel:v4.22.0';
+const ZITADEL = 'ghcr.io/zitadel/zitadel:v4.22.1';
 const MAILPIT =
   'axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721';
 /**
@@ -373,7 +373,7 @@ function builtFrom(svc: Service, entry: Entry): { from?: string; problems: strin
 export const SWITCHED: Readonly<Record<string, Row>> = {
   'deploy/compose/managed.yml:zitadel': {
     readAt: ZITADEL,
-    why: 'a daily service ping with instance domains and resource counts, to zitadel.com (cmd/defaults.yaml at v4.19.2, unchanged at v4.19.4, its ServicePing and Telemetry unchanged at v4.19.5, v4.20.0, v4.20.1, v4.20.2, v4.20.3, v4.20.4 and v4.20.5, whose one commit after v4.20.4 is in apps/login alone, at v4.20.6, whose one change there is a comment under the error log\'s stack traces, and at v4.22.0, which adds two metric instruments dropped by default and the notifier\'s rules for SMTP providers, none by default)',
+    why: 'a daily service ping with instance domains and resource counts, to zitadel.com (cmd/defaults.yaml at v4.19.2, unchanged at v4.19.4, its ServicePing and Telemetry unchanged at v4.19.5, v4.20.0, v4.20.1, v4.20.2, v4.20.3, v4.20.4 and v4.20.5, whose one commit after v4.20.4 is in apps/login alone, at v4.20.6, whose one change there is a comment under the error log\'s stack traces, at v4.22.0, which adds two metric instruments dropped by default and the notifier\'s rules for SMTP providers, none by default, and on upstream\'s v4.x branch, which v4.22.1 is released from, as it stood on 2026-12-19)',
     holds: (svc) => zitadelProblems(environmentOf(svc)),
   },
   'deploy/compose/managed.yml:mailpit': {
