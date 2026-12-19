@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **The appliance reads the mapping the quickstart has you write** (#2427, workplan 0010). The
+  quickstart has a person copy the template to `deploy/selfhost/config/mapping.json` on the host,
+  but `compose.yml` mounted only the state volume, so the appliance read the image's own
+  `/data/config`, which holds only the template, and started with no migration. `compose.yml` now
+  mounts `./config` read-only at `/data/config`, and the launcher only reads that folder: one it
+  cannot read stops it, by name. **The checkout and the image go together:** an image built from
+  2026-08-06 until this change checks that it can write that folder, so on the new `compose.yml`
+  it stops with *The appliance cannot write its config directory*. The quickstart's *Upgrades* and
+  Troubleshooting say what to do.
+
 ## [0.2.0-alpha.33] - 2026-12-19
 
 A maintenance release: a newer runtime, and the image scan's findings in the images built
