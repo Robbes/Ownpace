@@ -4,6 +4,41 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Node 26.15.0, helmet 9.0.0 and Dependabot's npm group** (Dependabot, #2395 to #2397). Every
+  release here is past the three-day floor.
+  - **Node 26.15.0** (#2395), nodejs.org's security release of 2026-12-09, in the api's, worker's,
+    appliance's and web build's `FROM node:` line (`node:26.15.0-trixie-slim`, pushed 2026-12-09).
+    It fixes 17 CVEs, four of them rated high: one in HTTP/2 (a file handle let go during a read),
+    two in TLS (`authorized` kept across a renegotiation, and bracketed IPv6 server identities)
+    and one in crypto (a passphrase prompt while parsing a public PEM key). The Windows
+    payload's `node.exe` moves with it: `NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs`
+    holds the two sums the release's `SHASUMS256.txt` gives, and `scripts/node-release/` that list
+    and its signature, which `gpgv` reads as good with the pinned keyring, by the key that signed
+    26.14.0's. The clear-signed copy in nodejs.org's release announcement is good by the same key
+    and gives the same 34 lines, and each `node.exe`, downloaded and hashed, has its sum.
+  - **helmet 9.0.0** (#2397), the API's security headers. Its breaking changes are all in options
+    (a Content-Security-Policy directive's value must be a string, an array or a `Set`; HSTS's
+    `max-age` must be under about 100 years; an empty `Referrer-Policy` is refused; Node 22 or
+    later). The API mounts `helmet()` with no options, and 9.0.0's defaults set the same 13
+    headers, with the same values, as 8.3.0's.
+  - **The npm minor-and-patch group, 17 updates** (#2396): croner 11.1.0, `@types/node` 26.6.12,
+    `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint`
+    8.75.0, jsdom 31.2.0, nodemailer 10.6.6, `playwright-core` 1.66.0, undici 8.14.1,
+    express-rate-limit 8.7.6, jose 6.3.1, `@tanstack/react-query` and
+    `@tanstack/react-query-devtools` 5.108.7, lucide-react 1.90.0, react-router 8.5.4,
+    `@testing-library/user-event` 14.6.15 and vite 8.4.2. nodemailer 10.6.5 drops a caller's
+    headers when its own fetch follows a redirect to another origin; the senders here never reach
+    that fetch, since an attachment arrives as base64 content and SMTP signs in with a password.
+  - **PGlite's dump tool stays 0.5.1, with PGlite 0.6.1.** The group also offered
+    `@electric-sql/pglite-tools` 0.5.3, which pairs with PGlite 0.6.3. Dependabot now offers the
+    two together, in a group of their own (`.github/dependabot.yml`), so a release of the tool
+    never comes without the engine it pairs with.
+  - A unit test looked for a key's value (`abc`) in everything a refusal said, its stack's file
+    paths included, and on the group's run a directory's hashed name under `node_modules` held
+    `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
+
 ### Security
 
 - **A release the image scan would refuse is an issue, no longer only a warning in a green run**
@@ -27,6 +62,31 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the same day in the owner's same words.
   `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries. Nothing deployed
   changes.
+
+- **The image scan accepts the 34 BusyBox and krb5 findings whose fix Alpine's aarch64 index does
+  not serve yet, in six images, to 2027-01-02** (workplan 0119; the owner, 2026-12-19: *"Accept, tag
+  now"*). Alpine fixed CVE-2026-38754 in BusyBox 1.37.0-r33, CVE-2026-124747 in 1.37.0-r35
+  (1.38.0-r12 for Alpine 3.25) and CVE-2026-137717 in `krb5-libs` 1.22.4-r0. Its x86_64 index serves
+  1.37.0-r35, 1.38.0-r12 and 1.22.4-r0 and its aarch64 index does not yet, so an arm64 build cannot
+  take them, and CI builds every one of these images on GitHub's arm64 runner (`images.yml`, and the
+  image scan's own builds): nothing of ours can fix it today. The image scan of `main` reads them 34
+  times in six images: the site's nginx, the web image, the two databases, the pooler and GoAccess
+  (#2406). Read from public summaries of the three, against how each image runs in our stacks: the
+  shell flaw needs crafted input, and no file here hands a shell anything from outside; the `wget`
+  flaw is in FTP resume, and `wget` asks over plain HTTP alone here, in two health checks, each
+  against `http://127.0.0.1:80/`, and in the incident runbook's one command, against the stack's own
+  API; the krb5 flaw is in the KDC, Kerberos's server, and no stack runs one. The fixes are ready in
+  #2400 and merge when Alpine's aarch64 index serves them: the next release takes them.
+  `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 57 entries. Nothing deployed
+  changes.
+
+- **semver 7.8.6, past GHSA-rfgr-cjwv-66j6** (a ReDoS in range parsing, moderate; its fixes, 5.7.3,
+  6.3.2 and 7.8.6, were published on 2026-11-02, and `pnpm audit` and Dependabot listed it on
+  2026-12-18). The tree's one semver, 7.8.5, comes through jsonwebtoken (the api's and
+  msal-node's), which compares only Node's own version with it, against fixed ranges, and through
+  better-sqlite3's build: no range from outside reaches it. The three semver overrides in
+  `pnpm-workspace.yaml` move to the three fixed versions, the lockfile to 7.8.6, and `pnpm audit`
+  then reads nothing.
 
 ## [0.2.0-alpha.32] - 2026-12-13
 

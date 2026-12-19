@@ -47,7 +47,7 @@
 # because the Node 26 image ships none: apps/api/Dockerfile says why, and the
 # line is the same string in all three Dockerfiles.
 
-FROM node:26.14.0-trixie-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS base
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS base
 ENV PNPM_HOME=/pnpm
 ENV PATH=$PNPM_HOME:$PATH
 RUN npm install -g --omit=dev corepack@0.36.0 && corepack enable
