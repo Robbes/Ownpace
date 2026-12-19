@@ -1428,7 +1428,7 @@ jobs:
   #   Schemathesis                   (schemathesis.yml, workplan 0178 T8)
   #
   # every-pr-check-is-classified.unit.test.ts holds this list to its own
-  # (REQUIRED_OUTSIDE_CI), since 2026-12-18: until then nothing did, and it
+  # (REQUIRED_OUTSIDE_CI), since 2026-12-19: until then nothing did, and it
   # named four where the ruleset held six beside this one. Which of them the
   # ruleset holds, and since when, is docs/testing.md's "Required status
   # checks" paragraph.
