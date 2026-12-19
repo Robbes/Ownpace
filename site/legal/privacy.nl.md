@@ -6,6 +6,15 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-19 (the owner, that day: "D: yes and now", to four parked
+  changes going in now rather than after the lawyer): *Cadeaus* is *Aanbevelingen* (a code lets its
+  person in at once, workplan 0177 T7; #2198's sentence that a declined request with a code lets the
+  giver recommend someone else stays out, the owner, the same day: "drop the §4.4 sentence"), §5's
+  and §9's rows follow, and §5 says that a person decides every request made without a code; §3 says
+  *alleen particulieren*, as the Alpha conditions' §1 now does (workplan 0176 D19); §4.6 keeps how a
+  person's own pages speak to them, and gains a bullet on what those pages show of the member who
+  sent the link (workplan 0176 T10). The Last updated line moved to 2026-12-19. privacy.md's
+  briefing has what changed and why.
   Still 1.0, edited in place on 2026-12-08 (the owner, 2026-12-06: "We have no users yet, so text
   versioning stayes 1.0"; "4 yes" to workplan 0177's T9; and "2360: ok" on 2026-12-08): *Cadeaus*
   gains one sentence, that whoever types the code sees the giver's name, if the giver gave one, on
@@ -62,7 +71,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-08
+**Laatst bijgewerkt:** 2026-12-19
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -125,7 +134,7 @@ het ervan af wie er migreert:
   voeren die u instelde (§5), de subverwerkerslijst in §7 en de bewaartermijnen in §9 gelden
   onverkort voor u, en de beloften van §2 blijven staan.
 
-**Tijdens de Alpha** doen alleen huishoudens mee (§1 van de Voorwaarden voor de Alpha). Voor de
+**Tijdens de Alpha** doen alleen particulieren mee (§1 van de Voorwaarden voor de Alpha). Voor de
 inhoud van uw migratie geldt dus het tweede geval, en er speelt geen verwerkersovereenkomst.
 
 Een mailbox bevat ook **andere mensen** — de correspondenten die u schreven, en de mensen in uw
@@ -256,15 +265,17 @@ betaaldienstverlener (§7); **wij vragen of bewaren uw kaartnummer niet**. Vult 
 waarheen uw facturen worden gestuurd — dan bewaren we die tot uw gegevens worden gewist, en laat
 u de app een btw-nummer controleren, dan gebeurt dat bij de VIES-dienst van de Europese Commissie.
 
-**Cadeaus.** Als iemand in de Alpha u een plaats cadeau geeft, bewaren we wie het gaf, een
-vingerafdruk van de code (nooit de code zelf), de taal van de kaart, wanneer het werd gemaakt, tot
-wanneer het geldig is, en wanneer het werd gebruikt en voor welke aanvraag, of wanneer het werd
-ingetrokken. Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die
-pagina, en in de e-mail waarmee die wordt toegelaten. We bewaren geen naam, adres of boodschap van
-degene voor wie het is. Gebruikt u een
-code, dan bewaren we uw aanvraag zoals elke aanvraag, gemarkeerd als cadeau van de gever. Wijzen
-wij uw aanvraag af, dan krijgt de gever het cadeau terug, en kan die dus merken dat u niet bent
-toegelaten. Een cadeau wordt verwijderd met de organisatie van de gever.
+**Aanbevelingen.** Als iemand in de Alpha u aanbeveelt, bewaren we wie u aanbeval, een vingerafdruk
+van de code (nooit de code zelf), de taal van de kaart, wanneer die werd gemaakt, tot wanneer die
+geldig is, en wanneer die werd gebruikt en voor welke aanvraag, of wanneer die werd ingetrokken.
+Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die pagina, en in de
+e-mail waarmee die wordt toegelaten. We bewaren geen naam, adres of boodschap van degene voor wie
+die is. Gebruikt u een code, dan wordt u meteen toegelaten: we bewaren uw aanvraag zoals elke
+aanvraag die is toegekend, gemarkeerd als aanbeveling van de gever, en de gever ziet dat de code is
+gebruikt. Zegt u bij het gebruiken van de code dat uw e-mailadres een Google-account is waar u weg
+wilt, dan bewaren we dat antwoord bij uw aanvraag, en zetten we het adres op de lijst van
+testgebruikers die Google voor onze app bijhoudt (§6). Een aanbeveling wordt verwijderd met de
+organisatie van de gever.
 
 ### 4.5 Support en operationele logs
 
@@ -440,8 +451,9 @@ herkenbaar is.
 Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren we over hen.
 
 - **De mensen voor wie u migreert.** Om iemands migraties bij elkaar te houden, geeft u die persoon
-  een naam, en als u wilt een e-mailadres voor de toegangslinks. We bewaren beide tot u die persoon
-  verwijdert of uw gegevens worden gewist.
+  een naam, en als u wilt een e-mailadres voor de toegangslinks, en hoe de eigen pagina's die
+  persoon aanspreken: Nederlands met *u*, Nederlands met *je*, of Engels. We bewaren alle drie tot u
+  die persoon verwijdert of uw gegevens worden gewist.
 - **Een gezinslid van wie u het account migreert.** Stuurt u die persoon een toegangslink, dan
   logt die zelf in bij de eigen aanbieder en geeft die Ownpace zelf toegang, vanaf een pagina
   die zegt wie het vroeg, van welk account en naar waar. Of, voor een account dat met een
@@ -459,6 +471,13 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
   het wat wij bewaren onbruikbaar, en verwijderen we haar wanneer u de migratie verwijdert of uw
   gegevens worden gewist. Om een Google-account te koppelen, moet het adres ook op de lijst van
   testgebruikers bij Google staan (§6).
+- **U, op de pagina's van de mensen naar wie u een link stuurt.** Geeft u bij *Team & organisatie*
+  een eigen naam en telefoonnummer op, dan tonen de pagina's van de mensen naar wie u een link
+  stuurt die: uw naam, en uw nummer om na te gaan, of dat van uw organisatie als u er geen opgaf.
+  De pagina van de link toont ook het adres waarmee u inlogt; de voortgangspagina toont geen adres
+  van u. Voor een kopie naar een account dat uw organisatie instelde, zegt de voortgangspagina dat u
+  de kopie daar ook kunt openen. Uw naam en nummer blijven tot u ze verwijdert, de organisatie
+  verlaat, of de gegevens ervan worden gewist.
 - **Mensen met wie u bestanden, mappen of agenda's deelde.** Laat u de app uw delingen
   nakijken, dan houdt die een lijst bij van wie bij uw oude aanbieder toegang had tot wat: hun
   adres, de naam van het bestand, de map of de agenda, en hun rol. Laat u de app hen vertellen
@@ -491,7 +510,7 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
 |---|---|---|
 | Toegangsgegevens, register, de telling bij het controleren van uw migratie | De migratie uitvoeren die u hebt gevraagd | Overeenkomst, inclusief stappen die u vooraf vraagt (art. 6 lid 1 sub b) — op uw instructie als verwerker voor een organisatie; als verwerkingsverantwoordelijke bij een migratie voor uw gezin (§3) |
 | Uw aanvraag voor toegang | Besluiten of we u toelaten, en u dat laten weten | Stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
-| Een cadeau (§4.4) | Een lid een plaats laten geven, een aanvraag als cadeau herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
+| Een aanbeveling (§4.4) | Een lid iemand laten aanbevelen, die persoon toelaten, een aanvraag als die aanbeveling herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |
 | Uw account en inlogaccount, facturen, gebruikscijfers | De dienst leveren, zorgen dat u zich veilig kunt aanmelden, en factureren | Overeenkomst (art. 6 lid 1 sub b); wettelijke plicht voor het bewaren van facturen (art. 6 lid 1 sub c). Tijdens de Alpha geen facturen |
 | De vastlegging van mislukte pogingen, en de blokkering van uw inlogaccount na 10 verkeerde wachtwoorden op rij (§4.4) | Uw inlogaccount beschermen tegen gebruik door een ander | Gerechtvaardigd belang (art. 6 lid 1 sub f) — dat van u evenzeer als dat van ons |
 | Uw Google-adres op de lijst van testgebruikers bij Google (Alpha) | Google de koppeling laten toestaan waar u om vraagt | Overeenkomst (art. 6 lid 1 sub b) |
@@ -510,8 +529,9 @@ taal en een paar keuzes; zelf plaatst ze geen cookie, en deze website ook niet. 
 plaatst de cookies die nodig zijn voor het aanmelden. Deze website laadt niets van andere servers.
 
 We nemen geen besluit over u dat alleen op geautomatiseerde verwerking berust: over elke aanvraag
-voor toegang beslist een mens. Alleen de blokkering na 10 verkeerde wachtwoorden op rij (§4.4)
-gebeurt vanzelf, en die heffen wij op als u daarom vraagt. Om mee te doen, geeft u ons uw
+voor toegang zonder code beslist een mens, en met een code wordt u meteen toegelaten, op aanbeveling
+van het lid dat die code maakte (§4.4). Alleen de blokkering na 10 verkeerde wachtwoorden op rij
+(§4.4) gebeurt vanzelf, en die heffen wij op als u daarom vraagt. Om mee te doen, geeft u ons uw
 e-mailadres; om tijdens de Alpha een Google-account te koppelen, geeft u ons ook het adres daarvan.
 Zonder die gegevens kunnen we u niet toelaten, of dat account niet koppelen.
 
@@ -811,7 +831,7 @@ die bestemming koos. We laten u de bestemming zien voordat er iets wordt weggesc
 | De blokkering van uw inlogaccount na 10 verkeerde wachtwoorden op rij (§4.4) | Tot wij uw inlogaccount op uw verzoek weer vrijgeven, of tot het wordt verwijderd. |
 | De geschiedenis die onze inlogdienst van uw inlogaccount bijhoudt: elke wijziging eraan, zoals uw naam en e-mailadres zoals ze waren en een tweede stap of passkey die u toevoegde, ook nadat u die verwijderde; uw inlogmomenten; en elke mislukte poging, zoals een verkeerd wachtwoord (§4.4) | Zolang we deze inlogdienst draaien, omdat die ze niet kan verwijderen. Het verwijderen van uw inlogaccount voegt een regel aan die geschiedenis toe; het verwijdert de eerdere niet. |
 | Uw aanvraag voor toegang (§4.4) | Zolang die openstaat. Afgewezen: verwijderd 30 dagen na ons besluit. Toegekend: bewaard bij uw account, en daarmee gewist. |
-| Een cadeau (§4.4) | Tot de organisatie van de gever wordt verwijderd. |
+| Een aanbeveling (§4.4) | Tot de organisatie van de gever wordt verwijderd. |
 | Een inlogaccount dat iemand op onze inlogpagina aanmaakte maar dat we nooit hebben toegelaten, en dat dus niets opent (§4.4) | 30 dagen nadat het is aangemaakt, tenzij een aanvraag voor toegang met dat adres nog openstaat. |
 | Het inlogaccount van iemand die uit een organisatie is verwijderd en van geen enkele organisatie meer lid is (§4.4) | 7 dagen nadat die persoon is verwijderd, tenzij een aanvraag voor toegang of een uitnodiging met dat adres nog openstaat. |
 | Supportmail en probleemmeldingen, en de kopieën van de eigen mail van de dienst in dezelfde mailbox (§4.5) | Tot de vraag of het probleem is afgehandeld, en daarna nog 6 maanden. Hetzelfde geldt voor de kopieën van de eigen mail van de dienst. Dan verwijderd uit de mailbox. |

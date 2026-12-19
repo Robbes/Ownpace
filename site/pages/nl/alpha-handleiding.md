@@ -23,12 +23,17 @@
      file never names an app's address.
 
      Not a contract: the Alpha conditions (site/legal/alpha.nl.md) bind, and
-     this page promises nothing they or the code do not, but for one
-     sentence the owner chose to ship in alpha.21 before the lawyer's read
-     (0176 D19): "Zo werkt het voor familie en kennissen die u helpt." The
-     conditions say "uw gezin" until their next version, which the lawyer
-     reads together with that sentence. Until then, where the two differ,
-     the conditions apply, as this page's first lines say.
+     this page promises nothing they or the code do not. The owner chose to
+     ship one sentence in alpha.21 before the lawyer's read (0176 D19): "Zo
+     werkt het voor familie en kennissen die u helpt." Since 2026-12-19 the
+     conditions' §1 says the same, under 1.0, before the lawyer too (the
+     owner, 2026-12-19: "D: yes and now"): "Alleen particulieren. U doet mee
+     als particulier, met uw eigen accounts, of die van familie en kennissen
+     die u helpt." This page's bullet under "Wat de Alpha is" still reads
+     "Alleen voor huishoudens" and "uw gezin": the page names acquaintances
+     once, in the family member's part, so that bullet's words are the
+     owner's to choose. Where the two differ, the conditions apply, as this
+     page's first lines say.
 
      The target folder is promised for mail, and for files only on a WebDAV
      or Nextcloud destination: only the WebDAV writer applies the folder to
