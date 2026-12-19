@@ -4,6 +4,32 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19, later: the checker's remedy names the file, and its `--fix` follows a linked
+`.env`.** Found while preparing T7's sheet, on the path an operator takes when
+`rotate-secret-key.sh check` says the api and the worker hold different keys.
+- **The remedy named no file.** `check-env-agreement.sh` takes the file as its argument, and
+  without one it prints its usage and exits 64. Every place that sent an operator to it left the
+  file out: `rotate-secret-key.sh`'s `--help` and five of its messages, the runbook's *Rotating
+  the credentials key* (step 5 and its table), §8's table here, and the read-only run of 0167 T10
+  as 0146 and 0167 state it. Each now names it as the scripts run, from the checkout root:
+  `./deploy/compose/check-env-agreement.sh deploy/compose/.env`, with `--fix` before the file
+  where it fixes.
+- **`--fix` replaced a linked `.env` with a plain file.** It made its working copy beside the path
+  it was given and renamed it over that path. On the OTA stack `deploy/compose/.env` is a link to
+  `~/.persistent/<project>/.env`, the file the nightly gate restores, so `--fix` would have left
+  the fixed copy in the checkout as a plain file and the persisted file unfixed: two files again,
+  which `env-upsert.sh` already avoids. `--fix` now resolves the link as `env-upsert.sh` does,
+  refuses with 64 a link it cannot resolve, puts its working copy and backup beside the file the
+  link points to, and leaves the link a link.
+
+`scripts/a-value-two-parsers-read-differently.unit.test.ts` gains four cases: `--fix` given a link
+(the link still a link to the same file, the value single-quoted in that file, the backup beside
+it, nothing new beside the link); a link through a missing directory refused with 64 and nothing
+written; and every instruction to run the checker naming the file, in what a compose script prints
+or runs (`--help` included) and in the runbook. All four failed on the code before the change; the
+missing directory was already refused with 64 there, as *not found*, so that case failed on its
+message alone. All 38 cases pass after it. T7 and T8 are unchanged, and still the operator's.
+
 **2026-12-19: the owner's answers on T7, T8 and the breach procedure.** Two items of a numbered
 list of what blocked work, each with its advice, were put to the owner on 2026-12-19. The owner
 answered: *"No wait in accept for now, drop the §4.4 sentence, rest as advised"*. The reply names
@@ -383,7 +409,7 @@ when the owner chooses).
 | The job stops halfway (a drop, a restart) | Rows are mixed, both keys held, everything reads | Run it again; it skips what moved |
 | A row changed under the job | Nothing written for it, counted | Run it again |
 | A row neither key reads | Left as it was, listed with its remedy | The credential is entered again; it was lost before the rotation |
-| The api and the worker hold different keys (a parser read `.env` differently) | `check` refuses; a write by one is unreadable by the other | `check-env-agreement.sh --fix`, bring-up, `check` |
+| The api and the worker hold different keys (a parser read `.env` differently) | `check` refuses; a write by one is unreadable by the other | `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, bring-up, `check` |
 | The new key is lost while the old one is still held | Rows already moved are unreadable | Restore the copy taken at `begin`; the old key reads it |
 | A key is suspected exposed while a previous key is still held | `begin` refuses | `retire --give-up-the-copy` (§6), which gives up the last `begin`'s copy for credentials, then `begin` |
 | A key change goes wrong in a way nobody foresaw, before `retire` | — | Swap the two values in `.env`, bring-up, run the job: everything moves back under the old key, in format 2 |

@@ -243,7 +243,8 @@ is recorded in its plan's task row and Status block. None is merged yet.
 - **alpha.31 or alpha.32:** Apple's export on the screens, guides and site (*"3 now"*,
   [0171 T2](./0171-what-alpha20-adds.md)), in alpha.31 if the owner's read of its Dutch lands
   before alpha.31 is folded, otherwise in alpha.32.
-- **alpha.31's deploy:** the operator runs `deploy/compose/check-env-agreement.sh` read-only
+- **alpha.31's deploy:** the operator runs
+  `./deploy/compose/check-env-agreement.sh deploy/compose/.env` read-only
   ([0167 T10](./0167-a-job-runner-on-our-own-postgres.md)).
 - **After alpha.32:** the sign-in token in an HttpOnly cookie (*"6 later"*,
   [0158 T2](./0158-what-a-browser-may-do-with-the-app.md)).
