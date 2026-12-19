@@ -2,7 +2,19 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-08 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18: the breach procedure says the key has a rotation.** `docs/breach-procedure.md`'s
+*Keys* section still quoted `SECURITY.md` as saying the stored credentials have no rotation, two
+releases after T9 changed `SECURITY.md` and the runbook; a read of the documents against each other
+found it. An operator following it would have sent every tester to their provider for a leaked
+key that the runbook's own steps answer. The section now says what a leak asks for by what may
+have been read: the key alone (rotate, by *Rotating the credentials key* or its *In an emergency*
+steps; no tester acts), the key and the stored values together (every credential is treated as
+read and withdrawn at its provider; a rotation does not undo that), and a stack on a release before
+alpha.32 (no rotation). `scripts/a-procedure-that-said-no-rotation.unit.test.ts` holds the two
+documents together; three of its four cases failed before the change. T7 and T8 are unchanged,
+and still the operator's.
 
 **2026-12-08: T1 to T6 and T9 merged for alpha.32; T7 and T8 are the operator's, after its
 deploy.** Times are UTC.
