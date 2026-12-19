@@ -59,11 +59,12 @@
 #     GIT_SHA=<commit> node site/build.mjs --public
 #   docker compose -p <project>-www -f deploy/compose/www.yml --env-file <live's .env> up -d --force-recreate
 #
-# in the checkout, now at the tag. That `up` first builds the image www.yml's
-# www names where this machine does not have it (a build of nginx with
-# Alpine's fixes since alpha.28, deploy/compose/nginx), and only then
-# recreates the container, so a build that fails leaves the running site as
-# it was. Then it waits until the container is
+# in the checkout, now at the tag. The image www.yml's www names (a build of
+# nginx with Alpine's fixes since alpha.28, deploy/compose/nginx) is on this
+# machine by then: where it was missing, it was built before the checkout
+# (THE IMAGES BUILT ON THIS MACHINE, below). Were it gone all the same, that
+# `up` builds it first and only then recreates the container, so a build that
+# fails leaves the running site as it was. Then it waits until the container is
 # healthy, and asks it on loopback at WWW_PORT: `/` answers 200 without
 # `noindex`, has at least one request-access link and every one leads to
 # https://app.ownpace.eu, and robots.txt allows. So www.ownpace.eu serves the
@@ -91,6 +92,64 @@
 # checkout without the step does not serve the site; running this again with
 # the same tag, the hold still on, does. The OTA site (www.ota.ownpace.eu,
 # ownpace-www, from the OTA stack's checkout) is never touched.
+#
+# THE IMAGES BUILT ON THIS MACHINE (workplan 0132 T6, with 0119). Three images
+# are built here and pulled from nowhere, each under a name that ends in the
+# hash of its Dockerfile's instructions: the database's and the pooler's
+# (managed.yml: localhost/postgres, localhost/pgbouncer) and the site's nginx
+# (www.yml: localhost/nginx). A release that changes one of those Dockerfiles
+# is a name this machine does not have, and Compose builds such an image at
+# the first `up` that needs it, which was late. The database's was built at
+# the bring-up's first step and the pooler's after it, both after the
+# checkout and inside the hold, the pooler's once a database the release
+# replaces had been replaced. The site's was built in the site step, after
+# the bring-up, whose API had applied the release's migrations. Those
+# Dockerfiles take Alpine packages at exact versions, and Alpine's mirror
+# keeps only a package's newest build, so a build that passed on the day a
+# release was cut can fail days later. Each such failure was a deploy that
+# did not take, and the site's came after the migrations, where a one-way
+# release has no way back but forward. Live's deploys of alpha.28 and
+# alpha.30 built the images by hand, by name, before the hold (workplan
+# 0132's Status, R1b).
+#
+# So, among the refusals, once the tag is read and before the database is
+# asked: for each `image: localhost/…` line in the TAG's managed.yml, and in
+# its www.yml when the site is on, it asks Docker for the name
+# (docker image ls --quiet <name>), says `here` or `not here`, and builds
+# what is not here:
+#
+#   docker build --progress=plain --tag <name> -
+#
+# with the tag's own Dockerfile on standard input, read from git's objects
+# (git show <commit>:deploy/compose/<directory>/Dockerfile, the directory the
+# line `build: ./<directory>` beside the image names). None of the three has a
+# COPY, an ADD or a mount, which their guards hold, so the Dockerfile is the
+# whole build, the one Compose would make from the directory after the
+# checkout, and the checkout is not touched. The bring-up's `up`, and the
+# site's, then find the name and build nothing. A build that fails refuses the
+# deploy, naming the image, with Docker's last words (without this machine's
+# own addresses) and nothing moved. An image built before it in the same run
+# stays, and the next run finds it. So does one built in a run that is then
+# refused for the hold (none open, a pass still in flight, a hold under five
+# minutes old), since the database is asked after: a run before the hold
+# opens builds what is missing, outside the hold, and is refused for the hold.
+#
+# It builds only what it reads as one Dockerfile's whole build: a name written
+# out in full, a service in no profile, `build: ./<directory>`, and a
+# Dockerfile without COPY, ADD or a mount. Any other `image: localhost/…` the
+# machine does not have is left as before, to the `up` that starts its
+# service after the checkout, and said, never refused: this script deploys
+# tags cut after it, whose files it has not seen. It never builds a name the
+# machine has: the two stacks share one Docker, and a rebuild of a name both
+# run makes the other stack's next `up` restart its database outside any hold
+# (deploy/compose/postgres/Dockerfile, NOTHING BUILDS IT AGAIN WHILE THE
+# MACHINE HAS IT).
+#
+# Like every step, this is the one in the script that started, the checkout's
+# copy from before it moved. The deploy that moves live onto the first
+# release that carries it is run by the release before, which builds these
+# images where it always did. The first deploy that builds them before
+# anything moves is the one after it.
 #
 # THE COPY BEFORE THE UPDATE (workplan 0139, the owner's answer rec-copies
 # (a), 2026-09-28; 0132 T6 step 4). Right before the checkout, after every
@@ -225,6 +284,15 @@
 #       exit code is the verdict: `--check` is not that build, and a refusal
 #       only the build makes would otherwise pass the dry run and fail the
 #       deploy after the checkout.
+#   an image the tag builds on this machine, which the machine does not have
+#       and which cannot be built here (THE IMAGES BUILT ON THIS MACHINE,
+#       above): a build that fails, by the image's name, with Docker's last
+#       words; a Docker that cannot be asked for the image, which is never
+#       taken for a machine without it; a tag without the Dockerfile its
+#       `build:` names; and a build after which the machine still has no
+#       image of that name. A dry run builds nothing, so of the four it makes
+#       the two that need no build: Docker that cannot be asked, and the
+#       missing Dockerfile.
 #
 # THE RUNNER (workplan 0167 T7 and T9). The jobs run on the worker (pg-boss),
 # the only runner since alpha.18 removed Trigger.dev. OWNPACE_JOB_RUNNER is
@@ -297,7 +365,8 @@
 # string, so docs/rls-guide.md §2's list of scripts that do has no row for it.
 #
 # --dry-run: EVERY REFUSAL AND THE VERDICT, THEN STOP. It runs everything the
-# deploy runs before the checkout moves: each refusal above, the fetch of step
+# deploy runs before the checkout moves, except that it builds no image
+# (below): each refusal above but a failed build's, the fetch of step
 # 5 (it adds tags and moves nothing), one-way or reversible, said by the
 # same function over the same deploys.log and HEAD, comparing through git's
 # objects, and the copy's own question, `copy-before-update.sh take --dry-run`,
@@ -306,7 +375,11 @@
 # runs no pnpm install, no bring-up and none of step 7's checks, builds
 # nothing in the checkout (with WWW_LIVE=true the site's test build is among
 # the refusals, in a directory of its own), and writes no line to
-# deploys.log. Whether the log can be appended to it asks of what is there,
+# deploys.log. It builds no image either: for each image the tag builds on
+# this machine and the machine does not have, it says that the deploy would
+# build it, and says at the end that it cannot say whether that build
+# passes. The deploy refuses when it does not, with nothing moved.
+# Whether the log can be appended to it asks of what is there,
 # the file or the nearest directory that exists, and makes neither. Run it
 # with the hold on and the drain done: when it says one-way, the copy the
 # deploy takes is the only way back that is not forward. A refusal exits 1,
@@ -321,7 +394,8 @@
 #
 # Exit: 0 the deploy took (the hold is still on), or, with --dry-run, nothing
 #       was refused and the verdict is printed (nothing moved); 1 refused (the
-#       checkout and the stack as they were); 2 usage; 3 the deploy did not
+#       checkout and the stack as they were; an image built before the refusal
+#       stays on the machine); 2 usage; 3 the deploy did not
 #       take (the checkout is at the tag, the hold is still on).
 #
 # Env overrides:
@@ -389,6 +463,10 @@ SITE_SCOPE_CLASS=''
 # page names it, as the web build live's .env hands it names it on a person's
 # link page. Read from the .env and never the shell's, as the web build's is.
 SITE_COUNTRY=''
+# The images the tag builds on this machine that the machine did not have
+# when images_ready asked: what the deploy built before its checkout, and what
+# a dry run says the deploy would build.
+IMAGES_MISSING=()
 
 # The two chains a release can add a migration to (ADR-0036, ADR-0045).
 MIGRATION_CHAINS=(packages/ledger/migrations packages/managed/migrations)
@@ -817,6 +895,15 @@ main() {
     site_ready "$tag" "$commit"
   fi
 
+  # ---- The images this tag builds on this machine: here before anything moves ------
+  # The database's and the pooler's (managed.yml), and the site's nginx
+  # (www.yml) only when live serves the site: off, nothing about the site runs.
+  # Before the database is asked for the hold: a build takes minutes, and a
+  # run before the hold opens then makes it outside the hold.
+  local -a image_files=(managed.yml)
+  [ "$site" != on ] || image_files+=(www.yml)
+  images_ready "$tag" "$commit" "$dry_run" "${image_files[@]}"
+
   # ---- The database: a hold, and the drain done (T6 steps 2 and 3) ---------------
   local reported
   reported="$(compose_reports_project)" || refuse "docker compose could not read ${SCRIPT_DIR}/managed.yml with its .env (above)."
@@ -904,6 +991,9 @@ main() {
     say "dry run: stopped before the checkout. Nothing was checked out, installed or deployed, nothing was built in the checkout, none of the checks after the bring-up was run, and deploys.log was not written. The checkout and the stack are as they were; the hold is as you left it."
     if [ "$site" = on ]; then
       say "dry run: the site at ${tag} was test-built from git's objects in a directory of its own, now removed; site/dist and ${WWW_LIVE_PROJECT} are as they were."
+    fi
+    if [ "${#IMAGES_MISSING[@]}" -gt 0 ]; then
+      say "dry run: no image was built. This machine does not have ${#IMAGES_MISSING[@]} of the images ${tag} builds here (above). The deploy builds each before anything moves, and refuses, with nothing moved, when a build fails; whether one would fail, this dry run cannot say."
     fi
     exit 0
   fi
@@ -1701,6 +1791,187 @@ site_wait_healthy() {
   state="${state//$'\n'/, }"
   printf '%s' "${state:-no container}"
   return 1
+}
+
+# ---- The images built on this machine (workplan 0132 T6, with 0119) --------------
+
+# local_images — a compose file's text on stdin; every image it names that is
+# built on this machine (`image: localhost/…`), one line each, tab-separated:
+#
+#   <image>  <build>  <profiled>
+#
+# <build> is what `build:` beside it says, `-` when there is none and
+# `mapping` when it says nothing on its own line (a context, a Dockerfile or
+# arguments below it); <profiled> is `profiled` when `profiles:` stands beside
+# it, and `-` otherwise. Beside it, as YAML has it: the keys at the image
+# line's own indentation, up to the first line indented less. It reads lines,
+# not YAML: an image named in a flow mapping, or taken from an anchor, has no
+# line of its own, is not listed, and is left as before.
+#
+# The services in no profile whose build is a path come first, then the rest,
+# each in the file's order. One name can stand beside two services (alpha.17's
+# database and its stopped plane's own): images_ready asks for a name once,
+# at its first line, which is then the one a build can be made from.
+local_images() {
+  awk '
+    function value(line,   v) {
+      v = line
+      sub(/^[a-z_]+:[ \t]*/, "", v)
+      sub(/[ \t]+#.*$/, "", v)
+      sub(/[ \t]+$/, "", v)
+      if (v ~ /^".*"$/ || v ~ /^\047.*\047$/) v = substr(v, 2, length(v) - 2)
+      return v
+    }
+    # The mappings indented more than this line have ended.
+    function ended(indent,   i, row) {
+      for (i in image) if (i + 0 > indent) {
+        row = image[i] "\t" (i in build ? build[i] : "-") "\t" (i in profiled ? "profiled" : "-")
+        if (!(i in profiled) && (i in build) && build[i] ~ /^\.\//) first[++firsts] = row
+        else rest[++rests] = row
+        delete image[i]
+      }
+      for (i in build) if (i + 0 > indent) delete build[i]
+      for (i in profiled) if (i + 0 > indent) delete profiled[i]
+    }
+    /^[ \t]*(#|$)/ { next }
+    {
+      indent = match($0, /[^ ]/) - 1
+      ended(indent)
+      line = substr($0, indent + 1)
+      if (line ~ /^image:[ \t]/) { v = value(line); if (v ~ /^localhost\//) image[indent] = v }
+      else if (line ~ /^build:([ \t]|$)/) { v = value(line); build[indent] = (v == "" ? "mapping" : v) }
+      else if (line ~ /^profiles:([ \t]|$)/) profiled[indent] = 1
+    }
+    END {
+      ended(-1)
+      for (n = 1; n <= firsts; n++) print first[n]
+      for (n = 1; n <= rests; n++) print rest[n]
+    }'
+}
+
+# images_ready <tag> <commit> <dry-run> <compose file>… — each image those
+# files at <commit> name that is built on this machine, asked for by its name
+# and, where the machine has none, built from the tag's own Dockerfile, read
+# from git's objects and handed to docker build on standard input: nothing in
+# the checkout is read or written. In a dry run it builds nothing and says
+# what the deploy would build. Each name it found missing and would build
+# goes into IMAGES_MISSING.
+#
+# It builds only what it reads as one Dockerfile's whole build, as Compose
+# would make it from the directory after the checkout: a name written out in
+# full, a service in no profile, `build: ./<directory>`, and a Dockerfile
+# without COPY, ADD or a mount, which would read files the standard input
+# does not carry. Anything else the machine does not have is left as before,
+# to the `up` that starts its service after the checkout, and said, never
+# refused: this script deploys tags cut after it, whose files it has not
+# seen. And it never builds a name the machine has: a rebuild of a name both
+# stacks run makes the other stack's next `up` restart its database, outside
+# any hold (deploy/compose/postgres/Dockerfile's header).
+#
+# It refuses, before anything moves: a Docker that cannot be asked, which is
+# never taken for a machine without the image (hard rule 9); a tag without
+# the Dockerfile its build names; a build that fails, with Docker's last
+# words, without this machine's own addresses; and a build after which the
+# machine still has no image of that name.
+images_ready() {
+  local tag="$1" commit="$2" dry_run="$3" file text listed image build profiled dir path dockerfile has out rc kept named=0
+  local left='As before, it is left to the up that starts its service, after the checkout.' where
+  local -a files=() built=() why=()
+  local -A asked=()
+  shift 3
+  files=("$@")
+  where="${files[*]}"
+  where="${where// / and }"
+  IMAGES_MISSING=()
+  say "the images ${tag} runs that are built on this machine (image: localhost/… in ${where}), each asked for by its name:"
+  for file in "${files[@]}"; do
+    text="$(git -C "$REPO_ROOT" show "${commit}:deploy/compose/${file}")" ||
+      refuse "deploy/compose/${file} at ${tag} could not be read from git's objects (above), so this machine could not be asked for the images it builds here."
+    listed="$(local_images <<<"$text")" ||
+      refuse "deploy/compose/${file} at ${tag} could not be read for the images it builds on this machine (above)."
+    while IFS=$'\t' read -r image build profiled; do
+      [ -n "$image" ] || continue
+      named=$((named + 1))
+      # A name the environment fills in part is not one the machine can be
+      # asked for: alpha.17's stopped plane has two, in a profile.
+      if ! [[ "$image" =~ ^localhost/[a-z0-9][a-z0-9._/-]*:[A-Za-z0-9_][A-Za-z0-9._-]*$ ]]; then
+        say "  ${image}: not asked for: its name is not written out in full in ${file}. ${left}"
+        continue
+      fi
+      [ -z "${asked[$image]:-}" ] || continue
+      asked[$image]=1
+      has="$(docker image ls --quiet "$image")" ||
+        refuse "docker could not be asked whether this machine has the image ${image} (above), which ${file} at ${tag} runs." \
+          "A machine that cannot be asked is not one without the image, nor one that has it. Is Docker running, and may this account ask it? Then run this again."
+      if [ -n "$has" ]; then
+        say "  ${image}: here"
+        continue
+      fi
+      if [ "$profiled" = profiled ]; then
+        say "  ${image}: not here, and not built now: its service is in a profile. ${left}"
+        continue
+      fi
+      if [ "$build" = - ]; then
+        say "  ${image}: not here, and not built now: ${file} names no build beside it. ${left}"
+        continue
+      fi
+      if ! [[ "$build" =~ ^\./([A-Za-z0-9][A-Za-z0-9._-]*)/?$ ]]; then
+        say "  ${image}: not here, and not built now: its build is not one directory beside ${file} (build: ./<directory>). ${left}"
+        continue
+      fi
+      dir="${BASH_REMATCH[1]}"
+      path="deploy/compose/${dir}/Dockerfile"
+      git -C "$REPO_ROOT" cat-file -e "${commit}:${path}" 2>/dev/null ||
+        refuse "${image} is not on this machine, and ${tag} has no ${path} to build it from, where ${file} at ${tag} says build: ${build}." \
+          "${tag}'s own deploy would stop at that build, after the checkout. Cut a tag from a main that carries the Dockerfile, and deploy that."
+      dockerfile="$(git -C "$REPO_ROOT" show "${commit}:${path}")" ||
+        refuse "${path} at ${tag} could not be read from git's objects (above), so ${image}, which this machine does not have, could not be built."
+      # Comment lines are not instructions: each of the three says in its
+      # header that it has no COPY, no ADD and no --mount.
+      if grep -qiE '^[[:space:]]*(COPY|ADD)[[:space:]]|--mount([^[:alnum:]_-]|$)' <<<"$(grep -vE '^[[:space:]]*#' <<<"$dockerfile")"; then
+        say "  ${image}: not here, and not built now: ${path} at ${tag} reads files from beside it (COPY, ADD or a mount), so it is not the whole build. ${left}"
+        continue
+      fi
+      IMAGES_MISSING+=("$image")
+      if [ -n "$dry_run" ]; then
+        say "  ${image}: not here; the deploy would build it from ${path} at ${tag}, before anything moves"
+        continue
+      fi
+      say "  ${image}: not here; building it from ${path} at ${tag}, read from git's objects"
+      # Docker's words are shown only when the build fails, its last lines:
+      # --progress=plain, so that they end with the failed step's own output,
+      # the Dockerfile's message among it (site-visits.sh builds GoAccess so).
+      rc=0
+      out="$(docker build --progress=plain --tag "$image" - <<<"$dockerfile" 2>&1)" || rc=$?
+      if [ "$rc" -ne 0 ]; then
+        own_address_redact "$ENV_FILE" <<<"$(tail -n 40 <<<"$out")" >&2 ||
+          say "  docker's words could not be filtered, and are not shown."
+        why=(
+          "If this machine could not reach Docker Hub or Alpine's mirror (dl-cdn.alpinelinux.org), let it and run this again."
+          "If the Dockerfile's own message above says the mirror no longer serves a version it names, no machine without the image can build it: a pull request moves the versions ${path} names, and a new tag carries it."
+        )
+        if [ "${#built[@]}" -gt 0 ]; then
+          printf -v kept '%s, ' "${built[@]}"
+          if [ "${#built[@]}" -eq 1 ]; then
+            why+=("Built in this run, and kept: ${kept%, }. The next run finds it here.")
+          else
+            why+=("Built in this run, and kept: ${kept%, }. The next run finds them here.")
+          fi
+        fi
+        refuse "${image} could not be built on this machine (docker's last words above), from ${path} at ${tag}. The machine has no image of that name, and ${file} at ${tag} runs it." "${why[@]}"
+      fi
+      # Built is not here until Docker says so: a build that does not load its
+      # result into the daemon's images ends well and leaves the name missing.
+      has="$(docker image ls --quiet "$image")" ||
+        refuse "docker could not be asked whether this machine has the image ${image} now, after its build (above)."
+      [ -n "$has" ] ||
+        refuse "docker built ${image}, and this machine still has no image of that name, so ${tag}'s own deploy would build it again after the checkout." \
+          "The build did not load its result into the daemon's images. docker buildx ls says which driver builds here: only the default one, docker, keeps what docker build --tag makes. Select it (docker buildx use default) and run this again."
+      say "  ${image}: built"
+      built+=("$image")
+    done <<<"$listed"
+  done
+  [ "$named" -gt 0 ] || say "  none is named there"
 }
 
 # ONE LINE, ON PURPOSE. The checkout above replaces this file with the tag's

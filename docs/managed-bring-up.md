@@ -2768,14 +2768,24 @@ both must be readable by others, which a checkout under the usual umask
   container. Live and the OTA site share one Docker daemon, so the first of the
   two builds it and the other finds the name and builds nothing, as long as
   their Dockerfiles agree. `pull_policy: never`: no registry serves the name.
-  Nothing builds it again while the machine has it.
+  Nothing builds it again while the machine has it. On live, `deploy-live.sh`
+  builds the name among its refusals, before anything moves, and its site step
+  then finds it (*The images a release builds on this machine*, under
+  *`ownpace-live`: a release tag*, which says from which deploy on).
 - **When the build cannot take the packages.** Alpine keeps only its newest
   build of a package. Once it moves one of the five again, a machine that does
   not have the image cannot build it: `up` stops at the build, with the
   Dockerfile's own message (*the mirror no longer serves those versions*),
   before it touches the running container, which keeps serving. On live that
-  is the site step failing, so the deploy did not take (exit 3, the hold stays
-  on). It shows first where the image is built afresh: the image scan's
+  was the site step failing, after the bring-up had applied the release's
+  migrations, so the deploy did not take (exit 3, the hold stays on).
+  `deploy-live.sh` makes that build among its refusals instead, before
+  anything moves: the deploy is refused (exit 1), naming the image, with the
+  checkout and the stack as they were (*The images a release builds on this
+  machine*, under *`ownpace-live`: a release tag*). A deploy runs the script
+  of the release live is on, so that holds from the deploy after the one that
+  moves live onto the first release whose script does it.
+  It shows first where the image is built afresh: the image scan's
   `nginx` leg, which then has nothing to scan and fails its run, and
   `build (nginx, amd64)` and `build (nginx, arm64)` on a pull request that
   touches `deploy/`. The remedy is a pull request that moves the versions the
@@ -4718,7 +4728,10 @@ the user gosu dropped to, it never does. What that means for you:
   then recreates the container because its image changed (until alpha.18 so
   did Trigger.dev's `trigger-db`, on the same build): the OTA stack at the E2E (managed) run of the branch or
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
-  tag. The build pulls the pinned base when the machine does not have it (as
+  tag. (`deploy-live.sh` builds the image among its refusals, before anything
+  moves, so the bring-up inside the hold only recreates the container: *The
+  images a release builds on this machine*, below, which says from which
+  deploy on.) The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
   since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
   2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's
@@ -4841,6 +4854,9 @@ entrypoint and its healthcheck are as they were.
   (`dl-cdn.alpinelinux.org`), then recreates `pgbouncer` because its image
   changed: the OTA stack at the E2E (managed) run of the branch or the next
   nightly gate, live inside `deploy-live.sh`'s hold and drain, from the tag.
+  (`deploy-live.sh` builds the image among its refusals, before anything
+  moves, so the bring-up only recreates the pooler: *The images a release
+  builds on this machine*, below, which says from which deploy on.)
   Every client connection drops for the seconds of the restart, and the app's
   pools open new ones. A deploy that also replaces `postgres` recreates the
   pooler anyway (the data phase, a pooler that outlived its database), so on
@@ -4852,7 +4868,13 @@ entrypoint and its healthcheck are as they were.
   build, before it recreates the pooler, with the Dockerfile's own message
   (*the mirror no longer serves those versions*). On a deploy that also
   replaces `postgres`, the database has been replaced by then (the data phase
-  brings `postgres` up first), so that deploy did not take. A machine that has
+  brings `postgres` up first), so that deploy did not take. `deploy-live.sh`
+  makes the build among its refusals instead, before anything moves: the
+  deploy is refused (exit 1), naming the image, and no database has been
+  replaced (*The images a release builds on this machine*, below). A deploy
+  runs the script of the release live is on, so that holds from the deploy
+  after the one that moves live onto the first release whose script does it.
+  A machine that has
   the image is not touched, and live and the OTA stack share one Docker
   daemon, so the name the OTA stack built is there for live's deploy of the
   same Dockerfile. So neither stack is where it shows first. That is where the
@@ -5153,7 +5175,9 @@ thing. One script moves it:
    in the checkout, and nothing is logged. With `WWW_LIVE=true` it does build
    one thing: the tag's site, from git's objects, in a directory of its own
    that it removes, to learn whether the deploy's own build would refuse it
-   (*`www.ownpace.eu`: live's copy*). It also asks `copy-before-update.sh take
+   (*`www.ownpace.eu`: live's copy*). It builds no image: it names each image
+   the deploy would build before anything moves, and cannot say whether that
+   build passes (*The images a release builds on this machine*, below). It also asks `copy-before-update.sh take
    --dry-run`, and refuses when the copy of an earlier update that is proven
    is still there (delete that first, step 6), when a kept copy is on its last
    day (the next daily run deletes it: prove its update and delete it, or roll
@@ -5172,6 +5196,10 @@ thing. One script moves it:
    script with it, wherever it is; and a deploy whose identity-provider pin
    moves is one-way (step 3), so a run stopped halfway has the copy as its way
    back. Inside `tmux` the run goes on, and `tmux attach -t deploy` shows it.
+
+   Among its refusals, before anything moves, it builds each image the tag
+   builds on this machine that the machine does not have, and refuses when a
+   build fails (*The images a release builds on this machine*, below).
 
    Right before its checkout it takes **the copy before the update**, into
    `~/.persistent/ownpace-live/copy-before-update`: the app's database, the
@@ -5242,6 +5270,70 @@ thing. One script moves it:
    the copy is erased and deleted again). The daily duties delete it once it
    is older than six days less an hour whatever happens, and fail the day
    before to remind you.
+
+#### The images a release builds on this machine
+
+Three images are built on the machine and pulled from nowhere, each under a
+name that ends in the hash of its Dockerfile's instructions: the database's
+and the pooler's (`managed.yml`) and the site's nginx (`www.yml`). A release
+that changes one of those Dockerfiles names an image the machine does not have
+yet. Each build takes Alpine packages at exact versions, and Alpine's mirror
+keeps only a package's newest build, so a build that passed on the day the
+release was cut can fail days later.
+
+Compose builds such an image at the first `up` that needs it, and in a deploy
+that was late: the database's and the pooler's in the bring-up, after the
+checkout and inside the hold, and the site's in the site step, after the
+bring-up had applied the release's migrations. Live's deploys of alpha.28 and
+alpha.30 built them by hand, by name, before the hold (workplan 0132's
+Status).
+
+**`deploy-live.sh` builds them before anything moves, or refuses.** Among its
+refusals, before it asks the database for the hold, it reads every
+`image: localhost/…` line of the tag's `managed.yml`, and of its `www.yml`
+when `WWW_LIVE=true`, asks Docker for each name (`docker image ls --quiet
+<name>`), and says `here` or `not here`. What is not here it builds under that
+name from the tag's own Dockerfile, read from git's objects and handed to
+`docker build` on standard input. None of the three has a COPY, an ADD or a
+mount, which their guards hold, so the Dockerfile is the whole build, and the
+checkout is not touched. The bring-up and the site step then find the name
+and build nothing.
+
+- **A build that fails refuses the deploy** (exit 1), naming the image, with
+  Docker's last words; the checkout and the stack are as they were. If the
+  machine could not reach Docker Hub or Alpine's mirror
+  (`dl-cdn.alpinelinux.org`), let it and run the deploy again. If the
+  Dockerfile's own message says *the mirror no longer serves those versions*,
+  no machine without the image can build it: the remedy is a pull request
+  that moves the versions the Dockerfile names, and a new tag. An image built
+  earlier in the same run stays, and the next run finds it.
+- **It also refuses** a Docker it cannot ask for an image, which it never
+  takes for a machine without it, a tag without the Dockerfile its `build:`
+  names, and a build after which the machine still has no image of that name.
+- **`--dry-run` builds nothing.** It names each image the deploy would build,
+  and says at the end that it cannot say whether that build passes.
+- **A run before the hold opens builds them outside the hold.** The database
+  is asked after the images, so such a run builds what is missing and is then
+  refused, *no hold is open*, with nothing else moved. The run inside the hold
+  finds the images here.
+- **It never builds a name the machine has.** Live and the OTA stack share
+  one Docker daemon, and a rebuild of a name both run makes the other's next
+  `up` restart its database, outside any hold (*After that it is built again
+  only when the Dockerfile changes*, above).
+- **It builds only what it reads as one Dockerfile's whole build:** a name
+  written out in full, a service in no profile, `build: ./<directory>`, and a
+  Dockerfile without COPY, ADD or a mount. Any other `image: localhost/…` the
+  machine does not have is named and left, as before, to the `up` that starts
+  its service after the checkout: the script deploys tags cut after it, whose
+  files it has not seen.
+
+**It holds from the deploy after the one that moves live onto the first
+release whose script does it.** The whole run of `deploy-live.sh` is one
+function that bash reads before the checkout replaces the file with the tag's
+copy, so a deploy runs the script of the release live is on. The deploy that
+moves live onto the first release with this step is run by the release before
+it, and builds these images where it always did. For that one deploy, the
+images are built by hand before the hold, as before.
 
 #### The deploy from alpha.2 to alpha.3 runs twice
 
@@ -5352,14 +5444,22 @@ the shell's `PATH` below what the tag's `package.json` asks for (`engines.node`,
 read from the tag after the fetch), no `node` at all, one whose `node -v` fails,
 or an `engines.node` it cannot read (*The Node in the shell you deploy from*,
 below; from the deploy after alpha.4, since the deploy runs the script the
-checkout had before it moved); a database it
+checkout had before it moved); an image the tag builds on this machine that
+the machine does not have and the script cannot build: it asks Docker for
+each `image: localhost/…` name in the tag's `managed.yml`, and in its
+`www.yml` when `WWW_LIVE=true`, builds each missing one from the tag's own
+Dockerfile, which can take minutes, and refuses a build that fails, a Docker
+it cannot ask for an image, a tag without the Dockerfile its `build:` names,
+and a build after which the machine still has no image of that name (*The
+images a release builds on this machine*, above; from the deploy after the
+one that moves live onto the first release whose script does it); a database it
 cannot read; no open hold; a pass still in flight; a hold less than five minutes old, since a pass
 queued just before it is in no count until it starts; a deploy log it cannot
 append to; and a copy before the update that `copy-before-update.sh take`
 could not take or refused. Then it runs `git fetch --tags origin` and
 `git checkout --detach <tag>`, `pnpm install --frozen-lockfile`, and
 `bootstrap-managed.sh --from data`, never with `--with-demo`; the bring-up
-builds the images with the tag's commit as `GIT_SHA`. Then the checks, at the
+builds the app's own images with the tag's commit as `GIT_SHA`. Then the checks, at the
 origin in `WEB_URL`: `/api/version` names the tag's commit **and** its version,
 and so does `/version.json`, the web app's own build (a web image that did not
 move beside the API is a deploy that did not take), the app's page `/` carries the policy, HSTS and
@@ -5394,11 +5494,19 @@ section). And the tag must be cut from a commit that has
 `deploy/compose/exposure-check.sh`; the script runs the tag's own copy, and
 refuses a tag without one before anything moves.
 
-**`--dry-run`** runs everything up to the checkout (every refusal above, the tag
+**`--dry-run`** runs everything up to the checkout except the image builds
+(every refusal above but the two only a build makes, the tag
 fetch, one-way or reversible, by the same comparison, and `copy-before-update.sh
 take --dry-run`, which writes nothing) and then stops, exit 0: no checkout, no
 copy, no install, no bring-up, none of the checks after it, and no line in the
-deploy log, which it does not even create. With `WWW_LIVE=true`
+deploy log, which it does not even create. It builds no image: it asks Docker
+for each image the tag builds on this machine, names each missing one the
+deploy would build before anything moves, and then says at the end that it
+cannot say whether that build passes. So of the image
+step's four refusals it makes the two that need no build, a Docker it cannot
+ask and a tag without the Dockerfile, and not a build that fails or one that
+leaves the machine without the name (*The images a release builds on this
+machine*, above). With `WWW_LIVE=true`
 the site's refusals are among those it runs, and so is their test build of the
 tag's site, in a directory of its own that it removes; nothing is built in the
 checkout. A refusal exits 1, as in the deploy. Step 3 above is what it is for.
