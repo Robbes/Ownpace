@@ -2,7 +2,17 @@
 
 > **In one line:** The managed app, and the appliance's screens, tell the browser which scripts may run in it, where it may send, that no page may frame it, that it is reached over HTTPS only, and that no request carries its address as a Referer; and the sign-in moves out of the browser's storage.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: T2 planned now, to be built in alpha.35.** The sign-in token in a cookie no script
+can read was put to the owner on 2026-12-19, as item 11 of a numbered list of what blocked work,
+with the advice to plan it now and build it in alpha.35. The owner answered: *"No wait in accept
+for now, drop the §4.4 sentence, rest as advised"*. The reply does not name item 11, so item 11
+takes its advice. The plan is §T2's new part, *The change for alpha.35*: where the token lives
+today, read from the code on `main` at `4f0c0cde`; what changes; the privacy sentence it changes,
+in both languages; and what has to be proved before it merges. Nothing is built, and no code
+changed: this entry plans only. T2's row says alpha.35 from today. The entry of 2026-12-06 below
+stays, as that day's decision.
 
 **2026-12-18: `SECURITY.md` still said the appliance sends no policy.** T3 gave the appliance the
 policy in alpha.32, and its pull request changed the code, the guard and this plan. Two documents
@@ -273,7 +283,7 @@ issuer, 0 violations, and a worker started by hand afterwards was refused with `
 | Task | Status | Notes |
 |---|---|---|
 | T1 The headers on the app | ✅ **Built 2026-10-05** | D1 to D10. The policy and four headers on every page, asset and `version.json`; none added to `/api/`; zod without `eval`; the issuer from the build argument; the API at a path of the app's origin. Guarded by the template's reading, a run on the real nginx, the UI suite under the policy, and the smoke's check through the image. |
-| T2 The sign-in out of the browser's storage | 📋 **Decided 2026-12-06: later**, after alpha.32, not in it | The owner, 2026-12-06: *"6 later"* (Status). §T2. A cookie no script can read, set by the API at sign-in, with a defence against cross-site requests. Until then the policy narrows what an injected script could do with the token (§*What the policy does for the token meanwhile*). |
+| T2 The sign-in out of the browser's storage | 📋 **Decided 2026-12-19: planned now, built in alpha.35** (§T2, *The change for alpha.35*) — *was:* 📋 **Decided 2026-12-06: later**, after alpha.32, not in it | The owner, 2026-12-19, item 11, as advised (Status). The owner, 2026-12-06: *"6 later"* (Status). §T2. A cookie no script can read, set by the API at sign-in, with a defence against cross-site requests. Until then the policy narrows what an injected script could do with the token (§*What the policy does for the token meanwhile*). |
 | T3 The appliance's screens under a policy | ✅ **Merged 2026-12-08 at 10:34 UTC** as #2363 (`ec950eac`), for alpha.32 — *was:* 📋 **Decided 2026-12-06 for alpha.32** | The owner, 2026-12-06: *"5 yes"* (Status). §T3, D11. The managed image's policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer` on every answer the appliance makes; no HSTS. Held by its own guard (the constant to the template word for word, and a real appliance's answers read off the wire) and its own run (`test/ui/appliance-ui.ui.test.ts`: the real appliance serves the built bundle, 0 violations). *Was:* the appliance served the bundle from Node (`apps/selfhost/src/static-ui.ts`) with `content-type` and `cache-control` only, and its API had no helmet. |
 | T4 The headers seen through NetBird on live | ✅ **Merged** as #1845 on 2026-11-08 (`0536708e`), and its outside half ✅ **proven** the same day: the owner's dispatch of the probe, run 42448301600 on `200185fd`, found `https://app.ownpace.eu/` carrying the policy, HSTS and the three beside them, each once, as the template at `59b91458`, the commit live's `/version.json` names (alpha.6), states them with `https://id.ownpace.eu`: the first proof through the front (Status, 2026-11-08, later). `deploy-live.sh`'s half ✅ **ran** at live's deploy of alpha.8 on 2026-11-14, the first started from alpha.7: alpha.7's script, the checkout's, printed `the app's page: Content-Security-Policy, Strict-Transport-Security, X-Content-Type-Options, X-Frame-Options, Referrer-Policy, as the template states them` (Status, 2026-11-14), and again at alpha.9's on 2026-11-15, alpha.8's script, at alpha.10's on 2026-11-16, alpha.9's, at alpha.11's on 2026-11-18, alpha.10's, at alpha.12's on 2026-11-20, alpha.11's, and at alpha.14's on 2026-11-22, alpha.12's, whose *the deploy took … and answered every check* each prints only with the headers held to the template (Status, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-20 and 2026-11-22) — *was:* `deploy-live.sh`'s half to run from the first deploy started from alpha.7 (2026-11-08 to 2026-11-14); 🔨 **Built 2026-11-08**, on branch `claude/ownpace-public-readiness-y7orc6-a7-headers`, not merged; 📋 **Proposed** | §T4. `scripts/app-headers.mjs` holds the app's page to its template. The outside probe reads `https://app.ownpace.eu/` through NetBird's proxy, against the template at live's own commit, from its first dispatch after the merge; `deploy-live.sh` reads it after each deploy, against the tag's, from the first deploy started from alpha.7. *Was:* the smoke read them from the image on the gate's stack, over plain http on loopback, and nothing read them at live's https address; `deploy-live.sh` asked `/version.json` there and threw the headers away. |
 
@@ -485,7 +495,7 @@ How it is held:
   policy on each page, naming the stack's issuer, the four beside it, and one policy on
   `/api/health`.
 
-## T2 — the sign-in out of the browser's storage (proposed)
+## T2 — the sign-in out of the browser's storage (planned for alpha.35)
 
 Move the sign-in into a cookie no script can read: `HttpOnly`, `Secure`, `SameSite`, host-only
 with the `__Host-` prefix, as 0091 asks of any cookie. The API would set it at sign-in, and the
@@ -509,6 +519,96 @@ languages, says the app sets no cookie of its own, and changes with it.
   the policy, a peer connection to a STUN host the script named sent it four packets, while a
   `fetch` to that host was refused. Chromium does not honour the draft `webrtc` directive. That
   is the supply-chain row of the threat model, and T2's reason.
+
+### The change for alpha.35 (planned 2026-12-19)
+
+**Where the token lives today.** Read from the code on `main` at `4f0c0cde`. The managed edition
+only: the appliance has no sign-in (`apps/web/src/services/edition.ts`), and this change leaves
+it as it is.
+
+- **The browser gets it.** The app signs in by authorization code and PKCE, as a public client,
+  from the page: `completeSignIn` in `apps/web/src/services/oidc.ts` exchanges the code at the
+  issuer's token endpoint with `fetch`, and keeps the **ID token**, not the access token (its
+  header says why: the API needs `email`, and Zitadel puts it in the ID token only). The API takes
+  no part in the exchange.
+- **The browser keeps it, twice.** `AuthCallback.tsx` hands it to the auth store's `login`
+  (`apps/web/src/stores/auth-store.ts`), which writes it to `localStorage` as `auth_token`, and
+  holds it as the store's `token`, which the store's `persist` writes to `localStorage` as
+  `auth-storage`. Sign-out removes both.
+- **Script sends it.** Every call to the API carries `Authorization: Bearer <token>`, read back
+  from `localStorage`'s `auth_token`: the axios client's request interceptor
+  (`apps/web/src/services/api.ts`), the operating screens' client
+  (`services/operating-service.ts`), and the `fetch` calls of `services/address-change-service.ts`
+  and `services/unreadable-answer.ts`.
+- **The sign-out hands it to the issuer.** `signOutUrl` in `oidc.ts` puts it in the end-session
+  address as `id_token_hint`, so the issuer's own session ends too.
+- **The API reads that header and nothing else.** `authenticate`, `authenticateSubject` and
+  `optionalAuth` in `apps/api/src/middleware/auth.ts` read `Authorization: Bearer` and verify the
+  token's issuer, audience, signature and expiry. The API reads no cookie and sets none.
+
+**What changes.**
+
+1. **The API sets the cookie.** After the code exchange, the API, not the page, holds the token:
+   it answers with a cookie named with the `__Host-` prefix, `HttpOnly`, `Secure`, `SameSite`,
+   `Path=/`, no `Domain`, ending no later than the token does. Either the API makes the exchange
+   itself, with the code and the verifier the page hands it, so no script ever holds the token;
+   or the page hands it the token once, at the callback. Which one is chosen when it is built;
+   the first is advised, because it is the one that keeps the token out of every script.
+2. **The app stops keeping it.** `login` stops writing `auth_token`, and the store stops
+   persisting `token` in `auth-storage`. The four clients above stop setting `Authorization`: the
+   API is at a path of the app's own origin (`/api`), so the browser sends the cookie with each of
+   their requests by itself.
+3. **The API reads the cookie** in the three functions above. Callers that are not a browser keep
+   the header: the managed smoke (`deploy/compose/smoke-managed.sh`), the scan of the running API
+   (`scripts/schemathesis-report.mjs`) and the second identity
+   (`scripts/another-organisations-ids.mjs`) sign their requests with `Authorization: Bearer`
+   today. What the API does when a request carries both is decided when it is built, and tested.
+4. **Another site cannot use it.** A cookie goes with every request by itself, so every request
+   that changes something is refused unless its `Origin` is the app's own or its
+   `Sec-Fetch-Site` is `same-origin`, beside `SameSite`.
+5. **The link pages send no cookie.** Their client promises to attach nothing
+   (`apps/web/src/services/link-client.ts`), and a request to the same origin sends cookies unless
+   told `credentials: 'omit'`, so its requests are told that.
+6. **The sign-out ends both sessions.** The API's answer to a sign-out expires the cookie. No
+   script can read the ID token for `id_token_hint` any more, so the end-session address is built
+   where the token is, by the API.
+
+**The privacy sentence it changes.** Privacy §5, in both languages, the paragraph after the
+table. English: *"The app keeps your sign-in in your browser's own storage until you sign out, and
+remembers your language and a few choices there; it sets no cookie of its own, and neither does
+this website."* Dutch: *"De app bewaart uw aanmelding in de eigen opslag van uw browser tot u zich
+afmeldt, en onthoudt daar uw taal en een paar keuzes; zelf plaatst ze geen cookie, en deze website
+ook niet."* With T2, the app sets one cookie of its own, for the sign-in, and keeps only the
+language and the choices in the browser's storage; the website still sets none. Both languages
+change in the same pull request as the code, with the policy's version line (1.0 of 2026-12-08
+today). The new words, and whether §13's notice of a material change applies, are put to the
+owner before it merges.
+
+**What has to be proved before it merges.**
+
+- **No script can reach the token.** In real Chromium over the built bundle (`test/ui`), after a
+  sign-in: `localStorage` holds no `auth_token` and `auth-storage` holds no token; `document.cookie`
+  does not show the cookie; and the app's screens still load their data.
+- **The cookie is what it says**, read off the wire: its `__Host-` name, `HttpOnly`, `Secure`,
+  `SameSite`, `Path=/`, no `Domain`, an end no later than the token's; and the sign-out's answer
+  expires it.
+- **Another site's request is refused.** At every route that changes something, a request with
+  the cookie and another site's `Origin`, or `Sec-Fetch-Site: cross-site`, is refused; a guard over
+  the routes, as G3 holds sign-in (0178), fails on a route that changes something without the
+  check.
+- **The link pages carry no cookie:** a test of `link-client.ts` sees `credentials: 'omit'` on its
+  requests.
+- **The sign-out still ends the issuer's session:** the end-session address carries the ID token
+  as `id_token_hint`.
+- **The lanes still sign in.** E2E (managed) passes, its smoke's requests signed as before; the
+  scan of the running API and the second identity still sign theirs, and still find no door that
+  answers without sign-in. A browser's sign-in on the cookie is seen through to a screen's data
+  in the UI suite, and once on the OTA stack before live's deploy.
+- **The policy says what the app does.** Privacy §5 in both languages names the cookie, and a guard
+  ties the sentence to the code: it fails while the app writes the token to the browser's storage
+  or sets a cookie the sentence does not name.
+- **The headers stay as T1 states them.** `scripts/what-a-browser-may-do-with-the-app.unit.test.ts`
+  and the UI suite under the policy stay green with `connect-src` unchanged.
 
 ## T3 — the appliance's screens under the policy (built)
 

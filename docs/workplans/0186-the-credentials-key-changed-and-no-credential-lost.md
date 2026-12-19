@@ -2,7 +2,41 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: the owner's answers on T7, T8 and the breach procedure.** Two items of a numbered
+list of what blocked work, each with its advice, were put to the owner on 2026-12-19. The owner
+answered: *"No wait in accept for now, drop the §4.4 sentence, rest as advised"*. The reply names
+neither item, so each takes its advice.
+
+- **Item 8, when T7 and T8 run.** Advice: rehearse the rotation on the OTA stack the day after
+  alpha.33 is tagged, then rotate live's key a day after alpha.33's deploy on live is proven.
+  Neither had run by 2026-12-18 (the entry of that day below). So:
+  - **T7**, §7's steps on the OTA stack: the day after alpha.33's tag, once the stack's nightly
+    gate is green (§10).
+  - **T8**, live's rotation: a day after alpha.33's deploy on live is proven, and after T7.
+
+  alpha.33 is not tagged on 2026-12-19, so neither has a date yet: each takes its day from its
+  event. Decision 5 holds as it was: the rotation is a step of its own, never in a deploy's
+  window, and rehearsed on the OTA stack first. Both stay the operator's.
+- **Item 9, the breach procedure's step 5.** `docs/breach-procedure.md`'s *Tell the testers*
+  told a tester only of a breach likely to result in a high risk to them, which is what GDPR
+  Art. 34 requires. The privacy policy promises more, in both languages (§11, *If a breach
+  happens*): *"If a breach of security affects your personal data, we report it to the Autoriteit
+  Persoonsgegevens where the law requires that, and we tell you."* The Alpha conditions §4 say
+  the same. Advice: make the procedure follow the texts. So step 5 now tells each tester whose
+  personal data the breach affects, whatever the risk, and quotes the English promise word for
+  word. It names Art. 34, with its exceptions, as the floor, and the texts' promise as what is
+  done. Step 3, *Assess*, no longer sends only a high risk to step 5: the risk decides what the
+  mail says, not whether it is sent. `docs/incident-runbook.md`, `docs/operator-runbook.md` and
+  `SECURITY.md` were read for the same narrower statement, and none has it: the operator
+  runbook's *Writing to the testers* already promises a mail after a breach of their data.
+  `scripts/a-procedure-that-said-no-rotation.unit.test.ts` gains four cases: the privacy
+  policy's promise in both languages, step 5 quoting it and telling whatever the risk, Art. 34
+  named as the floor, and step 3. Three of the four failed on the procedure before the change;
+  all eight cases pass after it. **Not changed:** `site/legal/dpa.md`, a draft offered to nobody,
+  whose *Open* note under *Incidents* still says the step that tells a controller is the one for
+  a high risk. That note is the DPA's own, for its pass before the first business customer.
 
 **2026-12-18: the breach procedure says the key has a rotation.** `docs/breach-procedure.md`'s
 *Keys* section still quoted `SECURITY.md` as saying the stored credentials have no rotation, two
@@ -124,8 +158,8 @@ before they are answered; the tasks below are sized on the advice.
 | T4 The proof that every row moved | ✅ **Merged 2026-12-08 at 09:44 UTC** as #2368 (`0490e85f`), for alpha.32 | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
 | T5 The key's scripts | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
 | T6 The papers | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
-| T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |
-| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's, a day after alpha.32's deploy is proven | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
+| T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for the day after alpha.33's tag — *was:* on the OTA stack after alpha.32's deploy | S. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): the day after alpha.33 is tagged, once the stack's nightly gate is green. No date yet: alpha.33 is not tagged. |
+| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for a day after alpha.33's deploy on live is proven — *was:* a day after alpha.32's deploy is proven | S, the operator's. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): a day after alpha.33's deploy on live is proven, and after T7. No date yet: alpha.33 is not tagged. *Was:* after alpha.32's deploy is proven. |
 | T9 The appliance | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)

@@ -2,7 +2,20 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: the test mail server's Stalwart v1.3.0 waits for alpha.35 (the owner's answer).**
+The test mail server runs Stalwart v1.2.2's Alpine build, by tag and index digest, since #2269
+(alpha.26); live runs no Stalwart. Its move to v1.3.0 was put to the owner on 2026-12-19, as item
+10 of a numbered list of what blocked work, with the advice to wait for alpha.35: one move of the
+identity provider or the mail server per release, and alpha.34 takes Zitadel v4.22.1. The owner
+answered: *"No wait in accept for now, drop the §4.4 sentence, rest as advised"*. The reply does
+not name item 10, so item 10 takes its advice. So nothing moves for Stalwart in alpha.34. For
+alpha.35 the move is read as `docs/stalwart-integration-fix.md`'s *Moving the pin* asks: v1.3.0
+is a new minor line, so the reading starts from upstream's `UPGRADING/` notes; every copy moves in
+one change; and the decision is recorded as a dated update of ADR-0022 when it is made. Until
+then the pin watch's Stalwart row stays the owner's call (`STALWART_RULE` in
+`scripts/idp-pin-watch.mjs`).
 
 **2026-12-18, evening: fifteen Go findings accepted in Zitadel's and Gatus's images, and the eight
 earlier ones kept, all to 2027-01-17 (the owner's *"Go findings: yes"*).** Go 1.26.12 and 1.27.5
