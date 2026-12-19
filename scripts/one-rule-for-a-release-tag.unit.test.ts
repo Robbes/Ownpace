@@ -57,6 +57,9 @@ afterAll(() => {
 }, 120_000);
 
 const DOCKER_STUB = `#!/usr/bin/env bash
+# The images the tag builds on the machine, which the script asks for by name
+# before it reads the database: this machine has each, so none is built.
+if [ "$1" = image ] && [ "$2" = ls ] && [ "$3" = --quiet ] && [ "$#" -eq 4 ]; then echo 5ca1ab1e0001; exit 0; fi
 [ "$1" = compose ] || exit 98
 shift
 file='' env_file=''
