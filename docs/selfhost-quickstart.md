@@ -157,7 +157,19 @@ startup (files ending in `.example` are ignored). Start from the template:
 ```sh
 cp deploy/selfhost/config/mapping.json.example \
    deploy/selfhost/config/mapping.json
+chmod 755 deploy/selfhost/config                # the appliance (uid 10001) must be able to list it
+chmod 644 deploy/selfhost/config/mapping.json   # and read the file
 ```
+
+The compose file mounts this folder into the app, **read-only**, at
+`/data/config`, the directory the appliance reads its mappings from. It reads
+them when it starts and never writes there, so after you edit a file, restart
+the app: `docker compose -f deploy/selfhost/compose.yml restart app`. The app
+runs as uid 10001, which is not your user, so the folder and every file in it
+must be readable by everyone on the host: `chmod 755` for the folder and
+`chmod 644` for each file. A mapping file holds no secret, only the names of
+the variables in `.env` (step 2); keep it that way, and keep `.env` where it
+is, outside this folder.
 
 Edit `mapping.json` — set the source/target hosts and users, point
 `tokenFromEnv` / `passwordFromEnv` at the variable names you defined in `.env`,
@@ -822,6 +834,17 @@ leaves them alone. If you copied `deploy/selfhost/` rather than cloning, copy
 the new one over it, `postgres/` included, and keep your `.env` and
 `config/`.
 
+**From a `compose.yml` without the config mount.** Every release before
+2026-12-19 came with a compose file that mounted no `config/` folder: the app
+read the copy of it inside its image, which in the published image holds only
+the template, so a `mapping.json` you put on the host never reached it. If
+`/status` showed no mapping, this is why. The current `compose.yml` mounts
+`config/` read-only at `/data/config`, and needs an image whose start only
+reads that folder: an image built before that change stops at start with
+`The appliance cannot write its config directory`. Steps 2 and 3 together, as
+for any upgrade, bring the two in line. Before `up -d`, make the folder and its
+files readable as step 3 says.
+
 The database's image follows the checkout, not the app's image: it is built
 here, never pulled, `pull app` leaves it alone, and its name ends in a hash of
 `deploy/selfhost/postgres/Dockerfile`. An upgrade whose checkout changed that
@@ -958,6 +981,36 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
 - **App unhealthy / restarts:** `… logs app`. A bad `mapping.json` prints the
   offending path; a source/target auth failure shows up as a domain `lastError`
   in `/status`.
+- **`/status` lists no mapping, or the log says `loaded 0 mapping(s) from
+  /data/config`:** the app reads `deploy/selfhost/config/` when it starts. Put
+  your file there, ending in `.json` (a file ending in `.example` is skipped),
+  and restart the app. If the log says `The appliance cannot read its config
+  directory`, or `EACCES` for your file, the app (uid 10001) may not read
+  them: `chmod 755` the folder, `chmod 644` the file, and restart.
+  On a host with SELinux enforcing, where Docker labels its containers, chmod
+  is not enough: Docker also has to label the folder for the container, which
+  `z` on the mount asks for. Put that mount in a file of your own,
+  `deploy/selfhost/compose.selinux.yml`, so the checkout stays as `git pull`
+  left it:
+
+  ```yaml
+  services:
+    app:
+      volumes:
+        - ./config:/data/config:ro,z
+  ```
+
+  It replaces the mount `compose.yml` names at `/data/config`, as compose
+  merges a service's volumes by their target. Start with both files:
+
+  ```sh
+  docker compose -f deploy/selfhost/compose.yml \
+    -f deploy/selfhost/compose.selinux.yml up -d
+  ```
+- **The app exits with `The appliance cannot write its config directory`:**
+  this `compose.yml` mounts `config/` read-only, and the image is older than
+  that change (built before 2026-12-19): its launcher writes a probe file
+  there. Bring the two together (*Upgrades*, steps 2 and 3) and `up -d`.
 - **`app` unhealthy while `/healthz` answers `{"status":"ok"}`:** the checkout
   and the image are from either side of 0.2.0-alpha.5. `docker container
   inspect ownpace-selfhost-app --format '{{json .State.Health.Log}}'` says `exec:

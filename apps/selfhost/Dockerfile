@@ -169,7 +169,10 @@ ENV NODE_ENV=production
 # Surfaced by GET /version (buildIdentity in @openmig/core).
 ARG GIT_SHA=unknown
 ENV OPENMIG_COMMIT=$GIT_SHA
-# Where the app reads mapping JSONs and stores state.
+# Where the app reads mapping JSONs and stores state. Under
+# deploy/selfhost/compose.yml, /data/config is the host's
+# deploy/selfhost/config/, mounted read-only over the copy this image carries
+# (workplan 0010, 2026-12-19); a plain `docker run` reads the copy.
 ENV CONFIG_DIR=/data/config
 ENV PORT=8081
 # Bind on all interfaces inside the container; publish is controlled by compose.

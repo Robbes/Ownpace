@@ -10,11 +10,12 @@
 #    with one running it would have collided, and a script whose own output
 #    says "your appliances are untouched" must not depend on that luck.
 #
-# 2. A CONFIG DIRECTORY WITH AN ACTUAL MAPPING IN IT. Config is baked into the
-#    image, and the repo ships only `mapping.json.example`, so the released
-#    image starts with `"mappings":[]`. The drill's "same mappings before and
-#    after" check then compared an empty set to an empty set and passed having
-#    proved nothing — the exact vacuous shape this whole task keeps finding.
+# 2. A CONFIG DIRECTORY WITH AN ACTUAL MAPPING IN IT. The image carries the
+#    repo's config folder, which ships only `mapping.json.example`, so the
+#    released image on its own starts with `"mappings":[]`. The drill's "same
+#    mappings before and after" check then compared an empty set to an empty
+#    set and passed having proved nothing — the exact vacuous shape this whole
+#    task keeps finding.
 #    Mounting a config makes that comparison real, and exercises config
 #    loading across the upgrade as well.
 #
@@ -25,18 +26,27 @@
 # THE FILE IS MOUNTED, NOT THE DIRECTORY (2026-09-28). The appliance's launcher
 # (`start.mjs`, from scripts/package-appliance.mjs) writes and removes a probe
 # file in CONFIG_DIR before it starts, and exits when it cannot: builds
-# since 2026-08-06 do, rc.1 did not. A read-only directory mount therefore let
-# the released appliance start and stopped the upgraded one. Mounting the one
+# from 2026-08-06 until 2026-12-19 do; rc.1 did not, and later builds only
+# read it. A read-only directory mount therefore let the released appliance
+# start and stopped the upgraded one. Mounting the one
 # file leaves /data/config the image's own directory, owned by the
 # appliance's user (uid 10001) and writable, with the mapping in it read-only.
 # Only the file's mode matters to the container then; the drill sets it. The
 # rest of that directory is what the image was built with, so the drill
 # refuses a checkout holding any other *.json in deploy/selfhost/config/,
 # which step 2 would bake in.
+#
+# THE LIST REPLACES THE BASE FILE'S (`!override`, 2026-12-19). Since then
+# compose.yml mounts the host's deploy/selfhost/config/ read-only at
+# /data/config (workplan 0010). Merged, as compose merges volumes by target,
+# that mount would stay under the drill's file, and the released appliance,
+# whose launcher writes its probe there, would never start. Replaced, the
+# drill's appliances see the image's own directory with the drill's mapping in
+# it, as before. scripts/a-mapping-the-appliance-never-saw.unit.test.ts holds it.
 
 services:
   app:
     container_name: ownpace-upgrade-drill-app
-    volumes:
+    volumes: !override
       - appdata:/data/state
       - ${DRILL_CONFIG_DIR:?the drill sets this}/mapping.json:/data/config/mapping.json:ro
