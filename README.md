@@ -15,7 +15,7 @@ Published builds — no toolchain needed:
   release: `docker pull ghcr.io/robbes/ownpace-selfhost:<version>`, where
   `<version>` is the release's tag without the `v`. The
   [releases page](https://github.com/Robbes/Ownpace/releases) lists every
-  release; the managed stack's images are `-api` and `-web`, and `edge` is the
+  release; the managed stack's images are `-api`, `-worker` and `-web`, and `edge` is the
   rolling build of `main`. Install guide: [`docs/selfhost-quickstart.md`](./docs/selfhost-quickstart.md);
   channels and signature verification: [`deploy/selfhost/README.md`](./deploy/selfhost/README.md).
 - **Windows, no Docker:** the appliance payload zip on the releases page,
@@ -105,19 +105,21 @@ The **migration core** is done and property-tested for idempotency: O365 → JMA
 plus calendar/contacts/files/tasks domains (`runAllDomains` in `packages/orchestration`) and the
 cutover machine.
 
-The **managed edition** runs every job (sync, verify, apply, discovery) as a deployed Trigger.dev
-task, started by a scheduled tick; there is no worker container. Tenant isolation is enforced at
-runtime: in the API (FORCE RLS through a non-owner role, and a tenant-membership auth gate), in
-the per-tenant tasks, which connect as the same non-owner role, and in the digest, the drift
-detector and group discovery, which read each organisation as itself. The three scheduled jobs
-that span organisations connect as a system role that bypasses row security, is not a superuser
-and holds only the grants their statements need, so there isolation rests on each query's tenant
-filter. No task holds the database owner's credential;
+The **managed edition** runs every job (sync, verify, apply, discovery and the rest) on pg-boss,
+in the `worker` service, on the ledger's own Postgres, started by a scheduled tick (ADR-0054).
+The self-hosted Trigger.dev tasks that ran them before were removed in alpha.18. Tenant isolation
+is enforced at runtime: in the API (FORCE RLS through a non-owner role, and a tenant-membership
+auth gate), in the per-tenant jobs, which connect as the same non-owner role, and in the digest,
+the drift detector and group discovery, which read each organisation as itself. The three
+scheduled jobs that span organisations connect as a system role that bypasses row security, is
+not a superuser and holds only the grants their statements need, so there isolation rests on each
+query's tenant filter. No job holds the database owner's credential;
 [`docs/rls-guide.md`](./docs/rls-guide.md) says where row security holds and where it does not.
 `apply` and `verify` run asynchronously with receipts, and the compose operator stack is verified
-live (`docs/operator-runbook.md`, `smoke-managed.sh`). Billing is not live yet: the Mollie webhook
-marks an invoice paid (tested with Mollie mocked), but no invoice is minted until invoices are
-raised by tier, and the payment journey has not been walked end to end.
+live (`docs/operator-runbook.md`, `smoke-managed.sh`). Billing is not live yet: a scheduled job
+drafts each active organisation's month invoice by tier (Free makes none), and makes none at all
+while `OWNPACE_BILLING_FROM` is empty, as it is during the alpha; the Mollie webhook marks an
+invoice paid (tested with Mollie mocked), and the payment journey has not been walked end to end.
 
 The **self-host edition** is a single-tenant appliance for a NAS, mini-PC or Raspberry Pi, with
 the restart-resume idempotency gate across all five domains. It runs on Postgres or with **no
