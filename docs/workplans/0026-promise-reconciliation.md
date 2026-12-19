@@ -2,7 +2,17 @@
 
 > **In one line:** Second truth pass on unbacked promises: Graph drive delta, Graph mail deletions, rollback `notifyUsers` and `reindex` CLI fixes; OperatorDashboard and Settings deleted, `Tenants.tsx` as the team screen; a keep-or-retract decision per SAD/ADR promise.
 
-## Status — 2026-08-03 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+> **2026-12-18, index pass (0147 T3):** row 24 of T3's table says its secrets are *"rotated by
+> re-running `ensure-env-secrets.sh` and restarting the stack"*. That procedure rotates nothing. The
+> script says of itself *"values already set in .env are never touched, so re-running it never
+> rotates anything"* (`deploy/compose/ensure-env-secrets.sh`:9-10). Since 0132 D7 (2026-09-24)
+> testers use `ownpace-live`, which never had the demo or its values, so row 24 stays parked for the
+> OTA stack alone (0132 T5). What to do there on the day its trigger fires is 0132 §3, *T5*, routes
+> (a) and (b). Of the row's scope, the five Trigger.dev secrets went with Trigger.dev in alpha.18
+> (0167 T9), and a new `SECRET_ENCRYPTION_KEY` has had a procedure of its own since 0186
+> (`deploy/compose/rotate-secret-key.sh`). The row's decision and its text are left as written.
 
 > **2026-11-24, two Microsoft promises corrected (the owner: *"two promises: YES, change the
 > wording."*).** Row 3's retraction left the manifest's Files row saying *"OneDrive and SharePoint
