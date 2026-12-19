@@ -300,7 +300,7 @@ reading a file drops off its entry by itself.
 ### `SECURITY.md`
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts) — AN IMAGE THAT CARRIES NO LIST OF ITSELF: the release's `bom.json` lists npm packages, and nothing listed the operating-system packages the published images are built on (SBOM-1, the image half; the owner's decision of 2026-11-24, for alp…
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
@@ -1770,7 +1770,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/rotate-secret-key.sh`
 
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
 
 ### `deploy/compose/seed-demo-dav-content.sh`
@@ -2189,7 +2189,7 @@ reading a file drops off its entry by itself.
 
 - [a-doc-an-assistant-is-sent-to](../scripts/a-doc-an-assistant-is-sent-to.unit.test.ts) — A DOC AN ASSISTANT IS SENT TO (ADR-0029; workplan 0152 T5 (c)).
 - [a-journal-that-outlived-the-container](../scripts/a-journal-that-outlived-the-container.unit.test.ts) — A JOURNAL THAT OUTLIVED THE CONTAINER (the owner, 2026-09-28, ops-log-driver (a): *"Docker's default, as the text says"*, with the note *"needs checking"*; privacy §9, *Server logs*).
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 
 ### `docs/cutover-communication-templates.md`
@@ -2324,7 +2324,7 @@ reading a file drops off its entry by itself.
 - [a-password-the-repository-knows](../scripts/a-password-the-repository-knows.unit.test.ts) — A PASSWORD THE REPOSITORY KNOWS (workplan 0132 T2).
 - [a-placeholder-with-no-way-to-fill-it](../scripts/a-placeholder-with-no-way-to-fill-it.unit.test.ts) — A PLACEHOLDER WITH NO WAY TO FILL IT.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
-- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
@@ -3967,9 +3967,14 @@ reading a file drops off its entry by itself.
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [the-alpha-by-its-name](../scripts/the-alpha-by-its-name.unit.test.ts) — THE ALPHA BY ITS NAME (the owner, 2026-10-04, on #1439: *"akkoord, Alpha"*; workplan 0131 T1, 0144 T1).
 
+### `site/legal/dpa.md`
+
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
+
 ### `site/legal/privacy.md`
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
@@ -3981,6 +3986,7 @@ reading a file drops off its entry by itself.
 ### `site/legal/privacy.nl.md`
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
+- [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
@@ -5984,7 +5990,7 @@ Reads:
 
 ### [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts)
 
-A PROCEDURE THAT STILL SAID THE KEY COULD NOT BE ROTATED (workplan 0186, 2026-12-18).
+A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 
 Reads:
 
@@ -5992,6 +5998,9 @@ Reads:
 - `deploy/compose/rotate-secret-key.sh`
 - `docs/breach-procedure.md`
 - `docs/operator-runbook.md`
+- `site/legal/dpa.md`
+- `site/legal/privacy.md`
+- `site/legal/privacy.nl.md`
 
 ### [a-project-for-one-organisation](../scripts/a-project-for-one-organisation.unit.test.ts)
 

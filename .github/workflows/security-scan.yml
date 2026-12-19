@@ -542,7 +542,7 @@ jobs:
       - name: Upload SARIF to code scanning
         id: upload_sarif
         if: always() && steps.refuse_tag.outcome != 'failure' && hashFiles('trivy.sarif') != ''
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy.sarif
 
@@ -890,6 +890,13 @@ jobs:
       # it deploys; an image a script or a compose file builds here carries
       # its `context`. Each carries its `tier`, and a name without one fails
       # the list. See image-scan.mjs.
+      #
+      # The newest release tag is the one request the list makes, the
+      # repository's own tags, and it is asked three times, seconds apart,
+      # before the list fails (2026-12-18): on 2026-12-08 the git host
+      # refused it once, this job failed within twenty seconds, and that
+      # day's scheduled run scanned no image.
+      # Held by scripts/an-image-nobody-scanned.unit.test.ts.
       - name: List every image the stacks run
         id: list
         run: node scripts/image-scan.mjs list >> "$GITHUB_OUTPUT"
@@ -1114,7 +1121,7 @@ jobs:
       - name: Upload the image's SARIF to code scanning
         id: image_upload
         if: matrix.tier != 'test-only'
-        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           sarif_file: trivy-image-${{ matrix.name }}.sarif
           # One category per image: without it every leg's upload would be one
@@ -1230,6 +1237,19 @@ jobs:
       # reads a refusal, with a comment when one is new, and closed by the
       # first run that reads none. A run with a missing report and nothing
       # else refusing touches it not at all: that run fails already.
+      #
+      # AN ISSUE THAT COULD NOT BE KEPT (2026-12-18, workplan 0119) fails
+      # nothing. This step fails for a report that is missing or cannot be
+      # read, never for an issue: Release's preflight reads this job's
+      # result as "every image left a report", and by the time an issue is
+      # kept the reports are read and image-gate.json is written. So each
+      # `gh` call is tried three times, seconds apart, and each issue is kept
+      # on its own; one that still cannot be kept is a ::warning:: and a line
+      # of the summary, and the next run on main keeps it. That holds for a
+      # comment too, the one call that notifies of a new refusal: it is sent
+      # before the body is edited, so one that failed is still new to the
+      # next run. The calls have two minutes in all, so they cannot hold
+      # this job to its limit, where it would end cancelled.
       # Held by scripts/a-refusal-in-a-green-run.unit.test.ts.
       - name: Every image has a report, one issue per image past its end of life, and one while a release would be refused
         if: always()

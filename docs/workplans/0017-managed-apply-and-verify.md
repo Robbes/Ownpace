@@ -2,7 +2,15 @@
 
 > **In one line:** Managed verify and apply-deletion as start-and-poll: the verify pair shared with self-host, `run-verification` and `run-apply-deletion` Trigger.dev jobs, the `verification_run` table, `allow_apply_deletions`, apply receipts and a polling Verify screen.
 
-## Status — 2026-07-31 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** *Follow-ups this plan now owns*, below, still reads as if two
+of them were open: retiring the appliance's synchronous `GET /verify`, and deploying the Trigger.dev
+tasks. Both are closed. The route went with 0019 T6 (*"There is deliberately no synchronous `GET
+/verify` any more (0019 T6)"*, `apps/selfhost/src/index.ts`:2165). The tasks were deployed by
+workplan 0018, closed on 2026-08-01. Since alpha.18 there is no task plane to deploy to: the two
+jobs run on pg-boss in the `worker` service (`apps/worker/src/jobs/run-verification.ts` and
+`run-apply-deletion.ts`; 0167 T9, #2083). The section is left as written.
 
 | Task | Status | Evidence |
 |---|---|---|
