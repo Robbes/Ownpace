@@ -260,7 +260,9 @@ browser. The image also refuses a `VITE_API_URL` that is not a path, and an
 issuer with a path.
 `test/ui/managed-ui.ui.test.ts` serves the build with the template's headers
 and fails on a violation. Zod's own probe for `eval` is switched off at the
-entry (`src/zod-without-eval.ts`). The appliance sends no policy yet (0158 T3).
+entry (`src/zod-without-eval.ts`). The appliance sends the same policy without
+the sign-in host, on every answer it makes, and no HSTS (0158 T3,
+`apps/selfhost/src/what-a-browser-may-do.ts`).
 
 Its logs keep a grant or view link out, except in a critical line (workplan
 0108). The access log writes the link as `:link` and a query as `?...`. The
