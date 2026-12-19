@@ -101,7 +101,8 @@
  * builds and the `latest` and `canary` channels the repository lists.
  *
  * THE SCHEMATHESIS THE RUNNING API IS SCANNED WITH (workplan 0178 T7,
- * 2026-11-26). The scan, report only, runs `schemathesis/schemathesis` by the
+ * 2026-11-26). The scan, report only until two of its checks began to fail a
+ * pull request on 2026-12-18 (T8), runs `schemathesis/schemathesis` by the
  * tag and index digest of its job's one `SCHEMATHESIS_IMAGE`, read the same
  * way: against Docker Hub's newest tag of the same shape and major, past the
  * `v`-prefixed copies, the `-trixie` builds and the `stable` and `latest`

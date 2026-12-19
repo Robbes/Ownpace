@@ -798,12 +798,26 @@ What they teach, for any test against a database or a clock:
   `.github/codeql/codeql.yml`), uploads nothing, and is red unless `js/sql-injection` and
   `js/reflected-xss` are both reported there. Held by
   `scripts/a-flow-across-files-nothing-followed.unit.test.ts`.
-- `schemathesis.yml` — **Schemathesis against the API, nightly on `main` and on dispatch, report
-  only; it blocks nothing yet** (workplan 0178 T7, the owner's decisions D3 (a) and D4 (a) of
-  2026-11-26). Not on pull requests and not a required check: that is T8, after 14 quiet nights,
-  and then only `ignored_auth` and `not_a_server_error` block. On a GitHub-hosted runner only,
-  never the self-hosted one, and never against the managed E2E's stack, the live service or the
-  acceptance stack. The job composes its own stack, every container of it in one network namespace
+- `schemathesis.yml` — **Schemathesis against the API: on every pull request and on dispatch,
+  where an operation either of two checks flags fails the job; nightly on `main`, report only**
+  (workplan 0178 T7 and T8, the owner's decisions D3 (a) and D4 (a) of 2026-11-26). The two are
+  `ignored_auth`, an operation the description secures that answered without a valid sign-in, and
+  `not_a_server_error`, an operation that answered with a server error. They block on a pull
+  request since 2026-12-18: D4 asked for 14 quiet nights on `main` first, and the nineteen scheduled
+  runs there from 2026-11-29 to 2026-12-18 flagged no operation under either. The scheduled run on
+  `main` alone fails on nothing it finds. A dispatch fails as a pull request does, so that one
+  reading has one verdict under the one check name: the job is `Schemathesis` on every event, a
+  required check is matched by its name, and a dispatch on a pull request's branch reports on that
+  pull request's own commit, where a green one would lie over the pull request's red one. The two
+  conformance checks and the second identity fail nothing on any event. Its job's name,
+  `Schemathesis`, is to be a required check
+  (below), so its `pull_request` trigger has no `paths:` filter, and a docs-only pull request runs
+  it too; what the scan reads is not one directory either, since it runs the API from the
+  checkout. A pull request is scanned as the night is, with the same checks, phases and cap: the
+  whole job took about two minutes in the last twelve scheduled runs, inside the five the plan
+  allows a pull request, so the smaller cap the plan foresaw there is not taken. On a GitHub-hosted
+  runner only, never the self-hosted one, and never against the managed E2E's stack, the live
+  service or the acceptance stack. The job composes its own stack, every container of it in one network namespace
   with nothing but loopback (Postgres with `--network none`, the rest joined to it), so nothing
   reaches past the runner: Postgres from `deploy/compose/postgres/Dockerfile`'s base, the API from
   the checkout on `apps/api/Dockerfile`'s base, both migration chains and the demo seed's two
@@ -822,16 +836,25 @@ What they teach, for any test against a database or a clock:
   `not_a_server_error`, `status_code_conformance` and `response_schema_conformance`, at most 100
   cases per operation. **The proof runs first**: the same scan against
   `scripts/fixtures/schemathesis-known-bad/`, a server with one secured operation that answers
-  without a token and one that answers 500, must flag both, or the API's scan is not believed. The
-  job fails only when the scan did not finish (an image unpulled, the stack not up, a report
-  missing or stopped early, an operation untested, or the proof not holding). Its summary counts
+  without a token and one that answers 500, must flag both, or the API's scan is not believed. A
+  scan that did not finish fails the job on every event (an image unpulled, the stack not up, a
+  report missing or stopped early, an operation untested, or the proof not holding): on a pull
+  request the job vouches for the two checks, and a scan that did not finish vouches for nothing,
+  so a registry that does not answer fails a pull request until a re-run. Its summary counts
   each check and names no operation of the API under any of them, since the summary is public:
   an operation `ignored_auth` flags may be a door that answers without sign-in, and the rest are
-  put to the owner first. **To see them**, run the same scan on a stack of your own with the
-  run's seed (dispatch the workflow with `seed`, or locally: `./scripts/local-pg.sh up`, a new
+  put to the owner first. A blocked pull request's summary says so first, with the count under each
+  check that blocks and the run's seed, and names no operation either. **To see them**, run the
+  same scan on a stack of your own with the run's seed: `./scripts/local-pg.sh up`, a new
   empty database on it, `seed-managed.ts` against it, the API started with `JWT_SECRET` of your
-  own, and Schemathesis with `--seed <the run's seed>`), and hand a real one to the maintainer
-  privately. **The second identity** (workplan 0178 T10, D7 (a)) runs in the same job, on the
+  own, and Schemathesis with `--seed <the run's seed>`; and hand a real one to the maintainer
+  privately. A dispatch of the workflow with `seed` repeats a run and gives its verdict again, and
+  names no operation either: it says whether a fix took, not which operation to fix. **A re-run is
+  another scan**: only a dispatch can give a seed, so a re-run of a pull request's job draws a new
+  seed and may not reach the input that found the fault, and a green re-run is not a fix. The
+  other way round, a fault already on `main` that one seed in many reaches can fail a pull request
+  that did not make it; that one is the maintainer's to hear privately (SECURITY.md). **The second
+  identity** (workplan 0178 T10, D7 (a)) runs in the same job, on the
   same stack, before Schemathesis scans the API (whose deletes, signed as the first organisation's
   owner, take its seeded rows away): `scripts/another-organisations-ids.mjs` asks every secured
   operation that takes an id for the first organisation's ids with the second organisation's
@@ -841,10 +864,12 @@ What they teach, for any test against a database or a clock:
   on a body checked first, a 409, a 429) is neither. An operation with a path parameter the seed
   makes no id for is not asked, and is listed as such. Its proof runs first, against the fixture's
   `another-organisation.yaml`: a door that serves whichever organisation the path names must be
-  read as a leak, and one that refuses as a refusal. Report only, as the scan is; every verdict is
-  counted and no operation of the API is named in the summary. Held by
-  `scripts/a-scan-that-tried-the-running-api.unit.test.ts`, which runs the report against a stubbed
-  docker; its pin is the pin watch's row `schemathesis/schemathesis`.
+  read as a leak, and one that refuses as a refusal. Report only, on every event: workplan 0178 §7
+  has it block with the two checks once quiet, its §8 step 4 and D4 name the two only, and T8 was
+  built as those say, so a leak read on a pull request is a warning in a green job until the owner
+  says which holds. Every verdict is counted and no operation of the API is named in the summary.
+  Held by `scripts/a-scan-that-tried-the-running-api.unit.test.ts`, which runs the report against
+  a stubbed docker; its pin is the pin watch's row `schemathesis/schemathesis`.
 - `migration-locks.yml` — on a pull request and a push to `main` that touch either migration chain,
   the workflow or its script, and on dispatch, on a GitHub-hosted runner, never a required check
   (workplan 0165): squawk 2.75.0, the static musl build from its GitHub release, checked by its
@@ -898,20 +923,25 @@ What they teach, for any test against a database or a clock:
 - `no-committed-artifacts.yml` — PR guard against committed `node_modules/`, build outputs, local
   DBs, and `.env`.
 
-**Required status checks** on `main`, as this repository intends them, are seven: `ci-complete`,
-`security-scan`, `Trivy`, `Check for committed artifacts`, `Semgrep`, `image-gate`, and `hadolint`.
-A repository ruleset on `main` holds all seven, not classic branch protection, whose required checks
-are off: `Trivy` from GitHub Advanced Security, the other six from GitHub Actions, with branches up
-to date before merging. Semgrep (workplan 0163 T5) and `image-gate` (`security-scan.yml`, the
-owner's *"Scan 2: a"* and *"6. Yes"* of 2026-12-02, workplan 0119) were in it by 2026-12-02, and
-`hadolint` (`hadolint.yml`, blocking since alpha.31) joined on 2026-12-12, each the owner's step in
-that ruleset. Each reports on every pull request, with no `paths:` filter, as a required check must:
-one that never reported would leave every merge waiting.
+**Required status checks** on `main`, as this repository intends them, are eight: `ci-complete`,
+`security-scan`, `Trivy`,
+`Check for committed artifacts`, `Semgrep`, `image-gate`, `hadolint`, and `Schemathesis`.
+A repository ruleset on `main` holds the first seven, not classic branch protection, whose required
+checks are off: `Trivy` from GitHub Advanced Security, the other six from GitHub Actions, with
+branches up to date before merging. Semgrep (workplan 0163 T5) and `image-gate`
+(`security-scan.yml`, the owner's *"Scan 2: a"* and *"6. Yes"* of 2026-12-02, workplan 0119) were in
+it by 2026-12-02, and `hadolint` (`hadolint.yml`, blocking since alpha.31) joined on 2026-12-12,
+each the owner's step in that ruleset. `Schemathesis` (`schemathesis.yml`, two of its checks
+blocking on a pull request since 2026-12-18, workplan 0178 T8) joins them the same way: the owner
+adds it to that ruleset, with GitHub Actions as its source, once the change that made it block has
+merged, and until then a red `Schemathesis` shows on a pull request and does not stop its merge.
+Each reports on every pull request, with no `paths:` filter, as a required check must: one that
+never reported would leave every merge waiting.
 `ci-complete`
 aggregates every job in `ci.yml`, so require it rather than the individual jobs — but it can only
-`needs:` jobs in its own file, which is why the other six (from `security-scan.yml`,
-`no-committed-artifacts.yml`, `semgrep.yml` and `hadolint.yml`) have to be required separately.
-Requiring `ci-complete` alone silently un-gates them.
+`needs:` jobs in its own file, which is why the other seven (from `security-scan.yml`,
+`no-committed-artifacts.yml`, `semgrep.yml`, `hadolint.yml` and `schemathesis.yml`) have to be
+required separately. Requiring `ci-complete` alone silently un-gates them.
 
 **What `ci-complete` requires: every gate that should have run, run and passed.** For each job in
 its `needs`, `SHOULD_RUN` in `ci.yml` states whether that job should have run for this event and
@@ -943,10 +973,12 @@ pull requests —
 a skipped matrix job reports once under the literal `integration-tests (${{ matrix.runner }})`,
 and the other four workflows have a `paths:` filter — so a docs-only PR blocks forever on "Expected — waiting
 for status to be reported", with nothing queued in Actions to explain it. Full rationale is the
-`SCOPE:` comment above `ci-complete` in `ci.yml`. `Semgrep` from `semgrep.yml` and `hadolint`
-from `hadolint.yml` are to be required, by the same rule turned round: each reports on every pull
-request, with no `paths:` filter, and fails on a finding (since workplan 0163 T5 for one of
-Semgrep's rules, since alpha.31 for a hadolint finding that is not known).
+`SCOPE:` comment above `ci-complete` in `ci.yml`. `Semgrep` from `semgrep.yml`, `hadolint`
+from `hadolint.yml` and `Schemathesis` from `schemathesis.yml` are to be required, by the same rule
+turned round: each reports on every pull request, with no `paths:` filter, and fails on a finding
+(since workplan 0163 T5 for one of Semgrep's rules, since alpha.31 for a hadolint finding that is
+not known, since workplan 0178 T8 for an operation either of Schemathesis's two blocking checks
+flags).
 
 **No `pull_request` trigger filters by base branch**, and a guard holds that —
 `every-pr-gets-checked.unit.test.ts`. A `branches: [main]` filter gives a pull request opened

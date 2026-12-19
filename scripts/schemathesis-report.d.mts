@@ -14,7 +14,8 @@ export declare const API_DESCRIPTION: string;
 export declare const NODE_DOCKERFILE: string;
 export declare const POSTGRES_DOCKERFILE: string;
 export declare const CHECKS: ReadonlyArray<string>;
-export declare const BLOCKS_LATER: ReadonlyArray<string>;
+export declare const BLOCKS: ReadonlyArray<string>;
+export declare const REPORTS_ONLY_ON: string;
 export declare const WITHHELD: ReadonlyArray<string>;
 export declare const CODES: Readonly<Record<string, string>>;
 

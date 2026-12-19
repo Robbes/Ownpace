@@ -301,16 +301,17 @@ export function semgrepPin(text) {
 }
 
 /**
- * The Schemathesis `schemathesis.yml` scans the running API with, report only
- * (workplan 0178 T7, the owner's decisions D3 and D4 of 2026-11-26): its
- * job's one `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so
- * this row is what says a newer release is tagged.
+ * The Schemathesis `schemathesis.yml` scans the running API with, two of its
+ * checks failing a pull request since 2026-12-18 (workplan 0178 T7 and T8,
+ * the owner's decisions D3 and D4 of 2026-11-26): its job's one
+ * `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so this row
+ * is what says a newer release is tagged.
  */
 export const SCHEMATHESIS_WORKFLOW = '.github/workflows/schemathesis.yml';
 
 /** Said beside the Schemathesis row when it is behind. */
 export const SCHEMATHESIS_NOTE =
-  "move `SCHEMATHESIS_IMAGE` in schemathesis.yml by tag and index digest, with the comment above it and `SCHEMATHESIS` in a-scan-that-tried-the-running-api saying what was read, in a pull request of its own three days after the tag's push; a newer Schemathesis can generate other cases and name its failures by other codes (`CODES` in scripts/schemathesis-report.mjs), so dispatch the workflow on that branch and read its summary";
+  "move `SCHEMATHESIS_IMAGE` in schemathesis.yml by tag and index digest, with the comment above it and `SCHEMATHESIS` in a-scan-that-tried-the-running-api saying what was read, in a pull request of its own three days after the tag's push; a newer Schemathesis can generate other cases and name its failures by other codes (`CODES` in scripts/schemathesis-report.mjs), and a code this script does not know blocks nothing, so read the summary of that pull request's own run, which scans with the new image";
 
 /**
  * The image `schemathesis.yml` runs: its one `SCHEMATHESIS_IMAGE:` line, as
