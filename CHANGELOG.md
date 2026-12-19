@@ -39,6 +39,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
     paths included, and on the group's run a directory's hashed name under `node_modules` held
     `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
 
+- **Alpine's packages at minimum versions, not exact ones, in the databases', the pooler's and the
+  site's builds** (workplan 0119; the owner, 2026-12-19: *"B:minimum"*). Alpine's mirror keeps only
+  a package's newest build. An exact version stopped building when the mirror moved on, libxml2's
+  2.13.9-r3 on 2026-11-26 and BusyBox's 1.37.0-r32 on 2026-12-18, so a machine without the image
+  could no longer build it. Each `apk add` in both Postgres Dockerfiles, the pooler's and the site's
+  nginx now names a floor at the same version, `'name>=version'`, as the web image's and GoAccess's
+  builds already did. Each RUN still stops on a base that carries the floor, checks after the add
+  that each package is at its floor or later, and prints which build it took. The pooler's and the
+  site's RUNs still refuse an install that moved anything else. The pooler's build accepts psql 18.7
+  or a later PostgreSQL 18. What a floor gives up: the image's name no longer says which build it
+  holds, so two machines can hold different builds under one name. The image scan builds these
+  images afresh, so it reads the newest build the mirror serves, which can be newer than the one a
+  machine built under the same name: a finding that a newer build fixes leaves the scan's report
+  while that machine keeps the older build. Raising a floor moves the name, and every machine builds
+  it again. Each machine builds the new names once at its next `up`, which restarts the databases,
+  the pooler and, where www.yml runs, the site's nginx once:
+  `localhost/postgres:18.7-alpine-cd283cf4b842`, `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` and
+  `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`. `a-database-started-as-root`,
+  `a-rebuild-upstream-has-not-made` and `an-nginx-upstream-has-not-rebuilt` now refuse an exact
+  version and run every RUN on a stand-in.
+
 ### Security
 
 - **A release the image scan would refuse is an issue, no longer only a warning in a green run**
@@ -64,34 +85,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   changes.
 
 - **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built here: the databases, the
-  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35** (workplan 0119;
-  the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
+  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35 or later** (workplan
+  0119; the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
   busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on 2026-12-02 for
   CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take from Alpine's
   signed repository, under the three-day floor's exception for a security fix
   (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. That afternoon Alpine's
   mirror no longer served r32 for amd64, so a machine without these images could not build them
   either.
-  - Both Postgres builds take the three at exactly 1.37.0-r35, and krb5-libs at exactly 1.22.4-r0
-    (below), under a new name, `localhost/postgres:18.7-alpine-64ab8aa9af76`, which each machine
-    builds at its next `up`, restarting its databases once for both.
-  - The pooler's build takes them at exactly 1.37.0-r35, as
-    `localhost/pgbouncer:v1.26.1-p0-ffcf11c3b691`, which a machine builds at its next `up`,
+  - Both Postgres builds take the three at 1.37.0-r35 or later, and krb5-libs at 1.22.4-r0 or
+    later (below), under a new name, `localhost/postgres:18.7-alpine-cd283cf4b842`, which each
+    machine builds at its next `up`, restarting its databases once for both.
+  - The pooler's build takes them at 1.37.0-r35 or later, as
+    `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f`, which a machine builds at its next `up`,
     restarting the pooler once.
-  - The site's nginx takes them at exactly 1.37.0-r35, as
-    `localhost/nginx:1.31.10-alpine-slim-1071d87b477f`, which a machine builds at its next `up`.
+  - The site's nginx takes them at 1.37.0-r35 or later, as
+    `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`, which a machine builds at its next `up`.
+  - Each of these takes the floor and not an exact build since the owner's *"B:minimum"* of
+    2026-12-19 (the entry under *Changed*).
   - The web image's build takes the three at 1.37.0-r35 or later. Its floor was r32, and the scan
     read r32 in a build whose BusyBox layer was cached before r35 was published: the floor moves,
     so the layer is built again.
 
 - **krb5-libs' CVE-2026-137717 leaves both Postgres images: they take Alpine's krb5-libs
-  1.22.4-r0** (workplan 0119). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0, which the
-  image scan of `main` read at one high in both on the evening of 2026-12-18 (Security Scan runs
+  1.22.4-r0 or later** (workplan 0119). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0, which
+  the image scan of `main` read at one high in both on the evening of 2026-12-18 (Security Scan runs
   50381608988 and 50386179601). PostgreSQL links krb5 for GSSAPI, so every server process loads
   it, and some of its parsing is within reach of whatever can open a connection to the database,
   although nothing here signs in with Kerberos. What the flaw is was not read; the move clears
   what the scan reads either way. A fourth RUN in both Postgres Dockerfiles takes it from
-  Alpine's signed repository at exactly that version, under the same exception (switch 2), in
+  Alpine's signed repository at that version or later, under the same exception (switch 2), in
   the same new name as BusyBox's above, so the databases restart once for both.
 
 - **BusyBox's CVE-2026-124747 leaves GoAccess's image: its run stage takes Alpine's BusyBox
