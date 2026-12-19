@@ -142,7 +142,9 @@ services:
     # ssl_client 1.37.0-r31 (CVE-2026-140044) and OpenSSL's libcrypto3 and
     # libssl3 3.5.9-r1 (CVE-2026-107494 and CVE-2026-124709, in QUIC), seven
     # high findings in the image scan of that day, none within reach here and
-    # every one fixed in Alpine; upstream had not rebuilt the tag.
+    # every one fixed in Alpine; upstream had not rebuilt the tag. Since
+    # 2026-12-19 three: upstream's 1.31.11-alpine-slim carries OpenSSL's two
+    # at 3.5.10-r0, and the build takes BusyBox's three alone.
     # deploy/compose/nginx/Dockerfile says which versions it takes, why exact
     # ones, what the build risks, when it goes again, and why the name carries
     # the hash of its instructions. Compose builds it on the first `up` that
@@ -158,7 +160,7 @@ services:
     # (brotli-libs), 1.31.8-alpine-slim 0 and 0.
     # Since alpha.29 the build also runs nginx as its own user, uid 101, from
     # its first process (HOW IT RUNS, below).
-    image: localhost/nginx:1.31.10-alpine-slim-69a6ede16568
+    image: localhost/nginx:1.31.11-alpine-slim-922c22ce735d
     build: ./nginx
     pull_policy: never
     # THE PROJECT'S NAME, NOT A FIXED ONE (workplan 0139 T10). Under the

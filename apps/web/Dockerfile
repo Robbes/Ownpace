@@ -97,52 +97,30 @@ RUN pnpm --filter @openmig/web build
 # geoip, image-filter, acme) or curl, none of which nginx.conf.template loads.
 # envsubst and the entrypoint's template step are in slim; the health check
 # below is busybox's wget, which slim keeps.
-FROM nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc AS runtime
-# OPENSSL 3.5.9-r2 OR LATER, WITH ALPINE'S FIX FOR CVE-2026-124709 (workplan
-# 0119, 2026-12-01). The base above carries libcrypto3 and libssl3 3.5.9-r1,
-# which the image scan reads at one high each (Security Scan run 46677513045),
-# and nginx links both. The flaw is a memory leak in OpenSSL's QUIC stream
-# handling, and this nginx speaks no QUIC: nginx.conf.template listens for
-# plain HTTP on port 80. Upstream had not rebuilt the tag that day, so this
-# RUN takes the fix from Alpine's signed repository, under the three-day
-# floor's exception for a security fix (docs/security-fix-fast-path.md,
-# switch 2). It names a floor, not an exact version: live builds this image at
-# every deploy, and Alpine's mirror keeps only a package's newest build, so an
-# exact version it had replaced would stop a deploy at its build. It comes
-# first, before anything that changes from one build to the next, so a
-# machine's build cache keeps it. It reads apk's own database:
-#   - before, both must be older than 3.5.9-r2. A base that carries the fix
-#     (upstream's rebuild of the tag, which Dependabot offers as a new digest,
-#     or a newer nginx) stops the build here, and THE WAY OUT is to delete
-#     this RUN and this comment;
-#   - after, both must be 3.5.9-r2 or later.
-# Until then a build of this image needs Alpine's mirror
-# (dl-cdn.alpinelinux.org) as well as Docker Hub.
-RUN set -eu; \
-    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
-    for pkg in libcrypto3 libssl3; do \
-      was="$(installed "$pkg")"; \
-      if [ -z "$was" ] || [ "$(apk version -t "$was" 3.5.9-r2)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 3.5.9-r2: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
-    done; \
-    apk add --no-cache 'libcrypto3>=3.5.9-r2' 'libssl3>=3.5.9-r2'; \
-    for pkg in libcrypto3 libssl3; do \
-      now="$(installed "$pkg")"; \
-      if [ -z "$now" ] || [ "$(apk version -t "$now" 3.5.9-r2)" = '<' ]; then echo "$pkg is '$now' after the add, older than 3.5.9-r2" >&2; exit 1; fi; \
-      echo "$pkg $now"; \
-    done
+FROM nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS runtime
 # BUSYBOX 1.37.0-r32 OR LATER, WITH ALPINE'S FIX FOR CVE-2026-140044
-# (workplan 0119, 2026-12-02). The base above carries busybox, busybox-binsh
-# and ssl_client 1.37.0-r31, which the image scan reads at one high each
-# (Security Scan run 46872284145). Upstream had not rebuilt the tag that day,
-# so this RUN takes the fix from Alpine's signed repository, under the
-# three-day floor's exception for a security fix
-# (docs/security-fix-fast-path.md, switch 2). A floor, not an exact version,
-# and before anything that changes from one build to the next, for the
-# reasons the OpenSSL RUN above gives. It reads apk's own database:
+# (workplan 0119, 2026-12-02). The base carried busybox, busybox-binsh and
+# ssl_client 1.37.0-r31 that day, which the image scan read at one high each
+# (Security Scan run 46872284145), and the base above still carries busybox
+# and busybox-binsh older than 1.37.0-r32 (the check of the site's nginx
+# build on the same digest, 2026-12-19, Images run 50486289810). Upstream
+# had not rebuilt the tag, so this RUN takes the fix from Alpine's signed
+# repository, under the three-day floor's exception for a security fix
+# (docs/security-fix-fast-path.md, switch 2). It names a floor, not an exact
+# version: live builds this image at every deploy, and Alpine's mirror keeps
+# only a package's newest build, so an exact version it had replaced would
+# stop a deploy at its build. It comes first, before anything that changes
+# from one build to the next, so a machine's build cache keeps it. It reads
+# apk's own database:
 #   - before, all three must be older than 1.37.0-r32. A base that carries
 #     the fix (upstream's rebuild of the tag, or a newer nginx) stops the
 #     build here, and THE WAY OUT is to delete this RUN and this comment;
 #   - after, all three must be 1.37.0-r32 or later.
+# Until then a build of this image needs Alpine's mirror
+# (dl-cdn.alpinelinux.org) as well as Docker Hub. OpenSSL's libcrypto3 and
+# libssl3 came the same way, 3.5.9-r2 or later, from 2026-12-01 until
+# 2026-12-19, when this base, 1.31.11-alpine-slim, carried 3.5.10-r0 and that
+# RUN went (Dependabot's #2421; workplan 0119).
 RUN set -eu; \
     installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
     for pkg in busybox busybox-binsh ssl_client; do \

@@ -9,13 +9,24 @@
 # Dockerfile at the tag v1.12, with six changes and no other:
 #
 #   1. Both stages start from a supported Alpine, by exact tag and the digest
-#      of its index. The pin taken on 2026-12-07 is 3.25.0: its index, read
+#      of its index. The pin taken on 2026-12-07 was 3.25.0: its index, read
 #      that day through mirror.gcr.io at the digest Dependabot took from Docker
 #      Hub, lists amd64 and arm64, and its arm64 layer's package database
 #      carries musl 1.2.6-r7, openssl 3.5.10-r0, zlib 1.4-r0 and busybox
 #      1.38.0-r9, each at or past its fix (CVE-2026-107891 in musl 1.2.6-r3,
 #      CVE-2026-124709 in openssl 3.5.10-r0, CVE-2026-140044 in busybox
 #      1.37.0-r32).
+#      The pin is 3.25.1 since 2026-12-19 (Dependabot's #2419; Docker Hub
+#      pushed its index on 2026-12-16, amd64 and arm64 among its platforms).
+#      Its arm64 build that day (script-images.yml, and the image scan's
+#      build, Security Scan run 50486288181) found the same busybox 1.38.0-r9
+#      in it, with ssl_client 1.38.0-r9, libcrypto3 and libssl3 3.5.10-r0 and
+#      zlib 1.4-r0, which change 6 removes, and took musl-dev 1.2.6-r7 with
+#      no upgrade of musl. busybox 1.38.0-r9 is short of the fix for
+#      CVE-2026-124747, 1.38.0-r12, which Alpine's aarch64 index does not
+#      serve yet: the image scan reads it at one high in busybox and one in
+#      busybox-binsh, both accepted to 2027-01-02
+#      (scripts/image-scan-accepted.json).
 #      Dependabot moves this pin, tag and digest together, a new Alpine line
 #      included, in a pull request of its own (.github/dependabot.yml), and
 #      that pull request builds this file (.github/workflows/script-images.yml).
@@ -69,7 +80,7 @@
 # builds it on an arm64 runner and scans what it built.
 
 # Build stage
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS builds
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS builds
 RUN apk add --no-cache \
     autoconf \
     automake \
@@ -103,7 +114,7 @@ RUN make -j"$(nproc)" && make DESTDIR=/dist install
 RUN ldd /dist/usr/bin/goaccess && echo "Dependencies checked"
 
 # Runtime stage
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 RUN apk add --no-cache \
     libintl \
     libmaxminddb-libs \

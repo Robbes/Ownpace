@@ -1057,8 +1057,9 @@ jobs:
   # 0119, 2026-12-02, for alpha.28). www.yml's www runs
   # `localhost/nginx:<tag>-<hash>`, which compose builds on the machine from
   # deploy/compose/nginx: upstream's nginx at the digest the web image's
-  # runtime stage pins, with five Alpine packages at the versions that carry
-  # their fixes. Nothing publishes it and no workflow brings www.yml up, so
+  # runtime stage pins, with three Alpine packages at the versions that carry
+  # their fixes (five until 2026-12-19, when upstream's 1.31.11 carried
+  # OpenSSL's two). Nothing publishes it and no workflow brings www.yml up, so
   # without this job the first build of a pull request that moved it would be
   # a machine's: the OTA site's next `up`, or live's deploy. The packages are
   # Alpine's builds for each platform, so both build, natively: the box is
@@ -1066,7 +1067,7 @@ jobs:
   # Alpine's mirror serves the versions the Dockerfile names, to both.
   #
   # It builds the directory under the name www.yml gives it, whose first RUN
-  # takes the five at their exact versions and refuses a base that carries
+  # takes the three at their exact versions and refuses a base that carries
   # one already and anything else that moved, and whose last RUN and USER make
   # nginx's own user the image's. It checks the image's entrypoint, command,
   # stop signal, working directory, ports and environment are upstream's, and
@@ -1077,7 +1078,7 @@ jobs:
   # net.ipv4.ip_unprivileged_port_start=0, www.yml's www-nginx.conf mounted
   # where nginx reads it, and a page made here where the site's build goes. It
   # asks the site with www.yml's healthcheck, word for word. Then it reads the
-  # five from the running image's package database, at the versions the
+  # three from the running image's package database, at the versions the
   # Dockerfile names; process 1 must be nginx, and it and its workers uid 101:
   # www's user model. The job exits with the verdict of every check, and the guard
   # runs this step against a stub docker that answers each check wrongly in
@@ -1172,7 +1173,7 @@ jobs:
             echo "::error::the site's nginx did not pass www.yml's healthcheck within 30 seconds"
             exit 1
           fi
-          # The five packages, as the running image's package database has them.
+          # The three packages, as the running image's package database has them.
           have="$(docker exec site-built awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed || true)"
           for pin in $pins; do
             if ! grep -qxF "$pin" <<<"$have"; then

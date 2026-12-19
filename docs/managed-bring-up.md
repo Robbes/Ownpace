@@ -2748,6 +2748,14 @@ within reach here, and upstream had not rebuilt it. nginx itself, its user
 (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
 capabilities, the ports and the healthcheck are as they were.
 
+**Since 2026-12-19 the build takes three of them, not five** (workplan
+0119). Upstream's `nginx:1.31.11-alpine-slim`, which the web image's runtime
+stage and the site's build both pin now, carries OpenSSL's libcrypto3 and
+libssl3 at 3.5.10-r0, so the build takes busybox, busybox-binsh and
+ssl_client 1.37.0-r32 alone. The image's name moves with its instructions,
+to `localhost/nginx:1.31.11-alpine-slim-922c22ce735d`, so the first `up` from
+a checkout that carries it builds it again, as below.
+
 **From `v0.2.0-alpha.29` the build runs nginx as its own user**, uid 101,
 from its first process, as the web image does (an outside, read-only check
 of 2026-12-05, GEN-21; workplan 0006 §Z): `www` keeps no capability, binds
@@ -2760,7 +2768,7 @@ both must be readable by others, which a checkout under the usual umask
 - **The first `up` builds it, and the site restarts once.** `up` finds no
   image of that name, builds it, pulling the base from Docker Hub where the
   machine does not have it (the web image builds on the same digest) and the
-  five packages from Alpine's mirror (`dl-cdn.alpinelinux.org`), and only then
+  packages from Alpine's mirror (`dl-cdn.alpinelinux.org`), and only then
   recreates the container, because its image changed: the OTA site at the next
   `docker compose -f deploy/compose/www.yml up -d` from an updated checkout,
   live's copy in `deploy-live.sh`'s site step, whose `up -d --force-recreate`
@@ -2770,7 +2778,7 @@ both must be readable by others, which a checkout under the usual umask
   their Dockerfiles agree. `pull_policy: never`: no registry serves the name.
   Nothing builds it again while the machine has it.
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package. Once it moves one of the five again, a machine that does
+  build of a package. Once it moves one of the three again, a machine that does
   not have the image cannot build it: `up` stops at the build, with the
   Dockerfile's own message (*the mirror no longer serves those versions*),
   before it touches the running container, which keeps serving. On live that
@@ -2784,7 +2792,8 @@ both must be readable by others, which a checkout under the usual umask
   digest or a newer nginx, is Dependabot's pull request (the directory's own
   entry; the web image's base moves in the apps' entry, and the pin watch says
   when the two differ). That build stops where the new base already carries
-  one of the five, and names it: take it out of the Dockerfile's RUN, and out
+  one of the packages, and names it, as it named libcrypto3 on 2026-12-19:
+  take it out of the Dockerfile's RUN, and out
   of `PINS` in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which
   otherwise asks for it back. Once the RUN names none, it goes, and the
   build stays, for nginx's own user (the Dockerfile's header, THE WAY OUT).
@@ -4658,12 +4667,13 @@ journal of whatever ran it), 2 refused.
 alpha.18 the Trigger.dev plane had one, with notes here on each of its
 services; an update from alpha.17 to alpha.18 removes what is left of its
 containers in the `plane` phase (*Trigger.dev's plane, removed*). Since
-2026-12-01 the web image's build also takes OpenSSL's libcrypto3 and libssl3,
-3.5.9-r2 or later, and since 2026-12-02 busybox, busybox-binsh and
+2026-12-02 the web image's build also takes busybox, busybox-binsh and
 ssl_client, 1.37.0-r32 or later, from Alpine's mirror
-(`dl-cdn.alpinelinux.org`), until nginx's own image carries those fixes
+(`dl-cdn.alpinelinux.org`), until nginx's own image carries that fix
 (`apps/web/Dockerfile`, workplan 0119), so an update needs that mirror as
-well as Docker Hub.
+well as Docker Hub. OpenSSL's libcrypto3 and libssl3, 3.5.9-r2 or later, came
+the same way from 2026-12-01 until 2026-12-19, when nginx's
+`1.31.11-alpine-slim` carried them.
 
 **The stores' and the fronts' images move with the checkout, never with a
 `docker pull`.** The database, the pooler, the demo's Nextcloud, the site's nginx and the web image's base are

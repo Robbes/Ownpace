@@ -4,6 +4,36 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19: nginx 1.31.11 for the web image and the site's nginx, and Alpine 3.25.1 for GoAccess,
+in one change (Dependabot's #2420, #2421 and #2419).** Upstream's `nginx:1.31.11-alpine-slim`
+(index `16e1ee26…`, pushed 2026-12-12) carries OpenSSL's libcrypto3 at 3.5.10-r0: both builds
+stopped at their OpenSSL check on both platforms, the site's (`libcrypto3 is '3.5.10-r0', not older
+than 3.5.10-r0`, Images run 50486289810) and the web image's (`libcrypto3 is '3.5.10-r0' in the
+base, not older than 3.5.9-r2`, Images run 50486317475). libssl3 is the same build of Alpine's
+openssl. So, as each Dockerfile's way out says:
+- the web image's OpenSSL RUN is gone, with its comment; its BusyBox RUN stays, and its comment now
+  carries the reasons the OpenSSL one gave for a floor;
+- the site's build takes busybox, busybox-binsh and ssl_client 1.37.0-r32 alone, out of the five:
+  libcrypto3 and libssl3 left its RUN, PINS in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`
+  and `images.yml`'s words, and the guard's stand-in base carries them at 3.5.10-r0, on which the old
+  RUN fails as CI's build did. Its name moves to `localhost/nginx:1.31.11-alpine-slim-922c22ce735d`
+  in `www.yml`. The same check found the base's busybox and busybox-binsh older than 1.37.0-r32, so
+  the BusyBox pins stay, and the 1.37.0-r32 findings accepted to 2027-01-02 still describe both
+  images.
+GoAccess's 3.25.1 (index `deacde40…`, pushed 2026-12-16) built on arm64 and its image scan passed
+(Security Scan run 50486288181): the base still carries busybox 1.38.0-r9, so its two accepted
+CVE-2026-124747 entries still match, 2 accepted and 0 blocking. An entry that matches no finding is
+not refused: the scan's summary and Release's preflight say it can go. The header's item 1 names
+3.25.1.
+
+What only CI shows: the site's `build (nginx, arm64)` and `build (web, arm64)` on the new base, the
+image scans of the changed `nginx` and `ownpace-web-edge` (libssl3 at 3.5.10-r0, and no new
+finding), and ssl_client in the new base older than 1.37.0-r32, which the check never reached. The
+amd64 builds of the site's nginx, the pooler and the databases still fail at BusyBox 1.37.0-r32,
+which Alpine's x86_64 index no longer serves, as on `main`; and a machine without the new name
+builds it with the same need. #2400, when brought up to date, keeps the site's RUN to BusyBox's
+three at their floors, and has no web OpenSSL RUN left to keep.
+
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
 `main` at `e959de56` (Security Scan run 50386179601, 2026-12-18) read a release as refused by 34

@@ -21,6 +21,12 @@
  * So `deploy/compose/nginx/Dockerfile` builds upstream's image with those
  * five at the versions Alpine's 3.24 serves, as the pooler's build does
  * (`a-rebuild-upstream-has-not-made`), until upstream's image carries them.
+ * Upstream's `1.31.11-alpine-slim` (`16e1ee26…`, Dependabot's #2420) carries
+ * libcrypto3 3.5.10-r0, which its build read on 2026-12-19 on both platforms
+ * (Images run 50486289810), and libssl3 with it, the same build of Alpine's
+ * openssl: the two left the RUN that day, the way out below. busybox and
+ * busybox-binsh, which the same check found older than 1.37.0-r32 there,
+ * stay, and ssl_client with them.
  * Its header says what was read, the risk taken and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE, THE PACKAGES' RUN, AND NGINX'S OWN
@@ -41,7 +47,7 @@
  *  - THE RUN TAKES EXACTLY THE VERSIONS IT NAMES. apk is asked for
  *    `add --no-cache name=version …` and `version -t` and nothing else:
  *    never a floor, an upgrade or another repository. The RUN is run here,
- *    on a stand-in package database and a stand-in apk: it takes the five
+ *    on a stand-in package database and a stand-in apk: it takes the three
  *    and nothing else, refuses a base that already carries any one of them
  *    before it installs (upstream's image has that fix, and the build is on
  *    its way out), says what to do when apk cannot install them, and refuses
@@ -76,7 +82,7 @@
  * header, THE WAY OUT): out of the RUN and out of PINS below in one change.
  * With the RUN alone changed, the Dockerfile's checks here ask for the
  * package back; they say so now. Once the RUN names none, it goes, with PINS,
- * this file's reading of it and images.yml's check of the five; the build
+ * this file's reading of it and images.yml's check of the three; the build
  * stays, for nginx's own user.
  */
 
@@ -106,12 +112,14 @@ const PORT_SYSCTL = 'net.ipv4.ip_unprivileged_port_start';
 /** The Dockerfile's instructions, in order. */
 const KINDS = ['FROM', 'RUN', 'RUN', 'USER'] as const;
 
-/** What the RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
+/**
+ * What the RUN installs, each at its exact version (the Dockerfile's header,
+ * WHAT IT IS). libcrypto3 and libssl3 3.5.10-r0 left it on 2026-12-19: the
+ * base carries them (THE WAY OUT).
+ */
 const PINS: Readonly<Record<string, string>> = {
   busybox: '1.37.0-r32',
   'busybox-binsh': '1.37.0-r32',
-  libcrypto3: '3.5.10-r0',
-  libssl3: '3.5.10-r0',
   ssl_client: '1.37.0-r32',
 };
 const NAMED = Object.entries(PINS).map(([name, version]) => `${name}=${version}`);
@@ -121,9 +129,14 @@ const PINS_MOVE_TOO =
 
 /**
  * The base's packages as the RUN reads them, from /lib/apk/db/installed: the
- * 21 that `c293b287…` carries, the same on linux/arm64 (70006048…) and
- * linux/amd64 (836c5af5…), read from both platform images' layers on
- * 2026-12-02, each blob checked against its digest.
+ * 21 that `c293b287…` (1.31.10-alpine-slim) carried, the same on linux/arm64
+ * (70006048…) and linux/amd64 (836c5af5…), read from both platform images'
+ * layers on 2026-12-02, each blob checked against its digest; with libcrypto3
+ * and libssl3 at 3.5.10-r0 since `16e1ee26…` (1.31.11-alpine-slim), whose
+ * build read libcrypto3 there on 2026-12-19, on both platforms, and found
+ * busybox and busybox-binsh older than 1.37.0-r32 (Images run 50486289810).
+ * libssl3 is the same build of Alpine's openssl. The rest, nginx's own
+ * package among them, were not read again: the RUN reads only what it names.
  */
 const BASE_PACKAGES: Readonly<Record<string, string>> = {
   'alpine-baselayout': '3.7.2-r1',
@@ -136,9 +149,9 @@ const BASE_PACKAGES: Readonly<Record<string, string>> = {
   'ca-certificates-bundle': '20261020-r0',
   'gettext-envsubst': '1.0-r0',
   libapk: '3.0.9-r0',
-  libcrypto3: '3.5.9-r1',
+  libcrypto3: '3.5.10-r0',
   libintl: '1.0-r0',
-  libssl3: '3.5.9-r1',
+  libssl3: '3.5.10-r0',
   musl: '1.2.6-r3',
   'musl-utils': '1.2.6-r3',
   nginx: '1.31.10-r1',
@@ -237,7 +250,7 @@ function dockerfileProblems(text: string): string[] {
   if (JSON.stringify(chowns) !== JSON.stringify([`chown ${OWN_USER} /var/cache/nginx`])) problems.push(`nginx's user's RUN chowns ${JSON.stringify(chowns)}, not /var/cache/nginx alone to ${OWN_USER}: nginx writes its temp directories there and nowhere else here`);
   if (last.trim() !== `USER ${OWN_USER}`) problems.push(`its last instruction is \`${last.trim()}\`, not \`USER ${OWN_USER}\`: nginx's own user, by number (the Dockerfile's header, AS NGINX'S OWN USER)`);
   problems.push(...apkProblems(instructions));
-  // The RUN names the five once, the same in its checks and in its apk add.
+  // The RUN names the three once, the same in its checks and in its apk add.
   if (!/^RUN set -eu;/.test(packages)) problems.push("the packages' RUN does not start with `set -eu;`: a check that fails could be passed by");
   const listed = /\bfor pin in ([^;]*); do\b/.exec(packages)?.[1]?.trim().split(/\s+/) ?? [];
   if (JSON.stringify(listed) !== JSON.stringify(NAMED)) problems.push(`the RUN checks ${JSON.stringify(listed)} against the base, not ${NAMED.join(' ')}. ${PINS_MOVE_TOO}`);
@@ -278,7 +291,7 @@ process.stderr.write('the stand-in apk has no ' + command + '\n');
 process.exit(2);
 `;
 
-/** The Dockerfile's RUN that asks apk for the five, as a build hands it to the base's /bin/sh. */
+/** The Dockerfile's RUN that asks apk for the three, as a build hands it to the base's /bin/sh. */
 function runOf(dockerfile: string): string {
   const runs = instructionsOf(dockerfile).filter((i) => /^RUN\s/.test(i) && /\bapk add\b/.test(i)).map((i) => i.replace(/^RUN\s+/, ''));
   expect(runs, 'the Dockerfile has not one RUN that asks apk for the packages').toHaveLength(1);
@@ -612,7 +625,7 @@ const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, strin
   ["a build whose stop signal is not upstream's", { WRONG_FIELD: 'StopSignal' }],
   ['a build for another platform', { PLATFORM: 'linux/arm64' }],
   ['a site that never passes the healthcheck', { HEALTH: '1' }],
-  ["a package still at the base's version", { PACKAGES: RIGHT['PACKAGES']!.replace('libssl3=3.5.10-r0', 'libssl3=3.5.9-r1') }],
+  ["a package still at the base's version", { PACKAGES: RIGHT['PACKAGES']!.replace('ssl_client=1.37.0-r32', 'ssl_client=1.37.0-r31') }],
   ['an exec that reads no package database', { PACKAGES: '' }],
   ['process 1 as root', { PID1_UID: '0' }],
   ['process 1 a shell, not nginx', { PID1_COMM: 'sh' }],
@@ -654,7 +667,7 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   return [];
 }
 
-describe("the site's nginx is upstream's image with five Alpine packages at exact versions, and nothing else changed", () => {
+describe("the site's nginx is upstream's image with three Alpine packages at exact versions, and nothing else changed", () => {
   const dockerfile = read(DOCKERFILE);
   const swap = (from: RegExp | string, to: string) => {
     const text = dockerfile.replace(from, to);
@@ -732,10 +745,10 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     expect(problems('    installed /tmp/apk-before; \\\n', '    apk upgrade --no-cache; \\\n    installed /tmp/apk-before; \\\n')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
     // A package dropped from one list and not the other.
     expect(problems(/\bfor pin in busybox=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
-    expect(problems(/(apk add --no-cache [^|]*)libssl3=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
+    expect(problems(/(apk add --no-cache [^|]*)busybox-binsh=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
   });
 
-  it("the RUN takes exactly the five versions, refuses a base that carries one, and says what to do when it cannot", () => {
+  it("the RUN takes exactly the three versions, refuses a base that carries one, and says what to do when it cannot", () => {
     const ok = runPackages(dockerfile, 'ok');
     expect(ok.stderr).toBe('');
     expect(ok.status).toBe(0);
@@ -748,7 +761,7 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     expect(unserved.status).toBe(1);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 and libcrypto3 and libssl3 3.5.10-r0 could not be installed",
+      "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',
@@ -761,17 +774,17 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     for (const extra of ['musl=1.2.6-r4', 'nginx=1.31.10-r2', 'zlib=1.4-r0']) {
       const more = runPackages(dockerfile, 'more', BASE_PACKAGES, extra);
       expect(more.status, extra).toBe(1);
-      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client');
+      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh and ssl_client');
       expect(more.stderr, extra).toContain(` ${extra}`);
     }
-    // The base carries a fix already, any of the five: refused before anything is installed, with the way out.
+    // The base carries a fix already, any of the three: refused before anything is installed, with the way out.
     for (const [name, version] of Object.entries(PINS)) {
       const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: version });
       expect(fixed.status, name).toBe(1);
       expect(fixed.stderr, name).toContain(`The base's ${name} is '${version}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none`);
       expect(fixed.asked, `${name}: it installed before it refused`).not.toMatch(/^add /m);
     }
-    // A base without one of the five at all: refused too, rather than installing it.
+    // A base without one of the three at all: refused too, rather than installing it.
     const { ssl_client: _gone, ...without } = BASE_PACKAGES;
     const missing = runPackages(dockerfile, 'ok', without);
     expect(missing.status).toBe(1);
@@ -780,7 +793,7 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     const unchecked = swap(/if \[ "\$added" != [^\n]*; then \\$/m, 'if false; then \\');
     expect(runPackages(unchecked, 'more').status, 'without its after-check the RUN takes an install that moved more').toBe(0);
     const unasked = swap(`!= '<' ]; then`, `= 'never' ]; then`);
-    expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, libcrypto3: PINS['libcrypto3']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
+    expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, ssl_client: PINS['ssl_client']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
   });
 });
 
@@ -880,7 +893,7 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
     expect(problems(inJob(`--tag "$ref" ${CONTEXT}\n`, '--tag "$ref" deploy/compose/goaccess\n'))).toHaveLength(1);
     expect(problems(inJob('name: build (nginx, ${{ matrix.arch }})', 'name: build (www, ${{ matrix.arch }})'))).toEqual([expect.stringContaining('docs/testing.md')]);
     expect(problems(inJob(/( {2}nginx:\n(?:.*\n)*? {10}- arch: amd64\n {12}runner: ubuntu-24\.04\n) {10}- arch: arm64\n {12}runner: ubuntu-24\.04-arm\n/, '$1'))).toEqual([expect.stringContaining('each natively')]);
-    expect(problems(inJob('          # The five packages, as the running image', '          exit 0\n          # The five packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
+    expect(problems(inJob('          # The three packages, as the running image', '          exit 0\n          # The three packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
   });
 
   it('refuses a step that passes a build it should not', () => {
