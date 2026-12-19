@@ -2,7 +2,14 @@
 
 > **In one line:** Read-only permission inventory and handover report: calendar and OneDrive sharing over Graph, Google Drive shares, `mapGrant` to a target equivalent or manual, `renderPermissionReport` Markdown on the Finish checklist; mailbox delegation named as unreadable.
 
-## Status — 2026-09-18 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** T1's status cell says *the wiring that produces a report is
+the next slice*, and its evidence cell says *"**The wiring landed the same day.**"* The second is
+the later fact: the report has been reachable from Finish in both editions since 2026-08-04 (T4's
+row). T1 stays 🟡 for the reason its cell gives further on, that one of its two scans is switched off
+by the owner's decision (`Files.Read.All`: no), and not for want of wiring. The cell is left as
+written.
 
 | Task | Status | Evidence |
 |---|---|---|

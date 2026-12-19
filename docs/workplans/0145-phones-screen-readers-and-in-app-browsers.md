@@ -2,7 +2,25 @@
 
 > **In one line:** The web app on phones, screen readers and in-app browsers: phone menu focus, `CreateMapping` wizard focus, the consent popup opened on the press, grant page language, ARIA state, axe and WebKit tests, an accessibility statement.
 
-## Status — 2026-11-23 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3): T2 is built.** Docs only. T2 still read *Proposed*. Read on the
+screens on 2026-12-18, each part of §3's T2 is built, or went with the screen it named:
+
+- the chooser's cards carry `aria-pressed`, and the picked one a check mark
+  (`apps/web/src/components/FrontDoorChooser.tsx`:80; guard `a-state-said-in-words.unit.test.tsx`),
+  merged in #1617 (2026-10-17);
+- each Finish step says its state in words beside its icon, *done*, *needs attention* or *not yet*,
+  in both languages (`apps/web/src/pages/Finish.tsx`:116-118; guard
+  `a-finish-state-said-in-words.unit.test.tsx`), merged in #1624 (2026-10-17);
+- the two labels are translated, and a literal word in an `aria-label` is refused
+  (`apps/web/src/i18n/hardcoded-text.unit.test.ts`, 0153 T6 (c), #1347); the scope manifest's is
+  `scope.title` (`apps/web/src/components/confirm/ScopeManifestPanel.tsx`:100);
+- the experimental tag is part of its card's accessible name
+  (`a-card-that-says-it-is-unproven.unit.test.tsx`, 0131 T2 (a));
+- the wizard's progress strip went with the wizard (#1463, 2026-10-04). *Start a migration* says the
+  step as a sentence, *Step n of total* (`apps/web/src/pages/StartMigration.tsx`:1094), so there is
+  no strip left to mark `aria-current` on.
 
 **2026-11-23, build: T9 (b), the statement, on branch
 `claude/ownpace-public-readiness-y7orc6-accessibility-statement`; merged as #2076 on 2026-11-23 at
@@ -909,7 +927,7 @@ only a keyboard, and T9 (a) says so before anyone starts.
 |---|---|---|
 | T0 One press of *Connect with Google* on an iPhone, today | ⏳ **Owner**: the press again with *Block Pop-ups* on once T5 is on the OTA stack, and the repeat from the mail app's browser; the first press ✅ **done** 2026-09-28, in Safari on iOS 26.5.2: with *Block Pop-ups* on the button did nothing, with pop-ups allowed the round trip completed — *was:* ⏳ **Owner** | §3. Settled the review's popup claim on the code as it was: the claim holds, and T5 is the fix. **Before the first invitation.** |
 | T1 The phone menu takes focus and gives it back | ✅ **done** in #1169, merged 2026-09-25 (`41c77a01`, `144c6f69`), all but the skip link; the skip link 📋 **Proposed**, after — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-menu-that-gives-focus-back`, not merged** (2026-09-24), all but the skip link | §3. Closed below 1024 px, the menu is `inert`. When it opens, focus goes into it and the page behind is `inert`. Escape closes it, and focus returns to the menu button. A skip link comes **after**. **Before the first invitation.** |
-| T2 State said in words, not only in colour | 📋 **Proposed** (D5) | §3. `aria-pressed` on the chooser cards, `aria-current` on the wizard step, step labels that can be read, the Finish states in text, and two labels translated. **After.** |
+| T2 State said in words, not only in colour | ✅ **Corrected 2026-12-18 (0147 T3): built, in #1347, #1617 and #1624; the wizard's progress strip went with the wizard (#1463)** — *was:* 📋 **Proposed** (D5) | §3. `aria-pressed` on the chooser cards, `aria-current` on the wizard step, step labels that can be read, the Finish states in text, and two labels translated. **After.** |
 | T3 A new step or page starts at the top and says where you are | (a) ✅ **done** in #1206, merged 2026-09-27; (b) 📋 **Proposed**, after — *was:* 📋 **Proposed** | §3. (a) Each wizard step and each route change starts at the top, and the new step's heading takes focus. **Before.** (b) A title for each screen, and focus on the page heading. **After.** |
 | T4 Errors are announced | ✅ **done** in #1207, merged 2026-09-27, all but the Grant and View lines; those ✅ **done** in #1208, merged 2026-09-27, with T6 — *was:* 📋 **Proposed** | §3. `role="alert"` on the refusals and failures that have none, and `role="status"` on the waiting lines. **After**; the Grant and View lines go in with T6, which rewrites them. |
 | T5 The consent window opens on the press itself | ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T7 (a); T0 found Safari blocking the window it replaces (2026-09-28), and T0's retest after it is the owner's — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged** (2026-09-28); 📋 **Proposed** | §3. The window opens in the click and is pointed at the provider afterwards. A blocked window says so and offers a link. One shared helper serves both call sites. A same-tab fallback is 🅿️ **Parked (trigger: a phone or browser in T0 or T10 where neither the window nor the link comes back)**. **Before.** |

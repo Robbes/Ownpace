@@ -2,7 +2,13 @@
 
 > **In one line:** Collapses the duplicated Graph mail source, IMAP source and JMAP/imap-dav target construction of `build-deps.ts` (self-host) and `build-deps-from-mapping.ts` (managed) into `mail-source-factory.ts` and `mail-target-factory.ts`, validation kept per edition.
 
-## Status — 2026-08-14 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** *T3, 2026-08-14*, below, ends on a finding *"deliberately not
+fixed here"*: the mailbox refusal named `OAUTH2_REFRESH_TOKEN` and `OAUTH2_CLIENT_SECRET` on the
+managed path too, where neither is read. It was fixed the same day. `STORED_CREDENTIAL_NAMES`
+(`packages/orchestration/src/mail-source-factory.ts`:96) gives the managed path its own two names,
+and its comment says *"Added 2026-08-14"* (:77). Nothing in this plan is open.
 
 | Task | Status | Evidence |
 |---|---|---|
