@@ -42,9 +42,13 @@ overrides:
   # cookie 2 (ESM-only, no serialize), and @opentelemetry/core 3 (no otperformance) waited
   # only for the cooldown below to pass, under Trigger.dev's exact 2.8.0 OTel pins. Those two
   # left the tree with Trigger.dev (alpha.18, workplan 0167 T9), and their entries with them.
-  # semver CVE-2022-25883 (ReDoS), fixed on three lines: 5.7.2, 6.3.1 and 7.5.2. One entry per
-  # line, like brace-expansion's: pnpm applies an entry to a range that intersects it, so the 7.x
-  # entry alone would leave a 5.x or 6.x below its fix where it is.
+  # semver CVE-2022-25883 (ReDoS), fixed on three lines: 5.7.2, 6.3.1 and 7.5.2; and since
+  # 2026-12-18 GHSA-rfgr-cjwv-66j6 (ReDoS in range parsing, moderate), fixed on the same three:
+  # 5.7.3, 6.3.2 and 7.8.6, all published 2026-11-02, past the cooldown. The tree's one semver,
+  # 7.8.5, comes through jsonwebtoken (the api's and msal-node's), which reads only Node's own
+  # version with it, and through better-sqlite3's build. One entry per line, like
+  # brace-expansion's: pnpm applies an entry to a range that intersects it, so the 7.x entry
+  # alone would leave a 5.x or 6.x below its fix where it is.
   # minimatch GHSA-g3hv-75wg-m249 and glob GHSA-3g3m-2fjr-6pw4 (2026-11-02, both moderate), reached
   # only through developer tools: eslint and typescript-eslint, and testcontainers' archiver. Each
   # is fixed only on a new major, minimatch 11.0.1 and glob 14.0.2 (2026-10-27), with no backport
@@ -80,9 +84,9 @@ overrides:
   # Every path is dev (testcontainers > archiver-utils). 14.0.6 was published on 2026-11-12, past
   # the cooldown; pnpm takes it over 14.0.7 (2026-11-29), which is still inside it. Workplan 0119.
   "glob@>=9.0.0 <14.0.6": ^14.0.6
-  "semver@<5.7.2": ^5.7.2
-  "semver@>=6.0.0 <6.3.1": ^6.3.1
-  "semver@>=7.0.0 <7.5.2": ^7.5.2
+  "semver@<5.7.3": ^5.7.3
+  "semver@>=6.0.0 <6.3.2": ^6.3.2
+  "semver@>=7.0.0 <7.8.6": ^7.8.6
   # cookie CVE-2024-47764: every version below 0.7.0, fixed only in 0.7.0.
   "cookie@<0.7.0": ^0.7.2
   # Security overrides (transitive CVEs surfaced by Trivy → code-scanning + pnpm audit):

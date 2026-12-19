@@ -76,9 +76,20 @@ updates:
         # is pinned and never bumped: it reads PostgreSQL 18 directories. Dependabot skips an
         # npm: alias (as the TypeScript note above says), so it is never offered; held by
         # scripts/the-old-engine-only-carries-over.unit.test.ts.
+        # PGlite's dump tool goes with it (2026-12-18): each release of
+        # @electric-sql/pglite-tools names the one PGlite it pairs with as its peer (0.5.1 with
+        # 0.6.1, 0.5.3 with 0.6.3), and the carry-over's dump must pair with the engine (the
+        # same test). In the group it came ahead of the engine it pairs with, in #2396.
         exclude-patterns:
           - "pg-boss"
           - "@electric-sql/pglite"
+          - "@electric-sql/pglite-tools"
+      # PGlite and its dump tool, together and alone: one pull request with both, so a release
+      # of the tool never comes without the engine it pairs with.
+      pglite:
+        patterns:
+          - "@electric-sql/pglite"
+          - "@electric-sql/pglite-tools"
     commit-message:
       prefix: chore(deps)
       prefix-development: chore(deps-dev)

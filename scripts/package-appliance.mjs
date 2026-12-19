@@ -276,7 +276,7 @@ export function verifySha256(bytes, expected, what) {
  * TO MOVE NODE (Dependabot's image pull request for apps/selfhost/Dockerfile,
  * or by hand), in that same pull request, from the repository root:
  *
- *   v=v26.14.0   # the version the Dockerfile's FROM line now names
+ *   v=v26.15.0   # the version the Dockerfile's FROM line now names
  *   curl -fsSLo scripts/node-release/SHASUMS256.txt "https://nodejs.org/dist/$v/SHASUMS256.txt"
  *   curl -fsSLo scripts/node-release/SHASUMS256.txt.sig "https://nodejs.org/dist/$v/SHASUMS256.txt.sig"
  *   gpgv --status-fd 1 --keyring "$PWD/scripts/node-release/release-keys.kbx" \
@@ -292,9 +292,9 @@ export function verifySha256(bytes, expected, what) {
  * same for a maintainer.
  */
 export const NODE_RUNTIME_SHA256 = {
-  'v26.14.0': {
-    'win-x64': '14c768f33959dd5678c37be4d8c31784f6821dedd3b7fe49831858d6d1345623',
-    'win-arm64': '9293a4d810886722876081fb58cbc0eef998dbc680e49dbe05d7a38af5b909b3',
+  'v26.15.0': {
+    'win-x64': '833569f1bb586ea2e7547383f02b5f1fc3fb70fd9204399c40625603c3794588',
+    'win-arm64': 'f685d121a87ce4effdea6380a064e50f209f315d31894e32d65a425e9e52a971',
   },
 };
 

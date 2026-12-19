@@ -19,7 +19,7 @@
     "@openmig/orchestration": "workspace:*",
     "@openmig/scheduler": "workspace:*",
     "@openmig/shared": "workspace:*",
-    "croner": "11.0.1",
+    "croner": "11.1.0",
     "drizzle-orm": "catalog:",
     "pg": "catalog:",
     "zod": "^4.6.7"
