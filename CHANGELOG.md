@@ -11,17 +11,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   a package's newest build. An exact version stopped building when the mirror moved on, libxml2's
   2.13.9-r3 on 2026-11-26 and BusyBox's 1.37.0-r32 on 2026-12-18, so a machine without the image
   could no longer build it. Each `apk add` in both Postgres Dockerfiles, the pooler's and the site's
-  nginx now names a floor at the same version, `'name>=version'`, as the web image's and GoAccess's
-  builds already did. Each RUN still stops on a base that carries the floor, checks after the add
-  that each package is at its floor or later, and prints which build it took. The pooler's and the
-  site's RUNs still refuse an install that moved anything else. The pooler's build accepts psql 18.7
-  or a later PostgreSQL 18. What a floor gives up: the image's name no longer says which build it
-  holds, so two machines can hold different builds under one name. The image scan builds these
-  images afresh, so it reads the newest build the mirror serves, which can be newer than the one a
-  machine built under the same name: a finding that a newer build fixes leaves the scan's report
-  while that machine keeps the older build. Raising a floor moves the name, and every machine builds
-  it again. Each machine builds the new names once at its next `up`, which restarts the databases,
-  the pooler and, where www.yml runs, the site's nginx once:
+  nginx now names a floor at the same version, `'name>=version'`, as the web image's build already
+  did and GoAccess's new BusyBox RUN does. Each RUN still stops on a base that carries the floor,
+  checks after the add that each package is at its floor or later, and prints which build it took.
+  The pooler's and the site's RUNs still refuse an install that moved anything else. The pooler's
+  build accepts psql 18.7 or a later PostgreSQL 18. What a floor gives up: the image's name no
+  longer says which build it holds, so two machines can hold different builds under one name. The
+  image scan builds these images afresh, so it reads the newest build the mirror serves, which can
+  be newer than the one a machine built under the same name: a finding that a newer build fixes
+  leaves the scan's report while that machine keeps the older build. Raising a floor moves the name,
+  and every machine builds it again. Each machine builds the new names once at its next `up`, which
+  restarts the databases, the pooler and, where www.yml runs, the site's nginx once:
   `localhost/postgres:18.7-alpine-cd283cf4b842`, `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` and
   `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`, in place of alpha.30's names, which alpha.33
   kept. `a-database-started-as-root`, `a-rebuild-upstream-has-not-made` and

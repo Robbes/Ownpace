@@ -9,8 +9,9 @@ as alpha.33's, and alpha.33 goes without it (the entry below). #2418 (`0aded919`
 what #2400 had carried besides Alpine's fixes, Node 26.15.0, helmet 9.0.0, Dependabot's npm group
 and semver 7.8.6, with the 34 BusyBox and krb5 findings accepted to 2027-01-02; alpha.33's fold
 (#2425, `f61efd16`) put them in `CHANGELOG.md` under alpha.33, with `[Unreleased]` empty. #2400
-merged `main`, and against it now carries Alpine's fixes at minimum versions and nothing else; its
-changelog lines are under `[Unreleased]`, for alpha.34.
+merged `main`, and against it now carries Alpine's fixes at minimum versions and what follows from
+them, the 34 accept entries they make unused included, and nothing else; its changelog lines are
+under `[Unreleased]`, for alpha.34.
 - **What it carries.** BusyBox 1.37.0-r35 or later in both Postgres builds, the pooler, the site's
   nginx and the web image, and 1.38.0-r12 or later in GoAccess's run stage; krb5-libs 1.22.4-r0 or
   later in both Postgres builds; every exact apk version of the Postgres, pooler and site's nginx
@@ -32,23 +33,28 @@ changelog lines are under `[Unreleased]`, for alpha.34.
   unmatched entries, as before #2418. The proof is #2400's own image scan: `image-scan.mjs
   changed` lists all six images against `main`, each leg builds its image on arm64 and reads it
   against the pull request's own list, so a finding left fails that leg by name.
-- **Not proved yet.** No image was built with this change. Its arm64 builds, and so its image
-  scan, cannot pass until Alpine's aarch64 index serves BusyBox 1.37.0-r35 and 1.38.0-r12 and
-  krb5-libs 1.22.4-r0, which it did not on the morning of 2026-12-19 (the entry below). A floor
-  not served yet needs no change: the same build goes through once the index serves it.
+- **Not proved yet.** No arm64 image was built with this change. CI on `c283a8ee`, whose
+  Dockerfiles these are, built four of the six on amd64, the site's nginx, the pooler, the web
+  image and `deploy/compose/postgres`, with BusyBox 1.37.0-r35 in each and krb5-libs 1.22.4-r0 in
+  the database (`deploy/selfhost/compose.yml` then started that image under the name both
+  databases share, so the self-host Dockerfile was not built on amd64), and every arm64 build of
+  the six stopped at the BusyBox RUN. Its arm64 builds, and so its image scan, cannot pass until
+  Alpine's aarch64 index serves BusyBox 1.37.0-r35 and 1.38.0-r12 and krb5-libs 1.22.4-r0, which
+  it did not on the morning of 2026-12-19 (the entry below). A floor not served yet needs no
+  change: the same build goes through once the index serves it.
 - **For live.** alpha.33 keeps alpha.30's names for the databases, the pooler and the site's
   nginx, so alpha.34's deploy builds all three by name and restarts each once. `site-visits.sh`
   builds GoAccess's image from the checkout it runs, so the daily count takes its fix from
   alpha.34's checkout on.
-- **What collides with it.** Dependabot's #2429 (nginx 1.31.11 for the web image and the site's
-  nginx, whose base carries OpenSSL's fix, and Alpine 3.25.1 for GoAccess, which still carries
-  BusyBox 1.38.0-r9) is not taken into #2400. The two conflict in `apps/web/Dockerfile`,
-  `deploy/compose/nginx/Dockerfile`, `deploy/compose/goaccess/Dockerfile`, `deploy/compose/www.yml`,
-  `.github/workflows/images.yml`, `docs/managed-bring-up.md`,
-  `an-nginx-upstream-has-not-rebuilt` and this Status block, where each adds an entry (`git
-  merge-tree` of the two heads). Whichever merges second resolves them against the other: the web
-  image and the site's nginx keep BusyBox's floor and take OpenSSL's packages from their base, not
-  from Alpine's mirror, and the site's nginx name moves again.
+- **What collides with it.** #2429, which carries Dependabot's #2419, #2420 and #2421 (nginx
+  1.31.11 for the web image and the site's nginx, whose base carries OpenSSL's fix, and Alpine
+  3.25.1 for GoAccess, which still carries BusyBox 1.38.0-r9), is not taken into #2400. The two
+  conflict in `apps/web/Dockerfile`, `deploy/compose/nginx/Dockerfile`,
+  `deploy/compose/goaccess/Dockerfile`, `deploy/compose/www.yml`, `.github/workflows/images.yml`,
+  `docs/managed-bring-up.md`, `an-nginx-upstream-has-not-rebuilt` and this Status block, where each
+  adds an entry (`git merge-tree` of the two heads). Whichever merges second resolves them against
+  the other: the web image and the site's nginx keep BusyBox's floor and take OpenSSL's packages
+  from their base, not from Alpine's mirror, and the site's nginx name moves again.
 
 **2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
 aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
