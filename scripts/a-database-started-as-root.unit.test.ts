@@ -83,10 +83,10 @@
  *    `upgrade`, `update`, `del` or `fix`). What a floor gives up: the name no
  *    longer says which build the image holds, and the image scan, which
  *    builds afresh, reads the newest build the mirror serves, not the one a
- *    machine built. Each RUN reads the version before and after the add (run
- *    here on a stand-in package database and a stand-in apk): before, the
- *    base must be older than the floor, or the RUN goes; after, the package
- *    must be at the floor or later, which it prints. apk is read wherever
+ *    machine built. Each RUN reads the version before and after the add (this
+ *    guard runs each on a stand-in package database and a stand-in apk):
+ *    before, the base must be older than the floor, or the RUN goes; after,
+ *    the package must be at the floor or later, which it prints. apk is read wherever
  *    the shell could run it, by its path, after `if`, `{`, `!`, `xargs` or a
  *    quote, and in a heredoc, not only where a command starts (the review of #1758, 2026-10-31, got six
  *    such forms past the first reading);

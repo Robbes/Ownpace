@@ -44,7 +44,7 @@
  *  - THE FIRST RUN TAKES THE TEN AT THEIR FLOORS OR LATER, AND NOTHING ELSE.
  *    apk is asked for `add --no-cache 'name>=version' …` and `version -t`
  *    and nothing else: never an exact version, a bare name, an upgrade or
- *    another repository. The RUN is run here, on a stand-in package
+ *    another repository. This guard runs the RUN on a stand-in package
  *    database and a stand-in apk: it takes the ten, at their floors or at a
  *    newer build the mirror serves, and nothing else, refuses a base that
  *    already carries any one of them at its floor before it installs
