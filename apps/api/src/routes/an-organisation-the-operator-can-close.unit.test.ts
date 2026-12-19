@@ -216,8 +216,9 @@ beforeAll(async () => {
   }
 },
   // Both migration chains in an in-memory Postgres, the cost
-  // `support-routes.unit.test.ts` states.
-  60_000,
+  // `support-routes.unit.test.ts` states, with the 120s that file has for it
+  // (60s here until 2026-12-18, #2371).
+  120_000,
 );
 
 afterAll(async () => {

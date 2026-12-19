@@ -301,16 +301,17 @@ export function semgrepPin(text) {
 }
 
 /**
- * The Schemathesis `schemathesis.yml` scans the running API with, report only
- * (workplan 0178 T7, the owner's decisions D3 and D4 of 2026-11-26): its
- * job's one `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so
- * this row is what says a newer release is tagged.
+ * The Schemathesis `schemathesis.yml` scans the running API with, two of its
+ * checks failing a pull request since 2026-12-18 (workplan 0178 T7 and T8,
+ * the owner's decisions D3 and D4 of 2026-11-26): its job's one
+ * `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so this row
+ * is what says a newer release is tagged.
  */
 export const SCHEMATHESIS_WORKFLOW = '.github/workflows/schemathesis.yml';
 
 /** Said beside the Schemathesis row when it is behind. */
 export const SCHEMATHESIS_NOTE =
-  "move `SCHEMATHESIS_IMAGE` in schemathesis.yml by tag and index digest, with the comment above it and `SCHEMATHESIS` in a-scan-that-tried-the-running-api saying what was read, in a pull request of its own three days after the tag's push; a newer Schemathesis can generate other cases and name its failures by other codes (`CODES` in scripts/schemathesis-report.mjs), so dispatch the workflow on that branch and read its summary";
+  "move `SCHEMATHESIS_IMAGE` in schemathesis.yml by tag and index digest, with the comment above it and `SCHEMATHESIS` in a-scan-that-tried-the-running-api saying what was read, in a pull request of its own three days after the tag's push; a newer Schemathesis can generate other cases and name its failures by other codes (`CODES` in scripts/schemathesis-report.mjs), and a code this script does not know blocks nothing, so read the summary of that pull request's own run, which scans with the new image";
 
 /**
  * The image `schemathesis.yml` runs: its one `SCHEMATHESIS_IMAGE:` line, as
@@ -2047,6 +2048,15 @@ export function openIssues(gh) {
  * quietly, and a week with nothing new writes nothing. A row in error, or
  * ahead of every release, touches nothing.
  *
+ * THE COMMENT IS SENT BEFORE THE EDIT (2026-12-18). What is new is told from
+ * the open issue's body, so the body is the record of what has been said, and
+ * it is brought up to date only once the comment has been taken. Edited
+ * first, a body whose comment then failed already held the news: the next run
+ * found nothing new and sent no comment, and nobody was ever told. A comment
+ * that failed now leaves the body as it was, and the next run says it. One
+ * that was taken before an edit that failed is said again by the next run:
+ * twice, where the other order said it never.
+ *
  * `listed` is the open issues; left out, they are read here.
  */
 export function keepIssue(result, gh, title = ISSUE_TITLE, listed = openIssues(gh)) {
@@ -2060,7 +2070,6 @@ export function keepIssue(result, gh, title = ISSUE_TITLE, listed = openIssues(g
     const [issue] = open;
     if (sameText(issue.body, body)) return 'unchanged';
     const number = String(issue.number);
-    gh(['issue', 'edit', number, '--body', body]);
     const news = [].concat(result.news ?? `**${result.newest}**`).filter(Boolean);
     const fresh = news.filter((n) => !String(issue.body ?? '').includes(n));
     if (fresh.length > 0) {
@@ -2070,6 +2079,7 @@ export function keepIssue(result, gh, title = ISSUE_TITLE, listed = openIssues(g
           : (result.update ?? `The pin is ${result.pin}, and upstream's newest release is now **${result.newest}**.`);
       gh(['issue', 'comment', number, '--body', update]);
     }
+    gh(['issue', 'edit', number, '--body', body]);
     return 'updated';
   }
   if (result.state === 'current' && open.length > 0) {

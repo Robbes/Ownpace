@@ -4,6 +4,19 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19: alpha.34's counted nights waived, in the owner's words (T4).** On the morning of
+2026-12-19 the owner answered a numbered list. Its item E asked whether alpha.34's counted nights
+are waived again, or the 30-hour gap between two counted nights widened, since this week's
+scheduled runs started 3 to 20 hours late. The answer: *"E: waived"*. `v0.2.0-alpha.34` joins
+`WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words; both list guards name it,
+and `v0.2.0-alpha.35` is now the version a waiver is refused for; `docs/release.md` lists it. It
+waives the nights and nothing else: the commit, the gates and the E2E runs in their place are read
+as for alpha.33. The gap of 30 hours is not changed.
+- **After alpha.33's tag.** The Release tagged alpha.33 on 2026-12-19 at 16:47 UTC, at C
+  (`f61efd16`, the fold below; Release run 50512900916), without the Alpine fixes, on the owner's
+  *"Accept, tag now"*. This merged after the tag, so `main` did not move under alpha.33's last pull
+  request and its fold.
+
 **2026-12-19: alpha.33 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.33`, dated
 2026-12-19, and `package.json`, the API description's `info.version` and
 `scripts/release-line.json` name it. It carries Node 26.15.0 with helmet 9.0.0, Dependabot's npm

@@ -2,7 +2,15 @@
 
 > **In one line:** Managed load growing with time and tenants: `run` indexes for the sync tick, `run_event` pruning, concurrent tick enqueues with staggered default schedules, PgBouncer in transaction mode and a Postgres `RateBudget` shared across Trigger.dev runs.
 
-## Status — 2026-08-18 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** *What is still missing*, below, lists three measurements. None
+of them is missing now. The tick reports its own duration on every run and warns from 30 seconds of
+its 60 (`apps/worker/src/jobs/managed-sync-tick.ts`:1043, :1050), and `PgRateBudget` has its test
+under real contention (`packages/ledger/src/pg-rate-budget.integration.test.ts`, *"PgRateBudget
+under real concurrency"*): both are 0083 T6, fixed 2026-08-18. `pg_stat_statements` is 0143 T8,
+merged 2026-10-03: the managed stack's Postgres preloads it (`deploy/compose/managed.yml`:184-196).
+The list is left as written.
 
 | Task | Status | Evidence |
 |---|---|---|

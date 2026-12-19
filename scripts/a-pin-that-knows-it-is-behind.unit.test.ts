@@ -101,7 +101,8 @@
  * builds and the `latest` and `canary` channels the repository lists.
  *
  * THE SCHEMATHESIS THE RUNNING API IS SCANNED WITH (workplan 0178 T7,
- * 2026-11-26). The scan, report only, runs `schemathesis/schemathesis` by the
+ * 2026-11-26). The scan, report only until two of its checks began to fail a
+ * pull request on 2026-12-18 (T8), runs `schemathesis/schemathesis` by the
  * tag and index digest of its job's one `SCHEMATHESIS_IMAGE`, read the same
  * way: against Docker Hub's newest tag of the same shape and major, past the
  * `v`-prefixed copies, the `-trixie` builds and the `stable` and `latest`
@@ -338,9 +339,27 @@ describe('the one issue', () => {
     const { gh, calls } = fakeGh([OTHER, watch(issueBody({ pin: 'v4.17.3', newest: 'v4.19.0' }))]);
     expect(keepIssue(behind, gh)).toBe('updated');
     expect(calls).toEqual([
-      ['issue', 'edit', '42', '--body', issueBody(behind)],
       ['issue', 'comment', '42', '--body', "The pin is v4.17.3, and upstream's newest release is now **v4.19.1**."],
+      ['issue', 'edit', '42', '--body', issueBody(behind)],
     ]);
+  });
+
+  it('says the newer release before it edits the body: a comment that failed leaves the body as it was, and the next run says it (2026-12-18)', () => {
+    // What is new is told from the open issue's body, and the comment is the call that notifies. Edited first, the
+    // body held the newer release already when the comment failed, and no later run found anything left to say
+    // (`a-refusal-in-a-green-run` has the story: the image scan keeps its issues with this function).
+    const open = watch(issueBody({ pin: 'v4.17.3', newest: 'v4.19.0' }));
+    const refused = fakeGh([OTHER, open]);
+    const noComment = (args: string[]) => {
+      if (args[1] === 'comment') throw new Error('HTTP 502: Server Error');
+      return refused.gh(args);
+    };
+    expect(() => keepIssue(behind, noComment)).toThrow('HTTP 502: Server Error');
+    // Nothing was written, so the issue is as the next run needs to find it.
+    expect(refused.calls).toEqual([]);
+    const next = fakeGh([OTHER, open]);
+    expect(keepIssue(behind, next.gh)).toBe('updated');
+    expect(next.calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'comment'], ['issue', 'edit']]);
   });
 
   it('writes nothing in a week with nothing new, whatever line endings GitHub hands back', () => {
@@ -2882,7 +2901,7 @@ describe('one issue per title', () => {
     expect(reworded.calls).toEqual([['issue', 'edit', '5', '--body', row.body]]);
     const moved = fakeGh([{ number: 5, title: TITLES.pnpm, body: 'pnpm is behind **11.27.0**', state: 'open' }]);
     expect(keepIssue(row, moved.gh, TITLES.pnpm)).toBe('updated');
-    expect(moved.calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'edit'], ['issue', 'comment']]);
+    expect(moved.calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'comment'], ['issue', 'edit']]);
   });
 });
 

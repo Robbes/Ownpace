@@ -4,6 +4,14 @@
 
 ## Status — 2026-08-01: ✅ ALL TASKS CLOSED (update this block at the end of every session)
 
+**2026-12-18, index pass (0147 T3):** T2's row says `run-delta-sync`'s queue makes *"tick/manual
+races serialize instead of overlapping"*. Until 2026-09-24 that held for the tick and for `/start`,
+which set `concurrencyKey: mappingId`, and not for the manual sync, whose run landed on the base
+queue every organisation shares. #1137 (`f9d3d1dd`, merged 2026-09-24) set the key on the manual
+route too, and `apps/api/src/routes/migrations/a-sync-now-that-waits-its-turn.unit.test.ts` holds it
+there (`sync-now.ts`:119 today; on pg-boss since alpha.18 the key is the queue's singleton key). The
+sentence holds for all three since #1137, and the row stays ✅.
+
 | Task | Status | Evidence |
 |---|---|---|
 | T0 Decision: one tick task, not per-mapping schedule rows | ✅ Decided (in this plan) | Rationale below. |

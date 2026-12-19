@@ -2,7 +2,13 @@
 
 > **In one line:** Invite-only onboarding: the `access_request` table and public `POST /api/access-requests` with its rate limit, the RequestAccess and AccessRequests screens, Zitadel OIDC sign-in with PKCE, `GET /api/me`, and grant and invitation claim under RLS.
 
-## Status — 2026-10-04 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** T2's row says `access-requests.integration.test.ts` has *5
+cases, **not run***. That was true where the row was written, with no container runtime. CI's
+integration job runs every `*.integration.test.ts` (`vitest.config.ts`:60), and T2b's row records
+its first run of this file, which is `apps/api/src/routes/access-requests.integration.test.ts`
+today. What a given run answered is read from CI and not claimed here. T2 stays ✅.
 
 **2026-10-04: a body that would not parse is the caller's 400, and stays out of the log (T2e).**
 Found by #1490's review, on a real local Postgres. A body `express.json()` could not parse

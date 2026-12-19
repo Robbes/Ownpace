@@ -2,7 +2,24 @@
 
 > **In one line:** Managed public hostnames with the environment as a domain level (`app.ota.ownpace.eu`): `WEB_URL`, `CORS_ORIGIN`, `API_URL` and `VITE_API_URL`, the static `site/` build, the Google redirect URI, wildcard DNS keeping `app.` dark, and mesh-only limits.
 
-## Status — 2026-09-05 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** T1, T3 and T4 still read *Planned*, waiting on the rename and
+on the owner. The rename happened, and the owner decided.
+
+- T4: on 2026-09-24 the owner made `ownpace-live` production, on the production names (0132 D7:
+  *"0091 T4 … is answered: it now means production"*), and routed them to it, `www` last, on
+  2026-10-28 (0132 T1e). `app.` is no longer dark, and it leads to live, never to the test stack.
+- T1: both stacks sit behind their names. Live's first bring-up refuses a `.env` whose `WEB_URL`,
+  `CORS_ORIGIN` or `API_URL` is not the production app's address
+  (`deploy/compose/stand-up-live.sh`:657-671), and the web image refuses a `VITE_API_URL` that is
+  not a path (0158 D10; `deploy/compose/managed.env.example`:679-684). The example's warning about
+  `API_URL` was not reworded as T1 suggested; `docs/managed-bring-up.md`, *What cannot work on a
+  mesh-only host*, says it (T5).
+- T3: the test stack runs under the `ota.` names (0132 §2, D1 and D7), and the outside probe asks
+  for them by name (`.github/workflows/exposure-probe.yml`:5).
+
+Nothing in this plan is open.
 
 **2026-09-05: T5 is stated.** `docs/managed-bring-up.md` gained *What cannot work on a
 mesh-only host* — Mollie's webhooks, Google's verification fetch with the redirect-URI
@@ -12,10 +29,10 @@ confirmed. T1, T3 and T4 are unchanged: T1 waits on the rename itself, T3 on T1,
 
 | Task | Status | Evidence |
 |---|---|---|
-| T1 The four variables that carry the browser-visible address | 📋 Planned — **now five**, see 0099 | `WEB_URL`, `CORS_ORIGIN`, `API_URL`, `VITE_API_URL` — and **one of them is baked into the build**, so a wrong value survives every restart. |
+| T1 The four variables that carry the browser-visible address | ✅ **Corrected 2026-12-18 (0147 T3): both stacks run behind their names, and live's first bring-up refuses the three that are not the production app's address** — *was:* 📋 Planned — **now five**, see 0099 | `WEB_URL`, `CORS_ORIGIN`, `API_URL`, `VITE_API_URL` — and **one of them is baked into the build**, so a wrong value survives every restart. |
 | T2 `www` — the site | ✅ **Done 2026-08-20** | `site/build.mjs` generates 10 pages — landing, how-it-works, pricing, privacy, terms — in **EN and NL** (ADR-0013), into `site/dist/`, with no workspace import and no npm dependency. Served by `deploy/compose/www.yml`. 6 guards in `site/site.unit.test.ts`, one of which caught a wrong price on its first run. |
-| T3 `ota` — the stack that already exists, under its own name | 📋 Planned (needs T1) — the identity provider's own name (`id.ota.…`) is worked through in `managed.env.example` since 0099 | Nothing to build; the stack runs. What changes is the address it believes it has. |
-| T4 `app` stays dark until it means production | 📋 Planned (owner decision) | The wildcard already resolves it *to the test box*, so the URI registered as production points at development. |
+| T3 `ota` — the stack that already exists, under its own name | ✅ **Corrected 2026-12-18 (0147 T3): the test stack runs under the `ota.` names (0132 §2)** — *was:* 📋 Planned (needs T1) — the identity provider's own name (`id.ota.…`) is worked through in `managed.env.example` since 0099 | Nothing to build; the stack runs. What changes is the address it believes it has. |
+| T4 `app` stays dark until it means production | ✅ **Corrected 2026-12-18 (0147 T3): decided by the owner on 2026-09-24 (0132 D7): `app.` means production, routed to `ownpace-live` since 2026-10-28 (0132 T1e)** — *was:* 📋 Planned (owner decision) | The wildcard already resolves it *to the test box*, so the URI registered as production points at development. |
 | T5 What cannot work on the machine, said rather than discovered | ✅ **Stated 2026-09-05** | A section in `docs/managed-bring-up.md` (*What cannot work on a mesh-only host*): Mollie's webhooks need a public `API_URL` — the API's own production refusal is named beside it; Google's verification fetch reads the policy and home page from the public internet, and the redirect URI is the one exception because Google 302s the browser rather than resolving the host; and the rule for everything else. Said as what a mesh is for, not as a defect. |
 
 ## Why this exists

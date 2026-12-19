@@ -325,14 +325,17 @@ beforeAll(async () => {
     await conn.release();
   }
 },
-  // 30s, not vitest's default 10s for hooks. This builds BOTH migration chains
+  // 120s, not vitest's default 10s for hooks. This builds BOTH migration chains
   // in an in-memory Postgres before a single test runs. It passes alone and
   // failed only in a full `--project unit` run, where the machine is doing
   // dozens of other files at once — the third file in this repo to meet the
   // same wall (`support-routes` and `support-views` carry the same note and
   // the same remedy), and the worst way to find out, since a hook timeout
   // reports as 13 SKIPPED tests rather than as a failure with a cause.
-  30_000,
+  // It had 30s until 2026-12-18. On 2026-12-08 a sibling's 30s ran out on a
+  // slow runner, with no test failing, so this has the 120s its siblings get
+  // (#2371).
+  120_000,
 );
 
 afterAll(async () => {
