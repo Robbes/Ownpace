@@ -67,6 +67,18 @@
  * repository scan's, and `trivy-image-<name>` for images the image scan
  * lists); the rule ids and their counts are illustrative.
  *
+ * ## The report job's result is about reports (2026-12-18)
+ *
+ * The image gate reads a report job that did not pass as "an image scan left
+ * no report". Until 2026-12-18 that job also failed when GitHub refused one
+ * call that keeps an issue, with every report read and the gate document
+ * written: the scan of a clean C would have been refused for a report no
+ * image lacked. The report command now fails for a report alone
+ * (`a-refusal-in-a-green-run` holds how an issue is kept), and this holds the
+ * two scripts together: the command is run as the job runs it, with a `gh`
+ * that answers no call, and what it exits with and writes is what the gate
+ * is given.
+ *
  * ## The owner's waiver of the nights (2026-10-30)
  *
  * The owner, for alpha.3: *"I approve alpha.3 tag now, we skip the waiting
@@ -92,7 +104,7 @@
  * that said "not used".
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { execFile, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { crc32 } from 'node:zlib';
@@ -137,7 +149,7 @@ import {
   imageScanClear,
   readImageScan,
 } from './release-preflight.mjs';
-import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
+import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, main as imageScan, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
 import { countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_VERSIONS } from './release-nights.mjs';
 import { parseSemVer } from './release-names-agree.mjs';
 import type { Line, Alert } from './release-preflight.mjs';
@@ -739,6 +751,47 @@ describe('an image scan on main at C leaves nothing a release would refuse (the 
     expect(refusals(read({ report: { ...reportJob, conclusion: 'failure' } }))[0]).toMatch(/^Security Scan run #5000’s Image scan report ended failure: an image scan left no report/);
     const missing = { ...doc(CLEAN), images: doc(CLEAN).images.map((i) => (i.name === 'nginx' ? { ...i, report: false, findings: [] } : i)) };
     expect(refusals(read({ doc: missing }))).toEqual(['nginx (production-public) has no report in Security Scan run #5000: what C ships was not all read']);
+  });
+
+  it('passes on the scan of C though GitHub let the report job keep no issue: the job fails for a report alone, so its refusal says what happened (2026-12-18)', async () => {
+    // The report command as the job runs it, on main at C: every report read, nothing a release
+    // would refuse but what the list accepts, and a `gh` that answers no call.
+    const dir = mkdtempSync(join(tmpdir(), 'preflight-image-scan-'));
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const files: Record<string, string> = {
+        'trivy-image-nginx.json': CLEAN,
+        'trivy-image-zitadel.json': XNET,
+        'trivy-image-ownpace-web-release.json': BUSYBOX,
+        'trivy-image-mailpit.json': BUSYBOX,
+        'accepted.json': JSON.stringify({ about: 'a list for this test', accepted: [ZITADEL] }),
+      };
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+      const gate = join(dir, GATE_FILE);
+      const job = async () => {
+        const status = await imageScan(
+          ['report', dir, '--issue', '--gate', gate, '--accepted', join(dir, 'accepted.json')],
+          { IMAGES: JSON.stringify(IMAGES), GITHUB_SHA: C, GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '900' },
+          {
+            gh: (): string => {
+              throw Object.assign(new Error('Command failed: gh issue list'), { stderr: 'HTTP 502: Server Error\n' });
+            },
+            pause: () => undefined,
+          },
+        );
+        // The step's exit code is the job's conclusion, and the document is what the job keeps.
+        return { report: { ...reportJob, conclusion: status === 0 ? 'success' : 'failure' }, doc: readGateDocument(readFileSync(gate, 'utf8')) };
+      };
+      expect(refusals(read(await job()))).toEqual([]);
+      // A report that is missing still fails the job, and then the refusal's words are true of it.
+      rmSync(join(dir, 'trivy-image-nginx.json'));
+      const said = refusals(read(await job()));
+      expect(said[0]).toMatch(/^Security Scan run #5000’s Image scan report ended failure: an image scan left no report/);
+      expect(said).toContain('nginx (production-public) has no report in Security Scan run #5000: what C ships was not all read');
+    } finally {
+      out.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('refuses a scan that began before C’s own images were published, and Images that are not green on C', () => {

@@ -503,7 +503,12 @@ What they teach, for any test against a database or a clock:
   at the root can never drop a finding from code scanning. Report only: each image's findings go to code scanning under
   `trivy-image-<name>` and fail nothing; an image whose operating system Trivy calls past its end
   of life gets a warning, a line in the run's summary and one issue, closed when that ends. A scan
-  that left no report fails the run. An image is named after its repository's last part, with
+  that left no report fails the run. An issue the report job could not keep does not: each `gh`
+  call is tried three times, seconds apart, and one that still fails is a warning and a line in
+  the summary, which the next run on `main` puts right. The list asks for the repository's tags,
+  where it reads the newest release, three times before it fails (both since 2026-12-18; on
+  2026-12-08 one refused request for the tags cost that day's scheduled scan). An image is named
+  after its repository's last part, with
   its stack (`managed` for `deploy/compose`, `selfhost` for `deploy/selfhost`) added where both
   stacks run that name, so a pin that moves, or two stacks' pins that meet on one reference, keep
   their names. An image that leaves the stacks, or is renamed, leaves its `trivy-image-<name>`
