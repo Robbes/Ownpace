@@ -221,7 +221,9 @@ beforeAll(async () => {
     TENANT,
     ANNA,
   ]);
-}, 60_000);
+  // Both migration chains on a new PGlite: 120 s, the time its siblings get
+  // (#2371). On 2026-12-08 one's 30 s ran out on a slow runner, no test failing.
+}, 120_000);
 
 afterAll(async () => {
   vi.unstubAllGlobals();
