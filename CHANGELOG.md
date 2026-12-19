@@ -4,6 +4,62 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Node 26.15.0, helmet 9.0.0 and Dependabot's npm group** (Dependabot, #2395 to #2397). Every
+  release here is past the three-day floor.
+  - **Node 26.15.0** (#2395), nodejs.org's security release of 2026-12-09, in the api's, worker's,
+    appliance's and web build's `FROM node:` line (`node:26.15.0-trixie-slim`, pushed 2026-12-09).
+    It fixes 17 CVEs, four of them rated high: one in HTTP/2 (a file handle let go during a read),
+    two in TLS (`authorized` kept across a renegotiation, and bracketed IPv6 server identities)
+    and one in crypto (a passphrase prompt while parsing a public PEM key). The Windows
+    payload's `node.exe` moves with it: `NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs`
+    holds the two sums the release's `SHASUMS256.txt` gives, and `scripts/node-release/` that list
+    and its signature, which `gpgv` reads as good with the pinned keyring, by the key that signed
+    26.14.0's. The clear-signed copy in nodejs.org's release announcement is good by the same key
+    and gives the same 34 lines, and each `node.exe`, downloaded and hashed, has its sum.
+  - **helmet 9.0.0** (#2397), the API's security headers. Its breaking changes are all in options
+    (a Content-Security-Policy directive's value must be a string, an array or a `Set`; HSTS's
+    `max-age` must be under about 100 years; an empty `Referrer-Policy` is refused; Node 22 or
+    later). The API mounts `helmet()` with no options, and 9.0.0's defaults set the same 13
+    headers, with the same values, as 8.3.0's.
+  - **The npm minor-and-patch group, 17 updates** (#2396): croner 11.1.0, `@types/node` 26.6.12,
+    `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint`
+    8.75.0, jsdom 31.2.0, nodemailer 10.6.6, `playwright-core` 1.66.0, undici 8.14.1,
+    express-rate-limit 8.7.6, jose 6.3.1, `@tanstack/react-query` and
+    `@tanstack/react-query-devtools` 5.108.7, lucide-react 1.90.0, react-router 8.5.4,
+    `@testing-library/user-event` 14.6.15 and vite 8.4.2. nodemailer 10.6.5 drops a caller's
+    headers when its own fetch follows a redirect to another origin; the senders here never reach
+    that fetch, since an attachment arrives as base64 content and SMTP signs in with a password.
+  - **PGlite's dump tool stays 0.5.1, with PGlite 0.6.1.** The group also offered
+    `@electric-sql/pglite-tools` 0.5.3, which pairs with PGlite 0.6.3. Dependabot now offers the
+    two together, in a group of their own (`.github/dependabot.yml`), so a release of the tool
+    never comes without the engine it pairs with.
+  - A unit test looked for a key's value (`abc`) in everything a refusal said, its stack's file
+    paths included, and on the group's run a directory's hashed name under `node_modules` held
+    `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
+
+- **Alpine's packages at minimum versions, not exact ones, in the databases', the pooler's and the
+  site's builds** (workplan 0119; the owner, 2026-12-19: *"B:minimum"*). Alpine's mirror keeps only
+  a package's newest build. An exact version stopped building when the mirror moved on, libxml2's
+  2.13.9-r3 on 2026-11-26 and BusyBox's 1.37.0-r32 on 2026-12-18, so a machine without the image
+  could no longer build it. Each `apk add` in both Postgres Dockerfiles, the pooler's and the site's
+  nginx now names a floor at the same version, `'name>=version'`, as the web image's and GoAccess's
+  builds already did. Each RUN still stops on a base that carries the floor, checks after the add
+  that each package is at its floor or later, and prints which build it took. The pooler's and the
+  site's RUNs still refuse an install that moved anything else. The pooler's build accepts psql 18.7
+  or a later PostgreSQL 18. What a floor gives up: the image's name no longer says which build it
+  holds, so two machines can hold different builds under one name. The image scan builds these
+  images afresh, so it reads the newest build the mirror serves, which can be newer than the one a
+  machine built under the same name: a finding that a newer build fixes leaves the scan's report
+  while that machine keeps the older build. Raising a floor moves the name, and every machine builds
+  it again. Each machine builds the new names once at its next `up`, which restarts the databases,
+  the pooler and, where www.yml runs, the site's nginx once:
+  `localhost/postgres:18.7-alpine-cd283cf4b842`, `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` and
+  `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`. `a-database-started-as-root`,
+  `a-rebuild-upstream-has-not-made` and `an-nginx-upstream-has-not-rebuilt` now refuse an exact
+  version and run every RUN on a stand-in.
+
 ### Security
 
 - **A release the image scan would refuse is an issue, no longer only a warning in a green run**
@@ -27,6 +83,58 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the same day in the owner's same words.
   `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries. Nothing deployed
   changes.
+
+- **BusyBox's CVE-2026-38754 and CVE-2026-124747 leave the images built here: the databases, the
+  pooler, the site's nginx and the web image take Alpine's BusyBox 1.37.0-r35 or later** (workplan
+  0119; the image scan of 2026-12-18, Security Scan run 50335273183, read both at one high each in
+  busybox, busybox-binsh and ssl_client 1.37.0-r32, the build these images took on 2026-12-02 for
+  CVE-2026-140044). The fixes are 1.37.0-r33 and 1.37.0-r35, which the images take from Alpine's
+  signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. That afternoon Alpine's
+  mirror no longer served r32 for amd64, so a machine without these images could not build them
+  either.
+  - Both Postgres builds take the three at 1.37.0-r35 or later, and krb5-libs at 1.22.4-r0 or
+    later (below), under a new name, `localhost/postgres:18.7-alpine-cd283cf4b842`, which each
+    machine builds at its next `up`, restarting its databases once for both.
+  - The pooler's build takes them at 1.37.0-r35 or later, as
+    `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f`, which a machine builds at its next `up`,
+    restarting the pooler once.
+  - The site's nginx takes them at 1.37.0-r35 or later, as
+    `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4`, which a machine builds at its next `up`.
+  - Each of these takes the floor and not an exact build since the owner's *"B:minimum"* of
+    2026-12-19 (the entry under *Changed*).
+  - The web image's build takes the three at 1.37.0-r35 or later. Its floor was r32, and the scan
+    read r32 in a build whose BusyBox layer was cached before r35 was published: the floor moves,
+    so the layer is built again.
+
+- **krb5-libs' CVE-2026-137717 leaves both Postgres images: they take Alpine's krb5-libs
+  1.22.4-r0 or later** (workplan 0119). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0, which
+  the image scan of `main` read at one high in both on the evening of 2026-12-18 (Security Scan runs
+  50381608988 and 50386179601). PostgreSQL links krb5 for GSSAPI, so every server process loads
+  it, and some of its parsing is within reach of whatever can open a connection to the database,
+  although nothing here signs in with Kerberos. What the flaw is was not read; the move clears
+  what the scan reads either way. A fourth RUN in both Postgres Dockerfiles takes it from
+  Alpine's signed repository at that version or later, under the same exception (switch 2), in
+  the same new name as BusyBox's above, so the databases restart once for both.
+
+- **BusyBox's CVE-2026-124747 leaves GoAccess's image: its run stage takes Alpine's BusyBox
+  1.38.0-r12 or later** (workplan 0119; the image scans of `main` on 2026-12-18, Security Scan runs
+  50293815686 and 50339067599, read it at one high each in busybox and busybox-binsh 1.38.0-r9, from
+  the Alpine 3.25.0 the image is built on). The fix is 1.38.0-r12, which the image takes from
+  Alpine's signed repository, under the three-day floor's exception for a security fix
+  (`docs/security-fix-fast-path.md`, switch 2): no waiver was needed. The Dockerfile's header calls
+  it change 7, and the build checks both packages before and after. `site-visits.sh` builds the
+  image from the checkout it runs, under the same name, `localhost/goaccess:1.12`, so live's daily
+  count takes the fix with the first release that carries it; its first build after that needs
+  Alpine's mirror.
+
+- **semver 7.8.6, past GHSA-rfgr-cjwv-66j6** (a ReDoS in range parsing, moderate; its fixes, 5.7.3,
+  6.3.2 and 7.8.6, were published on 2026-11-02, and `pnpm audit` and Dependabot listed it on
+  2026-12-18). The tree's one semver, 7.8.5, comes through jsonwebtoken (the api's and
+  msal-node's), which compares only Node's own version with it, against fixed ranges, and through
+  better-sqlite3's build: no range from outside reaches it. The three semver overrides in
+  `pnpm-workspace.yaml` move to the three fixed versions, the lockfile to 7.8.6, and `pnpm audit`
+  then reads nothing.
 
 ## [0.2.0-alpha.32] - 2026-12-13
 

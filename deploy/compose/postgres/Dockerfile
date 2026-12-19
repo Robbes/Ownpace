@@ -61,14 +61,18 @@
 # no parser directive (`# syntax=`, `# escape=`: a comment to the hash, an
 # instruction to the builder) and no COPY, ADD or --mount (they read files the
 # hash does not cover), and `build:` names this directory and nothing more.
-# What the build reads from outside them is the base, by its digest, and
-# nothing else. From 2026-10-31 to 2026-11-13 a RUN here also took four of
-# Alpine's security updates from Alpine's mirror (workplan 0119). PostgreSQL
-# 18.7's base carries all four, so that RUN went, and a build needed Docker Hub
-# alone until 2026-11-21, when the libxml2 RUN below came (workplan 0166 T3),
-# the OpenSSL RUN after it on 2026-12-01 and the BusyBox RUN after that on
-# 2026-12-02 (workplan 0119). The guard still refuses an `apk add` that does
-# not name each package at its exact version.
+# What the build reads from outside them is the base, by its digest, and,
+# while a RUN below takes packages, Alpine's mirror. From 2026-10-31 to
+# 2026-11-13 a RUN here also took four of Alpine's security updates from
+# Alpine's mirror (workplan 0119). PostgreSQL 18.7's base carries all four, so
+# that RUN went, and a build needed Docker Hub alone until 2026-11-21, when the
+# libxml2 RUN below came (workplan 0166 T3), the OpenSSL RUN after it on
+# 2026-12-01, the BusyBox RUN after that on 2026-12-02 and the krb5-libs RUN
+# last on 2026-12-18 (workplan 0119). Until 2026-12-18 each named its packages
+# at one exact version, and the guard refused anything else. Since 2026-12-19
+# each names a floor, and the guard refuses an `apk add` that does not name
+# each package at one (A FLOOR, NOT AN EXACT VERSION, below): the name says
+# which floors the image was built to, and no longer which builds it holds.
 #
 # THE APPLIANCE'S COPY. deploy/selfhost/postgres/Dockerfile is this file on
 # the appliance's own base (workplan 0146 T15b): compose builds
@@ -90,36 +94,61 @@ FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c7
 # A plain rm: a base without gosu fails here, and this file has nothing left to do.
 RUN rm /usr/local/bin/gosu
 
-# LIBXML2 2.13.9-r5, WITH ALPINE'S FIX FOR CVE-2026-86144 (workplan 0166 T3, the
-# owner's D3 of 2026-11-21: "pin"). The base's Alpine 3.24.4 carries libxml2
-# 2.13.9-r2, which the image scan reads at one high (Security Scan run
-# 44878860013), and PostgreSQL links it for its xml type. -r3 is Alpine's fix.
-# This RUN takes -r5 from Alpine's signed repository at that exact version, as
-# a RUN here took four of Alpine's updates from 2026-10-31 to 2026-11-13. It
-# took -r3 until 2026-11-26, when the mirror served -r5 instead. So the build
-# needs Alpine's mirror again, as well as Docker Hub.
+# A FLOOR, NOT AN EXACT VERSION, IN EACH RUN BELOW (workplan 0119,
+# 2026-12-19; the owner's answer that day: "B:minimum"). Each asks apk for its
+# packages at a version or later, `'name>=version'`, as the web image's and
+# GoAccess's builds do, and no longer at one exact version. Alpine's mirror
+# keeps only a package's newest build, and three times an exact version
+# stopped building when the mirror moved on: libxml2's 2.13.9-r3 on
+# 2026-11-26 and BusyBox's 1.37.0-r32 on 2026-12-18, both on `main`, so a
+# machine without the image could no longer build it; and OpenSSL's 3.5.9-r2
+# on 2026-12-01, on its branch before it merged. A floor takes whatever build
+# the mirror serves at or past it.
+# WHAT A FLOOR GIVES UP. The image's name no longer says which build it holds:
+# the name hashes the instruction lines, and a floor is the same line
+# whichever build it took. Two machines can hold different builds under one
+# name, each the one its first build found. A machine that has the name does
+# not take a newer one unless something builds that name again (`up --build`,
+# or a `build` that names no service, from an empty build cache). Each RUN
+# prints the versions it took. The image scan builds this file afresh, so it
+# reads the newest build the mirror serves, which can be newer than the one a
+# machine built under the same name: a finding that a newer build fixes
+# leaves the scan's report while that machine keeps the older build. To move
+# every machine to it, raise the floor: the instruction changes, so the name
+# moves, and every machine builds it again.
+# WHAT CAN STILL STOP A BUILD. A machine that cannot reach Alpine's mirror
+# (dl-cdn.alpinelinux.org), and a mirror that does not serve a floor yet for
+# the machine's platform: Alpine builds each platform on its own, and on the
+# evening of 2026-12-18 its aarch64 index did not yet serve the BusyBox build
+# its x86_64 index did.
+
+# LIBXML2 2.13.9-r5 OR LATER, WITH ALPINE'S FIX FOR CVE-2026-86144 (workplan
+# 0166 T3, the owner's D3 of 2026-11-21: "pin"). The base's Alpine 3.24.4
+# carries libxml2 2.13.9-r2, which the image scan reads at one high (Security
+# Scan run 44878860013), and PostgreSQL links it for its xml type. -r3 is
+# Alpine's fix. This RUN takes it from Alpine's signed repository, as a RUN
+# here took four of Alpine's updates from 2026-10-31 to 2026-11-13: -r3 until
+# 2026-11-26, when the mirror served -r5 instead, -r5 exactly until
+# 2026-12-18, and since 2026-12-19 -r5 or any later build (A FLOOR, above).
+# So the build needs Alpine's mirror again, as well as Docker Hub.
 # It reads the installed version from apk's own database, before and after:
-#   - before, the base must carry -r2. A base that carries -r3 or later (a
-#     rebuild of the tag, or the next PostgreSQL release, which Dependabot
-#     offers) stops the build here, and THE WAY OUT is to delete this RUN and
-#     its comment in both Postgres Dockerfiles, move the names the guard
-#     prints, and say again in the four documents the guard names that the
-#     build needs Docker Hub alone;
-#   - after, it must be -r5.
-# Alpine's mirror keeps only a package's newest build. Once it serves a newer
-# libxml2 than -r5, this exact version can no longer be fetched, and a machine
-# without the image cannot build it: the same way out, or a newer exact
-# version.
+#   - before, the base's libxml2 must be older than -r5. A base that carries
+#     -r5 or later (a rebuild of the tag, or the next PostgreSQL release,
+#     which Dependabot offers) stops the build here, and THE WAY OUT is to
+#     delete this RUN and its comment in both Postgres Dockerfiles, move the
+#     names the guard prints, and say again in the four documents the guard
+#     names that the build needs Docker Hub alone;
+#   - after, it must be -r5 or later, and the RUN prints which.
 RUN set -eu; \
     installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
     was="$(installed libxml2)"; \
-    if [ "$was" != 2.13.9-r2 ]; then echo "libxml2 is '$was' in the base, not 2.13.9-r2: the base carries its own, so this RUN goes (THE WAY OUT, above)"; exit 1; fi; \
-    apk add --no-cache libxml2=2.13.9-r5; \
+    if [ -z "$was" ] || [ "$(apk version -t "$was" 2.13.9-r5)" != '<' ]; then echo "libxml2 is '$was' in the base, not older than 2.13.9-r5: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
+    apk add --no-cache 'libxml2>=2.13.9-r5'; \
     now="$(installed libxml2)"; \
-    if [ "$now" != 2.13.9-r5 ]; then echo "libxml2 is '$now' after the add, not 2.13.9-r5"; exit 1; fi; \
+    if [ -z "$now" ] || [ "$(apk version -t "$now" 2.13.9-r5)" = '<' ]; then echo "libxml2 is '$now' after the add, older than 2.13.9-r5" >&2; exit 1; fi; \
     echo "libxml2 $was -> $now"
 
-# OPENSSL 3.5.10-r0, WITH THE FIX FOR CVE-2026-124709 (workplan 0119,
+# OPENSSL 3.5.10-r0 OR LATER, WITH THE FIX FOR CVE-2026-124709 (workplan 0119,
 # 2026-12-01). The base's Alpine 3.24.4 carries libcrypto3 and libssl3
 # 3.5.9-r0, which the image scan reads at one high each (Security Scan run
 # 46677513045), and PostgreSQL links both for its TLS. The flaw is a memory
@@ -128,61 +157,87 @@ RUN set -eu; \
 # 2026-12-01 its mirror served 3.5.10-r0, OpenSSL's next 3.5 release, in its
 # place. Taken under the three-day floor's exception for a security fix
 # (docs/security-fix-fast-path.md, switch 2). This RUN takes both from
-# Alpine's signed repository at that exact version, as the libxml2 RUN above
-# does, and reads them from apk's own database, before and after:
-#   - before, the base must carry 3.5.9-r0. A base that carries a later build
-#     (a rebuild of the tag, or the next PostgreSQL release, which Dependabot
-#     offers) stops the build here, and THE WAY OUT is to delete this RUN and
-#     its comment in both Postgres Dockerfiles, move the names the guard
-#     prints, and take OpenSSL out of what the four documents the guard names
-#     say the build takes from Alpine's mirror;
-#   - after, both must be 3.5.10-r0.
-# Alpine's mirror keeps only a package's newest build. Once it serves a newer
-# OpenSSL than 3.5.10-r0, a machine without the image cannot build it: the
-# same way out, or a newer exact version.
+# Alpine's signed repository at 3.5.10-r0 or later (A FLOOR, above), as the
+# libxml2 RUN above does, and reads them from apk's own database, before and
+# after:
+#   - before, both must be older than 3.5.10-r0. A base that carries
+#     3.5.10-r0 or later (a rebuild of the tag, or the next PostgreSQL
+#     release, which Dependabot offers) stops the build here, and THE WAY OUT
+#     is to delete this RUN and its comment in both Postgres Dockerfiles, move
+#     the names the guard prints, and take OpenSSL out of what the four
+#     documents the guard names say the build takes from Alpine's mirror;
+#   - after, both must be 3.5.10-r0 or later, and the RUN prints which.
 RUN set -eu; \
     installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
     for pkg in libcrypto3 libssl3; do \
       was="$(installed "$pkg")"; \
-      if [ "$was" != 3.5.9-r0 ]; then echo "$pkg is '$was' in the base, not 3.5.9-r0: the base carries its own, so this RUN goes (THE WAY OUT, above)"; exit 1; fi; \
+      if [ -z "$was" ] || [ "$(apk version -t "$was" 3.5.10-r0)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 3.5.10-r0: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
     done; \
-    apk add --no-cache libcrypto3=3.5.10-r0 libssl3=3.5.10-r0; \
+    apk add --no-cache 'libcrypto3>=3.5.10-r0' 'libssl3>=3.5.10-r0'; \
     for pkg in libcrypto3 libssl3; do \
       now="$(installed "$pkg")"; \
-      if [ "$now" != 3.5.10-r0 ]; then echo "$pkg is '$now' after the add, not 3.5.10-r0"; exit 1; fi; \
-    done; \
-    echo "libcrypto3 and libssl3 3.5.9-r0 -> 3.5.10-r0"
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 3.5.10-r0)" = '<' ]; then echo "$pkg is '$now' after the add, older than 3.5.10-r0" >&2; exit 1; fi; \
+      echo "$pkg $now"; \
+    done
 
-# BUSYBOX 1.37.0-r32, WITH THE FIX FOR CVE-2026-140044 (workplan 0119,
-# 2026-12-02). The base's Alpine 3.24.4 carries busybox, busybox-binsh and
-# ssl_client 1.37.0-r31, which the image scan reads at one high each
-# (Security Scan run 46872284145). The fix is 1.37.0-r32. Taken under the
+# BUSYBOX 1.37.0-r35 OR LATER, WITH THE FIXES FOR CVE-2026-140044,
+# CVE-2026-38754 AND CVE-2026-124747 (workplan 0119, 2026-12-02 and
+# 2026-12-18). The base's Alpine 3.24.4 carries busybox, busybox-binsh and
+# ssl_client 1.37.0-r31, which the image scan read at one high each on
+# 2026-12-02 (Security Scan run 46872284145), and this RUN took 1.37.0-r32,
+# the fix. On 2026-12-18 the scan read two more highs in r32, CVE-2026-38754
+# (fixed in 1.37.0-r33) and CVE-2026-124747 (fixed in 1.37.0-r35), in each of
+# the three (Security Scan run 50335273183), and Alpine's mirror no longer
+# served r32 for amd64, so the RUN takes 1.37.0-r35. Taken under the
 # three-day floor's exception for a security fix
 # (docs/security-fix-fast-path.md, switch 2). This RUN takes all three from
-# Alpine's signed repository at that exact version, as the two RUNs above
-# do, and reads them from apk's own database, before and after:
-#   - before, the base must carry 1.37.0-r31. A base that carries a later
-#     build (a rebuild of the tag, or the next PostgreSQL release, which
-#     Dependabot offers) stops the build here, and THE WAY OUT is to delete
-#     this RUN and its comment in both Postgres Dockerfiles, move the names
-#     the guard prints, and take BusyBox out of what the four documents the
-#     guard names say the build takes from Alpine's mirror;
-#   - after, all three must be 1.37.0-r32.
-# Alpine's mirror keeps only a package's newest build. Once it serves a newer
-# BusyBox than 1.37.0-r32, a machine without the image cannot build it: the
-# same way out, or a newer exact version.
+# Alpine's signed repository at 1.37.0-r35 or later (A FLOOR, above), as the
+# two RUNs above do, and reads them from apk's own database, before and after:
+#   - before, all three must be older than 1.37.0-r35. A base that carries
+#     1.37.0-r35 or later (a rebuild of the tag, or the next PostgreSQL
+#     release, which Dependabot offers) stops the build here, and THE WAY OUT
+#     is to delete this RUN and its comment in both Postgres Dockerfiles, move
+#     the names the guard prints, and take BusyBox out of what the four
+#     documents the guard names say the build takes from Alpine's mirror;
+#   - after, all three must be 1.37.0-r35 or later, and the RUN prints which.
 RUN set -eu; \
     installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
     for pkg in busybox busybox-binsh ssl_client; do \
       was="$(installed "$pkg")"; \
-      if [ "$was" != 1.37.0-r31 ]; then echo "$pkg is '$was' in the base, not 1.37.0-r31: the base carries its own, so this RUN goes (THE WAY OUT, above)"; exit 1; fi; \
+      if [ -z "$was" ] || [ "$(apk version -t "$was" 1.37.0-r35)" != '<' ]; then echo "$pkg is '$was' in the base, not older than 1.37.0-r35: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
     done; \
-    apk add --no-cache busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 ssl_client=1.37.0-r32; \
+    apk add --no-cache 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35'; \
     for pkg in busybox busybox-binsh ssl_client; do \
       now="$(installed "$pkg")"; \
-      if [ "$now" != 1.37.0-r32 ]; then echo "$pkg is '$now' after the add, not 1.37.0-r32"; exit 1; fi; \
-    done; \
-    echo "busybox, busybox-binsh and ssl_client 1.37.0-r31 -> 1.37.0-r32"
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r35)" = '<' ]; then echo "$pkg is '$now' after the add, older than 1.37.0-r35" >&2; exit 1; fi; \
+      echo "$pkg $now"; \
+    done
+
+# KRB5-LIBS 1.22.4-r0 OR LATER, WITH THE FIX FOR CVE-2026-137717 (workplan
+# 0119, 2026-12-18). The base's Alpine 3.24.4 carries krb5-libs 1.22.3-r0,
+# which the image scan of `main` read at one high on the evening of
+# 2026-12-18 (Security Scan runs 50381608988 and 50386179601; its run of 16:32
+# UTC, 50339067599, had not), and PostgreSQL links krb5 for GSSAPI, so every
+# server process loads it (workplan 0119's entry of 2026-11-12). Alpine's fix
+# is 1.22.4-r0. Taken under the three-day floor's exception for a security
+# fix (docs/security-fix-fast-path.md, switch 2). This RUN takes it from
+# Alpine's signed repository at 1.22.4-r0 or later (A FLOOR, above), as the
+# three RUNs above do, and reads it from apk's own database, before and after:
+#   - before, the base's krb5-libs must be older than 1.22.4-r0. A base that
+#     carries 1.22.4-r0 or later (a rebuild of the tag, or the next PostgreSQL
+#     release, which Dependabot offers) stops the build here, and THE WAY OUT
+#     is to delete this RUN and its comment in both Postgres Dockerfiles, move
+#     the names the guard prints, and take krb5-libs out of what the four
+#     documents the guard names say the build takes from Alpine's mirror;
+#   - after, it must be 1.22.4-r0 or later, and the RUN prints which.
+RUN set -eu; \
+    installed() { awk -v want="$1" '$0 == "P:" want { found = 1; next } found && /^V:/ { print substr($0, 3); exit }' /lib/apk/db/installed; }; \
+    was="$(installed krb5-libs)"; \
+    if [ -z "$was" ] || [ "$(apk version -t "$was" 1.22.4-r0)" != '<' ]; then echo "krb5-libs is '$was' in the base, not older than 1.22.4-r0: the base carries the fix, so this RUN goes (THE WAY OUT, above)" >&2; exit 1; fi; \
+    apk add --no-cache 'krb5-libs>=1.22.4-r0'; \
+    now="$(installed krb5-libs)"; \
+    if [ -z "$now" ] || [ "$(apk version -t "$now" 1.22.4-r0)" = '<' ]; then echo "krb5-libs is '$now' after the add, older than 1.22.4-r0" >&2; exit 1; fi; \
+    echo "krb5-libs $was -> $now"
 
 # uid 70's home is /var/lib/postgresql, the data volume. An interactive psql or
 # shell in the container would leave its history there, kept for as long as the

@@ -2742,7 +2742,10 @@ host out of a *Request access* link in the page source.
 `localhost/nginx:<base tag>-<12 hex>`, which compose builds from
 `deploy/compose/nginx`: the `nginx:1.31.10-alpine-slim` digest the web image's
 runtime stage pins, with Alpine's busybox, busybox-binsh and ssl_client
-1.37.0-r32 and OpenSSL's libcrypto3 and libssl3 3.5.10-r0. As pulled, the image
+1.37.0-r35 (1.37.0-r32 until 2026-12-18) and OpenSSL's libcrypto3 and libssl3
+3.5.10-r0, each at that version or a later build since 2026-12-19 (a floor,
+as the web image's, not an exact version; the owner, that day:
+*"B:minimum"*). As pulled, the image
 held seven high findings in those five (the image scan of 2026-12-02), none
 within reach here, and upstream had not rebuilt it. nginx itself, its user
 (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
@@ -2769,23 +2772,38 @@ both must be readable by others, which a checkout under the usual umask
   two builds it and the other finds the name and builds nothing, as long as
   their Dockerfiles agree. `pull_policy: never`: no registry serves the name.
   Nothing builds it again while the machine has it.
-- **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package. Once it moves one of the five again, a machine that does
-  not have the image cannot build it: `up` stops at the build, with the
-  Dockerfile's own message (*the mirror no longer serves those versions*),
-  before it touches the running container, which keeps serving. On live that
-  is the site step failing, so the deploy did not take (exit 3, the hold stays
-  on). It shows first where the image is built afresh: the image scan's
-  `nginx` leg, which then has nothing to scan and fails its run, and
+- **Which builds it holds.** Alpine keeps only its newest build of a
+  package, and until 2026-12-18 the Dockerfile named exact versions, so once
+  Alpine moved one of the five again a machine without the image could not
+  build it. Since 2026-12-19 it names floors: the build takes whatever build
+  the mirror serves at or past each, and prints which. The image's name no
+  longer says it, so two machines can hold different builds under one name.
+  A machine that has the name does not take a newer one unless something
+  builds that name again (`up --build`, or a `build` that names no service,
+  from an empty build cache). `build (nginx, …)` reads what its own build
+  holds. The image scan builds the Dockerfile afresh, so it reads the newest
+  build the mirror serves, which can be newer than the one a machine built
+  under the same name: a finding that a newer build fixes leaves the scan's
+  report while that machine keeps the older build. A newer floor moves the
+  name, and every machine builds it again.
+- **When the build cannot take the packages.** `up` stops at the build, with
+  the Dockerfile's own message, before it touches the running container,
+  which keeps serving, when the machine cannot reach Alpine's mirror, or when
+  the mirror does not serve one of the five at its floor yet for the
+  machine's platform (*the mirror does not serve one of them at its floor or
+  later for this machine's platform yet*): Alpine builds each platform on its
+  own. On live that is the site step failing, so the deploy did not take
+  (exit 3, the hold stays on); the same deploy goes through once the mirror
+  serves it. It shows first where the image is built afresh: the image
+  scan's `nginx` leg, which then has nothing to scan and fails its run, and
   `build (nginx, amd64)` and `build (nginx, arm64)` on a pull request that
-  touches `deploy/`. The remedy is a pull request that moves the versions the
-  Dockerfile names, which moves the name, or takes the build out.
+  touches `deploy/`.
 - **Moving it, and taking it out.** Upstream's rebuild, this tag under a new
   digest or a newer nginx, is Dependabot's pull request (the directory's own
   entry; the web image's base moves in the apps' entry, and the pin watch says
   when the two differ). That build stops where the new base already carries
   one of the five, and names it: take it out of the Dockerfile's RUN, and out
-  of `PINS` in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which
+  of `FLOORS` in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which
   otherwise asks for it back. Once the RUN names none, it goes, and the
   build stays, for nginx's own user (the Dockerfile's header, THE WAY OUT).
   The guard prints the `sed` that moves `www.yml`'s image line when an
@@ -4660,7 +4678,8 @@ services; an update from alpha.17 to alpha.18 removes what is left of its
 containers in the `plane` phase (*Trigger.dev's plane, removed*). Since
 2026-12-01 the web image's build also takes OpenSSL's libcrypto3 and libssl3,
 3.5.9-r2 or later, and since 2026-12-02 busybox, busybox-binsh and
-ssl_client, 1.37.0-r32 or later, from Alpine's mirror
+ssl_client, 1.37.0-r35 or later since 2026-12-18 (1.37.0-r32 or later before),
+from Alpine's mirror
 (`dl-cdn.alpinelinux.org`), until nginx's own image carries those fixes
 (`apps/web/Dockerfile`, workplan 0119), so an update needs that mirror as
 well as Docker Hub.
@@ -4720,11 +4739,16 @@ the user gosu dropped to, it never does. What that means for you:
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
   tag. The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
-  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
-  2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's
-  mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for CVE-2026-86144
-  (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709 and
-  CVE-2026-140044 (workplan 0119), which the base does not carry yet. On
+  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, since
+  2026-12-02 busybox, busybox-binsh and ssl_client, 1.37.0-r35 since
+  2026-12-18 (1.37.0-r32 before), and since 2026-12-18 krb5-libs 1.22.4-r0,
+  each at that version or, since 2026-12-19, a later build (a floor, not an
+  exact version; the owner, that day: *"B:minimum"*; the Dockerfile's A
+  FLOOR, NOT AN EXACT VERSION, says what that gives up),
+  from Alpine's mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for
+  CVE-2026-86144 (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709,
+  CVE-2026-140044, CVE-2026-38754, CVE-2026-124747 and CVE-2026-137717
+  (workplan 0119), which the base does not carry yet. On
   `v0.2.0-alpha.4` to `v0.2.0-alpha.7` it also took four of Alpine's security
   updates from that mirror, which PostgreSQL 18.7's image, from alpha.8 to
   alpha.13, carried itself, so those releases needed no package mirror. The
@@ -4824,10 +4848,13 @@ they went with the plane (workplan 0167 T9).
 `localhost/pgbouncer:<base tag>-<12 hex>`, which compose builds from
 `deploy/compose/pgbouncer`: `edoburu/pgbouncer:v1.26.1-p0` at the digest its
 Dockerfile pins, with ten Alpine packages at the versions that carry their
-fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
+fixes, or later builds of them since 2026-12-19 (floors, not exact versions;
+the owner, that day: *"B:minimum"*): libpq and postgresql18-client 18.7-r0,
+musl and musl-utils 1.2.6-r3,
 zlib 1.4-r0, since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0
 (with the fix for CVE-2026-124709), and since 2026-12-02 busybox,
-busybox-binsh and ssl_client 1.37.0-r32 (with the fix for CVE-2026-140044).
+busybox-binsh and ssl_client, 1.37.0-r35 since 2026-12-18 (with the fixes for
+CVE-2026-140044, CVE-2026-38754 and CVE-2026-124747; 1.37.0-r32 before).
 As pulled, the image held 79 high findings in the first five
 (the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its
@@ -4846,11 +4873,28 @@ entrypoint and its healthcheck are as they were.
   pooler anyway (the data phase, a pooler that outlived its database), so on
   such a deploy this adds no restart. `pull_policy: never`, as for the
   databases.
-- **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package in a stable branch. Once it moves one of the ten again,
-  a machine that does not have the image cannot build it: `up` stops at the
-  build, before it recreates the pooler, with the Dockerfile's own message
-  (*the mirror no longer serves those versions*). On a deploy that also
+- **Which builds it holds.** Alpine keeps only its newest build of a package
+  in a stable branch, and until 2026-12-18 the Dockerfile named exact
+  versions, so once Alpine moved one of the ten again a machine without the
+  image could not build it. Since 2026-12-19 it names floors: the build takes
+  whatever build the mirror serves at or past each, and prints which, and its
+  second RUN takes psql 18.7 or a later PostgreSQL 18. The image's name no
+  longer says which builds it holds, so two machines can hold different
+  builds under one name. A machine that has the name does not take a newer
+  one unless something builds that name again (`up --build`, or a `build`
+  that names no service, from an empty build cache). `build (pgbouncer, …)`
+  reads what its own build holds. The image scan builds the Dockerfile
+  afresh, so it reads the newest build the mirror serves, which can be newer
+  than the one a machine built under the same name: a finding that a newer
+  build fixes leaves the scan's report while that machine keeps the older
+  build. A newer floor moves the name, and every machine builds it again.
+- **When the build cannot take the packages.** `up` stops at the build,
+  before it recreates the pooler, with the Dockerfile's own message, when the
+  machine cannot reach Alpine's mirror, when the mirror does not serve one of
+  the ten at its floor yet for the machine's platform (*the mirror does not
+  serve one of them at its floor or later for this machine's platform yet*:
+  Alpine builds each platform on its own), or when its newest build moves a
+  package besides the ten. On a deploy that also
   replaces `postgres`, the database has been replaced by then (the data phase
   brings `postgres` up first), so that deploy did not take. A machine that has
   the image is not touched, and live and the OTA stack share one Docker
@@ -4859,8 +4903,10 @@ entrypoint and its healthcheck are as they were.
   image is built afresh: the daily image scan's `pgbouncer` leg (06:00 UTC, on
   `main`), which then has nothing to scan, leaves no report and
   fails its run, and `build (pgbouncer, amd64)` and `build (pgbouncer, arm64)`
-  on a pull request that touches `deploy/`. The remedy is a pull request that
-  moves the version the Dockerfile names, or takes the build out.
+  on a pull request that touches `deploy/`. A floor not served yet needs no
+  change: the same build goes through once the mirror serves it. Anything
+  else is a pull request that moves the Dockerfile's RUN, or takes the build
+  out.
 - **Moving it, and taking it out.** Upstream's next image comes one of two
   ways. A newer PgBouncer, tagged `v<x.y.z>-p0`, or the pinned tag under a new
   digest is Dependabot's pull request (the directory's own entry, never a
@@ -4870,8 +4916,8 @@ entrypoint and its healthcheck are as they were.
   watch's summary issue lists that tag, and says it is moved by hand, in a
   pull request of its own that moves the Dockerfile's FROM by tag and digest.
   Either build stops where the new base already carries one of the five, and
-  names it: take that package out of the Dockerfile's RUN, and out of `PINS`
-  in the guard, which otherwise asks for it back. Once the RUN names none,
+  names it: take that package out of the Dockerfile's RUN, and out of
+  `FLOORS` in the guard, which otherwise asks for it back. Once the RUN names none,
   `pgbouncer` goes back to `edoburu/pgbouncer:<tag>@<digest>` in
   `managed.yml`, and the Dockerfile, its job, its Dependabot entry and its
   guard go (the Dockerfile's header, THE WAY OUT). Until then
