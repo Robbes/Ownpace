@@ -7,7 +7,8 @@
 #   cp deploy/selfhost/selfhost.env.example deploy/selfhost/.env   # then edit
 #   cp deploy/selfhost/config/mapping.json.example \
 #      deploy/selfhost/config/mapping.json                          # then edit
-#   chmod 644 deploy/selfhost/config/mapping.json                  # app reads it
+#   chmod 755 deploy/selfhost/config                               # app lists it
+#   chmod 644 deploy/selfhost/config/mapping.json                  # and reads it
 #   docker compose -f deploy/selfhost/compose.yml up -d
 #
 # The app self-migrates on startup (advisory lock, T1) against the bundled
@@ -121,15 +122,16 @@ services:
       # `./config` is deploy/selfhost/config/, beside this file: the folder the
       # quickstart's step 3 has you copy mapping.json into. It goes in at
       # /data/config, the CONFIG_DIR above, and the appliance reads every
-      # *.json there when it starts and writes none. Until 2026-12-19 nothing
-      # was mounted at /data/config, and the appliance read the image's own
-      # folder, which holds only the example: a mapping.json on the host never
-      # reached it. The appliance runs as uid 10001, so the folder and its
-      # files must be readable by everyone on the host (755 and 644). No secret
-      # goes in it: credentials are in .env, beside this file, not in config/.
-      # An image built before this line cannot start on it (its launcher
-      # writes a probe file there): the checkout and the image go together,
-      # as the quickstart's *Upgrades* says.
+      # *.json there when it starts and writes none. From 2026-08-04 at the
+      # latest until 2026-12-19 nothing was mounted at /data/config, and the
+      # appliance read the image's own folder, which in the published image
+      # holds only the example: a mapping.json on the host never reached it.
+      # The appliance runs as uid 10001, so the folder and its files must be
+      # readable by everyone on the host (755 and 644). No secret goes in it:
+      # credentials are in .env, beside this file, not in config/. An image
+      # built before this line cannot start on it (its launcher writes a probe
+      # file there): the checkout and the image go together, as the
+      # quickstart's *Upgrades* says.
       # scripts/a-mapping-the-appliance-never-saw.unit.test.ts holds it.
       - ./config:/data/config:ro
     depends_on:

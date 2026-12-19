@@ -157,7 +157,8 @@ startup (files ending in `.example` are ignored). Start from the template:
 ```sh
 cp deploy/selfhost/config/mapping.json.example \
    deploy/selfhost/config/mapping.json
-chmod 644 deploy/selfhost/config/mapping.json   # the appliance must be able to read it
+chmod 755 deploy/selfhost/config                # the appliance (uid 10001) must be able to list it
+chmod 644 deploy/selfhost/config/mapping.json   # and read the file
 ```
 
 The compose file mounts this folder into the app, **read-only**, at
@@ -833,15 +834,16 @@ leaves them alone. If you copied `deploy/selfhost/` rather than cloning, copy
 the new one over it, `postgres/` included, and keep your `.env` and
 `config/`.
 
-**From a `compose.yml` without the config mount.** Before 2026-12-19 the
-compose file mounted no `config/` folder: the app read the copy of it inside
-its image, which holds only the template, so a `mapping.json` you put on the
-host never reached it. If `/status` showed no mapping, this is why. The
-current `compose.yml` mounts `config/` read-only at `/data/config`, and needs
-an image whose start only reads that folder: an image built before that
-change stops at start with `The appliance cannot write its config directory`.
-Steps 2 and 3 together, as for any upgrade, bring the two in line. Before
-`up -d`, make the folder and its files readable as step 3 says.
+**From a `compose.yml` without the config mount.** Every release before
+2026-12-19 came with a compose file that mounted no `config/` folder: the app
+read the copy of it inside its image, which in the published image holds only
+the template, so a `mapping.json` you put on the host never reached it. If
+`/status` showed no mapping, this is why. The current `compose.yml` mounts
+`config/` read-only at `/data/config`, and needs an image whose start only
+reads that folder: an image built before that change stops at start with
+`The appliance cannot write its config directory`. Steps 2 and 3 together, as
+for any upgrade, bring the two in line. Before `up -d`, make the folder and its
+files readable as step 3 says.
 
 The database's image follows the checkout, not the app's image: it is built
 here, never pulled, `pull app` leaves it alone, and its name ends in a hash of
@@ -985,10 +987,30 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   and restart the app. If the log says `The appliance cannot read its config
   directory`, or `EACCES` for your file, the app (uid 10001) may not read
   them: `chmod 755` the folder, `chmod 644` the file, and restart.
+  On a host with SELinux enforcing, where Docker labels its containers, chmod
+  is not enough: Docker also has to label the folder for the container, which
+  `z` on the mount asks for. Put that mount in a file of your own,
+  `deploy/selfhost/compose.selinux.yml`, so the checkout stays as `git pull`
+  left it:
+
+  ```yaml
+  services:
+    app:
+      volumes:
+        - ./config:/data/config:ro,z
+  ```
+
+  It replaces the mount `compose.yml` names at `/data/config`, as compose
+  merges a service's volumes by their target. Start with both files:
+
+  ```sh
+  docker compose -f deploy/selfhost/compose.yml \
+    -f deploy/selfhost/compose.selinux.yml up -d
+  ```
 - **The app exits with `The appliance cannot write its config directory`:**
-  this `compose.yml` mounts `config/` read-only, and the image was built
-  before it did. Bring the two together (*Upgrades*, steps 2 and 3) and
-  `up -d`.
+  this `compose.yml` mounts `config/` read-only, and the image is older than
+  that change (built before 2026-12-19): its launcher writes a probe file
+  there. Bring the two together (*Upgrades*, steps 2 and 3) and `up -d`.
 - **`app` unhealthy while `/healthz` answers `{"status":"ok"}`:** the checkout
   and the image are from either side of 0.2.0-alpha.5. `docker container
   inspect ownpace-selfhost-app --format '{{json .State.Health.Log}}'` says `exec:

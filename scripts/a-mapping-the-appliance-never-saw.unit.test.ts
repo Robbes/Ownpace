@@ -39,7 +39,14 @@
  *    is not mounted read-only: that release's launcher writes its probe there.
  * 6. The quickstart's step 3 says where the folder goes in, that it is
  *    read-only, and the user that has to be able to read it.
- * 7. The control: `compose.yml`'s volumes as they were are refused by the
+ * 7. Every place that has a person copy the template also has them run
+ *    `chmod 755` on the folder and `chmod 644` on the file. A clone made under
+ *    a umask of 077 leaves the folder 0700 and the file 0600, and uid 10001,
+ *    which is neither their owner nor in their group, can list neither: the
+ *    appliance stops at its start. The first version of this change set the
+ *    file's mode alone in the commands, and asked for the folder's only in
+ *    prose (found on review, 2026-12-19).
+ * 8. The control: `compose.yml`'s volumes as they were are refused by the
  *    same rule, and so are a named volume and a writable folder.
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -163,6 +170,12 @@ function copiesOf(text: string): Array<{ from: string; to: string }> {
   return [...text.matchAll(re)].map((m) => ({ from: m[1]!, to: m[2]! }));
 }
 
+/** Whether a text has a person run `chmod <mode> <path>` on exactly that path, not on one below it. */
+function chmods(text: string, mode: string, path: string): boolean {
+  const escaped = path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`\\bchmod ${mode} ${escaped}(?![\\w./-])`).test(text);
+}
+
 const base = appOf(COMPOSE);
 const CONFIG_DIR = base.env.get('CONFIG_DIR') ?? '';
 const configMount = base.volumes.find((m) => m.target === norm(CONFIG_DIR));
@@ -230,6 +243,21 @@ describe('a mapping the appliance never saw (workplan 0010, 2026-12-19)', () => 
     expect(step.includes(`uid ${APPLIANCE_UID}`), `step 3 never says uid ${APPLIANCE_UID} has to read the files`).toBe(true);
   });
 
+  it(`every place that has a person copy the template opens the folder and the file to uid ${APPLIANCE_UID}`, () => {
+    expect(configMount, `no mount at ${CONFIG_DIR}`).toBeDefined();
+    const folder = hostFolder(configMount!);
+    for (const doc of TOLD_WHERE) {
+      const text = read(doc);
+      expect(
+        chmods(text, '755', folder),
+        `${doc}: no \`chmod 755 ${folder}\`; a clone made under umask 077 leaves it 0700, and uid ${APPLIANCE_UID} cannot list it`,
+      ).toBe(true);
+      for (const { to } of copiesOf(text)) {
+        expect(chmods(text, '644', to), `${doc}: no \`chmod 644 ${to}\` after the copy`).toBe(true);
+      }
+    }
+  });
+
   it('would have caught the volumes that were there (the control)', () => {
     // compose.yml's `app` until 2026-12-19: the state volume, and nothing at /data/config.
     const was = ['appdata:/data/state'].map(mountOf).filter((m): m is Mount => m !== null);
@@ -259,5 +287,10 @@ describe('a mapping the appliance never saw (workplan 0010, 2026-12-19)', () => 
     expect(copiesOf('#   cp a/mapping.json.example \\\n#      a/mapping.json   # then edit\n')).toEqual([
       { from: 'a/mapping.json.example', to: 'a/mapping.json' },
     ]);
+    // The commands as this change first wrote them: the file's mode, and not the folder's.
+    const fileOnly = 'chmod 644 deploy/selfhost/config/mapping.json   # the appliance must be able to read it\n';
+    expect(chmods(fileOnly, '644', 'deploy/selfhost/config/mapping.json')).toBe(true);
+    expect(chmods(fileOnly, '755', 'deploy/selfhost/config')).toBe(false);
+    expect(chmods('chmod 755 deploy/selfhost/config   # and the folder\n', '755', 'deploy/selfhost/config')).toBe(true);
   });
 });

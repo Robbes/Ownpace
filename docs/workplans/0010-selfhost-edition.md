@@ -7,12 +7,14 @@
 **2026-12-19: the config folder is mounted from the host, read-only (T3, T6).** Found on
 2026-12-18: the quickstart's step 3 has a person copy the template to
 `deploy/selfhost/config/mapping.json` on the host, and `compose.yml` mounted only the state volume.
-The appliance read `/data/config` inside its image, which the published image fills from the
-repository's folder, the template alone, so someone who followed the quickstart got an appliance
-with no migration. It was item 12 of the numbered list of what blocked work put to the owner, with
-the advice to mount the config folder from the host. The owner's reply of 2026-12-19, *"No wait in
-accept for now, drop the §4.4 sentence, rest as advised"*, does not name item 12, so its advice
-stands.
+T3's row below records the mount as it was built in July 2026 (`./config`→`/data/config` ro); by
+2026-08-04 (0025 T5) the file no longer had it and the config was baked into the image. This puts
+it back. The appliance read `/data/config` inside its image, which the published image fills from
+the repository's folder, the template alone, so someone who followed the quickstart got an
+appliance with no migration. It was item 12 of the numbered list of what blocked work put to the
+owner, with the advice to mount the config folder from the host.
+The owner's reply of 2026-12-19, *"No wait in accept for now, drop the §4.4 sentence, rest as advised"*,
+does not name item 12, so its advice stands.
 
 - **The mount.** `compose.yml` mounts `./config` (`deploy/selfhost/config/`, beside it) at
   `/data/config`, read-only: the `CONFIG_DIR` it sets, the image's own and the appliance's default.
@@ -45,6 +47,22 @@ stands.
   start the payload on a config directory it cannot write (passes) and on one it cannot read
   (refused, naming it); before the change both failed, the first with *The appliance cannot write
   its config directory* (EISDIR).
+- **Found on review, the same day, and fixed.** The commands in the quickstart's step 3, the
+  self-host README and `compose.yml`'s header set the file's mode alone; only the prose asked for
+  the folder's. A clone made under a umask of 077 leaves the folder 0700, which uid 10001 cannot
+  list, so the appliance stops at its start. All three now run `chmod 755 deploy/selfhost/config`
+  too, and a ninth test in the guard holds that every place with the copy has both modes: it failed
+  on the first version (none of the three ran `chmod 755`) and passes now. Also: the comments and
+  docs no longer say the folder was never mounted, but date the gap from 2026-08-04 at the latest,
+  as T3's row records the mount of July 2026; they say the image's own folder holds only the example
+  in the published image (one built from a checkout carries that checkout's files); the template's
+  `_note` names the read-only mount, the modes and the restart; Troubleshooting says what to do on
+  a host with SELinux enforcing (an override of the person's own adding `z` to the mount; not tried
+  on such a host); `scripts/upgrade-drill.sh` names Docker Compose 2.24.4 or later, which
+  `!override` needs; and the texts that still said every launcher since 2026-08-06 writes a probe
+  in `CONFIG_DIR` now end that at 2026-12-19. In `scripts/a-drill-that-keeps-its-mapping.unit.test.ts`
+  the stand-in docker now asks the released appliance, not the upgraded one, for a writable
+  `/data/config`, so its read-only case stops at step 1.
 - **Not tried yet:** the appliance started in Docker with the mount. The next E2E (self-hosted) run
   is the first, and the next upgrade drill the first of the drill's override.
 
