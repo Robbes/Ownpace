@@ -59,14 +59,16 @@ merges #2375's and moves it on to v4.22.1.
 - **The order.** E2E (managed) on the branch applies the move to the OTA instance, and the move is
   one-way for the identity provider's database. So it runs only after the owner's count finds
   neither name (below), and after alpha.33's release commit has had its own E2E (managed) and
-  alpha.33 is tagged. Right before it, the owner takes a fresh dump of the OTA instance's identity
-  provider with `deploy/compose/dump-idp.sh`; that dump is the way back. After it, the owner's hand
-  check there: one sign-in through login v1, and one forgot-password mail opened from the mail
-  catcher, its link opening the page to set a new password. It merges right after that check, before
-  `main`'s next scheduled E2E (managed) at 03:30 UTC. Until it does, no E2E (managed) on v4.20.6
-  runs there, neither `main`'s nightly nor another branch's, since the move is one-way. The dump is
-  deleted once `main`'s first scheduled E2E (managed) on v4.22.1 is green. The dump taken for
-  v4.22.0 on 2026-12-12 was deleted on 2026-12-13, when that move was held.
+  alpha.33 is tagged. It does not run before 2026-12-21 at 19:44 UTC, the latest its three-day floor
+  can end, unless its publish time, once read, ends the floor sooner, or the owner waives the floor
+  for it. Right before it, the owner takes a fresh dump of the OTA instance's identity provider with
+  `deploy/compose/dump-idp.sh`; that dump is the way back. After it, the owner's hand check there:
+  one sign-in through login v1, and one forgot-password mail opened from the mail catcher, its link
+  opening the page to set a new password. It merges right after that check, before `main`'s next
+  scheduled E2E (managed) at 03:30 UTC. Until it does, no E2E (managed) on v4.20.6 runs there,
+  neither `main`'s nightly nor another branch's, since the move is one-way. The dump is deleted once
+  `main`'s first scheduled E2E (managed) on v4.22.1 is green. The dump taken for v4.22.0 on
+  2026-12-12 was deleted on 2026-12-13, when that move was held.
 - **Owed first, before the dump and E2E (managed):** the owner's count of `zstd.(*Decoder)` and
   `huff0.ReadTable` in v4.22.1's binary, as in v4.20.6's (the entry of 2026-12-13 with
   *"116591: b"*; the evening's entry counts a new binary first), since the acceptance of
