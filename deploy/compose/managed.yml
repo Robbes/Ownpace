@@ -108,13 +108,14 @@ name: ownpace-managed
 # builds every service in its scope that has a `build:`, dependencies included, so
 # bootstrap-managed.sh builds `api web` by name and runs `up` without it.
 # pgbouncer runs a local build too since 2026-11-13 (workplan 0119, for alpha.8): edoburu's image
-# at its pinned digest with Alpine packages at the versions that carry their fixes or later (five on
-# 2026-11-13, libpq, postgresql18-client, musl, musl-utils and zlib: 79 high findings in a base
-# upstream had not rebuilt; OpenSSL's two since 2026-12-01 and BusyBox's three since 2026-12-02), whose pin is the FROM of deploy/compose/pgbouncer/Dockerfile by tag
-# and digest, which Dependabot reads (its own entry). Its name ends in the hash of that file's
-# instructions, and a pull request that changes them fails a-rebuild-upstream-has-not-made until
-# the name moves with it. `up` builds it where it is missing, from Docker Hub and Alpine's
-# mirror. It goes back to upstream's image once that carries the five (the Dockerfile's header).
+# at its pinned digest with Alpine packages at the versions that carry their fixes or later
+# (five on 2026-11-13, libpq, postgresql18-client, musl, musl-utils and zlib: 79 high findings in
+# a base upstream had not rebuilt; OpenSSL's two since 2026-12-01 and BusyBox's three since
+# 2026-12-02), whose pin is the FROM of deploy/compose/pgbouncer/Dockerfile by tag and digest,
+# which Dependabot reads (its own entry). Its name ends in the hash of that file's instructions,
+# and a pull request that changes them fails a-rebuild-upstream-has-not-made until the name moves
+# with it. `up` builds it where it is missing, from Docker Hub and Alpine's mirror. It goes back
+# to upstream's image once that carries the ten (the Dockerfile's header).
 # scripts/a-float-nothing-ever-pulled.unit.test.ts refuses a new float; busybox's one-shot
 # chown is the one it names, with its reason.
 #

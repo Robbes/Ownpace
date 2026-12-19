@@ -2777,10 +2777,15 @@ both must be readable by others, which a checkout under the usual umask
   Alpine moved one of the five again a machine without the image could not
   build it. Since 2026-12-19 it names floors: the build takes whatever build
   the mirror serves at or past each, and prints which. The image's name no
-  longer says it, so two machines can hold different builds under one name,
-  and a machine that has the name never takes a newer one; a newer floor
-  moves the name, and every machine builds it again. `build (nginx, …)` and
-  the image scan read what a build holds.
+  longer says it, so two machines can hold different builds under one name.
+  A machine that has the name does not take a newer one unless something
+  builds that name again (`up --build`, or a `build` that names no service,
+  from an empty build cache). `build (nginx, …)` reads what its own build
+  holds. The image scan builds the Dockerfile afresh, so it reads the newest
+  build the mirror serves, which can be newer than the one a machine built
+  under the same name: a finding that a newer build fixes leaves the scan's
+  report while that machine keeps the older build. A newer floor moves the
+  name, and every machine builds it again.
 - **When the build cannot take the packages.** `up` stops at the build, with
   the Dockerfile's own message, before it touches the running container,
   which keeps serving, when the machine cannot reach Alpine's mirror, or when
@@ -4875,9 +4880,14 @@ entrypoint and its healthcheck are as they were.
   whatever build the mirror serves at or past each, and prints which, and its
   second RUN takes psql 18.7 or a later PostgreSQL 18. The image's name no
   longer says which builds it holds, so two machines can hold different
-  builds under one name, and a machine that has the name never takes a newer
-  one; a newer floor moves the name, and every machine builds it again.
-  `build (pgbouncer, …)` and the image scan read what a build holds.
+  builds under one name. A machine that has the name does not take a newer
+  one unless something builds that name again (`up --build`, or a `build`
+  that names no service, from an empty build cache). `build (pgbouncer, …)`
+  reads what its own build holds. The image scan builds the Dockerfile
+  afresh, so it reads the newest build the mirror serves, which can be newer
+  than the one a machine built under the same name: a finding that a newer
+  build fixes leaves the scan's report while that machine keeps the older
+  build. A newer floor moves the name, and every machine builds it again.
 - **When the build cannot take the packages.** `up` stops at the build,
   before it recreates the pooler, with the Dockerfile's own message, when the
   machine cannot reach Alpine's mirror, when the mirror does not serve one of

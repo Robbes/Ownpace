@@ -295,10 +295,13 @@ start needs Docker Hub and Alpine's mirror, and nothing else. Those versions
 are floors, not exact versions (since 2026-12-19): Alpine's mirror keeps only
 a package's newest build, and an exact version stops building once Alpine
 rebuilds the package. So two machines can hold different builds under the
-same image name, and the build prints which it took. No registry serves the built image's name,
-so nothing ever pulls it, and no login is needed. Then Postgres comes up and
-passes its healthcheck → the app applies the ledger migrations under an
-advisory lock → the app becomes healthy. Check it:
+same image name, and the build prints which it took. Your machine keeps the
+build it made until a release raises a floor, which gives the image a new
+name, as long as nothing builds it again (*Upgrades*, below, says why not to
+add `--build`). No registry serves the built image's name, so nothing ever
+pulls it, and no login is needed. Then Postgres comes up and passes its
+healthcheck → the app applies the ledger migrations under an advisory lock →
+the app becomes healthy. Check it:
 
 ```sh
 curl -s http://127.0.0.1:8081/healthz          # {"status":"ok"}
@@ -1000,10 +1003,10 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   says the base already carries one, update Ownpace to its newest release
   (*Upgrades*, above), whose build takes the versions it names, or none. A
   machine that already has the image keeps running it.
-  A release before 2026-12-19 named exact versions there (the step said
-  `libxml2 is … in the base, not 2.13.9-r2` and so on), and stops for good
-  once Alpine's mirror serves a newer build of one of them: update to a newer
-  release.
+  A release that named exact versions there stops for good once Alpine's
+  mirror serves a newer build of one of them. apk's error then names the
+  version with `=`, as in `world[libxml2=2.13.9-r5]`, where a floor says
+  `>=`: update to a newer release.
 - **`up` stops while it builds the database's image, saying `Alpine's
   brotli-libs 1.2.1-r0 and libcurl 8.23.0-r0 could not be installed`** (or
   naming four, `brotli-libs 1.2.1-r0, krb5-libs 1.22.3-r0, libcurl 8.23.0-r0
@@ -1011,7 +1014,7 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   0.2.0-alpha.7, or a checkout from before PostgreSQL 18.7. Its database's
   build takes those packages, at exactly those versions, from Alpine's
   mirror; a newer release's build, on 18.7's image, which carries their
-  fixes, takes nothing from it. If this machine
+  fixes, takes only the packages it names from it. If this machine
   cannot reach `dl-cdn.alpinelinux.org` (a firewall, a proxy, no network), let
   it, and run `up -d` again. If it can, Alpine's mirror no longer serves those
   versions: it keeps only the newest build of a package, so that release's

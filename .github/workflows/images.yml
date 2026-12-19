@@ -923,18 +923,19 @@ jobs:
   # It builds the directory under the name managed.yml gives it, whose own
   # RUNs take the ten at their floors or later (since 2026-12-19, the owner's
   # "B:minimum"), refuse a base that carries one already and anything else
-  # that moved, and start pgbouncer and psql as upstream's user. It checks the image's user, entrypoint, command, working
-  # directory, ports and environment are upstream's. Then it starts the image
-  # as managed.yml runs pgbouncer: read-only, /tmp in memory, every capability
-  # dropped, no-new-privileges, managed.yml's pgbouncer.ini mounted where the
-  # pooler reads it, and a userlist with a password made here. No database is
+  # that moved, and start pgbouncer and psql as upstream's user. It checks
+  # the image's user, entrypoint, command, working directory, ports and
+  # environment are upstream's. Then it starts the image as managed.yml runs
+  # pgbouncer: read-only, /tmp in memory, every capability dropped,
+  # no-new-privileges, managed.yml's pgbouncer.ini mounted where the pooler
+  # reads it, and a userlist with a password made here. No database is
   # behind it, and none is needed: it asks the pooler's own admin console,
   # with the command managed.yml's healthcheck runs, word for word. Then it
   # reads the ten from the running image's package database, each at the
   # floor the Dockerfile names or later, as the image's own apk compares
   # them, and says which build of each it holds: the image's name no longer
-  # says it. Process 1 must be pgbouncer, as uid 70; and SHOW
-  # POOLS must list the console's own pool. The job exits with the verdict of
+  # says it. Process 1 must be pgbouncer, as uid 70; and SHOW POOLS must
+  # list the console's own pool. The job exits with the verdict of
   # every check, and the guard runs this step against a stub docker that
   # answers each check wrongly in turn. On a pull request only, publishing
   # nothing. Held by scripts/a-rebuild-upstream-has-not-made.unit.test.ts.

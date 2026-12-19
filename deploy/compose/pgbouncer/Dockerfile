@@ -86,7 +86,8 @@
 # Then the user is upstream's again, `postgres` (uid 70), as the image's
 # config names it, and the second RUN proves as that user that the pooler
 # still starts and is the release the FROM names, and that psql starts and
-# is 18.7 or a later PostgreSQL 18, the client's floor. The entrypoint (/entrypoint.sh), the command (/usr/bin/pgbouncer
+# is 18.7 or a later PostgreSQL 18, the client's floor. The entrypoint
+# (/entrypoint.sh), the command (/usr/bin/pgbouncer
 # /etc/pgbouncer/pgbouncer.ini), the working directory, the port and the
 # environment are upstream's: this file sets none of them, and images.yml's
 # `build (pgbouncer, …)` holds each to the base's.
@@ -129,21 +130,29 @@
 # answer that day: "B:minimum"). Until 2026-12-18 the RUN took each of the
 # ten at one exact version, so that a later day could not build anything else
 # under the same name. Alpine keeps only its newest build of a package, and
-# twice an exact version in the images this repository builds stopped
-# building when Alpine rebuilt it: OpenSSL's on 2026-12-01, BusyBox's on
-# 2026-12-18, when images.yml's amd64 build of this file could no longer take
-# busybox 1.37.0-r32 (run 50335273482). A floor takes whatever build the
-# mirror serves at or past it, as the web image's has since 2026-12-01.
+# three times an exact version in the images this repository builds stopped
+# building when Alpine's mirror moved on: libxml2's 2.13.9-r3 on 2026-11-26
+# and BusyBox's 1.37.0-r32 on 2026-12-18, both on `main`, so a machine
+# without the image could no longer build it (on 2026-12-18 images.yml's
+# amd64 build of this file could no longer take busybox 1.37.0-r32, run
+# 50335273482); and OpenSSL's 3.5.9-r2 on 2026-12-01, on its branch before
+# it merged. A floor takes whatever build the mirror serves at or past it, as
+# the web image's has since 2026-12-01.
 # WHAT A FLOOR GIVES UP. The name no longer says which build the image holds:
 # it hashes the instruction lines, and a floor is the same line whichever
 # build it took. Two machines can hold different builds under one name, each
-# the one its first build found, and a machine that has the name never takes
-# a newer one. The RUN prints the versions it took, images.yml's build reads
-# them back from the running image, and the image scan reads what the image
-# holds. To take a newer build everywhere, raise the floor: that moves the
-# name, and every machine builds it again. The after-check still refuses an
-# install that moved anything but the ten, so a newer build that brings a
-# package of its own stops the build, with the RUN's message.
+# the one its first build found. A machine that has the name does not take a
+# newer one unless something builds that name again (`up --build`, or a
+# `build` that names no service, from an empty build cache). The RUN prints
+# the versions it took, and images.yml's build reads them back from the
+# running image. The image scan builds this file afresh, so it reads the
+# newest build the mirror serves, which can be newer than the one a machine
+# built under the same name: a finding that a newer build fixes leaves the
+# scan's report while that machine keeps the older build. To move every
+# machine to it, raise the floor: the name moves, and every machine builds it
+# again. The after-check still refuses an install that moved anything but
+# the ten, so a newer build that brings a package of its own stops the build,
+# with the RUN's message.
 #
 # THE RISK, taken as #1880 took it for the databases. A build reaches Alpine's
 # mirror as well as Docker Hub, once per machine and name (THE NAME, below).

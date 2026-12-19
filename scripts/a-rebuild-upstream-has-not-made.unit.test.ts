@@ -26,10 +26,10 @@
  * CVE-2026-38754 and CVE-2026-124747, which the image scan of that day read in
  * r32; workplan 0119). Since 2026-12-19 it takes each at that version or
  * later, a floor, not the exact version (the owner, that day: "B:minimum"):
- * Alpine's mirror keeps only a package's newest build, and twice an exact
- * version stopped building when Alpine rebuilt the package (OpenSSL on
- * 2026-12-01, BusyBox on 2026-12-18). Its header says what was read, the
- * risk taken, what a floor gives up and the way out. This holds:
+ * Alpine's mirror keeps only a package's newest build, and an exact version
+ * stopped building when the mirror moved on (libxml2's on 2026-11-26 and
+ * BusyBox's on 2026-12-18, both on `main`). Its header says what was read,
+ * the risk taken, what a floor gives up and the way out. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND TWO RUNS. One FROM,
  *    `edoburu/pgbouncer:v<x.y.z>-p<n>` by tag and index digest; since
@@ -50,10 +50,12 @@
  *    already carries any one of them at its floor before it installs
  *    (upstream's image has that fix, and the build is on its way out), says
  *    what to do when apk cannot install them, and refuses an install that
- *    moved anything else or left one of the ten below its floor. What a
- *    floor gives up: the image's name no longer says which build it holds.
- *    The RUN prints what it took, images.yml's job reads it back, and the
- *    image scan reads what the image holds;
+ *    moved anything else, took a package out or left one of the ten below
+ *    its floor, each of those three checks shown on a case only it sees.
+ *    What a floor gives up: the image's name no longer says which build it
+ *    holds, and the image scan, which builds afresh, reads the newest build
+ *    the mirror serves, not the one a machine built. The RUN prints what it
+ *    took, and images.yml's job reads it back;
  *  - THE SECOND RUN PROVES THE USER AND WHAT STARTS. Run here against
  *    stand-ins too: as anybody but postgres, uid 70, with a pooler that is
  *    not the FROM's release, or with a psql that is not the client the first
@@ -129,9 +131,9 @@ const FLOORS_MOVE_TOO =
 /** The next build of a version, `-r<n+1>`: what Alpine's mirror serves once it has rebuilt a package. */
 const rebuilt = (version: string) => version.replace(/-r(\d+)$/, (_, n: string) => `-r${Number(n) + 1}`);
 
-/** Why an apk add that names no floor is refused: what happened twice, and the owner's answer to it. */
+/** Why an apk add that names no floor is refused: what happened, and the owner's answer to it. */
 const WHY_A_FLOOR =
-  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as OpenSSL's did on 2026-12-01 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
+  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as libxml2's did on 2026-11-26 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
 
 /**
  * The base's packages as the RUN reads them, from /lib/apk/db/installed: the
@@ -663,7 +665,7 @@ describe("the pooler is upstream's image with ten Alpine packages at their floor
     // apk asked for more than the packages the line names, or for less than a floor.
     expect(problems("apk add --no-cache 'busybox>=", "apk add --no-cache --upgrade 'busybox>=")).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
     expect(problems(/(apk add --no-cache [^|]*)'zlib>=1\.4-r0' \|\|/, '$1zlib ||')).toEqual(expect.arrayContaining([expect.stringContaining('takes `zlib`, not a floor')]));
-    // An exact version: what stopped building twice, and what the owner answered (2026-12-19, "B:minimum").
+    // An exact version: what stopped building when the mirror moved on, and what the owner answered (2026-12-19, "B:minimum").
     const exact = problems(/(apk add --no-cache [^|]*)'zlib>=1\.4-r0' \|\|/, '$1zlib=1.4-r0 ||');
     expect(exact).toEqual(expect.arrayContaining([expect.stringContaining('takes `zlib=1.4-r0`, not a floor')]));
     expect(exact.join('\n')).toContain('The owner, 2026-12-19: "B:minimum"');

@@ -8,9 +8,10 @@
 repository builds on Alpine.** The question that morning: *"Alpine packages: exact versions or
 minimum versions? I advise minimum versions; the exact pins broke twice when Alpine rebuilt."* The
 owner answered on 2026-12-19: *"B:minimum"*. Alpine's mirror keeps only a package's newest build,
-and twice an exact version in those images stopped building when Alpine rebuilt the package:
-OpenSSL's on 2026-12-01, and BusyBox's 1.37.0-r32 on 2026-12-18, for amd64 (Images run
-50335273482). A machine without the image could no longer build it.
+and three times an exact version stopped building when the mirror moved on: libxml2's 2.13.9-r3
+on 2026-11-26 and BusyBox's 1.37.0-r32 on 2026-12-18 (for amd64, Images run 50335273482), both
+on `main`, so a machine without the image could no longer build it; and OpenSSL's 3.5.9-r2 on
+2026-12-01, on its branch before it merged.
 - **What moves.** Every exact apk version in both Postgres Dockerfiles, the pooler's and the
   site's nginx is a floor at the same version: `apk add --no-cache 'name>=version'`, quoted so the
   shell does not read the `>` as a redirection, as the web image's and GoAccess's builds already
@@ -25,20 +26,29 @@ OpenSSL's on 2026-12-01, and BusyBox's 1.37.0-r32 on 2026-12-18, for amd64 (Imag
   image's own apk compares them, and say which build they found.
 - **What a floor gives up.** The image's name hashes the instruction lines, and a floor is the
   same line whichever build it took, so the name no longer says which build the image holds. Two
-  machines can hold different builds under one name, and a machine that has the name never takes
-  a newer one: raising a floor moves the name. The RUNs' output, images.yml's builds and the image
-  scan say what a build holds. Each Dockerfile's header says so.
+  machines can hold different builds under one name. A machine that has the name does not take a
+  newer one unless something builds that name again (`up --build`, or a `build` that names no
+  service, from an empty build cache). The RUNs print what they took, and images.yml's builds
+  read it back from their own image. The image scan builds each of these files afresh, so it
+  reads the newest build the mirror serves, which can be newer than the one a machine built under
+  the same name: a finding that a newer build fixes leaves the scan's report while that machine
+  keeps the older build. To move every machine to it, raise the floor: the name moves, and every
+  machine builds it again. Each Dockerfile's header says so.
 - **The guards.** `a-database-started-as-root`, `a-rebuild-upstream-has-not-made` and
   `an-nginx-upstream-has-not-rebuilt` refused a floor. They now refuse an exact version, a bare
   name and an unquoted floor, with the owner's words as the reason. Each runs the RUNs on a
-  stand-in package database and a stand-in apk: the floor served, a newer build served, a base
-  that carries the floor, an add that left a package below it, and a mirror that serves none.
-  The database guard ran no RUN before; it runs all four now.
+  stand-in package database and a stand-in apk, in a throwaway directory: the floor served, a
+  newer build served, a base that carries the floor, an add that left the packages where they
+  were, and a mirror that serves none. For the pooler's and the site's RUNs, three more cases each
+  reach one check after the add and no other: a package the base did not have, a package taken
+  out, and a floor's package moved to a build below it. Each check cut out on its own lets its
+  case through. The database guard ran no RUN before; it runs all four now.
 - **The names move:** `localhost/postgres:18.7-alpine-cd283cf4b842` (from `…-64ab8aa9af76`) in
   `managed.yml`, `dev.yml` and the appliance's `compose.yml`,
   `localhost/pgbouncer:v1.26.1-p0-877ed5bf2e8f` (from `…-ffcf11c3b691`) and
   `localhost/nginx:1.31.10-alpine-slim-05d136f4fab4` (from `…-1071d87b477f`). A machine builds
-  each once at its next `up`, and the databases and the pooler restart once.
+  each once at its next `up`, and the databases, the pooler and, where www.yml runs, the site's
+  nginx restart once.
 - **Not tried.** No image was built with this change; the guards and their stand-ins are the
   proof. The arm64 builds wait for Alpine's aarch64 index to serve BusyBox r35, which it did not on
   the evening of 2026-12-18: r35 is the floor, so a floor does not change that. Whether the

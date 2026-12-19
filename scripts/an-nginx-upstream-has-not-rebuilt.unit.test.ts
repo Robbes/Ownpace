@@ -55,10 +55,12 @@
  *    already carries any one of them at its floor before it installs
  *    (upstream's image has that fix, and the build is on its way out), says
  *    what to do when apk cannot install them, and refuses an install that
- *    moved anything else or left one of the five below its floor. What a
- *    floor gives up: the image's name no longer says which build it holds.
- *    The RUN prints what it took, images.yml's job reads it back, and the
- *    image scan reads what the image holds;
+ *    moved anything else, took a package out or left one of the five below
+ *    its floor, each of those three checks shown on a case only it sees.
+ *    What a floor gives up: the image's name no longer says which build it
+ *    holds, and the image scan, which builds afresh, reads the newest build
+ *    the mirror serves, not the one a machine built. The RUN prints what it
+ *    took, and images.yml's job reads it back;
  *  - www.yml runs it as `localhost/nginx:<builtTag>`, with `build: ./nginx`
  *    and `pull_policy: never`, no `user:` (the image's USER is nginx's own),
  *    `net.ipv4.ip_unprivileged_port_start=0` so that uid 101 binds port 80,
@@ -138,9 +140,9 @@ const FLOORS_MOVE_TOO =
 /** The next build of a version, `-r<n+1>`: what Alpine's mirror serves once it has rebuilt a package. */
 const rebuilt = (version: string) => version.replace(/-r(\d+)$/, (_, n: string) => `-r${Number(n) + 1}`);
 
-/** Why an apk add that names no floor is refused: what happened twice, and the owner's answer to it. */
+/** Why an apk add that names no floor is refused: what happened, and the owner's answer to it. */
 const WHY_A_FLOOR =
-  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as OpenSSL's did on 2026-12-01 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
+  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as libxml2's did on 2026-11-26 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
 
 /**
  * The base's packages as the RUN reads them, from /lib/apk/db/installed: the

@@ -3,9 +3,9 @@
 # upstream's image carries them (workplan 0119, 2026-12-02, for alpha.28; the
 # owner's decision of that day, "Scan 1: a"; floors, not exact versions,
 # since 2026-12-19: A FLOOR, AS THE WEB IMAGE'S, below), and run as nginx's
-# own user from its
-# first process (an outside, read-only check of 2026-12-05, GEN-21, for
-# alpha.29; workplan 0006 §Z): AS NGINX'S OWN USER, below.
+# own user from its first process (an outside, read-only check of
+# 2026-12-05, GEN-21, for alpha.29; workplan 0006 §Z): AS NGINX'S OWN USER,
+# below.
 #
 # WHY. www.yml ran `nginx:1.31.10-alpine-slim`, at the digest the web image's
 # runtime stage pins (apps/web/Dockerfile), as it ships. The image scan of
@@ -104,20 +104,28 @@
 # versions, unlike the web image's floors, so that the name said what the
 # image held: this image is built where its name is missing and only then
 # (THE NAME, below), as the pooler's and the databases' are. But Alpine's
-# mirror keeps only a package's newest build, and twice an exact version in
-# the images this repository builds stopped building when Alpine rebuilt it:
-# OpenSSL's on 2026-12-01, BusyBox's on 2026-12-18, when images.yml's amd64
-# build of this file could no longer take busybox 1.37.0-r32 (run
-# 50335273482). A floor takes whatever build the mirror serves at or past it.
+# mirror keeps only a package's newest build, and three times an exact
+# version in the images this repository builds stopped building when the
+# mirror moved on: libxml2's 2.13.9-r3 on 2026-11-26 and BusyBox's
+# 1.37.0-r32 on 2026-12-18, both on `main`, so a machine without the image
+# could no longer build it (on 2026-12-18 images.yml's amd64 build of this
+# file could no longer take busybox 1.37.0-r32, run 50335273482); and
+# OpenSSL's 3.5.9-r2 on 2026-12-01, on its branch before it merged. A floor
+# takes whatever build the mirror serves at or past it.
 # WHAT A FLOOR GIVES UP. The name no longer says which build the image holds:
 # it hashes the instruction lines, and a floor is the same line whichever
 # build it took. Two machines can hold different builds under one name, each
-# the one its first build found, and a machine that has the name never takes
-# a newer one. The RUN prints the versions it took, images.yml's build reads them
-# back from the running image, and the image scan reads what the image
-# holds. To take a newer build everywhere, raise the floor: that moves the
-# name, and every machine builds it again. The after-check still refuses an
-# install that moved anything but the five.
+# the one its first build found. A machine that has the name does not take a
+# newer one unless something builds that name again (`up --build`, or a
+# `build` that names no service, from an empty build cache). The RUN prints
+# the versions it took, and images.yml's build reads them back from the
+# running image. The image scan builds this file afresh, so it reads the
+# newest build the mirror serves, which can be newer than the one a machine
+# built under the same name: a finding that a newer build fixes leaves the
+# scan's report while that machine keeps the older build. To move every
+# machine to it, raise the floor: the name moves, and every machine builds it
+# again. The after-check still refuses an install that moved anything but
+# the five.
 #
 # THE RISK, taken as the pooler's build takes it. A build reaches Alpine's
 # mirror as well as Docker Hub, once per machine and name. `up` stops at the
@@ -143,9 +151,9 @@
 # apk add and the messages that name the five, and out of FLOORS in
 # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, in one change. Once
 # the RUN names none, upstream's image carries all five, and the packages'
-# RUN goes, with FLOORS and that guard's reading of it, and images.yml's check of
-# the five. The build stays, for nginx's own user (AS NGINX'S OWN USER,
-# above), as the web image's runtime stage does on the same base.
+# RUN goes, with FLOORS and that guard's reading of it, and images.yml's
+# check of the five. The build stays, for nginx's own user (AS NGINX'S OWN
+# USER, above), as the web image's runtime stage does on the same base.
 #
 # THE NAME. www.yml builds this as `localhost/nginx:<base tag>-<12 hex>`, a
 # name no registry serves, with `pull_policy: never`, as

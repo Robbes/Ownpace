@@ -70,10 +70,10 @@
  *    the documents say the build needs Alpine's mirror while it is there and
  *    Docker Hub alone once it has gone. Until 2026-12-18 any `apk add` took
  *    each package at the exact version its line named. Alpine's mirror keeps
- *    only a package's newest build, and twice an exact version stopped
- *    building when Alpine rebuilt the package (OpenSSL on 2026-12-01,
- *    BusyBox on 2026-12-18), so a machine without the image could no longer
- *    build it. Since 2026-12-19 (the owner, that day: "B:minimum") any
+ *    only a package's newest build, and an exact version stopped building
+ *    when the mirror moved on (libxml2's on 2026-11-26, BusyBox's on
+ *    2026-12-18), so a machine without the image could no longer build it.
+ *    Since 2026-12-19 (the owner, that day: "B:minimum") any
  *    `apk add` takes each package at a floor its line names, as the web
  *    image's and GoAccess's do: `--no-cache` and `'name>=version-rN'`,
  *    quoted so the shell does not read the `>` as a redirection, and nothing
@@ -81,14 +81,14 @@
  *    named packages' dependencies too, and no other repository or an
  *    unsigned one), and apk does nothing else here but compare versions (no
  *    `upgrade`, `update`, `del` or `fix`). What a floor gives up: the name no
- *    longer says which build the image holds. Each RUN reads the version
- *    before and after the add (run here on a stand-in package database and a
- *    stand-in apk): before, the base must be older than the floor, or the
- *    RUN goes; after, the package must be at the floor or later, which it
- *    prints, and the image scan reads what the image holds. apk is read
- *    wherever the shell could run it, by its
- *    path, after `if`, `{`, `!`, `xargs` or a quote, and in a heredoc, not
- *    only where a command starts (the review of #1758, 2026-10-31, got six
+ *    longer says which build the image holds, and the image scan, which
+ *    builds afresh, reads the newest build the mirror serves, not the one a
+ *    machine built. Each RUN reads the version before and after the add (run
+ *    here on a stand-in package database and a stand-in apk): before, the
+ *    base must be older than the floor, or the RUN goes; after, the package
+ *    must be at the floor or later, which it prints. apk is read wherever
+ *    the shell could run it, by its path, after `if`, `{`, `!`, `xargs` or a
+ *    quote, and in a heredoc, not only where a command starts (the review of #1758, 2026-10-31, got six
  *    such forms past the first reading);
  *  - Dependabot reads the Dockerfile, in a docker entry of its own that never
  *    offers a major (pg_upgrade is the owner's): a new digest or 18.x of the
@@ -285,9 +285,9 @@ const APK_COMMAND = /(?:^|[^\w.-])(?:\/[\w./-]*\/)?apk\s+(\S+)([^;&|)}]*)/g;
  */
 const FLOOR = /^(['"])[a-z0-9][a-z0-9._+-]*>=\d[0-9a-z._]*-r\d+\1$/;
 
-/** Why anything else is refused: what happened twice, and the owner's answer to it. */
+/** Why anything else is refused: what happened, and the owner's answer to it. */
 const WHY_A_FLOOR =
-  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as OpenSSL's did on 2026-12-01 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
+  "Alpine's mirror keeps only a package's newest build, so an exact version stops building once Alpine rebuilds the package, as libxml2's did on 2026-11-26 and BusyBox's on 2026-12-18, and a bare name keeps whatever the base has. The owner, 2026-12-19: \"B:minimum\"";
 
 /**
  * What the Dockerfile asks of apk that its line would not say: a package
@@ -575,7 +575,7 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     const apk = (to: string) => added(`RUN ${to}`);
     expect(apk(floored), 'each package at its floor, quoted, with --no-cache').toEqual([]);
     expect(apk(floored.replaceAll("'", '"')), 'in double quotes too').toEqual([]);
-    // An exact version: what stopped building twice, and what the owner answered (2026-12-19, "B:minimum").
+    // An exact version: what stopped building when the mirror moved on, and what the owner answered (2026-12-19, "B:minimum").
     const exact = apk(floored.replace("'krb5-libs>=1.22.3-r0'", 'krb5-libs=1.22.3-r0'));
     expect(exact).toEqual([expect.stringContaining('takes `krb5-libs=1.22.3-r0`, not a floor')]);
     expect(exact[0]).toContain('The owner, 2026-12-19: "B:minimum"');
@@ -629,7 +629,7 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
       expect(ok.asked.split('\n').filter((l) => l.startsWith('add ')), `${what}: apk is asked to add once`).toHaveLength(1);
       expect(ok.installed, what).toEqual({ ...BASE_PACKAGES, ...floors });
       // It serves a newer build, as it does once Alpine rebuilds a package: taken too, and said. An exact
-      // version stopped these images' builds twice (the owner, 2026-12-19: "B:minimum").
+      // version stopped these images' builds when the mirror moved on (the owner, 2026-12-19: "B:minimum").
       const newer = runApk(run, 'newer');
       expect(newer.stderr, what).toBe('');
       expect(newer.status, what).toBe(0);

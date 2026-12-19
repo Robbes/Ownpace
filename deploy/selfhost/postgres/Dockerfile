@@ -87,19 +87,24 @@ RUN rm /usr/local/bin/gosu
 # 2026-12-19; the owner's answer that day: "B:minimum"). Each asks apk for its
 # packages at a version or later, `'name>=version'`, as the web image's and
 # GoAccess's builds do, and no longer at one exact version. Alpine's mirror
-# keeps only a package's newest build, and twice an exact version in these
-# images stopped building when Alpine rebuilt the package: OpenSSL's on
-# 2026-12-01, BusyBox's on 2026-12-18. A machine without the image could no
-# longer build it. A floor takes whatever build the mirror serves at or past
-# it.
+# keeps only a package's newest build, and three times an exact version
+# stopped building when the mirror moved on: libxml2's 2.13.9-r3 on
+# 2026-11-26 and BusyBox's 1.37.0-r32 on 2026-12-18, both on `main`, so a
+# machine without the image could no longer build it; and OpenSSL's 3.5.9-r2
+# on 2026-12-01, on its branch before it merged. A floor takes whatever build
+# the mirror serves at or past it.
 # WHAT A FLOOR GIVES UP. The image's name no longer says which build it holds:
 # the name hashes the instruction lines, and a floor is the same line
 # whichever build it took. Two machines can hold different builds under one
-# name, each the one its first build found, and a machine that has the name
-# never takes a newer one, since `up` builds only a name it does not have.
-# Each RUN prints the versions it took, and the image scan reads what the
-# built image holds. To take a newer build everywhere, raise the floor: the
-# instruction changes, so the name moves and every machine builds it again.
+# name, each the one its first build found. A machine that has the name does
+# not take a newer one unless something builds that name again (`up --build`,
+# or a `build` that names no service, from an empty build cache). Each RUN
+# prints the versions it took. The image scan builds this file afresh, so it
+# reads the newest build the mirror serves, which can be newer than the one a
+# machine built under the same name: a finding that a newer build fixes
+# leaves the scan's report while that machine keeps the older build. To move
+# every machine to it, raise the floor: the instruction changes, so the name
+# moves, and every machine builds it again.
 # WHAT CAN STILL STOP A BUILD. A machine that cannot reach Alpine's mirror
 # (dl-cdn.alpinelinux.org), and a mirror that does not serve a floor yet for
 # the machine's platform: Alpine builds each platform on its own, and on the
