@@ -1028,10 +1028,10 @@ const block = (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4))
  * takes the same side between its own two calls: the comment before the
  * edit, so a comment may be said again and is never lost.)
  *
- * THE CALLS HAVE `ISSUE_SECONDS` IN ALL, counted from here. Past them no try
- * is started: a call is not asked, and one that just failed is not asked
- * again. So the longest they can take is that, the longer pause, and one try,
- * which for a create is the look and the write.
+ * THE CALLS HAVE `ISSUE_SECONDS` IN ALL, counted from this point. Past them
+ * no try is started: a call is not asked, and one that just failed is not
+ * asked again. So the longest they can take is that, the longer pause, and
+ * one try, which for a create is the look and the write.
  *
  * `pause` takes milliseconds and blocks, as `gh` does; `say` is told of each
  * try that failed and is asked again; `now` gives milliseconds. All three are
