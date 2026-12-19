@@ -63,6 +63,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries. Nothing deployed
   changes.
 
+- **The image scan accepts the 34 BusyBox and krb5 findings whose fix Alpine's aarch64 index does
+  not serve yet, in six images, to 2027-01-02** (workplan 0119; the owner, 2026-12-19: *"Accept, tag
+  now"*). Alpine fixed CVE-2026-38754 in BusyBox 1.37.0-r33, CVE-2026-124747 in 1.37.0-r35
+  (1.38.0-r12 for Alpine 3.25) and CVE-2026-137717 in `krb5-libs` 1.22.4-r0. Its x86_64 index serves
+  1.37.0-r35, 1.38.0-r12 and 1.22.4-r0 and its aarch64 index does not yet, so an arm64 build cannot
+  take them, and CI builds every one of these images on GitHub's arm64 runner (`images.yml`, and the
+  image scan's own builds): nothing of ours can fix it today. The image scan of `main` reads them 34
+  times in six images: the site's nginx, the web image, the two databases, the pooler and GoAccess
+  (#2406). Read from public summaries of the three, against how each image runs in our stacks: the
+  shell flaw needs crafted input, and no file here hands a shell anything from outside; the `wget`
+  flaw is in FTP resume, and `wget` asks over plain HTTP alone here, in two health checks, each
+  against `http://127.0.0.1:80/`, and in the incident runbook's one command, against the stack's own
+  API; the krb5 flaw is in the KDC, Kerberos's server, and no stack runs one. The fixes are ready in
+  #2400 and merge when Alpine's aarch64 index serves them: the next release takes them.
+  `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 57 entries. Nothing deployed
+  changes.
+
 - **semver 7.8.6, past GHSA-rfgr-cjwv-66j6** (a ReDoS in range parsing, moderate; its fixes, 5.7.3,
   6.3.2 and 7.8.6, were published on 2026-11-02, and `pnpm audit` and Dependabot listed it on
   2026-12-18). The tree's one semver, 7.8.5, comes through jsonwebtoken (the api's and

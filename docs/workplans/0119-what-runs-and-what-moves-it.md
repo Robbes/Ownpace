@@ -2,7 +2,60 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
+aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
+`main` at `e959de56` (Security Scan run 50386179601, 2026-12-18) read a release as refused by 34
+findings with a fixed version, three CVEs in six images, and the issue it keeps names each (#2406):
+- CVE-2026-38754 in `busybox`, `busybox-binsh` and `ssl_client` 1.37.0-r32, fixed in 1.37.0-r33: the
+  site's nginx, the web image, the two databases and the pooler, 15 findings;
+- CVE-2026-124747 in the same three packages of those five images, fixed in 1.37.0-r35, and in
+  `busybox` and `busybox-binsh` 1.38.0-r9 of GoAccess, fixed in 1.38.0-r12: 17 findings;
+- CVE-2026-137717 in `krb5-libs` 1.22.3-r0, fixed in 1.22.4-r0: the two databases, 2 findings.
+
+**The question and the answer.** On the morning of 2026-12-19, with Alpine's aarch64 index still
+behind after a night of hourly reads, the owner answered *"No wait in accept for now"*, and the
+question put back to make sure was: should alpha.33 ship now without the Alpine fixes, with the 34
+findings accepted until 2027-01-02, carrying Node 26.15.0, helmet 9.0.0, the npm group, semver and
+the documents, while the database, the pooler and the site's nginx stay alpha.30's images; or wait
+until Monday 2026-12-21. The answer: *"Accept, tag now"*. So alpha.33 ships without them, and the
+next release takes #2400, Alpine's packages at minimum versions with it (the owner's *"B:minimum"*
+of the same morning). The three images built on a machine keep their names, which are alpha.30's,
+so a machine already running alpha.30 or alpha.32 builds nothing new for them.
+
+Nothing of ours can take the fixes today. Alpine's x86_64 index serves the fixed builds (BusyBox
+1.37.0-r35 for Alpine 3.24 and 1.38.0-r12 for 3.25, `krb5-libs` 1.22.4-r0) and its aarch64 index
+does not yet, so an arm64 build cannot take them, and CI builds every one of the six on GitHub's
+arm64 runner: `images.yml` the web image, the pooler and the site's nginx, and the image scan the
+five it builds itself. The fixes are ready in #2400 and merge when Alpine's aarch64 index serves
+them. What each flaw is was read on 2026-12-18 from public summaries of the three, not from the
+upstream advisories; how it reaches each image was read in this repository's files, with nothing
+run:
+- **CVE-2026-38754**: a heap overflow in the BusyBox shell's word splitting (`ifsbreakup` in
+  `shell/ash.c`) on crafted input, and the shell crashes. The shell runs the entrypoints of the
+  site's nginx, the web image and the pooler, the health checks of the two databases and the pooler,
+  what the operator's scripts and runbooks exec in the managed stack's database and its pooler, and
+  the incident runbook's one command in the web container, all on the operator's own environment.
+  `images.yml` execs a shell too, in the builds it has just made of the site's nginx, the pooler and
+  the databases, each time with a command the workflow itself holds. No file here hands a shell
+  anything from outside.
+- **CVE-2026-124747**: an integer error and then a heap overflow in BusyBox `wget`'s FTP resume.
+  `wget` runs in two health checks, `deploy/compose/www.yml`'s for the site's nginx and the web
+  image's `HEALTHCHECK`, each against `http://127.0.0.1:80/`, and in one command of
+  `docs/incident-runbook.md`, by hand in the web container, against the stack's own API: plain HTTP
+  each time, with no FTP and no resume. `images.yml` runs www.yml's health check, word for word, on
+  the build of the site's nginx it has just made. No file here runs it in the databases, the pooler
+  or GoAccess, and `site-visits.sh` runs GoAccess alone, with no network.
+- **CVE-2026-137717**: in MIT krb5 before 1.22.4 an unauthenticated AS-REQ with many padata elements
+  exhausts the stack of the KDC, Kerberos's server. No stack here runs a KDC, and no stack file
+  configures GSSAPI or Kerberos; the databases' base image carries the library.
+
+Each is an entry of `scripts/image-scan-accepted.json`, decided 2026-12-19 and held to 2027-01-02,
+14 days, in the owner's words. The 23 entries before them stand as they were.
+`scripts/a-fixable-high-nobody-handled.unit.test.ts` pins all 57; the recorded-scan guard in
+`scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts` reads them against the scan of
+2026-12-02, where the 34 match no finding. The next release takes the fixes (#2400).
 
 **2026-12-18, evening: fifteen Go findings accepted in Zitadel's and Gatus's images, and the eight
 earlier ones kept, all to 2027-01-17 (the owner's *"Go findings: yes"*).** Go 1.26.12 and 1.27.5
