@@ -10,8 +10,8 @@
 - **The remedy named no file.** `check-env-agreement.sh` takes the file as its argument, and
   without one it prints its usage and exits 64. Every place that sent an operator to it left the
   file out: `rotate-secret-key.sh`'s `--help` and five of its messages, the runbook's *Rotating
-  the credentials key* (step 5 and its table), §8's table here, and the read-only run of 0167 T10
-  as 0146 and 0167 state it. Each now names it as the scripts run, from the checkout root:
+  the credentials key* (step 5 and its table) and §8's table here. Each now names it as the
+  scripts run, from the checkout root:
   `./deploy/compose/check-env-agreement.sh deploy/compose/.env`, with `--fix` before the file
   where it fixes.
 - **`--fix` replaced a linked `.env` with a plain file.** It made its working copy beside the path
