@@ -271,8 +271,9 @@ function dockerfileProblems(text: string): string[] {
  * the shell hands them on: it installs each at its floor (`ok`), at the build
  * after it, as once Alpine has rebuilt it (`newer`), or at none, an add that
  * left the base's (`stale`); takes one package more besides (`more`, given as
- * `name=version`); or fails as apk fails when the mirror serves no build at
- * or past a floor, or cannot be reached (`unserved`).
+ * `name=version`: another build of one the base has, or one it did not have,
+ * and `name=` takes one out); or fails as apk fails when the mirror serves no
+ * build at or past a floor, or cannot be reached (`unserved`).
  */
 const APK_STUB = String.raw`const fs = require('node:fs');
 const [command, ...args] = process.argv.slice(2);
@@ -301,7 +302,9 @@ if (command === 'add') {
   if (mode === 'more') moves.push(process.env.APK_STUB_MORE.split('='));
   let db = fs.readFileSync(process.env.APK_STUB_DB, 'utf8');
   for (const [name, version] of moves) {
-    db = db.replace(new RegExp('^(P:' + name + '\\nV:).*$', 'm'), '$1' + version);
+    const line = new RegExp('^(P:' + name.replace(/[.+]/g, '\\$&') + '\\nV:).*$', 'm');
+    if (!version) db = db.replace(new RegExp('^P:' + name.replace(/[.+]/g, '\\$&') + '\\nV:.*\\nA:.*\\n', 'm'), '');
+    else db = line.test(db) ? db.replace(line, '$1' + version) : db + '\nP:' + name + '\nV:' + version + '\nA:x86_64\n';
   }
   fs.writeFileSync(process.env.APK_STUB_DB, db);
   process.exit(0);
@@ -338,11 +341,12 @@ function runPackages(dockerfile: string, mode: 'ok' | 'newer' | 'stale' | 'more'
     expect(script, 'the RUN reads a package database this test did not stand in for').not.toContain('/lib/apk/');
     writeFileSync(join(dir, 'log'), '');
     const ran = spawnSync('sh', ['-c', script], {
+      cwd: dir,
       encoding: 'utf8',
       env: { PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, LC_ALL: 'C', APK_STUB_MODE: mode, APK_STUB_MORE: more, APK_STUB_DB: join(dir, 'installed'), APK_STUB_LOG: join(dir, 'log') },
     });
     const installed = Object.fromEntries([...readFileSync(join(dir, 'installed'), 'utf8').matchAll(/^P:(.+)\nV:(.+)$/gm)].map((m) => [m[1]!, m[2]!]));
-    return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed, left: readdirSync(join(dir, 'tmp')) };
+    return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed, left: readdirSync(join(dir, 'tmp')), files: readdirSync(dir) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -358,6 +362,7 @@ function runProof(dockerfile: string, answers: { user?: string; uid?: string; po
     stub('pgbouncer', '[ "$1" = --version ] || exit 2; printf \'%s\\nlibevent 2.1.13-stable\\nadns: evdns2\\ntls: OpenSSL 3.5.8\\n\' "$STUB_POOLER"');
     stub('psql', '[ "$1" = --version ] || exit 2; echo "$STUB_CLIENT"');
     const ran = spawnSync('sh', ['-c', runsOf(dockerfile)[1]], {
+      cwd: dir,
       encoding: 'utf8',
       env: {
         PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`,
@@ -706,6 +711,11 @@ describe("the pooler is upstream's image with ten Alpine packages at their floor
       expect(said, `the failure does not say "${words}"`).toContain(words);
     }
     expect(unserved.stderr).not.toContain('changed more than');
+    // Unquoted, the shell takes the floor's `>` for a redirection, writes a file where the RUN runs, and hands apk the bare name.
+    const unquoted = runPackages(swap("'zlib>=1.4-r0' ||", 'zlib>=1.4-r0 ||'), 'ok');
+    expect(unquoted.status).toBe(1);
+    expect(unquoted.stderr).toContain('the stand-in apk takes floors only, not zlib\n');
+    expect(unquoted.files, 'the RUN runs in a directory of its own here, not in the checkout').toContain('=1.4-r0');
     // Anything else moved: a library the pooler links, or the client's own dependency.
     for (const extra of ['libevent=2.1.13-r1', 'postgresql-common=1.3-r1']) {
       const more = runPackages(dockerfile, 'more', BASE_PACKAGES, extra);
@@ -713,6 +723,19 @@ describe("the pooler is upstream's image with ten Alpine packages at their floor
       expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client, ssl_client and zlib, or left one of them below its floor');
       expect(more.stderr, extra).toContain(` ${extra}`);
     }
+    // A package the base did not have: only the check of what was installed sees it.
+    const brought = runPackages(dockerfile, 'more', BASE_PACKAGES, 'libedit=20251016.3.1-r0');
+    expect(brought.status, 'a new package').toBe(1);
+    expect(brought.stderr).toContain(' libedit=20251016.3.1-r0');
+    // A package the base had, taken out: only the check of what was replaced or removed sees it.
+    const removed = runPackages(dockerfile, 'more', BASE_PACKAGES, 'readline=');
+    expect(removed.installed['readline'], 'the stand-in apk did not take it out').toBeUndefined();
+    expect(removed.status, 'a package taken out').toBe(1);
+    expect(removed.stderr).toMatch(/Replaced or removed: [^.]* readline\b/);
+    // One of the ten moved, but to a build below its floor: only the check of the floors sees it.
+    const short = runPackages(dockerfile, 'more', BASE_PACKAGES, 'busybox=1.37.0-r34');
+    expect(short.status, 'a build below its floor').toBe(1);
+    expect(short.stderr).toContain('Below its floor: busybox=1.37.0-r34.');
     // An add that left the ten where they were: below their floors.
     const stale = runPackages(dockerfile, 'stale');
     expect(stale.status).toBe(1);
@@ -731,6 +754,10 @@ describe("the pooler is upstream's image with ten Alpine packages at their floor
     const unchecked = swap(/if \[ "\$took" != [^\n]*; then \\$/m, 'if false; then \\');
     expect(runPackages(unchecked, 'more').status, 'without its after-check the RUN takes an install that moved more').toBe(0);
     expect(runPackages(unchecked, 'stale').status, 'without its after-check the RUN takes an install below a floor').toBe(0);
+    // Each of the three after-checks on its own: what was installed, what was replaced or removed, and the floors.
+    expect(runPackages(swap('if [ "$took" != "$names" ] || ', 'if '), 'more', BASE_PACKAGES, 'libedit=20251016.3.1-r0').status, 'without the check of what was installed the RUN takes a new package').toBe(0);
+    expect(runPackages(swap('[ "$gone" != "$names" ] || ', ''), 'more', BASE_PACKAGES, 'readline=').status, 'without the check of what was replaced or removed the RUN takes a package taken out').toBe(0);
+    expect(runPackages(swap(' || [ -n "$below" ]; then', '; then'), 'more', BASE_PACKAGES, 'busybox=1.37.0-r34').status, 'without the check of the floors the RUN takes a build below one').toBe(0);
     const unasked = swap(`!= '<' ]; then`, `= 'never' ]; then`);
     expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, zlib: FLOORS['zlib']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
   });

@@ -440,11 +440,12 @@ function runApk(run: string, mode: 'ok' | 'newer' | 'stale' | 'unserved', base: 
     expect(script, 'the RUN reads a package database this test did not stand in for').not.toContain('/lib/apk/');
     writeFileSync(join(dir, 'log'), '');
     const ran = spawnSync('sh', ['-c', script], {
+      cwd: dir,
       encoding: 'utf8',
       env: { PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, LC_ALL: 'C', APK_STUB_MODE: mode, APK_STUB_DB: join(dir, 'installed'), APK_STUB_LOG: join(dir, 'log') },
     });
     const installed = Object.fromEntries([...readFileSync(join(dir, 'installed'), 'utf8').matchAll(/^P:(.+)\nV:(.+)$/gm)].map((m) => [m[1]!, m[2]!]));
-    return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed };
+    return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed, files: readdirSync(dir) };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -662,6 +663,11 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     expect(runApk(unchecked, 'stale').status, 'without its after-check the RUN takes an add that left the base\'s').toBe(0);
     const unasked = first!.run.replace(`!= '<' ]; then`, `= 'never' ]; then`);
     expect(runApk(unasked, 'ok', { ...BASE_PACKAGES, libxml2: FLOORS[0]!['libxml2']! }).stderr, 'without its before-check the RUN adds on a base that has the fix').not.toContain('carries the fix');
+    // Unquoted, the shell takes the floor's `>` for a redirection, writes a file where the RUN runs, and hands apk the bare name.
+    const unquoted = runApk(first!.run.replace("'libxml2>=2.13.9-r5'", 'libxml2>=2.13.9-r5'), 'ok');
+    expect(unquoted.status).not.toBe(0);
+    expect(unquoted.stderr).toContain('the stand-in apk takes floors only, not libxml2\n');
+    expect(unquoted.files, 'the RUN runs in a directory of its own here, not in the checkout').toContain('=2.13.9-r5');
   });
 
   it('every Postgres the deploy/compose files run is that build, by the name its instructions give it', () => {
