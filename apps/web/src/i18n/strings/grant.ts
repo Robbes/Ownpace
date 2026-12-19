@@ -170,7 +170,7 @@ export const en = {
     'Sign in as {account}. Dropbox confirms which account signed in; other accounts are refused. If Dropbox offers another account, sign out of it first.',
   'grant.withdraw.dropbox':
     'You can withdraw this access at any time: on the progress page you get once you have granted it, or in your Dropbox settings, under Connected apps.',
-  'grant.disclosure': 'By continuing you accept how your data is handled:',
+  'grant.disclosure': 'How Ownpace handles your data:',
   'grant.withdraw':
     'You can withdraw this access at any time: on the progress page you get once you have granted it, or in your Google account’s security settings, under the apps that have access.',
   // A person's link asks for ACCOUNTS (workplan 0174 §4.5): the ones their
@@ -418,7 +418,7 @@ export const nl: Record<keyof typeof en, string> = {
     'Log in als {account}. Dropbox bevestigt met welk account u zich aanmeldt; andere accounts worden geweigerd. Biedt Dropbox een ander account aan, meld u daar dan eerst af.',
   'grant.withdraw.dropbox':
     'U kunt deze toegang op elk moment intrekken: op de voortgangspagina die u krijgt zodra u toegang hebt gegeven, of in uw Dropbox-instellingen, bij Verbonden apps.',
-  'grant.disclosure': 'Door door te gaan gaat u akkoord met hoe uw gegevens worden verwerkt:',
+  'grant.disclosure': 'Zo gaat Ownpace met uw gegevens om:',
   'grant.withdraw':
     'U kunt deze toegang op elk moment intrekken: op de voortgangspagina die u krijgt zodra u toegang hebt gegeven, of via de beveiligingsinstellingen van uw Google-account, bij de apps die toegang hebben.',
   'grant.group.from': 'De accounts waaruit uw gegevens worden gekopieerd',
