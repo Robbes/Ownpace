@@ -26,7 +26,12 @@
 //      the site's `<img>` carries, and the words, which the smoke compares.
 //
 // It refuses to write anything when the page asked for an answer the fixture
-// does not have: a picture of a failed read would ship a broken app.
+// does not have: a picture of a failed read would ship a broken app. So the
+// pictures are kept in memory until the last one is taken, the misses are
+// looked at once more after the browser has closed, and only then are the five
+// files written, together. A refusal halfway leaves them as they were, where it
+// left some pictures replaced and `screen.json` describing the old ones
+// (workplan 0006 §AD; `the-app-screen-written-whole-or-not-at-all`).
 
 // The functions handed to the page (`addInitScript`, `evaluate`) run in the
 // browser, where these are.
@@ -162,6 +167,8 @@ const browser = await chromium.launch({
 });
 const pictures = {};
 const words = {};
+/** Each picture's bytes, by file name: kept until every one is taken, then written together. */
+const shots = new Map();
 try {
   for (const locale of LOCALES) {
     answers = appScreenAnswers(locale);
@@ -213,8 +220,7 @@ try {
         return canvas.toDataURL('image/webp', 0.9);
       }, `data:image/png;base64,${png.toString('base64')}`);
       const file = `${variant.name}.${locale}.webp`;
-      mkdirSync(OUT, { recursive: true });
-      writeFileSync(join(OUT, file), Buffer.from(webp.slice(webp.indexOf(',') + 1), 'base64'));
+      shots.set(file, Buffer.from(webp.slice(webp.indexOf(',') + 1), 'base64'));
       pictures[file] = { width: clip.width, height: clip.height };
 
       const text = await appScreenText(page);
@@ -231,7 +237,12 @@ try {
   server.close();
 }
 
-// 4. What the site and the smoke read.
+// 4. What the site and the smoke read: all of it, or none of it. A request the
+// last page made after its own look at the misses is caught here, before
+// anything is written.
+if (misses.size > 0) throw new Error(`the page asked for answers the fixture does not have: ${[...misses].join(', ')}`);
+mkdirSync(OUT, { recursive: true });
+for (const [file, bytes] of shots) writeFileSync(join(OUT, file), bytes);
 const screen = { moment: APP_SCREEN_NOW.toISOString(), pictures, words };
 writeFileSync(join(OUT, 'screen.json'), `${JSON.stringify(screen, null, 2)}\n`);
-console.log(`wrote ${Object.keys(pictures).length} pictures and site/app-screen/screen.json`);
+console.log(`wrote ${shots.size} pictures and site/app-screen/screen.json`);
