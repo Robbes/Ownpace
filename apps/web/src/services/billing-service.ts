@@ -534,17 +534,8 @@ export const billingApi = {
     return { paymentMethods: z.array(PaymentMethodSchema).parse(response.data.paymentMethods) };
   },
 
-  // Add payment method (owner/admin only server-side)
-  addPaymentMethod: async (data: {
-    type: 'card' | 'banktransfer' | 'other';
-    last4?: string;
-    brand?: string;
-    expiryMonth?: number;
-    expiryYear?: number;
-  }): Promise<{ paymentMethod: PaymentMethod }> => {
-    const response = await apiClient.post('/billing/payment-methods', data);
-    return { paymentMethod: PaymentMethodSchema.parse(response.data.paymentMethod) };
-  },
+  // No add: the API's POST stored what it was sent and asked Mollie nothing,
+  // and was retired (0006 §AD). Adding one needs Mollie's own flow first.
 
   // Set default payment method (owner/admin only server-side)
   setDefaultPaymentMethod: async (paymentMethodId: string): Promise<{ paymentMethod: PaymentMethod }> => {
