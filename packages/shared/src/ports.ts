@@ -1877,8 +1877,9 @@ export interface Ledger {
   ): Promise<string | undefined>;
   /**
    * Upsert the sharing queue's rows from a fresh inventory scan (ADR-0032,
-   * workplan 0052). Identity is `grantHash`; a known row only refreshes
-   * `scannedAt` — an owner's decision is NEVER reset to open by looking
+   * workplan 0052). Identity is `grantHash`; a known row refreshes only what
+   * the source says, `scannedAt`, where the thing sits and `raw` (workplan
+   * 0006 §AD) — an owner's decision is NEVER reset to open by looking
    * again. Returns how many rows are new.
    *
    * The Postgres ledger writes nothing, and throws `ShareListWithoutMigration`,

@@ -94,6 +94,30 @@ export function roleFromPermissionBits(permissions: number | undefined): string 
   return ((permissions ?? 1) & (2 | 4 | 8)) !== 0 ? 'writer' : 'reader';
 }
 
+/**
+ * The keys of an OCS share that open it without its owner (workplan 0006 §AD):
+ * the token a link, a share by mail or a federated share is reached with, a
+ * link's address, which carries the token, and a password's hash.
+ */
+const KEYS_THAT_OPEN_A_SHARE: ReadonlySet<string> = new Set(['token', 'url', 'password']);
+
+/**
+ * An OCS share item less what opens it, everything else as Nextcloud sent it.
+ *
+ * These went into `share_grant.raw`, which the sharing door returns with the
+ * whole row, and nothing reads them: a link share is never applied. On a link,
+ * `share_with` holds the password's hash as well: OCS deprecated it for that
+ * in Nextcloud 15, in favour of `password`, and still fills it. So on a link
+ * it goes too. A key that carries nothing, a user share's `"token": null`,
+ * stays as it came.
+ */
+function withoutItsKey(item: OcsShareItem): Record<string, unknown> {
+  const opensIt = (key: string) => KEYS_THAT_OPEN_A_SHARE.has(key) || (key === 'share_with' && item.share_type === 3);
+  return Object.fromEntries(
+    Object.entries(item).filter(([key, value]) => !(opensIt(key) && value !== null && value !== '')),
+  );
+}
+
 /** A share path's last segment, a folder's trailing slash aside: `{}` when there is none. */
 function ownNameOf(path: string): { readonly ownName?: string } {
   const segments = path.split('/').filter((s) => s !== '');
@@ -158,9 +182,10 @@ export async function scanNextcloudShares(
       ...(viaLink || !item.share_with ? {} : { grantee: item.share_with }),
       role: roleFromPermissionBits(item.permissions),
       ...(viaLink ? { viaLink: true } : {}),
-      // The grant verbatim, in the source's own words — evidence, never parsed
-      // downstream (the queue stores it; `shareGrantHash` does not include it).
-      raw: JSON.stringify(item),
+      // The grant in the source's own words — evidence, never parsed
+      // downstream (the queue stores it; `shareGrantHash` does not include it)
+      // — less what opens the item to whoever holds it (`withoutItsKey`).
+      raw: JSON.stringify(withoutItsKey(item)),
       // WHERE IT SITS, from what OCS already said. A share with no path at all
       // is placed nowhere rather than at the root: hard rule 9 — the answer to
       // "where is this" was missing, and the root is a real answer.
