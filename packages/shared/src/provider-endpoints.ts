@@ -199,6 +199,8 @@ export function publishedDavUrl(kind: string, face: string): string | undefined 
 
 /** The config keys that name where a connection goes, besides its port. */
 const HOST_KEYS = ['host', 'mailHost'] as const;
+/** The ports beside them: the provider's, never typed, for a pinned kind. */
+const PORT_KEYS = ['port', 'mailPort'] as const;
 const URL_KEYS = ['url', 'baseUrl', 'fileBaseUrl'] as const;
 /** Keys that lower how a connection is made (plain text, or an unchecked certificate): never kept for a pinned kind. */
 const TRANSPORT_KEYS = ['useSsl', 'tlsVerify'] as const;
@@ -210,14 +212,22 @@ function publishedHosts(kind: string): ReadonlySet<string> {
   return new Set([e.calendar?.host, e.contact?.host, e.email?.host].filter((h): h is string => !!h).map((h) => h.toLowerCase()));
 }
 
-/** The host a stored URL names, lower-cased, or null when it names none. */
-function hostOfUrl(value: unknown): string | null {
-  if (typeof value !== 'string' || value.trim() === '') return null;
+/**
+ * Whether a stored DAV address may stay for a pinned kind: one of its
+ * published hosts, over https, on port 443, written out or not (workplan 0006
+ * §AD). An `http:` address would send the password as plain text, and another
+ * port is not the server the provider publishes.
+ */
+function isPublishedHttpsAddress(value: unknown, published: ReadonlySet<string>): boolean {
+  if (typeof value !== 'string' || value.trim() === '') return false;
+  let url: URL;
   try {
-    return new URL(value).hostname.toLowerCase() || null;
+    url = new URL(value);
   } catch {
-    return null;
+    return false;
   }
+  // `URL` leaves `port` empty for the scheme's own, so `:443` reads as none.
+  return url.protocol === 'https:' && url.port === '' && published.has(url.hostname.toLowerCase());
 }
 
 /**
@@ -234,10 +244,20 @@ export function pinsItsServer(kind: string | null | undefined): boolean {
  *
  * What stays is only what names a published host: a DAV address on
  * `sync.infomaniak.com` with the path Infomaniak's assistant shows is kept,
- * one on any other host is dropped, as is a typed `host`, `mailHost` or port
- * that is not the provider's, and anything that lowers the connection
- * (`useSsl: false`, `tlsVerify: false`). Used for a migration's own override,
- * which only ever narrows the row.
+ * over https on port 443 (`isPublishedHttpsAddress`); one on any other host,
+ * port or scheme is dropped, as is a typed `host` or `mailHost` that is not
+ * the provider's, every typed port, and anything that lowers the connection
+ * (`useSsl: false`, `tlsVerify: false`). A kind whose door asks for no host
+ * (Apple) keeps no address typed for it at all: every reader takes each face
+ * from this table, as its door means them to. Used for a migration's own
+ * override, which only ever narrows the row.
+ *
+ * NO TYPED PORT, AND APPLE FROM THE TABLE (workplan 0006 §AD). A port went
+ * only with its host, so one typed beside a published host stayed; an Apple
+ * `host` or `mailHost` naming any of Apple's three hosts stayed, with its port,
+ * and the readers, which prefer a stored value, sent CardDAV or IMAP to the
+ * wrong Apple host; and a DAV address was checked by its host alone, so
+ * `http://sync.infomaniak.com/…` stayed.
  */
 export function withoutUnpublishedHosts(
   kind: string,
@@ -246,18 +266,16 @@ export function withoutUnpublishedHosts(
   const out: Record<string, unknown> = { ...config };
   if (!pinsItsServer(kind)) return out;
   const published = publishedHosts(kind);
+  const fromTheTable = PROVIDER_ENDPOINTS[kind]?.doorAsks !== true;
   for (const key of HOST_KEYS) {
     const v = out[key];
     if (v === undefined) continue;
-    if (typeof v !== 'string' || !published.has(v.trim().toLowerCase())) {
-      delete out[key];
-      delete out[key === 'host' ? 'port' : 'mailPort'];
-    }
+    if (fromTheTable || typeof v !== 'string' || !published.has(v.trim().toLowerCase())) delete out[key];
   }
+  for (const key of PORT_KEYS) delete out[key];
   for (const key of URL_KEYS) {
     if (out[key] === undefined) continue;
-    const host = hostOfUrl(out[key]);
-    if (host === null || !published.has(host)) delete out[key];
+    if (fromTheTable || !isPublishedHttpsAddress(out[key], published)) delete out[key];
   }
   for (const key of TRANSPORT_KEYS) delete out[key];
   return out;
@@ -273,8 +291,9 @@ export function withoutUnpublishedHosts(
  * person's password at the test's login. So for these kinds the typed hosts
  * are not used: the DAV host and its port, and the mail host and its port, are
  * the published ones, and a DAV address survives only when it names the
- * published host. Apple publishes two DAV hosts, so its `host` is dropped and
- * every reader falls back to this table per face (`davUrl`,
+ * published host, over https on port 443. Apple publishes two DAV hosts, so no
+ * address typed for it survives, its `host`, `mailHost`, their ports or a DAV
+ * address, and every reader falls back to this table per face (`davUrl`,
  * `accountMailEndpoint`), as an Apple row always has.
  *
  * The test is run on this config, and the store writes it to the row in the
