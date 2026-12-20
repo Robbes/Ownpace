@@ -400,6 +400,11 @@ router.put(
   },
 );
 
+/** "0, 7, 30 or 90": windows as a sentence lists them. */
+function windowsInWords(windows: ReadonlyArray<number>): string {
+  return windows.length > 1 ? `${windows.slice(0, -1).join(', ')} or ${windows[windows.length - 1]}` : windows.join('');
+}
+
 /**
  * DELETE /api/tenants/:tenantId — retired (workplan 0085 T1).
  *
@@ -417,11 +422,6 @@ router.put(
  * gets an answer saying where to go (rule 9) instead of a 404 that reads as a
  * routing bug.
  */
-/** "0, 7, 30 or 90": windows as a sentence lists them. */
-function windowsInWords(windows: ReadonlyArray<number>): string {
-  return windows.length > 1 ? `${windows.slice(0, -1).join(', ')} or ${windows[windows.length - 1]}` : windows.join('');
-}
-
 /**
  * The 410 body, as a pure value so it can be tested without a database.
  *
