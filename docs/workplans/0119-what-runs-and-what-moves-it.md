@@ -16,8 +16,8 @@ legs of the same run still took r32 (run 50606087332, a pull request's). No exac
 on both platforms. At 20:53 UTC the image scan of `main` at `4ef58756`, alpha.34's candidate, which
 builds these four on GitHub's arm64 runner, failed at the same add with the same error in all four
 legs and left no report for them (Security Scan run 50678561850), so a release from that commit is
-refused. By then Alpine's aarch64 index no longer served r32 either; what it served instead was not
-read, since Alpine's mirror could not be reached for this change.
+refused. By then Alpine's aarch64 index no longer served r32 either; the next image scan shows
+which build it serves.
 
 What changed: each of the four takes the three at 1.37.0-r32 or later, `'busybox>=1.37.0-r32'` and
 the same for the other two, as the web image's build has since 2026-12-02. An amd64 build takes r35,
