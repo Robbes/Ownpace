@@ -4,6 +4,33 @@
 
 ## Status — 2026-12-20 (update this block at the end of every session)
 
+**2026-12-20: alpha.34 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.34`, dated
+2026-12-20, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries the outside check of 2026-12-20, its thirteen true
+findings fixed and `POST /api/billing/payment-methods` retired (#2433, 0006 §AD); live's deploy
+building the images a tag builds on the machine (#2413); the scan of the running API failing a
+pull request (#2412); the image scan's report job (#2410); every CI job's time limit (#2411);
+Dependabot's npm group with imapflow 2.15.0 and nodemailer 10.6.7 (#2424) and its actions group
+(#2423); the appliance's mapping mounted where it reads it (#2427); `check-env-agreement.sh --fix`
+through a linked `.env` (#2430); and the tester guide's and the breach procedure's words (#2426).
+No ledger or managed migration, no job schema version (48) and no pg-boss version moved since
+alpha.33. Not in it: the Alpine fixes (#2400, with #2429), which wait for Alpine's aarch64 index;
+pg-boss 12.42.1 and job schema 49 (#2428), which wait for the owner's word; Zitadel v4.22.1
+(#2375), which waits for the owner's count; and the legal texts (#2417), which wait for the
+owner's reading.
+- **The nights.** alpha.34's were waived on 2026-12-19 (#2415). On 2026-12-20 the owner wrote:
+  *"Ok, continue autonomously. I waive the nights and other waiting."* Nothing else in alpha.34's
+  way waits on a waiver.
+- **Live's deploy from alpha.33** moves no migration. The copy before alpha.33 is kept, and from
+  its last day, 2026-12-24 at 18:12 UTC, every deploy but alpha.30's refuses until the daily duties
+  of 2026-12-26 delete it (0132). So alpha.34 goes to live before that day, or after those duties.
+- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.34's waiver is on
+  `main` already (#2415), so nothing merges after C.
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
+  at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
+  from alpha.33 would be vacuous (no migration since alpha.33), so Release lists it as not checked
+  (docs/release.md §1).
+
 **2026-12-20: live runs `v0.2.0-alpha.33`, deployed the evening of its tag (T6).** The deploy,
 one-way over alpha.30, its copy of alpha.30's databases, and the first daily duties after it
 are in 0132's Status.
