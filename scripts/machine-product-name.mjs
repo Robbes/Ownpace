@@ -26,6 +26,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { TextDecoder } from 'node:util';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -115,6 +116,20 @@ export function hitsIn(text) {
 export const isBinary = (bytes) => bytes.subarray(0, 8000).includes(0);
 
 /**
+ * The text of a file that starts with a UTF-16 byte-order mark, in either byte
+ * order, decoded and without its mark; `undefined` for any other bytes. Such a
+ * file is text, as PowerShell 5.1 writes it by default, and every ASCII letter
+ * of it has a NUL beside it, so `isBinary` alone passed over it (workplan 0006
+ * §AD: an outside, read-only check of 2026-12-20). Without its mark it is not
+ * told from any other bytes with a NUL, and stays binary.
+ */
+export function utf16Text(bytes) {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder('utf-16le').decode(bytes);
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return new TextDecoder('utf-16be').decode(bytes);
+  return undefined;
+}
+
+/**
  * Every file `git ls-files` lists under `root`, untracked ones included, read
  * and judged. `findings` holds every line that names it: there are no
  * exceptions, so each one fails.
@@ -149,12 +164,13 @@ export function scanTree(root = REPO_ROOT) {
     }
     if (!stat.isFile()) continue;
     const bytes = readFileSync(path);
-    if (isBinary(bytes)) {
+    const utf16 = utf16Text(bytes);
+    if (utf16 === undefined && isBinary(bytes)) {
       binary.push(file);
       continue;
     }
     scanned.push(file);
-    for (const hit of hitsIn(bytes.toString('utf8'))) findings.push({ file, ...hit });
+    for (const hit of hitsIn(utf16 ?? bytes.toString('utf8'))) findings.push({ file, ...hit });
   }
   // `files` is sorted and each file's hits are in line order, so `findings` is too.
   return { scanned, binary, skipped, findings };

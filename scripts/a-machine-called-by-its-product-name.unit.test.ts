@@ -54,7 +54,11 @@
  *
  * WHAT IS SKIPPED, and why. A file whose first 8,000 bytes hold a NUL, git's
  * own test for binary: 11 files on 2026-11-08, images, archives, a keyring and
- * a signature, and none of them holds a word in its strings. And
+ * a signature, and none of them holds a word in its strings. Not a file that
+ * starts with a UTF-16 byte-order mark, in either byte order: it is text, as
+ * PowerShell 5.1 writes it by default, and its NULs are the high bytes of its
+ * letters. It was passed over as binary until an outside, read-only check of
+ * 2026-12-20 said so (workplan 0006 §AD); it is decoded and read now. And
  * `pnpm-lock.yaml`, generated from the registry: its names are third-party
  * packages', and a package whose name holds a word could arrive with any
  * update, which nobody here could rename. It holds none today. `SKIPPED` in the
@@ -306,5 +310,77 @@ describe('where it runs: on every change, docs-only ones included', () => {
     expect(isBinary(Buffer.from('plain text\n'))).toBe(false);
     expect(isBinary(Buffer.concat([Buffer.alloc(100, 0x61), Buffer.from([0])]))).toBe(true);
     expect(isBinary(Buffer.concat([Buffer.alloc(8000, 0x61), Buffer.from([0])]))).toBe(false);
+  });
+});
+
+/**
+ * A FILE WRITTEN AS UTF-16 (workplan 0006 §AD: an outside, read-only check of
+ * 2026-12-20, RSK-01). Every ASCII letter of it has a NUL beside it, so git's
+ * test for binary passed over it, though it is text a person wrote. None is in
+ * the tree today. The byte-order mark says it is text, and in which order.
+ */
+describe('a text file written as UTF-16, with a byte-order mark', () => {
+  /** `text` as UTF-16 with its byte-order mark, little- or big-endian. */
+  const utf16 = (text: string, order: 'le' | 'be'): Buffer => {
+    const le = Buffer.from(`\uFEFF${text}`, 'utf16le');
+    return order === 'le' ? le : Buffer.from(le).swap16();
+  };
+
+  /** A scratch repository holding the detector, and the command docs-hygiene runs on it. */
+  function scratch() {
+    const root = mkdtempSync(join(tmpdir(), 'machine-product-name-utf16-'));
+    dirs.push(root);
+    const write = (path: string, body: string | Buffer): void => {
+      mkdirSync(dirname(join(root, path)), { recursive: true });
+      writeFileSync(join(root, path), body);
+    };
+    write('scripts/machine-product-name.mjs', readFileSync(DETECTOR));
+    execFileSync('git', ['init', '-q'], { cwd: root });
+    const check = () =>
+      spawnSync(process.execPath, [join(root, 'scripts', 'machine-product-name.mjs'), '--check'], {
+        cwd: tmpdir(),
+        encoding: 'utf8',
+      });
+    return { write, check };
+  }
+
+  it('reads one in either byte order, and names its file, line and column, never the word', () => {
+    const [w] = WORDS as [string];
+    const { write, check } = scratch();
+    const script = (word: string) => `# Install the appliance\r\nWrite-Host "on the ${word}"\r\n`;
+    write('scripts/windows/a-little-endian.ps1', utf16(script(title(w)), 'le'));
+    write('scripts/windows/a-big-endian.ps1', utf16(script(title(w)), 'be'));
+
+    const red = check();
+    expect(red.status, red.stderr).toBe(1);
+    expect(red.stderr).toContain('2 file(s) name the machine by its hardware product name:');
+    expect(red.stderr).toContain('  scripts/windows/a-big-endian.ps1:2:20\n');
+    expect(red.stderr).toContain('  scripts/windows/a-little-endian.ps1:2:20\n');
+    [...WORDS, ...PAIRS].forEach((word, i) => {
+      expect(red.stderr.toLowerCase().includes(word), `the refusal names word ${i}`).toBe(false);
+    });
+
+    // Read as text, and passed once the word is gone.
+    write('scripts/windows/a-little-endian.ps1', utf16(script('machine'), 'le'));
+    write('scripts/windows/a-big-endian.ps1', utf16(script('machine'), 'be'));
+    const green = check();
+    expect(green.status, green.stderr).toBe(0);
+    expect(green.stdout.trim()).toBe(
+      'no file names the machine by its product name: 3 files read (0 binary and 0 skipped passed over)',
+    );
+  });
+
+  it('still passes over a file with a NUL and no byte-order mark, as binary', () => {
+    const [w] = WORDS as [string];
+    const { write, check } = scratch();
+    // UTF-16 without its mark is not told from any other bytes with a NUL.
+    write('site/logo.png', Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0]), Buffer.from(` ${w} `)]));
+    write('scripts/windows/no-mark.ps1', Buffer.from(`Write-Host "on the ${title(w)}"`, 'utf16le'));
+
+    const passed = check();
+    expect(passed.status, passed.stderr).toBe(0);
+    expect(passed.stdout.trim()).toBe(
+      'no file names the machine by its product name: 1 files read (2 binary and 0 skipped passed over)',
+    );
   });
 });
