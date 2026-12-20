@@ -2742,7 +2742,8 @@ host out of a *Request access* link in the page source.
 `localhost/nginx:<base tag>-<12 hex>`, which compose builds from
 `deploy/compose/nginx`: the `nginx:1.31.10-alpine-slim` digest the web image's
 runtime stage pins, with Alpine's busybox, busybox-binsh and ssl_client
-1.37.0-r32 and OpenSSL's libcrypto3 and libssl3 3.5.10-r0. As pulled, the image
+1.37.0-r32 or later (a floor since alpha.34) and OpenSSL's libcrypto3 and
+libssl3 3.5.10-r0. As pulled, the image
 held seven high findings in those five (the image scan of 2026-12-02), none
 within reach here, and upstream had not rebuilt it. nginx itself, its user
 (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
@@ -2773,7 +2774,8 @@ both must be readable by others, which a checkout under the usual umask
   then finds it (*The images a release builds on this machine*, under
   *`ownpace-live`: a release tag*, which says from which deploy on).
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package. Once it moves one of the five again, a machine that does
+  build of a package. Once it moves libcrypto3 or libssl3 again (BusyBox's
+  three take any build at or past their floor), a machine that does
   not have the image cannot build it: `up` stops at the build, with the
   Dockerfile's own message (*the mirror no longer serves those versions*),
   before it touches the running container, which keeps serving. On live that
@@ -4734,7 +4736,8 @@ the user gosu dropped to, it never does. What that means for you:
   deploy on.) The build pulls the pinned base when the machine does not have it (as
   `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
   since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
-  2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's
+  2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 (or later, a
+  floor since alpha.34) from Alpine's
   mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for CVE-2026-86144
   (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709 and
   CVE-2026-140044 (workplan 0119), which the base does not carry yet. On
@@ -4840,7 +4843,8 @@ Dockerfile pins, with ten Alpine packages at the versions that carry their
 fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
 zlib 1.4-r0, since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0
 (with the fix for CVE-2026-124709), and since 2026-12-02 busybox,
-busybox-binsh and ssl_client 1.37.0-r32 (with the fix for CVE-2026-140044).
+busybox-binsh and ssl_client 1.37.0-r32 (with the fix for CVE-2026-140044),
+or later since alpha.34, a floor.
 As pulled, the image held 79 high findings in the first five
 (the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its
@@ -4863,9 +4867,10 @@ entrypoint and its healthcheck are as they were.
   such a deploy this adds no restart. `pull_policy: never`, as for the
   databases.
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package in a stable branch. Once it moves one of the ten again,
-  a machine that does not have the image cannot build it: `up` stops at the
-  build, before it recreates the pooler, with the Dockerfile's own message
+  build of a package in a stable branch. Once it moves one of the seven taken
+  at an exact version again (BusyBox's three take any build at or past their
+  floor), a machine that does not have the image cannot build it: `up` stops
+  at the build, before it recreates the pooler, with the Dockerfile's own message
   (*the mirror no longer serves those versions*). On a deploy that also
   replaces `postgres`, the database has been replaced by then (the data phase
   brings `postgres` up first), so that deploy did not take. `deploy-live.sh`
@@ -5277,7 +5282,8 @@ Three images are built on the machine and pulled from nowhere, each under a
 name that ends in the hash of its Dockerfile's instructions: the database's
 and the pooler's (`managed.yml`) and the site's nginx (`www.yml`). A release
 that changes one of those Dockerfiles names an image the machine does not have
-yet. Each build takes Alpine packages at exact versions, and Alpine's mirror
+yet. Each build takes Alpine packages at exact versions (BusyBox's three at
+1.37.0-r32 or later since alpha.34), and Alpine's mirror
 keeps only a package's newest build, so a build that passed on the day the
 release was cut can fail days later.
 

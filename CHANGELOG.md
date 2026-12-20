@@ -108,6 +108,20 @@ in #2400 for Alpine's aarch64 index.
 
 ### Fixed
 
+- **The site's nginx, the pooler and both databases build on amd64 again, with BusyBox's three at a
+  floor of 1.37.0-r32** (workplan 0119). Their Dockerfiles took busybox, busybox-binsh and
+  ssl_client at exactly 1.37.0-r32, and Alpine's mirror keeps only a package's newest build: on
+  2026-12-20 its x86_64 index served only 1.37.0-r35 of the three, so every amd64 build of the four
+  failed at the add, and the image scan of `main` that day left no report for them. Each now takes
+  the three at 1.37.0-r32 or later, as the web image does: amd64 builds take 1.37.0-r35, and arm64
+  builds take 1.37.0-r32 while Alpine's aarch64 index serves it and 1.37.0-r35 once it serves that.
+  Every other package keeps its exact version, and each build still refuses an install that moved
+  anything else. Each prints the BusyBox build it took, which the image's name no longer says, and
+  `images.yml`'s builds read it back. The names move to
+  `localhost/nginx:1.31.10-alpine-slim-85f78cdf0dad`, `localhost/pgbouncer:v1.26.1-p0-e8837ad4fad5`
+  and `localhost/postgres:18.7-alpine-9629cb6c2e79`, which each machine builds at its next `up`. The
+  accepted BusyBox and krb5-libs findings are unchanged, to 2027-01-02.
+
 - **`check-env-agreement.sh --fix` keeps a linked `.env` a link, and every remedy names the file**
   (#2430, workplan 0186). Every place that sent an operator to the checker left out the file it
   takes, so it printed its usage and exited 64; each now names it as the scripts run, from the
