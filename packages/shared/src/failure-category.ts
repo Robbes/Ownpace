@@ -438,9 +438,19 @@ const RULES: ReadonlyArray<{
   // `target_refused` is not self-healing — so reading a proxy blip as one would
   // put a working migration on the backoff ladder. They stay `unknown` until a
   // real refusal argues otherwise.
+  //
+  // 403, 409, 412, 422 AND 507 AS A STATUS TOO (workplan 0006 §AD). They were
+  // matched as bare numbers, so "copied 412 of 900" or `invoice-409.pdf` read
+  // as the destination saying no. Now a status, in the words this codebase
+  // writes one with: `with status 412`, `HTTP 412` (`HTTP/1.1 412`), `answered
+  // 403`, `Drive API 403 for`, and in parentheses before a colon or a
+  // semicolon, `(403):` and `(MKCOL 403);`, never `scan (403).png`. Or by the
+  // reason phrase, which the words in the rule match: `412 Precondition
+  // Failed`, `422 Unprocessable Content` (RFC 9110 §15.5.21; `Unprocessable
+  // Entity` before it, RFC 4918).
   {
     category: 'target_refused',
-    test: /\b(403|409|412|422|507|status\s+500|internal\s+server\s+error|forbidden|permission\s+denied|insufficient\s+(permission|storage|quota)|read[\s_-]?only|refused\s+the|rejected|conflict|precondition\s+failed|mailbox\s+full|over\s+capacity)\b/i,
+    test: /\b(status\s+500|internal\s+server\s+error|unprocessable\s+(content|entity)|forbidden|permission\s+denied|insufficient\s+(permission|storage|quota)|read[\s_-]?only|refused\s+the|rejected|conflict|precondition\s+failed|mailbox\s+full|over\s+capacity)\b|\b(status(\s+code)?|http(\/\d(\.\d)?)?|answered|api)\W{0,2}(403|409|412|422|507)\b|\(([a-z]+\s)?(403|409|412|422|507)\)[:;]/i,
     whenSource: 'source_refused',
   },
 ];
