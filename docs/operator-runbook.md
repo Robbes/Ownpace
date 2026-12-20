@@ -948,7 +948,7 @@ No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or 
 5. The bring-up, from the same checkout (`./deploy/compose/bootstrap-managed.sh --only app`): the api and the
    worker are recreated with both keys. Then `./deploy/compose/rotate-secret-key.sh check`: both
    say `credentials keys: current <new id>, previous <old id>`. If one does not,
-   `./deploy/compose/check-env-agreement.sh --fix`, the bring-up, `check` again.
+   `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` again.
 6. `./deploy/compose/operator.sh secrets rotate`: every row onto the new key, one row at a time,
    under the row's lock, written only if it still holds what was read, so a pass writing a
    Cirrux token back at the same moment is never overwritten. It prints counts per column, and
@@ -980,7 +980,7 @@ again. Then `begin` at once, from step 3.
 | The job stopped halfway | Run it again; both keys are held, everything reads |
 | A row changed under the job | Counted; run it again |
 | A row no key reads | Lost before the rotation: the credential is entered again |
-| `check` says the api and the worker differ | `check-env-agreement.sh --fix`, the bring-up, `check` |
+| `check` says the api and the worker differ | `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` |
 | The new key is lost while the old one is still held | Restore the copy taken at `begin`; the old key reads it |
 | Anything nobody foresaw, before `retire` | Swap the two values in `.env`, the bring-up, `operator.sh secrets rotate`: every row moves back under the old key, in format 2 |
 

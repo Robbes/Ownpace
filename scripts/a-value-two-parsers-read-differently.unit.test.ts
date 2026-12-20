@@ -41,7 +41,17 @@
  *     checker now. The bring-up's own `source` of the file is held by its
  *     narrower check (a bare space), since this one refuses every
  *     double-quoted value, which the bring-up itself recommends; calling it
- *     there is a follow-up that first needs the two to agree (0167's Status).
+ *     there is a follow-up that first needs the two to agree (0167's Status);
+ *  6. `--fix` writes THROUGH a symlinked `.env` and leaves the link a link. On
+ *     the OTA stack `deploy/compose/.env` is a link to
+ *     `~/.persistent/<project>/.env`, the file the nightly gate restores, and
+ *     renaming the fixed copy onto the link would have made the checkout's
+ *     copy a plain file and left the persisted one unfixed (workplan 0186,
+ *     2026-12-19);
+ *  7. every instruction to run it names the file. Without one it prints its
+ *     usage and exits 64, and every remedy that sent an operator here, in
+ *     `rotate-secret-key.sh` and in the runbook's rotation, left it out (the
+ *     same day).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -49,11 +59,15 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   mkdtempSync,
+  mkdirSync,
   writeFileSync,
   readFileSync,
   readdirSync,
+  readlinkSync,
   existsSync,
+  lstatSync,
   statSync,
+  symlinkSync,
   rmSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -353,6 +367,77 @@ describe('--fix quotes the value without retyping it', () => {
   });
 });
 
+describe('--fix through a symlinked .env writes the file it points to (workplan 0186, 2026-12-19)', () => {
+  /**
+   * The OTA stack's checkout holds `.env` as a link to the persisted file the
+   * nightly gate restores. --fix made its working copy beside the path it was
+   * given and renamed it over that path, and a rename onto a link REPLACES the
+   * link: run there, it would have left a fixed plain file in the checkout and
+   * the ambiguous value in the persisted file, two files again with nothing
+   * said. Two directories here, as on the machine.
+   */
+  const linked = (content: string) => {
+    const root = mkdtempSync(join(tmpdir(), 'envfix-link-'));
+    const persisted = join(root, 'persisted');
+    const checkout = join(root, 'checkout');
+    mkdirSync(persisted);
+    mkdirSync(checkout);
+    const target = join(persisted, '.env');
+    const link = join(checkout, '.env');
+    writeFileSync(target, content, { mode: 0o600 });
+    symlinkSync(target, link);
+    return { root, persisted, checkout, target, link };
+  };
+  const fix = (file: string) => spawnSync('bash', [CHECKER, '--fix', file], { encoding: 'utf8' });
+
+  it('quotes the value in the target, backs the target up beside it, and the link stays a link', () => {
+    const before = 'LOG_LEVEL=info\nSPACED=two words\n';
+    const { root, persisted, checkout, target, link } = linked(before);
+    try {
+      const r = fix(link);
+      expect(r.status, r.stderr).toBe(0);
+      expect(
+        lstatSync(link).isSymbolicLink(),
+        '--fix replaced the link with a plain file: the checkout and the persisted .env are two files again',
+      ).toBe(true);
+      expect(readlinkSync(link), 'the link points somewhere else now').toBe(target);
+      expect(readFileSync(target, 'utf8'), 'the persisted file was not fixed').toBe(
+        "LOG_LEVEL=info\nSPACED='two words'\n",
+      );
+      expect(statSync(target).mode & 0o777).toBe(0o600);
+
+      const backups = readdirSync(persisted).filter((n) => n.startsWith('.env.bak-'));
+      expect(backups, 'no backup beside the file that was changed').toHaveLength(1);
+      expect(readFileSync(join(persisted, backups[0]!), 'utf8')).toBe(before);
+      expect(statSync(join(persisted, backups[0]!)).mode & 0o777).toBe(0o600);
+
+      expect(readdirSync(checkout), 'something new was left beside the link').toEqual(['.env']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a link through a directory that does not exist, with 64, and writes nothing', () => {
+    const root = mkdtempSync(join(tmpdir(), 'envfix-link-'));
+    const checkout = join(root, 'checkout');
+    mkdirSync(checkout);
+    const target = join(root, 'no', 'such', 'dir', '.env');
+    const link = join(checkout, '.env');
+    symlinkSync(target, link);
+    try {
+      const r = fix(link);
+      expect(r.status, r.stderr).toBe(64);
+      expect(r.stderr, 'the refusal does not say the link cannot be resolved').toContain('cannot be resolved');
+      expect(r.stderr, 'the refusal does not say where the link points').toContain(target);
+      expect(readlinkSync(link)).toBe(target);
+      expect(readdirSync(checkout), 'something was written beside the link').toEqual(['.env']);
+      expect(existsSync(join(root, 'no')), 'a directory on the way was created').toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('a refusal always says why', () => {
   it('explains a character that matches none of the named cases', () => {
     // Rob\'s deployment, 2026-09-08: three of five refusals matched no branch of
@@ -408,5 +493,64 @@ describe('the seam it guarded, set-task-env.sh, went with Trigger.dev in alpha.1
   it('is gone, and the checker it called is still here to call', () => {
     expect(existsSync(join(REPO_ROOT, 'deploy/compose/set-task-env.sh')), 'set-task-env.sh is back: hold it to calling the checker before its source again').toBe(false);
     expect(existsSync(join(REPO_ROOT, 'deploy/compose/check-env-agreement.sh'))).toBe(true);
+  });
+});
+
+describe('every instruction to run it names the file (workplan 0186, 2026-12-19)', () => {
+  /**
+   * The checker takes the file as its argument, and without one it prints its
+   * usage and exits 64. Every remedy that sent an operator to it left the file
+   * out: five messages of `rotate-secret-key.sh` and its --help, and the
+   * runbook's rotation, at step 5 and in its table. Found while preparing
+   * T7's sheet. These scripts run from the checkout root, so the file there
+   * is `deploy/compose/.env`.
+   */
+  const NAME = 'check-env-agreement.sh';
+  /** What follows the name: `--fix` or not, then the file, or a variable that holds it. */
+  const NAMES_THE_FILE = /^ (?:--fix )?(?:deploy\/compose\/\.env\b|\$\{?[A-Za-z_])/;
+  /** The text after each time `line` names the checker. */
+  const afterTheName = (line: string): string[] => line.split(NAME).slice(1);
+
+  it('in what a compose script prints or runs', () => {
+    const compose = join(REPO_ROOT, 'deploy/compose');
+    // The checker itself is left out: its usage line names the file `<env-file>`.
+    const scripts = readdirSync(compose).filter((f) => f.endsWith('.sh') && f !== NAME);
+    const naming: string[] = [];
+    const bare: string[] = [];
+    for (const script of scripts) {
+      const source = readFileSync(join(compose, script), 'utf8');
+      const lines = source.split('\n');
+      // What it says is every line but a comment, and its opening comment
+      // when --help prints that (`sed -n '2,…'`, as rotate-secret-key.sh's does).
+      const opening = lines.slice(1, lines.findIndex((l, i) => i > 0 && !l.startsWith('#')));
+      const said = [...(/sed -n '2,/.test(source) ? opening : []), ...lines.filter((l) => !/^\s*#/.test(l))];
+      for (const line of said) {
+        for (const rest of afterTheName(line)) {
+          naming.push(script);
+          // Quotes dropped, so a call written `"…/check-env-agreement.sh" "$ENV_FILE"` reads as one.
+          if (!NAMES_THE_FILE.test(rest.replace(/["']/g, ''))) bare.push(`${script}: ${line.trim()}`);
+        }
+      }
+    }
+    expect(
+      bare,
+      'These send an operator to the checker without the file, and it answers with its usage:\n  ' +
+        bare.join('\n  '),
+    ).toEqual([]);
+    expect(naming, 'the scan no longer sees rotate-secret-key.sh name the checker').toContain('rotate-secret-key.sh');
+  });
+
+  it('in the operator runbook', () => {
+    // The runbook names the checker only to send an operator to it, so every
+    // naming is a command, read to the end of the code span it is in.
+    const named = readFileSync(join(REPO_ROOT, 'docs/operator-runbook.md'), 'utf8')
+      .split('\n')
+      .filter((l) => l.includes(NAME));
+    const bare = named.filter((l) => afterTheName(l).some((rest) => !NAMES_THE_FILE.test(rest.split('`')[0] ?? '')));
+    expect(
+      bare,
+      'The runbook sends an operator to the checker without the file:\n  ' + bare.join('\n  '),
+    ).toEqual([]);
+    expect(named.length, 'the runbook no longer names the checker: is this guard still looking?').toBeGreaterThan(0);
   });
 });
