@@ -4,6 +4,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.34] - 2026-12-20
+
+A hardening release. An outside, read-only check listed fourteen findings on 2026-12-20; each was
+read, and the thirteen true ones are fixed. Among them: the IMAP writer read a destination folder
+once for every message it wrote, a link share was stored with what opens it, and an API route
+stored a payment method nobody checked. That route is retired, a breaking change for any caller
+outside this repository. Live's deploy builds the images a tag builds on the machine before
+anything moves, or refuses. The scan of the running API fails a pull request on a door without
+sign-in or a server error. Every CI job has a time limit. The appliance reads the mapping the
+quickstart has you write. Dependabot's npm group brings imapflow 2.15.0 and nodemailer 10.6.7. No
+ledger or managed migration, no job schema version (48) and no pg-boss version moved since
+alpha.33. The BusyBox and krb5-libs findings stay accepted to 2027-01-02 (#2418); their fixes wait
+in #2400 for Alpine's aarch64 index.
+
 ### Changed
 
 - **Dependabot's npm group, 12 updates, with imapflow 2.15.0 and nodemailer 10.6.7** (#2424,
@@ -93,6 +107,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   outside this repository; none inside it calls the route.
 
 ### Fixed
+
+- **`check-env-agreement.sh --fix` keeps a linked `.env` a link, and every remedy names the file**
+  (#2430, workplan 0186). Every place that sent an operator to the checker left out the file it
+  takes, so it printed its usage and exited 64; each now names it as the scripts run, from the
+  checkout root. `--fix` replaced a symlinked `.env` with a plain file, leaving the file the link
+  points to unfixed; it now resolves the link, fixes that file and leaves the link a link.
+
+- **The tester guide says what the tester sends, and the breach procedure tells every tester a
+  breach affects** (#2426, workplans 0144 and 0139). The guide says *"Wij sturen ze nooit"* /
+  *"We never send them"*: the tester sends the link and its message. The breach procedure's step 5
+  tells each tester whose personal data a breach affects, whatever the risk, as the privacy policy
+  promises, and a family member who gave access on a grant link; a guard holds the procedure to the
+  policy's words.
 
 - **Thirteen true findings of an outside, read-only check of 2026-12-20, fixed** (#2433, workplan
   0006 §AD), each with a test that failed on the old code first. The IMAP writer reads a destination
