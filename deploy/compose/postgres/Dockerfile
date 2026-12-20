@@ -86,7 +86,7 @@
 # daemon, so one stack's rebuild restarts the other's databases. The bring-up
 # builds `api web` by name and runs `up` without `--build`, and the same guard
 # refuses any script or document that says otherwise.
-FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 
 # A plain rm: a base without gosu fails here, and this file has nothing left to do.
 RUN rm /usr/local/bin/gosu
