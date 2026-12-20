@@ -522,7 +522,7 @@ What they teach, for any test against a database or a clock:
   that left no report fails the run. An issue the report job could not keep does not: each `gh`
   call is tried three times, seconds apart, and one that still fails is a warning and a line in
   the summary, which the next run on `main` puts right. The list asks for the repository's tags,
-  where it reads the newest release, three times before it fails (both since 2026-12-18; on
+  where it reads the newest release, three times before it fails (both since 2026-12-19; on
   2026-12-08 one refused request for the tags cost that day's scheduled scan). An image is named
   after its repository's last part, with
   its stack (`managed` for `deploy/compose`, `selfhost` for `deploy/selfhost`) added where both
@@ -824,7 +824,7 @@ What they teach, for any test against a database or a clock:
   (workplan 0178 T7 and T8, the owner's decisions D3 (a) and D4 (a) of 2026-11-26). The two are
   `ignored_auth`, an operation the description secures that answered without a valid sign-in, and
   `not_a_server_error`, an operation that answered with a server error. They block on a pull
-  request since 2026-12-18: D4 asked for 14 quiet nights on `main` first, and the nineteen scheduled
+  request since 2026-12-19: D4 asked for 14 quiet nights on `main` first, and the nineteen scheduled
   runs there from 2026-11-29 to 2026-12-18 flagged no operation under either. The scheduled run on
   `main` alone fails on nothing it finds. A dispatch fails as a pull request does, so that one
   reading has one verdict under the one check name: the job is `Schemathesis` on every event, a
@@ -953,7 +953,7 @@ branches up to date before merging. Semgrep (workplan 0163 T5) and `image-gate`
 (`security-scan.yml`, the owner's *"Scan 2: a"* and *"6. Yes"* of 2026-12-02, workplan 0119) were in
 it by 2026-12-02, and `hadolint` (`hadolint.yml`, blocking since alpha.31) joined on 2026-12-12,
 each the owner's step in that ruleset. `Schemathesis` (`schemathesis.yml`, two of its checks
-blocking on a pull request since 2026-12-18, workplan 0178 T8) joins them the same way: the owner
+blocking on a pull request since 2026-12-19, workplan 0178 T8) joins them the same way: the owner
 adds it to that ruleset, with GitHub Actions as its source, once the change that made it block has
 merged, and until then a red `Schemathesis` shows on a pull request and does not stop its merge.
 Each reports on every pull request, with no `paths:` filter, as a required check must: one that

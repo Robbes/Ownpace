@@ -4,6 +4,83 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **Dependabot's npm group, 12 updates, with imapflow 2.15.0 and nodemailer 10.6.7** (#2424,
+  Dependabot's minor-and-patch group). At run time: imapflow 2.12.2 to 2.15.0 and nodemailer 10.6.6
+  to 10.6.7, in the mail connectors, and for the web app lucide-react 1.90.0 to 1.93.0 and its
+  build's vite 8.4.2 to 8.4.4. For development and tests only: eslint 10.17.0, `typescript-eslint`,
+  `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` 8.76.0, jsdom 31.3.0,
+  testcontainers 12.2.3, tsx 4.23.16 and `@types/react` 19.3.4. E2E (self-hosted) on PostgreSQL and
+  on PGlite, and E2E (managed), were green on its branch.
+
+- **Live's deploy builds the images a tag builds on the machine before anything moves, or refuses**
+  (#2413, workplan 0132 T6, with 0119). Three images are built on the machine itself, never pulled,
+  each under a name that ends in the hash of its Dockerfile's instructions: the database's
+  and the pooler's (`managed.yml`) and the site's nginx (`www.yml`). A release that changes one of
+  those Dockerfiles names an image the machine does not have, and `deploy-live.sh` met its build
+  late: inside the hold for the first two, and after the release's migrations for the third. The
+  Dockerfiles take Alpine packages at exact versions, and Alpine's mirror keeps only a package's
+  newest build, so a build that passed on the day of a release can fail days later. The script now
+  builds what is missing among its refusals, from the tag's own Dockerfile read from git's objects,
+  so the checkout is not touched. A build that fails refuses the deploy, naming the image, with
+  Docker's last words and nothing moved; so do a Docker it cannot ask, a tag without the Dockerfile,
+  and a build that leaves the machine without the name. `--dry-run` builds nothing and names what
+  the deploy would build, and a name the machine already has is never built again. A deploy runs the
+  script of the release live is on, so this holds from the deploy after the one that moves live onto
+  this release; for that one, the images are built by hand before the hold, as before
+  (`docs/managed-bring-up.md`, *The images a release builds on this machine*).
+  `scripts/a-deploy-from-a-named-tag.unit.test.ts` has 24 new cases, against a stubbed Docker;
+  nothing in the change ran against a real one.
+
+- **The scan of the running API fails a pull request, and a dispatch, on a door without sign-in or a
+  server error** (#2412, workplan 0178 T8; the owner's D4 (a) of 2026-11-26). Schemathesis has
+  scanned the running API nightly on `main` since 2026-11-27 and failed nothing it found, so a door
+  that lost its sign-in was read the night after its merge. D4 (a) asked for 14 quiet nights first,
+  and the nineteen scheduled runs from 2026-11-29 to 2026-12-18 flagged no operation under
+  `ignored_auth` or `not_a_server_error`. `schemathesis.yml` now also runs on every pull request,
+  with no `paths:` filter, and an operation either of those two checks flags fails the job. A
+  dispatch fails the same way: the job is `Schemathesis` on every event, a required check is matched
+  by its name, and a dispatch on a pull request's branch reports on that pull request's own commit.
+  The night's run on `main` alone reports only, and the two conformance checks and the second
+  identity fail nothing on any event. A pull request is scanned with the night's cap of 100 cases
+  per operation; its summary counts, names no operation and gives the run's seed, and a re-run draws
+  a new seed, so a green re-run is not a fix. `Schemathesis` becomes a required check once the owner
+  adds it to the ruleset on `main` (the owner's answer of 2026-12-19, as advised); until then a red
+  one stops no merge. CI only: nothing deployed changes.
+
+- **The image scan's report job fails for a missing report, never for an issue it could not keep**
+  (#2410, workplan 0119). It failed whenever one `gh` call failed while it kept its issues, though
+  every report had been read and `image-gate.json` written, and Release's preflight reads a report
+  job that did not pass as *an image scan left no report*: one server error on the scan of a
+  release's commit would have refused the tag for the wrong reason. Now only a report that is
+  missing or cannot be read fails it. Each issue call is tried three times, with short pauses and
+  time limits (20 seconds for one `gh` call, 120 for all the issue calls of a run). An issue the
+  scan could not keep is a warning in a green run, a comment whose edit failed is said again by the
+  next run, where it was lost before, and the release gate's issue is kept first. The list job asked
+  for the repository's tags once, and on 2026-12-08 one refused request cost that day's scheduled
+  scan; it now asks three times. Nothing deployed changes.
+
+- **Every CI job has a time limit, and fifteen hooks that start a database get 120 seconds** (#2411,
+  workplan 0119). Fifteen jobs in five workflows named no `timeout-minutes`, so each had GitHub's
+  360 minutes. On 2026-12-13 the push run of `main` lost `integration-tests` 51 minutes into a job
+  that takes 13, and it ended then only because GitHub noticed that its runner had stopped
+  answering; a hung push run holds every later push to `main` behind it. Each of the fifteen now has
+  about three times what it usually takes, at least twice its longest run that passed, and never
+  under ten minutes, read from the 509 runs of the five workflows created from 2026-12-08 to
+  2026-12-18; `gitleaks` and `security-scan` have 15. The thirty-six jobs that already had a limit
+  keep it. `scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with no limit, or with
+  one over 90 minutes that it does not name (`release.yml`'s `publish-images` keeps its 150).
+  Fifteen `beforeAll` hooks that start PGlite and apply both migration chains, four at 30 seconds
+  and eleven at 60, get the 120 seconds #2371 gave three others in alpha.32, and
+  `scripts/a-fixture-with-ten-seconds.unit.test.ts` holds each of the 269 such hooks to at least
+  120. No product code changes.
+
+- **CI's CodeQL action moves to v4.39.7** (#2423, Dependabot's actions group), in the three
+  workflows that analyse or upload with it: `codeql.yml`, `security-scan.yml` and `semgrep.yml`. The
+  release addresses GHSA-r4rr-x8p7-qv2x and moves the default CodeQL bundle to 2.27.7. Nothing
+  deployed changes.
+
 ### Fixed
 
 - **The appliance reads the mapping the quickstart has you write** (#2427, workplan 0010). The

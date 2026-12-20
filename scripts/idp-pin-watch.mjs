@@ -302,7 +302,7 @@ export function semgrepPin(text) {
 
 /**
  * The Schemathesis `schemathesis.yml` scans the running API with, two of its
- * checks failing a pull request since 2026-12-18 (workplan 0178 T7 and T8,
+ * checks failing a pull request since 2026-12-19 (workplan 0178 T7 and T8,
  * the owner's decisions D3 and D4 of 2026-11-26): its job's one
  * `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so this row
  * is what says a newer release is tagged.

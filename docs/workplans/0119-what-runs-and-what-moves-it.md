@@ -4,6 +4,62 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19: live's deploy builds the images a tag builds on the machine before anything moves, or
+refuses, merged for alpha.34.** Merged at 21:15:28 UTC as #2413 (`95f156b2`), with 0132 T6, whose
+Status says from which deploy on it holds. Three images are built on the machine, each under a name
+that ends in the hash of its Dockerfile's instructions: the database's and the pooler's
+(`managed.yml`) and the site's nginx (`www.yml`). Their Dockerfiles take Alpine packages at exact
+versions, and Alpine's mirror keeps only a package's newest build, so a build that passed on the day
+of a release can fail days later. `deploy-live.sh` met that build late, inside the hold for the
+first two and after the release's migrations for the third. Among its refusals, before anything
+moves, it now builds each of them the machine does not have, from the tag's own Dockerfile; a build
+that fails refuses the deploy, naming the image, with Docker's last words and nothing moved. When
+the Dockerfile's own message says *the mirror no longer serves those versions*, no machine without
+the image can build it: the remedy is a pull request that moves the versions the Dockerfile names,
+and a new tag (`docs/managed-bring-up.md`, *The images a release builds on this machine*).
+`scripts/a-deploy-from-a-named-tag.unit.test.ts` has 24 new cases, all failing against the script as
+it was; nothing in the change ran against a real Docker.
+
+**2026-12-19: every CI job has a time limit, and fifteen hooks that start a database have 120
+seconds, merged for alpha.34.** Merged at 20:15:55 UTC as #2411 (`5d8f0ecd`). Fifteen jobs in five
+workflows named no `timeout-minutes`, so each had GitHub's 360 minutes: every job of `ci.yml`,
+`e2e.yml`'s gate, `images.yml`'s `build`, the `security-scan` job and the artifact check. On
+2026-12-13 the push run of `main` lost `integration-tests` 51 minutes into a job that takes 13, and
+it ended then only because GitHub noticed that its runner had stopped answering. A step that hangs
+on a runner that still answers is not noticed, and a hung push run holds every later push to `main`
+behind it. Each of the fifteen now has about three times what it usually takes, at least twice its
+longest run that passed, and never under ten minutes, read from the 509 runs of the five workflows
+created from 2026-12-08 to 2026-12-18; the comment beside each limit gives the two figures. Ten and
+not five, because on 2026-12-18 three fetches from GitHub waited five minutes and then succeeded;
+`gitleaks` and `security-scan` have 15, which outlasts two such waits. The thirty-six jobs that
+already had a limit keep it. `scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with
+no limit, a limit that is not a whole number in the file, one over 90 minutes that it does not name
+(`release.yml`'s `publish-images` keeps its 150), and one of the fifteen given less than its
+measured figures allow. Fifteen `beforeAll` hooks that start PGlite and apply both migration chains,
+four at 30 seconds and eleven at 60, have the 120 seconds #2371 gave three others: with a suite's
+own processes stopped for part of every 100 ms, two of them ran out of their 30 and 60 in 4 runs of
+4, and passed 3 runs of 3 with 120. `scripts/a-fixture-with-ten-seconds.unit.test.ts` holds each of
+the 269 such hooks to at least 120 seconds, written as a number it can read. No test body and no
+product code changes; `docs/testing.md` records both.
+
+**2026-12-19: an issue the image scan could not keep fails nothing, a comment that failed is said
+again, and the tags are asked for three times, merged for alpha.34.** Merged at 19:51:49 UTC as
+#2410 (`db2f9e64`). The report job failed whenever one `gh` call failed while it kept its issues,
+though every report had been read and `image-gate.json` written, and Release's preflight reads a
+report job that did not pass as *an image scan left no report*: one server error on the scan of a
+release's commit would have refused the tag for the wrong reason. The list job asked for the
+repository's tags once, and on 2026-12-08 one refused request cost that day's scheduled scan. Now
+only a report that is missing or cannot be read fails the report job. Each issue call and the
+request for the tags are tried three times, with pauses of seconds (`RETRY_PAUSES`) and time limits:
+20 seconds for one `gh` call (`GH_SECONDS`) and 120 for all the issue calls of a run
+(`ISSUE_SECONDS`), in `scripts/image-scan.mjs`. An issue the scan could not keep is a warning and a
+line of the summary in a green run, which the next run on `main` puts right; a comment whose edit
+failed is said again by the next run, where it was lost before; and the release gate's issue is kept
+first. `scripts/a-refusal-in-a-green-run.unit.test.ts` and
+`scripts/an-image-nobody-scanned.unit.test.ts` hold each case, and
+`scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts` the preflight's reading of the
+job; `docs/testing.md` and `docs/release.md` say so.
+
 **2026-12-19: the test mail server's Stalwart v1.3.0 waits for alpha.35 (the owner's answer).**
 The test mail server runs Stalwart v1.2.2's Alpine build, by tag and index digest, since #2269
 (alpha.26); live runs no Stalwart. Its move to v1.3.0 was put to the owner on 2026-12-19, as item
