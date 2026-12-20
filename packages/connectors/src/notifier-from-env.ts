@@ -23,6 +23,7 @@ import {
   readNotifierConfig,
   createNotifier,
   disabledNotifier,
+  domainOf,
   type Notifier,
   type NotifierConfig,
   type NotificationLocale,
@@ -36,8 +37,33 @@ export interface EnvNotifier {
   readonly config: NotifierConfig;
   /** The recipient's language, already defaulted. */
   readonly locale: NotificationLocale;
-  /** One line an edition can log at startup, saying ON (to whom) or OFF (why). */
+  /**
+   * One line an edition can log at startup, saying ON (to how many, at which
+   * domains, through which relay) or OFF (why). It names no address.
+   */
   readonly announcement: string;
+}
+
+/**
+ * "3 recipients at example.nl, example.org": how many and where, never who
+ * (workplan 0006 §AD). The appliance logs the announcement at info, in a log
+ * that on Windows keeps ProgramData's permissive defaults and whose last lines
+ * `collect-evidence.ps1` pastes into a file meant for chats and issues. Each
+ * domain is named once, in the order `NOTIFY_TO` gives it; a value that is not
+ * an address is counted and never echoed.
+ */
+function recipientsInOneLine(to: ReadonlyArray<string>): string {
+  const domains = new Set<string>();
+  let notAnAddress = 0;
+  for (const address of to) {
+    const domain = domainOf(address);
+    if (domain === null) notAnAddress += 1;
+    else domains.add(domain);
+  }
+  const count = `${to.length} recipient${to.length === 1 ? '' : 's'}`;
+  const where = domains.size > 0 ? ` at ${[...domains].join(', ')}` : '';
+  const odd = notAnAddress > 0 ? `; ${notAnAddress} ${notAnAddress === 1 ? 'is' : 'are'} not an address` : '';
+  return count + where + odd;
 }
 
 /**
@@ -63,7 +89,7 @@ export function notifierFromEnv(
     config,
     locale,
     announcement:
-      `notifications: ON → ${config.settings.to.join(', ')} ` +
+      `notifications: ON → ${recipientsInOneLine(config.settings.to)} ` +
       `(${locale}, via ${config.smtp.host}:${config.smtp.port})`,
   };
 }

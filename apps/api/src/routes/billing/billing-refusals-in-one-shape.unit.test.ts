@@ -11,10 +11,12 @@
  *    answers this;
  *  - an invoice or a payment method the organisation does not have is not
  *    found: 404 `invoice_not_found` and `payment_method_not_found`, where
- *    `error` said `Not found`;
- *  - a payment method sent in a form the route does not take is
- *    `invalid_body`, where `error` said `Validation error`: its issues summed
- *    up as `message`, and kept as `details`.
+ *    `error` said `Not found`.
+ *
+ * A payment method sent in a form the route did not take was `invalid_body`
+ * here, until the route that added one was retired (0006 §AD): an add is now
+ * the API's 404 for an address with nothing at it, which
+ * `a-payment-method-nobody-checked.unit.test.ts` holds.
  *
  * Each answers `error`, a code, and `message`, the sentence, as the writer
  * writes them (`write-refusal.ts`). The doors' own refusals are held by their
@@ -107,7 +109,6 @@ const ROUTES: ReadonlyArray<readonly ['get' | 'post' | 'put' | 'patch', string, 
   ['get', `/api/billing/invoices/${NO_INVOICE}/pdf`],
   ['post', `/api/billing/invoices/${NO_INVOICE}/pay`],
   ['get', '/api/billing/payment-methods'],
-  ['post', '/api/billing/payment-methods', { type: 'card' }],
   ['patch', `/api/billing/payment-methods/${NO_METHOD}/default`],
 ];
 
@@ -146,19 +147,5 @@ describe('what the organisation does not have', () => {
     const res = await request(app).patch(`/api/billing/payment-methods/${NO_METHOD}/default`);
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: 'payment_method_not_found', message: 'Payment method not found' });
-  });
-});
-
-describe('a payment method in a form the route does not take', () => {
-  it('is invalid_body: its issues summed up as message, and kept as details', async () => {
-    const res = await request(app).post('/api/billing/payment-methods').send({ type: 'cheque', expiryMonth: 'May' });
-    expect(res.status).toBe(400);
-    expect(res.body).toEqual({
-      error: 'invalid_body',
-      message: expect.any(String),
-      details: [expect.objectContaining({ path: ['type'] }), expect.objectContaining({ path: ['expiryMonth'] })],
-    });
-    expect(res.body.message).toBe(res.body.details.map((issue: { message: string }) => issue.message).join(' '));
-    expect((await owner('SELECT count(*)::int AS n FROM payment_method')).rows[0]).toEqual({ n: 0 });
   });
 });

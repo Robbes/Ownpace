@@ -3848,6 +3848,7 @@ reading a file drops off its entry by itself.
 
 ### `scripts/shoot-the-app-screen.mjs`
 
+- [the-app-screen-written-whole-or-not-at-all](../scripts/the-app-screen-written-whole-or-not-at-all.unit.test.ts) — THE APP SCREEN, WRITTEN WHOLE OR NOT AT ALL (workplan 0006 §AD: an outside, read-only check of 2026-12-20, RSK-01).
 - [the-home-page-shows-the-app](../scripts/the-home-page-shows-the-app.unit.test.ts) — THE HOME PAGE SHOWS THE APP (workplan 0152 T3: "drawing now, app screen later").
 
 ### `scripts/smoke-managed-verdict.unit.test.ts`
@@ -3908,6 +3909,7 @@ reading a file drops off its entry by itself.
 
 ### `site/app-screen/screen.json`
 
+- [the-app-screen-written-whole-or-not-at-all](../scripts/the-app-screen-written-whole-or-not-at-all.unit.test.ts) — THE APP SCREEN, WRITTEN WHOLE OR NOT AT ALL (workplan 0006 §AD: an outside, read-only check of 2026-12-20, RSK-01).
 - [the-home-page-shows-the-app](../scripts/the-home-page-shows-the-app.unit.test.ts) — THE HOME PAGE SHOWS THE APP (workplan 0152 T3: "drawing now, app screen later").
 
 ### `site/build.mjs`
@@ -8163,6 +8165,15 @@ Reads:
 - `site/copy.mjs`
 - `site/prices.mjs`
 - `test/ui/site.ui.test.ts`
+
+### [the-app-screen-written-whole-or-not-at-all](../scripts/the-app-screen-written-whole-or-not-at-all.unit.test.ts)
+
+THE APP SCREEN, WRITTEN WHOLE OR NOT AT ALL (workplan 0006 §AD: an outside, read-only check of 2026-12-20, RSK-01).
+
+Reads:
+
+- `scripts/shoot-the-app-screen.mjs`
+- `site/app-screen/screen.json`
 
 ### [the-catcher-only-where-it-catches](../scripts/the-catcher-only-where-it-catches.unit.test.ts)
 

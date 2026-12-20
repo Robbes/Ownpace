@@ -17,7 +17,7 @@
      the narrative below stays append-only. Assembled into OPERATIVE.md by
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
-- Grants are **rows** (`share_grant`) with verbatim source evidence; applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
+- Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
 - **Nextcloud OCS is the only apply-capable target**; every other row stays manual with the protocol gap named. Link shares are **never auto-recreated**.
 - The **target's own messaging notifies the grantee** — Ownpace never emails third parties, ever. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6); the shares carried by hand are announced once per data type, at its own cutover.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
@@ -303,3 +303,10 @@ announcement's job to say).
   from there open, untried and not refused, for a press after the wait (workplan 0104 T5, #1704).
   Record: *Build record (2026-10-25: a press meets the target's limit on new shares, workplan 0104
   T5)*.
+- **2026-12-20** — **Amended**: the evidence leaves out what opens a share without its owner, and
+  a rescan rewrites it (workplan 0006 §AD). An outside, read-only check found a Nextcloud link's
+  token, address and password hash, and a Graph link's address, in `share_grant.raw`, which the
+  sharing door returns with the whole row; nothing read them, since a link share is never applied.
+  The scans now leave those keys out (and a Graph link's embed code and share id), keeping
+  everything else as the source sent it, and a rescan rewrites `raw`, which it wrote once before,
+  so a row stored earlier loses them at the next scan. No migration rewrites the old rows.

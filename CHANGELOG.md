@@ -81,7 +81,36 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   release addresses GHSA-r4rr-x8p7-qv2x and moves the default CodeQL bundle to 2.27.7. Nothing
   deployed changes.
 
+### Removed
+
+- **`POST /api/billing/payment-methods`, which stored a payment method nobody checked** (#2433,
+  workplan 0006 §AD; an outside, read-only check of 2026-12-20). It stored what it was sent as an
+  active payment method, with a Mollie id made up from the clock when none was sent, and asked
+  Mollie nothing. No screen has called it since 0039 T4, nothing charges a stored method, and the
+  alpha invoices nothing. An add now answers 404 `route_not_found` and writes nothing; its entry in
+  `apps/api/docs/openapi.yaml` and the web client's unused `addPaymentMethod` went with it. The
+  list (`GET`) and the default (`PATCH …/default`) stay. **A breaking change** for any caller
+  outside this repository; none inside it calls the route.
+
 ### Fixed
+
+- **Thirteen true findings of an outside, read-only check of 2026-12-20, fixed** (#2433, workplan
+  0006 §AD), each with a test that failed on the old code first. The IMAP writer reads a destination
+  folder once per folder and connection, then only newer messages, where it read the whole folder
+  for every message it wrote. The IMAP source refreshes its token for a refused login only, not for
+  a command whose UIDs hold `401`. A link share is stored without what opens it: Nextcloud's token,
+  address and password, and Graph's link addresses, are left out of `share_grant.raw`, and a rescan
+  rewrites `raw`; a row stored before keeps them until its migration's next sharing scan. A
+  failure's label reads 403, 409, 412, 422 and 507 only as a status or by their reason phrases, not
+  as any number in a message. A provider whose addresses are published keeps no typed port, Apple
+  keeps no typed address, and a DAV address stays only over https on 443. A failed measure in the
+  Test says why without the provider's response body. A JSON body nested deeper than 64 levels is
+  the caller's 400, `body_unreadable`, before any handler. The retired delete of an organisation
+  promises a reopen only for a window above 0. *Who is this for?* makes a new person once when
+  adding the migration to them fails. The appliance's start-up line gives the number of
+  notification recipients and their domains, never an address. And two development scripts: the
+  product-name check reads a UTF-16 file with a byte-order mark, and the app screen's five files
+  are written together, or not at all.
 
 - **The appliance reads the mapping the quickstart has you write** (#2427, workplan 0010). The
   quickstart has a person copy the template to `deploy/selfhost/config/mapping.json` on the host,

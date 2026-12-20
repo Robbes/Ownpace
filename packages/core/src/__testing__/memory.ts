@@ -919,8 +919,10 @@ export class MemoryLedger implements Ledger {
         // home, and a queue still grouping it under the old one would be wrong
         // on screen; `state`, `decidedBy` and `decidedAt` stay untouched, which
         // is what "a rescan never reopens a settled row" actually means. The
-        // real ledger does the same in its `onConflictDoUpdate`.
+        // real ledger does the same in its `onConflictDoUpdate`, and rewrites
+        // `raw` too, the source's words as last read (workplan 0006 §AD).
         existing.scannedAt = new Date().toISOString();
+        existing.raw = g.raw;
         delete existing.itemKey;
         delete existing.parentKey;
         delete existing.isContainer;

@@ -23,11 +23,16 @@
  *  2. A form body and a query string with one are 400 the same way.
  *  3. A body and a query without one reach their handler as before.
  *  4. Nothing of the text is echoed in the answer.
+ *  5. A JSON body nested past `MAX_NESTING` is the caller's 400 as a body this
+ *     service cannot read, with a NUL at the bottom or without one (0006 §AD:
+ *     an outside, read-only check of 2026-12-20, RSK-01). The walk stopped at
+ *     depth 64 and said "no NUL" below it, and Express 5's JSON parser sets
+ *     no depth of its own, so a NUL nested deeper reached its handler.
  */
 
 import { describe, it, expect, vi } from 'vitest';
 import request from 'supertest';
-import { A_TEXT_WITH_A_NUL } from './unreadable-body.ts';
+import { A_TEXT_WITH_A_NUL, MAX_NESTING } from './unreadable-body.ts';
 
 vi.mock('./middleware/auth.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./middleware/auth.ts')>();
@@ -90,5 +95,49 @@ describe('a text without one goes on as before (3)', () => {
     expect(body.body?.message).not.toBe(A_TEXT_WITH_A_NUL);
     const query = await request(app).get('/api/migrations?filter=ordinary');
     expect(query.body?.message).not.toBe(A_TEXT_WITH_A_NUL);
+  });
+});
+
+/** `levels` arrays and objects, alternating, one inside the other, around `inner`. */
+function nested(levels: number, inner: unknown): unknown {
+  let value = inner;
+  for (let level = 0; level < levels; level += 1) value = level % 2 === 0 ? [value] : { deeper: value };
+  return value;
+}
+
+describe('a body nested past the walk is the caller’s 400 (5)', () => {
+  const door = '/api/tenants/0e260000-e29b-41d4-a716-446655440001';
+  const unreadable = (res: { status: number; body: unknown; text: string }) => {
+    expect(res.status, res.text).toBe(400);
+    expect(res.body).toEqual({
+      error: 'body_unreadable',
+      message: `The request body nests objects and arrays deeper than ${MAX_NESTING} levels, which this service does not read.`,
+    });
+    expect(res.text).not.toContain(SECRET);
+  };
+
+  it('70 levels deep, with a NUL at the bottom', async () => {
+    // The body's own object is the first level, so 69 more around the text.
+    unreadable(await request(app).put(door).send({ settings: nested(69, `x${NUL}${SECRET}`) }));
+  });
+
+  it('70 levels deep, with no NUL anywhere', async () => {
+    unreadable(await request(app).put(door).send({ settings: nested(69, SECRET) }));
+  });
+
+  it('as an array at the top, 70 levels deep', async () => {
+    unreadable(await request(app).put(door).send(nested(70, SECRET) as object));
+  });
+
+  it(`walks ${MAX_NESTING} levels to the bottom: a NUL there is the NUL's 400, and none goes on`, async () => {
+    refused(await request(app).put(door).send({ settings: nested(MAX_NESTING - 1, `x${NUL}${SECRET}`) }));
+    const fine = await request(app).put(door).send({ settings: nested(MAX_NESTING - 1, 'ordinary') });
+    expect(fine.body?.error).not.toBe('body_unreadable');
+    expect(fine.body?.error).not.toBe('nul_in_text');
+  });
+
+  it('holds a limit Express does not: JSON.parse reads fifty thousand levels', () => {
+    expect(() => JSON.parse(`${'['.repeat(50_000)}${']'.repeat(50_000)}`)).not.toThrow();
+    expect(MAX_NESTING).toBe(64);
   });
 });

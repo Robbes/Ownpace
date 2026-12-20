@@ -864,22 +864,23 @@ export function isSelectableFolder(flags: Iterable<string> | undefined): boolean
  */
 export function imapRefusalDetail(error: unknown): string | undefined {
   if (!(error instanceof Error)) return undefined;
-  const carrier = error as {
-    responseStatus?: unknown;
-    responseText?: unknown;
-    executedCommand?: unknown;
-  };
-  const status = typeof carrier.responseStatus === 'string' ? carrier.responseStatus : undefined;
-  const text = typeof carrier.responseText === 'string' ? carrier.responseText : undefined;
-  if (!status && !text) return undefined;
+  const line = refusalLine(error);
+  if (line === undefined) return undefined;
+  const carrier = error as { executedCommand?: unknown };
   const command =
     typeof carrier.executedCommand === 'string' && carrier.executedCommand.trim() !== ''
       ? carrier.executedCommand.trim()
       : undefined;
-  return (
-    `The IMAP server refused: ${[status, text].filter(Boolean).join(' ')}` +
-    (command ? ` (in answer to: ${command})` : '')
-  );
+  return `The IMAP server refused: ${line}` + (command ? ` (in answer to: ${command})` : '');
+}
+
+/** The server's own NO or BAD line out of an imapflow refusal, without the command we sent. */
+function refusalLine(error: Error): string | undefined {
+  const carrier = error as { responseStatus?: unknown; responseText?: unknown };
+  const status = typeof carrier.responseStatus === 'string' ? carrier.responseStatus : undefined;
+  const text = typeof carrier.responseText === 'string' ? carrier.responseText : undefined;
+  if (!status && !text) return undefined;
+  return [status, text].filter(Boolean).join(' ');
 }
 
 /**
@@ -916,20 +917,35 @@ export function imapRefusalParts(error: unknown): RemoteRefusalParts {
  * the response code that says `AUTHENTICATIONFAILED` sits on `responseText`.
  * Matching the message alone meant the ONE case this retry exists for — an
  * XOAUTH2 token the server has stopped accepting — never reached the refresh.
+ *
+ * AND ONLY WHAT THE SERVER SAID (workplan 0006 §AD). This read the refusal as
+ * `imapRefusalDetail` writes it, which ends with the command we sent, and
+ * took `401` anywhere: a NO to `UID FETCH 14012`, or to a SELECT of a mailbox
+ * named `2401`, cost a token refresh and a second connection. The command is
+ * left out, and 401 counts only as a status (`STATUS_401`). Nothing that
+ * matters was matched by the command alone: a refused login throws from
+ * `connect()`, before the operation this retry guards.
  */
 export function isAuthError(error: unknown): boolean {
   if (!(error instanceof Error)) return false;
-  const message = `${error.message} ${imapRefusalDetail(error) ?? ''}`.toLowerCase();
+  const said = `${error.message} ${refusalLine(error) ?? ''}`.toLowerCase();
   return (
-    message.includes('authentication failed') ||
-    message.includes('authenticationfailed') ||
-    message.includes('unauthorized') ||
-    message.includes('xoauth2') ||
-    message.includes('invalid token') ||
-    message.includes('token expired') ||
-    message.includes('401')
+    said.includes('authentication failed') ||
+    said.includes('authenticationfailed') ||
+    said.includes('unauthorized') ||
+    said.includes('xoauth2') ||
+    said.includes('invalid token') ||
+    said.includes('token expired') ||
+    STATUS_401.test(said)
   );
 }
+
+/**
+ * 401 as an HTTP status, `status 401`, `HTTP/1.1 401` or the JSON a refused
+ * XOAUTH2 token is answered with (`"status":"401"`), and never three digits
+ * inside a number or a name. `401 Unauthorized` is matched by its word.
+ */
+const STATUS_401 = /\b(?:status(?:\s+code)?|http(?:\/\d(?:\.\d)?)?)\W{0,3}401\b/;
 
 /**
  * Is this Node's TLS layer refusing the server's certificate?
