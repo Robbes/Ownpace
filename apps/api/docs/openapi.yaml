@@ -83,7 +83,8 @@ info:
       content encoding the API does not read.
     - `body_unreadable`: any other body the parser could not read, with the
       parser's own `4xx` status. A gzip, deflate or br body that does not
-      decompress is one of these, answered `400`.
+      decompress is one of these, answered `400`, and so is a JSON body that
+      nests objects and arrays deeper than 64 levels.
 
     A text with a NUL character in the body or the query is the caller's
     `400` too, `nul_in_text`: nothing can store it.
