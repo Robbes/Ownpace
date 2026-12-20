@@ -895,7 +895,8 @@ export async function qualifyCirruxDrive(
       const pool = await drive.storage();
       face = { ...face, ...(typeof pool.used_bytes === 'number' ? { volume: { bytes: pool.used_bytes } } : {}) };
     } catch (err) {
-      face = { ...face, volume: { failed: `storage: ${err instanceof Error ? err.message : String(err)}` } };
+      // Never a body, which the Test prints as it is (workplan 0006 §AD).
+      face = { ...face, volume: { failed: `storage: ${withoutABody(err instanceof Error ? err.message : String(err))}` } };
     }
     return face;
   } catch (err) {
@@ -1460,10 +1461,12 @@ export async function qualifyDropbox(
       file = { ...file, volume: { bytes: usage.bytes } };
     } catch (err) {
       // The face answered; the measure did not. Data, so a screen can say
-      // so beside the line (the second-measured-Test lesson of 2026-09-02).
+      // so beside the line (the second-measured-Test lesson of 2026-09-02),
+      // and never Dropbox's body, which the Test prints as it is (workplan
+      // 0006 §AD).
       file = {
         ...file,
-        volume: { failed: `space usage: ${err instanceof Error ? err.message : String(err)}` },
+        volume: { failed: `space usage: ${withoutABody(err instanceof Error ? err.message : String(err))}` },
       };
     }
   } catch (err) {
@@ -1788,14 +1791,16 @@ export async function qualifyGoogleGrant(
       // MEASURED, once the face has answered — and a measure that fails does
       // not take the yes away: the listing is the capability evidence, the
       // volume is a second fact. It fails aloud, in the evidence sentence,
-      // rather than as a missing number nobody explains (rule 9).
+      // rather than as a missing number nobody explains (rule 9) — and never
+      // with Google's body, which the Test prints as it is, as the listing
+      // failure below never does (workplan 0006 §AD).
       try {
         const volume = await measureGoogleFace(domain, source, listed);
         return volume ? { ...answered, volume } : answered;
       } catch (err) {
         return {
           ...answered,
-          volume: { failed: err instanceof Error ? err.message : String(err) },
+          volume: { failed: withoutABody(err instanceof Error ? err.message : String(err)) },
         };
       }
     } catch (err) {

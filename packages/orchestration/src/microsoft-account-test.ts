@@ -55,6 +55,7 @@ import {
   providerAnswerFromError,
   providerAnswerFromResponse,
   shownFields,
+  withoutABody,
 } from '@openmig/shared';
 import type { BilingualRefusal, DiscoveryDomain, PlainFailure, ProbeUnit, SourceConfig, TlsOlderThanWeAccept } from '@openmig/shared';
 import { tlsOlderThanWeAcceptIn } from '@openmig/shared';
@@ -442,12 +443,14 @@ export async function qualifyMicrosoftAccount(
       // MEASURED once the face has answered — and a measure that fails does
       // not take the yes away: the listing is the capability evidence, the
       // volume a second fact, failing aloud in the evidence sentence rather
-      // than as a missing number nobody explains.
+      // than as a missing number nobody explains. Never with Graph's body,
+      // which the Test prints as it is, as the listing failure below never
+      // does (workplan 0006 §AD).
       try {
         const volume = await measureMicrosoftFace(face, source, listed);
         return volume ? { ...answered, volume } : answered;
       } catch (err) {
-        return { ...answered, volume: { failed: err instanceof Error ? err.message : String(err) } };
+        return { ...answered, volume: { failed: withoutABody(err instanceof Error ? err.message : String(err)) } };
       }
     } catch (err) {
       // A refusal is NOT a no: the consent carries the scope, so "cannot
