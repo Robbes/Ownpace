@@ -4,6 +4,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **TypeScript 7.1.2 runs the type checks** (#2435). `tsc`, installed as `@typescript/native`, goes
+  from 7.0.2 to 7.1.2, the first stable 7.1, in the root, `apps/api` and `apps/web`. For
+  development and CI only. The name `typescript` stays on `@typescript/typescript6` 6.0.2:
+  typescript-eslint 8.76.0 admits TypeScript `>=4.8.4 <6.1.0`, and 7.1.2's package root still
+  exports only the version, though it moved its own API out of `unstable/` (AGENTS.md).
+
 ## [0.2.0-alpha.34] - 2026-12-20
 
 A hardening release. An outside, read-only check listed fourteen findings on 2026-12-20; each was
