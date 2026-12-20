@@ -30,7 +30,7 @@
 # (security-scan.yml's rule). ON A PULL REQUEST AND ON A DISPATCH, also an
 # operation that ignored_auth or not_a_server_error flags: a door the
 # description secures that answered without a valid sign-in, or a server
-# error (0178 §8 step 4, T8, since 2026-12-18). D4 asked for 14 quiet nights
+# error (0178 §8 step 4, T8, since 2026-12-19). D4 asked for 14 quiet nights
 # on main before that, and the nineteen scheduled runs from 2026-11-29 to
 # 2026-12-18 flagged no operation under either. The scheduled run on main
 # alone reports only, whatever it finds, and the two conformance checks and

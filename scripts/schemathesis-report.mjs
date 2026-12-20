@@ -33,7 +33,7 @@
  *     stopped early, an operation it could not test, or the proof below not
  *     holding.
  *   - ON A PULL REQUEST AND ON A DISPATCH, ALSO AN OPERATION EITHER OF THE
- *     TWO CHECKS FLAGS (D4 (a), T8, since 2026-12-18). D4 asked for 14 quiet
+ *     TWO CHECKS FLAGS (D4 (a), T8, since 2026-12-19). D4 asked for 14 quiet
  *     nights on `main` first, and from 2026-11-29 to 2026-12-18 nineteen
  *     scheduled runs there flagged no operation under either. A red job is
  *     read before the merge, and holds the merge once the ruleset requires

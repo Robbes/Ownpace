@@ -87,7 +87,7 @@ const REQUIRED_OUTSIDE_CI = new Set([
   // source.
   'hadolint',
   // schemathesis.yml (workplan 0178 T8, the owner's D4 (a) of 2026-11-26):
-  // report only on main's nights first, and since 2026-12-18 on every pull
+  // report only on main's nights first, and since 2026-12-19 on every pull
   // request, where an operation `ignored_auth` or `not_a_server_error` flags
   // fails the job `Schemathesis`. A dispatch fails on the same: one on a pull
   // request's branch reports under this name on the pull request's own

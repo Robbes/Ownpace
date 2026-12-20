@@ -26,8 +26,9 @@
 //      the gates around this one spend -1 and -2.
 //
 // NOT HERE, and said rather than skipped: a row deleted from the file
-// converging back. The image bakes its config directory, so a test cannot edit
-// the file and restart; the managed gate proves the convergence. And no mail
+// converging back. No step of this lane edits the file and restarts the
+// appliance, though since 2026-12-19 compose.yml mounts the config folder from
+// the runner (workplan 0010); the managed gate proves the convergence. And no mail
 // catcher runs beside this stack, so silence is the managed gate's to prove.
 //
 // PREREQUISITES: the same running stack as selfhost-restart-resume.e2e.test.ts,

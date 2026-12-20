@@ -40,7 +40,7 @@
  * The number was left as a judgement per fixture, and 30s, 60s, 120s and 180s
  * were all in the tree, each with a reason written beside it.
  *
- * ## The number, since 2026-12-18: at least 120 seconds
+ * ## The number, since 2026-12-19: at least 120 seconds
  *
  * The judgement was wrong at its low end. On 2026-12-08 the push run of
  * `main` (48046089306) failed in its one unit-test leg, on a GitHub-hosted

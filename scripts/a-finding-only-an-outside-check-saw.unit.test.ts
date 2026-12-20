@@ -329,7 +329,7 @@ describe('Semgrep in CI, one rule blocking (workplan 0163 T3 and T5, the ownerâ€
     expect(gateProblems(`${ci}${job}`, testing)).toEqual([expect.stringMatching(/^ci\.yml runs Semgrep in semgrep: ci-complete waits/)]);
     // `image-gate` joined the list on 2026-12-02 (the owner's "Scan 2: a", workplan 0119),
     // `hadolint` since alpha.31, when its job turned blocking (workplan 0119 Â§3 item 14), and
-    // `Schemathesis` ends it since 2026-12-18 (workplan 0178 T8).
+    // `Schemathesis` ends it since 2026-12-19 (workplan 0178 T8).
     const named = '`Check for committed artifacts`, `Semgrep`, `image-gate`, `hadolint`, and `Schemathesis`.';
     expect(testing, `docs/testing.md's required checks do not end with "${named}"`).toContain(named);
     const without = (to: string) => testing.replace(named, to).replace(/`Semgrep` joins them/, 'It joins them').replace(/a red `Semgrep` shows/, 'a red one shows');

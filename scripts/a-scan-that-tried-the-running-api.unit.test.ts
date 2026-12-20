@@ -12,7 +12,7 @@
  * `scripts/schemathesis-report.mjs`, against a stack the job composes on its
  * own runner. From 2026-11-27 it ran nightly on `main` and failed nothing it
  * found, so a door that lost its sign-in was seen the night after its merge.
- * Since 2026-12-18 it also runs on every pull request, where two of its
+ * Since 2026-12-19 it also runs on every pull request, where two of its
  * checks fail the job (T8), after 19 scheduled runs on `main`, from
  * 2026-11-29 to 2026-12-18, in which neither flagged an operation (D4 asked
  * for 14). So this holds:

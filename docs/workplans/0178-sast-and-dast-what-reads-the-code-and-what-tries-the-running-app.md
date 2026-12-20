@@ -4,6 +4,30 @@
 
 ## Status — 2026-12-19 (update this block at the end of every session)
 
+**2026-12-19: T8 merged for alpha.34: the scan of the running API fails a pull request, and a
+dispatch, on a door without sign-in or a server error.** Merged at 20:40:59 UTC as #2412
+(`a9e4b4f2`). `schemathesis.yml` now also runs on every pull request, with no `paths:` filter, and
+an operation `ignored_auth` or `not_a_server_error` flags fails the job (§8 step 4, D4 (a)). D4
+asked for 14 quiet nights on `main` first, and the nineteen scheduled runs from 2026-11-29 to
+2026-12-18 flagged no operation under either. A dispatch fails the same way: the job is
+`Schemathesis` on every event, a required check is matched by its name, and a dispatch on a pull
+request's branch reports on that pull request's own commit, where a green one would lie over the red
+one. The night's run on `main` alone reports only (`REPORTS_ONLY_ON`), the two conformance checks
+and the second identity fail nothing on any event, and a scan that did not finish fails every event,
+as before. A pull request is scanned with the night's cap of 100 cases per operation, not the
+smaller cap §8 step 4 foresaw: the whole job took about two minutes in the last twelve scheduled
+runs, under the five §6.2 aims for on a pull request. Its summary counts, names no operation and
+gives the run's seed; a re-run draws a new seed, so a green re-run is not a fix, and
+`docs/testing.md` sends a blocked pull request to a stack of its own. `Schemathesis` is named among
+`docs/testing.md`'s eight required checks and in `ci.yml`'s `SCOPE:` comment, which
+`every-pr-check-is-classified` holds to the set in both directions. §7 has the second identity block
+with the two checks once quiet, while §8 step 4 and D4 name the two only; T8 was built as those say,
+so a leak read on a pull request is a warning in a green job until the owner says which holds
+(`docs/testing.md`). **Not done yet, the owner's step:** add `Schemathesis` to the required checks
+of the repository ruleset on `main`, with GitHub Actions as its source, as the entry below says.
+Until it is made, a red `Schemathesis` on a pull request does not stop its merge, and
+`docs/testing.md` says the ruleset holds the first seven.
+
 **2026-12-19: `Schemathesis` becomes a required check once #2412 merges (T8), the owner's own
 step.** #2412 makes the scan of the running API run on every pull request and fail it on its two
 blocking checks, `ignored_auth` and `not_a_server_error` (§8 step 4); its commits name this plan's
@@ -365,7 +389,7 @@ one before it to be quiet on `main`.
 | T5 CodeQL, report only: push to `main`, weekly, dispatch | builder | ✅ Merged, alpha.21 (#2194, `b31ccaaf`; #2202 after its first runs) | §4.1, §8 step 2. D1. Not on pull requests. `codeql.yml`, its report, its fixture and its guard; the Status entry of that day. |
 | T6 CodeQL's first list, read alert by alert | builder | 🔄 Read in alpha.21; three changes merged (#2203, #2205, #2207); 102 alerts dismissed by the maintainer 2026-11-27 (96, then six more: five of CodeQL's, one of Semgrep's); the whole API's request limit merged for alpha.22 as #2221 (`3eca6e43`; the maintainer's decision of 2026-11-27) | §8 step 2. As 0166 read Trivy's and Semgrep's. 312 alerts under 17 queries on `b31ccaaf`; the Status entry of that evening. |
 | T7 Schemathesis against the API on a GitHub-hosted runner, nightly, report only | builder | ✅ Merged, alpha.21 (#2192, `18901d3f`); first hosted run 45926079250, green | §6, §8 step 3. D3, D4. With a known-bad fixture it must flag. M. By a new session, after alpha.21's builds (D9). |
-| T8 Schemathesis on every pull request, two checks blocking | builder | 📋 Planned; built as #2412, not merged (2026-12-19) | §8 step 4. After T7 is quiet on `main` for 14 nights (D4), so it may fall after alpha.21's release. S. **The owner's step, after #2412 merges:** `Schemathesis` added to the required checks of the repository ruleset on `main` (the owner, 2026-12-19, item 5, as advised; Status, 2026-12-19). |
+| T8 Schemathesis on every pull request, two checks blocking | builder | ✅ **Merged 2026-12-19** (#2412, `a9e4b4f2`), for alpha.34; the owner's step, `Schemathesis` in the ruleset on `main`, not done yet (Status, 2026-12-19) | §8 step 4. After T7 is quiet on `main` for 14 nights (D4), so it may fall after alpha.21's release. S. **The owner's step, after #2412 merges:** `Schemathesis` added to the required checks of the repository ruleset on `main` (the owner, 2026-12-19, item 5, as advised; Status, 2026-12-19). |
 | T9 CodeQL queries that may block, one at a time | builder | 📋 Planned | §8 step 5. After T6's reading and the owner's word per query (D8), so it may fall after alpha.21's release. S each. |
 | T10 A second identity: another organisation's ids refused at every door | builder | ✅ Merged, alpha.21 (#2193, `4372445e`); first hosted run 45928370787, green | §6.3, §8 step 6. D7. M. By the T7 session, after T7. |
 | T11 ZAP, baseline or API scan | — | 🅿️ Parked | §6.4. D5. Trigger: the app gains cookies, or pages the server renders beyond today's. |

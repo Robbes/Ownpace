@@ -432,7 +432,10 @@ jobs:
       - name: Prepare appliance config + secrets
         run: |
           # Fixture mapping is git-ignored under the config dir on purpose; the
-          # Dockerfile bakes deploy/selfhost/config into the image. The appliance
+          # Dockerfile bakes deploy/selfhost/config into the image, and since
+          # 2026-12-19 compose.yml also mounts that folder read-only at
+          # /data/config, which is what the appliance reads (workplan 0010):
+          # the same files either way, made readable for uid 10001 below. The appliance
           # reaches Stalwart/Nextcloud over ownpace_dev-network by container name
           # (see deploy/selfhost/compose.dev.yml, applied below) — container-to-
           # container traffic uses each service's fixed internal port (Stalwart
@@ -565,6 +568,11 @@ jobs:
               ],
             }, null, 2));
           NODE
+          # The appliance (uid 10001) reads these through the read-only mount
+          # as they are on the runner, so readable by everyone, as the
+          # quickstart's step 3 asks of a person's own.
+          chmod 755 deploy/selfhost/config
+          chmod 644 deploy/selfhost/config/*.json
           cat > deploy/selfhost/.env <<ENV
           POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
           SOURCE_IMAP_PASSWORD=${SOURCE_IMAP_PASSWORD}

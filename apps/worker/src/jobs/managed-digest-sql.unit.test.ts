@@ -47,7 +47,7 @@ let PARAMS: unknown[][];
 // with the rest of the unit project running beside it, that took longer than
 // vitest's default 10 s for a hook (2026-09-24, on d323435), and the file failed
 // having asserted nothing. A minute, as some suites that open a database in
-// their hook allowed then. Those have two minutes or more since 2026-12-18;
+// their hook allowed then. Those have two minutes or more since 2026-12-19;
 // this hook opens none and keeps its minute.
 beforeAll(async () => {
   const mod = await import('./managed-digest.ts');

@@ -52,7 +52,7 @@
  *               which the OTA stack builds every night) and at the newest
  *               release tag (what live runs: it builds the tag it deploys).
  *               That tag is read from the repository's own tags, the one
- *               request the list makes; since 2026-12-18 a request that
+ *               request the list makes; since 2026-12-19 a request that
  *               fails is asked again, three tries in all (`repositoryTags`).
  *           The FROM bases of apps/*\/Dockerfile (node, distroless, nginx)
  *           are inside Ownpace's images and are not scanned twice.
