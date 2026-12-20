@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-07: A to Z, AA and AB done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-20: A to Z, AA, AB and AC done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -33,6 +33,7 @@
 | Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
 | AA — The appliance asked public DNS servers for every name it looked up: the `dns:` list `deploy/selfhost/compose.yml` gave its `app` container from 2026-07-20, an outside question of 2026-12-06 | ✅ Done 2026-12-06 on branch `claude/ownpace-public-readiness-y7orc6-a31-appliance-dns`, for alpha.31 (§AA): the list removed, a guard that no compose file names a DNS server and nothing under `deploy/` passes Docker one | the owner, 2026-12-06: *"Remove the appliance's public DNS servers in alpha.31? Yes."* |
 | AB — The same sixteen findings under RSK-01, the risks found by reading the code, listed again by an outside, read-only check on 2026-12-07 at 01:01 | ✅ Read 2026-12-07 (§AB): nothing new. Twenty-three of the twenty-five quoted lines no longer stand at their lines on `main` at `856e04f6`; the two that do were read as not risks in §X. The comment at `confirmed.ts:162` no longer quotes the Dutch it replaced (branch `claude/ownpace-public-readiness-y7orc6-a32-confirmed-comment`, for alpha.32) | the owner, 2026-12-07: *"Yes on rewording the code"* |
+| AC — Twenty-two vulnerabilities with a fix in six base images, listed under IMG-1 by an outside, read-only check on 2026-12-20 at 01:01, on `3166e9a9` | ✅ Read 2026-12-20 (§AC): nothing new. Twenty are the BusyBox and krb5-libs findings the owner accepted to 2027-01-02 (#2418), whose fix waits on Alpine's aarch64 index (#2400, #2429); the web image's two OpenSSL findings, and GoAccess's ssl_client among the twenty, are not in the images the builds make | the owner, 2026-12-20, asked what to mark: *"list for each what (temporarily) resolution I need to do"* |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1385,6 +1386,35 @@ found by reading the code), the same sixteen findings in the same twenty-five pl
 rewording the code"*.
 
 ---
+
+## AC — Twenty-two vulnerabilities in six base images (an outside, read-only check, 2026-12-20)
+
+**Evidence.** An outside, read-only check of 2026-12-20 at 01:01 read `main` at `3166e9a9`
+(#2427's squash, 2026-12-19) and listed, under IMG-1 (a high or critical vulnerability with a fix
+in a base image), twenty-two findings on six `FROM` lines: three each on
+`deploy/compose/goaccess/Dockerfile:106`, `deploy/compose/nginx/Dockerfile:137` and
+`deploy/compose/pgbouncer/Dockerfile:171`, four each on `deploy/compose/postgres/Dockerfile:88`
+and `deploy/selfhost/postgres/Dockerfile:77`, and five on `apps/web/Dockerfile:100`. As in §Z,
+the check reads the public base each line names, not the image built from it.
+
+**Read.** Nothing new. The counts are those of one finding per package:
+- busybox, busybox-binsh and ssl_client on each of the six lines, and krb5-libs on the two
+  Postgres lines, twenty in all: BusyBox's CVE-2026-38754 and CVE-2026-124747, and krb5-libs'
+  CVE-2026-137717. These are the findings the image scan reads in the six images built from those
+  lines, which the owner accepted to 2027-01-02 on 2026-12-19 (#2418, *"Accept, tag now"*).
+  Alpine's x86_64 index serves the fixes; its aarch64 index did not yet on the morning of
+  2026-12-20, so an arm64 build cannot take them. #2400, with Alpine's packages at minimum
+  versions, and #2429 take them once it does.
+- One of the twenty, ssl_client on GoAccess's line, is not in the image GoAccess's build makes:
+  its runtime stage removes it with OpenSSL and apk (§Z).
+- OpenSSL's libcrypto3 and libssl3 on the web image's line, the other two: its base carries
+  3.5.9-r1, and the build installs 3.5.10-r0 (§Z).
+
+**Advised.** Asked for a resolution per line, the owner was advised on 2026-12-20 to mark the
+BusyBox and krb5-libs findings as accepted to 2027-01-02, with the aarch64 index and #2400 as the
+reason, and the web image's OpenSSL pair and GoAccess's ssl_client as fixed in the build. Once
+#2400 merges, the built images carry the fixed BusyBox, and the check, which reads the bases, may
+go on listing it until upstream rebuilds them.
 
 ## Out of scope (tracked in feature workplans)
 - Runtime RLS enforcement (`SET app.current_tenant` is set nowhere in app code) → **0011 T1**,

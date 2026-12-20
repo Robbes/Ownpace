@@ -2,7 +2,40 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-20 (update this block at the end of every session)
+
+**2026-12-20: T7 done, the rotation rehearsed on the OTA stack.** The owner ran the rehearsal from
+the OTA stack's own checkout, pasting a sheet's checked blocks one at a time, the day after
+alpha.33's tag, as decided on 2026-12-19 (item 8). Times are UTC. No key and no key's id is
+recorded here.
+- **Before.** E2E (managed) #699 on `main` at `3166e9a9` passed at 07:16, and `main` stayed there
+  until the rehearsal's last run. The CI runner was off whenever `begin`, `retire` or a bring-up
+  ran, since an E2E (managed) run copies the persisted `.env` in at its start and back at its Fill
+  step. The checkout the bring-up builds from was moved to the commit the stack ran, from a release
+  four weeks older, which had no `rotate-secret-key.sh`.
+- **The rows before:** 91 stored credentials, all in `connection.secret_ref`, all readable: 5 in
+  format 2 under the current key and 86 in format 1. The other three columns held no rows.
+  `check-env-agreement.sh` found nothing ambiguous.
+- **The hold** from 07:33:01 to 08:42:06, with no pass in flight. `begin --dry-run`, then `begin`:
+  a new key made on the machine, the old one held as the previous, in one write through the link
+  to the persisted `.env`; no copy, as on every stack but live. `.env` was copied off the machine
+  before and after.
+- **The bring-up, then `check`:** the api and the worker both held the new key and the old one.
+  `operator.sh secrets rotate`: 91 rows moved, none already under the new key, none changed
+  underneath, none unreadable. `operator.sh secrets`: all 91 in format 2 under the new key, none
+  under the previous key, none in format 1, all 91 decrypting.
+- **Run A**, E2E (managed) #700 on `main`, with both keys held: green, 08:42 to 08:49. After it, the
+  same 91 rows, the same proof.
+- **`retire`:** the previous key emptied in `.env`, after its dry run found no row needing it and
+  no copy; the bring-up; `check`: both processes with the new key alone.
+- **Run B**, E2E (managed) #701 on `main`, with the new key alone: green, 09:01 to 09:07. After it,
+  all 91 rows readable and in format 2 under the new key, `previous=none`. The owner then removed
+  the old key from every copy of the OTA stack's `.env` kept off the machine.
+- **Found on the way:** `check-env-agreement.sh` named in remedies without the file it needs, and
+  its `--fix` replacing a linked `.env` with a plain file (#2430).
+- **T8** is live's rotation, a day after alpha.33's deploy on live is proven. Its `begin` keeps the
+  copy before alpha.33 as the way back, and its `retire` waits until that copy is gone: the daily
+  duties delete it on 2026-12-26.
 
 **2026-12-19, later: the checker's remedy names the file, and its `--fix` follows a linked
 `.env`.** Found while preparing T7's sheet, on the path an operator takes when
@@ -186,8 +219,8 @@ before they are answered; the tasks below are sized on the advice.
 | T4 The proof that every row moved | ✅ **Merged 2026-12-08 at 09:44 UTC** as #2368 (`0490e85f`), for alpha.32 | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
 | T5 The key's scripts | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
 | T6 The papers | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
-| T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for the day after alpha.33's tag — *was:* on the OTA stack after alpha.32's deploy | S. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): the day after alpha.33 is tagged, once the stack's nightly gate is green. No date yet: alpha.33 is not tagged. |
-| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for a day after alpha.33's deploy on live is proven — *was:* a day after alpha.32's deploy is proven | S, the operator's. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): a day after alpha.33's deploy on live is proven, and after T7. No date yet: alpha.33 is not tagged. *Was:* after alpha.32's deploy is proven. |
+| T7 The rehearsal on the OTA stack | ✅ **Done 2026-12-20** on the OTA stack, the day after alpha.33's tag: 91 stored credentials moved to a new key, runs #700 and #701 green, the old key retired (Status) — *was:* 📋 Decided 2026-12-07: the operator's; scheduled 2026-12-19 for the day after alpha.33's tag | S. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): the day after alpha.33 is tagged, once the stack's nightly gate is green. alpha.33 was tagged on 2026-12-19, and the stack's E2E (managed) run on `main` was green the next morning. |
+| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for a day after alpha.33's deploy on live is proven — *was:* a day after alpha.32's deploy is proven | S, the operator's. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): a day after alpha.33's deploy on live is proven, and after T7. Live took alpha.33 on 2026-12-19 (0132), and T7 is done. Its `begin` keeps the copy before alpha.33 as the way back, and its `retire` waits until the daily duties delete that copy, on 2026-12-26. *Was:* after alpha.32's deploy is proven. |
 | T9 The appliance | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)

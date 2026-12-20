@@ -2,7 +2,11 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-20 (update this block at the end of every session)
+
+**2026-12-20: live runs `v0.2.0-alpha.33`, deployed the evening of its tag (T6).** The deploy,
+one-way over alpha.30, its copy of alpha.30's databases, and the first daily duties after it
+are in 0132's Status.
 
 **2026-12-19: alpha.34's counted nights waived, in the owner's words (T4).** On the morning of
 2026-12-19 the owner answered a numbered list. Its item E asked whether alpha.34's counted nights
