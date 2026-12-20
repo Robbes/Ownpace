@@ -75,7 +75,7 @@
 # parser directive, COPY, ADD or --mount, which the hash would not cover, and
 # no package but at the exact version the instruction line names, BusyBox's
 # three aside, which the BusyBox RUN takes at a floor since 2026-12-20.
-FROM postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+FROM postgres:18.7-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
 
 # A plain rm: a base without gosu fails here, and this file has nothing left to do.
 RUN rm /usr/local/bin/gosu
