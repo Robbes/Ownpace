@@ -15,8 +15,9 @@ anything moves, or refuses. The scan of the running API fails a pull request on 
 sign-in or a server error. Every CI job has a time limit. The appliance reads the mapping the
 quickstart has you write. Dependabot's npm group brings imapflow 2.15.0 and nodemailer 10.6.7. No
 ledger or managed migration, no job schema version (48) and no pg-boss version moved since
-alpha.33. The BusyBox and krb5-libs findings stay accepted to 2027-01-02 (#2418); their fixes wait
-in #2400 for Alpine's aarch64 index.
+alpha.33. The site's nginx, the pooler and both databases build on amd64 again, with BusyBox's
+three at a floor rather than an exact build. The BusyBox and krb5-libs findings stay accepted to
+2027-01-02 (#2418); #2400 raises the floors once Alpine's aarch64 index serves the fixes.
 
 ### Changed
 
@@ -107,6 +108,20 @@ in #2400 for Alpine's aarch64 index.
   outside this repository; none inside it calls the route.
 
 ### Fixed
+
+- **The site's nginx, the pooler and both databases build on amd64 again, with BusyBox's three at a
+  floor of 1.37.0-r32** (#2436, workplan 0119). Their Dockerfiles took busybox, busybox-binsh and
+  ssl_client at exactly 1.37.0-r32, and Alpine's mirror keeps only a package's newest build: on
+  2026-12-20 its x86_64 index served only 1.37.0-r35 of the three, so every amd64 build of the four
+  failed at the add, and the image scan of `main` that day left no report for them. Each now takes
+  the three at 1.37.0-r32 or later, as the web image does: amd64 builds take 1.37.0-r35, and arm64
+  builds whichever build at or past r32 Alpine's aarch64 index serves.
+  Every other package keeps its exact version, and each build still refuses an install that moved
+  anything else. Each prints the BusyBox build it took, which the image's name no longer says, and
+  `images.yml`'s builds read it back. The names move to
+  `localhost/nginx:1.31.10-alpine-slim-85f78cdf0dad`, `localhost/pgbouncer:v1.26.1-p0-e8837ad4fad5`
+  and `localhost/postgres:18.7-alpine-9629cb6c2e79`, which each machine builds at its next `up`. The
+  accepted BusyBox and krb5-libs findings are unchanged, to 2027-01-02.
 
 - **`check-env-agreement.sh --fix` keeps a linked `.env` a link, and every remedy names the file**
   (#2430, workplan 0186). Every place that sent an operator to the checker left out the file it
