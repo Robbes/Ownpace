@@ -43,18 +43,21 @@
 # RUN runs as the image's own user, root, before the USER line, and takes the
 # five from Alpine's own repository, the base's
 # /etc/apk/repositories, which apk checks against the index Alpine signs with
-# the keys in the base, at the exact versions it names: never a floor, so a
-# later day cannot build anything else under the same name. It fails loudly
+# the keys in the base: libcrypto3 and libssl3 at the exact version it names,
+# never a floor, so a later day cannot build anything else under the same
+# name, and busybox, busybox-binsh and ssl_client at the version it names or
+# later since 2026-12-20 (A FLOOR FOR BUSYBOX'S THREE, below). It fails loudly
 #   - before it installs, when the base's copy of any of the five is no older
 #     than the version named here. Upstream's image carries that fix then:
 #     THE WAY OUT, below;
-#   - when apk cannot install those exact versions, with a message of its own
+#   - when apk cannot install those versions, with a message of its own
 #     after apk's. Either the machine cannot reach Alpine's mirror
 #     (dl-cdn.alpinelinux.org), and the same command goes through once it
 #     can, or the mirror no longer serves those versions: THE RISK, below;
-#   - after it installs, unless exactly those five packages changed, to
-#     exactly those versions, and nothing else was installed, upgraded or
-#     removed.
+#   - after it installs, unless exactly those five packages changed,
+#     libcrypto3 and libssl3 to exactly their version and BusyBox's three to
+#     their floor or later, and nothing else was installed, upgraded or
+#     removed. It prints what it took.
 # Neither RUN pipes anything, so they need no SHELL of their own, and the
 # image keeps upstream's shell, entrypoint (/docker-entrypoint.sh), command
 # (nginx -g 'daemon off;'), stop signal (SIGQUIT), working directory, port and
@@ -94,12 +97,28 @@
 # floor because live builds it at every deploy, and Alpine's mirror keeps
 # only a package's newest build. This image is built where its name is
 # missing and only then (THE NAME, below), as the pooler's and the databases'
-# builds are, so its name must say what is in it, as theirs do.
+# builds are, so its name must say what is in it, as theirs do. BusyBox's
+# three are the exception since 2026-12-20, below.
+#
+# A FLOOR FOR BUSYBOX'S THREE (2026-12-20, for alpha.34; workplan 0119). From
+# 2026-12-02 the RUN took busybox, busybox-binsh and ssl_client at exactly
+# 1.37.0-r32. Alpine builds each platform on its own, and on 2026-12-20 its
+# x86_64 index served 1.37.0-r35 of the three and no longer r32, while its
+# aarch64 index still served r32: no exact build installed on both, and every
+# amd64 build of this file failed at the apk add. So the RUN takes the three
+# at 1.37.0-r32 or later, as the web image does, and libcrypto3 and libssl3
+# still at their exact version. What a floor gives up: the name no longer
+# says which BusyBox build the image holds, and two machines can hold
+# different builds under one name, each the one its first build found. The
+# RUN prints what it took, and images.yml's job reads it back. To move every
+# machine to a later build, raise the floor: the instruction changes, so the
+# name moves.
 #
 # THE RISK, taken as the pooler's build takes it. A build reaches Alpine's
 # mirror as well as Docker Hub, once per machine and name. And Alpine keeps
-# only its newest build of a package: the day it moves one of the five again,
-# a machine without this name cannot build it, and `up` stops at the build,
+# only its newest build of a package: the day it moves libcrypto3 or libssl3
+# again (BusyBox's three take any build at or past their floor), a machine
+# without this name cannot build it, and `up` stops at the build,
 # before it touches the running container, with the RUN's message. A machine
 # that has the name is not touched. It shows first where the image is built
 # afresh: the image scan's `nginx` leg (security-scan.yml), which then has no
@@ -113,8 +132,9 @@
 # directory's own entry; the web image's base moves in the apps' entry). That
 # pull request fails here until this file is read again: the RUN names the
 # package the new base carries already. Take it out of the RUN, its list, its
-# apk add and the messages that name the five, and out of PINS in
-# scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, in one change. Once
+# apk add, its after-check and the messages that name the five, and out of
+# PINS in scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts (and out of
+# FLOORED there, for one of BusyBox's three), in one change. Once
 # the RUN names none, upstream's image carries all five, and the packages'
 # RUN goes, with PINS and that guard's reading of it, and images.yml's check of
 # the five. The build stays, for nginx's own user (AS NGINX'S OWN USER,
@@ -136,9 +156,9 @@
 # pulled image had, and its code scanning category stays the same.
 FROM nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
 
-# busybox, busybox-binsh and ssl_client 1.37.0-r32, and libcrypto3 and
-# libssl3 3.5.10-r0, exactly, from Alpine's signed repository, and nothing
-# else (WHAT IT IS, above).
+# busybox, busybox-binsh and ssl_client 1.37.0-r32 or later (A FLOOR FOR
+# BUSYBOX'S THREE, above), and libcrypto3 and libssl3 3.5.10-r0 exactly, from
+# Alpine's signed repository, and nothing else (WHAT IT IS, above).
 RUN set -eu; \
     installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed > /tmp/apk-listed; sort /tmp/apk-listed > "$1"; rm /tmp/apk-listed; }; \
     installed /tmp/apk-before; \
@@ -150,16 +170,24 @@ RUN set -eu; \
         exit 1; \
       fi; \
     done; \
-    apk add --no-cache busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r32 || { \
-      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 and libcrypto3 and libssl3 3.5.10-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
+    apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 'ssl_client>=1.37.0-r32' || { \
+      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 or later and libcrypto3 and libssl3 3.5.10-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
       exit 1; \
     }; \
     installed /tmp/apk-after; \
     added="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was) { printf "%s%s", sep, $0; sep = " " }' /tmp/apk-before /tmp/apk-after)"; \
     gone="$(awk 'NR == FNR { now[$0] = 1; next } !($0 in now) { sub(/=.*/, ""); printf "%s%s", sep, $0; sep = " " }' /tmp/apk-after /tmp/apk-before)"; \
+    busybox="$(awk -F= '$1 == "busybox" { print $2 }' /tmp/apk-after)"; \
+    busybox_binsh="$(awk -F= '$1 == "busybox-binsh" { print $2 }' /tmp/apk-after)"; \
+    ssl_client="$(awk -F= '$1 == "ssl_client" { print $2 }' /tmp/apk-after)"; \
     rm /tmp/apk-before /tmp/apk-after; \
-    if [ "$added" != 'busybox-binsh=1.37.0-r32 busybox=1.37.0-r32 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r32' ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ]; then \
-      echo "The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client, or took other versions of them. Installed: ${added}. Replaced or removed: ${gone}." >&2; \
+    below=''; \
+    for took in "busybox=${busybox}" "busybox-binsh=${busybox_binsh}" "ssl_client=${ssl_client}"; do \
+      now="${took#*=}"; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r32)" = '<' ]; then below="${below} ${took}"; fi; \
+    done; \
+    if [ "$added" != "busybox-binsh=${busybox_binsh} busybox=${busybox} libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=${ssl_client}" ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ] || [ -n "$below" ]; then \
+      echo "The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client, or took other versions of them than libcrypto3 and libssl3 3.5.10-r0 and busybox, busybox-binsh and ssl_client 1.37.0-r32 or later. Installed: ${added}. Replaced or removed: ${gone}. Below 1.37.0-r32:${below:- none}." >&2; \
       exit 1; \
     fi; \
     echo "Taken from Alpine's mirror: ${added}"
