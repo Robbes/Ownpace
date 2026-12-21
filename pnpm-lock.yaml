@@ -419,8 +419,8 @@ importers:
         specifier: ^0.6.1
         version: 0.6.1
       '@electric-sql/pglite-tools':
-        specifier: 0.5.1
-        version: 0.5.1(@electric-sql/pglite@0.6.1)
+        specifier: 0.5.3
+        version: 0.5.3(@electric-sql/pglite@0.6.1)
       '@openmig/core':
         specifier: workspace:*
         version: link:../core
@@ -580,10 +580,10 @@ packages:
   '@drizzle-team/brocli@0.10.2':
     resolution: {integrity: sha512-z33Il7l5dKjUgGULTqBsQBQwckHh5AbIuxhdsIxDDiZAzBOrZO6q9ogcWC65kU382AfynTfgNumVcNIjuIua6w==}
 
-  '@electric-sql/pglite-tools@0.5.1':
-    resolution: {integrity: sha512-fm+ga6SXBlWfWwR99Zze4lIQtR6htEivxNSzy8A4JoKudkw9pKhvO5nXFGjOi0aYhXhzB3hWE6znCAjHYVlQeA==}
+  '@electric-sql/pglite-tools@0.5.3':
+    resolution: {integrity: sha512-rYcdyYMGXPKaY0pfHCc0aVqO/LiVW2/QreNV6mqdKrWMsz/cm04/gbAL7xg8NADn2cHC8Z/o2XnIsd1wVWR8qQ==}
     peerDependencies:
-      '@electric-sql/pglite': 0.6.1
+      '@electric-sql/pglite': 0.6.3
 
   '@electric-sql/pglite@0.5.17':
     resolution: {integrity: sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g==}
@@ -3774,7 +3774,7 @@ snapshots:
 
   '@drizzle-team/brocli@0.10.2': {}
 
-  '@electric-sql/pglite-tools@0.5.1(@electric-sql/pglite@0.6.1)':
+  '@electric-sql/pglite-tools@0.5.3(@electric-sql/pglite@0.6.1)':
     dependencies:
       '@electric-sql/pglite': 0.6.1
 

@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.1",
-    "@electric-sql/pglite-tools": "0.5.1",
+    "@electric-sql/pglite-tools": "0.5.3",
     "@openmig/core": "workspace:*",
     "@openmig/shared": "workspace:*",
     "@types/pg": "catalog:",
