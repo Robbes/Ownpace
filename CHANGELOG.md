@@ -6,7 +6,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
-- **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#NNNN, workplan
+- **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#2449, workplan
   0119). The owner accepted it in both images' own Go binaries, in `golang.org/x/net` and in Go's
   standard library, to 2027-01-17 (*"Go findings: yes"* of 2026-12-18). The image scans of
   2026-12-21 read it in neither image: the scheduled one (Security Scan run #7705) and the one of
