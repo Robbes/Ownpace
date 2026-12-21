@@ -14,7 +14,7 @@
     "@openmig/engines": "workspace:*",
     "@openmig/ledger": "workspace:*",
     "@openmig/shared": "workspace:*",
-    "croner": "11.1.0",
+    "croner": "11.2.0",
     "drizzle-orm": "catalog:",
     "pg": "catalog:"
   }
