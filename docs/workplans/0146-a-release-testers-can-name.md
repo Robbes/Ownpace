@@ -2,7 +2,40 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-20 (update this block at the end of every session)
+## Status — 2026-12-21 (update this block at the end of every session)
+
+**2026-12-21: alpha.35 folded (T2), its nights waived in the owner's words (T4).** `[Unreleased]`
+is folded into `0.2.0-alpha.35`, dated 2026-12-21, and `package.json`, the API description's
+`info.version` and `scripts/release-line.json` name it. It carries what alpha.34 left waiting: the
+image updates in one change (#2445, carrying #2400, #2419, #2420, #2421, #2429 and #2440), with
+BusyBox 1.37.0-r35 or later in the five images built on Alpine 3.24 and their thirty accepted
+BusyBox findings taken out, nginx 1.31.11, PgBouncer 1.26.2, GoAccess on Alpine 3.25.1 and both
+databases on PostgreSQL 18.7's Alpine 3.24 build, named by its line, built and started on arm64 too
+in a pull request that changes them; and pg-boss 12.43.0 with job schema 49, one way (#2443,
+carrying #2428). With them: PGlite 0.6.3 and pglite-tools 0.5.3 (#2442), TypeScript 7.1.2
+(#2435), Dependabot's npm group (#2437) and @azure/msal-node 7.2.5 (#2444), and a test-only change
+(#2441). No ledger or managed migration moved since alpha.34. Not in it: Zitadel v4.22.1 (#2375),
+which waits for the owner's count, and the legal texts (#2417), which wait for the owner's reading.
+- **alpha.34 is tagged.** The Release tagged alpha.34 on 2026-12-21 at 07:03 UTC, at C
+  (`ea360f62`, #2436; Release run 50747136746), and published it as a prerelease; its verify
+  passed.
+- **The nights.** On 2026-12-21 the owner wrote: *"Just continue with the next alpha. I waive the
+  nights and waiting, build efficient. Work autonomously."* `v0.2.0-alpha.35` joins
+  `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words, in this pull request; both
+  list guards name it, and `v0.2.0-alpha.36` is now the version a waiver is refused for;
+  `docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the
+  E2E runs in their place are read as for alpha.34.
+- **Live skips alpha.34**, on the owner's word of 2026-12-21: *"Skip 34: yes"*. Its deploy from
+  alpha.33 takes pg-boss from 12.41.0 to 12.43.0 and the job schema from 48 to 49, so it is
+  one-way, and each database restarts once on its renamed image. 0132 plans it after the daily
+  duties of 2026-12-26 delete the copy before alpha.33, so that its own copy is of alpha.33's
+  databases.
+- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.35's waiver is in it,
+  so nothing merges after C.
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
+  at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
+  from alpha.34 would be vacuous (no ledger migration since alpha.34, and no carry-over), so Release
+  lists it as not checked (docs/release.md §1).
 
 **2026-12-20: alpha.34 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.34`, dated
 2026-12-20, and `package.json`, the API description's `info.version` and

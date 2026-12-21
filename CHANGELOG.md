@@ -4,7 +4,28 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.35] - 2026-12-21
+
+A maintenance release that takes what alpha.34 left waiting. The five images this repository builds
+on Alpine 3.24 take BusyBox 1.37.0-r35 or later, so thirty accepted BusyBox findings are out of the
+accept list. The site and the web image run nginx 1.31.11 and the pooler PgBouncer 1.26.2; GoAccess
+builds on Alpine 3.25.1, and both databases on PostgreSQL 18.7's Alpine 3.24 build, named by its
+line. Each machine builds the renamed images at its next `up`, and each database restarts once. A
+pull request that changes a database's Dockerfile builds and starts both databases on arm64 too.
+The managed edition's job runner moves to pg-boss 12.43.0 and its job schema from 48 to 49, one
+way: once this release's worker has started on a database, the code of alpha.34 or earlier does not
+run on it again. PGlite 0.6.3 with pglite-tools 0.5.3 (PostgreSQL 19.0 both, no carry-over),
+TypeScript 7.1.2 for the type checks, and Dependabot's npm group with @azure/msal-node 7.2.5. No
+ledger or managed migration moved since alpha.34. Live skips alpha.34.
+
 ### Changed
+
+- **Dependabot's npm group, seven updates over two pull requests, with @azure/msal-node 7.2.5**
+  (#2437, #2444, Dependabot's minor-and-patch group). At run time: @azure/msal-node 7.2.4 to 7.2.5,
+  in the connectors, croner 11.1.0 to 11.2.0, the scheduler's cron parser, and for the web app
+  `@tanstack/react-query` and `@tanstack/react-query-devtools` 5.108.7 to 5.108.8, lucide-react
+  1.93.0 to 1.94.0 and react-router 8.5.4 to 8.5.5. For tests only: playwright-core 1.66.0 to
+  1.66.1.
 
 - **The managed edition's job runner is on pg-boss 12.43.0, from 12.41.0, and its job schema moves
   from version 48 to 49, one way** (#2443, workplan 0119). pg-boss's migration adds one partial index,
