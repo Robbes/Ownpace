@@ -1132,7 +1132,10 @@ describe('the routine pins, in one summary issue', () => {
     );
     expect(line, 'a pull request nobody opens').not.toContain('take its pull request');
     // Every other image built here ends in letters alone, or in nothing, so a newer tag of its shape ends the same
-    // and stays Dependabot's; the pooler's ending is the one with a number in it.
+    // and stays Dependabot's; the pooler's ending is one with a number in it. The other is the stacks' Postgres,
+    // whose tag names its Alpine line since 2026-12-21 (`-alpine3.24`, the owner's option A): upstream builds each
+    // release for each line it supports, a newer line is a decision, and the watch compares within the line
+    // (ALPINE_LINE), as Dependabot does.
     const endings = new Map<string, string>();
     for (const file of COMPOSE_FILES) {
       for (const image of readImages(REAL.read(file)!)) {
@@ -1143,7 +1146,10 @@ describe('the routine pins, in one summary issue', () => {
     expect(
       [...endings].filter(([, ending]) => /\d/.test(ending)),
       'the bases built here whose tag ends in a number: a newer tag of one may end otherwise, which Dependabot does not propose. Read how its upstream tags a rebuild, and name it here',
-    ).toEqual([['edoburu/pgbouncer', endingOf(pgbouncer.tag)]]);
+    ).toEqual([
+      ['postgres', '-alpine3.24'],
+      ['edoburu/pgbouncer', endingOf(pgbouncer.tag)],
+    ]);
     expect([endingOf('18.7-alpine'), endingOf('7.4.12-bookworm'), endingOf('v4.8.5')]).toEqual(['-alpine', '-bookworm', '']);
   });
 
@@ -1196,6 +1202,22 @@ describe('the routine pins, in one summary issue', () => {
     // Without the Dockerfile there is nothing to say what the image is: an error, never "current".
     const without: Repo = { read: (rel) => (rel === 'deploy/compose/postgres/Dockerfile' ? null : REAL.read(rel)), list: REAL.list };
     await expect(routineRows(without, fakeNet(registry()))).rejects.toThrow(/deploy\/compose\/postgres\/Dockerfile, which is not in this checkout/);
+  });
+
+  it("compares a Postgres pinned to its Alpine line with that line's tags alone, as Dependabot does (2026-12-21)", async () => {
+    // The stacks' Postgres names its Alpine line since 2026-12-21 (`18.7-alpine3.24`, the owner's option A): Docker Hub
+    // lists the same release's build for the next line beside it, which is a decision, never a newer tag of this pin.
+    const from = /^FROM postgres:(\S+)@/m.exec(REAL.read('deploy/compose/postgres/Dockerfile')!)![1]!;
+    expect(from, "the stacks' Postgres names its Alpine line").toMatch(/^\d+\.\d+-alpine3\.\d+$/);
+    const otherLine = from.replace(/-alpine3\.\d+$/, '-alpine3.99');
+    const across = (await routineRows(REAL, fakeNet(registry({ 'library/postgres': otherLine })))).rows.filter((r) => r.name === 'postgres');
+    expect(across.map((r) => [r.pin, r.newest, r.state])).toEqual([[from, from, 'current']]);
+    // A newer release on the same line is behind, and Dependabot's to move.
+    const [, major, minor, line] = /^(\d+)\.(\d+)(-alpine3\.\d+)$/.exec(from)!;
+    const newer = `${major}.${Number(minor) + 1}${line}`;
+    const along = (await routineRows(REAL, fakeNet(registry({ 'library/postgres': newer })))).rows.filter((r) => r.name === 'postgres');
+    expect(along.map((r) => [r.pin, r.newest, r.state])).toEqual([[from, newer, 'behind']]);
+    expect(along[0]!.notes).toEqual([builtNote('deploy/compose/postgres/Dockerfile')]);
   });
 
   it('holds the copies together: the site with the web image, the scripts with the compose busybox, Stalwart with itself', async () => {

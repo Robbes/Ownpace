@@ -745,6 +745,7 @@ reading a file drops off its entry by itself.
 - [a-base-image-that-carried-what-nothing-runs](../scripts/a-base-image-that-carried-what-nothing-runs.unit.test.ts) — A BASE IMAGE THAT CARRIED WHAT NOTHING RUNS (workplan 0146 T12).
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
+- [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-healthcheck-that-asked-the-wrong-address](../scripts/a-healthcheck-that-asked-the-wrong-address.unit.test.ts) — A HEALTHCHECK THAT ASKED THE WRONG ADDRESS.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
@@ -1674,6 +1675,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
+- [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
 - [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
@@ -1705,6 +1707,7 @@ reading a file drops off its entry by itself.
 
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
+- [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-rebuild-upstream-has-not-made](../scripts/a-rebuild-upstream-has-not-made.unit.test.ts) — A REBUILD UPSTREAM HAS NOT MADE (workplan 0119, 2026-11-13, for alpha.8): the pooler's image carried 79 high findings, every one fixed in Alpine, because the image was built once and never again.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
@@ -1719,6 +1722,7 @@ reading a file drops off its entry by itself.
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
+- [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
 - [a-float-nothing-ever-pulled](../scripts/a-float-nothing-ever-pulled.unit.test.ts) — A TAG THAT FLOATS, AND THAT NOTHING EVER PULLS AGAIN, RUNS WHATEVER COPY THE MACHINE PULLED FIRST (workplan 0119 §4; the lifecycle survey of 2026-10-21).
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
@@ -2409,6 +2413,7 @@ reading a file drops off its entry by itself.
 ### `docs/testing.md`
 
 - [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
+- [a-database-started-as-root](../scripts/a-database-started-as-root.unit.test.ts) — A DATABASE CONTAINER STARTED AS ROOT, FOR ONE CHOWN, AND THE BINARY THAT DROPPED IT (workplan 0146 T15; the image scan of 2026-10-26).
 - [a-dockerfile-that-ends-as-root](../scripts/a-dockerfile-that-ends-as-root.unit.test.ts) — A DOCKERFILE THAT ENDS AS ROOT, AND THE OTHER RULES A READING OF ONE HOLDS IT TO (a read-only check of the repository, 2026-11-19: GEN-21 and GEN-20, the latter by hadolint 2.15.1's rules; workplan 0119).
 - [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
 - [a-finding-only-an-outside-check-saw](../scripts/a-finding-only-an-outside-check-saw.unit.test.ts) — A FINDING ONLY AN OUTSIDE CHECK SAW (workplan 0163 T3 and T5; the owner's decision D3 of 2026-11-20: Semgrep with a named list of rules, report only first, the two ReDoS rules never blocking, CodeQL not now; then a rule blocks once it re…
@@ -4589,6 +4594,7 @@ Reads:
 - `docs/LESSONS.md`
 - `docs/managed-bring-up.md`
 - `docs/selfhost-quickstart.md`
+- `docs/testing.md`
 - `packages/testing/src/testcontainers-setup.ts`
 - `scripts/upgrade-drill.sh`
 - `test/e2e/selfhost-backup-restore.e2e.test.ts`
@@ -5079,9 +5085,13 @@ A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts f
 Reads:
 
 - `.github/workflows/security-scan.yml`
+- `apps/web/Dockerfile`
 - `deploy/compose/goaccess/Dockerfile`
 - `deploy/compose/managed.env.example`
 - `deploy/compose/managed.yml`
+- `deploy/compose/nginx/Dockerfile`
+- `deploy/compose/pgbouncer/Dockerfile`
+- `deploy/compose/postgres/Dockerfile`
 - `deploy/compose/www.yml`
 - `deploy/selfhost/compose.yml`
 - `deploy/selfhost/postgres/Dockerfile`

@@ -1,9 +1,11 @@
-# The website's nginx (www.yml's `www`) as upstream builds it, with five of
-# Alpine's packages at the versions that carry their fixes, until upstream's
-# image carries them (workplan 0119, 2026-12-02, for alpha.28; the owner's
-# decision of that day, "Scan 1: a"), and run as nginx's own user from its
-# first process (an outside, read-only check of 2026-12-05, GEN-21, for
-# alpha.29; workplan 0006 §Z): AS NGINX'S OWN USER, below.
+# The website's nginx (www.yml's `www`) as upstream builds it, with three of
+# Alpine's packages, BusyBox's, at a floor that carries their fixes, until
+# upstream's image carries them (workplan 0119, 2026-12-02, for alpha.28; the
+# owner's decision of that day, "Scan 1: a"; five until 2026-12-21, when
+# OpenSSL's two left with the move to 1.31.11: UPSTREAM'S 1.31.11, below), and
+# run as nginx's own user from its first process (an outside, read-only check
+# of 2026-12-05, GEN-21, for alpha.29; workplan 0006 §Z): AS NGINX'S OWN
+# USER, below.
 #
 # WHY. www.yml ran `nginx:1.31.10-alpine-slim`, at the digest the web image's
 # runtime stage pins (apps/web/Dockerfile), as it ships. The image scan of
@@ -24,6 +26,17 @@
 # exception for a security fix (docs/security-fix-fast-path.md, switch 2):
 # the move clears findings the image scan read on the pin.
 #
+# UPSTREAM'S 1.31.11 (2026-12-21, for alpha.35; workplan 0119). Dependabot
+# moved the base to `nginx:1.31.11-alpine-slim` (#2420; its index 16e1ee26…,
+# pushed 2026-12-12), and its build stopped at this file's RUN on both
+# platforms (Images run 50486289810, 2026-12-19): the base's libcrypto3 is
+# 3.5.10-r0, the version the RUN named, and the check stopped there, after
+# it found busybox and busybox-binsh older than 1.37.0-r32. So OpenSSL's two
+# left the RUN, libssl3 with libcrypto3, as THE WAY OUT says, and the RUN
+# takes BusyBox's three alone. The builds of the pull request that made the
+# move, on both platforms, and its image scan of this image (linux/arm64)
+# are the check that the base carries libssl3 at or past 3.5.10-r0 too.
+#
 # WHAT LOADS THEM, read on 2026-12-02 from the layers of both platform images
 # (linux/arm64 70006048…, linux/amd64 836c5af5…, each blob checked against its
 # digest, nothing run), which carry the same 21 packages, and from this
@@ -40,23 +53,22 @@
 #
 # WHAT IT IS. Upstream's image as it is, one RUN for the packages, and one RUN
 # and a USER for nginx's own user (AS NGINX'S OWN USER, below). The packages'
-# RUN runs as the image's own user, root, before the USER line, and takes the
-# five from Alpine's own repository, the base's
-# /etc/apk/repositories, which apk checks against the index Alpine signs with
-# the keys in the base: libcrypto3 and libssl3 at the exact version it names,
-# never a floor, so a later day cannot build anything else under the same
-# name, and busybox, busybox-binsh and ssl_client at the version it names or
-# later since 2026-12-20 (A FLOOR FOR BUSYBOX'S THREE, below). It fails loudly
-#   - before it installs, when the base's copy of any of the five is no older
+# RUN runs as the image's own user, root, before the USER line, and takes
+# busybox, busybox-binsh and ssl_client from Alpine's own repository, the
+# base's /etc/apk/repositories, which apk checks against the index Alpine
+# signs with the keys in the base, at the version it names or later (A FLOOR
+# FOR BUSYBOX'S THREE, below). Until 2026-12-21 it took libcrypto3 and
+# libssl3 too, at their exact version (UPSTREAM'S 1.31.11, above). It fails
+# loudly
+#   - before it installs, when the base's copy of any of the three is no older
 #     than the version named here. Upstream's image carries that fix then:
 #     THE WAY OUT, below;
 #   - when apk cannot install those versions, with a message of its own
 #     after apk's. Either the machine cannot reach Alpine's mirror
 #     (dl-cdn.alpinelinux.org), and the same command goes through once it
-#     can, or the mirror no longer serves those versions: THE RISK, below;
-#   - after it installs, unless exactly those five packages changed,
-#     libcrypto3 and libssl3 to exactly their version and BusyBox's three to
-#     their floor or later, and nothing else was installed, upgraded or
+#     can, or the mirror serves no build at the floor: THE RISK, below;
+#   - after it installs, unless exactly those three packages changed, each to
+#     its floor or later, and nothing else was installed, upgraded or
 #     removed. It prints what it took.
 # Neither RUN pipes anything, so they need no SHELL of their own, and the
 # image keeps upstream's shell, entrypoint (/docker-entrypoint.sh), command
@@ -93,12 +105,14 @@
 # readable by others, which a checkout under the usual umask (022) leaves
 # them.
 #
-# WHY EXACT VERSIONS, AND NOT THE WEB IMAGE'S FLOORS. The web image names a
-# floor because live builds it at every deploy, and Alpine's mirror keeps
-# only a package's newest build. This image is built where its name is
-# missing and only then (THE NAME, below), as the pooler's and the databases'
-# builds are, so its name must say what is in it, as theirs do. BusyBox's
-# three are the exception since 2026-12-20, below.
+# WHY EXACT VERSIONS, AND NOT THE WEB IMAGE'S FLOORS, UNTIL 2026-12-20. The
+# web image names a floor because live builds it at every deploy, and
+# Alpine's mirror keeps only a package's newest build. This image is built
+# where its name is missing and only then (THE NAME, below), as the pooler's
+# and the databases' builds are, so its name said what was in it, as theirs
+# do. BusyBox's three are taken at a floor since 2026-12-20, below, and since
+# 2026-12-21 they are all the RUN takes: the name says which floor the image
+# holds, and the RUN and images.yml's job say which build.
 #
 # A FLOOR FOR BUSYBOX'S THREE (2026-12-20, for alpha.34; workplan 0119). From
 # 2026-12-02 the RUN took busybox, busybox-binsh and ssl_client at exactly
@@ -114,31 +128,43 @@
 # machine to a later build, raise the floor: the instruction changes, so the
 # name moves.
 #
+# THE FLOOR AT 1.37.0-r35 (2026-12-21, for alpha.35; workplan 0119). Since
+# the evening of 2026-12-20 both of Alpine's indexes serve 1.37.0-r35 of the
+# three, which also carries Alpine's fixes for CVE-2026-38754 (r33) and
+# CVE-2026-124747 (r35), and the image scan of alpha.34's commit (Security
+# Scan run 50691309965) read no finding in this image. A floor at r32 took
+# r35 only because the mirror served nothing older. So the floor is r35:
+# every build carries those fixes, and an index that serves only r32 is
+# refused at the add.
+#
 # THE RISK, taken as the pooler's build takes it. A build reaches Alpine's
-# mirror as well as Docker Hub, once per machine and name. And Alpine keeps
-# only its newest build of a package: the day it moves libcrypto3 or libssl3
-# again (BusyBox's three take any build at or past their floor), a machine
-# without this name cannot build it, and `up` stops at the build,
-# before it touches the running container, with the RUN's message. A machine
-# that has the name is not touched. It shows first where the image is built
-# afresh: the image scan's `nginx` leg (security-scan.yml), which then has no
-# image to scan, writes no report and fails its run; and images.yml's
+# mirror as well as Docker Hub, once per machine and name, and a machine that
+# cannot reach the mirror cannot build it: `up` stops at the build, before it
+# touches the running container, with the RUN's message. Since 2026-12-21 the
+# RUN takes nothing at one exact version, so a later build of BusyBox's
+# three, which is all Alpine's mirror keeps once it has one, meets the floor;
+# until then the day Alpine moved libcrypto3 or libssl3 past the version
+# this file named, no machine without this name could build it. A machine
+# that has the name is not touched. A failure shows first where the image is
+# built afresh: the image scan's `nginx` leg (security-scan.yml), which then
+# has no image to scan, writes no report and fails its run; and images.yml's
 # `build (nginx, …)` on a pull request that touches deploy/. The remedy is a
-# pull request that moves the versions here, which moves the name, or THE WAY
-# OUT.
+# pull request that moves the versions in this file, which moves the name, or
+# THE WAY OUT.
 #
 # THE WAY OUT is upstream's rebuild: this tag under a new digest, or a newer
 # nginx, either one Dependabot's pull request (.github/dependabot.yml, this
 # directory's own entry; the web image's base moves in the apps' entry). That
 # pull request fails here until this file is read again: the RUN names the
 # package the new base carries already. Take it out of the RUN, its list, its
-# apk add, its after-check and the messages that name the five, and out of
+# apk add, its after-check and the messages that name the three, and out of
 # PINS in scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts (and out of
-# FLOORED there, for one of BusyBox's three), in one change. Once
-# the RUN names none, upstream's image carries all five, and the packages'
-# RUN goes, with PINS and that guard's reading of it, and images.yml's check of
-# the five. The build stays, for nginx's own user (AS NGINX'S OWN USER,
-# above), as the web image's runtime stage does on the same base.
+# FLOORED there), in one change, as libcrypto3 and libssl3 went on
+# 2026-12-21 (UPSTREAM'S 1.31.11, above). Once the RUN names none,
+# upstream's image carries all three, and the packages' RUN goes, with PINS
+# and that guard's reading of it, and images.yml's check of the three. The
+# build stays, for nginx's own user (AS NGINX'S OWN USER, above), as the web
+# image's runtime stage does on the same base.
 #
 # THE NAME. www.yml builds this as `localhost/nginx:<base tag>-<12 hex>`, a
 # name no registry serves, with `pull_policy: never`, as
@@ -154,15 +180,15 @@
 # name is the content: the build reads nothing from this directory. And the
 # name keeps `nginx`, so the image scan reads the build under the name the
 # pulled image had, and its code scanning category stays the same.
-FROM nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc
+FROM nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865
 
-# busybox, busybox-binsh and ssl_client 1.37.0-r32 or later (A FLOOR FOR
-# BUSYBOX'S THREE, above), and libcrypto3 and libssl3 3.5.10-r0 exactly, from
-# Alpine's signed repository, and nothing else (WHAT IT IS, above).
+# busybox, busybox-binsh and ssl_client 1.37.0-r35 or later (A FLOOR FOR
+# BUSYBOX'S THREE, above), from Alpine's signed repository, and nothing else
+# (WHAT IT IS, above).
 RUN set -eu; \
     installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed > /tmp/apk-listed; sort /tmp/apk-listed > "$1"; rm /tmp/apk-listed; }; \
     installed /tmp/apk-before; \
-    for pin in busybox=1.37.0-r32 busybox-binsh=1.37.0-r32 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r32; do \
+    for pin in busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35; do \
       name="${pin%%=*}"; fixed="${pin#*=}"; \
       have="$(awk -F= -v name="$name" '$1 == name { print $2 }' /tmp/apk-before)"; \
       if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
@@ -170,8 +196,8 @@ RUN set -eu; \
         exit 1; \
       fi; \
     done; \
-    apk add --no-cache 'busybox>=1.37.0-r32' 'busybox-binsh>=1.37.0-r32' libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 'ssl_client>=1.37.0-r32' || { \
-      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 or later and libcrypto3 and libssl3 3.5.10-r0 could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
+    apk add --no-cache 'busybox>=1.37.0-r35' 'busybox-binsh>=1.37.0-r35' 'ssl_client>=1.37.0-r35' || { \
+      echo "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 or later could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror no longer serves those versions, and this checkout's site image can no longer be built: a machine that has the image keeps running it, and a pull request moves the versions deploy/compose/nginx/Dockerfile names (its header, THE RISK)." >&2; \
       exit 1; \
     }; \
     installed /tmp/apk-after; \
@@ -184,10 +210,10 @@ RUN set -eu; \
     below=''; \
     for took in "busybox=${busybox}" "busybox-binsh=${busybox_binsh}" "ssl_client=${ssl_client}"; do \
       now="${took#*=}"; \
-      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r32)" = '<' ]; then below="${below} ${took}"; fi; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.37.0-r35)" = '<' ]; then below="${below} ${took}"; fi; \
     done; \
-    if [ "$added" != "busybox-binsh=${busybox_binsh} busybox=${busybox} libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=${ssl_client}" ] || [ "$gone" != 'busybox-binsh busybox libcrypto3 libssl3 ssl_client' ] || [ -n "$below" ]; then \
-      echo "The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client, or took other versions of them than libcrypto3 and libssl3 3.5.10-r0 and busybox, busybox-binsh and ssl_client 1.37.0-r32 or later. Installed: ${added}. Replaced or removed: ${gone}. Below 1.37.0-r32:${below:- none}." >&2; \
+    if [ "$added" != "busybox-binsh=${busybox_binsh} busybox=${busybox} ssl_client=${ssl_client}" ] || [ "$gone" != 'busybox-binsh busybox ssl_client' ] || [ -n "$below" ]; then \
+      echo "The install changed more than busybox, busybox-binsh and ssl_client, or left one of them below 1.37.0-r35. Installed: ${added}. Replaced or removed: ${gone}. Below 1.37.0-r35:${below:- none}." >&2; \
       exit 1; \
     fi; \
     echo "Taken from Alpine's mirror: ${added}"

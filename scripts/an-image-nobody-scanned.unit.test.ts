@@ -1588,7 +1588,7 @@ describe('an image a script builds is built on the pull request that changes it 
   // its literal `…IMAGE="localhost/<name>:…"`, the assignment image-scan.mjs
   // reads. A directory a compose file builds (deploy/compose/postgres, 0146
   // T15) holds a Dockerfile too, and is built on its pull request by
-  // images.yml's `build (postgres)`, not here.
+  // images.yml's `build (postgres, amd64|arm64)`, not here.
   const contexts = [
     ...new Set(
       SCRIPT_DIRS.flatMap((dir) =>

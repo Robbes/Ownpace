@@ -444,7 +444,7 @@ describe('migration-lint replays onto the Postgres major the deployments run', (
     const m = typeof image === 'string' ? /^(?:localhost\/)?postgres:(\d+)[.\-@]/.exec(image) : null;
     return m ? [{ file, major: Number(m[1]) }] : [];
   });
-  // The tag part of each dev URL: `18.7-alpine@sha256:…` (the stacks' base, tag and digest, since 2026-11-01), `18` before.
+  // The tag part of each dev URL: `18.7-alpine3.24@sha256:…` (the stacks' base, tag and digest, since 2026-11-01; `-alpine` until 2026-12-21), `18` before.
   const devTags = [...read('.github/workflows/ci.yml').matchAll(/--dev-url\s+"docker:\/\/postgres\/(\d[^/"\s]*)\/[^"]*"/g)].map((m) => m[1]!);
   const linted = devTags.map((tag) => Number(/^\d+/.exec(tag)![0]));
 
@@ -479,7 +479,7 @@ describe('migration-lint replays onto the Postgres major the deployments run', (
     const base = dockerfileBase(read(STACKS_POSTGRES));
     const pinned = `${base.tag}@${base.digest}`;
     expect(ci, `ci.yml's dev URL is not docker://postgres/${pinned}/dev`).toContain(`docker://postgres/${pinned}/dev`);
-    for (const tag of ['18', '18-alpine', base.tag, `${base.tag.replace(/-alpine$/, '')}@${base.digest}`, `${base.tag}@sha256:${'0'.repeat(64)}`]) {
+    for (const tag of ['18', '18-alpine', base.tag, `${base.tag.replace(/-alpine[\d.]*$/, '')}@${base.digest}`, `${base.tag}@sha256:${'0'.repeat(64)}`]) {
       const faults = devUrlFaults(ci.replace(`docker://postgres/${pinned}/dev`, `docker://postgres/${tag}/dev`), read(STACKS_POSTGRES));
       expect(faults.join('\n'), tag).toMatch(/is not deploy\/compose\/postgres\/Dockerfile's FROM .*sed -i/);
     }

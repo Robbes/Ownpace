@@ -56,6 +56,64 @@ ledger or managed migration moved since alpha.34. Live skips alpha.34.
   typescript-eslint 8.76.0 admits TypeScript `>=4.8.4 <6.1.0`, and 7.1.2's package root still
   exports only the version, though it moved its own API out of `unstable/` (AGENTS.md).
 
+- **nginx 1.31.11 for the web image and the site's nginx, and Alpine 3.25.1 for GoAccess** (#2445, workplan
+  0119; Dependabot's three pull requests, carried in one change). The site's build stopped at its
+  check of the base on both platforms, as its Dockerfile said it would: `nginx:1.31.11-alpine-slim`
+  carries libcrypto3 3.5.10-r0, the version the step took from Alpine's mirror (Images run
+  50486289810). OpenSSL's two left the site's step and the web image's OpenSSL step went; the pull
+  request's builds of both images and its image scans are the check that the base carries both. The
+  site's build takes BusyBox's three alone, and `images.yml` reads those three back. GoAccess builds
+  on `alpine:3.25.1`: the image scan of Dependabot's pull request read no finding with a fix in it on
+  arm64 but busybox's and busybox-binsh's at 1.38.0-r9, both accepted (Security Scan run
+  50486288181). The site's image is renamed `localhost/nginx:1.31.11-alpine-slim-9e444723de77`,
+  which each machine builds at its next `up`.
+
+- **The pooler is PgBouncer 1.26.2** (`edoburu/pgbouncer:v1.26.2-p0`, #2445, workplan 0119; Dependabot's
+  pull request, carried in this change). Its build stopped at its check of the base on both
+  platforms: the base carries libpq 18.7-r0, the version the step took (Images run 50745000664).
+  Upstream's image is Alpine 3.24.4's root filesystem with PostgreSQL's client added, by its history
+  on Docker Hub, so libpq, postgresql18-client, musl and musl-utils left the step, which takes six
+  packages: BusyBox's three at their floor and libcrypto3, libssl3 and zlib at exact versions. The
+  pull request's builds and its image scan of the pooler are the check that the base carries the
+  four. The last step asks for PgBouncer 1.26.2 and psql 18.7, and a guard refuses a base older
+  than 1.26.2, the release Dependabot offered. `pgbouncer.ini` is unchanged. The image is renamed
+  `localhost/pgbouncer:v1.26.2-p0-77cb28378e4d`.
+
+- **Both databases run the official image's Alpine 3.24 build, named by its line** (#2445, workplan 0119;
+  the owner's option A). The bases were `postgres:18.7-alpine`, a tag whose build of 2026-12-16 is on
+  Alpine 3.25; they are `postgres:18.7-alpine3.24` at its build of 2026-12-16, the same PostgreSQL
+  18.7 on the same Alpine 3.24.4 root filesystem as before. Dependabot is expected to propose 3.24
+  builds and 18.x on 3.24 only, and a guard holds the line. The two steps that took libxml2
+  2.13.9-r5 and OpenSSL 3.5.10-r0 from Alpine's mirror went with the move; the pull request's builds
+  of both databases and its image scans are the check that the base carries both. The integration
+  tests' Postgres and migration-lint's dev database move with it, and the pin watch compares a tag
+  that names its Alpine line with that line's tags alone. Both databases' image is renamed
+  `localhost/postgres:18.7-alpine3.24-8293931113ef`; each machine builds it at its next `up`, and
+  each database restarts once.
+
+### Fixed
+
+- **A pull request that changes a database's Dockerfile builds and starts both databases on arm64
+  too** (#2445, workplan 0119). The check was one amd64 leg, `build (postgres)`, while Alpine serves each
+  platform's packages from an index of its own; on 2026-12-18 the arm64 builds failed where amd64
+  passed, and only the image scan's legs showed it. It is now `build (postgres, amd64)` and
+  `build (postgres, arm64)`, each on a runner of its platform, each checking the image it started is
+  that platform's, and neither cancelling the other.
+
+### Security
+
+- **BusyBox 1.37.0-r35 or later in the five images this repository builds on Alpine 3.24, and the thirty
+  accepted BusyBox findings taken out** (#2445, workplan 0119). The site's nginx, the web image, the pooler
+  and both databases take busybox, busybox-binsh and ssl_client at a floor of 1.37.0-r35, which
+  carries Alpine's fixes for CVE-2026-38754 and CVE-2026-124747; both of Alpine's indexes serve it
+  since 2026-12-20, and an index that serves only r32 is refused. The image scan of alpha.34's commit
+  read none of the thirty in four of the five already, and the web image's next build takes r35. Four
+  accepted findings stay, to 2027-01-02: CVE-2026-124747 in GoAccess's busybox 1.38.0-r9, which
+  Alpine 3.25.1 still carries, and CVE-2026-137717 in krb5-libs in both databases, which no step
+  takes: the pull request's image scan of each database reads the new base's, and where it finds
+  none the two entries can go. A guard refuses an accepted BusyBox finding in an image whose own
+  build takes the fix.
+
 ## [0.2.0-alpha.34] - 2026-12-20
 
 A hardening release. An outside, read-only check listed fourteen findings on 2026-12-20; each was
