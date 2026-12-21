@@ -131,12 +131,15 @@ with alpha.35.
   The failure sentences `operator.sh jobs` reads (`job heartbeat timeout`, `job timed out`,
   `pg-boss shut down while active`), the absence of an archive table, the seven days before a
   settled job is deleted (`deletion_seconds`), and the cron pass with its `__pgboss__send-it` rows
-  (`timekeeper.js` differs from 12.41.0's in `start()` alone) are unchanged in 12.43.0; the
-  comments that name them say 12.43.0. Of its dependencies, `rrule-temporal` moves from 2.3.0 to
-  2.3.2 in the lockfile (12.43.0 asks for `^2.3.2`; published 2026-12-14 19:11 UTC, past the floor,
-  and npm's `latest`; its integrity is the registry's); `pg` 8.23.1, `cron-parser` 5.10.7 and
-  `serialize-error` 13.1.0 stay, and so do its engines (Node 22.12.0 or later) and its one peer
-  dependency.
+  are unchanged in 12.43.0 for the runner; the comments that name them say 12.43.0. The cron
+  pass's `timekeeper.js` differs from 12.41.0's in `start()` alone, and its statement,
+  `sendScheduledJobs` in `plans.js`, only in the NOTIFY it sends for a queue with `notify` on,
+  which can now carry a delay: no queue of the runner's has it on (the column defaults to false,
+  and the runner sets none), so its schedules get 12.41.0's statement. Of its dependencies,
+  `rrule-temporal` moves from 2.3.0 to 2.3.2 in the lockfile (12.43.0 asks for `^2.3.2`; published
+  2026-12-14 19:11 UTC, past the floor, and npm's `latest`; its integrity is the registry's); `pg`
+  8.23.1, `cron-parser` 5.10.7 and `serialize-error` 13.1.0 stay, and so do its engines (Node
+  22.12.0 or later) and its one peer dependency.
 - **What moved.** `packages/scheduler/package.json` pins `12.43.0`, and `pnpm install` moved
   `pnpm-lock.yaml` for pg-boss and `rrule-temporal` and nothing else. Run on that install before
   anything else moved, `a-job-schema-the-runner-was-not-proved-on` failed on the one case it should
