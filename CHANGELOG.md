@@ -20,6 +20,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   runner does not use (flows, a fetch by group, pg-boss's own `work()`, options of `findJobs` it
   does not pass) or in how pg-boss starts and stops.
 
+- **PGlite 0.6.3, with its dump tool pglite-tools 0.5.3** (#2442, carrying Dependabot's #2438). The
+  appliance's embedded database moves from 0.6.1 to 0.6.3, PostgreSQL 19.0 both, so a data directory
+  needs no carry-over. The dump tool moves with it: each release of the tool names the one PGlite
+  it pairs with, and the carry-over's dump must pair with the engine
+  (`scripts/the-old-engine-only-carries-over.unit.test.ts`). Dependabot's pglite group offered the
+  tool alone, since the engine's range `^0.6.1` already admitted 0.6.3; the range now names 0.6.3.
+  The old engine, PGlite 0.5.17 under `pglite-postgres18`, is unchanged. The whole unit suite passed
+  on the move.
+
 - **TypeScript 7.1.2 runs the type checks** (#2435). `tsc`, installed as `@typescript/native`, goes
   from 7.0.2 to 7.1.2, the first stable 7.1, in the root, `apps/api` and `apps/web`. For
   development and CI only. The name `typescript` stays on `@typescript/typescript6` 6.0.2:
