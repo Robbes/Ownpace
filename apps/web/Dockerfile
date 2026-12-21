@@ -97,7 +97,7 @@ RUN pnpm --filter @openmig/web build
 # geoip, image-filter, acme) or curl, none of which nginx.conf.template loads.
 # envsubst and the entrypoint's template step are in slim; the health check
 # below is busybox's wget, which slim keeps.
-FROM nginx:1.31.10-alpine-slim@sha256:c293b28729906d97fa5302fce3bd79bd27a3ea9a5d9604e21c6ff0ebf14549fc AS runtime
+FROM nginx:1.31.11-alpine-slim@sha256:16e1ee2677b0d3bd86f318c5d92e53e77fd84ee60a51313f712b805367059865 AS runtime
 # OPENSSL 3.5.9-r2 OR LATER, WITH ALPINE'S FIX FOR CVE-2026-124709 (workplan
 # 0119, 2026-12-01). The base above carries libcrypto3 and libssl3 3.5.9-r1,
 # which the image scan reads at one high each (Security Scan run 46677513045),
