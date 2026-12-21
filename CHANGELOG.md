@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.36] - 2026-12-21
+
+A small release that clears the last of Alpine's accepted findings. GoAccess, which counts the
+site's visits, takes busybox and busybox-binsh at 1.38.0-r12 or later, Alpine 3.25's fix for
+CVE-2026-124747, and its arm64 build took 1.38.0-r13. The databases' two krb5-libs entries go too,
+since the image scans of their new base read no such finding. `scripts/image-scan-accepted.json`
+holds Zitadel's and Gatus's 23 and none of Alpine's. No ledger or managed migration, no job schema
+version (49) and no pg-boss version moved since alpha.35. Live skips alpha.35: its deploy from
+alpha.33 to this release takes pg-boss's job schema from 48 to 49, one way.
+
 ### Security
 
 - **The databases' two accepted krb5-libs findings taken out** (#2447, workplan 0119).
