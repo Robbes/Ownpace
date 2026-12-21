@@ -2,7 +2,24 @@
 
 > **In one line:** The visit count kept one GoAccess report per release of the site, so no trend ran across a deploy: the same daily run now also keeps totals per day and per ISO week in one file beside the reports, and draws a page of the trends from it, totals only.
 
-## Status — 2026-12-05 (update this block at the end of every session)
+## Status — 2026-12-21 (update this block at the end of every session)
+
+**2026-12-21: T6 built: the day totals into live's database, and today's every ten minutes, for
+the support page's numbers (0184 T4).** The owner, before go-live: *"Also do a small stats in the
+UI: i need it before golive to have some idea of number of visitors. Also record them for the www
+site (if you did not do so already)."*, and the same day: *"I want live stats, not just with each
+deploy."* `site-visits.sh` writes each day of `totals.tsv`, its visits, page views and pages not
+found summed over the reports, into `site_visit_day` (managed migration 0073) once `totals.tsv`
+and `trends.html` are written; `site-visits.sh --today` writes only today's and yesterday's day
+rows and no file, and `box-checks.sh` runs it every ten minutes on the timer live already has, a
+count that fails being one line in its journal. The support page's *Numbers* card shows the last
+28 days. Totals only, as §4.5 says: the published privacy text is unchanged, and the take-down in
+docs/managed-bring-up.md deletes the rows. `scripts/a-visit-count-that-kept-the-visitor.unit.test.ts`
+holds it (13 new cases failed on the script before; all 79 pass after, the SQL it sends among them,
+run on both migration chains), and `scripts/a-disk-that-says-it-is-filling.unit.test.ts` the box
+checks' part (7 new cases, failed before). Live counts into its database from the deploy of the
+release that carries this; the days before come in at the first daily run after it, from
+`totals.tsv`.
 
 **2026-12-05: T1 to T4 built, for alpha.29.** `deploy/compose/site-visits.sh` keeps
 `totals.tsv` and draws `trends.html` beside the reports, at every run of the duty `visits` and
@@ -63,6 +80,12 @@ deployment/restart"*. After a sketch of the page with made-up numbers: *"Yes, bu
   loaded from elsewhere, every name escaped, light and dark. With too few days or weeks it says
   so, from when.
 - **Printed:** the two paths and the file's number of lines, never a count of visits.
+- **Into live's database** (2026-12-21, T6). After both files, each day of the file, summed over
+  its reports, into `site_visit_day`: visits, page views, not found, when counted. One upsert in
+  one transaction, psql as the image's owner in the stack's `postgres` service; a day's numbers
+  never go down. `--today`, every ten minutes from `box-checks.sh`: only today's and yesterday's
+  rows, merged with what `totals.tsv` keeps, today's written even with nothing in it yet, and no
+  file at all. Printed: the number of days, or the days, never a count.
 - **Privacy.** Totals, as §4.5 says, kept as long as the site runs, as §9's row for the visit
   totals says; the take-down in `docs/managed-bring-up.md` deletes the directory. The text
   visitors read does not change; the internal note beside §4.5 names the two files (outside the
@@ -79,6 +102,7 @@ deployment/restart"*. After a sketch of the page with made-up numbers: *"Yes, bu
 | T3 | `trends.html` from the whole file: the tiles, the days, the weeks, pages and sources, systems, browsers and languages, not found; a short history said as such | ✅ 2026-12-05 |
 | T4 | Tests (13 failing before), the script's header, the runbook, the bring-up, the privacy note, the changelog | ✅ 2026-12-05 |
 | T5 | Bring the visits per day of the reports already on the box into the file, once, after checking a report's format there (GoAccess's report holds its data inside the page) | 📋 the owner's look first |
+| T6 | The day totals into live's database at each run, and today's and yesterday's every ten minutes (`--today`, from `box-checks.sh`), for the support page's numbers (0184 T4) | ✅ 2026-12-21 (#2450) |
 
 ## 5. Open questions
 

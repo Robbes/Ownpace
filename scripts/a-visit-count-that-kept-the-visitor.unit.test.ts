@@ -145,6 +145,22 @@
  *     the page, and a day the log lost keeps its count; ISO weeks at the turn
  *     of a year; a page with one day counted says so; and a file it cannot
  *     read is not written over.
+ *   - And the day totals into live's database, for the support page
+ *     (workplans 0183 and 0184; the owner, 2026-12-21): once both files are
+ *     written, every day of `totals.tsv`, summed over its reports, goes to
+ *     psql as the image's owner in this checkout's `postgres` service, as one
+ *     upsert in one transaction, days and counts and nothing else; a database
+ *     it cannot write, or an answer that is not the number of days sent, is
+ *     exit 1 with both files written and kept; nothing counted is nothing
+ *     asked. `--today` (*"I want live stats, not just with each deploy."*)
+ *     keeps every refusal, reads each log once through the same filter and
+ *     counter, builds no image, runs no GoAccess and writes no file, and
+ *     writes only today's and yesterday's rows, adding what `totals.tsv`
+ *     keeps of a container a deploy replaced, today's as counted even with
+ *     nothing in it yet. The SQL a run sends is then run on both migration
+ *     chains in PGlite: one row a day, the same rows again, a later count
+ *     raising a day and none lowering one, and an owner row security binds
+ *     stopped before any row. The site's take-down deletes the rows too.
  *
  * WHAT THIS CANNOT SEE. Docker, and GoAccess's reading of the lines. On
  * 2026-10-06 the pinned digest was read back from Docker Hub (a HEAD of the
@@ -178,7 +194,10 @@
  * RFC 3849's for everything else.
  */
 
-import { describe, it, expect, afterAll } from 'vitest';
+import { describe, it, expect, afterAll, beforeAll } from 'vitest';
+import { pgliteDriver, runMigrations } from '@openmig/ledger';
+import type { LedgerDriver } from '@openmig/ledger';
+import { runManagedMigrations } from '@openmig/managed';
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
@@ -443,6 +462,16 @@ const DOCKER_STUB = [
   '    cat "$STUB_DIR/given"',
   '    printf "</pre></body></html>\\n"',
   '    ;;',
+  // The day totals into live's database: psql as the image's owner, the SQL
+  // on its input. It answers, as psql -At would, the number of day rows the
+  // SQL writes, or what STUB_DB_ANSWER says, or a psql that cannot connect.
+  '  compose)',
+  '    printf "%s\\n" "$@" >"$STUB_DIR/compose.argv"',
+  '    cat >"$STUB_DIR/sql"',
+  '    if [ -n "${STUB_DB_FAIL:-}" ]; then echo "psql: error: connection to server on socket \\"/var/run/postgresql/.s.PGSQL.5432\\" failed: No such file or directory" >&2; exit 2; fi',
+  '    if [ -n "${STUB_DB_ANSWER+set}" ]; then printf "%s\\n" "$STUB_DB_ANSWER"; exit 0; fi',
+  '    grep -cE "^    [(]" "$STUB_DIR/sql" || true',
+  '    ;;',
   '  *) echo "docker $1: not expected" >&2; exit 99 ;;',
   'esac',
 ].join('\n');
@@ -510,6 +539,11 @@ function container(s: Stage, id: string, created: string, log: string): void {
 }
 
 function run(s: Stage, extra: NodeJS.ProcessEnv = {}, args: string[] = []) {
+  const sqlFile = join(s.stub, 'sql');
+  const composeFile = join(s.stub, 'compose.argv');
+  // What psql was given is this run's, never an earlier run's.
+  rmSync(sqlFile, { force: true });
+  rmSync(composeFile, { force: true });
   // A clean environment, so the shell this test runs in cannot choose a stack.
   const r = spawnSync(join(s.compose, 'site-visits.sh'), args, {
     encoding: 'utf8',
@@ -541,6 +575,9 @@ function run(s: Stage, extra: NodeJS.ProcessEnv = {}, args: string[] = []) {
     build: existsSync(buildFile) ? readFileSync(buildFile, 'utf8').split('\n').filter(Boolean) : [],
     given: existsSync(givenFile) ? readFileSync(givenFile, 'utf8') : null,
     copies: existsSync(copiesFile) ? readFileSync(copiesFile, 'utf8').split('\n').filter(Boolean) : null,
+    /** The SQL psql was given in live's database container, or null when the run asked it nothing. */
+    sql: existsSync(sqlFile) ? readFileSync(sqlFile, 'utf8') : null,
+    composeArgv: existsSync(composeFile) ? readFileSync(composeFile, 'utf8').split('\n').filter(Boolean) : [],
   };
 }
 
@@ -572,6 +609,7 @@ function expectNobody(s: Stage, r: ReturnType<typeof run>): void {
     { where: 'stdout', text: r.stdout, kept: false },
     { where: 'stderr', text: r.stderr, kept: false },
     { where: 'what GoAccess was given', text: r.given ?? '', kept: true },
+    { where: 'what psql was given', text: r.sql ?? '', kept: true },
     ...filesUnder(s.home).map((f) => ({ where: `~/${f.path}`, text: f.text, kept: true })),
   ];
   for (const { where, text, kept } of places) {
@@ -994,6 +1032,254 @@ describe('totals by day and by week, and the page drawn from them (workplan 0183
   });
 });
 
+/** The day rows of what psql was given, as the script writes them: one `    ('<day>', visits, page views, not found, now())` a line. */
+const valuesOf = (sql: string | null): string[] => (sql ?? '').split('\n').filter((l) => l.startsWith('    ('));
+
+describe("the day totals, into live's database for the support page (workplans 0183 and 0184)", () => {
+  /** A request through the public name, in `ownpace_site`, as live's site writes it. */
+  const at = (when: string, path: string, ua: string, xff: string, status = 200): string =>
+    `${NETBIRD} - - [${when} +0000] "GET ${path} HTTP/1.1" ${status} 4096 "-" "${ua}" "${xff}"`;
+
+  it("writes each day's visits, page views and pages not found, after totals.tsv and trends.html, in one transaction, as an upsert, over the owner connection", () => {
+    const s = stage();
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    // psql as the image's owner, in this checkout's stack's postgres service, the SQL on its input.
+    expect(r.composeArgv.slice(0, 8)).toEqual(['compose', '-f', join(r.compose, 'managed.yml'), '--env-file', join(r.compose, '.env'), 'exec', '-T', 'postgres']);
+    expect(r.composeArgv.slice(8, 10)).toEqual(['sh', '-c']);
+    expect(r.composeArgv[10]).toMatch(/^exec psql -X -q -At -v ON_ERROR_STOP=1 -U "\$POSTGRES_USER" -d "\$POSTGRES_DB"$/);
+    expect(r.composeArgv).toHaveLength(11);
+    // Asked once, and last: after every log was read and both files were written.
+    const compose = r.asked.filter((a) => a.startsWith('compose '));
+    expect(compose).toHaveLength(1);
+    expect(r.asked.at(-1)).toBe(compose[0]);
+    expect(r.sql).toMatch(/^BEGIN;\n/);
+    expect(r.sql).toMatch(/\nCOMMIT;\n$/);
+    expect(r.sql).toContain('INSERT INTO public.site_visit_day AS kept (day, visits, page_views, not_found, counted_at)');
+    expect(r.sql).toContain('ON CONFLICT (day) DO UPDATE');
+    // A day's count never goes down, as in totals.tsv.
+    expect(r.sql).toContain('visits = GREATEST(kept.visits, EXCLUDED.visits)');
+    // The totals.tsv lines of the log, a day a row: 7 October 2 visits, 3 page views; 8 October 5, 8, and 1 not found.
+    expect(valuesOf(r.sql)).toEqual([`    ('2026-10-07', 2, 3, 0, now()),`, `    ('2026-10-08', 5, 8, 1, now())`]);
+    // Totals only: no week, no page, no site, no browser, no system.
+    expect(r.sql).not.toMatch(/W\d\d|\/prices|linkedin|Firefox|Linux|\(other\)/);
+    expect(r.out).toMatch(/the day totals: 2 day\(s\) written to ownpace-live's database/);
+    expectNobody(s, r);
+  });
+
+  it('adds up a day two reports share: a deploy’s day is the report before and the report after', () => {
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    container(
+      s,
+      ID_SECOND,
+      '2026-10-08T12:00:00Z',
+      [at('08/Oct/2026:13:00:00', '/', FIREFOX, VISITOR_A), at('08/Oct/2026:13:00:05', '/prices.html', FIREFOX, VISITOR_A), at('08/Oct/2026:14:00:00', '/nl/', IPHONE, VISITOR_B), ''].join('\n'),
+    );
+    const r = run(s, { STUB_IDS: ID_SECOND });
+    expect(r.status, r.out).toBe(0);
+    // 8 October: 5 + 2 visits, 8 + 3 page views, 1 + 0 not found; 7 October from the earlier report, kept.
+    expect(valuesOf(r.sql)).toEqual([`    ('2026-10-07', 2, 3, 0, now()),`, `    ('2026-10-08', 7, 11, 1, now())`]);
+  });
+
+  it('a database it cannot write: exit 1, saying so, and totals.tsv and trends.html written and kept as a run that wrote it writes them', () => {
+    const ok = stage();
+    expect(run(ok).status).toBe(0);
+    const s = stage();
+    const r = run(s, { STUB_DB_FAIL: '1' });
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toMatch(/the day totals could not be written to ownpace-live's database/);
+    expect(r.out).toMatch(/totals\.tsv and trends\.html are written and kept/);
+    // psql's own words, which name no visitor, are shown.
+    expect(r.out).toContain('psql: error: connection to server on socket');
+    const files = (st: Stage) => filesUnder(visitsDir(st)).filter((f) => f.path === 'totals.tsv' || f.path === 'trends.html');
+    expect(files(s)).toEqual(files(ok));
+    expect(files(s).map((f) => f.path).sort()).toEqual(['totals.tsv', 'trends.html']);
+    expectNobody(s, r);
+  });
+
+  it('an answer that is not the number of days it sent is a failure, never a count (hard rule 9)', () => {
+    for (const answer of ['', '1', 'INSERT 0 2']) {
+      const s = stage();
+      const r = run(s, { STUB_DB_ANSWER: answer });
+      expect(r.status, `${JSON.stringify(answer)}: ${r.out}`).toBe(1);
+      expect(r.out).toMatch(/answered something that is not the 2 day\(s\) it was sent/);
+    }
+  });
+
+  it('asks the database nothing when nothing was counted and no totals are kept', () => {
+    const s = stage();
+    container(s, ID_FIRST, '2026-10-07T03:12:45Z', LOG.split('\n').filter((l) => !l.includes(NETBIRD)).join('\n'));
+    const r = run(s);
+    expect(r.status, r.out).toBe(0);
+    expect(r.asked.filter((a) => a.startsWith('compose '))).toEqual([]);
+    expect(r.sql).toBeNull();
+  });
+});
+
+describe('--today: today so far, and yesterday, every ten minutes from box-checks.sh (the owner, 2026-12-21: "I want live stats, not just with each deploy.")', () => {
+  const at = (when: string, path: string, ua: string, xff: string, status = 200): string =>
+    `${NETBIRD} - - [${when} +0000] "GET ${path} HTTP/1.1" ${status} 4096 "-" "${ua}" "${xff}"`;
+
+  it('reads each log once, through the same filter and counter, and writes the day rows of today and yesterday and nothing else: no image, no GoAccess, no report, no totals.tsv, no trends.html', () => {
+    const s = stage();
+    const r = run(s, { STUB_TODAY: '2026-10-08' }, ['--today']);
+    expect(r.status, r.out).toBe(0);
+    expect(r.build, 'GoAccess’s image was built').toEqual([]);
+    expect(r.given, 'GoAccess was run').toBeNull();
+    expect(r.asked.filter((a) => a.startsWith('logs '))).toEqual([`logs ${ID_FIRST}`]);
+    expect(r.asked.filter((a) => a.startsWith('build') || a.startsWith('run '))).toEqual([]);
+    expect(filesUnder(visitsDir(s)), 'a file was written').toEqual([]);
+    expect(valuesOf(r.sql)).toEqual([`    ('2026-10-07', 2, 3, 0, now()),`, `    ('2026-10-08', 5, 8, 1, now())`]);
+    expect(r.sql).toMatch(/^BEGIN;\n/);
+    expect(r.sql).toContain('ON CONFLICT (day) DO UPDATE');
+    // One line, and no count of visits in it: the days, the project, nothing else.
+    expect(r.stdout.trim().split('\n'), r.stdout).toHaveLength(1);
+    expect(r.stdout).toMatch(/^\[site-visits\] today so far: the day totals of 2026-10-07 and 2026-10-08 written to ownpace-live's database; no report, totals\.tsv or trends\.html was touched\.\n$/);
+    expectNobody(s, r);
+  });
+
+  it('a day with nothing in the log yet is written as counted and none: today so far is 0, and yesterday is what the log holds', () => {
+    const s = stage();
+    const r = run(s, { STUB_TODAY: '2026-10-09' }, ['--today']);
+    expect(r.status, r.out).toBe(0);
+    expect(valuesOf(r.sql)).toEqual([`    ('2026-10-08', 5, 8, 1, now()),`, `    ('2026-10-09', 0, 0, 0, now())`]);
+  });
+
+  it('adds what totals.tsv keeps of those days from a container a deploy replaced, and leaves totals.tsv and trends.html as they were', () => {
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    const before = filesUnder(visitsDir(s));
+    // The deploy of 8 October at 12:00: the old container and its log are gone, the new one counts on.
+    container(
+      s,
+      ID_SECOND,
+      '2026-10-08T12:00:00Z',
+      [at('08/Oct/2026:13:00:00', '/', FIREFOX, VISITOR_A), at('08/Oct/2026:13:00:05', '/prices.html', FIREFOX, VISITOR_A), at('08/Oct/2026:14:00:00', '/nl/', IPHONE, VISITOR_B), ''].join('\n'),
+    );
+    const r = run(s, { STUB_IDS: ID_SECOND, STUB_TODAY: '2026-10-08' }, ['--today']);
+    expect(r.status, r.out).toBe(0);
+    expect(valuesOf(r.sql)).toEqual([`    ('2026-10-07', 2, 3, 0, now()),`, `    ('2026-10-08', 7, 11, 1, now())`]);
+    expect(filesUnder(visitsDir(s))).toEqual(before);
+  });
+
+  it('keeps every refusal: the OTA stack’s .env and a privacy text without the sentence before asking docker anything, and with WWW_LIVE false it reads nothing', () => {
+    const ota = run(stage(OTA_ENV), {}, ['--today']);
+    expect(ota.status, ota.out).toBe(2);
+    expect(ota.asked).toEqual([]);
+    const text = run(stage(LIVE_ENV, { en: privacyText(SENTENCE_EN, PURPOSE_EN, { sentence: 'absent' }) }), {}, ['--today']);
+    expect(text.status, text.out).toBe(2);
+    expect(text.asked).toEqual([]);
+    const off = run(stage(LIVE_ENV.replace('WWW_LIVE=true', 'WWW_LIVE=false')), {}, ['--today']);
+    expect(off.status, off.out).toBe(0);
+    expect(off.out).toMatch(/Nothing was read/);
+    expect(off.asked).toEqual([]);
+  });
+
+  it('a database it cannot write, and a totals.tsv it cannot read: exit 1, saying so, and nothing written', () => {
+    const s = stage();
+    const r = run(s, { STUB_TODAY: '2026-10-08', STUB_DB_FAIL: '1' }, ['--today']);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toMatch(/the day totals could not be written to ownpace-live's database/);
+    expect(filesUnder(visitsDir(s))).toEqual([]);
+    const k = stage();
+    expect(run(k).status).toBe(0);
+    writeFileSync(join(visitsDir(k), 'totals.tsv'), `${readFileSync(join(visitsDir(k), 'totals.tsv'), 'utf8')}a line of another shape\n`);
+    const before = filesUnder(visitsDir(k));
+    const t = run(k, { STUB_TODAY: '2026-10-08' }, ['--today']);
+    expect(t.status, t.out).toBe(1);
+    expect(t.out).toMatch(/totals\.tsv holds a line this run cannot read/);
+    expect(t.sql, 'the database was asked').toBeNull();
+    expect(filesUnder(visitsDir(k))).toEqual(before);
+  });
+
+  it('no container of the site is a failure, as in the daily run', () => {
+    const r = run(stage(), { STUB_IDS: '' }, ['--today']);
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toMatch(/ownpace-live-www has no container/);
+  });
+});
+
+describe('the SQL it sends, on the table managed migration 0073 makes (a real database)', () => {
+  let driver: LedgerDriver;
+
+  beforeAll(async () => {
+    driver = pgliteDriver({ role: 'app_user' });
+    await runMigrations({ driver, logger: () => {} });
+    await runManagedMigrations({ driver, logger: () => {} });
+  }, 120_000);
+
+  afterAll(async () => {
+    await driver?.end?.();
+  });
+
+  /** The script, as psql runs it: statements in order, no parameters, and its connection gone at the end. */
+  const asPsql = async (sql: string, role?: string): Promise<void> => {
+    const conn = await driver.acquire();
+    try {
+      if (role) await conn.exec(`SET ROLE ${role}`);
+      await conn.exec(sql);
+    } finally {
+      // psql's connection ends with the call, and a transaction an error left open goes with it.
+      await conn.exec('ROLLBACK; RESET ROLE;');
+      await conn.release();
+    }
+  };
+  const days = async (): Promise<Array<Record<string, unknown>>> => {
+    const conn = await driver.acquire();
+    try {
+      return (
+        await conn.query('SELECT day::text AS day, visits, page_views, not_found, counted_at FROM public.site_visit_day ORDER BY day')
+      ).rows as Array<Record<string, unknown>>;
+    } finally {
+      await conn.release();
+    }
+  };
+  const numbers = (rows: Array<Record<string, unknown>>) => rows.map(({ counted_at: _at, ...r }) => r);
+
+  it('writes one row a day with the sums; again is the same rows with a newer count; a later count raises a day, and none lowers one', async () => {
+    const s = stage();
+    const daily = run(s);
+    expect(daily.status, daily.out).toBe(0);
+    await asPsql(daily.sql ?? '');
+    const first = await days();
+    expect(numbers(first)).toEqual([
+      { day: '2026-10-07', visits: 2, page_views: 3, not_found: 0 },
+      { day: '2026-10-08', visits: 5, page_views: 8, not_found: 1 },
+    ]);
+    await asPsql(daily.sql ?? '');
+    const again = await days();
+    expect(numbers(again)).toEqual(numbers(first));
+    expect(Date.parse(String(new Date(again[0]!.counted_at as string)))).toBeGreaterThanOrEqual(Date.parse(String(new Date(first[0]!.counted_at as string))));
+    // A deploy's day, the report after added: 8 October goes up.
+    container(
+      s,
+      ID_SECOND,
+      '2026-10-08T12:00:00Z',
+      `${NETBIRD} - - [08/Oct/2026:13:00:00 +0000] "GET / HTTP/1.1" 200 4096 "-" "${FIREFOX}" "${VISITOR_A}"\n`,
+    );
+    const later = run(s, { STUB_IDS: ID_SECOND, STUB_TODAY: '2026-10-08' }, ['--today']);
+    expect(later.status, later.out).toBe(0);
+    await asPsql(later.sql ?? '');
+    expect(numbers(await days())).toEqual([
+      { day: '2026-10-07', visits: 2, page_views: 3, not_found: 0 },
+      { day: '2026-10-08', visits: 6, page_views: 9, not_found: 1 },
+    ]);
+    // An earlier, lower count sent again (a run with its log cut short) lowers nothing.
+    await asPsql(daily.sql ?? '');
+    expect(numbers(await days())[1]).toEqual({ day: '2026-10-08', visits: 6, page_views: 9, not_found: 1 });
+  });
+
+  it('an owner row security binds writes nothing: the first statement stops it, before any row', async () => {
+    const s = stage();
+    const r = run(s, { STUB_TODAY: '2026-10-09' }, ['--today']);
+    expect(r.status, r.out).toBe(0);
+    const before = await days();
+    await expect(asPsql(r.sql ?? '', 'app_user')).rejects.toThrow(/does not pass row security on site_visit_day/);
+    expect(await days()).toEqual(before);
+  });
+});
+
 describe('it refuses what is not live’s, and reads nothing while the site is off', () => {
   it("refuses the OTA stack's .env before asking docker anything", () => {
     const s = stage(OTA_ENV);
@@ -1040,7 +1326,7 @@ describe('it refuses what is not live’s, and reads nothing while the site is o
     expect(r.asked).toEqual([]);
   });
 
-  it('takes no argument', () => {
+  it('takes no argument but --today', () => {
     const s = stage();
     const r = run(s, {}, ['--all']);
     expect(r.status, r.out).toBe(2);
@@ -1163,5 +1449,12 @@ describe('the reports go when the website goes (privacy §9)', () => {
     expect(takeDown, 'managed-bring-up.md has no **Taking it down for good** paragraph').not.toBe('');
     expect(takeDown).toContain('docker compose -p ownpace-live-www');
     expect(takeDown).toContain('rm -rf ~/.persistent/ownpace-live/site-visits');
+  });
+
+  it("and it deletes the day totals from live's database, which the support page reads (managed migration 0073)", () => {
+    const doc = readFileSync(join(ROOT, 'docs/managed-bring-up.md'), 'utf8');
+    const takeDown = /\*\*Taking it down for good\*\*[\s\S]*?\n\n/.exec(doc)?.[0] ?? '';
+    expect(takeDown).toContain('DELETE FROM public.site_visit_day');
+    expect(takeDown).toContain('exec -T postgres');
   });
 });
