@@ -47,7 +47,7 @@ services:
     # which Dependabot moves (its own `docker` entry). `never`: no registry
     # serves this name, so `docker compose pull` passes it by, and `up` builds
     # it when it is missing without asking one.
-    image: localhost/postgres:18.7-alpine-9629cb6c2e79
+    image: localhost/postgres:18.7-alpine3.24-8293931113ef
     build: ./postgres
     pull_policy: never
     container_name: ownpace-selfhost-db

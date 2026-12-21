@@ -4,6 +4,77 @@
 
 ## Status — 2026-12-21 (update this block at the end of every session)
 
+**2026-12-21: alpha.35's images: nginx 1.31.11, PgBouncer 1.26.2, GoAccess on Alpine 3.25.1, both
+databases on PostgreSQL's Alpine 3.24 build by name, BusyBox at 1.37.0-r35 or later, and thirty
+accepted findings taken out, for alpha.35.** What moved, Dependabot's four pull requests
+carried in one change with the owner's option A:
+- The web image and the site's nginx run `nginx:1.31.11-alpine-slim` (`16e1ee26…`). The site's
+  build stopped at its check of the base on both platforms (Images run 50486289810): the base
+  carries libcrypto3 3.5.10-r0, the version its RUN took, and busybox and busybox-binsh older than
+  1.37.0-r32. As the Dockerfiles' way out says, OpenSSL's two left the site's RUN, which takes
+  BusyBox's three alone and `images.yml` reads back, and the web image's OpenSSL RUN went. That the
+  base carries libssl3 at 3.5.10-r0 too, and OpenSSL's two at their fix in the web image, is for the
+  pull request's builds and image scans to show; the run of the web image's own pull request (#2421)
+  was not read.
+- The pooler runs `edoburu/pgbouncer:v1.26.2-p0` (`001ba850…`, pushed 2026-12-17), PgBouncer
+  1.26.2. Its build stopped at libpq on both platforms (Images run 50745000664, and the image scan's
+  arm64 build, Security Scan run 50745000805): the base carries libpq 18.7-r0, and busybox,
+  busybox-binsh and libcrypto3 older than the RUN's. Its first layer is `alpine:3.24.4`'s root
+  filesystem, the same layer by digest on both platforms (Docker Hub's tag API), with musl and
+  musl-utils 1.2.6-r3 (the Dockerfile's record of 2026-11-13), and its second adds PostgreSQL's
+  client. libpq, the client and musl's two left the RUN, which takes six; the last RUN asks for
+  PgBouncer 1.26.2 and psql 18.7, and the guard refuses a base before 1.26.2, the release
+  Dependabot offered.
+- GoAccess builds on `alpine:3.25.1` (`deacde40…`). The image scan of Dependabot's pull request
+  built it on arm64 and read no finding with a fix but busybox's and busybox-binsh's at 1.38.0-r9,
+  both accepted, as in 3.25.0 (Security Scan run 50486288181).
+- Both databases build on `postgres:18.7-alpine3.24` (`35e90594…`, its build of 2026-12-16), the
+  owner's option A: the bare `18.7-alpine`'s build of the same day is on Alpine 3.25.1 (Docker
+  Hub's tag API). The 3.24 build is PostgreSQL 18.7 on the same Alpine 3.24.4 root filesystem as
+  the build it replaces (`0115267a…`; the same layer, by digest, on both platforms). The libxml2
+  and OpenSSL RUNs went with the move; the pull request's builds and image scans are the check that
+  the base carries both fixes, as nothing read before them shows it. Its ICU, which the official
+  image installs from Alpine's index at its build, was not read: if it is not 78.1-r0, the
+  collation moved, and the Dockerfile's REINDEX note applies. Its entrypoint was not read either:
+  the pull request's `build (postgres, …)` starts both databases from it as uid 70 on both
+  platforms. The database guard holds the line to 3.24, Dependabot is expected to propose 3.24
+  builds only, and the pin watch compares a tag that names its Alpine line within that line. The
+  integration tests' Postgres and migration-lint's dev database move with it.
+- BusyBox's three are taken at 1.37.0-r35 or later in the five images this repository builds on
+  Alpine 3.24, so every build carries the fixes for CVE-2026-38754 and CVE-2026-124747, and an index that serves only
+  r32 is refused. Both of Alpine's indexes serve r35 since the evening of 2026-12-20.
+- `images.yml`'s database check has an arm64 leg beside the amd64 one (prepared on 2026-12-18, held
+  until the floors built on both platforms).
+- The names: `localhost/nginx:1.31.11-alpine-slim-9e444723de77`,
+  `localhost/pgbouncer:v1.26.2-p0-77cb28378e4d`, and `localhost/postgres:18.7-alpine3.24-8293931113ef`
+  for both databases.
+
+What the image scan of alpha.34 showed (Security Scan run 50691309965, `main` at `ea360f62`,
+2026-12-20): nothing blocks a release, with 33 findings accepted. It built the site's nginx, the pooler
+and both databases on arm64 with BusyBox 1.37.0-r35 and read no BusyBox finding in them: each of their
+24 BusyBox entries *matches no finding of this scan: it can go*. The web image's published `:edge`,
+built at r32, still read its six; GoAccess's two and the databases' krb5-libs still matched.
+
+So `scripts/image-scan-accepted.json` holds 27 entries, not 57: the thirty BusyBox entries of the five
+images went, and a guard refuses one for an image whose own build takes the fix. Kept, unchanged:
+Zitadel's 9 and Gatus's 14 (to 2027-01-17), GoAccess's two (busybox 1.38.0-r9 in Alpine 3.25.1, fix
+1.38.0-r12) and krb5-libs in both databases (to 2027-01-02). krb5 is not taken. The new base's arm64
+image was built on 2026-12-16 (Docker Hub's tag API), and on 2026-12-19 Alpine's aarch64 index did
+not serve the fix yet (below); what either platform's image carries of krb5 was not read from
+anything this repository ran, and a RUN that refuses a base with the fix, as the BusyBox RUN does,
+would stop the builds of a platform whose image carries it. The image scan of the pull request reads
+the arm64 image: where it finds no krb5 finding, the two entries can go.
+
+What did not change: no ledger or managed migration; `pgbouncer.ini`; the runs that make nginx its
+own user; the pooler's zlib 1.4-r0 and OpenSSL 3.5.10-r0. The guards' new cases failed against the
+Dockerfiles, compose files and list as they were (`an-nginx-upstream-has-not-rebuilt` 9 of 15,
+`a-rebuild-upstream-has-not-made` 8 of 16 for the floor and 9 of 16 for v1.26.2-p0,
+`a-database-started-as-root` 13 of 34, the accept list's 3, the pin watch's 1). Nothing was built
+against a real Docker or Alpine's mirror: the pull request's `images.yml` legs on both platforms and
+its image scan are the first. What these records say of the new bases rests on this repository's own
+runs, the Dockerfiles' earlier readings and Docker Hub's tag API; where a RUN went because the base
+carries what it took, those builds and that scan are the check.
+
 **2026-12-21: pg-boss 12.43.0, and with it the job schema from 48 to 49, one way, taken in alpha.35
 on the owner's words.** On 2026-12-21 the owner wrote: *"Just continue with the next alpha. I waive
 the nights and waiting, build efficient. Work autonomously."* The move was first carried at 12.42.1

@@ -109,7 +109,11 @@
  * separators, numbers where the digits are) that keep its major, since a major
  * is a decision. So `v1.25.2-p0` is compared with `v1.26.1-p0` and never with
  * `latest`, `1.38` with `1.39` and never with `1.38.0-glibc`, and a floating
- * `18-alpine` is current within its line by construction. That is why
+ * `18-alpine` is current within its line by construction. A tag that names
+ * its Alpine line, `18.7-alpine3.24` (the stacks' Postgres since 2026-12-21,
+ * the owner's option A), is compared with that line's tags alone, as
+ * Dependabot compares it: `18.7-alpine3.25` is another line, a decision, and
+ * never newer for it. That is why
  * floating tags need no exclusion here, and why pinning them exactly (by
  * digest) makes them watched without a change to this file, as the stores and
  * the TLS front were on 2026-10-22. A digest is not compared against a
@@ -200,6 +204,9 @@ export const builtNote = (dockerfile) =>
  * equal, and update_checker.rb keeps only comparable tags).
  */
 export const endingOf = (tag) => /-[a-z][a-z0-9.-]*$/i.exec(tag)?.[0] ?? '';
+
+/** A tag's ending that names an Alpine line, `-alpine3.24`: such a pin is compared within that line alone. */
+export const ALPINE_LINE = /-alpine\d+\.\d+$/;
 
 /**
  * Said instead of `builtNote` where the newest tag ends otherwise than the
@@ -1684,7 +1691,10 @@ export async function routineRows(repo, net) {
           ...(state === 'behind' ? { notes: [REBUILD_NOTE] } : {}),
         };
       }
-      const newest = newestLike(image.tag, await tagsFor(image.repo), LINES[image.repo] ?? 1);
+      const listed = await tagsFor(image.repo);
+      // A pin that names its Alpine line is compared with that line's tags alone (the header above).
+      const alike = ALPINE_LINE.test(image.tag) ? listed.filter((tag) => endingOf(tag) === endingOf(image.tag)) : listed;
+      const newest = newestLike(image.tag, alike, LINES[image.repo] ?? 1);
       const state = stateOf(image.tag, newest);
       if (state !== 'behind' || !image.dockerfile) return { pin: image.tag, newest, state };
       // Whose pull request moves an image built here: Dependabot's, unless the newest tag ends otherwise than the pin.

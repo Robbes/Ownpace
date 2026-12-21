@@ -1099,12 +1099,12 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     // in Zitadel's and Gatus's images (2026-12-13), and the fifteen of Go's fixes of 2026-12-04 and
     // 2026-12-08 (the owner's "Go findings: yes" of 2026-12-18).
     const unmatched = notes.filter((n) => !n.includes(' is accepted by '));
-    // Nor do the 34 of Alpine's BusyBox and krb5 fixes, in the six images that carry them
-    // (decided 2026-12-19, workplan 0119).
+    // Nor do the four of Alpine's BusyBox and krb5 fixes the list still holds (decided 2026-12-19; the thirty BusyBox
+    // entries of the five images whose builds take 1.37.0-r35 went on 2026-12-21, workplan 0119).
     const alpine = unmatched.filter((n) =>
-      /^the accept list’s entry for (nginx|ownpace-web-edge|postgres-managed|pgbouncer|goaccess|postgres-selfhost) CVE-2026-(38754|124747|137717) (busybox|busybox-binsh|ssl_client|krb5-libs) matches no finding of Security Scan run #7218: it can go$/.test(n),
+      /^the accept list’s entry for (postgres-managed|goaccess|postgres-selfhost) CVE-2026-(124747|137717) (busybox|busybox-binsh|krb5-libs) matches no finding of Security Scan run #7218: it can go$/.test(n),
     );
-    expect(alpine).toHaveLength(34);
+    expect(alpine).toHaveLength(4);
     const gone = unmatched.filter((n) => !alpine.includes(n));
     expect(gone).toHaveLength(17);
     for (const n of gone) {

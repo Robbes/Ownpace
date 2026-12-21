@@ -64,7 +64,17 @@
  *    busybox, busybox-binsh and ssl_client 1.37.0-r32 (with the fix for
  *    CVE-2026-140044, workplan 0119), and since 2026-12-20 1.37.0-r32 or
  *    later; each refuses a base that already carries its fix, so it goes
- *    when the base moves;
+ *    when the base moves. Since 2026-12-21 the base is the official image's
+ *    Alpine 3.24 build, `18.7-alpine3.24`, its tag naming its Alpine line
+ *    (the owner's option A), where the bare `18.7-alpine` had moved to
+ *    Alpine 3.25: a move of the line is a decision, which this guard holds
+ *    to ALPINE_LINE. With the move to that build, of 2026-12-16, the libxml2
+ *    and OpenSSL RUNs went, as their WAY OUT says for a base that carries
+ *    what they took; the builds and image scan of the pull request that made
+ *    the move are the check that it does. The BusyBox RUN takes the three at
+ *    1.37.0-r35 or later,
+ *    the build that carries Alpine's fixes for CVE-2026-38754 and
+ *    CVE-2026-124747 too;
  *    the documents say the build needs Alpine's mirror while it is there and
  *    Docker Hub alone once it has gone. Any `apk add` takes each package at the exact
  *    version its instruction line names, so the line still says what is
@@ -73,19 +83,21 @@
  *    dependencies too, and no other repository or an unsigned one), and apk
  *    does nothing else here but compare versions (no `upgrade`, `update`,
  *    `del` or `fix`). The one exception is BusyBox's three, which an `apk
- *    add` takes at a floor, `'name>=1.37.0-r32'`, quoted so the shell hands
+ *    add` takes at a floor, `'name>=1.37.0-r35'`, quoted so the shell hands
  *    apk the `>=`, and at nothing else (2026-12-20, workplan 0119): Alpine's
  *    mirror keeps only a package's newest build, and that day its x86_64
  *    index served 1.37.0-r35 of the three and no longer r32, while its
  *    aarch64 index still served r32, so no exact build installed on both
  *    platforms and the image scan of `main` left no report for either
  *    database. What a floor gives up: the name no longer says which BusyBox
- *    build the image holds, so the RUN prints it. This guard runs every RUN
- *    that asks apk for packages, in order, on a stand-in package database and
- *    a stand-in apk that serves one build of each package, as Alpine's mirror
- *    does: BusyBox's three take r35 where the mirror serves r35 and r32 where
- *    it serves r32, an older build is refused, and the other packages still
- *    take their exact versions or nothing. apk is read wherever the shell
+ *    build the image holds, so the RUN prints it. Since 2026-12-21 the floor
+ *    is r35, which both of Alpine's indexes serve since the evening of
+ *    2026-12-20. This guard runs every RUN that asks apk for packages, in
+ *    order, on a stand-in package database and a stand-in apk that serves one
+ *    build of each package, as Alpine's mirror does: BusyBox's three take r35
+ *    where the mirror serves r35 and a later build where it serves one, an
+ *    older build, r32 among them, is refused, and nothing else is asked for.
+ *    apk is read wherever the shell
  *    could run it, by its path, after `if`, `{`, `!`, `xargs` or a quote, and
  *    in a heredoc, not only where a command starts (the review of #1758,
  *    2026-10-31, got six such forms past the first reading);
@@ -108,8 +120,31 @@
  *    from the files (pgbouncer; Trigger.dev's six builds went with its plane
  *    in alpha.18, workplan 0167 T9);
  *  - a pull request that touches deploy/ builds the Dockerfile and starts the
- *    result (images.yml, `build (postgres)`), so a FROM that does not resolve,
- *    or a base without gosu, is found there and not first by E2E (managed);
+ *    result (images.yml, `build (postgres, amd64)` and `build (postgres,
+ *    arm64)`), so a FROM that does not resolve, or a base without gosu, is
+ *    found there and not first by E2E (managed);
+ *  - ON BOTH PLATFORMS, EACH ON A RUNNER OF ITS OWN (workplan 0119,
+ *    2026-12-18). Until then that job was one leg, `build (postgres)`, on
+ *    amd64, and of a pull request's checks only the image scan's legs built
+ *    the two on arm64, to count findings. The packages a RUN takes are
+ *    Alpine's builds for each platform, served from an index of each, and on
+ *    2026-12-18 the aarch64 index did not yet serve a version the x86_64 index
+ *    did. On #2401, which moved BusyBox and then krb5-libs, the job was green
+ *    on amd64 at 16:32, 19:18 and 21:23 UTC, each time with every version the
+ *    pull request then named installed, and each time the arm64 builds of the
+ *    same two Dockerfiles could not select BusyBox's. For the databases that
+ *    showed in the pull request's scan legs alone, and a build stops at the
+ *    first RUN that fails: at 21:23 the RUN after BusyBox's, which takes
+ *    krb5-libs, was never tried on arm64, so nothing said whether that
+ *    platform's index served it. So the job has the pooler's and the site's
+ *    two legs, amd64 and arm64, each on GitHub's runner of that platform;
+ *    each leg checks that the image it started is its own platform's; and
+ *    neither cancels the other when it fails, which a matrix does unless told
+ *    not to. The step is run in this guard as well, against a stand-in docker:
+ *    each leg must pass both builds of its own platform and fail an image of
+ *    the other's. docs/testing.md names the two legs where it lists what not
+ *    to require, and the one check nowhere: a ruleset that waited for a name
+ *    nothing reports would wait for good;
  *  - THE APPLIANCE'S POSTGRES TOO (workplan 0146 T15b, 2026-10-26). Its image
  *    carried the same gosu: Trivy v0.76.1 read 1 critical (CVE-2025-68121) and
  *    26 highs in `postgres:18.6-alpine@sha256:77f58511…` on arm64, and the
@@ -121,7 +156,7 @@
  *    name by its own hash and its own `sed`, its pin by its own Dependabot
  *    entry (the docker-compose entry that moved the old image line ignores
  *    the build's name outright, which it would otherwise ask Docker Hub for),
- *    and built by the same `build (postgres)`, which starts it on the volume
+ *    and built by the same job, each of whose legs starts it on the volume
  *    every existing appliance has: one the official image initialised as
  *    root, with a row the build must read back (the review of T15b, the same
  *    day). That job is read statement by statement, so an `exit 0`, a
@@ -204,6 +239,15 @@ function services(file: string, text = read(file)): Record<string, Service> {
   return ((parseYaml(text, { logLevel: 'error' }) as { services?: Record<string, Service | null> }).services ?? {}) as Record<string, Service>;
 }
 
+/**
+ * The Alpine line both databases' base is built on, named in its tag
+ * (`18.7-alpine3.24`) since 2026-12-21, the owner's option A: the bare
+ * `18.7-alpine` follows Alpine's newest line, and moved to 3.25. Another line
+ * is another musl and ICU under the existing databases' indexes: a decision
+ * of its own, read against both first, which moves this with the FROMs.
+ */
+const ALPINE_LINE = '3.24';
+
 /** What is wrong with the Dockerfile, in words; empty when it holds. */
 function dockerfileProblems(text: string): string[] {
   const problems: string[] = [];
@@ -215,8 +259,13 @@ function dockerfileProblems(text: string): string[] {
   }
   if (base) {
     if (base.repo !== 'postgres') problems.push(`it builds on ${base.repo}, not the official postgres image`);
-    if (!/^\d+\.\d+-alpine$/.test(base.tag)) {
-      problems.push(`its base is ${base.tag}: the exact version on Alpine (\`18.7-alpine\`), whose musl collates as the existing databases were made`);
+    const line = /^\d+\.\d+-alpine(\d+\.\d+)?$/.exec(base.tag);
+    if (!line) {
+      problems.push(`its base is ${base.tag}: the exact version on Alpine (\`18.7-alpine${ALPINE_LINE}\`), whose musl collates as the existing databases were made`);
+    } else if (line[1] === undefined) {
+      problems.push(`its base is ${base.tag}, which names no Alpine line and follows Alpine's newest: name the line, \`-alpine${ALPINE_LINE}\` (the owner's option A, 2026-12-21)`);
+    } else if (line[1] !== ALPINE_LINE) {
+      problems.push(`its base is ${base.tag}, on Alpine ${line[1]}, not ${ALPINE_LINE}: another line is another musl and ICU under the existing databases, the owner's decision, and ALPINE_LINE moves with it`);
     }
   }
   const instructions = text.split('\n').filter((l) => !/^\s*(#|$)/.test(l));
@@ -283,8 +332,12 @@ const APK_COMMAND = /(?:^|[^\w.-])(?:\/[\w./-]*\/)?apk\s+(\S+)([^;&|)}]*)/g;
  * other package is taken at one exact version.
  */
 const FLOORED: ReadonlySet<string> = new Set(['busybox', 'busybox-binsh', 'ssl_client']);
-/** The floor of BusyBox's three: the build with the fix for CVE-2026-140044. */
-const FLOOR = '1.37.0-r32';
+/**
+ * The floor of BusyBox's three: the build with Alpine's fixes for
+ * CVE-2026-38754 and CVE-2026-124747 (and CVE-2026-140044 before them), since
+ * 2026-12-21; 1.37.0-r32 from 2026-12-20.
+ */
+const FLOOR = '1.37.0-r35';
 /** Why one of BusyBox's three is taken at a floor and at nothing else. */
 const WHY_A_FLOOR =
   "Alpine's mirror keeps only a package's newest build, and on 2026-12-20 its x86_64 index served 1.37.0-r35 of BusyBox's three and its aarch64 index 1.37.0-r32, so no exact build installed on both platforms; a bare name keeps whatever the base has";
@@ -344,43 +397,43 @@ function apkProblems(text: string): string[] {
 }
 
 /**
- * The base's packages as the RUNs read them, from /lib/apk/db/installed: the
- * six they move, at the versions the Dockerfile's comments say the base's
- * Alpine 3.24.4 carries, and two they must leave alone (musl and ICU, which
- * the collation rests on).
+ * The base's packages as the RUN reads them, from /lib/apk/db/installed: a
+ * model of the base, `postgres:18.7-alpine3.24` of 2026-12-16 (`35e90594…`),
+ * and not a reading of it. The three it moves, older than its floor, and five
+ * it must leave alone: musl and ICU, which the collation rests on, at the
+ * builds the 18.7 base carried before (the Dockerfiles' headers), and libxml2
+ * and OpenSSL's two at the builds the Dockerfiles' RUNs took from Alpine's
+ * mirror until 2026-12-21. The builds of the pull request that made the move
+ * read the real base, on both platforms.
  */
 const BASE_PACKAGES: Readonly<Record<string, string>> = {
   busybox: '1.37.0-r31',
   'busybox-binsh': '1.37.0-r31',
   'icu-libs': '78.1-r0',
-  libcrypto3: '3.5.9-r0',
-  libssl3: '3.5.9-r0',
-  libxml2: '2.13.9-r2',
+  libcrypto3: '3.5.10-r0',
+  libssl3: '3.5.10-r0',
+  libxml2: '2.13.9-r5',
   musl: '1.2.6-r3',
   ssl_client: '1.37.0-r31',
 };
 
 /**
  * Alpine's mirror as the stand-in apk serves it: one build of each package,
- * its newest. `busybox` is the build of BusyBox's three; libxml2 and OpenSSL's
- * two are the exact versions their RUNs name, which both of Alpine's indexes
- * served on 2026-12-20.
+ * its newest. `busybox` is the build of BusyBox's three, which is all a RUN
+ * of the two Dockerfiles asks for since 2026-12-21; `rest` serves any other package a case asks.
  */
 const served = (busybox: string, rest: Readonly<Record<string, string>> = {}): Record<string, string> => ({
-  libxml2: '2.13.9-r5',
-  libcrypto3: '3.5.10-r0',
-  libssl3: '3.5.10-r0',
   busybox,
   'busybox-binsh': busybox,
   ssl_client: busybox,
   ...rest,
 });
-/** Alpine's x86_64 index on 2026-12-20: BusyBox's three at 1.37.0-r35 and no longer r32 (every amd64 build that asked for r32 failed). */
-const X86_64 = served('1.37.0-r35');
-/** Alpine's aarch64 index on the morning of 2026-12-20: still r32 (images.yml's arm64 builds of a pull request took it at 09:12 UTC). */
-const AARCH64 = served('1.37.0-r32');
-/** An index that serves only an older build than the floor. */
-const BEHIND = served('1.37.0-r31');
+/** Alpine's x86_64 and aarch64 indexes since the evening of 2026-12-20: BusyBox's three at 1.37.0-r35 (#2436's builds took it on both platforms). */
+const SERVED = served('1.37.0-r35');
+/** A later build than the floor, which the mirror will serve one day in r35's place: the floor takes it. */
+const LATER = served('1.37.0-r36');
+/** An index that serves only 1.37.0-r32, the floor until 2026-12-21, as Alpine's aarch64 index did on the morning of 2026-12-20: older than the floor. */
+const BEHIND = served('1.37.0-r32');
 
 /**
  * A stand-in for apk in a RUN's shell. `version -t` compares as apk does for
@@ -587,7 +640,10 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     expect(swap(/^USER 70:70$/m, 'USER root')).toEqual([expect.stringContaining('not one `USER 70:70`')]);
     expect(swap(/^USER 70:70$/m, '')).toEqual([expect.stringContaining('not one `USER 70:70`')]);
     expect(swap(/^ENV PSQL_HISTORY=.*$/m, '')).toEqual([expect.stringContaining('ENV PSQL_HISTORY')]);
-    expect(swap(/^FROM postgres:(\d+\.\d+)-alpine@/m, 'FROM postgres:$1-trixie@')).toEqual([expect.stringContaining('on Alpine')]);
+    expect(swap(/^FROM postgres:(\d+\.\d+)-alpine3\.24@/m, 'FROM postgres:$1-trixie@')).toEqual([expect.stringContaining('on Alpine')]);
+    // The tag without its Alpine line follows Alpine's newest, 3.25 since 2026-12; and another line is another decision (2026-12-21).
+    expect(swap(/^FROM postgres:(\d+\.\d+)-alpine3\.24@/m, 'FROM postgres:$1-alpine@')).toEqual([expect.stringContaining('names no Alpine line')]);
+    expect(swap(/^FROM postgres:(\d+\.\d+)-alpine3\.24@/m, 'FROM postgres:$1-alpine3.25@')).toEqual([expect.stringContaining('on Alpine 3.25, not 3.24')]);
     expect(swap(/^FROM (\S+)@sha256:[0-9a-f]{64}$/m, 'FROM $1')).toEqual([expect.stringContaining('carries no tag and digest')]);
     // What the builder reads and the name does not hash: a parser directive, the context, another image.
     expect(dockerfileProblems(`# syntax=docker/dockerfile:1\n${real}`)).toEqual([expect.stringContaining('`# syntax=docker/dockerfile:1` is a parser directive')]);
@@ -597,34 +653,27 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
       expect(dockerfileProblems(real.replace(/^(USER 70:70)$/m, `${line}\n$1`)), line).toEqual([expect.stringContaining(`\`${line}\` reads files or an image`)]);
     }
     // Alpine's packages (0119): the RUN that took four of them went with 18.7's base, which carries every
-    // fix (2026-11-13). Since 2026-11-21 one RUN takes libxml2 again (workplan 0166 T3, D3), 2.13.9-r5 since 2026-11-26,
-    // since 2026-12-01 a second takes OpenSSL's two libraries, 3.5.10-r0 (0119, CVE-2026-124709), and since 2026-12-02
-    // a third takes BusyBox's three packages, 1.37.0-r32 (0119, CVE-2026-140044), since 2026-12-20 at that floor or
-    // later, and nothing else; whatever comes back takes each package at the exact version its line names, BusyBox's
-    // three at their floor, and nothing that moves with the day past them.
+    // fix (2026-11-13). From 2026-11-21 one RUN took libxml2 again (workplan 0166 T3, D3), 2.13.9-r5 from 2026-11-26,
+    // from 2026-12-01 a second took OpenSSL's two libraries, 3.5.10-r0 (0119, CVE-2026-124709), and since 2026-12-02
+    // a third takes BusyBox's three packages (0119), at a floor since 2026-12-20, of 1.37.0-r35 since 2026-12-21. The
+    // first two went on 2026-12-21, with the move to the base's 3.24 build of 2026-12-16. Whatever comes back takes
+    // each package at the exact version its line names, BusyBox's three at their floor, and nothing that moves with the
+    // day past them.
     const added = (run: string) => dockerfileProblems(real.replace(/^(USER 70:70)$/m, `${run}\n$1`));
     const apkRuns = instructionLines(real).filter((l) => /(?:^|[^\w.-])apk\s/.test(l));
     expect(
       apkRuns.map((l) => [...l.matchAll(/\bapk add --no-cache ([^;]+);/g)].flatMap((m) => m[1]!.trim().split(/\s+/))),
-      "the Dockerfile takes Alpine's packages: the self-host quickstart, docs/testing.md, deploy/selfhost/README.md and docs/managed-bring-up.md say which, and this guard's header says what it reads. When the base carries libxml2 2.13.9-r3 or later the libxml2 RUN goes, when it carries libcrypto3 and libssl3 of its own, past 3.5.9-r0, the OpenSSL RUN goes, and when it carries busybox, busybox-binsh and ssl_client 1.37.0-r32 or later, the BusyBox RUN goes (each one's THE WAY OUT), and so does its entry in this guard",
-    ).toEqual([['libxml2=2.13.9-r5'], ['libcrypto3=3.5.10-r0', 'libssl3=3.5.10-r0'], ["'busybox>=1.37.0-r32'", "'busybox-binsh>=1.37.0-r32'", "'ssl_client>=1.37.0-r32'"]]);
-    // The RUN refuses a base that already carries the fix, and checks what the add left (its own checks).
-    expect(apkRuns[0], 'the RUN reads the version before the add and refuses any but 2.13.9-r2').toMatch(/was="\$\(installed libxml2\)"; +if \[ "\$was" != 2\.13\.9-r2 \]; then [^;]*; exit 1; fi; +apk add --no-cache libxml2=2\.13\.9-r5;/);
-    expect(apkRuns[0], 'and the version after it, which must be 2.13.9-r5').toMatch(/now="\$\(installed libxml2\)"; +if \[ "\$now" != 2\.13\.9-r5 \]; then [^;]*; exit 1; fi;/);
-    expect(apkRuns[0], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
-    // The OpenSSL RUN the same way, for each of its two packages.
-    expect(apkRuns[1], 'the OpenSSL RUN reads both versions before the add and refuses any but 3.5.9-r0').toMatch(/for pkg in libcrypto3 libssl3; do +was="\$\(installed "\$pkg"\)"; +if \[ "\$was" != 3\.5\.9-r0 \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache libcrypto3=3\.5\.10-r0 libssl3=3\.5\.10-r0;/);
-    expect(apkRuns[1], 'and both after it, which must be 3.5.10-r0').toMatch(/; +for pkg in libcrypto3 libssl3; do +now="\$\(installed "\$pkg"\)"; +if \[ "\$now" != 3\.5\.10-r0 \]; then [^;]*; exit 1; fi; +done;/);
-    expect(apkRuns[1], "and reads both from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
-    // The BusyBox RUN for each of its three packages, at a floor since 2026-12-20, as the web image's BusyBox RUN reads
-    // them: before the add each must be older than 1.37.0-r32, after it 1.37.0-r32 or later, which it prints.
-    expect(apkRuns[2], 'the BusyBox RUN reads the three versions before the add and refuses any not older than 1.37.0-r32').toMatch(
-      /for pkg in busybox busybox-binsh ssl_client; do +was="\$\(installed "\$pkg"\)"; +if \[ -z "\$was" \] \|\| \[ "\$\(apk version -t "\$was" 1\.37\.0-r32\)" != '<' \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache 'busybox>=1\.37\.0-r32' 'busybox-binsh>=1\.37\.0-r32' 'ssl_client>=1\.37\.0-r32';/,
+      "the Dockerfile takes Alpine's packages: the self-host quickstart, docs/testing.md, deploy/selfhost/README.md and docs/managed-bring-up.md say which, and this guard's header says what it reads. The libxml2 RUN and the OpenSSL RUN went on 2026-12-21, with the move to the base's 3.24 build; when it carries busybox, busybox-binsh and ssl_client 1.37.0-r35 or later, the BusyBox RUN goes (its THE WAY OUT), and so does its entry in this guard",
+    ).toEqual([["'busybox>=1.37.0-r35'", "'busybox-binsh>=1.37.0-r35'", "'ssl_client>=1.37.0-r35'"]]);
+    // The BusyBox RUN for each of its three packages, at a floor, as the web image's BusyBox RUN reads them: before the
+    // add each must be older than 1.37.0-r35, after it 1.37.0-r35 or later, which it prints.
+    expect(apkRuns[0], 'the BusyBox RUN reads the three versions before the add and refuses any not older than 1.37.0-r35').toMatch(
+      /for pkg in busybox busybox-binsh ssl_client; do +was="\$\(installed "\$pkg"\)"; +if \[ -z "\$was" \] \|\| \[ "\$\(apk version -t "\$was" 1\.37\.0-r35\)" != '<' \]; then [^;]*; exit 1; fi; +done; +apk add --no-cache 'busybox>=1\.37\.0-r35' 'busybox-binsh>=1\.37\.0-r35' 'ssl_client>=1\.37\.0-r35';/,
     );
-    expect(apkRuns[2], 'and the three after it, which must be 1.37.0-r32 or later, and says which it took').toMatch(
-      /; +for pkg in busybox busybox-binsh ssl_client; do +now="\$\(installed "\$pkg"\)"; +if \[ -z "\$now" \] \|\| \[ "\$\(apk version -t "\$now" 1\.37\.0-r32\)" = '<' \]; then [^;]*; exit 1; fi; +echo "\$pkg \$now"; +done$/,
+    expect(apkRuns[0], 'and the three after it, which must be 1.37.0-r35 or later, and says which it took').toMatch(
+      /; +for pkg in busybox busybox-binsh ssl_client; do +now="\$\(installed "\$pkg"\)"; +if \[ -z "\$now" \] \|\| \[ "\$\(apk version -t "\$now" 1\.37\.0-r35\)" = '<' \]; then [^;]*; exit 1; fi; +echo "\$pkg \$now"; +done$/,
     );
-    expect(apkRuns[2], "and reads them from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
+    expect(apkRuns[0], "and reads them from apk's own database").toMatch(/\/lib\/apk\/db\/installed/);
     const pinned ='apk add --no-cache krb5-libs=1.22.3-r0 libxslt=1.1.43-r4';
     const apk = (to: string) => added(`RUN ${to}`);
     expect(apk(pinned), 'each package at its exact version, with --no-cache').toEqual([]);
@@ -668,70 +717,75 @@ describe('the Postgres of the deploy/compose stacks starts as uid 70, from an im
     expect(dockerfileProblems(moved)).toEqual(['USER 70:70 comes before the rm, which needs root']);
   });
 
-  // THE THREE INDEXES (2026-12-20). Alpine's mirror keeps only a package's newest build, and each platform's index is
-  // its own: that day x86_64's served BusyBox's three at 1.37.0-r35 and no longer r32, and aarch64's still at r32. Each
-  // RUN that asks apk for packages is run in order, as a build runs them, for both Dockerfiles.
+  // THE INDEXES (2026-12-21). Alpine's mirror keeps only a package's newest build, and each platform's index is its own:
+  // on the morning of 2026-12-20 x86_64's served BusyBox's three at 1.37.0-r35 and aarch64's still at r32, and since
+  // that evening both serve r35. The floor is r35 since 2026-12-21, so an index that serves only r32 builds nothing.
+  // Each RUN that asks apk for packages is run in order, as a build runs them, for both Dockerfiles, on the base's
+  // packages as BASE_PACKAGES models its 3.24 build of 2026-12-16.
   for (const dockerfile of [DOCKERFILE, APPLIANCE_DOCKERFILE]) {
-    it(`${dockerfile}: an index that serves only 1.37.0-r35 of BusyBox's three, as x86_64's did on 2026-12-20: the build takes r35`, () => {
-      const x86 = runApk(apkRunsOf(read(dockerfile)), X86_64);
-      expect(x86.stderr).toBe('');
-      expect(x86.status).toBe(0);
-      expect(x86.installed).toEqual({ ...BASE_PACKAGES, ...X86_64 });
-      for (const name of FLOORED) expect(x86.stdout, `the RUN does not say which build of ${name} it took`).toContain(`${name} 1.37.0-r35\n`);
+    it(`${dockerfile}: an index that serves 1.37.0-r35 of BusyBox's three, as both of Alpine's indexes do since 2026-12-20: the build takes r35 and nothing else`, () => {
+      const both = runApk(apkRunsOf(read(dockerfile)), SERVED);
+      expect(both.asked, 'apk is asked for the floor').toContain(`add --no-cache busybox>=${FLOOR} busybox-binsh>=${FLOOR} ssl_client>=${FLOOR}\n`);
+      expect(both.asked.split('\n').filter((l) => l.startsWith('add ')), 'apk is asked to add once').toHaveLength(1);
+      expect(both.stderr).toBe('');
+      expect(both.status).toBe(0);
+      expect(both.installed).toEqual({ ...BASE_PACKAGES, ...SERVED });
+      for (const name of FLOORED) expect(both.stdout, `the RUN does not say which build of ${name} it took`).toContain(`${name} 1.37.0-r35\n`);
     });
 
-    it(`${dockerfile}: an index that serves only 1.37.0-r32, as aarch64's still did that morning: the same floor takes r32`, () => {
-      const arm = runApk(apkRunsOf(read(dockerfile)), AARCH64);
-      expect(arm.asked, 'apk is asked for the floor, the one request both indexes answer').toContain(`add --no-cache busybox>=${FLOOR} busybox-binsh>=${FLOOR} ssl_client>=${FLOOR}\n`);
-      expect(arm.stderr).toBe('');
-      expect(arm.status).toBe(0);
-      expect(arm.installed).toEqual({ ...BASE_PACKAGES, ...AARCH64 });
-      for (const name of FLOORED) expect(arm.stdout, `the RUN does not say which build of ${name} it took`).toContain(`${name} 1.37.0-r32\n`);
+    it(`${dockerfile}: an index that serves a later build than the floor, 1.37.0-r36: the same floor takes it`, () => {
+      const later = runApk(apkRunsOf(read(dockerfile)), LATER);
+      expect(later.stderr).toBe('');
+      expect(later.status).toBe(0);
+      expect(later.installed).toEqual({ ...BASE_PACKAGES, ...LATER });
+      for (const name of FLOORED) expect(later.stdout, `the RUN does not say which build of ${name} it took`).toContain(`${name} 1.37.0-r36\n`);
     });
 
-    it(`${dockerfile}: an index that serves only 1.37.0-r31, older than the floor: the BusyBox RUN is refused at the add, with the floor named`, () => {
+    it(`${dockerfile}: an index that serves only 1.37.0-r32, the floor until 2026-12-21: the BusyBox RUN is refused at the add, with the floor named`, () => {
       const behind = runApk(apkRunsOf(read(dockerfile)), BEHIND);
       expect(behind.status).not.toBe(0);
       for (const name of FLOORED) expect(behind.stderr, name).toContain(`breaks: world[${name}>=${FLOOR}]`);
-      expect(behind.installed, "libxml2 and OpenSSL's two are taken, and BusyBox's three stay the base's").toEqual({ ...BASE_PACKAGES, libxml2: '2.13.9-r5', libcrypto3: '3.5.10-r0', libssl3: '3.5.10-r0' });
+      expect(behind.installed, "BusyBox's three stay the base's, and nothing else is taken").toEqual(BASE_PACKAGES);
       expect(behind.stdout).not.toMatch(/^busybox /m);
+    });
+
+    it(`${dockerfile}: a base that carries 1.37.0-r32 of the three, the floor until 2026-12-21: older than the floor, so the build takes r35`, () => {
+      const r32 = { ...BASE_PACKAGES, busybox: '1.37.0-r32', 'busybox-binsh': '1.37.0-r32', ssl_client: '1.37.0-r32' };
+      const moved = runApk(apkRunsOf(read(dockerfile)), SERVED, r32);
+      expect(moved.stderr).toBe('');
+      expect(moved.status).toBe(0);
+      expect(moved.installed).toEqual({ ...r32, ...SERVED });
     });
   }
 
-  it("the BusyBox RUN refuses a base that carries the fix and an add that left one below the floor, and the other RUNs still take one exact version", () => {
+  it('the BusyBox RUN refuses a base that carries the fix and an add that left one below the floor', () => {
     for (const dockerfile of [DOCKERFILE, APPLIANCE_DOCKERFILE]) {
       const run = busyboxRunOf(read(dockerfile));
       for (const name of FLOORED) {
         // The base carries the fix already, at the floor or past it: the RUN goes (THE WAY OUT), before it adds anything.
-        for (const carried of [FLOOR, '1.37.0-r35']) {
-          const fixed = runApk([run], X86_64, { ...BASE_PACKAGES, [name]: carried });
+        for (const carried of [FLOOR, '1.37.0-r36']) {
+          const fixed = runApk([run], SERVED, { ...BASE_PACKAGES, [name]: carried });
           expect(fixed.status, `${dockerfile}: ${name} ${carried}`).toBe(1);
           expect(fixed.stderr, `${dockerfile}: ${name} ${carried}`).toContain(`${name} is '${carried}' in the base, not older than ${FLOOR}: the base carries the fix, so this RUN goes (THE WAY OUT, above)`);
           expect(fixed.asked, `${dockerfile}: ${name} ${carried}: it added before it refused`).not.toMatch(/^add /m);
         }
         // A base without it at all: refused too, rather than installing it.
         const { [name]: _gone, ...without } = BASE_PACKAGES;
-        const missing = runApk([run], X86_64, without);
+        const missing = runApk([run], SERVED, without);
         expect(missing.status, `${dockerfile}: no ${name}`).toBe(1);
         expect(missing.stderr, `${dockerfile}: no ${name}`).toContain(`${name} is '' in the base`);
       }
       // An add that said yes and left the three where the base had them: below the floor, refused after it.
-      const stale = runApk([run], X86_64, BASE_PACKAGES, 'stale');
+      const stale = runApk([run], SERVED, BASE_PACKAGES, 'stale');
       expect(stale.status, dockerfile).toBe(1);
       expect(stale.stderr, dockerfile).toContain(`busybox is '1.37.0-r31' after the add, older than ${FLOOR}`);
       // A check cut out lets what it was for through: the after-check, then the before-check.
       const unchecked = run.replace(`"$(apk version -t "$now" ${FLOOR})" = '<'`, `"$(apk version -t "$now" ${FLOOR})" = 'never'`);
       expect(unchecked, dockerfile).not.toBe(run);
-      expect(runApk([unchecked], X86_64, BASE_PACKAGES, 'stale').status, `${dockerfile}: without its after-check the RUN takes an add that left the base's`).toBe(0);
+      expect(runApk([unchecked], SERVED, BASE_PACKAGES, 'stale').status, `${dockerfile}: without its after-check the RUN takes an add that left the base's`).toBe(0);
       const unasked = run.replace(`"$(apk version -t "$was" ${FLOOR})" != '<'`, `"$(apk version -t "$was" ${FLOOR})" = 'never'`);
       expect(unasked, dockerfile).not.toBe(run);
-      expect(runApk([unasked], X86_64, { ...BASE_PACKAGES, busybox: FLOOR }).stderr, `${dockerfile}: without its before-check the RUN adds on a base that has the fix`).not.toContain('carries the fix');
-      // libxml2 and OpenSSL's two still at one exact version: an index that serves a later build of either refuses its RUN.
-      for (const [name, later] of [['libxml2', '2.13.9-r6'], ['libssl3', '3.5.10-r1']] as const) {
-        const moved = runApk(apkRunsOf(read(dockerfile)), served('1.37.0-r35', { [name]: later }));
-        expect(moved.status, `${dockerfile}: ${name} ${later}`).not.toBe(0);
-        expect(moved.stderr, `${dockerfile}: ${name} ${later}`).toContain(`breaks: world[${name}=`);
-      }
+      expect(runApk([unasked], SERVED, { ...BASE_PACKAGES, busybox: FLOOR }).stderr, `${dockerfile}: without its before-check the RUN adds on a base that has the fix`).not.toContain('carries the fix');
     }
   });
 
@@ -1162,18 +1216,37 @@ function functionBody(run: string, name: string): string[] | null {
 
 interface ImagesWorkflow {
   on: { pull_request?: { paths?: string[] } };
-  jobs: Record<string, { if?: string; 'runs-on'?: string; permissions?: unknown; env?: Record<string, string>; steps?: Array<{ run?: string; uses?: string }> }>;
+  jobs: Record<
+    string,
+    {
+      name?: string;
+      if?: string;
+      'runs-on'?: string;
+      permissions?: unknown;
+      strategy?: { 'fail-fast'?: boolean; matrix?: { include?: Array<{ arch?: string; runner?: string }> } };
+      env?: Record<string, string>;
+      steps?: Array<{ run?: string; uses?: string; env?: Record<string, string> }>;
+    }
+  >;
 }
 
+/** The name the job's legs report under: every-pr-check-is-classified names it, and docs/testing.md its two legs. */
+const DATABASE_JOB_NAME = 'build (postgres, ${{ matrix.arch }})';
+/** One leg per platform, each on GitHub's runner of that platform, as the pooler's and the site's builds have. */
+const DATABASE_JOB_LEGS = ['amd64 on ubuntu-24.04', 'arm64 on ubuntu-24.04-arm'];
+
 /**
- * What is wrong with images.yml's `build (postgres)`, in words; empty when it
- * holds. It must build each database's image the way compose does on a
- * machine without it, start it, and check uid 70 and no gosu; and the
+ * What is wrong with images.yml's `build (postgres, <arch>)`, in words; empty
+ * when it holds. It must build each database's image the way compose does on
+ * a machine without it, start it, and check uid 70 and no gosu; and the
  * appliance's must start on a volume the official image initialised as root,
  * which every existing appliance has, and read back the row written there
  * (the review of T15b). Its statements are read as statements, not as lines
  * somewhere in the text: an `exit 0`, a `return`, an `|| true` or an `if
- * false` around a proof leaves every line in place and proves nothing.
+ * false` around a proof leaves every line in place and proves nothing. And it
+ * must do all of that once per platform, on a runner of that platform, check
+ * that the image it started is that platform's, and let neither leg cancel
+ * the other (workplan 0119, 2026-12-18).
  */
 function databaseJobProblems(text: string): string[] {
   const problems: string[] = [];
@@ -1181,8 +1254,15 @@ function databaseJobProblems(text: string): string[] {
   if (!images.on.pull_request?.paths?.includes('deploy/**')) problems.push('images.yml no longer runs on a pull request that touches deploy/');
   const job = images.jobs['database'];
   if (!job) return [...problems, 'images.yml has no `database` job'];
+  if (job.name !== DATABASE_JOB_NAME) problems.push(`its name is ${String(job.name)}, not ${DATABASE_JOB_NAME}, which every-pr-check-is-classified and docs/testing.md name`);
   if (job.if !== "github.event_name == 'pull_request'") problems.push(`the job runs on ${String(job.if)}, not on a pull request only`);
-  if (!/^ubuntu-/.test(job['runs-on'] ?? '')) problems.push(`the job runs on ${String(job['runs-on'])}, not a GitHub-hosted Ubuntu runner`);
+  // Each platform's packages come from an index of its own, and one can serve a version before the other does.
+  const legs = (job.strategy?.matrix?.include ?? []).map((l) => `${String(l.arch)} on ${String(l.runner)}`);
+  if (JSON.stringify(legs) !== JSON.stringify(DATABASE_JOB_LEGS)) {
+    problems.push(`it builds ${JSON.stringify(legs)}, not amd64 and arm64, each natively on GitHub's runner of that platform: Alpine serves each platform's packages from an index of its own`);
+  }
+  if (job['runs-on'] !== '${{ matrix.runner }}') problems.push(`the job runs on ${String(job['runs-on'])}, not on its leg's own runner, GitHub's for that platform`);
+  if (job.strategy?.['fail-fast'] !== false) problems.push('a leg that fails cancels the other (`fail-fast` is not false), and one platform that cannot build says nothing about the other');
   if (JSON.stringify(job.permissions) !== JSON.stringify({ contents: 'read' })) problems.push(`the job's permissions are ${JSON.stringify(job.permissions)}, not contents: read`);
   const steps = job.steps ?? [];
   if (/docker (?:image )?build\b|\bbuild api\b|compose[^\n]* build\b/.test(steps.map((s) => s.run ?? '').join('\n'))) {
@@ -1199,6 +1279,13 @@ function databaseJobProblems(text: string): string[] {
     problems.push(`prove() does not begin by starting the file's postgres the way compose does, building it where it is missing: ${JSON.stringify(prove.slice(0, 2))}`);
   }
   if (!prove.some((l) => l.includes('{{.Config.User}}'))) problems.push('it does not check what built');
+  // The image a leg started is its own platform's: the step is told the leg's, and fails on any other.
+  if (proving[0]!.env?.['ARCH'] !== '${{ matrix.arch }}') problems.push(`the step's ARCH is ${String(proving[0]!.env?.['ARCH'])}, not its leg's platform`);
+  const asked = prove.indexOf(`platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")"`);
+  const refused = prove.indexOf('if [ "$platform" != "linux/${ARCH}" ]; then');
+  if (asked < 0 || refused < asked || !(prove[refused + 1] ?? '').startsWith('echo "::error::') || prove[refused + 2] !== 'exit 1' || prove[refused + 3] !== 'fi') {
+    problems.push("prove() does not check that the image it started is its leg's own platform's");
+  }
   if (!prove.some((l) => l.includes('/proc/1/status'))) problems.push('it does not check the server and the data are uid 70');
   if (!prove.some((l) => l.includes('/usr/local/bin/gosu'))) problems.push('it does not check gosu is gone');
   // The volume every existing appliance has: initialised by the Dockerfile's own base, as root, with a row in it.
@@ -1233,6 +1320,105 @@ function databaseJobProblems(text: string): string[] {
     const got = topLevel(run);
     if (JSON.stringify(got) !== JSON.stringify(want)) problems.push(`the step's own statements are ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
   }
+  return problems;
+}
+
+/** Where the `database` job's text starts and ends in images.yml: from its key to the next job's, or the end of the file. */
+function databaseJobSpan(text: string): { start: number; end: number } {
+  const start = text.indexOf('\n  database:\n') + 1;
+  const next = /^ {2}[\w-]+:\n/m.exec(text.slice(start + 1));
+  return { start, end: next ? start + 1 + next.index : text.length };
+}
+
+/**
+ * A stand-in `docker` for the job's step, as a shell function ahead of it.
+ * Every call is logged. Compose brings the service up; the image it built is
+ * PLATFORM's and runs as 70:70; every exec succeeds, and the row written as
+ * root reads back. `sleep` returns. Anything else it is asked fails the step.
+ */
+const STUBS = String.raw`docker() {
+  printf '%s\n' "$*" >> "$DOCKER_LOG"
+  case "$*" in
+    'compose -f '*' up -d --wait postgres') return 0 ;;
+    'compose -f '*' ps -q postgres') echo 0123456789ab ;;
+    'inspect --format {{.Config.Image}} 0123456789ab') echo localhost/postgres:stub ;;
+    'image inspect --format {{.Config.User}} localhost/postgres:stub') echo 70:70 ;;
+    'image inspect --format {{.Os}}/{{.Architecture}} localhost/postgres:stub') echo "$PLATFORM" ;;
+    'compose -f '*' config --format json') echo '{"name":"stub","volumes":{"pgdata":{"name":"stub_pgdata"}}}' ;;
+    'compose -f '*' exec -T postgres psql '*'select note from before_the_build') echo 'written as root' ;;
+    'compose -f '*' exec -T postgres '*) return 0 ;;
+    'volume create '*|'run -d --name root-initialised '*|'exec root-initialised '*|'stop root-initialised'|'rm root-initialised') return 0 ;;
+    *) echo "unexpected: docker $*" >&2; return 3 ;;
+  esac
+}
+sleep() { :; }
+`;
+
+/** Runs the job's step as GitHub runs it (bash -eo pipefail), in this checkout, after the stubs, with the job's own env. */
+function runStep(text: string, answers: Record<string, string>): { status: number; out: string; docker: string[] } {
+  const job = (parseYaml(text) as ImagesWorkflow).jobs['database'];
+  const run = (job?.steps ?? []).find((s) => (s.run ?? '').split('\n').includes('prove() {'))?.run ?? '';
+  const dir = mkdtempSync(join(tmpdir(), 'database-step-'));
+  try {
+    const script = join(dir, 'step.sh');
+    writeFileSync(script, `${STUBS}${run}`);
+    const log = join(dir, 'docker.log');
+    writeFileSync(log, '');
+    const r = spawnSync('bash', ['--noprofile', '--norc', '-eo', 'pipefail', script], {
+      cwd: REPO_ROOT,
+      encoding: 'utf8',
+      env: { PATH: process.env['PATH'] ?? '/usr/bin:/bin', HOME: dir, CI: 'true', GITHUB_ACTIONS: 'true', BUILD_CHECK_POSTGRES_PASSWORD: 'stub', ...job?.env, DOCKER_LOG: log, ...answers },
+    });
+    return { status: r.status ?? -1, out: `${r.stdout ?? ''}${r.stderr ?? ''}`, docker: readFileSync(log, 'utf8').split('\n').filter(Boolean) };
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * What is wrong with the verdict of the job's step, in words; empty when it
+ * holds. Each leg must pass an image of its own platform, both builds and
+ * the row read back, and fail one of the other's, saying so, before it asks
+ * that image anything; and a step that is not told its leg must not pass.
+ */
+function verdictProblems(text: string): string[] {
+  const problems: string[] = [];
+  for (const [arch, other] of [
+    ['amd64', 'arm64'],
+    ['arm64', 'amd64'],
+  ] as const) {
+    const own = runStep(text, { ARCH: arch, PLATFORM: `linux/${arch}` });
+    const started = own.out.split('\n').filter((l) => l.includes(`: built and started localhost/postgres:stub, linux/${arch}, whose user is '70:70'`));
+    if (own.status !== 0 || started.length !== 2 || !own.out.includes('the row written as root reads back as uid 70')) {
+      problems.push(`on the ${arch} leg, with both builds of its own platform, the step exits ${own.status} and says:\n${own.out}`);
+    }
+    const others = runStep(text, { ARCH: arch, PLATFORM: `linux/${other}` });
+    if (others.status === 0) problems.push(`on the ${arch} leg, with an image of linux/${other}, the step exits 0`);
+    else if (!others.out.includes(`is linux/${other}, not linux/${arch}`)) problems.push(`on the ${arch} leg, with an image of linux/${other}, the step fails without saying why:\n${others.out}`);
+    else if (others.docker.some((call) => / exec /.test(call))) problems.push(`on the ${arch} leg, the step asks an image of linux/${other} before it refuses it`);
+  }
+  const untold = runStep(text, { PLATFORM: 'linux/amd64' });
+  if (untold.status === 0) problems.push("without its leg's platform (ARCH), the step exits 0");
+  return problems;
+}
+
+/**
+ * What docs/testing.md says wrongly of the job's checks, in words; empty when
+ * it names them as they report. Its paragraph of what not to require is what
+ * a person setting the ruleset reads: a check named there, or required from
+ * it, that nothing reports leaves every pull request waiting for it.
+ */
+function checkNameProblems(doc: string): string[] {
+  const problems: string[] = [];
+  const named = (arch: string) => `\`${DATABASE_JOB_NAME.replace('${{ matrix.arch }}', arch)}\``;
+  for (const arch of ['amd64', 'arm64']) {
+    if (!doc.includes(named(arch))) problems.push(`docs/testing.md does not name ${named(arch)} where it says what images.yml runs`);
+  }
+  const paragraph = doc.slice(Math.max(0, doc.indexOf('Do **not** require'))).split('\n\n')[0] ?? '';
+  if (!paragraph.startsWith('Do **not** require') || !paragraph.includes(named('amd64|arm64'))) {
+    problems.push(`docs/testing.md's paragraph of what not to require does not name ${named('amd64|arm64')}`);
+  }
+  if (doc.includes('build (postgres)')) problems.push('docs/testing.md names `build (postgres)`, which nothing reports since 2026-12-18');
   return problems;
 }
 
@@ -1333,7 +1519,7 @@ describe("nothing builds the databases' image again while the machine has it", (
     expect(lift('up_wait'), 'up_wait builds what its services need').toMatch(/"\$\{COMPOSE\[@\]\}" up -d --wait "\$@"/);
   });
 
-  it('a pull request that touches deploy/ builds both Dockerfiles with compose, and starts each result as uid 70', () => {
+  it('a pull request that touches deploy/ builds both Dockerfiles with compose, on amd64 and on arm64, and starts each result as uid 70', () => {
     expect(databaseJobProblems(read('.github/workflows/images.yml'))).toEqual([]);
     // Each Dockerfile through a compose file that builds it: dev.yml's, and the appliance's (0146 T15b).
     for (const [build, file] of [
@@ -1342,6 +1528,65 @@ describe("nothing builds the databases' image again while the machine has it", (
     ] as const) {
       expect(build.built.some((k) => k.startsWith(`${file}:`)), `${file} does not run ${build.dockerfile}`).toBe(true);
     }
+  });
+
+  it('refuses the job on one platform, a leg that cancels the other, and a leg that does not check whose packages it built (workplan 0119, 2026-12-18)', () => {
+    const real = read('.github/workflows/images.yml');
+    // Each change is made in the `database` job alone: the pooler's and the site's jobs after it carry the same lines.
+    const { start, end } = databaseJobSpan(real);
+    expect(real.slice(start, start + 12)).toBe('  database:\n');
+    const swap = (from: RegExp, to: string) => {
+      const hit = from.exec(real);
+      if (!hit) throw new Error(`${String(from)} matched nothing`);
+      expect(hit.index, `${String(from)} does not start at the database job`).toBe(start);
+      expect(hit.index + hit[0].length, `${String(from)} reached past the database job`).toBeLessThanOrEqual(end);
+      return databaseJobProblems(real.replace(from, to));
+    };
+    // The one amd64 leg the job was until 2026-12-18, under the name it had.
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {4}name: )build \(postgres, \$\{\{ matrix\.arch \}\}\)\n/m, '$1build (postgres)\n')).toEqual([expect.stringContaining('every-pr-check-is-classified')]);
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {10}- arch: amd64\n {12}runner: ubuntu-24\.04\n) {10}- arch: arm64\n {12}runner: ubuntu-24\.04-arm\n/m, '$1')).toEqual([expect.stringContaining('each natively')]);
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {4}runs-on: )\$\{\{ matrix\.runner \}\}\n/m, '$1ubuntu-24.04\n')).toEqual([expect.stringContaining("not on its leg's own runner")]);
+    // A leg named for one platform on the other's runner, or on a machine that is not GitHub's.
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {10}- arch: arm64\n {12}runner: )ubuntu-24\.04-arm\n/m, '$1ubuntu-24.04\n')).toEqual([expect.stringContaining('each natively')]);
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {10}- arch: arm64\n {12}runner: )ubuntu-24\.04-arm\n/m, '$1self-hosted\n')).toEqual([expect.stringContaining('each natively')]);
+    // GitHub cancels a matrix's other legs when one fails, unless it is told not to.
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {4}strategy:\n) {6}fail-fast: false\n/m, '$1')).toEqual([expect.stringContaining('cancels the other')]);
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {6}fail-fast: )false\n/m, '$1true\n')).toEqual([expect.stringContaining('cancels the other')]);
+    // A leg that starts whatever was built, whoever's packages it took.
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {10}ARCH: )\$\{\{ matrix\.arch \}\}\n/m, '$1amd64\n')).toEqual([expect.stringContaining("not its leg's platform")]);
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {12})if \[ "\$platform" != "linux\/\$\{ARCH\}" \]; then\n/m, '$1if false; then\n')).toEqual([expect.stringContaining("its leg's own platform's")]);
+    expect(swap(/^( {2}database:\n(?:.*\n)*? {12}if \[ "\$platform" != "linux\/\$\{ARCH\}" \]; then\n.*\n) {14}exit 1\n/m, '$1              true\n')).toEqual([expect.stringContaining("its leg's own platform's")]);
+  });
+
+  it("each leg passes an image of its own platform and fails one of the other's: the step run in this guard, against a stand-in docker", () => {
+    const real = read('.github/workflows/images.yml');
+    expect(verdictProblems(real)).toEqual([]);
+    // The step without the check, and with one that asks for amd64 whichever leg runs it. The first such line in the file is this job's.
+    const check = 'if [ "$platform" != "linux/${ARCH}" ]; then\n';
+    const { start, end } = databaseJobSpan(real);
+    expect(real.indexOf(check), 'the database job has no such check').toBeGreaterThan(start);
+    expect(real.indexOf(check), 'the database job has no such check').toBeLessThan(end);
+    expect(verdictProblems(real.replace(check, 'if false; then\n'))).toEqual([
+      'on the amd64 leg, with an image of linux/arm64, the step exits 0',
+      'on the arm64 leg, with an image of linux/amd64, the step exits 0',
+      "without its leg's platform (ARCH), the step exits 0",
+    ]);
+    expect(verdictProblems(real.replace(check, 'if [ "$platform" != "linux/amd64" ]; then\n'))).toEqual([
+      expect.stringMatching(/^on the arm64 leg, with both builds of its own platform, the step exits 1 and says:/),
+      'on the arm64 leg, with an image of linux/amd64, the step exits 0',
+      "without its leg's platform (ARCH), the step exits 0",
+    ]);
+  }, 60_000);
+
+  it('docs/testing.md names the two legs, and nowhere the one check that reports no more', () => {
+    const doc = read('docs/testing.md');
+    expect(checkNameProblems(doc)).toEqual([]);
+    const said = (from: string, to: string) => {
+      expect(doc.split(from), `docs/testing.md does not say ${from} once`).toHaveLength(2);
+      return checkNameProblems(doc.replace(from, to));
+    };
+    expect(said('`build (postgres, amd64|arm64)`', '`build (postgres)`')).toEqual([expect.stringContaining('what not to require'), expect.stringContaining('nothing reports')]);
+    expect(said('`build (postgres, arm64)`', '`build (postgres)`')).toEqual([expect.stringContaining('does not name `build (postgres, arm64)`'), expect.stringContaining('nothing reports')]);
   });
 
   it('refuses a job that skips a proof, starts the appliance on a new volume only, or builds the image itself (the review of T15b)', () => {

@@ -34,7 +34,32 @@
  * three at 1.37.0-r32 or later, as the web image does, and the other seven
  * still at their exact versions. What a floor gives up: the image's name no
  * longer says which BusyBox build it holds. The RUN prints what it took, and
- * images.yml's job reads it back. This holds:
+ * images.yml's job reads it back.
+ *
+ * THE FLOOR AT 1.37.0-r35 (2026-12-21, for alpha.35). Since the evening of
+ * 2026-12-20 both of Alpine's indexes serve 1.37.0-r35 of the three, the
+ * build that also carries Alpine's fixes for CVE-2026-38754 (r33) and
+ * CVE-2026-124747 (r35), and the image scan of alpha.34's commit (Security
+ * Scan run 50691309965), which built this image on arm64, read no finding in
+ * it. A floor at r32 took r35 only because the mirror served nothing older.
+ * So the floor is r35: every build carries those fixes, and an index that
+ * serves only r32 is refused at the add.
+ *
+ * UPSTREAM'S v1.26.2-p0 (2026-12-21, for alpha.35). Dependabot moved the base
+ * to `edoburu/pgbouncer:v1.26.2-p0` (#2440), PgBouncer 1.26.2. Its build
+ * stopped at the first RUN on both platforms (Images run 50745000664, and
+ * the image scan's arm64 build, Security Scan run 50745000805): the base
+ * carries libpq 18.7-r0, the version the RUN named, and busybox,
+ * busybox-binsh and libcrypto3 older than the RUN's. Its first layer is
+ * alpine:3.24.4's root filesystem, with musl and musl-utils 1.2.6-r3, and
+ * its second adds PostgreSQL's client (the Dockerfile's header). So libpq,
+ * the client and musl's two left the RUN, PINS and images.yml's check, as
+ * THE WAY OUT says, and the RUN takes six: BusyBox's three at their floor,
+ * and libcrypto3, libssl3 and zlib at their exact versions. The builds of
+ * the pull request that made the move, and its image scan, are the check on
+ * the four. The last RUN asks for PgBouncer 1.26.2, and for psql 18.7, the
+ * base's own client now, and the guard refuses a base older than 1.26.2,
+ * the release of the base Dependabot offered. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE AND TWO RUNS. One FROM,
  *    `edoburu/pgbouncer:v<x.y.z>-p<n>` by tag and index digest; since
@@ -46,25 +71,30 @@
  *    hashes the instruction lines and nothing else, and the directory also
  *    holds the pooler's configuration), and no ENTRYPOINT, CMD or ENV, which
  *    would make the image's interface other than upstream's;
- *  - THE FIRST RUN TAKES SEVEN AT THE EXACT VERSIONS IT NAMES, AND BUSYBOX'S
- *    THREE AT A FLOOR. apk is asked for `add --no-cache name=version …` and
+ *  - THE FIRST RUN TAKES THREE AT THE EXACT VERSIONS IT NAMES (SEVEN UNTIL
+ *    2026-12-21), AND BUSYBOX'S THREE AT A FLOOR. apk is asked for `add
+ *    --no-cache name=version …` and
  *    `version -t` and nothing else: never an upgrade or another repository,
  *    and a floor, `'name>=version'`, quoted, for busybox, busybox-binsh and
  *    ssl_client alone. This guard runs the RUN on a stand-in package
  *    database and a stand-in apk that serves one build of each package, as
- *    Alpine's mirror does: it takes the ten and nothing else, BusyBox's three
- *    at whichever build at or past 1.37.0-r32 the mirror serves (r35 as
- *    x86_64's index did on 2026-12-20, r32 as aarch64's still did), refuses
- *    one that serves only an older build, refuses a base that already
- *    carries any one of the ten before it installs (upstream's image has
+ *    Alpine's mirror does: it takes the six and nothing else, BusyBox's three
+ *    at whichever build at or past 1.37.0-r35 the mirror serves (r35, as
+ *    both indexes do since 2026-12-20, or a later one), refuses one that
+ *    serves only an older build (r32, as aarch64's still did on the morning
+ *    of 2026-12-20), refuses a base that already
+ *    carries any one of the six before it installs (upstream's image has
  *    that fix, and the build is on its way out), says what to do when apk
  *    cannot install them, and refuses an install that moved anything else,
- *    took one of the seven at another build or left one of BusyBox's three
+ *    took one of the three at another build or left one of BusyBox's three
  *    below its floor;
  *  - THE SECOND RUN PROVES THE USER AND WHAT STARTS. Run here against
  *    stand-ins too: as anybody but postgres, uid 70, with a pooler that is
- *    not the FROM's release, or with a psql that is not the client the first
- *    RUN names, it fails;
+ *    not the FROM's release, or with a psql that is not the client upstream's
+ *    image carries (the first RUN took it until 2026-12-21), it fails;
+ *  - THE BASE IS PGBOUNCER 1.26.2 OR LATER (2026-12-21): the release of the
+ *    base Dependabot offered (#2440), which this change was built and
+ *    checked against; an older base is a move back;
  *  - managed.yml runs it as `localhost/pgbouncer:<builtTag>`, with `build:
  *    ./pgbouncer` and `pull_policy: never`, no `user:`, and a healthcheck
  *    that still runs psql; no other service runs the pooler's image, pulled
@@ -79,10 +109,10 @@
  *    checks': the step is run here against a stub docker that answers as the
  *    build should, and then wrongly in turn (another user, another command,
  *    another platform, a pooler that never answers, a package at its old
- *    version, one of the seven at a later build, one of BusyBox's three
- *    below its floor, an apk that compares nothing, process 1 as root or as
- *    a shell, no pool), and must fail each, and must pass BusyBox's three at
- *    r35 as at r32;
+ *    version, one of the three at a later build, one of BusyBox's three
+ *    below its floor, r32 among them, an apk that compares nothing, process
+ *    1 as root or as a shell, no pool), and must fail each, and must pass
+ *    BusyBox's three at a later build than their floor as at the floor;
  *  - Dependabot reads the directory in an entry of its own, which leaves a
  *    major to the owner. Its pull request is where the way out shows for a
  *    newer PgBouncer. A rebuild of the same PgBouncer is tagged `-p<n+1>`,
@@ -123,21 +153,31 @@ const NAME = 'localhost/pgbouncer';
  * later for FLOORED.
  */
 const PINS: Readonly<Record<string, string>> = {
-  busybox: '1.37.0-r32',
-  'busybox-binsh': '1.37.0-r32',
+  busybox: '1.37.0-r35',
+  'busybox-binsh': '1.37.0-r35',
   libcrypto3: '3.5.10-r0',
-  libpq: '18.7-r0',
   libssl3: '3.5.10-r0',
-  musl: '1.2.6-r3',
-  'musl-utils': '1.2.6-r3',
-  'postgresql18-client': '18.7-r0',
-  ssl_client: '1.37.0-r32',
+  ssl_client: '1.37.0-r35',
   zlib: '1.4-r0',
 };
 /**
+ * The client the last RUN asks psql for: PostgreSQL 18.7's, which the first
+ * RUN took from Alpine's mirror as postgresql18-client 18.7-r0 until
+ * 2026-12-21, and upstream's v1.26.2-p0 installs since (the Dockerfile's
+ * header, UPSTREAM'S v1.26.2-p0). managed.yml's healthcheck runs it.
+ */
+const CLIENT = '18.7';
+/**
+ * The oldest PgBouncer the FROM may name (2026-12-21): 1.26.2, the release of
+ * the base Dependabot offered (#2440), which this change was built and
+ * checked against. A base before it is a move back.
+ */
+const RELEASE_FLOOR = '1.26.2';
+/**
  * The packages of PINS the RUN takes at their version or later, a floor, and
- * not at one exact version: BusyBox's three, since 2026-12-20 (the
- * Dockerfile's header, A FLOOR FOR BUSYBOX'S THREE).
+ * not at one exact version: BusyBox's three, since 2026-12-20, and at
+ * 1.37.0-r35 since 2026-12-21 (the Dockerfile's header, A FLOOR FOR
+ * BUSYBOX'S THREE).
  */
 const FLOORED: ReadonlySet<string> = new Set(['busybox', 'busybox-binsh', 'ssl_client']);
 const NAMED = Object.entries(PINS).map(([name, version]) => `${name}=${version}`);
@@ -153,7 +193,7 @@ const WHY_A_FLOOR =
 /**
  * Alpine's mirror as the stand-in apk serves it: one build of each package,
  * its newest. `busybox` is the build of BusyBox's three; the rest is what
- * the RUN names, which both of Alpine's indexes served on 2026-12-20.
+ * the RUN names, which both of Alpine's indexes serve.
  */
 const served = (busybox: string, rest: Readonly<Record<string, string>> = {}): Record<string, string> => ({
   ...PINS,
@@ -162,35 +202,43 @@ const served = (busybox: string, rest: Readonly<Record<string, string>> = {}): R
   ssl_client: busybox,
   ...rest,
 });
-/** Alpine's x86_64 index on 2026-12-20: BusyBox's three at 1.37.0-r35 and no longer r32 (every amd64 build that asked for r32 failed). */
-const X86_64 = served('1.37.0-r35');
-/** Alpine's aarch64 index on the morning of 2026-12-20: still r32 (images.yml's arm64 builds of a pull request took it at 09:12 UTC). */
-const AARCH64 = served('1.37.0-r32');
-/** An index that serves only an older build than the floor. */
-const BEHIND = served('1.37.0-r31');
+/** Alpine's x86_64 and aarch64 indexes since the evening of 2026-12-20: BusyBox's three at 1.37.0-r35 (#2436's builds took it on both platforms). */
+const SERVED = served('1.37.0-r35');
+/** A later build than the floor, which the mirror will serve one day in r35's place: the floor takes it. */
+const LATER = served('1.37.0-r36');
+/** An index that serves only 1.37.0-r32, the floor until 2026-12-21, as Alpine's aarch64 index did on the morning of 2026-12-20: older than the floor. */
+const BEHIND = served('1.37.0-r32');
 
 /**
  * The base's packages as the RUN reads them, from /lib/apk/db/installed: the
- * ten it moves at the versions `488422e3…` carries, and three it must leave
- * alone, which the client or the pooler need (read from both platform images'
- * layers on 2026-11-13; 25 packages, the same on both; libssl3 at the version
- * the image scan read on 2026-12-01, libcrypto3's own; busybox, busybox-binsh
- * and ssl_client at the version the image scan read on 2026-12-02).
+ * six it moves and seven it must leave alone, a model of `001ba850…`,
+ * upstream's v1.26.2-p0, and not a reading of it. What this repository's
+ * runs show of it: libpq at 18.7-r0, and busybox, busybox-binsh and
+ * libcrypto3 older than the RUN's, on both platforms (Images run
+ * 50745000664). By its history on Docker Hub it is alpine:3.24.4's root
+ * filesystem, with musl and musl-utils 1.2.6-r3 (the Dockerfile's header),
+ * and `apk add --no-cache libevent postgresql-client` (pushed 2026-12-17),
+ * the client with its libpq. The other versions stand for builds older than
+ * the RUN's. libevent, postgresql-common and readline stand for what the
+ * client and the pooler need; the RUN must leave them, and musl's two and
+ * the client's, alone. Until 2026-12-21 the base was
+ * `488422e3…`, v1.26.1-p0 on Alpine 3.24.2, which carried all ten at older
+ * builds (read from both platform images' layers on 2026-11-13).
  */
 const BASE_PACKAGES: Readonly<Record<string, string>> = {
   busybox: '1.37.0-r31',
   'busybox-binsh': '1.37.0-r31',
-  libcrypto3: '3.5.8-r0',
+  libcrypto3: '3.5.9-r0',
   libevent: '2.1.13-r0',
-  libpq: '18.6-r0',
-  libssl3: '3.5.8-r0',
-  musl: '1.2.6-r2',
-  'musl-utils': '1.2.6-r2',
+  libpq: '18.7-r0',
+  libssl3: '3.5.9-r0',
+  musl: '1.2.6-r3',
+  'musl-utils': '1.2.6-r3',
   'postgresql-common': '1.3-r0',
-  'postgresql18-client': '18.6-r0',
+  'postgresql18-client': '18.7-r0',
   readline: '8.3.3-r1',
   ssl_client: '1.37.0-r31',
-  zlib: '1.3.2-r0',
+  zlib: '1.3.2-r1',
 };
 
 const isInstruction = (line: string) => !/^\s*(#|$)/.test(line);
@@ -271,7 +319,10 @@ function dockerfileProblems(text: string): string[] {
   const release = base ? releaseOf(base.tag) : null;
   if (base) {
     if (base.repo !== UPSTREAM) problems.push(`it builds on ${base.repo}, not ${UPSTREAM}`);
-    if (!release) problems.push(`its base is ${base.tag}, not an exact release of upstream's image (\`v1.26.1-p0\`)`);
+    if (!release) problems.push(`its base is ${base.tag}, not an exact release of upstream's image (\`v1.26.2-p0\`)`);
+    else if (release.localeCompare(RELEASE_FLOOR, 'en', { numeric: true }) < 0) {
+      problems.push(`its base is PgBouncer ${release}, older than ${RELEASE_FLOOR}, the release of the base Dependabot offered in #2440, which this change was built and checked against`);
+    }
   }
   for (const line of text.split('\n')) {
     if (!/^\s*#\s*[a-z][a-z0-9]*\s*=/i.test(line)) break;
@@ -300,8 +351,7 @@ function dockerfileProblems(text: string): string[] {
   if (!pooler) problems.push('the last RUN does not ask pgbouncer for one release');
   else if (release && pooler !== release) problems.push(`the last RUN asks pgbouncer for ${pooler}, and the FROM is PgBouncer ${release}: re-read the header, the new image's packages and its NEWS, and move the RUNs with it`);
   const client = /\[ "\$client" = 'psql \(PostgreSQL\) ([\d.]+)' \] \|\|/.exec(proof)?.[1];
-  const installed = PINS['postgresql18-client']!.replace(/-r\d+$/, '');
-  if (client !== installed) problems.push(`the last RUN asks psql for ${String(client)}, and the first installs the client of ${installed}`);
+  if (client !== CLIENT) problems.push(`the last RUN asks psql for ${String(client)}, and the client upstream's image installs is ${CLIENT}'s (CLIENT)`);
   return problems;
 }
 
@@ -368,7 +418,7 @@ function runsOf(dockerfile: string): [string, string] {
 
 /**
  * Runs the packages' RUN on a package database of `base` and the stand-in
- * apk, which serves `index` (AARCH64's unless given; in `more` it also moves
+ * apk, which serves `index` (SERVED unless given; in `more` it also moves
  * `more`, in `stale` it installs nothing): what it exited with, what it
  * said, what it asked apk and what it left installed.
  */
@@ -377,7 +427,7 @@ function runPackages(
   mode: 'ok' | 'more' | 'stale',
   base: Readonly<Record<string, string>> = BASE_PACKAGES,
   more = 'libevent=2.1.13-r1',
-  index: Readonly<Record<string, string>> = AARCH64,
+  index: Readonly<Record<string, string>> = SERVED,
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'pooler-apk-'));
   try {
@@ -423,7 +473,7 @@ function runProof(dockerfile: string, answers: { user?: string; uid?: string; po
         PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`,
         STUB_USER: answers.user ?? 'postgres',
         STUB_UID: answers.uid ?? '70',
-        STUB_POOLER: answers.pooler ?? 'PgBouncer 1.26.1',
+        STUB_POOLER: answers.pooler ?? 'PgBouncer 1.26.2',
         STUB_CLIENT: answers.client ?? 'psql (PostgreSQL) 18.7',
       },
     });
@@ -624,8 +674,8 @@ const RIGHT: Readonly<Record<string, string>> = {
   POOLS: 'pgbouncer|pgbouncer|1|0|0|0|0|0|0|0|0|0|0|statement|0',
 };
 
-/** RIGHT's packages with BusyBox's three at 1.37.0-r35, as an amd64 build takes them since 2026-12-20. */
-const BUSYBOX_R35 = RIGHT['PACKAGES']!.replace(/^(busybox|busybox-binsh|ssl_client)=1\.37\.0-r32$/gm, '$1=1.37.0-r35');
+/** RIGHT's packages with BusyBox's three at 1.37.0-r36, a later build than their floor, which the mirror will serve one day. */
+const BUSYBOX_LATER = RIGHT['PACKAGES']!.replace(/^(busybox|busybox-binsh|ssl_client)=1\.37\.0-r35$/gm, '$1=1.37.0-r36');
 
 /** Wrong answers, each given to the step in a run of its own: none may pass. */
 const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, string>]> = [
@@ -634,9 +684,10 @@ const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, strin
   ['a build whose entrypoint is not upstream\'s', { WRONG_FIELD: 'Entrypoint' }],
   ['a build for another platform', { PLATFORM: 'linux/arm64' }],
   ['a pooler that never passes the healthcheck', { HEALTH: '1' }],
-  ['a package still at the base\'s version', { PACKAGES: RIGHT['PACKAGES']!.replace('zlib=1.4-r0', 'zlib=1.3.2-r0') }],
-  ['zlib at a later build than its Dockerfile names', { PACKAGES: BUSYBOX_R35.replace('zlib=1.4-r0', 'zlib=1.4-r1') }],
-  ["one of BusyBox's three below its floor", { PACKAGES: RIGHT['PACKAGES']!.replace('busybox=1.37.0-r32', 'busybox=1.37.0-r31') }],
+  ['a package still at the base\'s version', { PACKAGES: RIGHT['PACKAGES']!.replace('zlib=1.4-r0', 'zlib=1.3.2-r1') }],
+  ['zlib at a later build than its Dockerfile names', { PACKAGES: BUSYBOX_LATER.replace('zlib=1.4-r0', 'zlib=1.4-r1') }],
+  ["one of BusyBox's three below its floor", { PACKAGES: RIGHT['PACKAGES']!.replace('busybox=1.37.0-r35', 'busybox=1.37.0-r31') }],
+  ["one of BusyBox's three at 1.37.0-r32, the floor until 2026-12-21", { PACKAGES: RIGHT['PACKAGES']!.replace('ssl_client=1.37.0-r35', 'ssl_client=1.37.0-r32') }],
   ["one of BusyBox's three the image does not carry", { PACKAGES: RIGHT['PACKAGES']!.replace(/^ssl_client=.*\n?/m, '') }],
   ['an exec that reads no package database', { PACKAGES: '' }],
   ['an image whose apk compares nothing', { APK_ANSWERS: 'no' }],
@@ -670,10 +721,10 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   const want = `${NAME}:${builtTag(dockerfile)}`;
   const right = runStep(run);
   if (right.status !== 0 || /^::error::/m.test(right.out)) return [`with a build as it should be, the step exits ${right.status}:\n${right.out}`];
-  // BusyBox's three past their floor, as an amd64 build takes them since 2026-12-20: what the floor is for, and the step says which build it read.
-  const later = runStep(run, { PACKAGES: BUSYBOX_R35 });
-  if (later.status !== 0 || /^::error::/m.test(later.out)) return [`with BusyBox's three at 1.37.0-r35, the step exits ${later.status}: their floor takes a later build\n${later.out}`];
-  if (!later.out.includes('busybox=1.37.0-r35') || !right.out.includes('busybox=1.37.0-r32')) return [`the step does not say which build of BusyBox the image carries:\n${later.out}`];
+  // BusyBox's three past their floor, as a build takes them once the mirror serves a later one: what the floor is for, and the step says which build it read.
+  const later = runStep(run, { PACKAGES: BUSYBOX_LATER });
+  if (later.status !== 0 || /^::error::/m.test(later.out)) return [`with BusyBox's three at 1.37.0-r36, the step exits ${later.status}: their floor takes a later build\n${later.out}`];
+  if (!later.out.includes('busybox=1.37.0-r36') || !right.out.includes('busybox=1.37.0-r35')) return [`the step does not say which build of BusyBox the image carries:\n${later.out}`];
   if (!right.docker.includes(`build --pull --progress=plain --tag ${want} ${CONTEXT}`)) return [`the step does not build ${CONTEXT} as ${want}: ${JSON.stringify(right.docker)}`];
   if (!right.docker.includes(`pull --quiet ${dockerfileBase(dockerfile).ref}`)) return [`the step does not pull the Dockerfile's base to compare with: ${JSON.stringify(right.docker)}`];
   for (const [what, answers] of WRONG) {
@@ -683,7 +734,7 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   return [];
 }
 
-describe("the pooler is upstream's image with ten Alpine packages, BusyBox's three at a floor and seven at exact versions, and nothing else changed", () => {
+describe("the pooler is upstream's image with six Alpine packages, BusyBox's three at a floor and three at exact versions, and nothing else changed", () => {
   const dockerfile = read(DOCKERFILE);
   const swap = (from: RegExp | string, to: string) => {
     const text = dockerfile.replace(from, to);
@@ -705,6 +756,10 @@ describe("the pooler is upstream's image with ten Alpine packages, BusyBox's thr
     expect(problems(base.ref, `${UPSTREAM}:${base.tag}`)).toEqual([expect.stringContaining('carries no tag and digest')]);
     // A newer PgBouncer in the FROM with the RUNs not read again: what Dependabot's pull request is until somebody does.
     expect(problems(/^FROM edoburu\/pgbouncer:v[\d.]+-p\d+@/m, 'FROM edoburu/pgbouncer:v1.99.0-p0@')).toEqual([expect.stringContaining('re-read the header')]);
+    // An older one, below the release of the base Dependabot offered (#2440): v1.26.1-p0, the base until 2026-12-21.
+    expect(problems(/^FROM edoburu\/pgbouncer:v[\d.]+-p\d+@/m, 'FROM edoburu/pgbouncer:v1.26.1-p0@')).toEqual(
+      expect.arrayContaining([expect.stringContaining('PgBouncer 1.26.1, older than 1.26.2, the release of the base Dependabot offered in #2440')]),
+    );
     // What the builder reads that the name does not cover, and an interface that is no longer upstream's.
     expect(dockerfileProblems(`# syntax=docker/dockerfile:1\n${dockerfile}`)).toEqual([expect.stringContaining('is a parser directive')]);
     for (const line of ['COPY pgbouncer.ini /etc/pgbouncer/pgbouncer.ini', 'ADD https://example.org/x /tmp/', 'ENTRYPOINT ["/usr/bin/pgbouncer"]', 'CMD ["/usr/bin/pgbouncer", "-v"]', 'ENV PGSSLMODE=disable', 'USER root']) {
@@ -722,59 +777,71 @@ describe("the pooler is upstream's image with ten Alpine packages, BusyBox's thr
     expect(problems("apk add --no-cache 'busybox>=", "apk add --no-cache --upgrade 'busybox>=")).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
     expect(problems(/(apk add --no-cache [^|]*)zlib=1\.4-r0 \|\|/, '$1zlib ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
     expect(problems(/(apk add --no-cache [^|]*)zlib=1\.4-r0 \|\|/, '$1"zlib>=1.4-r0" ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
-    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r32' /, '$1ssl_client ')).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client`, not a floor')]));
+    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' /, '$1ssl_client ')).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client`, not a floor')]));
     // BusyBox at one exact version again: what stopped every amd64 build on 2026-12-20.
-    const exact = problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r32' /, '$1ssl_client=1.37.0-r32 ');
-    expect(exact).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client=1.37.0-r32`, not a floor')]));
+    const exact = problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' /, '$1ssl_client=1.37.0-r35 ');
+    expect(exact).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client=1.37.0-r35`, not a floor')]));
     expect(exact.join('\n')).toContain('no exact build installed on both platforms');
     // Unquoted, the shell takes the floor's `>` for a redirection, and apk gets the bare name.
-    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r32' /, '$1ssl_client>=1.37.0-r32 ')).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client>=1.37.0-r32` unquoted')]));
+    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' /, '$1ssl_client>=1.37.0-r35 ')).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client>=1.37.0-r35` unquoted')]));
     expect(problems('    installed > /tmp/apk-before; \\\n', '    apk upgrade --no-cache; \\\n    installed > /tmp/apk-before; \\\n')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
     // A package dropped from one list and not the others, a floor moved on one side, and a proof that asks for less.
     expect(problems(/\bfor pin in busybox=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
-    expect(problems(/(apk add --no-cache 'busybox>=\S+ 'busybox-binsh>=\S+ libcrypto3=\S+ libpq=\S+ libssl3=\S+ )musl=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
-    expect(problems(/(apk add --no-cache )'busybox>=1\.37\.0-r32' /, "$1'busybox>=1.37.0-r35' ")).toEqual([expect.stringContaining("apk add does not take")]);
-    expect(problems("[ \"$pooler\" = 'PgBouncer 1.26.1' ] ||", "[ -n \"$pooler\" ] ||")).toEqual([expect.stringContaining('does not ask pgbouncer for one release')]);
+    expect(problems(/(apk add --no-cache 'busybox>=\S+ 'busybox-binsh>=\S+ libcrypto3=\S+ )libssl3=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
+    // libpq, the client and musl's two back in the RUN, at the versions it took until 2026-12-21: PINS names them no more (THE WAY OUT).
+    const back = problems(/\bfor pin in (busybox=\S+ busybox-binsh=\S+ libcrypto3=\S+) (libssl3=\S+) (ssl_client=\S+ zlib=\S+); do/, 'for pin in $1 libpq=18.7-r0 $2 musl=1.2.6-r3 musl-utils=1.2.6-r3 postgresql18-client=18.7-r0 $3; do');
+    expect(back).toEqual([expect.stringContaining('against the base, not busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35 zlib=1.4-r0')]);
+    expect(problems(/(apk add --no-cache )'busybox>=1\.37\.0-r35' /, "$1'busybox>=1.37.0-r32' ")).toEqual([expect.stringContaining("apk add does not take")]);
+    // The floor back at r32 on both sides, in the checks and the add: refused, the version PINS names is r35 (2026-12-21).
+    expect(problems(/1\.37\.0-r35/g, '1.37.0-r32')).toEqual([expect.stringContaining('against the base, not'), expect.stringContaining("apk add does not take")]);
+    expect(problems("[ \"$pooler\" = 'PgBouncer 1.26.2' ] ||", "[ -n \"$pooler\" ] ||")).toEqual([expect.stringContaining('does not ask pgbouncer for one release')]);
     expect(problems("'psql (PostgreSQL) 18.7' ] ||", "'psql (PostgreSQL) 18.6' ] ||")).toEqual([expect.stringContaining('asks psql for 18.6')]);
     expect(problems('[ "$who" = postgres:70 ] ||', '[ -n "$who" ] ||')).toEqual([expect.stringContaining('postgres:70')]);
   });
 
-  // THE THREE INDEXES (2026-12-20). Alpine's mirror keeps only a package's newest build, and each platform's index is its
-  // own: that day x86_64's served BusyBox's three at 1.37.0-r35 and no longer r32, and aarch64's still at r32.
-  it("an index that serves only 1.37.0-r35 of BusyBox's three, as x86_64's did on 2026-12-20: the RUN builds, and takes r35", () => {
-    const x86 = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, X86_64);
-    expect(x86.stderr).toBe('');
-    expect(x86.status).toBe(0);
-    expect(x86.installed).toEqual({ ...BASE_PACKAGES, ...X86_64 });
-    expect(x86.stdout).toContain(
-      "Taken from Alpine's mirror: busybox-binsh=1.37.0-r35 busybox=1.37.0-r35 libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl-utils=1.2.6-r3 musl=1.2.6-r3 postgresql18-client=18.7-r0 ssl_client=1.37.0-r35 zlib=1.4-r0",
+  // THE INDEXES (2026-12-21). Alpine's mirror keeps only a package's newest build, and each platform's index is its own:
+  // on the morning of 2026-12-20 x86_64's served BusyBox's three at 1.37.0-r35 and aarch64's still at r32, and since
+  // that evening both serve r35. The floor is r35 since 2026-12-21, so an index that serves only r32 builds nothing.
+  it("an index that serves 1.37.0-r35 of BusyBox's three, as both of Alpine's indexes do since 2026-12-20: the RUN builds, and takes r35", () => {
+    const both = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, SERVED);
+    expect(both.asked, 'apk is asked for the floor').toContain(`add --no-cache ${ASKED.map((w) => w.replaceAll("'", '')).join(' ')}\n`);
+    expect(both.stderr).toBe('');
+    expect(both.status).toBe(0);
+    expect(both.installed).toEqual({ ...BASE_PACKAGES, ...SERVED });
+    expect(both.stdout).toContain(
+      "Taken from Alpine's mirror: busybox-binsh=1.37.0-r35 busybox=1.37.0-r35 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 ssl_client=1.37.0-r35 zlib=1.4-r0\n",
     );
-    expect(x86.left, 'the RUN leaves files in /tmp').toEqual([]);
+    expect(both.left, 'the RUN leaves files in /tmp').toEqual([]);
   });
 
-  it("an index that serves only 1.37.0-r32, as aarch64's still did that morning: the same floor builds, and takes r32", () => {
-    const arm = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, AARCH64);
-    expect(arm.asked, 'apk is asked for the floor, the one request both indexes answer').toContain(`add --no-cache ${ASKED.map((w) => w.replaceAll("'", '')).join(' ')}\n`);
-    expect(arm.stderr).toBe('');
-    expect(arm.status).toBe(0);
-    expect(arm.installed).toEqual({ ...BASE_PACKAGES, ...AARCH64 });
-    expect(arm.stdout).toContain(
-      "Taken from Alpine's mirror: busybox-binsh=1.37.0-r32 busybox=1.37.0-r32 libcrypto3=3.5.10-r0 libpq=18.7-r0 libssl3=3.5.10-r0 musl-utils=1.2.6-r3 musl=1.2.6-r3 postgresql18-client=18.7-r0 ssl_client=1.37.0-r32 zlib=1.4-r0",
-    );
+  it('an index that serves a later build than the floor, 1.37.0-r36: the same floor takes it', () => {
+    const later = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, LATER);
+    expect(later.stderr).toBe('');
+    expect(later.status).toBe(0);
+    expect(later.installed).toEqual({ ...BASE_PACKAGES, ...LATER });
+    expect(later.stdout).toContain("Taken from Alpine's mirror: busybox-binsh=1.37.0-r36 busybox=1.37.0-r36 ");
   });
 
-  it('an index that serves only 1.37.0-r31, older than the floor: refused at the add, with the floor named, and nothing installed', () => {
+  it("an index that serves only 1.37.0-r32, the floor until 2026-12-21, as aarch64's did on the morning of 2026-12-20: refused at the add, with the floor named, and nothing installed", () => {
     const behind = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, BEHIND);
     expect(behind.status).toBe(1);
-    for (const name of FLOORED) expect(behind.stderr, name).toContain(`breaks: world[${name}>=1.37.0-r32]`);
+    for (const name of FLOORED) expect(behind.stderr, name).toContain(`breaks: world[${name}>=1.37.0-r35]`);
     expect(behind.stderr).toContain(
-      "Alpine's busybox 1.37.0-r32 or later, busybox-binsh 1.37.0-r32 or later, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r32 or later and zlib 1.4-r0 could not be installed (the error above)",
+      "Alpine's busybox 1.37.0-r35 or later, busybox-binsh 1.37.0-r35 or later, libcrypto3 3.5.10-r0, libssl3 3.5.10-r0, ssl_client 1.37.0-r35 or later and zlib 1.4-r0 could not be installed (the error above)",
     );
     expect(behind.installed, 'nothing installed').toEqual(BASE_PACKAGES);
     expect(behind.stdout).not.toContain('Taken from');
   });
 
-  it("the packages' RUN takes BusyBox's three at their floor and the seven at their exact version, refuses a base that carries one, and says what to do when it cannot", () => {
+  it('a base that carries 1.37.0-r32 of the three, the floor until 2026-12-21: older than the floor, so the RUN takes r35', () => {
+    const r32 = { ...BASE_PACKAGES, busybox: '1.37.0-r32', 'busybox-binsh': '1.37.0-r32', ssl_client: '1.37.0-r32' };
+    const moved = runPackages(dockerfile, 'ok', r32, undefined, SERVED);
+    expect(moved.stderr).toBe('');
+    expect(moved.status).toBe(0);
+    expect(moved.installed).toEqual({ ...r32, ...SERVED });
+  });
+
+  it("the packages' RUN takes BusyBox's three at their floor and the three at their exact version, refuses a base that carries one, and says what to do when it cannot", () => {
     const ok = runPackages(dockerfile, 'ok');
     expect(ok.stderr).toBe('');
     expect(ok.status).toBe(0);
@@ -788,7 +855,7 @@ describe("the pooler is upstream's image with ten Alpine packages, BusyBox's thr
     expect(unserved.installed, 'nothing installed').toEqual(BASE_PACKAGES);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's busybox 1.37.0-r32 or later, busybox-binsh 1.37.0-r32 or later, libcrypto3 3.5.10-r0, libpq 18.7-r0, libssl3 3.5.10-r0, musl 1.2.6-r3, musl-utils 1.2.6-r3, postgresql18-client 18.7-r0, ssl_client 1.37.0-r32 or later and zlib 1.4-r0 could not be installed",
+      "Alpine's busybox 1.37.0-r35 or later, busybox-binsh 1.37.0-r35 or later, libcrypto3 3.5.10-r0, libssl3 3.5.10-r0, ssl_client 1.37.0-r35 or later and zlib 1.4-r0 could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',
@@ -801,20 +868,20 @@ describe("the pooler is upstream's image with ten Alpine packages, BusyBox's thr
     for (const extra of ['libevent=2.1.13-r1', 'postgresql-common=1.3-r1', 'zlib=1.4-r1']) {
       const more = runPackages(dockerfile, 'more', BASE_PACKAGES, extra);
       expect(more.status, extra).toBe(1);
-      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libpq, libssl3, musl, musl-utils, postgresql18-client, ssl_client and zlib');
+      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libssl3, ssl_client and zlib');
       expect(more.stderr, extra).toContain(` ${extra}`);
     }
     // One of BusyBox's three below its floor after the add, everything else as named: only the check of the floor sees it.
     const short = runPackages(dockerfile, 'more', BASE_PACKAGES, 'busybox=1.37.0-r30');
     expect(short.status).toBe(1);
-    expect(short.stderr).toContain('Below 1.37.0-r32: busybox=1.37.0-r30.');
+    expect(short.stderr).toContain('Below 1.37.0-r35: busybox=1.37.0-r30.');
     // An add that said yes and left the three where the base had them: below their floor too.
     const stale = runPackages(dockerfile, 'stale');
     expect(stale.status).toBe(1);
-    expect(stale.stderr).toContain('Below 1.37.0-r32: busybox=1.37.0-r31 busybox-binsh=1.37.0-r31 ssl_client=1.37.0-r31.');
-    // The base carries a fix already, any of the ten, at the version named or, for BusyBox's three, past it: refused before anything is installed, with the way out.
+    expect(stale.stderr).toContain('Below 1.37.0-r35: busybox=1.37.0-r31 busybox-binsh=1.37.0-r31 ssl_client=1.37.0-r31.');
+    // The base carries a fix already, any of the six, at the version named or, for BusyBox's three, past it: refused before anything is installed, with the way out.
     for (const [name, version] of Object.entries(PINS)) {
-      for (const carried of FLOORED.has(name) ? [version, '1.37.0-r35'] : [version]) {
+      for (const carried of FLOORED.has(name) ? [version, '1.37.0-r36'] : [version]) {
         const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: carried });
         expect(fixed.status, `${name} ${carried}`).toBe(1);
         expect(fixed.stderr, `${name} ${carried}`).toContain(`The base's ${name} is '${carried}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the whole build out once it names none`);
@@ -833,13 +900,13 @@ describe("the pooler is upstream's image with ten Alpine packages, BusyBox's thr
 
   it("the last RUN passes as upstream's user with the pooler and client it names, and fails each other way", () => {
     const ok = runProof(dockerfile);
-    expect(ok.out).toContain('as postgres:70, PgBouncer 1.26.1 and psql (PostgreSQL) 18.7 start.');
+    expect(ok.out).toContain('as postgres:70, PgBouncer 1.26.2 and psql (PostgreSQL) 18.7 start.');
     expect(ok.status).toBe(0);
     for (const [what, answers, says] of [
       ['root', { user: 'root', uid: '0' }, 'runs as root:0, not postgres:70'],
       ['another uid under the same name', { uid: '1000' }, 'runs as postgres:1000, not postgres:70'],
-      ['another PgBouncer', { pooler: 'PgBouncer 1.26.0' }, "printed 'PgBouncer 1.26.0', not PgBouncer 1.26.1"],
-      ['a pooler that printed nothing', { pooler: '' }, "printed '', not PgBouncer 1.26.1"],
+      ['another PgBouncer', { pooler: 'PgBouncer 1.26.1' }, "printed 'PgBouncer 1.26.1', not PgBouncer 1.26.2"],
+      ['a pooler that printed nothing', { pooler: '' }, "printed '', not PgBouncer 1.26.2"],
       ["the base's client", { client: 'psql (PostgreSQL) 18.6' }, "printed 'psql (PostgreSQL) 18.6', not psql (PostgreSQL) 18.7"],
     ] as const) {
       const r = runProof(dockerfile, answers);
@@ -931,7 +998,7 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
     expect(problems(swapped(workflow, `--tag "$ref" ${CONTEXT}\n`, '--tag "$ref" deploy/compose/redis\n'))).toHaveLength(1);
     expect(problems(swapped(workflow, 'name: build (pgbouncer, ${{ matrix.arch }})', 'name: build (pooler, ${{ matrix.arch }})'))).toEqual([expect.stringContaining('every-pr-check-is-classified')]);
     expect(problems(swapped(workflow, /( {2}pgbouncer:\n(?:.*\n)*? {10}- arch: amd64\n {12}runner: ubuntu-24\.04\n) {10}- arch: arm64\n {12}runner: ubuntu-24\.04-arm\n/, '$1'))).toEqual([expect.stringContaining('each natively')]);
-    expect(problems(swapped(workflow, '          # The ten packages, as the running image', '          exit 0\n          # The ten packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
+    expect(problems(swapped(workflow, '          # The six packages, as the running image', '          exit 0\n          # The six packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
   });
 
   it('refuses a step that passes a build it should not', () => {
@@ -940,7 +1007,7 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
       expect.stringMatching(/^with a build whose user is not upstream's, the step exits 0/),
     ]);
     expect(verdict(swapped(workflow, 'if [ "$uid" != 70 ] || [ "$comm" != pgbouncer ]; then', 'if [ "$comm" != pgbouncer ]; then'))).toEqual([expect.stringMatching(/^with process 1 as root, the step exits 0/)]);
-    // The packages' check, the pooler's job's (the first in the file): the seven at their exact version, BusyBox's three at their floor or later.
+    // The packages' check, the pooler's job's (the first in the file): the three at their exact version, BusyBox's three at their floor or later.
     expect(verdict(swapped(workflow, 'elif [ "$now" != "$want" ]; then', 'elif false; then'))).toEqual([expect.stringMatching(/^with a package still at the base's version, the step exits 0/)]);
     expect(verdict(swapped(workflow, `if [ "$order" != '>' ] && [ "$order" != '=' ]; then`, 'if false; then'))).toEqual([expect.stringMatching(/^with one of BusyBox's three below its floor, the step exits 0/)]);
     expect(verdict(swapped(workflow, `if [ "$order" != '>' ] && [ "$order" != '=' ]; then`, `if [ "$order" = '<' ]; then`))).toEqual([
