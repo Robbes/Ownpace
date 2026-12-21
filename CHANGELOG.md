@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#NNNN, workplan
+  0119). The owner accepted it in both images' own Go binaries, in `golang.org/x/net` and in Go's
+  standard library, to 2027-01-17 (*"Go findings: yes"* of 2026-12-18). The image scans of
+  2026-12-21 read it in neither image: the scheduled one (Security Scan run #7705) and the one of
+  alpha.36's commit (run #7709) each say the four entries *match no finding of this scan: it can
+  go*. Neither image changed; what changed is what the scan's advisory data says of their builds.
+  `scripts/image-scan-accepted.json` holds 19 entries, Zitadel's 7 and Gatus's 12, to 2027-01-17.
+
 ## [0.2.0-alpha.36] - 2026-12-21
 
 A small release that clears the last of Alpine's accepted findings. GoAccess, which counts the

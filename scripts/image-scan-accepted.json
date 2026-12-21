@@ -39,24 +39,6 @@
     },
     {
       "image": "zitadel",
-      "id": "CVE-2026-97047",
-      "package": "golang.org/x/net",
-      "reason": "In Zitadel's own binary (v4.20.6: golang.org/x/net v0.61.0, fixed in 0.64.0), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries v0.61.0 (the image scan, 2026-12-18). Its flaw spends CPU when a server forwards a backend's very many trailers, as Go's reverse proxy does, and Zitadel serves its own answers: at worst a slowdown (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
-      "decided": "2026-12-18",
-      "by": "the owner",
-      "expires": "2027-01-17"
-    },
-    {
-      "image": "zitadel",
-      "id": "CVE-2026-97047",
-      "package": "stdlib",
-      "reason": "In Zitadel's own binary (v4.20.6: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries Go 1.26.10 (the image scan, 2026-12-18). Its flaw spends CPU when a server forwards a backend's very many trailers, as Go's reverse proxy does, and Zitadel serves its own answers: at worst a slowdown (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
-      "decided": "2026-12-18",
-      "by": "the owner",
-      "expires": "2027-01-17"
-    },
-    {
-      "image": "zitadel",
       "id": "CVE-2026-97048",
       "package": "stdlib",
       "reason": "In Zitadel's own binary (v4.20.6: Go 1.26.10, fixed in 1.26.12), which only a Zitadel release can clear, and none has: v4.22.1, its newest, still carries Go 1.26.10 (the image scan, 2026-12-18). Its flaw makes form parsing allocate too much for a crafted Content-Type, which anyone who reaches the sign-in page can send: at worst a slowdown, nothing read or changed (workplan 0119, read 2026-12-18). We wait for Zitadel's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
@@ -150,24 +132,6 @@
       "id": "CVE-2026-97044",
       "package": "stdlib",
       "reason": "In Gatus's own binary (v5.38.0: Go 1.27.3, fixed in 1.27.5), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw spends CPU converting a long, invalid host name to ASCII, and Gatus calls only the fixed names it probes: at worst a slowdown (workplan 0119, read 2026-12-18). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration. We wait for Gatus's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
-      "decided": "2026-12-18",
-      "by": "the owner",
-      "expires": "2027-01-17"
-    },
-    {
-      "image": "gatus",
-      "id": "CVE-2026-97047",
-      "package": "golang.org/x/net",
-      "reason": "In Gatus's own binary (v5.38.0: golang.org/x/net v0.58.0, fixed in 0.64.0), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw spends CPU on a backend's very many trailers, and Gatus serves through fiber, proxies nothing and calls only the fixed addresses it probes: at worst a slowdown (workplan 0119, read 2026-12-18). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration. We wait for Gatus's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
-      "decided": "2026-12-18",
-      "by": "the owner",
-      "expires": "2027-01-17"
-    },
-    {
-      "image": "gatus",
-      "id": "CVE-2026-97047",
-      "package": "stdlib",
-      "reason": "In Gatus's own binary (v5.38.0: Go 1.27.3, fixed in 1.27.5), which only a Gatus release can clear, and no Gatus release carries the fix. Its flaw spends CPU on a backend's very many trailers, and Gatus serves through fiber, proxies nothing and calls only the fixed addresses it probes: at worst a slowdown (workplan 0119, read 2026-12-18). Gatus serves the read-only status page and probes only the fixed addresses of its reviewed configuration. We wait for Gatus's release, which the pin watch raises; the owner's \"Go findings: yes\" of 2026-12-18 put it on this list.",
       "decided": "2026-12-18",
       "by": "the owner",
       "expires": "2027-01-17"
