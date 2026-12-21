@@ -4,6 +4,32 @@
 
 ## Status — 2026-12-21 (update this block at the end of every session)
 
+**2026-12-21: GoAccess takes BusyBox at 1.38.0-r12 or later, and its two accepted findings out.**
+The first RUN of GoAccess's run stage takes busybox and busybox-binsh at 1.38.0-r12, Alpine 3.25's
+fix for CVE-2026-124747, or any later build, as the site's nginx takes BusyBox's three: it refuses a
+base that already carries the fix, stops with a message naming the fix when Alpine's mirror serves
+no build at the floor, refuses an install that moved anything else, and prints what it took.
+ssl_client is not read: the run stage removes it with OpenSSL (the Dockerfile's changes 6 and 7).
+Both entries are out of `scripts/image-scan-accepted.json`, which holds 23, Zitadel's 9 and Gatus's
+14 and none of Alpine's, and the guard that refuses an entry for a BusyBox fix an image's own build
+takes reads GoAccess too, with Alpine 3.25's fix. The changed cases failed first: against the
+Dockerfile as it was, 1 of 3 (it read no floor in it); against the list as it was, 3 of 3. A
+throwaway script, not committed, ran the RUN on a stand-in apk and package database in 11 cases: r12
+or r13 taken, r11 or r9 refused at the add with its message, a base at the fix refused before the
+add, an add that moved musl or installed nothing refused, and ssl_client moved or removed let
+through. No workflow reads the two back from the image, which keeps no apk (change 6); the image
+scan reads its package database. **Shown by the pull request's own runs:** Alpine 3.25's aarch64
+index serves the fix. The arm64 build (`script-images.yml`) upgraded busybox, busybox-binsh and
+ssl_client from 1.38.0-r9 to 1.38.0-r13, apk moving ssl_client with busybox as the RUN lets it, and
+the image scan of GoAccess on arm64 read nothing a release would refuse and nothing accepted.
+
+**2026-12-21: the databases' two krb5-libs entries out, after alpha.35's tag.** The image scan of
+#2445 read both databases' arm64 images on their new base, PostgreSQL 18.7's Alpine 3.24 build, and
+found no krb5-libs finding (Security Scan run 50777026192); the image scan of alpha.35's commit read
+the same (run #7699). Each said the entries for CVE-2026-137717 in `krb5-libs` *match no finding of
+this scan: it can go*, as the entry below said they would where the scan found none. So they went
+(#2447), with no Dockerfile changed for them; GoAccess's two went in the same pull request (above).
+
 **2026-12-21: alpha.35's images: nginx 1.31.11, PgBouncer 1.26.2, GoAccess on Alpine 3.25.1, both
 databases on PostgreSQL's Alpine 3.24 build by name, BusyBox at 1.37.0-r35 or later, and thirty
 accepted findings taken out, for alpha.35.** What moved, Dependabot's four pull requests
