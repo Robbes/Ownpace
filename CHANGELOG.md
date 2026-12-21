@@ -4,6 +4,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The managed edition's job runner is on pg-boss 12.43.0, from 12.41.0, and its job schema moves
+  from version 48 to 49, one way** (workplan 0119). pg-boss's migration adds one partial index,
+  `job_i18`, for a fetch by group that the runner does not use. In one transaction under its own
+  lock, it replaces `create_queue()` and queues the index's build. The worker then builds it with
+  `CREATE INDEX CONCURRENTLY`, which holds up no read or write. The runner's
+  `PG_BOSS_SCHEMA_VERSION` is 49, so the worker and API of alpha.34, or of any earlier release,
+  refuse the migrated schema rather than run on it. Once this release's worker has started on a
+  database, alpha.34's code does not run on that database again; the way back is the copy taken
+  before the deploy. The deploy to this release is therefore one-way, which `deploy-live.sh` says.
+  Live skips alpha.34 and takes this move with alpha.35. The migration is the same in every release
+  from 12.42.1 to 12.43.0, and the rest of what 12.42 and 12.43 change is in parts of pg-boss the
+  runner does not use (flows, a fetch by group, pg-boss's own `work()`, options of `findJobs` it
+  does not pass) or in how pg-boss starts and stops.
+
 ## [0.2.0-alpha.34] - 2026-12-20
 
 A hardening release. An outside, read-only check listed fourteen findings on 2026-12-20; each was
