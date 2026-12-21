@@ -18,9 +18,10 @@ throwaway script, not committed, ran the RUN on a stand-in apk and package datab
 or r13 taken, r11 or r9 refused at the add with its message, a base at the fix refused before the
 add, an add that moved musl or installed nothing refused, and ssl_client moved or removed let
 through. No workflow reads the two back from the image, which keeps no apk (change 6); the image
-scan reads its package database. **Not shown yet:** whether Alpine 3.25's aarch64 index serves
-1.38.0-r12. The pull request's arm64 build (`script-images.yml`) and its image scan of GoAccess are
-the first to show it.
+scan reads its package database. **Shown by the pull request's own runs:** Alpine 3.25's aarch64
+index serves the fix. The arm64 build (`script-images.yml`) upgraded busybox, busybox-binsh and
+ssl_client from 1.38.0-r9 to 1.38.0-r13, apk moving ssl_client with busybox as the RUN lets it, and
+the image scan of GoAccess on arm64 read nothing a release would refuse and nothing accepted.
 
 **2026-12-21: the databases' two krb5-libs entries out, after alpha.35's tag.** The image scan of
 #2445 read both databases' arm64 images on their new base, PostgreSQL 18.7's Alpine 3.24 build, and

@@ -23,8 +23,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   moved anything else, and prints what it took. Not ssl_client, which the run stage removes with
   OpenSSL. `scripts/image-scan-accepted.json` holds 23 entries, none of them Alpine's, and the guard
   that refuses an entry for a BusyBox fix an image's own build takes reads GoAccess too, with Alpine
-  3.25's fix. Whether Alpine 3.25's aarch64 index serves 1.38.0-r12 is for this pull request's arm64
-  build and its image scan of GoAccess to show. `site-visits.sh` builds the image again at its first
+  3.25's fix. Alpine 3.25's aarch64 index serves the fix: this pull request's arm64 build took
+  busybox, busybox-binsh and ssl_client 1.38.0-r13, and its image scan of GoAccess read nothing a
+  release would refuse and nothing accepted. `site-visits.sh` builds the image again at its first
   run after the deploy that brings this, and that build reaches Alpine's mirror.
 
 ## [0.2.0-alpha.35] - 2026-12-21
