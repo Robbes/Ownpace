@@ -4,6 +4,21 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.37] - 2026-12-21
+
+The release testers start on. The texts they accept are approved for the Alpha at 1.0, with four
+parked changes made in place and one word the owner chose on reading them: privacy §5 says that a
+member of staff (*een medewerker*) decides every request for access made without a code. Privacy
+§4.4's gifts are recommendations, the Alpha conditions' §1 says private individuals only, with
+family and acquaintances you help, privacy §4.6 says what a person's own pages show, and the Dutch
+terms name the free plan *Gratis*; the tester guide says §1 in its own words. The operator's Support
+page shows the service's own numbers and the website's visits a day, today's so far among them,
+which live counts from the site's own log into its database every ten minutes. Managed migration
+0073 holds those day totals, totals only, and two views only an operator reads. No ledger migration,
+and no job schema version (49) or pg-boss version moved since alpha.36. Live goes from alpha.33 to
+this release in one deploy, past alpha.34, alpha.35 and alpha.36: one way, pg-boss's job schema
+moves from 48 to 49 and managed migration 0073 is applied.
+
 ### Added
 
 - **Numbers on the support page: the website's visits a day, today so far among them, and the
