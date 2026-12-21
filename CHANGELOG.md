@@ -4,6 +4,32 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **Numbers on the support page: the website's visits a day, today so far among them, and the
+  service's own counts** (workplans 0183 and 0184; the owner, 2026-12-21: *"Also do a small stats
+  in the UI: i need it before golive to have some idea of number of visitors. Also record them for
+  the www site (if you did not do so already)."* and *"I want live stats, not just with each
+  deploy."*). Support's first screen has a *Numbers* card: the visits to www.ownpace.eu a day for
+  the last 28 days, as bars and a table, today so far and the visits and page views of the last 7
+  and 28 days, a day counted before it ended marked *so far*, and when the site was last counted;
+  and the blocks `operator.sh numbers` prints, each state in all, in 30 days and in 7. A deployment
+  that never counts its site, the OTA stack, says so. **Managed migration 0073** adds
+  `site_visit_day`, one row a day of totals only (visits, page views, pages not found, when
+  counted), with row security FORCEd, no policy and no privilege for `app_user`, and two support
+  views with the operator predicate, `support_site_visits` and `support_numbers`.
+  `GET /api/support/numbers` reads both in a READ ONLY transaction, answers anybody who is no
+  operator 404, and records no support read: the numbers are of nobody. `site-visits.sh` writes
+  every day of `totals.tsv` into the table once `totals.tsv` and `trends.html` are written, as one
+  upsert in one transaction over the owner connection; a day's numbers never go down, and a
+  database it cannot write fails the run with both files kept. `site-visits.sh --today` writes
+  only today's and yesterday's day rows, with no image build, no GoAccess and no file, and
+  `box-checks.sh` runs it every ten minutes on the timer live already has: a count that fails is
+  one line in its journal, never a mail or a failed check. No new systemd unit. The site's
+  take-down also deletes the rows. The privacy text is unchanged: the same totals, counted from
+  the same log, kept as long as the site runs. Live's deploy of the release that carries this
+  applies migration 0073.
+
 ## [0.2.0-alpha.36] - 2026-12-21
 
 A small release that clears the last of Alpine's accepted findings. GoAccess, which counts the
