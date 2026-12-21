@@ -14,6 +14,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it can go*. `scripts/image-scan-accepted.json` holds 25 entries. Two of Alpine's stay, to
   2027-01-02: CVE-2026-124747 in GoAccess's busybox and busybox-binsh 1.38.0-r9.
 
+- **GoAccess takes BusyBox at 1.38.0-r12 or later, and its two accepted findings are out** (#MMMM,
+  workplan 0119). GoAccess, which counts the site's visits, builds on `alpine:3.25.1`, whose busybox
+  and busybox-binsh 1.38.0-r9 the image scan read at one high each, CVE-2026-124747, accepted to
+  2027-01-02. The first RUN of the run stage in `deploy/compose/goaccess/Dockerfile` now takes both
+  at 1.38.0-r12, Alpine 3.25's fix, or any later build, from Alpine's signed repository, as the
+  site's nginx takes BusyBox's three. It refuses a base that already carries the fix, stops with a
+  message naming the fix when Alpine's mirror serves no build at the floor, refuses an install that
+  moved anything else, and prints what it took. Not ssl_client, which the run stage removes with
+  OpenSSL. `scripts/image-scan-accepted.json` holds 23 entries, none of them Alpine's, and the guard
+  that refuses an entry for a BusyBox fix an image's own build takes reads GoAccess too, with Alpine
+  3.25's fix. Whether Alpine 3.25's aarch64 index serves 1.38.0-r12 is for this pull request's arm64
+  build and its image scan of GoAccess to show. `site-visits.sh` builds the image again at its first
+  run after the deploy that brings this, and that build reaches Alpine's mirror.
+
 ## [0.2.0-alpha.35] - 2026-12-21
 
 A maintenance release that takes what alpha.34 left waiting. The five images this repository builds

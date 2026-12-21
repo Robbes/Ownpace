@@ -244,7 +244,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     expect([...zitadel, ...gatus]).toHaveLength(23);
   });
 
-  it("holds Alpine's findings that no build of ours takes yet, each to the owner's decision to wait for Alpine's aarch64 index", () => {
+  it("holds none of Alpine's findings: each one the owner accepted went once a build of ours took its fix, or its new base carried it (2026-12-21)", () => {
     // On 2026-12-19 the owner accepted 34 of Alpine's findings in six images, to 2027-01-02: CVE-2026-38754 and
     // CVE-2026-124747 in BusyBox, and CVE-2026-137717 in krb5-libs. Alpine's x86_64 index served the fixed builds and
     // its aarch64 index did not yet, so no arm64 build could take them (workplan 0119, 2026-12-19). Since the evening
@@ -253,59 +253,59 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     // 1.37.0-r35 or later, so their thirty BusyBox entries went: the image scan of alpha.34's commit (Security Scan
     // run 50691309965) read none of them in four of the five already. The two krb5-libs entries of the databases went
     // after alpha.35's tag: the image scans of both databases on their new base read no krb5-libs finding (Security
-    // Scan run 50777026192 on #2445 and run #7699 on alpha.35's commit, both on arm64). Two stay, with the owner's
-    // words and the day: BusyBox's wget flaw in GoAccess, whose Alpine 3.25.1 carries busybox 1.38.0-r9 and no build
-    // of ours takes 1.38.0-r12 (workplan 0119, 2026-12-21).
-    const WORDS = 'Accept, tag now';
-    const DECIDED = '2026-12-19';
-    const EXPIRES = '2027-01-02';
-    const alpine = real.entries.slice(23);
-    expect(alpine.map((e) => [e.image, e.id, e.package])).toEqual([
-      ['goaccess', 'CVE-2026-124747', 'busybox'],
-      ['goaccess', 'CVE-2026-124747', 'busybox-binsh'],
-    ]);
-    for (const e of alpine) {
-      const at = `${e.image} ${e.id} ${e.package}`;
-      expect([e.decided, e.by, e.expires], at).toEqual([DECIDED, 'the owner', EXPIRES]);
-      // The build the scan read, and Alpine 3.25's fix of it.
-      const [was, fixed] = ['1.38.0-r9', '1.38.0-r12'];
-      // What the flaw is, said as read and no further, and how it reaches this image.
-      const reach =
-        "As its public summaries describe it, the flaw is in wget's FTP resume: an integer error, then a heap overflow. No file here runs wget in this image, which site-visits.sh runs with no network.";
-      // The whole reason, word for word: why no build of ours can take the fix yet, the flaw and its reach in this repository,
-      // where the fix waited, and the owner's words with their day.
-      expect(e.reason, at).toBe(`In Alpine's ${e.package} (${was}, fixed in ${fixed}): Alpine's aarch64 index does not serve the fix yet, so an arm64 build cannot take it. ${reach} The fix waits in #2400; the owner's "${WORDS}" of ${DECIDED} put it on this list.`);
-    }
-    expect(real.entries).toHaveLength(25);
+    // Scan run 50777026192 on #2445 and run #7699 on alpha.35's commit, both on arm64). GoAccess's two went last:
+    // BusyBox's wget flaw in the busybox and busybox-binsh 1.38.0-r9 of its Alpine 3.25.1, which its run stage takes
+    // at 1.38.0-r12 or later, Alpine 3.25's fix, since 2026-12-21 (deploy/compose/goaccess/Dockerfile, change 7;
+    // workplan 0119). One of Alpine's findings back on the list is a new decision of the owner's, and changes this case.
+    expect(real.entries.filter((e) => e.image !== 'zitadel' && e.image !== 'gatus').map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual([]);
+    expect(real.entries).toHaveLength(23);
   });
 
-  it("accepts no BusyBox finding in an image whose own build takes BusyBox's three at the build that fixes it (2026-12-21)", () => {
-    // Each image this repository builds from a Dockerfile that takes busybox, busybox-binsh and ssl_client at a floor: an entry for
-    // a BusyBox fix at or below that floor accepts a finding no build of the image can carry, and hides it if one ever
-    // does. CVE-2026-38754 is fixed in 1.37.0-r33, CVE-2026-124747 in 1.37.0-r35.
-    const BUILT: Record<string, string> = {
-      nginx: 'deploy/compose/nginx/Dockerfile',
-      'ownpace-web-edge': 'apps/web/Dockerfile',
-      pgbouncer: 'deploy/compose/pgbouncer/Dockerfile',
-      'postgres-managed': 'deploy/compose/postgres/Dockerfile',
-      'postgres-selfhost': 'deploy/selfhost/postgres/Dockerfile',
+  it("accepts no BusyBox finding in an image whose own build takes BusyBox at the build that fixes it (2026-12-21)", () => {
+    // Each image this repository builds from a Dockerfile that takes BusyBox's packages at a floor: an entry for a
+    // BusyBox fix at or below the floor its image takes that package at accepts a finding no build of the image can
+    // carry, and hides it if one ever does. The fix is Alpine's for the line the image is built on. On 3.24,
+    // CVE-2026-38754 is fixed in 1.37.0-r33 and CVE-2026-124747 in 1.37.0-r35, and the five images on it take
+    // busybox, busybox-binsh and ssl_client at 1.37.0-r35 or later. On 3.25, GoAccess's line, CVE-2026-124747 is
+    // fixed in 1.38.0-r12, and GoAccess takes busybox and busybox-binsh at 1.38.0-r12 or later, and no ssl_client,
+    // which its run stage removes (its header, changes 6 and 7).
+    const ON_324: Record<string, string> = { 'CVE-2026-38754': '1.37.0-r33', 'CVE-2026-124747': '1.37.0-r35' };
+    const ON_325: Record<string, string> = { 'CVE-2026-124747': '1.38.0-r12' };
+    const R35 = { busybox: '1.37.0-r35', 'busybox-binsh': '1.37.0-r35', ssl_client: '1.37.0-r35' };
+    // Each image's Dockerfile, the floor it takes each of BusyBox's packages at, and Alpine's fixes for its line.
+    const BUILT: Record<string, { dockerfile: string; floors: Record<string, string>; fixed: Record<string, string> }> = {
+      nginx: { dockerfile: 'deploy/compose/nginx/Dockerfile', floors: R35, fixed: ON_324 },
+      'ownpace-web-edge': { dockerfile: 'apps/web/Dockerfile', floors: R35, fixed: ON_324 },
+      pgbouncer: { dockerfile: 'deploy/compose/pgbouncer/Dockerfile', floors: R35, fixed: ON_324 },
+      'postgres-managed': { dockerfile: 'deploy/compose/postgres/Dockerfile', floors: R35, fixed: ON_324 },
+      'postgres-selfhost': { dockerfile: 'deploy/selfhost/postgres/Dockerfile', floors: R35, fixed: ON_324 },
+      goaccess: { dockerfile: 'deploy/compose/goaccess/Dockerfile', floors: { busybox: '1.38.0-r12', 'busybox-binsh': '1.38.0-r12' }, fixed: ON_325 },
     };
-    const FIXED: Record<string, string> = { 'CVE-2026-38754': '1.37.0-r33', 'CVE-2026-124747': '1.37.0-r35' };
-    const BUSYBOX = ['busybox', 'busybox-binsh', 'ssl_client'];
-    const floorOf = (dockerfile: string) => /'busybox>=(\d[0-9a-z._]*-r\d+)'/.exec(read(dockerfile))?.[1] ?? null;
+    // Each of BusyBox's packages a Dockerfile's apk add takes at a floor, with that floor; comments are not read.
+    const floorsOf = (dockerfile: string) => {
+      const code = read(dockerfile)
+        .split('\n')
+        .filter((line) => !/^\s*#/.test(line))
+        .join('\n');
+      return Object.fromEntries([...code.matchAll(/'(busybox|busybox-binsh|ssl_client)>=(\d[0-9a-z._]*-r\d+)'/g)].map((m) => [m[1]!, m[2]!]));
+    };
     const atOrPast = (version: string, fix: string) => version.localeCompare(fix, 'en', { numeric: true }) >= 0;
     const stale = (entries: readonly AcceptEntry[]) =>
       entries.filter((e) => {
-        const dockerfile = BUILT[e.image];
-        const floor = dockerfile ? floorOf(dockerfile) : null;
-        const fix = FIXED[e.id];
-        return floor !== null && fix !== undefined && BUSYBOX.includes(e.package) && atOrPast(floor, fix);
+        const built = BUILT[e.image];
+        const floor = built ? floorsOf(built.dockerfile)[e.package] : undefined;
+        const fix = built?.fixed[e.id];
+        return floor !== undefined && fix !== undefined && atOrPast(floor, fix);
       });
-    for (const dockerfile of Object.values(BUILT)) expect(floorOf(dockerfile), `${dockerfile} takes BusyBox's three at no floor`).toBe('1.37.0-r35');
+    for (const { dockerfile, floors } of Object.values(BUILT)) expect(floorsOf(dockerfile), `${dockerfile} takes BusyBox at no floor, or at another`).toEqual(floors);
     expect(stale(real.entries).map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual([]);
-    // One such entry back: refused by name.
-    const back = entry({ image: 'pgbouncer', id: 'CVE-2026-124747', package: 'ssl_client', reason: 'Alpine has not built the fix for arm64 yet; the owner waits for it.' });
-    expect(stale([...real.entries, back]).map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual(['pgbouncer CVE-2026-124747 ssl_client']);
+    // Such an entry back, in an image on each line: refused by name.
+    const reason = 'Alpine has not built the fix for arm64 yet; the owner waits for it.';
+    const back = [
+      entry({ image: 'pgbouncer', id: 'CVE-2026-124747', package: 'ssl_client', reason }),
+      entry({ image: 'goaccess', id: 'CVE-2026-124747', package: 'busybox-binsh', reason }),
+    ];
+    expect(stale([...real.entries, ...back]).map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual(['pgbouncer CVE-2026-124747 ssl_client', 'goaccess CVE-2026-124747 busybox-binsh']);
   });
 
   it.each([
