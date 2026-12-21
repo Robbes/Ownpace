@@ -81,7 +81,7 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
       "A recommendation is deleted with the giver's organisation.",
       "| A recommendation (§4.4) | Letting a member recommend someone, letting that person in, recognising their request as the member's recommendation, and showing whoever types the code the giver's name, if they gave one | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |",
       "| A recommendation (§4.4) | Until the giver's organisation is deleted. |",
-      'We make no decision about you by automated means alone: a person decides every request for access made without a code, and with a code you are let in at once, on the recommendation of the member who made it (§4.4).',
+      'We make no decision about you by automated means alone: a member of staff decides every request for access made without a code, and with a code you are let in at once, on the recommendation of the member who made it (§4.4).',
     ],
     nl: [
       '**Aanbevelingen.** Als iemand in de Alpha u aanbeveelt, bewaren we wie u aanbeval, een vingerafdruk van de code (nooit de code zelf), de taal van de kaart, wanneer die werd gemaakt, tot wanneer die geldig is, en wanneer die werd gebruikt en voor welke aanvraag, of wanneer die werd ingetrokken.',
@@ -92,7 +92,7 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
       'Een aanbeveling wordt verwijderd met de organisatie van de gever.',
       '| Een aanbeveling (§4.4) | Een lid iemand laten aanbevelen, die persoon toelaten, een aanvraag als die aanbeveling herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf | Overeenkomst met de gever; voor uw aanvraag: stappen die u vóór een overeenkomst vraagt (art. 6 lid 1 sub b) |',
       '| Een aanbeveling (§4.4) | Tot de organisatie van de gever wordt verwijderd. |',
-      'We nemen geen besluit over u dat alleen op geautomatiseerde verwerking berust: over elke aanvraag voor toegang zonder code beslist een mens, en met een code wordt u meteen toegelaten, op aanbeveling van het lid dat die code maakte (§4.4).',
+      'We nemen geen besluit over u dat alleen op geautomatiseerde verwerking berust: over elke aanvraag voor toegang zonder code beslist een medewerker, en met een code wordt u meteen toegelaten, op aanbeveling van het lid dat die code maakte (§4.4).',
     ],
   } as const;
 
@@ -107,6 +107,7 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
       'the giver gets the gift back',
       '| A gift (§4.4) |',
       'a person decides every request for access.',
+      'a person decides every request for access made without a code',
       'If we decline a request that came with a code',
     ],
     nl: [
@@ -114,6 +115,7 @@ describe('(a) privacy: a recommendation, and a code that lets its person in at o
       'krijgt de gever het cadeau terug',
       '| Een cadeau (§4.4) |',
       'over elke aanvraag voor toegang beslist een mens.',
+      'zonder code beslist een mens',
       'Wijzen wij een aanvraag af die met een code kwam',
     ],
   } as const;

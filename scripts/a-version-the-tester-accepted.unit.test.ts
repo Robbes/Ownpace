@@ -234,8 +234,11 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // Re-pinned on 2026-12-19 with the other four (the comment above the alpha pins), and again
   // the same day when the owner dropped #2198's sentence that a declined request with a code lets
   // the giver recommend someone else (verbatim: "drop the §4.4 sentence"), in both languages.
-  'privacy.md@1.0': '8b999cadc44a1d48e05061863d52766927021baa8190cc234e4bc5dea1bd76e0',
-  'privacy.nl.md@1.0': 'b4750f742237aca238924610f71d66cd947ddeff3a7215c7bbf82fb1e706bcf1',
+  // Re-pinned on 2026-12-21, in both languages, when the owner, having read the new Dutch, had §5's
+  // "een mens" become "een medewerker" (verbatim: "change 'mens' into 'medewerker'. Other texts: ok,
+  // go with that."). Nobody had accepted any version.
+  'privacy.md@1.0': 'f6ee0d9622944d71bc9b19a0fed8c045260b06e03d3d63da387943dbba269bd7',
+  'privacy.nl.md@1.0': '42a10e7f3fa575cb11fb9cba5cd32380cc387b8726b2116c4dc1092aa601c239',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one

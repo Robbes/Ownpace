@@ -2,7 +2,20 @@
 
 > **In one line:** Legal gate for the alpha: `site/legal` placeholders filled and published, a lawyer's pass, alpha conditions, acceptance recorded at first sign-in, notices where data is collected, sub-processors, retention, account closure, breach procedure, `SECURITY.md`.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-21 (update this block at the end of every session)
+
+**2026-12-21: the owner read the new Dutch, and one word changed (T1; D1 as amended).** Shown the
+four rows of the pull request's table to read most closely (7, 9, 11 and 17), the owner answered
+the same evening: *"Row 17 – privacy §5 (automated decisions): change 'mens' into 'medewerker'.
+Other texts: ok, go with that."* So privacy §5 says that *een medewerker* / *a member of staff*
+decides every request for access made without a code, where it said *een mens* / *a person*, and
+the rest of the table is read and approved as written. Privacy's *Last updated* moved to 2026-12-21,
+in both languages, and `ACCEPTED_WORDS` re-pins both files under 1.0; the terms and the Alpha
+conditions keep 2026-12-19. Nobody had accepted any version. The texts as they read with this
+change, privacy last updated 2026-12-21 and the terms and the Alpha conditions 2026-12-19, are the
+approved ones for the first invitation, planned for the morning of 2026-12-22. The same answer had
+the tester guide's bullet under *Wat de Alpha is* / *What the Alpha is* say the conditions' §1 in its
+own words (*"align the guide with §1."*; 0144's Status).
 
 **2026-12-19: the owner's approval of the texts for the Alpha, given again, version 1.0, and four
 parked changes made in place the same day (T1; D1 as amended).** Recorded with its date and the

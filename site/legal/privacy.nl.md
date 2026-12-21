@@ -6,6 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  Still 1.0, edited in place on 2026-12-21 (the owner, that day, having read the new Dutch: "Row
+  17 – privacy §5 (automated decisions): change 'mens' into 'medewerker'. Other texts: ok, go with
+  that."): §5 says that een medewerker decides every request for access made without a code. The
+  Laatst bijgewerkt line moved to 2026-12-21.
   Still 1.0, edited in place on 2026-12-19 (the owner, that day: "D: yes and now", to four parked
   changes going in now rather than after the lawyer): *Cadeaus* is *Aanbevelingen* (a code lets its
   person in at once, workplan 0177 T7; #2198's sentence that a declined request with a code lets the
@@ -71,7 +75,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-19
+**Laatst bijgewerkt:** 2026-12-21
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -529,11 +533,11 @@ taal en een paar keuzes; zelf plaatst ze geen cookie, en deze website ook niet. 
 plaatst de cookies die nodig zijn voor het aanmelden. Deze website laadt niets van andere servers.
 
 We nemen geen besluit over u dat alleen op geautomatiseerde verwerking berust: over elke aanvraag
-voor toegang zonder code beslist een mens, en met een code wordt u meteen toegelaten, op aanbeveling
-van het lid dat die code maakte (§4.4). Alleen de blokkering na 10 verkeerde wachtwoorden op rij
-(§4.4) gebeurt vanzelf, en die heffen wij op als u daarom vraagt. Om mee te doen, geeft u ons uw
-e-mailadres; om tijdens de Alpha een Google-account te koppelen, geeft u ons ook het adres daarvan.
-Zonder die gegevens kunnen we u niet toelaten, of dat account niet koppelen.
+voor toegang zonder code beslist een medewerker, en met een code wordt u meteen toegelaten, op
+aanbeveling van het lid dat die code maakte (§4.4). Alleen de blokkering na 10 verkeerde
+wachtwoorden op rij (§4.4) gebeurt vanzelf, en die heffen wij op als u daarom vraagt. Om mee te
+doen, geeft u ons uw e-mailadres; om tijdens de Alpha een Google-account te koppelen, geeft u ons
+ook het adres daarvan. Zonder die gegevens kunnen we u niet toelaten, of dat account niet koppelen.
 
 ## 6. Google-gebruikersgegevens — de concrete toezeggingen
 

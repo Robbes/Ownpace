@@ -7,6 +7,13 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-21, in both languages, on the owner's word that day. Having
+  read the new Dutch of the changes of 2026-12-19, the owner answered: "Row 17 – privacy §5
+  (automated decisions): change 'mens' into 'medewerker'. Other texts: ok, go with that." So §5
+  says that a member of staff (een medewerker) decides every request for access made without a
+  code, where it said a person (een mens). Nobody had accepted any version. The Last updated line
+  moved to 2026-12-21, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
   Still 1.0, edited in place on 2026-12-19, in both languages, on the owner's word that day. Asked
   whether to approve the texts as they read that day, and whether four parked wording changes go in
   now or after the lawyer, the owner answered: "D: yes and now". Nobody had accepted any version.
@@ -843,7 +850,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-19
+**Last updated:** 2026-12-21
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -1279,12 +1286,12 @@ your browser's own storage until you sign out, and remembers your language and a
 there; it sets no cookie of its own, and neither does this website. Our sign-in page sets the
 cookies that signing in needs. This website loads nothing from other servers.
 
-We make no decision about you by automated means alone: a person decides every request for access
-made without a code, and with a code you are let in at once, on the recommendation of the member
-who made it (§4.4). Only the lock after 10 wrong passwords in a row (§4.4) happens by itself, and
-we lift it when you ask. To take part, you give us your email address; to connect a Google account
-during the Alpha, you also give us its address. Without them we cannot let you in, or connect that
-account.
+We make no decision about you by automated means alone: a member of staff decides every request for
+access made without a code, and with a code you are let in at once, on the recommendation of the
+member who made it (§4.4). Only the lock after 10 wrong passwords in a row (§4.4) happens by itself,
+and we lift it when you ask. To take part, you give us your email address; to connect a Google
+account during the Alpha, you also give us its address. Without them we cannot let you in, or
+connect that account.
 
 ## 6. Google user data — the specific commitments
 

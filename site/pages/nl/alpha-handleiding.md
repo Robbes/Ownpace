@@ -29,11 +29,11 @@
      conditions' §1 says the same, under 1.0, before the lawyer too (the
      owner, 2026-12-19: "D: yes and now"): "Alleen particulieren. U doet mee
      als particulier, met uw eigen accounts, of die van familie en kennissen
-     die u helpt." This page's bullet under "Wat de Alpha is" still reads
-     "Alleen voor huishoudens" and "uw gezin": the page names acquaintances
-     once, in the family member's part, so that bullet's words are the
-     owner's to choose. Where the two differ, the conditions apply, as this
-     page's first lines say.
+     die u helpt." Since 2026-12-21 this page's bullet under "Wat de Alpha
+     is" says it in the conditions' own words (the owner, 2026-12-21: "align
+     the guide with §1."), where it said "Alleen voor huishoudens" and "uw
+     gezin". Where the two differ, the conditions apply, as this page's first
+     lines say.
 
      The target folder is promised for mail, and for files only on a WebDAV
      or Nextcloud destination: only the WebDAV writer applies the folder to
@@ -73,7 +73,8 @@ De Alpha is een proef met die dienst. Een kleine groep doet mee, en iedereen is 
 uitgenodigd. De Alpha duurt enkele weken.
 
 - **Gratis.** Er wordt niets in rekening gebracht.
-- **Alleen voor huishoudens.** U doet mee met uw eigen accounts of die van uw gezin.
+- **Alleen particulieren.** U doet mee als particulier, met uw eigen accounts, of die van familie
+  en kennissen die u helpt.
 - **Geen verplichtingen, aan beide kanten.** U mag op elk moment stoppen. Wij mogen de Alpha
   stoppen of opnieuw laten beginnen. Dat melden wij minstens 7 dagen van tevoren per e-mail. De
   dienst kan haperen.
