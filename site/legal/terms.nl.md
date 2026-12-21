@@ -29,13 +29,16 @@
      Still 1.0, edited in place on 2026-12-06 (§6: Free is "voor één persoon, 12 migraties
      tegelijk en tot 150 GB", where it said zes; the owner, verbatim: "We have no users yet, so
      text versioning stayes 1.0"); the end of terms.md's second comment and its question 28 have
-     why. -->
+     why.
+     Still 1.0, edited in place on 2026-12-19 (§6 and §8: the free plan is Gratis, where it said
+     Free, as Dutch copy names it; workplan 0180 L2; the owner, that day: "D: yes and now"); the end
+     of terms.md's second comment has why. -->
 
 # Servicevoorwaarden
 
 **Gelden voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-06
+**Laatst bijgewerkt:** 2026-12-19
 
 > **Deze voorwaarden gelden niet voor de software.** Ownpace is open source onder de Apache
 > License 2.0, en het zelf draaien valt onder die licentie, niet onder deze voorwaarden. Deze
@@ -144,14 +147,14 @@ Prijzen staan volledig gepubliceerd op [de prijzenpagina](./prijzen.html).
   hogere frequentie of meer te migreren data.
 - **Migraties afronden verlaagt uw rekening automatisch**, zonder dat u erom vraagt. De
   hoeveelheid gemigreerde gegevens legt daarbij een ondergrens.
-- **Free is gratis**: voor één persoon, 12 migraties tegelijk en tot 150 GB, met één ronde per
-  dag, zonder maandbedrag en zonder factuur. Wat u krijgt voor Free kan veranderen, zoals wanneer Free
-  onevenredig veel wordt gebruikt. Dan kan de frequentie en/of hoeveelheid data worden
-  teruggebracht, als wijziging onder §12. U legt voor Free geen betaalwijze vast. Groeit u uit
-  Free, zoals dat u meer gegevens wenst te migreren of meer gelijktijdige migraties wilt laten
+- **Gratis is gratis**: voor één persoon, 12 migraties tegelijk en tot 150 GB, met één ronde per
+  dag, zonder maandbedrag en zonder factuur. Wat u krijgt voor Gratis kan veranderen, zoals wanneer
+  Gratis onevenredig veel wordt gebruikt. Dan kan de frequentie en/of hoeveelheid data worden
+  teruggebracht, als wijziging onder §12. U legt voor Gratis geen betaalwijze vast. Groeit u uit
+  Gratis, zoals dat u meer gegevens wenst te migreren of meer gelijktijdige migraties wilt laten
   lopen, dan gaat u naar een betaald pakket.
-  Uw keuze daarvoor wordt gevraagd; voor een maand waarin u niet hebt ingestemd Free te verlaten,
-  wordt niets gerekend.
+  Uw keuze daarvoor wordt gevraagd; voor een maand waarin u niet hebt ingestemd Gratis te
+  verlaten, wordt niets gerekend.
 - Op geen enkel pakket zijn er **inrichtingskosten**. Een jaar vooruit kost de prijs van zes
   maanden.
 - **Prijzen zijn inclusief btw.** Wat u ziet is wat u betaalt. Facturen aan zakelijke klanten
@@ -189,10 +192,10 @@ Bent u zakelijke klant, dan geldt dit hoofdstuk niet voor u.
 Er wordt **maandelijks vooraf** gefactureerd: op de eerste dag, voor het door u gekozen pakket,
 via de betaalwijze die u hebt vastgelegd en uitgevoerd door onze betaaldienstverlener
 Mollie. Gaat de maand naar een hoger pakket, dan wordt het verschil voor die maand gefactureerd
-wanneer dat gebeurt. Op Free wordt niets gefactureerd, dus er valt niets vast te leggen. Kiest u
+wanneer dat gebeurt. Op Gratis wordt niets gefactureerd, dus er valt niets vast te leggen. Kiest u
 ervoor **een jaar vooruit te betalen**, dan wordt dat bij aanvang gefactureerd, tegen de prijs
 van zes maanden, en geldt het als tegoed: elke maand van het jaar betaalt de helft van de
-maandprijs van het pakket dat ze gebruikte, en een maand op Free betaalt niets.
+maandprijs van het pakket dat ze gebruikte, en een maand op Gratis betaalt niets.
 
 **Een maandabonnement kunt u op elk moment opzeggen**, per het einde van de lopende maand. Geen
 minimumduur, geen opzegtermijn, geen opzegkosten.

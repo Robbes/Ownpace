@@ -2,7 +2,36 @@
 
 > **In one line:** The two pages a person opens from a link, with no account of their own: the permission asked in short steps, with Google's screens told before they come; one link for the whole journey; a stop that can be taken back; and *je* or *u* as the organisation chooses (the owner, 2026-11-26).
 
-## Status — 2026-12-06 (update this block at the end of every session)
+## Status — 2026-12-19 (update this block at the end of every session)
+
+**2026-12-19: T10's privacy text, D19 in the Alpha conditions, and D18's sentence, before the
+lawyer.** The owner, asked on 2026-12-19 whether the parked wording changes go in now or after the
+lawyer, answered *"D: yes and now"* (0139's Status, 2026-12-19). Nobody has accepted any version,
+so the texts stay 1.0, edited in place.
+
+- **T10, step B's privacy text** (*"P: yes"*), in #2196's words, in both languages: §4.6's *The
+  people you migrate for* keeps how their own pages speak to them (Dutch with *u*, Dutch with
+  *je*, or English), and a new bullet, *You, on the pages of the people you send a link to*, says
+  what those pages show of the member: the name and number given under *Team & organisation*,
+  the address on the link page only, and that the member can open a copy in an account their
+  organisation set up. Step C's privacy text waits for step C.
+- **D19, the Alpha conditions §1**, in §18's drafted words: *Private individuals only. You take
+  part as a private individual, with your own accounts, or those of family and acquaintances you
+  help.* / *Alleen particulieren. U doet mee als particulier, met uw eigen accounts, of die van
+  familie en kennissen die u helpt.* Privacy §3 cites §1 and says *only private individuals*. The
+  tester guide's bullet under *What the Alpha is* / *Wat de Alpha is* still says *Households
+  only* / *Alleen voor huishoudens* and *your family's* / *uw gezin*; the guide names
+  acquaintances once (point 5 of `a-site-that-says-what-a-persons-page-says`), so that bullet's
+  words are the owner's to choose.
+  The legal texts still say *gezinslid* / *a family member* for the person a link goes to.
+- **D18 (b)'s sentence on the link page**: *How Ownpace handles your data:* / *Zo gaat Ownpace
+  met uw gegevens om:* (with *je*: *Zo gaat Ownpace met je gegevens om:*), where it said *By
+  continuing you accept how your data is handled:*. The terms say that whoever gives access
+  through a link is no party to them. The lawyer's question stays: does such a person accept
+  anything?
+- **Still for the lawyer:** whether helping an acquaintance stays a personal activity (Art.
+  2(2)(c)), and the window on a stop (D6).
+- Built, not merged; the owner reads the Dutch in the pull request first.
 
 **2026-12-06: the merged rows brought up to date.** Read from GitHub: step A merged as #2180
 (`fdff4256`, 2026-11-26 17:45 UTC), D15 (a) and D16 (a) as #2189 (`deae2a1f`, 18:47 UTC), step B
@@ -347,14 +376,14 @@ only what it names. T13 and T14 are answered. T16 holds the website's three deci
 | T7 *Je* or *u*, and the page's language, chosen per person | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21, the *je* twins of #2188 merged into it | §11. After T2, so each sentence is written once. A managed migration. L. D8 is answered: per person. |
 | T8 Making the link: tell first, a message to send, 30 days | builder | ✅ **Merged** with step B, #2196 (`b0f1e140`, 2026-11-27), in alpha.21; D13 (a)'s line with step A, #2180 (`fdff4256`, 2026-11-26) | §12. M. |
 | T9 Size, contrast and targets on the two pages | builder | ✅ **Merged** with step A, #2180 (`fdff4256`, 2026-11-26), in alpha.21; two answers of one size with #2215 (`9e5ea49b`, 2026-11-27), in alpha.22 | §13. No schema. M. alpha.22: two answers stay one size when one of them wraps, a grid as on the door (Status, 2026-11-27). |
-| T10 What follows: the guides, the privacy text, ADR-0035, the glossary | builder | 🔄 Steps A and B **merged** (#2180 (`fdff4256`, 2026-11-26); #2196 (`b0f1e140`, 2026-11-27); D19's words #2197, `615b5de9`, 2026-11-27), in alpha.21; the privacy text waits for the lawyer (*"P: yes"*); step C's to come | §14. With each step. M. The website's share is T15. |
+| T10 What follows: the guides, the privacy text, ADR-0035, the glossary | builder | 🔄 Steps A and B **merged** (#2180 (`fdff4256`, 2026-11-26); #2196 (`b0f1e140`, 2026-11-27); D19's words #2197, `615b5de9`, 2026-11-27), in alpha.21; step B's privacy text **built 2026-12-19**, in place under 1.0, before the lawyer, not merged (*"P: yes"*; *"D: yes and now"*, Status); step C's to come | §14. With each step. M. The website's share is T15. |
 | T11 Proofs: unit, the managed UI smoke, integration | builder | 🔄 Steps A and B **merged** with their tests (#2180, #2196, #2215); step C's to come | §16. With each step. |
 | T12 A first test with three people | owner | ⏳ **Owner** | §17. After step A is on a stack the owner can reach. |
 | T13 The owner's decisions | owner | ✅ Answered 2026-11-26 | §18. D1 to D11, all as advised. |
 | T14 The sweep's decisions, D12 to D15 | owner | ✅ Answered 2026-11-26 | §18. *"D12: a / D13: a / D14: yes / D15: a"*: all four as advised. |
 | T15 The public website: what travels with each step | builder | 🔄 Step A's share **merged** with #2180 (`fdff4256`, 2026-11-26), in alpha.21, and D16 (a)'s country with #2189 (`deae2a1f`); the rest of §22.7 waits for the site's own plan | §22, §21.4. With step A: the tester guide, the Google help guide, the accessibility statement, one sentence of the Leaving pages, the English pages at 320 pixels, and a block for families on the home page (D17 (b)). M. |
-| T16 The website's decisions, D16 to D18 | owner | ✅ Answered 2026-11-26 | §18. *"P16: a"*, *"P17: b, …"*, *"P18: keep now"*: D16 (a) in step B; D17 (b), a block on the home page with step A; D18 (a), for the lawyer. |
-| T17 Who a member may help during the Alpha, D19 | owner | ✅ Answered 2026-11-26 | §18. *"familie en kennissen, with a focus on family"*: family first, and acquaintances too. The site's and the guide's words in a pull request of their own; the legal texts in their next version, with the lawyer. |
+| T16 The website's decisions, D16 to D18 | owner | ✅ Answered 2026-11-26 | §18. *"P16: a"*, *"P17: b, …"*, *"P18: keep now"*: D16 (a) in step B; D17 (b), a block on the home page with step A; D18 (a), for the lawyer. On 2026-12-19 D18 (b)'s sentence is built for the link page, not merged (*"D: yes and now"*, Status); the lawyer's question stays. |
+| T17 Who a member may help during the Alpha, D19 | owner | ✅ Answered 2026-11-26 | §18. *"familie en kennissen, with a focus on family"*: family first, and acquaintances too. The site's and the guide's words in a pull request of their own; the legal texts in their next version, with the lawyer. On 2026-12-19 the Alpha conditions' §1 is built in place under 1.0, before the lawyer, not merged (*"D: yes and now"*, Status). |
 
 ## 1. The owner's words
 

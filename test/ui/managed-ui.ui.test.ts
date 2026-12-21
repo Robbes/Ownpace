@@ -1945,7 +1945,7 @@ describe('the grant and progress links, opened by the person they were sent to (
           'Gmail: read, send and permanently delete all your email.', // grant.scope.mail
           'Sign in as anna@example.com.', // grant.signInAs
           "If this page opened inside another app, such as a chat or mail app, use that app's 'Open in browser' option", // grant.inAppBrowser
-          'By continuing you accept how your data is handled:', // grant.disclosure
+          'How Ownpace handles your data:', // grant.disclosure
         ],
         nl: [
           'Acme Families migreert uw e-mail, agenda en bestanden naar een nieuwe aanbieder',
@@ -1960,7 +1960,7 @@ describe('the grant and progress links, opened by the person they were sent to (
           'Gmail: al uw e-mail lezen, verzenden en definitief verwijderen.',
           'Log in als anna@example.com.',
           "Is deze pagina geopend in een andere app, zoals een chat- of mailapp? Kies daar 'Openen in browser'",
-          'Door door te gaan gaat u akkoord met hoe uw gegevens worden verwerkt:',
+          'Zo gaat Ownpace met uw gegevens om:',
         ],
       },
       buttons: {
@@ -2227,7 +2227,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         'Make sure everything Ownpace asks for is ticked.', // grant.person.see.ticks
         'You can stop this at any time, on the page you get afterwards.', // grant.person.see.stop
         'This link works until', // grant.until
-        'By continuing you accept how your data is handled:', // grant.disclosure
+        'How Ownpace handles your data:', // grant.disclosure
         'The next step is on Google’s own page.', // grant.person.see.next
       ],
       nl: [
@@ -2239,7 +2239,7 @@ const PERSON_LINK_WALK: readonly WalkScreen[] = [
         'Zorg dat alles wat Ownpace vraagt een vinkje heeft.',
         'U kunt dit altijd weer stoppen, op de pagina die u hierna krijgt.',
         'Deze link werkt tot',
-        'Door door te gaan gaat u akkoord met hoe uw gegevens worden verwerkt:',
+        'Zo gaat Ownpace met uw gegevens om:',
         'De volgende stap doet u op de pagina van Google zelf.',
       ],
     },
@@ -2581,7 +2581,7 @@ describe("a person's link, everything on one page (0176 D15 (a))", () => {
       `Give that code to nobody. Not to ${ASKED_BY} either.`, // grant.person.ready.code
       'What you will see at Google', // grant.person.see.title
       'Gmail: read, send and permanently delete all your email.', // grant.scope.mail
-      'By continuing you accept how your data is handled:', // grant.disclosure
+      'How Ownpace handles your data:', // grant.disclosure
       'That is fine', // grant.person.ratherNot.title
     ],
     nl: [
@@ -2596,7 +2596,7 @@ describe("a person's link, everything on one page (0176 D15 (a))", () => {
       `Geef die code aan niemand. Ook niet aan ${ASKED_BY}.`,
       'Dit ziet u straks bij Google',
       'Gmail: al uw e-mail lezen, verzenden en definitief verwijderen.',
-      'Door door te gaan gaat u akkoord met hoe uw gegevens worden verwerkt:',
+      'Zo gaat Ownpace met uw gegevens om:',
       'Dat mag',
     ],
   } as const;
