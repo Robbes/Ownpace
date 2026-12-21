@@ -44,6 +44,20 @@
 # summary says why. An answer it cannot judge is a NOT DONE and a failed exit,
 # never a mail.
 #
+# THE WEBSITE'S VISITS SO FAR TODAY (workplans 0183 and 0184; the owner,
+# 2026-12-21: "I want live stats, not just with each deploy."), every run too:
+# it runs `site-visits.sh --today`, which writes today's and yesterday's day
+# totals of www.ownpace.eu into live's database for the support page, and
+# nothing else: no image, no GoAccess, no report, no totals.tsv. Its refusals
+# are its own (live only, WWW_LIVE, the privacy text), and it prints one line,
+# the days and the project, never a count; that line goes to the journal. A
+# count that fails, is refused, runs past BOX_CHECKS_VISITS_TIMEOUT seconds
+# (120 without it) or is not in the checkout is one line in the journal too,
+# and nothing more: never a mail and never a failed run, or a count that
+# failed every ten minutes would mail every ten minutes. The next run counts
+# again, and the daily duty `visits` fails loudly when the database cannot be
+# written. It runs last, so a slow count holds back no check and no message.
+#
 # ONCE A DAY, at its first run from 07:00 UTC, or now with --summary: "Daily
 # summary", numbers only. Free space; the duties' last run and last pass,
 # their timer, and the provisioning token's date (ZITADEL_PAT_EXPIRY); the
@@ -105,6 +119,9 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ENV_FILE="${SCRIPT_DIR}/.env"
 TELL="${SCRIPT_DIR}/tell-owner.sh"
 COPY="${SCRIPT_DIR}/copy-before-update.sh"
+VISITS="${SCRIPT_DIR}/site-visits.sh"
+# How long today's count of the site's visits may take (the header).
+VISITS_TIMEOUT="${BOX_CHECKS_VISITS_TIMEOUT:-120}"
 
 # The messages, by the names docs/incident-runbook.md gives their rows
 # (a-runbook-for-every-alert reads these lines).
@@ -501,6 +518,33 @@ check_copy() {
   fi
 }
 
+# ------------------------------------------ the website's visits so far today --
+
+# count_visits — site-visits.sh --today, its one line to the journal. Whatever
+# it answers, this run's own result and its messages are untouched: a count
+# that did not happen is said once in the journal, and the next run counts again.
+count_visits() {
+  local rc=0 line
+  if ! [[ "$VISITS_TIMEOUT" =~ ^[1-9][0-9]*$ ]]; then
+    say "visits: not counted: BOX_CHECKS_VISITS_TIMEOUT is not a whole number of seconds"
+    return 0
+  fi
+  if [ ! -x "$VISITS" ]; then
+    say "visits: not counted: site-visits.sh is not beside this script, or cannot be run"
+    return 0
+  fi
+  capture timeout --kill-after=10 "$VISITS_TIMEOUT" "$VISITS" --today </dev/null || rc=$?
+  if [ "$rc" -eq 0 ]; then
+    line="${OUT##*$'\n'}"
+    say "visits: ${line#\[site-visits\] }"
+  elif [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
+    say "visits: not counted: it ran past ${VISITS_TIMEOUT}s and was stopped; the next run counts again"
+  else
+    line="${ERR_TEXT##*$'\n'}"
+    say "visits: not counted (exit ${rc}), the next run counts again: ${line#\[site-visits\] }"
+  fi
+}
+
 # -------------------------------------------------------------- the summary --
 
 # container <project> <service> — sets CONTAINER to the id of that service's
@@ -712,6 +756,7 @@ check_disk persistent "live's persisted directory" "$PERSIST"
 check_duties
 check_copy
 if summary_due; then send_summary; fi
+count_visits
 
 if [ "${#PROBLEMS[@]}" -gt 0 ]; then
   for p in "${PROBLEMS[@]}"; do fail_line "NOT DONE: ${p}"; done

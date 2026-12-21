@@ -77,7 +77,7 @@ import {
   auditExportEventOf,
   auditExportPageQuery,
 } from '@openmig/ledger';
-import type { LedgerDriver, PathState } from '@openmig/ledger';
+import type { LedgerDriver, PathState, PgDatabase } from '@openmig/ledger';
 import {
   recordSupportRead,
   observedTier,
@@ -1409,6 +1409,175 @@ router.get('/audit-export', authenticateSubject, async (req: AuthenticatedReques
 
 /** The process that serves the download, as its lines name it: the API's own stream's resource. */
 const DOWNLOAD_RESOURCE = { 'service.name': 'ownpace-api' } as const;
+
+/**
+ * THE NUMBERS ON SUPPORT'S FIRST SCREEN (workplans 0183 and 0184; the owner,
+ * 2026-12-21: *"Also do a small stats in the UI: i need it before golive to
+ * have some idea of number of visitors."*, and *"I want live stats, not just
+ * with each deploy."*).
+ *
+ * Two reads, counts only, through two views of managed migration 0073:
+ *
+ *  - `support_site_visits`: the website's visits a day, which
+ *    `site-visits.sh` writes into `site_visit_day` (in full once a day, and
+ *    today so far and yesterday every ten minutes with `--today`). The 28 days
+ *    ending today, in UTC, oldest first; a day with no row is left out, never
+ *    made a zero, and a day last counted before it ended is said to be so far.
+ *    `lastCountedAt` is the newest count over every day kept, so a card can say
+ *    when the site was last counted even with no visit in the 28 days, and
+ *    null where it never was (the OTA stack: `site-visits.sh` refuses there).
+ *  - `support_numbers`: the service's own counts, as `operator.sh numbers`
+ *    makes them (`apps/api/src/scripts/operator-numbers.ts`), each state in
+ *    all and over the last 30 and 7 days, and the operators' own beside them.
+ *
+ * Who may read: the views decide, by the predicate every support view carries,
+ * as everywhere in this file. `support_numbers` serves an operator two rows at
+ * least, its two single counts, so a read that comes back empty is somebody
+ * who is no operator, and the door is answered as the hold's doors answer one:
+ * `404 route_not_found`, an address with nothing at it. Nothing in this route
+ * asks "are you an operator" and then trusts the answer.
+ *
+ * READ ONLY. The transaction is set read only before the first read, so
+ * Postgres refuses any write in it (the support read log's included).
+ *
+ * NO `support_read` ROW, as `/platform` writes none: the log records what was
+ * looked at, of whom, and these are counts of nobody, aggregates that name no
+ * organisation and no person (privacy §4.5). The Alpha's overview on the same
+ * screen reads its counts the same way.
+ */
+export const SITE_DAYS = 28;
+
+/** One state of one kind: how many in all, and how many of those fall in the last 30 and 7 days. */
+export interface StateCount {
+  readonly state: string;
+  readonly all: number;
+  readonly last30: number;
+  readonly last7: number;
+}
+
+/** One day of the website's visits, in UTC. */
+export interface SiteDay {
+  readonly day: string;
+  readonly visits: number;
+  readonly pageViews: number;
+  readonly notFound: number;
+  /** Last counted before the day ended: a count so far. */
+  readonly soFar: boolean;
+}
+
+/** What `GET /api/support/numbers` serves an operator. */
+export interface SupportNumbers {
+  readonly readAt: string;
+  readonly site: {
+    /** The first and the last day of the window, `YYYY-MM-DD`, in UTC: the 28 days ending today. */
+    readonly from: string;
+    readonly to: string;
+    readonly days: SiteDay[];
+    /** When the site was last counted, over every day kept; null where it never was. */
+    readonly lastCountedAt: string | null;
+  };
+  readonly app: {
+    readonly accessRequests: StateCount[];
+    readonly organisations: StateCount[];
+    readonly organisationsWithAnOperator: number;
+    readonly members: StateCount[];
+    readonly operatorMemberships: number;
+    readonly runs: StateCount[];
+    readonly checks: StateCount[];
+  };
+}
+
+const iso = (value: unknown): string => new Date(value as string | Date).toISOString();
+
+/**
+ * Both reads, in the caller's `withSubject` transaction, which this sets READ
+ * ONLY first. Null when `support_numbers` serves no row: no operator.
+ * Exported for its test.
+ */
+export async function readSupportNumbers(db: PgDatabase): Promise<SupportNumbers | null> {
+  await db.execute(sql`SET TRANSACTION READ ONLY`);
+  const counted = (
+    await db.execute(
+      sql`SELECT kind, state, in_all, last_30, last_7
+            FROM public.support_numbers
+           ORDER BY kind, state`,
+    )
+  ).rows as Row[];
+  if (counted.length === 0) return null;
+
+  const [window] = (
+    await db.execute(
+      sql`SELECT to_char((now() AT TIME ZONE 'UTC')::date - ${SITE_DAYS - 1}::int, 'YYYY-MM-DD') AS from_day,
+                 to_char((now() AT TIME ZONE 'UTC')::date, 'YYYY-MM-DD') AS to_day,
+                 now() AS read_at,
+                 (SELECT max(counted_at) FROM public.support_site_visits) AS last_counted_at`,
+    )
+  ).rows as Row[];
+  const days = (
+    await db.execute(
+      sql`SELECT to_char(day, 'YYYY-MM-DD') AS day, visits, page_views, not_found,
+                 (counted_at < ((day + 1)::timestamp AT TIME ZONE 'UTC')) AS so_far
+            FROM public.support_site_visits
+           WHERE day BETWEEN (now() AT TIME ZONE 'UTC')::date - ${SITE_DAYS - 1}::int
+                         AND (now() AT TIME ZONE 'UTC')::date
+           ORDER BY day`,
+    )
+  ).rows as Row[];
+
+  const states = (kind: string): StateCount[] =>
+    counted
+      .filter((r) => r.kind === kind)
+      .map((r) => ({
+        state: String(r.state),
+        all: Number(r.in_all),
+        last30: Number(r.last_30),
+        last7: Number(r.last_7),
+      }));
+  const single = (kind: string): number => Number(counted.find((r) => r.kind === kind)?.in_all ?? 0);
+
+  return {
+    readAt: iso(window?.read_at),
+    site: {
+      from: String(window?.from_day),
+      to: String(window?.to_day),
+      days: days.map((d) => ({
+        day: String(d.day),
+        visits: Number(d.visits),
+        pageViews: Number(d.page_views),
+        notFound: Number(d.not_found),
+        soFar: d.so_far === true,
+      })),
+      lastCountedAt: window?.last_counted_at == null ? null : iso(window.last_counted_at),
+    },
+    app: {
+      accessRequests: states('access_requests'),
+      organisations: states('organisations'),
+      organisationsWithAnOperator: single('organisations_with_an_operator'),
+      members: states('members'),
+      operatorMemberships: single('operator_memberships'),
+      runs: states('runs'),
+      checks: states('checks'),
+    },
+  };
+}
+
+router.get('/numbers', authenticateSubject, async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const userId = req.userId;
+    if (!userId) {
+      return void writeRefusal(res, 401, NOT_SIGNED_IN);
+    }
+    const numbers = await withSubject(pool(), userId, (db) => readSupportNumbers(db));
+    if (!numbers) {
+      // No operator: the door is an operator's, so to anybody else it is not
+      // there at all, in the code and the sentence of 0182 T3's catch-all.
+      return void writeRefusal(res, 404, { error: 'route_not_found', message: 'There is nothing at this address.' });
+    }
+    res.json(numbers);
+  } catch (error) {
+    serverFault(res, 'support_numbers_failed', 'reading the numbers', error);
+  }
+});
 
 /**
  * THE PLATFORM STATUS THE CUSTOMER SEES (workplan 0110 T5, the last half).
