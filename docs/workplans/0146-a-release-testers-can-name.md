@@ -4,6 +4,14 @@
 
 ## Status — 2026-12-21 (update this block at the end of every session)
 
+**2026-12-21: alpha.35 is tagged and published (T2).** The Release tagged alpha.35 on 2026-12-21
+at 14:18 UTC, at C (`4eaa6c10`, the fold, #2446), in Release run 50819997038, after its preflight
+(run 50819690718) and the owner's approval. Its tag message names *Proved by: CI run #7438,
+Security Scan run #7698 on main, its image scan, Security Scan run #7699, windows-payload run #125*
+and the gate scan, run 50820268643. The release is published as a prerelease with its ten assets,
+and its verify passed at 14:24 UTC. Live runs alpha.33; 0132 plans its deploy of alpha.35 after the
+daily duties of 2026-12-26.
+
 **2026-12-21: alpha.35 folded (T2), its nights waived in the owner's words (T4).** `[Unreleased]`
 is folded into `0.2.0-alpha.35`, dated 2026-12-21, and `package.json`, the API description's
 `info.version` and `scripts/release-line.json` name it. It carries what alpha.34 left waiting: the

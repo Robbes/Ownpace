@@ -244,7 +244,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     expect([...zitadel, ...gatus]).toHaveLength(23);
   });
 
-  it("holds none of Alpine's findings: each one the owner accepted went once a build of ours took its fix, or its new base carried it (2026-12-21)", () => {
+  it("holds none of Alpine's findings: each one the owner accepted went once a build of ours took its fix, or the image scan of its new base read none (2026-12-21)", () => {
     // On 2026-12-19 the owner accepted 34 of Alpine's findings in six images, to 2027-01-02: CVE-2026-38754 and
     // CVE-2026-124747 in BusyBox, and CVE-2026-137717 in krb5-libs. Alpine's x86_64 index served the fixed builds and
     // its aarch64 index did not yet, so no arm64 build could take them (workplan 0119, 2026-12-19). Since the evening

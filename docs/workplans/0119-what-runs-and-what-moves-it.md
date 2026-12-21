@@ -26,11 +26,8 @@ the first to show it.
 #2445 read both databases' arm64 images on their new base, PostgreSQL 18.7's Alpine 3.24 build, and
 found no krb5-libs finding (Security Scan run 50777026192); the image scan of alpha.35's commit read
 the same (run #7699). Each said the entries for CVE-2026-137717 in `krb5-libs` *match no finding of
-this scan: it can go*, as the entry below said they would where the scan found none. So they went,
-and `scripts/image-scan-accepted.json` holds 25 entries: Zitadel's 9 and Gatus's 14 (to 2027-01-17)
-and GoAccess's two (busybox and busybox-binsh 1.38.0-r9 on Alpine 3.25.1, to 2027-01-02). No
-Dockerfile changed. GoAccess's fix, BusyBox at 1.38.0-r12 or later, waits for a pull request whose
-arm64 build shows that Alpine 3.25's aarch64 index serves it.
+this scan: it can go*, as the entry below said they would where the scan found none. So they went
+(#2447), with no Dockerfile changed for them; GoAccess's two went in the same pull request (above).
 
 **2026-12-21: alpha.35's images: nginx 1.31.11, PgBouncer 1.26.2, GoAccess on Alpine 3.25.1, both
 databases on PostgreSQL's Alpine 3.24 build by name, BusyBox at 1.37.0-r35 or later, and thirty
