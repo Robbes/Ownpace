@@ -70,9 +70,9 @@ if (!NEXTCLOUD_WEBDAV_URL || !Number.isFinite(NEXTCLOUD_BODY_LIMIT_BYTES) || NEX
 
   const sha256 = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex');
 
-  /** A file's bytes, different for each `seed`, so a replaced file shows. */
-  const contentOf = (seed: number): Uint8Array =>
-    new Uint8Array(SIZE).map((_, i) => (i * 31 + seed * 7 + (i >> 12)) % 251);
+  /** A file's bytes, different for each `seed`, so a replaced file shows; `size` bytes long. */
+  const contentOf = (seed: number, size = SIZE): Uint8Array =>
+    new Uint8Array(size).map((_, i) => (i * 31 + seed * 7 + (i >> 12)) % 251);
 
   /** Handed over the way a download is: 64 KiB at a time, opened afresh each time. */
   const bodyOf = (content: Uint8Array): FileBody => ({
@@ -210,12 +210,20 @@ if (!NEXTCLOUD_WEBDAV_URL || !Number.isFinite(NEXTCLOUD_BODY_LIMIT_BYTES) || NEX
       const ours = first.targetVersion;
       expect(ours).toBeDefined();
 
-      const newer = contentOf(6);
+      // One byte longer than the first. Nextcloud's ETag for a file is a hash of
+      // the file's metadata, its modification time to the second and its size
+      // among it, so a rewrite of the same size within the same second can keep
+      // the ETag it had. Then `ours` still names the file and the stale write
+      // below is rightly taken: on 2026-12-21 that happened on an arm64 run
+      // (#2435, run 50751939362). A different size moves the version whatever
+      // the clock says, which is what the rest of this test needs.
+      const newer = contentOf(6, SIZE + 1);
       const rewritten = await writerWith([], PIECE).upsertFile('', itemOf('rewritten.mp4', newer), {
         overwrite: true,
         expectedTargetVersion: ours!,
       });
       expect(rewritten).toMatchObject({ updated: true });
+      expect(rewritten.targetVersion, 'the rewrite left the version it replaced').not.toBe(ours);
       const now = await held('rewritten.mp4');
       expect(now?.sha256).toBe(sha256(newer));
 
