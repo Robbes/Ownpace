@@ -5757,7 +5757,16 @@ alpha.20's, pg-boss 12.38.2 to 12.39.0 and its schema 46 to 47 (one nullable
 column, `pgboss.schedule.sent_on`; workplan 0119, 2026-11-24): its worker
 migrates the schema when it starts, and alpha.19's worker and API refuse
 what it leaves, so the way back is the copy the take makes before the
-checkout. The deploy from alpha.17 to
+checkout. The move to schema 49 (pg-boss 12.43.0, in alpha.35; workplan
+0119, 2026-12-21) is the first whose work is not all in the migration's
+transaction: that transaction queues one index build in `pgboss.bam`, and
+the worker runs it once it has started (`CREATE INDEX CONCURRENTLY` of
+`job_common_i18`, which holds up no write). After that deploy, read as
+`deploy-live.sh` reads pg-boss's queue (as the owner the postgres image
+created, over the `postgres` service's own socket: no grant on `pgboss`'s
+tables goes to `app_user`), `SELECT version FROM pgboss.version` reads 49,
+`SELECT status FROM pgboss.bam WHERE version = 49` reads `completed`, and
+`pgboss.job_common_i18` is valid in `pg_index`. The deploy from alpha.17 to
 alpha.18 is the owner's, once: *Trigger.dev's plane, removed*, below.
 
 #### alpha.32: stored credentials in format 2, one-way
