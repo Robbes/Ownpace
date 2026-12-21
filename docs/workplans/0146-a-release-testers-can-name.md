@@ -24,8 +24,10 @@ owner's reading.
 - **Live's deploy from alpha.33** moves no migration. The copy before alpha.33 is kept, and from
   its last day, 2026-12-24 at 18:12 UTC, every deploy but alpha.30's refuses until the daily duties
   of 2026-12-26 delete it (0132). So alpha.34 goes to live before that day, or after those duties.
-- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.34's waiver is on
-  `main` already (#2415), so nothing merges after C.
+- **C was this fold's squash** (`4ef58756`), and its image scan refused it: the site's nginx, the
+  pooler and both databases have no report, since their builds took BusyBox at an exact build
+  Alpine's mirror no longer serves (0119, 2026-12-20). C is now the squash of their fix (#2436),
+  and `main` is frozen from it to the tag. alpha.34's waiver is on `main` already (#2415).
 - **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
   at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
   from alpha.33 would be vacuous (no migration since alpha.33), so Release lists it as not checked

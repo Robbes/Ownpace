@@ -2,7 +2,49 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-20 (update this block at the end of every session)
+
+**2026-12-20: the site's nginx, the pooler and both databases build on amd64 again, with BusyBox's
+three at a floor of 1.37.0-r32, for alpha.34.** What broke: the four images built from this
+repository's Dockerfiles (`deploy/compose/nginx`, `deploy/compose/pgbouncer`,
+`deploy/compose/postgres` and `deploy/selfhost/postgres`) took busybox, busybox-binsh and ssl_client
+at exactly 1.37.0-r32 since 2026-12-02. Alpine's mirror keeps only a package's newest build, and
+Alpine builds each platform on its own. On 2026-12-20 its x86_64 index served 1.37.0-r35 of the
+three and no longer r32: at 09:12 UTC every amd64 build of the four in `images.yml` failed at the
+add with `ERROR: unable to select packages: … breaks: world[busybox=1.37.0-r32]`, while the arm64
+legs of the same run still took r32 (run 50606087332, a pull request's). No exact build installed
+on both platforms. At 20:53 UTC the image scan of `main` at `4ef58756`, alpha.34's candidate, which
+builds these four on GitHub's arm64 runner, failed at the same add with the same error in all four
+legs and left no report for them (Security Scan run 50678561850), so a release from that commit is
+refused. By then Alpine's aarch64 index no longer served r32 either; the next image scan shows
+which build it serves.
+
+What changed: each of the four takes the three at 1.37.0-r32 or later, `'busybox>=1.37.0-r32'` and
+the same for the other two, as the web image's build has since 2026-12-02. An amd64 build takes r35,
+and an arm64 build whichever build at or past r32 Alpine's aarch64 index serves. Before the add each
+of the three must be older than 1.37.0-r32, and after it 1.37.0-r32 or later, compared with `apk
+version -t`; the pooler's and the site's RUNs still refuse an install that changed any other package
+or took one of the others at another version than the one named, and every RUN prints the builds it
+took. `images.yml`'s `build (pgbouncer, …)` and `build (nginx, …)` read the three back from the
+running image at their floor or later, as the image's own apk compares them, and the rest at their
+exact version, and print what they found. The names move:
+`localhost/nginx:1.31.10-alpine-slim-85f78cdf0dad`, `localhost/pgbouncer:v1.26.1-p0-e8837ad4fad5`,
+and `localhost/postgres:18.7-alpine-9629cb6c2e79` for both databases. What a floor gives up: an
+image's name no longer says which BusyBox build it holds.
+
+What did not change: every other package keeps its exact version (libcrypto3 and libssl3 3.5.10-r0,
+libxml2 2.13.9-r5, libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3, zlib
+1.4-r0), and krb5-libs, GoAccess, the web image and `scripts/image-scan-accepted.json` are as they
+were. The 34 accepted findings stay until 2027-01-02: an arm64 build takes r32 for as long as
+Alpine's aarch64 index serves it, and an accepted entry that matches no finding of a scan is
+reported as one that can go, not as a refusal. The three guards
+(`scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`,
+`scripts/a-rebuild-upstream-has-not-made.unit.test.ts`,
+`scripts/a-database-started-as-root.unit.test.ts`) run each RUN on a stand-in apk that serves one
+build of each package: an index of r35 alone builds and takes r35, one of r32 alone builds and
+takes r32, and one of r31 alone is refused at the add, with the floor named. Each of those cases
+failed against the Dockerfiles as they were. Nothing was built against a real Docker or Alpine's
+mirror; the pull request's `images.yml` builds and the next image scan are the first.
 
 **2026-12-19: live's deploy builds the images a tag builds on the machine before anything moves, or
 refuses, merged for alpha.34.** Merged at 21:15:28 UTC as #2413 (`95f156b2`), with 0132 T6, whose

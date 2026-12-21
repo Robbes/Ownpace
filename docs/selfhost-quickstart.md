@@ -298,7 +298,7 @@ compose pulls the official `postgres:18.7-alpine` image by the digest
 `deploy/selfhost/postgres/Dockerfile` pins, removes gosu from it (a critical
 finding a scanner reports in that image, which needs gosu only to drop from
 root), takes libxml2 2.13.9-r5, OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and
-busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's mirror
+busybox, busybox-binsh and ssl_client 1.37.0-r32 or later from Alpine's mirror
 (`dl-cdn.alpinelinux.org`; with Alpine's fixes for CVE-2026-86144,
 CVE-2026-124709 and CVE-2026-140044, which the image does not carry yet), and starts
 it as PostgreSQL's own user, uid 70. So the first start needs Docker Hub and
@@ -1034,11 +1034,12 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   the Dockerfile needs nothing BuildKit adds.
 - **`up` stops while it builds the database's image, at the step that takes
   libxml2 2.13.9-r5, at the one that takes libcrypto3 and libssl3 3.5.10-r0,
-  or at the one that takes busybox, busybox-binsh and ssl_client 1.37.0-r32**
-  (apk says it is `unable to select packages`, or the step says `libxml2 is …
-  in the base, not 2.13.9-r2`, `libcrypto3 is … in the base, not 3.5.9-r0`,
-  or `busybox is … in the base, not 1.37.0-r31`): this release's database
-  build takes those packages from Alpine's mirror at exactly those versions.
+  or at the one that takes busybox, busybox-binsh and ssl_client 1.37.0-r32
+  or later** (apk says it is `unable to select packages`, or the step says
+  `libxml2 is … in the base, not 2.13.9-r2`, `libcrypto3 is … in the base,
+  not 3.5.9-r0`, or `busybox is … in the base, not older than 1.37.0-r32`):
+  this release's database build takes those packages from Alpine's mirror at
+  exactly those versions, BusyBox's three at that version or later.
   If this machine cannot reach `dl-cdn.alpinelinux.org`, let it, and run
   `up -d` again. If it can, Alpine's
   mirror serves a newer build of one of them by now and no longer this one (it
