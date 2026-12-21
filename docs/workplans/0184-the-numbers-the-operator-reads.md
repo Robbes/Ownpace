@@ -34,7 +34,7 @@ and §9), asked when the briefing goes out.
 | T1 `operator.sh numbers` | ✅ Built 2026-12-05 (alpha.29) | S. Decision 1. `apps/api/src/scripts/operator-numbers.ts`; `an-operator-reads-the-numbers.unit.test.ts`. |
 | T2 The decisions written down | ✅ Written 2026-12-05 | S. Decisions 3, 4 and 5, here and in the runbook. |
 | T3 The runbook and the changelog | ✅ Written 2026-12-05 | S. docs/operator-runbook.md, *The service's own numbers*. |
-| T4 The numbers on the support page | ✅ Built 2026-12-21 | S. `GET /api/support/numbers`, managed migration 0073, `SupportNumbers.tsx`; the website's days from 0183 T6. |
+| T4 The numbers on the support page | ✅ Built 2026-12-21 (#2450) | S. `GET /api/support/numbers`, managed migration 0073, `SupportNumbers.tsx`; the website's days from 0183 T6. |
 
 ## 1. The decisions
 

@@ -102,7 +102,7 @@ deployment/restart"*. After a sketch of the page with made-up numbers: *"Yes, bu
 | T3 | `trends.html` from the whole file: the tiles, the days, the weeks, pages and sources, systems, browsers and languages, not found; a short history said as such | ✅ 2026-12-05 |
 | T4 | Tests (13 failing before), the script's header, the runbook, the bring-up, the privacy note, the changelog | ✅ 2026-12-05 |
 | T5 | Bring the visits per day of the reports already on the box into the file, once, after checking a report's format there (GoAccess's report holds its data inside the page) | 📋 the owner's look first |
-| T6 | The day totals into live's database at each run, and today's and yesterday's every ten minutes (`--today`, from `box-checks.sh`), for the support page's numbers (0184 T4) | ✅ 2026-12-21 |
+| T6 | The day totals into live's database at each run, and today's and yesterday's every ten minutes (`--today`, from `box-checks.sh`), for the support page's numbers (0184 T4) | ✅ 2026-12-21 (#2450) |
 
 ## 5. Open questions
 
