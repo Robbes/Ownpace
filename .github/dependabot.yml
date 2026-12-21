@@ -200,6 +200,11 @@ updates:
   # Dockerfile's instructions. So this pull request, a new digest or 18.x in the
   # FROM, fails scripts/a-database-started-as-root.unit.test.ts until those
   # three image lines move too; the failure prints the `sed` that moves them.
+  # The FROM's tag names its Alpine line since 2026-12-21, `18.7-alpine3.24`
+  # (the owner's option A): this entry is expected to propose that line's
+  # builds and 18.x on it, not Alpine 3.25, as it proposes only tags that end
+  # as the pinned one does (deploy/compose/pgbouncer/Dockerfile, THE WAY OUT).
+  # A move of the line is a decision of its own, and the guard holds it.
   # Since 2026-11-01 it also fails scripts/a-gate-on-a-version-nothing-ships
   # until ci.yml's migration-lint dev database, this FROM by tag and digest,
   # moves with it; that failure prints its `sed` too.
@@ -264,7 +269,8 @@ updates:
   # it is moved by hand, in a pull request of its own (the Dockerfile's
   # header, THE WAY OUT). Either pull request fails on purpose until the file
   # is read again. Its build stops where the new base already carries one of
-  # the five, and says which: take it out of the RUN and out of PINS in
+  # the packages its first RUN takes, and says which, as v1.26.2-p0's did for
+  # libpq on 2026-12-21: take it out of the RUN and out of PINS in
   # scripts/a-rebuild-upstream-has-not-made.unit.test.ts, which otherwise
   # asks for it back, and the whole build out once the RUN names none. A newer
   # PgBouncer stops at the last RUN, which asks pgbouncer for the FROM's
@@ -292,12 +298,15 @@ updates:
 
   # The website's nginx (deploy/compose/nginx/Dockerfile, workplan 0119,
   # 2026-12-02, for alpha.28): upstream's nginx at the digest the web image's
-  # runtime stage pins, with five Alpine packages at the versions that carry
-  # their fixes, which www.yml builds as `localhost/nginx:<tag>-<12 hex>`, the
-  # hex being the hash of the Dockerfile's instructions. This pull request is
-  # the way out of that build: upstream's rebuild of the tag, a new digest, or
-  # a newer nginx. It fails on purpose until the file is read again. The build
-  # stops where the new base already carries one of the five, and says which:
+  # runtime stage pins, with BusyBox's three Alpine packages at a floor that
+  # carries their fixes (five packages until 2026-12-21, when OpenSSL's two
+  # left with the move to 1.31.11), which www.yml builds as
+  # `localhost/nginx:<tag>-<12 hex>`, the hex being the hash of the
+  # Dockerfile's instructions. This pull request
+  # is the way out of that build: upstream's rebuild of the tag, a new digest,
+  # or a newer nginx. It fails on purpose until the file is read again. The
+  # build stops where the new base already carries one of the three, and says
+  # which:
   # take it out of the RUN and out of PINS in
   # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts, which otherwise
   # asks for it back, and the RUN itself once it names none; the build stays,

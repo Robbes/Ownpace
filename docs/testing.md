@@ -67,9 +67,10 @@ publish only 8080, 993 and 465, and the IMAP client connects to 993 with
 
 The optional `deploy/compose/dev.yml` stack (Postgres + Nextcloud) remains available for manual
 exploration, but the integration suite does not depend on it. Its Postgres is `managed.yml`'s
-build, so its first `up` builds `deploy/compose/postgres` (a few seconds: the official image with
-gosu removed, and libxml2 2.13.9-r5, OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and busybox,
-busybox-binsh and ssl_client 1.37.0-r32 or later taken from Alpine's mirror, from Docker Hub and that mirror).
+build, so its first `up` builds `deploy/compose/postgres` (a few seconds: the official image's Alpine
+3.24 build with gosu removed, and busybox, busybox-binsh and ssl_client 1.37.0-r35 or later taken
+from Alpine's mirror, from Docker Hub and that mirror; libxml2 and OpenSSL's two came that way too
+until alpha.34).
 `dev.yml` does **not** include Stalwart — its two-phase startup can't be expressed as one
 `docker compose` service; bring it up with `deploy/selfhost/setup-stalwart.sh` instead (joins
 `dev.yml`'s `ownpace_dev-network`, so it's reachable from anything else on that network too).
@@ -730,12 +731,16 @@ What they teach, for any test against a database or a clock:
   2026-12-06; a pull request built amd64 alone until then): a build-only check of both on a pull
   request that touches a Dockerfile, `deploy/` or the workflow; on `main` and on `v*` tags each
   platform pushed by digest, and `publish` joins the two under the image's tags, signs the index
-  and reads its SBOMs back. On such a pull request only, `build (postgres)` also brings up `dev.yml`'s
-  postgres and then the appliance's on a runner without their images, so compose builds
-  `deploy/compose/postgres` and `deploy/selfhost/postgres`, and checks each runs as uid 70
-  without gosu; it publishes nothing. The appliance's starts on the
+  and reads its SBOMs back. On such a pull request only, `build (postgres, amd64)` and
+  `build (postgres, arm64)` also bring up `dev.yml`'s postgres and then the appliance's, each on a
+  runner of its own platform without their images, so compose builds `deploy/compose/postgres` and
+  `deploy/selfhost/postgres` there, and check that each is that platform's and runs as uid 70
+  without gosu; they publish nothing. The appliance's starts on the
   volume an existing appliance has, one the official image initialised as root, and must read
-  back the row written there. `pgbouncer` builds the pooler's image the same way, and `nginx` the
+  back the row written there. (On both platforms since 2026-12-18, when Alpine's aarch64 index did
+  not yet serve a version its x86_64 index did: until then one amd64 leg built them, and of a pull
+  request's checks only the image scan's legs built them on arm64.) `pgbouncer` builds the pooler's
+  image the same way, and `nginx` the
   website's (`deploy/compose/nginx`, since 2026-12-02), each started as its compose file runs it and
   asked with its healthcheck, on amd64 and arm64. (Until alpha.18
   the workflow also built Trigger.dev's webapp and supervisor, the plane's socket proxy, TLS front
@@ -986,7 +991,7 @@ red when the two disagree.
 
 Do **not** require `integration-tests (ubuntu-24.04)` / `(ubuntu-24.04-arm)`, nor
 `build (api|web|selfhost|worker, amd64|arm64)`, `publish (api|web|selfhost|worker)`,
-`build (postgres)`, `build (pgbouncer, amd64|arm64)` or
+`build (postgres, amd64|arm64)`, `build (pgbouncer, amd64|arm64)` or
 `build (nginx, amd64|arm64)` from `images.yml`, nor `DAV suites on the second Nextcloud major` from `nextcloud-second-major.yml`,
 nor `Build (deploy/compose/goaccess)` from `script-images.yml`, nor `zizmor` from `zizmor.yml`.
 None is reported at all on some
