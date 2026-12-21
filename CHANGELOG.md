@@ -4,6 +4,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **The texts a tester accepts, approved for the Alpha at 1.0, with four parked changes made in
+  place** (#2417, workplans 0139, 0176, 0177 and 0180). On the owner's *"D: yes and now"* of
+  2026-12-19, and the owner's read of every new Dutch sentence on 2026-12-21. Privacy §4.4's *Gifts*
+  is *Recommendations*: a code lets its person in at once, the giver sees that it was used, and a yes
+  at the door that the address is a Google account puts it on Google's list; §5 says that a member of
+  staff decides every request made without a code (*een medewerker*, the owner's word of 2026-12-21),
+  and that a code lets its person in on the recommendation of the member who made it. The Alpha
+  conditions' §1 says *Private individuals only*, with family and acquaintances you help, and
+  privacy §3 cites it. Privacy §4.6 keeps how a person's own pages speak to them, and says what those
+  pages show of the member who sent the link; the link page says *How Ownpace handles your data:*
+  where it said *By continuing you accept how your data is handled:*. The Dutch terms name the free
+  plan *Gratis*. Nobody had accepted any version, so all six files stay 1.0, edited in place: privacy
+  last updated 2026-12-21, the terms and the Alpha conditions 2026-12-19. The tester guide's bullet on
+  who takes part says the conditions' §1 in its own words.
+
 ## [0.2.0-alpha.36] - 2026-12-21
 
 A small release that clears the last of Alpine's accepted findings. GoAccess, which counts the
