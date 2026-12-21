@@ -35,7 +35,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   typescript-eslint 8.76.0 admits TypeScript `>=4.8.4 <6.1.0`, and 7.1.2's package root still
   exports only the version, though it moved its own API out of `unstable/` (AGENTS.md).
 
-- **nginx 1.31.11 for the web image and the site's nginx, and Alpine 3.25.1 for GoAccess** (#2444, workplan
+- **nginx 1.31.11 for the web image and the site's nginx, and Alpine 3.25.1 for GoAccess** (#2445, workplan
   0119; Dependabot's three pull requests, carried in one change). The site's build stopped at its
   check of the base on both platforms, as its Dockerfile said it would: `nginx:1.31.11-alpine-slim`
   carries libcrypto3 3.5.10-r0, the version the step took from Alpine's mirror (Images run
@@ -47,7 +47,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   50486288181). The site's image is renamed `localhost/nginx:1.31.11-alpine-slim-9e444723de77`,
   which each machine builds at its next `up`.
 
-- **The pooler is PgBouncer 1.26.2** (`edoburu/pgbouncer:v1.26.2-p0`, #2444, workplan 0119; Dependabot's
+- **The pooler is PgBouncer 1.26.2** (`edoburu/pgbouncer:v1.26.2-p0`, #2445, workplan 0119; Dependabot's
   pull request, carried in this change). Its build stopped at its check of the base on both
   platforms: the base carries libpq 18.7-r0, the version the step took (Images run 50745000664).
   Upstream's image is Alpine 3.24.4's root filesystem with PostgreSQL's client added, by its history
@@ -58,7 +58,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   than 1.26.2, the release Dependabot offered. `pgbouncer.ini` is unchanged. The image is renamed
   `localhost/pgbouncer:v1.26.2-p0-77cb28378e4d`.
 
-- **Both databases run the official image's Alpine 3.24 build, named by its line** (#2444, workplan 0119;
+- **Both databases run the official image's Alpine 3.24 build, named by its line** (#2445, workplan 0119;
   the owner's option A). The bases were `postgres:18.7-alpine`, a tag whose build of 2026-12-16 is on
   Alpine 3.25; they are `postgres:18.7-alpine3.24` at its build of 2026-12-16, the same PostgreSQL
   18.7 on the same Alpine 3.24.4 root filesystem as before. Dependabot is expected to propose 3.24
@@ -73,7 +73,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 ### Fixed
 
 - **A pull request that changes a database's Dockerfile builds and starts both databases on arm64
-  too** (#2444, workplan 0119). The check was one amd64 leg, `build (postgres)`, while Alpine serves each
+  too** (#2445, workplan 0119). The check was one amd64 leg, `build (postgres)`, while Alpine serves each
   platform's packages from an index of its own; on 2026-12-18 the arm64 builds failed where amd64
   passed, and only the image scan's legs showed it. It is now `build (postgres, amd64)` and
   `build (postgres, arm64)`, each on a runner of its platform, each checking the image it started is
@@ -82,7 +82,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 ### Security
 
 - **BusyBox 1.37.0-r35 or later in the five images this repository builds on Alpine 3.24, and the thirty
-  accepted BusyBox findings taken out** (#2444, workplan 0119). The site's nginx, the web image, the pooler
+  accepted BusyBox findings taken out** (#2445, workplan 0119). The site's nginx, the web image, the pooler
   and both databases take busybox, busybox-binsh and ssl_client at a floor of 1.37.0-r35, which
   carries Alpine's fixes for CVE-2026-38754 and CVE-2026-124747; both of Alpine's indexes serve it
   since 2026-12-20, and an index that serves only r32 is refused. The image scan of alpha.34's commit
