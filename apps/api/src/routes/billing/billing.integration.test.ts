@@ -350,7 +350,9 @@ describe('Billing Route Isolation', () => {
       expect(Array.isArray(response.body.paymentMethods)).toBe(true);
     });
 
-    it('should create payment method as an admin (writes are owner/admin since 0039 T1)', async () => {
+    it('an admin cannot add one: the route is retired, 404 route_not_found, nothing stored (0006 §AD)', async () => {
+      // It stored what it was sent as an active method and asked Mollie
+      // nothing (an outside, read-only check of 2026-12-20, RSK-01).
       const response = await request
         .post('/api/billing/payment-methods')
         .set('Authorization', `Bearer ${TOKEN_ADMIN_A}`)
@@ -360,11 +362,23 @@ describe('Billing Route Isolation', () => {
           last4: '4242',
         });
 
-      expect(response.status).toBe(201);
-      expect(response.body.paymentMethod.tenantId).toBe(API_TENANT_A);
+      expect(response.status).toBe(404);
+      expect(response.body).toEqual({ error: 'route_not_found', message: 'There is nothing at this address.' });
+      const stored = await superuserPool.query(
+        `SELECT count(*)::int AS n FROM payment_method WHERE tenant_id = $1`,
+        [API_TENANT_A],
+      );
+      expect(stored.rows[0].n).toBe(0);
     });
 
     it('should prevent tenant B from accessing tenant A payment methods', async () => {
+      // Tenant A's method, stored directly: no route adds one any more.
+      await superuserPool.query(
+        `INSERT INTO payment_method (tenant_id, mollie_id, type, brand, last_four)
+         VALUES ($1, $2, 'card', 'visa', '4242')`,
+        [API_TENANT_A, `mdt_${randomUUID()}`],
+      );
+
       const response = await request
         .get('/api/billing/payment-methods')
         .set('Authorization', `Bearer ${TOKEN_TENANT_B}`);
@@ -372,6 +386,14 @@ describe('Billing Route Isolation', () => {
       expect(response.status).toBe(200);
       // Should not see tenant A's payment methods
       expect(response.body.paymentMethods).toEqual([]);
+
+      // While tenant A reads its own.
+      const own = await request
+        .get('/api/billing/payment-methods')
+        .set('Authorization', `Bearer ${TOKEN_TENANT_A}`);
+      expect(own.status).toBe(200);
+      expect(own.body.paymentMethods).toHaveLength(1);
+      expect(own.body.paymentMethods[0].tenantId).toBe(API_TENANT_A);
     });
   });
 
@@ -389,7 +411,6 @@ describe('Billing Route Isolation', () => {
           `/api/billing/invoices/${randomUUID()}/pay`,
           { redirectUrl: 'https://example.test/billing' },
         ],
-        ['post', '/api/billing/payment-methods', { type: 'card' }],
         ['patch', `/api/billing/payment-methods/${randomUUID()}/default`, {}],
       ] as const;
       for (const [method, path, body] of attempts) {
@@ -401,10 +422,11 @@ describe('Billing Route Isolation', () => {
     });
 
     it('refuses a plain member too -- money writes are owner/admin only', async () => {
+      // The default, since the add route is retired (0006 §AD).
       const response = await request
-        .post('/api/billing/payment-methods')
+        .patch(`/api/billing/payment-methods/${randomUUID()}/default`)
         .set('Authorization', `Bearer ${TOKEN_MEMBER_A}`)
-        .send({ type: 'card' });
+        .send({});
       expect(response.status).toBe(403);
     });
 

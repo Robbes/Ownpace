@@ -21,6 +21,7 @@ export declare const REBUILD_NOTE: string;
 export declare function builtNote(dockerfile: string): string;
 /** How a tag ends after its version, where that starts with a letter: `-p0`, `-alpine`, or nothing. */
 export declare function endingOf(tag: string): string;
+export declare const ALPINE_LINE: RegExp;
 /** Said instead of `builtNote` where the newest tag ends otherwise than the pin: Dependabot does not propose it. */
 export declare function byHandNote(dockerfile: string, pin: string, newest: string): string;
 export declare const STALWART_FILES: string[];
@@ -219,6 +220,10 @@ export interface OpenIssue {
   body: string;
 }
 export declare function openIssues(gh: (args: string[]) => string): OpenIssue[];
+/**
+ * One issue kept under `title`; `listed` is the open issues, read here when left out. A call that fails is thrown.
+ * What is new is said in a comment before the body is edited, so a comment that failed is still new to the next run.
+ */
 export declare function keepIssue(
   result: PinResult | Row,
   gh: (args: string[]) => string,

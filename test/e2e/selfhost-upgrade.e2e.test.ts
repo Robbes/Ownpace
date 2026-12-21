@@ -253,7 +253,8 @@ describe('the upgrade gate: the previous release, with data, upgraded in place t
     }
     const prepared = JSON.parse(readFileSync('deploy/selfhost/config/mapping.json', 'utf8')) as MappingFile;
     writeFileSync(join(configDir, 'mapping.json'), JSON.stringify(upgradeMapping(prepared, LEG), null, 2));
-    // The appliance runs as uid 10001, and its launcher writes a probe file here.
+    // The appliance runs as uid 10001, and the released appliance's launcher
+    // writes a probe file here (builds since 2026-12-19 only read it).
     chmodSync(configDir, 0o777);
     chmodSync(join(configDir, 'mapping.json'), 0o644);
 

@@ -109,7 +109,11 @@
  * separators, numbers where the digits are) that keep its major, since a major
  * is a decision. So `v1.25.2-p0` is compared with `v1.26.1-p0` and never with
  * `latest`, `1.38` with `1.39` and never with `1.38.0-glibc`, and a floating
- * `18-alpine` is current within its line by construction. That is why
+ * `18-alpine` is current within its line by construction. A tag that names
+ * its Alpine line, `18.7-alpine3.24` (the stacks' Postgres since 2026-12-21,
+ * the owner's option A), is compared with that line's tags alone, as
+ * Dependabot compares it: `18.7-alpine3.25` is another line, a decision, and
+ * never newer for it. That is why
  * floating tags need no exclusion here, and why pinning them exactly (by
  * digest) makes them watched without a change to this file, as the stores and
  * the TLS front were on 2026-10-22. A digest is not compared against a
@@ -200,6 +204,9 @@ export const builtNote = (dockerfile) =>
  * equal, and update_checker.rb keeps only comparable tags).
  */
 export const endingOf = (tag) => /-[a-z][a-z0-9.-]*$/i.exec(tag)?.[0] ?? '';
+
+/** A tag's ending that names an Alpine line, `-alpine3.24`: such a pin is compared within that line alone. */
+export const ALPINE_LINE = /-alpine\d+\.\d+$/;
 
 /**
  * Said instead of `builtNote` where the newest tag ends otherwise than the
@@ -301,16 +308,17 @@ export function semgrepPin(text) {
 }
 
 /**
- * The Schemathesis `schemathesis.yml` scans the running API with, report only
- * (workplan 0178 T7, the owner's decisions D3 and D4 of 2026-11-26): its
- * job's one `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so
- * this row is what says a newer release is tagged.
+ * The Schemathesis `schemathesis.yml` scans the running API with, two of its
+ * checks failing a pull request since 2026-12-19 (workplan 0178 T7 and T8,
+ * the owner's decisions D3 and D4 of 2026-11-26): its job's one
+ * `SCHEMATHESIS_IMAGE:` line. Dependabot reads no workflow env, so this row
+ * is what says a newer release is tagged.
  */
 export const SCHEMATHESIS_WORKFLOW = '.github/workflows/schemathesis.yml';
 
 /** Said beside the Schemathesis row when it is behind. */
 export const SCHEMATHESIS_NOTE =
-  "move `SCHEMATHESIS_IMAGE` in schemathesis.yml by tag and index digest, with the comment above it and `SCHEMATHESIS` in a-scan-that-tried-the-running-api saying what was read, in a pull request of its own three days after the tag's push; a newer Schemathesis can generate other cases and name its failures by other codes (`CODES` in scripts/schemathesis-report.mjs), so dispatch the workflow on that branch and read its summary";
+  "move `SCHEMATHESIS_IMAGE` in schemathesis.yml by tag and index digest, with the comment above it and `SCHEMATHESIS` in a-scan-that-tried-the-running-api saying what was read, in a pull request of its own three days after the tag's push; a newer Schemathesis can generate other cases and name its failures by other codes (`CODES` in scripts/schemathesis-report.mjs), and a code this script does not know blocks nothing, so read the summary of that pull request's own run, which scans with the new image";
 
 /**
  * The image `schemathesis.yml` runs: its one `SCHEMATHESIS_IMAGE:` line, as
@@ -1683,7 +1691,10 @@ export async function routineRows(repo, net) {
           ...(state === 'behind' ? { notes: [REBUILD_NOTE] } : {}),
         };
       }
-      const newest = newestLike(image.tag, await tagsFor(image.repo), LINES[image.repo] ?? 1);
+      const listed = await tagsFor(image.repo);
+      // A pin that names its Alpine line is compared with that line's tags alone (the header above).
+      const alike = ALPINE_LINE.test(image.tag) ? listed.filter((tag) => endingOf(tag) === endingOf(image.tag)) : listed;
+      const newest = newestLike(image.tag, alike, LINES[image.repo] ?? 1);
       const state = stateOf(image.tag, newest);
       if (state !== 'behind' || !image.dockerfile) return { pin: image.tag, newest, state };
       // Whose pull request moves an image built here: Dependabot's, unless the newest tag ends otherwise than the pin.
@@ -2047,6 +2058,15 @@ export function openIssues(gh) {
  * quietly, and a week with nothing new writes nothing. A row in error, or
  * ahead of every release, touches nothing.
  *
+ * THE COMMENT IS SENT BEFORE THE EDIT (2026-12-18). What is new is told from
+ * the open issue's body, so the body is the record of what has been said, and
+ * it is brought up to date only once the comment has been taken. Edited
+ * first, a body whose comment then failed already held the news: the next run
+ * found nothing new and sent no comment, and nobody was ever told. A comment
+ * that failed now leaves the body as it was, and the next run says it. One
+ * that was taken before an edit that failed is said again by the next run:
+ * twice, where the other order said it never.
+ *
  * `listed` is the open issues; left out, they are read here.
  */
 export function keepIssue(result, gh, title = ISSUE_TITLE, listed = openIssues(gh)) {
@@ -2060,7 +2080,6 @@ export function keepIssue(result, gh, title = ISSUE_TITLE, listed = openIssues(g
     const [issue] = open;
     if (sameText(issue.body, body)) return 'unchanged';
     const number = String(issue.number);
-    gh(['issue', 'edit', number, '--body', body]);
     const news = [].concat(result.news ?? `**${result.newest}**`).filter(Boolean);
     const fresh = news.filter((n) => !String(issue.body ?? '').includes(n));
     if (fresh.length > 0) {
@@ -2070,6 +2089,7 @@ export function keepIssue(result, gh, title = ISSUE_TITLE, listed = openIssues(g
           : (result.update ?? `The pin is ${result.pin}, and upstream's newest release is now **${result.newest}**.`);
       gh(['issue', 'comment', number, '--body', update]);
     }
+    gh(['issue', 'edit', number, '--body', body]);
     return 'updated';
   }
   if (result.state === 'current' && open.length > 0) {

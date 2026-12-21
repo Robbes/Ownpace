@@ -46,8 +46,9 @@ let PARAMS: unknown[][];
 // Trigger.dev SDK until alpha.18), loaded cold inside this hook. On main's self-hosted runner,
 // with the rest of the unit project running beside it, that took longer than
 // vitest's default 10 s for a hook (2026-09-24, on d323435), and the file failed
-// having asserted nothing. A minute, as the suites that open a database in
-// their hook allow.
+// having asserted nothing. A minute, as some suites that open a database in
+// their hook allowed then. Those have two minutes or more since 2026-12-19;
+// this hook opens none and keeps its minute.
 beforeAll(async () => {
   const mod = await import('./managed-digest.ts');
   const statements = [mod.digestOrganisationSql(ONE), mod.digestRecipientsSql(ONE), mod.digestMappingsSql(ONE)].map(

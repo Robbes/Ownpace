@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-07: A to Z, AA and AB done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-20: A to Z, AA, AB, AC and AD done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -33,6 +33,8 @@
 | Z — Thirty places an outside, read-only check named on `ed35a459`, 2026-12-05 (IMG-1, GEN-28, GEN-21, RSK-02, RSK-01, RSK-09) | ✅ Read 2026-12-05 (§Z): GEN-21 true and fixed in #2321, for alpha.29: the website's nginx runs as its own user, uid 101, from its first process, with no capability; IMG-1's fifteen fixed in the builds or in a test-only image nothing builds; GEN-28's two the names of settings; RSK-02 and both RSK-01 fixed before the check read them; RSK-09's nine §Y's five and four of the same kinds, read and left. The appliance's start-up that clears `app_user`'s password (E1) is #2324, in alpha.29; Stalwart `v1.2.3-alpine` was read and is not cleaner, so the test-only pin stays | asked for, 2026-12-05; E1's start-up decided the same day, *"Yes, I am happy with that"*, and Stalwart's move only if its scan is cleaner |
 | AA — The appliance asked public DNS servers for every name it looked up: the `dns:` list `deploy/selfhost/compose.yml` gave its `app` container from 2026-07-20, an outside question of 2026-12-06 | ✅ Done 2026-12-06 on branch `claude/ownpace-public-readiness-y7orc6-a31-appliance-dns`, for alpha.31 (§AA): the list removed, a guard that no compose file names a DNS server and nothing under `deploy/` passes Docker one | the owner, 2026-12-06: *"Remove the appliance's public DNS servers in alpha.31? Yes."* |
 | AB — The same sixteen findings under RSK-01, the risks found by reading the code, listed again by an outside, read-only check on 2026-12-07 at 01:01 | ✅ Read 2026-12-07 (§AB): nothing new. Twenty-three of the twenty-five quoted lines no longer stand at their lines on `main` at `856e04f6`; the two that do were read as not risks in §X. The comment at `confirmed.ts:162` no longer quotes the Dutch it replaced (branch `claude/ownpace-public-readiness-y7orc6-a32-confirmed-comment`, for alpha.32) | the owner, 2026-12-07: *"Yes on rewording the code"* |
+| AC — Twenty-two vulnerabilities with a fix in six base images, listed under IMG-1 by an outside, read-only check on 2026-12-20 at 01:01, on `3166e9a9` | ✅ Read 2026-12-20 (§AC): nothing new. Twenty are the BusyBox and krb5-libs findings the owner accepted to 2027-01-02 (#2418), whose fix waits on Alpine's aarch64 index (#2400, #2429); the web image's two OpenSSL findings, and GoAccess's ssl_client among the twenty, are not in the images the builds make | the owner, 2026-12-20, asked what to mark: *"list for each what (temporarily) resolution I need to do"* |
+| AD — Fourteen findings in twenty-five places under RSK-01, the risks found by reading the code, listed by an outside, read-only check on 2026-12-20 at 11:04 | ✅ Read and fixed 2026-12-20 (§AD), for alpha.34, on `main` at `70e9dcd7`: thirteen true, in full or in part, each fixed with a test that failed first. The appliance's start-up line names no recipient; the route that stored a payment method nobody checked is retired; the retired delete says a window of 0 cannot be undone; a new person is made once when the link fails; the IMAP writer reads a folder once, not once per message; the IMAP source refreshes its token for a refused login only; a link share is stored without what opens it; refusals are read by number only as a status; a provider whose addresses are published keeps no typed address or port, and a DAV address only https on 443; a failed measure's body stays out of the Test; a JSON body nested deeper than 64 levels is refused; and two development scripts. Twelve read and left: not risks as quoted, by design, or the owner's to decide (P7). No migration: an old row loses a link's key at its next sharing scan | asked for, 2026-12-20 |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1383,6 +1385,160 @@ found by reading the code), the same sixteen findings in the same twenty-five pl
 
 **Decided.** Asked whether to reword that comment, the owner answered on 2026-12-07: *"Yes on
 rewording the code"*.
+
+---
+
+## AC — Twenty-two vulnerabilities in six base images (an outside, read-only check, 2026-12-20)
+
+**Evidence.** An outside, read-only check of 2026-12-20 at 01:01 read `main` at `3166e9a9`
+(#2427's squash, 2026-12-19) and listed, under IMG-1 (a high or critical vulnerability with a fix
+in a base image), twenty-two findings on six `FROM` lines: three each on
+`deploy/compose/goaccess/Dockerfile:106`, `deploy/compose/nginx/Dockerfile:137` and
+`deploy/compose/pgbouncer/Dockerfile:171`, four each on `deploy/compose/postgres/Dockerfile:88`
+and `deploy/selfhost/postgres/Dockerfile:77`, and five on `apps/web/Dockerfile:100`. As in §Z,
+the check reads the public base each line names, not the image built from it.
+
+**Read.** Nothing new. The counts are those of one finding per package:
+- busybox, busybox-binsh and ssl_client on each of the six lines, and krb5-libs on the two
+  Postgres lines, twenty in all: BusyBox's CVE-2026-38754 and CVE-2026-124747, and krb5-libs'
+  CVE-2026-137717. These are the findings the image scan reads in the six images built from those
+  lines, which the owner accepted to 2027-01-02 on 2026-12-19 (#2418, *"Accept, tag now"*).
+  Alpine's x86_64 index serves the fixes; its aarch64 index did not yet on the morning of
+  2026-12-20, so an arm64 build cannot take them. #2400, with Alpine's packages at minimum
+  versions, and #2429 take them once it does.
+- One of the twenty, ssl_client on GoAccess's line, is not in the image GoAccess's build makes:
+  its runtime stage removes it with OpenSSL and apk (§Z).
+- OpenSSL's libcrypto3 and libssl3 on the web image's line, the other two: its base carries
+  3.5.9-r1, and the build installs 3.5.10-r0 (§Z).
+
+**Advised.** Asked for a resolution per line, the owner was advised on 2026-12-20 to mark the
+BusyBox and krb5-libs findings as accepted to 2027-01-02, with the aarch64 index and #2400 as the
+reason, and the web image's OpenSSL pair and GoAccess's ssl_client as fixed in the build. Once
+#2400 merges, the built images carry the fixed BusyBox, and the check, which reads the bases, may
+go on listing it until upstream rebuilds them.
+
+---
+
+## AD — Fourteen findings in twenty-five places under RSK-01, read one by one (an outside, read-only check, 2026-12-20)
+
+**Evidence.** An outside, read-only check of 2026-12-20 at 11:04 listed, under RSK-01 (risks
+found by reading the code), fourteen findings in twenty-five places. Thirteen came with a place
+and a risk, numbered F1 to F13 in the check's order. The fourteenth was cut off in the copy of
+the check's page that was read, so each of the twelve other places the check quoted, P1 to P12,
+was read for a risk of its own. Every place was read on `main` at `70e9dcd7` (#2430). §X, §Z and
+§AB read none of them; the nearest, `jmap-contact-target.ts:273` (§X F6), is not P3's line.
+
+**Read.** Thirteen are true, in full or in part, and each is fixed in this change with a test that
+failed on the old code first. Twelve are left as they are: not risks as quoted, by design, or a
+choice that stays the owner's (P7).
+
+| # | Where (at `70e9dcd7`) | Read | Done |
+|---|---|---|---|
+| F1 | `packages/connectors/src/notifier-from-env.ts:65` | True on the appliance: its start-up line named the owner's own recipients | the count and the domains, never an address |
+| F2 | `apps/api/src/routes/billing/index.ts:1892` | True: stored as active with Mollie never asked; no screen called it and nothing charges it | the route retired |
+| F3 | `apps/api/src/routes/tenants/index.ts:437` | True: a window of 0 cannot be undone | a reopen promised only above 0 |
+| F4 | `apps/web/src/components/MappingLinksPanel.tsx:766` | True: each retry made another person | the person made is the one chosen |
+| F5 | `packages/connectors/src/carddav-source.ts:866` | Not true: nothing reads the field, and both writers send the card as read | nothing changed |
+| F6 | `packages/connectors/src/imapflow-dav-target.ts:379` | True: each new message read the whole destination folder, n(n-1)/2 envelopes for a first copy of n; slow, nothing lost or doubled | read once per folder and connection, then only newer messages |
+| F7 | `packages/connectors/src/imapflow-source.ts:930` | In part: a NO to a command whose UIDs held `401` cost a token refresh | the server's words only, 401 only as a status |
+| F8 | `packages/connectors/src/nextcloud-share-scan.ts:163` | In part: a link share's key kept in `share_grant.raw`, which the sharing door returns and no page shows; Graph's scan the same (`graph-permissions.ts:202`) | left out by both scans; a rescan rewrites `raw` |
+| F9 | `packages/managed/src/platform-pause.ts:137` | Not true: the one caller passes the verified subject | nothing changed |
+| F10 | `packages/shared/src/failure-category.ts:443` | True, the label only: 403, 409, 412, 422 and 507 matched as bare numbers | only as a status, or by reason phrase |
+| F11 | `packages/shared/src/provider-endpoints.ts:249` | In part: Apple's typed host kept with its port, a typed port beside any published host, an `http://` DAV address | Apple from the table, no typed port, https on 443 only |
+| F12 | `scripts/machine-product-name.mjs:152` | True, development only | a file with a byte-order mark read as text |
+| F13 | `scripts/shoot-the-app-screen.mjs:28` | True, development only | the five files written together, or none |
+| P1 | `apps/api/src/unreadable-body.ts:125` | True: a NUL nested past 64 levels went on to its handler | a body nested deeper refused, 400 |
+| P2 | `packages/connectors/src/dav-removals.ts:75-77` | Not a risk: a response-level 404 has no propstat, and the status is read with them stripped | nothing changed |
+| P3 | `packages/connectors/src/jmap-contact-target.ts:537` | By design: a row without a version is rewritten unchecked, the owner's D3 (0149) | nothing changed |
+| P4 | `packages/connectors/src/webdav-archive-store.ts:348-353` | Not a risk: each read keeps its own window; at worst one more range request | nothing changed |
+| P5 | `packages/ledger/src/audit-export-sink.ts:36-38` | Not a risk: one key survives, and `app_user` cannot read it | nothing changed |
+| P6 | `packages/ledger/src/cutover-store.ts:445-446` | Not a risk as read (§X F8's function); two transitions at once not traced to two callers | nothing changed |
+| P7 | `packages/ledger/src/group-def-store.ts:117-118` | §X F20's fix holds; a failed read leaves no members, marked not known, until the next good pass | nothing changed: the owner's to decide |
+| P8 | `packages/managed/src/people.ts:405-410` | Not a risk: decided in 0174 §7.5 | nothing changed |
+| P9 | `packages/orchestration/src/account-qualification.ts:1798` | True, display only: a failed measure's raw message, a Drive error's body included, reached the Test's result; the same at `:898`, `:1466` and `microsoft-account-test.ts:450` | `withoutABody` at all four |
+| P10 | `apps/api/src/routes/connections.ts:898-900` | Not a risk: the WebDAV fallback cannot be reached | nothing changed |
+| P11 | `apps/web/src/pages/PersonGrant.tsx:152` | Not a risk: only the link's id keys the stored yes | nothing changed |
+| P12 | `scripts/windows/uninstall-task.ps1:64` | §X F15's fix holds; a failure read as no task is narrow | nothing changed |
+
+**Done in this change**, each with a test that failed on the old code first.
+- **F1.** The appliance logs one line at start-up, and it read `notifications: ON →` with every
+  address in `NOTIFY_TO`. On Windows that log keeps ProgramData's permissive defaults, and
+  `collect-evidence.ps1` pastes its last sixty lines into a file meant for chats and issues. The
+  line now gives the count and the domains, each once, and keeps the relay, its port and the
+  language: `notifications: ON → 2 recipients at example.nl, example.org (en, via
+  smtp.example.nl:587)`. A value that is not an address is counted and never echoed. The OFF
+  lines are as they were.
+- **F2.** `POST /api/billing/payment-methods` stored what it was sent as an active payment
+  method, with a Mollie id made up from the clock when none was sent, and asked Mollie nothing.
+  No screen has called it since 0039 T4, nothing charges a stored method, and the Alpha invoices
+  nothing. It is retired as §X F12 retired the estimate: an add answers 404 `route_not_found` and
+  writes nothing. Its description and the web client's unused `addPaymentMethod` went with it;
+  the list and the default stay. A breaking change for any caller outside this repository; none
+  inside it calls the route.
+- **F3.** The retired `DELETE /api/tenants/:tenantId` named windows of 0, 7, 30 or 90 days, then
+  said of all of them that the close "can be undone until then". At 0, `reopenTenant` finds no
+  window still open and refuses. The sentence now takes the windows from `CLOSE_WINDOWS_DAYS`,
+  promises `POST /api/tenants/:tenantId/reopen` for those above 0, and says that 0 erases at the
+  next purge and cannot be undone, as the close route's own refusal does.
+- **F4.** *Who is this for?* made the new person, then added the migration to them. When that
+  failed, the form still said somebody new, so every press made another person: once per press
+  against a 409 `granted_by_another_person`. The person made is now the one chosen, and the list
+  of people is read again whether the link worked or not.
+- **F6.** The IMAP writer read the whole destination folder for every message it wrote. It now
+  keeps each folder's Message-IDs and UIDs, read once, adds a UID an APPEND reports, confirms a
+  known one by fetching its envelope, reads only `<newest + 1>:*` for one it does not know, and
+  reads the folder again when UIDVALIDITY changes; never SEARCH HEADER (0032). A failed fetch
+  still throws. `a-folder-read-once-not-once-per-message.unit.test.ts`: 5 of 11 failed before
+  (200 upserts read the folder 200 times, where once is expected).
+- **F7.** The IMAP source took a `401` anywhere in a refusal's text, the UIDs of the command
+  included, for a refused login, and refreshed its token. It now reads the server's NO or BAD
+  line, not the command, and 401 only as a status. `a-uid-that-reads-like-a-401.unit.test.ts`: 5
+  of 9 failed before.
+- **F8.** A link share was stored with what opens it. Nextcloud's `token`, `url`, `password` and
+  a link's `share_with` (its password's hash), and Graph's `link.webUrl`, `link.webHtml` and
+  `shareId`, are now left out of `raw`, and a rescan rewrites `raw`. ADR-0032's operative rule
+  names what is left out. `a-link-shared-without-its-key.unit.test.ts`: 4 of 6 failed before;
+  `packages/ledger/src/a-key-a-rescan-left-behind.unit.test.ts` (PGlite): 2 of 2.
+- **F10.** A failure's label read 403, 409, 412, 422 and 507 wherever they stood in its message,
+  a count or a size included. They now count only as a status (`with status 412`, `HTTP 412`,
+  `answered 403`, `API 403`, `(403):`) or by their reason phrases.
+  `a-count-that-reads-like-a-refusal.unit.test.ts`: 5 of 15 failed before.
+- **F11.** For a provider whose addresses are published, a typed host or port could stay: Apple's
+  typed host with its port, a typed port beside any published host, and a DAV address over
+  `http://`, checked by its host alone. Apple's addresses now come from the table, no typed port
+  is kept beside a published host, and a DAV address stays only over https on 443.
+  `a-port-typed-beside-a-published-host.unit.test.ts`: 8 of 13 failed before.
+- **F12.** A file that starts with a UTF-16 byte-order mark, in either byte order, is decoded and
+  read; git's test for binary passed over it. PowerShell 5.1 writes UTF-16 by default. None is in
+  the tree today, and a file with a NUL and no mark is still passed over.
+- **F13.** The script that photographs the app for the home page wrote each picture as it went,
+  and looked for missing answers once a page: a refusal halfway left some pictures replaced, with
+  `screen.json` describing the old ones. It now keeps the pictures in memory, looks again after
+  the loop, and only then writes the five files together.
+
+- **P1.** The walk for a NUL stopped at depth 64 and answered "none", while Express 5's JSON
+  parser, `JSON.parse`, sets no depth of its own: a NUL nested deeper reached its handler and
+  could end in a 500, and the comment said a parser's limit came first. A JSON body nested
+  deeper than 64 levels is now the caller's 400, `body_unreadable`, before any handler, with a
+  NUL at the bottom or without one, and the API's description says so.
+- **P9.** A failed measure's raw message, a provider's response body included, reached the Test's
+  result, at the four places the table names. Each now goes through `withoutABody`.
+  `a-measure-that-failed-shows-no-body.unit.test.ts`: 4 of 5 failed before.
+
+**No migration.** A row stored with a link's key keeps it until the next sharing scan of its
+migration rewrites it, or until the migration or the organisation is deleted.
+
+**Not changed, and why.** F5: an address with an empty part is left out of `Contact.addresses`,
+which nothing reads, and both writers send the card as it was read. F9: the one caller passes
+`req.userId`, the verified subject that the query's row security checks; the body carries only
+the message. P7 writes an honest "not known"; keeping the old list instead is the owner's call.
+The other nine places are as the table reads them.
+
+**Left open.** imapflow answers an APPEND to the selected mailbox on a server without UIDPLUS with
+a UID it looked up by sequence number, without a UIDVALIDITY, and `upsertEmail` records it as the
+copy's UID, though its comments say only APPENDUID is certain. The new lookup files no such UID, and
+checks a UID it holds by its envelope, but the recorded id is unchanged: a question for its own
+change.
 
 ---
 

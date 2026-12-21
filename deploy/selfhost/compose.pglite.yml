@@ -40,6 +40,9 @@ services:
       PORT: ${SELFHOST_PORT:-8081}
     # The database now lives in the app's own state volume, which is what makes
     # "survives a restart" a property of one container rather than two.
+    # The base file's config folder stays mounted, read-only at /data/config:
+    # compose merges a service's volumes by their target, and this list neither
+    # resets nor replaces the base's (a-mapping-the-appliance-never-saw).
     volumes:
       - appdata:/data/state
     depends_on: !reset []

@@ -2740,10 +2740,12 @@ host out of a *Request access* link in the page source.
 **`www` runs a build of nginx, until upstream rebuilds its image**, from
 `v0.2.0-alpha.28` (workplan 0119, 2026-12-02). `www.yml`'s `www` runs
 `localhost/nginx:<base tag>-<12 hex>`, which compose builds from
-`deploy/compose/nginx`: the `nginx:1.31.10-alpine-slim` digest the web image's
-runtime stage pins, with Alpine's busybox, busybox-binsh and ssl_client
-1.37.0-r32 and OpenSSL's libcrypto3 and libssl3 3.5.10-r0. As pulled, the image
-held seven high findings in those five (the image scan of 2026-12-02), none
+`deploy/compose/nginx`: the nginx digest the web image's runtime stage pins
+(`1.31.11-alpine-slim` since alpha.35), with Alpine's busybox, busybox-binsh
+and ssl_client at a floor (1.37.0-r32 or later from alpha.34, 1.37.0-r35 or
+later from alpha.35), and until alpha.34 OpenSSL's libcrypto3 and libssl3
+3.5.10-r0, which left it with the move to nginx 1.31.11. As pulled, the 1.31.10
+image held seven high findings in those five (the image scan of 2026-12-02), none
 within reach here, and upstream had not rebuilt it. nginx itself, its user
 (root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
 capabilities, the ports and the healthcheck are as they were.
@@ -2768,14 +2770,25 @@ both must be readable by others, which a checkout under the usual umask
   container. Live and the OTA site share one Docker daemon, so the first of the
   two builds it and the other finds the name and builds nothing, as long as
   their Dockerfiles agree. `pull_policy: never`: no registry serves the name.
-  Nothing builds it again while the machine has it.
+  Nothing builds it again while the machine has it. On live, `deploy-live.sh`
+  builds the name among its refusals, before anything moves, and its site step
+  then finds it (*The images a release builds on this machine*, under
+  *`ownpace-live`: a release tag*, which says from which deploy on).
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package. Once it moves one of the five again, a machine that does
+  build of a package. Once it moves libcrypto3 or libssl3 again (BusyBox's
+  three take any build at or past their floor), a machine that does
   not have the image cannot build it: `up` stops at the build, with the
   Dockerfile's own message (*the mirror no longer serves those versions*),
   before it touches the running container, which keeps serving. On live that
-  is the site step failing, so the deploy did not take (exit 3, the hold stays
-  on). It shows first where the image is built afresh: the image scan's
+  was the site step failing, after the bring-up had applied the release's
+  migrations, so the deploy did not take (exit 3, the hold stays on).
+  `deploy-live.sh` makes that build among its refusals instead, before
+  anything moves: the deploy is refused (exit 1), naming the image, with the
+  checkout and the stack as they were (*The images a release builds on this
+  machine*, under *`ownpace-live`: a release tag*). A deploy runs the script
+  of the release live is on, so that holds from the deploy after the one that
+  moves live onto the first release whose script does it.
+  It shows first where the image is built afresh: the image scan's
   `nginx` leg, which then has nothing to scan and fails its run, and
   `build (nginx, amd64)` and `build (nginx, arm64)` on a pull request that
   touches `deploy/`. The remedy is a pull request that moves the versions the
@@ -4658,12 +4671,12 @@ journal of whatever ran it), 2 refused.
 alpha.18 the Trigger.dev plane had one, with notes here on each of its
 services; an update from alpha.17 to alpha.18 removes what is left of its
 containers in the `plane` phase (*Trigger.dev's plane, removed*). Since
-2026-12-01 the web image's build also takes OpenSSL's libcrypto3 and libssl3,
-3.5.9-r2 or later, and since 2026-12-02 busybox, busybox-binsh and
-ssl_client, 1.37.0-r32 or later, from Alpine's mirror
-(`dl-cdn.alpinelinux.org`), until nginx's own image carries those fixes
+2026-12-02 the web image's build also takes busybox, busybox-binsh and
+ssl_client from Alpine's mirror (`dl-cdn.alpinelinux.org`), 1.37.0-r35 or
+later since alpha.35, until nginx's own image carries the fix
 (`apps/web/Dockerfile`, workplan 0119), so an update needs that mirror as
-well as Docker Hub.
+well as Docker Hub. OpenSSL's libcrypto3 and libssl3 came the same way from
+2026-12-01 until alpha.35, which took them out with the move to nginx 1.31.11.
 
 **The stores' and the fronts' images move with the checkout, never with a
 `docker pull`.** The database, the pooler, the demo's Nextcloud, the site's nginx and the web image's base are
@@ -4707,8 +4720,10 @@ fix.
 **The PostgreSQL database runs a build of the official image, without gosu,
 as uid 70.** `postgres` runs
 `localhost/postgres:<base tag>-<12 hex>`, which compose builds from
-`deploy/compose/postgres/Dockerfile`: the pinned `postgres:18.7-alpine` digest
-with `/usr/local/bin/gosu` removed and `USER 70:70`. gosu was the image's one
+`deploy/compose/postgres/Dockerfile`: the pinned `postgres:18.7-alpine3.24`
+digest (the official image's Alpine 3.24 build since alpha.35, named by its
+line because the bare `18.7-alpine` moved to Alpine 3.25) with
+`/usr/local/bin/gosu` removed and `USER 70:70`. gosu was the image's one
 critical finding and 25 of its 26 highs (Go 1.24.6's standard library), and the
 entrypoint runs it only when the container starts as root; started as uid 70,
 the user gosu dropped to, it never does. What that means for you:
@@ -4718,13 +4733,19 @@ the user gosu dropped to, it never does. What that means for you:
   then recreates the container because its image changed (until alpha.18 so
   did Trigger.dev's `trigger-db`, on the same build): the OTA stack at the E2E (managed) run of the branch or
   the next nightly gate, live inside `deploy-live.sh`'s hold and drain, from the
-  tag. The build pulls the pinned base when the machine does not have it (as
-  `up` pulled the image before), runs one `rm`, and takes libxml2 2.13.9-r5,
-  since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and since
-  2026-12-02 busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's
-  mirror (`dl-cdn.alpinelinux.org`), with Alpine's fixes for CVE-2026-86144
-  (workplan 0166 T3; -r3 until 2026-11-26), CVE-2026-124709 and
-  CVE-2026-140044 (workplan 0119), which the base does not carry yet. On
+  tag. (`deploy-live.sh` builds the image among its refusals, before anything
+  moves, so the bring-up inside the hold only recreates the container: *The
+  images a release builds on this machine*, below, which says from which
+  deploy on.) The build pulls the pinned base when the machine does not have it (as
+  `up` pulled the image before), runs one `rm`, and takes busybox,
+  busybox-binsh and ssl_client from Alpine's mirror
+  (`dl-cdn.alpinelinux.org`), 1.37.0-r35 or later since alpha.35 (1.37.0-r32
+  from 2026-12-02, a floor since alpha.34), with Alpine's fixes for
+  CVE-2026-140044, CVE-2026-38754 and CVE-2026-124747 (workplan 0119), which
+  the base does not carry yet. Until alpha.34 it also took libxml2 2.13.9-r5
+  (workplan 0166 T3) and, since 2026-12-01, OpenSSL's libcrypto3 and libssl3
+  3.5.10-r0; alpha.35 took both out with the move to the official image's
+  Alpine 3.24 build of 2026-12-16 (`18.7-alpine3.24`). On
   `v0.2.0-alpha.4` to `v0.2.0-alpha.7` it also took four of Alpine's security
   updates from that mirror, which PostgreSQL 18.7's image, from alpha.8 to
   alpha.13, carried itself, so those releases needed no package mirror. The
@@ -4822,13 +4843,15 @@ they went with the plane (workplan 0167 T9).
 **The pooler is a build here too, until upstream rebuilds its image**, from
 `v0.2.0-alpha.8`. `pgbouncer` runs
 `localhost/pgbouncer:<base tag>-<12 hex>`, which compose builds from
-`deploy/compose/pgbouncer`: `edoburu/pgbouncer:v1.26.1-p0` at the digest its
-Dockerfile pins, with ten Alpine packages at the versions that carry their
-fixes: libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3,
-zlib 1.4-r0, since 2026-12-01 OpenSSL's libcrypto3 and libssl3 3.5.10-r0
-(with the fix for CVE-2026-124709), and since 2026-12-02 busybox,
-busybox-binsh and ssl_client 1.37.0-r32 (with the fix for CVE-2026-140044).
-As pulled, the image held 79 high findings in the first five
+`deploy/compose/pgbouncer`: `edoburu/pgbouncer` at the tag and digest its
+Dockerfile pins (`v1.26.2-p0`, PgBouncer 1.26.2, since alpha.35;
+`v1.26.1-p0` before), with Alpine packages at the versions that carry their
+fixes: zlib 1.4-r0, since 2026-12-01 OpenSSL's libcrypto3 and libssl3
+3.5.10-r0 (with the fix for CVE-2026-124709), and since 2026-12-02 busybox,
+busybox-binsh and ssl_client at a floor, 1.37.0-r35 or later since alpha.35.
+Until alpha.34 it also took libpq and postgresql18-client 18.7-r0 and musl
+and musl-utils 1.2.6-r3, which left it with the move to v1.26.2-p0.
+As pulled, the v1.26.1-p0 image held 79 high findings in the first five
 (the image scan of 2026-11-13), and upstream had not rebuilt it since 2026-10-19.
 PgBouncer itself, its `pgbouncer.ini`, its userlist, its user (uid 70), its
 entrypoint and its healthcheck are as they were.
@@ -4837,22 +4860,32 @@ entrypoint and its healthcheck are as they were.
   data phase finds no image of that name at its first `up` of the pooler (the
   forced recreate after a replaced `postgres`, else `up_wait pgbouncer`) and
   builds it, pulling the pinned base from Docker Hub when the machine does not
-  have it and the ten packages from Alpine's mirror
+  have it and the six packages from Alpine's mirror
   (`dl-cdn.alpinelinux.org`), then recreates `pgbouncer` because its image
   changed: the OTA stack at the E2E (managed) run of the branch or the next
   nightly gate, live inside `deploy-live.sh`'s hold and drain, from the tag.
+  (`deploy-live.sh` builds the image among its refusals, before anything
+  moves, so the bring-up only recreates the pooler: *The images a release
+  builds on this machine*, below, which says from which deploy on.)
   Every client connection drops for the seconds of the restart, and the app's
   pools open new ones. A deploy that also replaces `postgres` recreates the
   pooler anyway (the data phase, a pooler that outlived its database), so on
   such a deploy this adds no restart. `pull_policy: never`, as for the
   databases.
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package in a stable branch. Once it moves one of the ten again,
-  a machine that does not have the image cannot build it: `up` stops at the
-  build, before it recreates the pooler, with the Dockerfile's own message
+  build of a package in a stable branch. Once it moves one of the seven taken
+  at an exact version again (BusyBox's three take any build at or past their
+  floor), a machine that does not have the image cannot build it: `up` stops
+  at the build, before it recreates the pooler, with the Dockerfile's own message
   (*the mirror no longer serves those versions*). On a deploy that also
   replaces `postgres`, the database has been replaced by then (the data phase
-  brings `postgres` up first), so that deploy did not take. A machine that has
+  brings `postgres` up first), so that deploy did not take. `deploy-live.sh`
+  makes the build among its refusals instead, before anything moves: the
+  deploy is refused (exit 1), naming the image, and no database has been
+  replaced (*The images a release builds on this machine*, below). A deploy
+  runs the script of the release live is on, so that holds from the deploy
+  after the one that moves live onto the first release whose script does it.
+  A machine that has
   the image is not touched, and live and the OTA stack share one Docker
   daemon, so the name the OTA stack built is there for live's deploy of the
   same Dockerfile. So neither stack is where it shows first. That is where the
@@ -5153,7 +5186,9 @@ thing. One script moves it:
    in the checkout, and nothing is logged. With `WWW_LIVE=true` it does build
    one thing: the tag's site, from git's objects, in a directory of its own
    that it removes, to learn whether the deploy's own build would refuse it
-   (*`www.ownpace.eu`: live's copy*). It also asks `copy-before-update.sh take
+   (*`www.ownpace.eu`: live's copy*). It builds no image: it names each image
+   the deploy would build before anything moves, and cannot say whether that
+   build passes (*The images a release builds on this machine*, below). It also asks `copy-before-update.sh take
    --dry-run`, and refuses when the copy of an earlier update that is proven
    is still there (delete that first, step 6), when a kept copy is on its last
    day (the next daily run deletes it: prove its update and delete it, or roll
@@ -5172,6 +5207,10 @@ thing. One script moves it:
    script with it, wherever it is; and a deploy whose identity-provider pin
    moves is one-way (step 3), so a run stopped halfway has the copy as its way
    back. Inside `tmux` the run goes on, and `tmux attach -t deploy` shows it.
+
+   Among its refusals, before anything moves, it builds each image the tag
+   builds on this machine that the machine does not have, and refuses when a
+   build fails (*The images a release builds on this machine*, below).
 
    Right before its checkout it takes **the copy before the update**, into
    `~/.persistent/ownpace-live/copy-before-update`: the app's database, the
@@ -5242,6 +5281,72 @@ thing. One script moves it:
    the copy is erased and deleted again). The daily duties delete it once it
    is older than six days less an hour whatever happens, and fail the day
    before to remind you.
+
+#### The images a release builds on this machine
+
+Three images are built on the machine and pulled from nowhere, each under a
+name that ends in the hash of its Dockerfile's instructions: the database's
+and the pooler's (`managed.yml`) and the site's nginx (`www.yml`). A release
+that changes one of those Dockerfiles names an image the machine does not have
+yet. Each build takes Alpine packages at exact versions (BusyBox's three at
+a floor since alpha.34, 1.37.0-r35 or later since alpha.35, and since
+alpha.35 the site's nginx takes those three alone), and Alpine's mirror
+keeps only a package's newest build, so a build that passed on the day the
+release was cut can fail days later.
+
+Compose builds such an image at the first `up` that needs it, and in a deploy
+that was late: the database's and the pooler's in the bring-up, after the
+checkout and inside the hold, and the site's in the site step, after the
+bring-up had applied the release's migrations. Live's deploys of alpha.28 and
+alpha.30 built them by hand, by name, before the hold (workplan 0132's
+Status).
+
+**`deploy-live.sh` builds them before anything moves, or refuses.** Among its
+refusals, before it asks the database for the hold, it reads every
+`image: localhost/…` line of the tag's `managed.yml`, and of its `www.yml`
+when `WWW_LIVE=true`, asks Docker for each name (`docker image ls --quiet
+<name>`), and says `here` or `not here`. What is not here it builds under that
+name from the tag's own Dockerfile, read from git's objects and handed to
+`docker build` on standard input. None of the three has a COPY, an ADD or a
+mount, which their guards hold, so the Dockerfile is the whole build, and the
+checkout is not touched. The bring-up and the site step then find the name
+and build nothing.
+
+- **A build that fails refuses the deploy** (exit 1), naming the image, with
+  Docker's last words; the checkout and the stack are as they were. If the
+  machine could not reach Docker Hub or Alpine's mirror
+  (`dl-cdn.alpinelinux.org`), let it and run the deploy again. If the
+  Dockerfile's own message says *the mirror no longer serves those versions*,
+  no machine without the image can build it: the remedy is a pull request
+  that moves the versions the Dockerfile names, and a new tag. An image built
+  earlier in the same run stays, and the next run finds it.
+- **It also refuses** a Docker it cannot ask for an image, which it never
+  takes for a machine without it, a tag without the Dockerfile its `build:`
+  names, and a build after which the machine still has no image of that name.
+- **`--dry-run` builds nothing.** It names each image the deploy would build,
+  and says at the end that it cannot say whether that build passes.
+- **A run before the hold opens builds them outside the hold.** The database
+  is asked after the images, so such a run builds what is missing and is then
+  refused, *no hold is open*, with nothing else moved. The run inside the hold
+  finds the images here.
+- **It never builds a name the machine has.** Live and the OTA stack share
+  one Docker daemon, and a rebuild of a name both run makes the other's next
+  `up` restart its database, outside any hold (*After that it is built again
+  only when the Dockerfile changes*, above).
+- **It builds only what it reads as one Dockerfile's whole build:** a name
+  written out in full, a service in no profile, `build: ./<directory>`, and a
+  Dockerfile without COPY, ADD or a mount. Any other `image: localhost/…` the
+  machine does not have is named and left, as before, to the `up` that starts
+  its service after the checkout: the script deploys tags cut after it, whose
+  files it has not seen.
+
+**It holds from the deploy after the one that moves live onto the first
+release whose script does it.** The whole run of `deploy-live.sh` is one
+function that bash reads before the checkout replaces the file with the tag's
+copy, so a deploy runs the script of the release live is on. The deploy that
+moves live onto the first release with this step is run by the release before
+it, and builds these images where it always did. For that one deploy, the
+images are built by hand before the hold, as before.
 
 #### The deploy from alpha.2 to alpha.3 runs twice
 
@@ -5352,14 +5457,22 @@ the shell's `PATH` below what the tag's `package.json` asks for (`engines.node`,
 read from the tag after the fetch), no `node` at all, one whose `node -v` fails,
 or an `engines.node` it cannot read (*The Node in the shell you deploy from*,
 below; from the deploy after alpha.4, since the deploy runs the script the
-checkout had before it moved); a database it
+checkout had before it moved); an image the tag builds on this machine that
+the machine does not have and the script cannot build: it asks Docker for
+each `image: localhost/…` name in the tag's `managed.yml`, and in its
+`www.yml` when `WWW_LIVE=true`, builds each missing one from the tag's own
+Dockerfile, which can take minutes, and refuses a build that fails, a Docker
+it cannot ask for an image, a tag without the Dockerfile its `build:` names,
+and a build after which the machine still has no image of that name (*The
+images a release builds on this machine*, above; from the deploy after the
+one that moves live onto the first release whose script does it); a database it
 cannot read; no open hold; a pass still in flight; a hold less than five minutes old, since a pass
 queued just before it is in no count until it starts; a deploy log it cannot
 append to; and a copy before the update that `copy-before-update.sh take`
 could not take or refused. Then it runs `git fetch --tags origin` and
 `git checkout --detach <tag>`, `pnpm install --frozen-lockfile`, and
 `bootstrap-managed.sh --from data`, never with `--with-demo`; the bring-up
-builds the images with the tag's commit as `GIT_SHA`. Then the checks, at the
+builds the app's own images with the tag's commit as `GIT_SHA`. Then the checks, at the
 origin in `WEB_URL`: `/api/version` names the tag's commit **and** its version,
 and so does `/version.json`, the web app's own build (a web image that did not
 move beside the API is a deploy that did not take), the app's page `/` carries the policy, HSTS and
@@ -5394,11 +5507,19 @@ section). And the tag must be cut from a commit that has
 `deploy/compose/exposure-check.sh`; the script runs the tag's own copy, and
 refuses a tag without one before anything moves.
 
-**`--dry-run`** runs everything up to the checkout (every refusal above, the tag
+**`--dry-run`** runs everything up to the checkout except the image builds
+(every refusal above but the two only a build makes, the tag
 fetch, one-way or reversible, by the same comparison, and `copy-before-update.sh
 take --dry-run`, which writes nothing) and then stops, exit 0: no checkout, no
 copy, no install, no bring-up, none of the checks after it, and no line in the
-deploy log, which it does not even create. With `WWW_LIVE=true`
+deploy log, which it does not even create. It builds no image: it asks Docker
+for each image the tag builds on this machine, names each missing one the
+deploy would build before anything moves, and then says at the end that it
+cannot say whether that build passes. So of the image
+step's four refusals it makes the two that need no build, a Docker it cannot
+ask and a tag without the Dockerfile, and not a build that fails or one that
+leaves the machine without the name (*The images a release builds on this
+machine*, above). With `WWW_LIVE=true`
 the site's refusals are among those it runs, and so is their test build of the
 tag's site, in a directory of its own that it removes; nothing is built in the
 checkout. A refusal exits 1, as in the deploy. Step 3 above is what it is for.
@@ -5643,7 +5764,16 @@ alpha.20's, pg-boss 12.38.2 to 12.39.0 and its schema 46 to 47 (one nullable
 column, `pgboss.schedule.sent_on`; workplan 0119, 2026-11-24): its worker
 migrates the schema when it starts, and alpha.19's worker and API refuse
 what it leaves, so the way back is the copy the take makes before the
-checkout. The deploy from alpha.17 to
+checkout. The move to schema 49 (pg-boss 12.43.0, in alpha.35; workplan
+0119, 2026-12-21) is the first whose work is not all in the migration's
+transaction: that transaction queues one index build in `pgboss.bam`, and
+the worker runs it once it has started (`CREATE INDEX CONCURRENTLY` of
+`job_common_i18`, which holds up no write). After that deploy, read as
+`deploy-live.sh` reads pg-boss's queue (as the owner the postgres image
+created, over the `postgres` service's own socket: no grant on `pgboss`'s
+tables goes to `app_user`), `SELECT version FROM pgboss.version` reads 49,
+`SELECT status FROM pgboss.bam WHERE version = 49` reads `completed`, and
+`pgboss.job_common_i18` is valid in `pg_index`. The deploy from alpha.17 to
 alpha.18 is the owner's, once: *Trigger.dev's plane, removed*, below.
 
 #### alpha.32: stored credentials in format 2, one-way

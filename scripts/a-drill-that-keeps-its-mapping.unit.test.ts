@@ -11,9 +11,10 @@
  *   mount source itself, empty and owned by root, and the run's own `rm` could
  *   not remove it afterwards.
  * - The directory was mounted read-only at /data/config. The launcher of every
- *   build since 2026-08-06 (`start.mjs`, scripts/package-appliance.mjs) writes a
- *   probe file there before it starts and exits when it cannot, so the upgraded
- *   appliance would never have come up. rc.1 has no probe.
+ *   build from 2026-08-06 until 2026-12-19 (`start.mjs`,
+ *   scripts/package-appliance.mjs) writes a probe file there before it starts
+ *   and exits when it cannot, so the upgraded appliance would never have come
+ *   up. rc.1 has no probe, and builds since 2026-12-19 only read the directory.
  * - The file's mode was whatever the umask gave it, and the appliance runs as
  *   appuser (uid 10001), neither its owner nor in its group.
  *
@@ -21,9 +22,12 @@
  * `deploy/selfhost/compose.drill.yml`, with `docker`, `curl` and `sleep` as
  * stubs on the PATH. The docker stub reads the drill's config mount from that
  * file and plays each appliance at `up`: both need the mapping readable by a
- * process that is neither its owner nor in its group, and the upgraded one also
- * needs /data/config writable, which a read-only directory mount is not. An
- * appliance that cannot start never answers /healthz, as a crash loop does.
+ * process that is neither its owner nor in its group. The released one, as
+ * every release from 2026-08-06 until 2026-12-19 was built, also needs
+ * /data/config writable, which a read-only directory mount is not; the
+ * upgraded one, built from the working tree, only reads it since 2026-12-19
+ * (workplan 0010). An appliance that cannot start never answers /healthz, as a
+ * crash loop does.
  * The drill runs under umask 077, so no mode comes for free.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -73,7 +77,7 @@ case " $* " in
     ok=yes
     [ -f "$f" ] && others_can 004 "$f" || ok=no
     [ "$readable" = dir ] && ! others_can 005 "$d" && ok=no
-    if [ "\${SELFHOST_IMAGE}" = "${HEAD_IMAGE}" ] && [ "$writable" = no ]; then ok=no; fi
+    if [ "\${SELFHOST_IMAGE}" != "${HEAD_IMAGE}" ] && [ "$writable" = no ]; then ok=no; fi
     if [ "$ok" = yes ]; then
       if [ "\${SELFHOST_IMAGE}" != "${HEAD_IMAGE}" ]; then
         grep -o '"mappingId": *"[^"]*"' "$f" | head -n 1 | sed 's/.*"\\([^"]*\\)"$/\\1/' >"$STUB_STATE"
@@ -263,18 +267,21 @@ describe('the upgrade drill keeps the mapping it wrote, where both appliances ca
     expect(r.out).toContain('released appliance never became healthy');
   }, 30_000);
 
-  it('with the directory mounted read-only, as before, the upgraded appliance cannot write its probe and never comes up', () => {
+  it('with the directory mounted read-only, as before, the released appliance cannot write its probe and never comes up', () => {
     const dirRo = DRILL_YML.replace(
       /^(\s*- \$\{DRILL_CONFIG_DIR:\?[^}]*\})\/mapping\.json:\/data\/config\/mapping\.json:ro$/m,
       '$1:/data/config:ro',
     );
     expect(dirRo).not.toBe(DRILL_YML);
-    // The released appliance still reads it, since the old mount and a readable
-    // directory are all rc.1 needs; the directory is opened up for it here.
+    // The directory is opened up, so reading it is not what stops the released
+    // appliance: its launcher, as every release from 2026-08-06 until
+    // 2026-12-19 was built, writes a probe there. On 2026-09-28 it was the
+    // upgraded one that stopped, rc.1 having no probe; since 2026-12-19 the
+    // upgraded one only reads the directory.
     const r = runDrill('dir-read-only', DRILL.replace(/^chmod 644 /m, 'chmod 755 "$DRILL_CONFIG_DIR"\nchmod 644 '), dirRo);
-    expect(r.configured).toBe(TAG_MAPPING_ID);
+    expect(r.configured).toBe('(never configured)');
     expect(r.status).not.toBe(0);
-    expect(r.out).toContain('upgraded appliance never became healthy');
+    expect(r.out).toContain('released appliance never became healthy');
   }, 30_000);
 });
 

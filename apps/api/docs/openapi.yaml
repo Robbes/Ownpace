@@ -31,7 +31,7 @@ openapi: 3.1.0
 
 info:
   title: Ownpace — managed API
-  version: 0.2.0-alpha.32
+  version: 0.2.0-alpha.36
   summary: Migrate mail, calendar, contacts and files off US cloud, on your own schedule.
   description: |
     The multi-tenant managed edition. Every request is scoped to one tenant by
@@ -83,7 +83,8 @@ info:
       content encoding the API does not read.
     - `body_unreadable`: any other body the parser could not read, with the
       parser's own `4xx` status. A gzip, deflate or br body that does not
-      decompress is one of these, answered `400`.
+      decompress is one of these, answered `400`, and so is a JSON body that
+      nests objects and arrays deeper than 64 levels.
 
     A text with a NUL character in the body or the query is the caller's
     `400` too, `nul_in_text`: nothing can store it.
@@ -8894,24 +8895,6 @@ paths:
           content:
             application/json:
               schema: { type: object }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
-    post:
-      tags: [Billing]
-      summary: Add a payment method
-      description: Owner/admin.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object }
-      responses:
-        '201':
-          description: The stored method.
-          content:
-            application/json:
-              schema: { type: object }
-        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
 

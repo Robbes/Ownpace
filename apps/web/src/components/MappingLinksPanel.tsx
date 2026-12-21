@@ -763,13 +763,21 @@ const WhoIsThisFor: React.FC<{ mappingId: string; people: readonly Person[] }> =
     setPending(true);
     setFailed(null);
     try {
-      const personId =
-        choice === NEW ? (await createPerson({ displayName: name.trim(), email: null })).id : choice;
+      let personId = choice;
+      if (choice === NEW) {
+        // Made once (0006 §AD): the person just made is the one chosen from
+        // here on, so a press after a failed link links them again rather
+        // than making another. A 409 answers every press, and each made one.
+        personId = (await createPerson({ displayName: name.trim(), email: null })).id;
+        setChoice(personId);
+      }
       await addMigrationToPerson(personId, mappingId);
-      await queryClient.invalidateQueries({ queryKey: ['people'] });
     } catch (error) {
       setFailed(serverMessage(error));
     } finally {
+      // Read again whether the link worked or not: after a failure the list
+      // must hold the person just made, for the picker to show them chosen.
+      await queryClient.invalidateQueries({ queryKey: ['people'] });
       setPending(false);
     }
   };

@@ -77,7 +77,8 @@
 # remedy instead of the bug.
 #
 # So `--fix` wraps the bytes that are already on the line. It never retypes a
-# value, never prints one, backs the file up first with its mode preserved, and
+# value, never prints one, backs the file up first with its mode preserved,
+# writes through a symlinked file rather than replacing the link (below), and
 # reports keys and line numbers only.
 #
 # It declines the three shapes where quoting would change the meaning rather
@@ -145,12 +146,30 @@ if [ -z "$FILE" ]; then
   usage
   exit 64
 fi
+
+# --fix WRITES THROUGH A SYMLINK, as env-upsert.sh does and for the reason its
+# "A SYMLINKED .env IS FOLLOWED, NOT REPLACED" gives. Renamed onto a link, the
+# fixed copy would replace it with a plain file; on the OTA stack, whose
+# deploy/compose/.env links to ~/.persistent/<project>/.env, the persisted file
+# the nightly gate restores would keep the ambiguous value. So the working
+# copy, the backup and the rename go beside the file the link points to.
+# Reading needs none of this: it follows a link by itself.
+TARGET="$FILE"
+if [ "$FIX" = 1 ] && [ -L "$FILE" ]; then
+  TARGET="$(readlink -f "$FILE" || true)"
+  if [ -z "$TARGET" ]; then
+    echo "check-env-agreement: ${FILE} is a symlink that cannot be resolved: a directory" >&2
+    echo "on the way to $(readlink "$FILE") does not exist. Create it, or re-point the link." >&2
+    echo "Nothing was written." >&2
+    exit 64
+  fi
+fi
 if [ ! -f "$FILE" ]; then
   echo "check-env-agreement: $FILE not found" >&2
   exit 64
 fi
-if [ "$FIX" = 1 ] && { [ ! -w "$FILE" ] || [ ! -w "$(dirname "$FILE")" ]; }; then
-  echo "check-env-agreement: --fix needs to write ${FILE} and its directory." >&2
+if [ "$FIX" = 1 ] && { [ ! -w "$TARGET" ] || [ ! -w "$(dirname "$TARGET")" ]; }; then
+  echo "check-env-agreement: --fix needs to write ${TARGET} and its directory." >&2
   exit 64
 fi
 
@@ -168,8 +187,8 @@ if [ "$FIX" = 1 ]; then
   # 077 so the rewritten copy is never briefly world-readable — it holds the
   # same secrets the original does. The real mode is restored before the move.
   umask 077
-  tmp="$(mktemp "${FILE}.fix.XXXXXX")" || {
-    echo "check-env-agreement: could not create a working copy beside ${FILE}" >&2
+  tmp="$(mktemp "${TARGET}.fix.XXXXXX")" || {
+    echo "check-env-agreement: could not create a working copy beside ${TARGET}" >&2
     exit 70
   }
 fi
@@ -368,24 +387,27 @@ while IFS= read -r line || [ -n "$line" ]; do
   esac
   problems=$((problems + 1))
   emit "$original"
-done <"$FILE"
+done <"$TARGET"
 
 if [ "$FIX" = 1 ]; then
   if [ "$fixed" -gt 0 ]; then
-    backup="${FILE}.bak-$(date -u +%Y%m%dT%H%M%SZ)"
-    if ! cp -p "$FILE" "$backup"; then
+    backup="${TARGET}.bak-$(date -u +%Y%m%dT%H%M%SZ)"
+    if ! cp -p "$TARGET" "$backup"; then
       rm -f "$tmp"
       echo "check-env-agreement: could not write ${backup}; NOTHING was changed." >&2
       exit 70
     fi
-    chmod --reference="$FILE" "$tmp" 2>/dev/null || chmod 600 "$tmp"
-    if ! mv "$tmp" "$FILE"; then
-      echo "check-env-agreement: could not replace ${FILE}; it is unchanged and the" >&2
+    chmod --reference="$TARGET" "$tmp" 2>/dev/null || chmod 600 "$tmp"
+    if ! mv "$tmp" "$TARGET"; then
+      echo "check-env-agreement: could not replace ${TARGET}; it is unchanged and the" >&2
       echo "backup at ${backup} is identical to it." >&2
       exit 70
     fi
     echo "" >&2
     echo "check-env-agreement: single-quoted ${fixed} value(s) in ${FILE}." >&2
+    if [ "$TARGET" != "$FILE" ]; then
+      echo "${FILE} is a link, and still one: the file it points to, ${TARGET}, was written." >&2
+    fi
     echo "The file as it was is at ${backup} — same mode, same bytes." >&2
     echo "Nothing was retyped: each value is the bytes that were already there," >&2
     echo "with a quote either side." >&2

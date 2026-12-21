@@ -151,7 +151,7 @@ uw familielid geeft zelf toestemming.
 2. **Maak de link.** Open de persoon bij *Migraties* en kies *Toegangslink maken*. Kies hoe de
    pagina uw familielid aanspreekt: Nederlands met *u*, Nederlands met *je*, of Engels. Vink aan
    dat u het hebt verteld. Bij de link hoort een bericht, dat u mag aanpassen. Stuur ze zelf,
-   zoals u die persoon altijd bereikt. Wij sturen hem nooit.
+   zoals u die persoon altijd bereikt. Wij sturen ze nooit.
 3. **Doe de stap bij Google het liefst samen:** aan de telefoon, of aan tafel. Uw familielid typt
    het eigen wachtwoord zelf. U hoeft het niet te weten, en u vraagt er niet om. Aan tafel helpt
    papier: *Een vel voor … afdrukken* opent alles wat de link zegt op één pagina.

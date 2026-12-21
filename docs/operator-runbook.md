@@ -932,6 +932,18 @@ variable by hand: rows under a key nobody holds any more are lost, which is what
 deploy's window (0186 decision 5). The OTA stack: `~/ownpace-managed`, which rehearses it first.
 No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or `retire` in CI.
 
+**On the OTA stack, two things first** (its rehearsal of 2026-12-20, 0186 T7):
+- The checkout must be at the commit the stack runs: the bring-up in step 5 builds the api, web
+  and worker images from it, while the nightly gate builds from the runner's own checkout. Compare
+  `git rev-parse HEAD` with the api's `OPENMIG_COMMIT`; if they differ, check out that commit and
+  run `pnpm install --frozen-lockfile` before step 1.
+- The self-hosted runner is stopped while `begin`, `retire` or a bring-up runs. An E2E (managed)
+  run copies the persisted `.env` in at its start and back at its Fill step, so one that overlaps
+  `begin` would put the old key back alone and lose the new one from the machine.
+
+That stack's pass, in steps 8 and 9, is an E2E (managed) run on `main` with the runner back on:
+`live-pass-check.sh` refuses it.
+
 1. Copy `.env` off the machine, as before any change to it.
 2. Start the hold (the support screen, *Hold new passes*) and wait for the drain. `begin` does not
    need it to be safe: until the bring-up the running processes keep the old key and every write
@@ -948,7 +960,7 @@ No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or 
 5. The bring-up, from the same checkout (`./deploy/compose/bootstrap-managed.sh --only app`): the api and the
    worker are recreated with both keys. Then `./deploy/compose/rotate-secret-key.sh check`: both
    say `credentials keys: current <new id>, previous <old id>`. If one does not,
-   `./deploy/compose/check-env-agreement.sh --fix`, the bring-up, `check` again.
+   `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` again.
 6. `./deploy/compose/operator.sh secrets rotate`: every row onto the new key, one row at a time,
    under the row's lock, written only if it still holds what was read, so a pass writing a
    Cirrux token back at the same moment is never overwritten. It prints counts per column, and
@@ -956,7 +968,8 @@ No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or 
    again: it carries on. It exits 1 while a readable row is left behind.
 7. `./deploy/compose/operator.sh secrets`: per column, *format 2 under the current key* for every
    row, *under the previous key: 0*, *format 1: 0*, apart from rows no key reads, listed.
-8. Lift the hold. A pass succeeds (`./deploy/compose/live-pass-check.sh` on live).
+8. Lift the hold. A pass succeeds (`./deploy/compose/live-pass-check.sh` on live; on the OTA
+   stack, an E2E (managed) run on `main`).
 9. When no copy of the databases needs the old key: `./deploy/compose/rotate-secret-key.sh retire
    --dry-run`, then `retire`. It refuses while a row needs the previous key, and while a copy is
    kept in `copy-before-update`'s directory: that copy holds rows under the old key, and restored
@@ -980,7 +993,7 @@ again. Then `begin` at once, from step 3.
 | The job stopped halfway | Run it again; both keys are held, everything reads |
 | A row changed under the job | Counted; run it again |
 | A row no key reads | Lost before the rotation: the credential is entered again |
-| `check` says the api and the worker differ | `check-env-agreement.sh --fix`, the bring-up, `check` |
+| `check` says the api and the worker differ | `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` |
 | The new key is lost while the old one is still held | Restore the copy taken at `begin`; the old key reads it |
 | Anything nobody foresaw, before `retire` | Swap the two values in `.env`, the bring-up, `operator.sh secrets rotate`: every row moves back under the old key, in format 2 |
 

@@ -39,8 +39,9 @@
 #   Usage:  scripts/upgrade-drill.sh [FROM_TAG]
 #   e.g.    scripts/upgrade-drill.sh v0.1.0-rc.1
 #
-# Requires: docker, docker compose, curl, git. No source/target servers — this
-# drills the appliance's own upgrade, not a migration.
+# Requires: docker, docker compose 2.24.4 or later (compose.drill.yml's
+# `!override`), curl, git. No source/target servers — this drills the
+# appliance's own upgrade, not a migration.
 
 set -euo pipefail
 

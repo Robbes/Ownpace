@@ -906,7 +906,7 @@ export async function startTestEnvironment(skipStalwart: boolean = false, skipNe
   // volume as uid 70, the way every new volume of the stacks is made
   // (scripts/a-database-started-as-root.unit.test.ts). The build only removes
   // gosu, so pulling its base keeps every run from building an image.
-  const postgresContainer = await new GenericContainer('postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71')
+  const postgresContainer = await new GenericContainer('postgres:18.7-alpine3.24@sha256:35e905948140421ac0f2eb620a4c387d3d9de12d20e6654f14917dbd2851e0df')
     .withUser('70:70')
     .withExposedPorts(5432)
     .withEnvironment({

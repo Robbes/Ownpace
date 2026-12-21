@@ -171,7 +171,7 @@ services:
     # registry serves this name, so `docker compose pull` passes it by rather
     # than failing on it, and `up` builds it when it is missing without first
     # asking whatever answers on this host's port 443 for it.
-    image: localhost/postgres:18.7-alpine-b1608f492988
+    image: localhost/postgres:18.7-alpine3.24-8293931113ef
     build: ./postgres
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-db
@@ -256,12 +256,18 @@ services:
   # restart (-R), which nothing here uses, and left SHOW POOLS' columns as they
   # were.
   #
+  # v1.26.2-p0 SINCE 2026-12-21 (for alpha.35; Dependabot's #2440): PgBouncer
+  # 1.26.2, the release the last RUN of deploy/compose/pgbouncer/Dockerfile
+  # asks for. Nothing in pgbouncer.ini changes with it.
+  #
   # The image tag has no git tag behind it: edoburu/docker-pgbouncer's tags
   # stop at v1.26.0-p0, this image is its master ("Bump pgbouncer to v1.26.1
   # (#137)"), and its images are pushed by hand, so a tag can be pushed again.
   # Its index digest, read on 2026-10-21 (pushed 2026-10-19T14:11Z) and again
   # on 2026-11-13, is the FROM of deploy/compose/pgbouncer/Dockerfile since
-  # then, so a re-push is a pull request, never a silent change.
+  # then, so a re-push is a pull request, never a silent change. v1.26.2-p0's
+  # index, 001ba850…, was pushed 2026-12-17T14:37Z (Docker Hub's tag list,
+  # read 2026-12-21); whether a git tag is behind it was not read.
   #
   # BUILT HERE SINCE 2026-11-13 (workplan 0119, for alpha.8): that image, with
   # Alpine packages at the versions that carry their fixes, because
@@ -272,7 +278,7 @@ services:
   # `up` that finds no image of this name; `never`, as for the databases: no
   # registry serves this name.
   pgbouncer:
-    image: localhost/pgbouncer:v1.26.1-p0-1d6a6a98df74
+    image: localhost/pgbouncer:v1.26.2-p0-77cb28378e4d
     build: ./pgbouncer
     pull_policy: never
     container_name: ${COMPOSE_PROJECT_NAME}-pgbouncer

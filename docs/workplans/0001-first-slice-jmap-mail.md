@@ -2,7 +2,14 @@
 
 > **In one line:** First mail slice: a one-way, non-destructive O365-to-JMAP mirror, `ImapSource` over XOAUTH2 into `JmapTargetWriter` on Stalwart, with Sent, a Pattern-S shared mailbox, ledger idempotency, cursors, croner scheduler, worker CLI and lost-ledger reindex.
 
-## Status — 2026-07-07 (update this block at the end of every session)
+## Status — 2026-12-18 (update this block at the end of every session)
+
+**2026-12-18, index pass (0147 T3):** T7's row said *Done (CLI only)*, with the *dependency bundle
+(ledger/IMAP/JMAP wiring) pending*. It has not been pending since workplan 0007, whose T6 wired
+`runAllDomains` into the worker and whose T7 gave it its dependencies per data type
+(`buildDomainDeps`, in `packages/orchestration/src/build-deps.ts` today). The worker's entry point
+runs `runAllDomains` (`apps/worker/src/index.ts`:25, :152). The row is corrected, and nothing is
+carried anywhere.
 
 | Task | Status | Evidence |
 |---|---|---|
@@ -13,7 +20,7 @@
 | T4 shadow engine — **THE GATE** | **Done ✅** | `runShadowPass` in `packages/core`; `shadow-pass.integration.test.ts` green; idempotency + delta property tests verified |
 | T5 Pattern-S shared mailbox | **Done ✅** | `apps/worker/src/shared-mailbox.integration.test.ts` (3 tests); Pattern-S idempotency verified: first run creates all, second run creates 0 |
 | T6 croner wiring in `schedule()` | **Done** | `packages/scheduler/src/scheduler.ts`; `InProcessScheduler.schedule()` uses croner; integration tests confirm ≥2 passes idempotently |
-| T7 worker CLI entrypoint | **Done (CLI only)** | `apps/worker/src/index.ts` with `--config` and `--once` flags; **dependency bundle (ledger/IMAP/JMAP wiring) pending** |
+| T7 worker CLI entrypoint | ✅ **Corrected 2026-12-18 (0147 T3): the dependency bundle is wired since 0007 T6 and T7** — *was:* **Done (CLI only)** | `apps/worker/src/index.ts` with `--config` and `--once` flags; **dependency bundle (ledger/IMAP/JMAP wiring) pending** |
 | T8 docs + ADRs | **Done** | `stalwart-integration-fix.md` authoritative; `testing.md` comprehensive; README.md quickstart added 2026-07-07 |
 | T9 reindex on real connector | **Done ✅** | `apps/worker/src/jmap-reindex.integration.test.ts` (5 tests); `TargetReindexer.listEntries()` implemented; mailbox cleanup isolation pattern |
 

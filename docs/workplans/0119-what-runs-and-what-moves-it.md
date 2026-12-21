@@ -2,7 +2,441 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-21 (update this block at the end of every session)
+
+**2026-12-21: GoAccess takes BusyBox at 1.38.0-r12 or later, and its two accepted findings out.**
+The first RUN of GoAccess's run stage takes busybox and busybox-binsh at 1.38.0-r12, Alpine 3.25's
+fix for CVE-2026-124747, or any later build, as the site's nginx takes BusyBox's three: it refuses a
+base that already carries the fix, stops with a message naming the fix when Alpine's mirror serves
+no build at the floor, refuses an install that moved anything else, and prints what it took.
+ssl_client is not read: the run stage removes it with OpenSSL (the Dockerfile's changes 6 and 7).
+Both entries are out of `scripts/image-scan-accepted.json`, which holds 23, Zitadel's 9 and Gatus's
+14 and none of Alpine's, and the guard that refuses an entry for a BusyBox fix an image's own build
+takes reads GoAccess too, with Alpine 3.25's fix. The changed cases failed first: against the
+Dockerfile as it was, 1 of 3 (it read no floor in it); against the list as it was, 3 of 3. A
+throwaway script, not committed, ran the RUN on a stand-in apk and package database in 11 cases: r12
+or r13 taken, r11 or r9 refused at the add with its message, a base at the fix refused before the
+add, an add that moved musl or installed nothing refused, and ssl_client moved or removed let
+through. No workflow reads the two back from the image, which keeps no apk (change 6); the image
+scan reads its package database. **Shown by the pull request's own runs:** Alpine 3.25's aarch64
+index serves the fix. The arm64 build (`script-images.yml`) upgraded busybox, busybox-binsh and
+ssl_client from 1.38.0-r9 to 1.38.0-r13, apk moving ssl_client with busybox as the RUN lets it, and
+the image scan of GoAccess on arm64 read nothing a release would refuse and nothing accepted.
+
+**2026-12-21: the databases' two krb5-libs entries out, after alpha.35's tag.** The image scan of
+#2445 read both databases' arm64 images on their new base, PostgreSQL 18.7's Alpine 3.24 build, and
+found no krb5-libs finding (Security Scan run 50777026192); the image scan of alpha.35's commit read
+the same (run #7699). Each said the entries for CVE-2026-137717 in `krb5-libs` *match no finding of
+this scan: it can go*, as the entry below said they would where the scan found none. So they went
+(#2447), with no Dockerfile changed for them; GoAccess's two went in the same pull request (above).
+
+**2026-12-21: alpha.35's images: nginx 1.31.11, PgBouncer 1.26.2, GoAccess on Alpine 3.25.1, both
+databases on PostgreSQL's Alpine 3.24 build by name, BusyBox at 1.37.0-r35 or later, and thirty
+accepted findings taken out, for alpha.35.** What moved, Dependabot's four pull requests
+carried in one change with the owner's option A:
+- The web image and the site's nginx run `nginx:1.31.11-alpine-slim` (`16e1ee26…`). The site's
+  build stopped at its check of the base on both platforms (Images run 50486289810): the base
+  carries libcrypto3 3.5.10-r0, the version its RUN took, and busybox and busybox-binsh older than
+  1.37.0-r32. As the Dockerfiles' way out says, OpenSSL's two left the site's RUN, which takes
+  BusyBox's three alone and `images.yml` reads back, and the web image's OpenSSL RUN went. That the
+  base carries libssl3 at 3.5.10-r0 too, and OpenSSL's two at their fix in the web image, is for the
+  pull request's builds and image scans to show; the run of the web image's own pull request (#2421)
+  was not read.
+- The pooler runs `edoburu/pgbouncer:v1.26.2-p0` (`001ba850…`, pushed 2026-12-17), PgBouncer
+  1.26.2. Its build stopped at libpq on both platforms (Images run 50745000664, and the image scan's
+  arm64 build, Security Scan run 50745000805): the base carries libpq 18.7-r0, and busybox,
+  busybox-binsh and libcrypto3 older than the RUN's. Its first layer is `alpine:3.24.4`'s root
+  filesystem, the same layer by digest on both platforms (Docker Hub's tag API), with musl and
+  musl-utils 1.2.6-r3 (the Dockerfile's record of 2026-11-13), and its second adds PostgreSQL's
+  client. libpq, the client and musl's two left the RUN, which takes six; the last RUN asks for
+  PgBouncer 1.26.2 and psql 18.7, and the guard refuses a base before 1.26.2, the release
+  Dependabot offered.
+- GoAccess builds on `alpine:3.25.1` (`deacde40…`). The image scan of Dependabot's pull request
+  built it on arm64 and read no finding with a fix but busybox's and busybox-binsh's at 1.38.0-r9,
+  both accepted, as in 3.25.0 (Security Scan run 50486288181).
+- Both databases build on `postgres:18.7-alpine3.24` (`35e90594…`, its build of 2026-12-16), the
+  owner's option A: the bare `18.7-alpine`'s build of the same day is on Alpine 3.25.1 (Docker
+  Hub's tag API). The 3.24 build is PostgreSQL 18.7 on the same Alpine 3.24.4 root filesystem as
+  the build it replaces (`0115267a…`; the same layer, by digest, on both platforms). The libxml2
+  and OpenSSL RUNs went with the move; the pull request's builds and image scans are the check that
+  the base carries both fixes, as nothing read before them shows it. Its ICU, which the official
+  image installs from Alpine's index at its build, was not read: if it is not 78.1-r0, the
+  collation moved, and the Dockerfile's REINDEX note applies. Its entrypoint was not read either:
+  the pull request's `build (postgres, …)` starts both databases from it as uid 70 on both
+  platforms. The database guard holds the line to 3.24, Dependabot is expected to propose 3.24
+  builds only, and the pin watch compares a tag that names its Alpine line within that line. The
+  integration tests' Postgres and migration-lint's dev database move with it.
+- BusyBox's three are taken at 1.37.0-r35 or later in the five images this repository builds on
+  Alpine 3.24, so every build carries the fixes for CVE-2026-38754 and CVE-2026-124747, and an index that serves only
+  r32 is refused. Both of Alpine's indexes serve r35 since the evening of 2026-12-20.
+- `images.yml`'s database check has an arm64 leg beside the amd64 one (prepared on 2026-12-18, held
+  until the floors built on both platforms).
+- The names: `localhost/nginx:1.31.11-alpine-slim-9e444723de77`,
+  `localhost/pgbouncer:v1.26.2-p0-77cb28378e4d`, and `localhost/postgres:18.7-alpine3.24-8293931113ef`
+  for both databases.
+
+What the image scan of alpha.34 showed (Security Scan run 50691309965, `main` at `ea360f62`,
+2026-12-20): nothing blocks a release, with 33 findings accepted. It built the site's nginx, the pooler
+and both databases on arm64 with BusyBox 1.37.0-r35 and read no BusyBox finding in them: each of their
+24 BusyBox entries *matches no finding of this scan: it can go*. The web image's published `:edge`,
+built at r32, still read its six; GoAccess's two and the databases' krb5-libs still matched.
+
+So `scripts/image-scan-accepted.json` holds 27 entries, not 57: the thirty BusyBox entries of the five
+images went, and a guard refuses one for an image whose own build takes the fix. Kept, unchanged:
+Zitadel's 9 and Gatus's 14 (to 2027-01-17), GoAccess's two (busybox 1.38.0-r9 in Alpine 3.25.1, fix
+1.38.0-r12) and krb5-libs in both databases (to 2027-01-02). krb5 is not taken. The new base's arm64
+image was built on 2026-12-16 (Docker Hub's tag API), and on 2026-12-19 Alpine's aarch64 index did
+not serve the fix yet (below); what either platform's image carries of krb5 was not read from
+anything this repository ran, and a RUN that refuses a base with the fix, as the BusyBox RUN does,
+would stop the builds of a platform whose image carries it. The image scan of the pull request reads
+the arm64 image: where it finds no krb5 finding, the two entries can go.
+
+What did not change: no ledger or managed migration; `pgbouncer.ini`; the runs that make nginx its
+own user; the pooler's zlib 1.4-r0 and OpenSSL 3.5.10-r0. The guards' new cases failed against the
+Dockerfiles, compose files and list as they were (`an-nginx-upstream-has-not-rebuilt` 9 of 15,
+`a-rebuild-upstream-has-not-made` 8 of 16 for the floor and 9 of 16 for v1.26.2-p0,
+`a-database-started-as-root` 13 of 34, the accept list's 3, the pin watch's 1). Nothing was built
+against a real Docker or Alpine's mirror: the pull request's `images.yml` legs on both platforms and
+its image scan are the first. What these records say of the new bases rests on this repository's own
+runs, the Dockerfiles' earlier readings and Docker Hub's tag API; where a RUN went because the base
+carries what it took, those builds and that scan are the check.
+
+**2026-12-21: pg-boss 12.43.0, and with it the job schema from 48 to 49, one way, taken in alpha.35
+on the owner's words.** On 2026-12-21 the owner wrote: *"Just continue with the next alpha. I waive
+the nights and waiting, build efficient. Work autonomously."* The move was first carried at 12.42.1
+for alpha.34 (#2428, on Dependabot's #2422, 2026-12-19), and alpha.34 left it out to wait for the
+owner's word (0146, 2026-12-20). It is taken now at 12.43.0, npm's newest, on `main` as it stands.
+Live runs alpha.33, skips alpha.34 (the owner, 2026-12-21: *"Skip 34: yes"*) and takes this move
+with alpha.35.
+- **The release.** npm lists 12.43.0, its `latest`, at 2026-12-17 23:22 UTC, so past the three-day
+  floor; 12.42.0, the release that brings schema 49, at 2026-12-13 23:49 UTC, 12.42.1 at 2026-12-15
+  01:09 UTC and 12.42.2 at 2026-12-17 05:11 UTC. The lockfile's integrity for 12.43.0
+  (`sha512-24nRSYpL…`) is the registry's, and the tarball read on 2026-12-21 hashes to it. What
+  follows was read from 12.41.0's, 12.42.1's, 12.42.2's and 12.43.0's packages as npm serves them,
+  each unpacked in a directory of its own and none of them run; no package carries release notes,
+  and none were read elsewhere.
+- **Migration 49 is the same in 12.42.1 and 12.43.0.** `dist/migrationStore.js` is one file, byte
+  for byte, in 12.42.1, 12.42.2 and 12.43.0 (SHA-256 `320125b5…`): migration 49's entry (release
+  12.42.0, from 48), the `create_queue()` it installs and the one its rollback puts back, and the
+  code that writes its `bam` row. The SQL around it comes from `dist/plans.js`, which changed;
+  compared function by function, every function the migration and its background build go through
+  is unchanged: `assertMigration`, `setVersion`, `locked`, `transaction`, `advisoryLock` and
+  `advisoryLockKey`; `claimBamCommand` with `getNextBamCommand`, `releaseBamCommand`,
+  `setBamCompleted`, `setBamFailed`, `setBamRejected`, `cancelBamCommand`, `bamHealProbe`,
+  `bamHealDrop` and `trySetBamTime`. `dist/bam.js`, `dist/contractor.js`, `dist/tools.js`,
+  `dist/types.js` and `dist/schema.json` are unchanged as well. So the reading of 12.42.1's
+  migration made on 2026-12-19 for #2428 holds for 12.43.0, and the next three items keep it.
+- **What the migration from 48 to 49 does** (read 2026-12-19). It adds one partial index on the job
+  table, `job_i18`, `(name, group_id, priority DESC, created_on, start_after) WHERE state <
+  'active' AND NOT blocked AND group_id IS NOT NULL`, for 12.42's fetch by group. With
+  partitioning, pg-boss's default and ours, it comes in two halves:
+  - in one transaction, under pg-boss's advisory lock on the schema and a `lock_timeout` of 30 s,
+    after a check that the version row does not already read 49
+    (`SELECT version::int/(version::int-49)`, a division by zero that pg-boss reads as another
+    instance having migrated first): `create_queue()` replaced by one that also builds `job_i18`
+    on a partitioned queue's own table; one row in `pgboss.bam` per job table (`job_common`, and a
+    partitioned queue's own, of which the runner makes none) holding that table's `CREATE INDEX
+    CONCURRENTLY IF NOT EXISTS job_common_i18 …`; and the version row set to 49. No table is
+    altered or rewritten, and nothing in it locks `job` or `job_common`.
+  - after it, pg-boss's background migrations, which run only in an instance started with
+    `migrate: true` (the worker, never the API's producer), claim that row and run its command as
+    the role that owns the schema, `ownpace_jobs`. `CREATE INDEX CONCURRENTLY` takes SHARE UPDATE
+    EXCLUSIVE on `job_common`, on which no read, insert, update or delete waits (another build,
+    `VACUUM` and DDL on that table do), and waits for the transactions older than it to end. A
+    build that fails, or is cancelled, killed or cut short by a crash, leaves an invalid index,
+    which the next attempt drops and builds again (`bamHealProbe`, `bamHealDrop`). A worker that
+    stops while the build runs does not cancel it: BAM drops its connection and leaves the row
+    `in_progress`, Postgres finishes a concurrent build whose client has gone, and once the row is
+    past its 5-minute grace and the build's SHARE UPDATE EXCLUSIVE lock is gone (the liveness check
+    reads it in `pg_locks`), the next attempt finds the index valid and marks the row completed.
+    The runner sets no `group_id`, so the index stays empty.
+
+  This is the first migration on our stacks whose work is not all in its transaction: 47 and 48
+  queued nothing, and pg-boss came in at 12.38.2, whose schema 46 is installed whole, so no stack
+  of ours has had a `bam` row to run until now.
+- **Measured on 2026-12-19**, on a throwaway PostgreSQL 16 cluster (`scripts/local-pg.sh`; live
+  runs 18.7): a schema installed at 48 by the runner, `job_common` filled with 30,000 and then
+  300,000 settled jobs (10 MB, 100 MB), and the statements above applied by hand as the migration
+  and the background build run them, written from the code read; nothing of 12.42.1's package was
+  run. The transaction took 17 ms and 50 ms, holding the advisory lock, ROW EXCLUSIVE on `bam` and
+  `version` and ACCESS SHARE on `queue`, and an insert and a claim on `job_common` from another
+  connection went through while it was open. The build took 27 ms and 128 ms, under SHARE UPDATE
+  EXCLUSIVE on `job_common` (seen in `pg_locks` at 300,000), while 149 inserts from another
+  connection went through, the slowest in 8 ms; the index came out valid, at 8 kB. Those
+  statements are 12.43.0's too, so the figures stand; nothing was measured again on 2026-12-21.
+  Live's job table should be of the smaller size's order (inferred, not read from live: a settled
+  job is kept seven days, and its busiest schedule, `managed-sync-tick`, sends one a minute).
+- **The way back** (measured 2026-12-19, as above). pg-boss's rollback of 49 (its `uninstall`,
+  which nothing of ours runs) deletes the unfinished `bam` rows of 49, puts `create_queue()` back
+  as 46 left it, drops `job_i18` from every job table (`DROP INDEX`, ACCESS EXCLUSIVE on
+  `job_common` for that moment) and sets the version row to 48: 7 ms, after which the runner at 48
+  started again. Without it, the worker and API of alpha.33 and alpha.34, whose runner is at 48,
+  refuse schema 49 before pg-boss starts (*is at pg-boss schema version 49, and this runner was
+  proved on version 48 only*): measured as above, and held by the refusal tests of
+  `job-runner.integration.test.ts`, which passed against the same cluster with the runner at 48.
+  pg-boss 12.41.0 itself would start on 49 (it accepts a newer schema, the entry of 2026-12-08);
+  our `start()` does not. So for us it is one way: once alpha.35's worker has started on a
+  database, alpha.34's code does not run on it again, and the way back is the copy taken before
+  the checkout, as for 47 and 48.
+- **What else 12.42 changes in what the runner asks of it**, read on 2026-12-19 in 12.41.0's and
+  12.42.1's code; the parts the runner reaches (`fetchNextJob`, `mapCompletionDataArg`, `failWip`,
+  `send`, `touch`, `getQueues`, `createQueue`, `updateQueue`) read the same in 12.43.0:
+  - a fetch with a group option (`groupConcurrency`, `ignoreGroups`) reads a window of the waiting
+    jobs and then hops between groups on `job_i18`. The runner's `fetch(queue, { batchSize: 1 })`
+    passes neither, and the statement it gets is 12.41.0's, moved into a function the group fetch
+    shares, with the same conditions in the same order;
+  - an option set to `undefined` now counts as not set, in the constructor, `send`, `fetch`,
+    `createQueue` and `updateQueue`. The runner passes none (`queueOptions`, the send options and
+    the constructor's spreads name only values);
+  - a NOTIFY can carry a delay, and a worker of pg-boss's own `work()` looks up its next deferred
+    job; the runner polls with LISTEN off and calls no `work()`;
+  - a dead-letter copy takes its queue's policy and is not inserted where that policy refuses it;
+    no queue of the runner's has a dead-letter queue (its `deadletter` settlement fails the job in
+    place);
+  - a completed job still marked `blocking`, a flow's, is kept until its dependents are released;
+    the runner makes no flows;
+  - `complete()` and `fail()` store their output through `mapCompletionDataArg`, which now
+    serializes first and puts a result that is not an object (an object whose `toJSON()` returns
+    a string, such as a Date) under `value`. The runner passes plain objects
+    (`{ value: output ?? null }`, `{ name, message }`), so what it stores is unchanged. So is
+    `{ value: 'pg-boss shut down while active' }`, which pg-boss's own `fail()` writes through it,
+    and the supervisor's two sentences are literals in `plans.js` that do not pass through it;
+  - `stop()` waits up to 2 s for its pool's sockets to close, and no longer sleeps 10 ms after;
+  - the command line's `--config` and the event-loop delay the monitor reports, neither of which
+    the runner reads.
+- **What 12.42.2 and 12.43.0 change besides**, read on 2026-12-21 in the diff of `dist/` from
+  12.42.1's (seven `.js` files, four `.d.ts` and their source maps):
+  - 12.42.2: the flow resolver first reads which queues hold flow parents, from `queue` and
+    `job_dependency` alone, and audits only those, each through its own table; maintenance clears
+    `blocking` on a completed parent whose dependency rows are gone (`clearEdgelessBlocking`, one
+    more statement per queue in each pass, on `job_i9`, `(name, id) WHERE blocking AND state =
+    'completed'`); `deleteQueue` locks `ONLY` the parent `job` table; `updateJob` names its queue
+    in its `UPDATE`; and the registrar's `stop()` waits for a count of crash restarts still running.
+    The runner makes no flows, so `job_i9` holds no row of its, and it deletes no queue and calls
+    no `updateJob`.
+  - 12.43.0: `findJobs` takes `where` (`id`, `singletonKey`, `data`, `state`) and `orderBy`
+    (creation, start or completion time). The runner's `findJobs(queue, { data: { idem: key }, db
+    })` passes neither and gets 12.42.1's statement with its order written out, `ORDER BY
+    created_on ASC, id ASC` for `ORDER BY created_on, id`, and sorts what comes back itself. A
+    transaction pg-boss opens itself refuses a statement once its COMMIT or ROLLBACK is sent; it
+    opens one for a transactional `work()`, an `upsert` and its CockroachDB paths, none of which
+    the runner reaches. A worker of pg-boss's own `work()` retries a settle that a deadlock
+    (`40P01`) cut short and stops its heartbeat before settling, and a transactional handler's
+    settles are fenced to its own queue; the runner calls no `work()`. The timekeeper's `start()`
+    stops what it armed when it fails, and queues its first cron pass after arming its timers.
+
+  The failure sentences `operator.sh jobs` reads (`job heartbeat timeout`, `job timed out`,
+  `pg-boss shut down while active`), the absence of an archive table, the seven days before a
+  settled job is deleted (`deletion_seconds`), and the cron pass with its `__pgboss__send-it` rows
+  are unchanged in 12.43.0 for the runner; the comments that name them say 12.43.0. The cron
+  pass's `timekeeper.js` differs from 12.41.0's in `start()` alone, and its statement,
+  `sendScheduledJobs` in `plans.js`, only in the NOTIFY it sends for a queue with `notify` on,
+  which can now carry a delay: no queue of the runner's has it on (the column defaults to false,
+  and the runner sets none), so its schedules get 12.41.0's statement. Of its dependencies,
+  `rrule-temporal` moves from 2.3.0 to 2.3.2 in the lockfile (12.43.0 asks for `^2.3.2`; published
+  2026-12-14 19:11 UTC, past the floor, and npm's `latest`; its integrity is the registry's); `pg`
+  8.23.1, `cron-parser` 5.10.7 and `serialize-error` 13.1.0 stay, and so do its engines (Node
+  22.12.0 or later) and its one peer dependency.
+- **What moved.** `packages/scheduler/package.json` pins `12.43.0`, and `pnpm install` moved
+  `pnpm-lock.yaml` for pg-boss and `rrule-temporal` and nothing else. Run on that install before
+  anything else moved, `a-job-schema-the-runner-was-not-proved-on` failed on the one case it should
+  (*pg-boss 12.43.0 migrates the jobs schema to version 49: read that migration, then move
+  PG_BOSS_SCHEMA_VERSION: expected 48 to be 49*); `PG_BOSS_SCHEMA_VERSION` in
+  `packages/scheduler/src/pg-boss/job-runner.ts` is now 49, and it passes. The comments that name
+  a pg-boss release say 12.43.0 in `operator-jobs.ts` and its test and in `smoke-managed.sh`, each
+  checked against 12.43.0's code, and `.github/dependabot.yml` says 12.42.0 moves the schema to 49;
+  `docs/managed-bring-up.md`'s paragraph on the job runner has the move and the reads after the
+  deploy; and `CHANGELOG.md`'s `[Unreleased]` has the move's entry. The pin watch has no pg-boss
+  row.
+- **For live:** one-way. `deploy-live.sh` reads both moves (*moves pg-boss in pnpm-lock.yaml:
+  12.41.0 -> 12.43.0*, *moves pg-boss's schema version (PG_BOSS_SCHEMA_VERSION): 48 -> 49*), and
+  either alone makes the deploy one-way. Its sheet holds: alpha.35's worker migrates `pgboss` to 49
+  when it first starts, and until it has, each enqueue of the API's is refused (*is not at pg-boss
+  schema version 49*) and the next one tries again, so the hold stays on until the worker is
+  healthy; after the bring-up, read as `deploy-live.sh` reads pg-boss's queue (as the owner the
+  postgres image created, over the `postgres` service's own socket), `SELECT version FROM
+  pgboss.version` reads 49, `SELECT status FROM pgboss.bam WHERE version = 49` reads `completed`,
+  and `SELECT indisvalid FROM pg_index WHERE indexrelid = 'pgboss.job_common_i18'::regclass` reads
+  true; the take before the checkout holds `pgboss` at 48 and is the way back. 0146's record of
+  alpha.35 takes these at its fold.
+- **For OTA:** an E2E (managed) run on this change's branch migrates OTA's shared database to 49,
+  and `main`'s next nightly then refuses until the branch merges, so that run is the branch's last,
+  dispatched just before the merge. #2428's branch had no E2E (managed) run (its workflow runs,
+  read on 2026-12-21, are seven, all on its pull request and none of them E2E), so the reads of OTA
+  its entry of 2026-12-19 planned were never made. Nothing in E2E (managed) reads the outcome (the
+  smoke reads neither table, and the runner only logs pg-boss's `error` events), so after that run,
+  and before the merge, OTA's database is read the same way, and the answers go in this plan's
+  Status: `SELECT version FROM pgboss.version` (49), `SELECT status, error FROM pgboss.bam WHERE
+  version = 49` (`completed`, NULL), and `SELECT indisvalid FROM pg_index WHERE indexrelid =
+  'pgboss.job_common_i18'::regclass` (true).
+- **Not run for this change:** the migration from 48 with 12.43.0's own code, and its background
+  build. The unit tier and the guard above ran on an install that holds 12.43.0; CI installs it
+  too and runs the runner's integration tests on a schema 12.43.0 installs whole. The migration
+  from 48 first runs in that E2E (managed) run on OTA.
+
+**2026-12-20: the site's nginx, the pooler and both databases build on amd64 again, with BusyBox's
+three at a floor of 1.37.0-r32, for alpha.34.** What broke: the four images built from this
+repository's Dockerfiles (`deploy/compose/nginx`, `deploy/compose/pgbouncer`,
+`deploy/compose/postgres` and `deploy/selfhost/postgres`) took busybox, busybox-binsh and ssl_client
+at exactly 1.37.0-r32 since 2026-12-02. Alpine's mirror keeps only a package's newest build, and
+Alpine builds each platform on its own. On 2026-12-20 its x86_64 index served 1.37.0-r35 of the
+three and no longer r32: at 09:12 UTC every amd64 build of the four in `images.yml` failed at the
+add with `ERROR: unable to select packages: … breaks: world[busybox=1.37.0-r32]`, while the arm64
+legs of the same run still took r32 (run 50606087332, a pull request's). No exact build installed
+on both platforms. At 20:53 UTC the image scan of `main` at `4ef58756`, alpha.34's candidate, which
+builds these four on GitHub's arm64 runner, failed at the same add with the same error in all four
+legs and left no report for them (Security Scan run 50678561850), so a release from that commit is
+refused. By then Alpine's aarch64 index no longer served r32 either; the next image scan shows
+which build it serves.
+
+What changed: each of the four takes the three at 1.37.0-r32 or later, `'busybox>=1.37.0-r32'` and
+the same for the other two, as the web image's build has since 2026-12-02. An amd64 build takes r35,
+and an arm64 build whichever build at or past r32 Alpine's aarch64 index serves. Before the add each
+of the three must be older than 1.37.0-r32, and after it 1.37.0-r32 or later, compared with `apk
+version -t`; the pooler's and the site's RUNs still refuse an install that changed any other package
+or took one of the others at another version than the one named, and every RUN prints the builds it
+took. `images.yml`'s `build (pgbouncer, …)` and `build (nginx, …)` read the three back from the
+running image at their floor or later, as the image's own apk compares them, and the rest at their
+exact version, and print what they found. The names move:
+`localhost/nginx:1.31.10-alpine-slim-85f78cdf0dad`, `localhost/pgbouncer:v1.26.1-p0-e8837ad4fad5`,
+and `localhost/postgres:18.7-alpine-9629cb6c2e79` for both databases. What a floor gives up: an
+image's name no longer says which BusyBox build it holds.
+
+What did not change: every other package keeps its exact version (libcrypto3 and libssl3 3.5.10-r0,
+libxml2 2.13.9-r5, libpq and postgresql18-client 18.7-r0, musl and musl-utils 1.2.6-r3, zlib
+1.4-r0), and krb5-libs, GoAccess, the web image and `scripts/image-scan-accepted.json` are as they
+were. The 34 accepted findings stay until 2027-01-02: an arm64 build takes r32 for as long as
+Alpine's aarch64 index serves it, and an accepted entry that matches no finding of a scan is
+reported as one that can go, not as a refusal. The three guards
+(`scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`,
+`scripts/a-rebuild-upstream-has-not-made.unit.test.ts`,
+`scripts/a-database-started-as-root.unit.test.ts`) run each RUN on a stand-in apk that serves one
+build of each package: an index of r35 alone builds and takes r35, one of r32 alone builds and
+takes r32, and one of r31 alone is refused at the add, with the floor named. Each of those cases
+failed against the Dockerfiles as they were. Nothing was built against a real Docker or Alpine's
+mirror; the pull request's `images.yml` builds and the next image scan are the first.
+
+**2026-12-19: live's deploy builds the images a tag builds on the machine before anything moves, or
+refuses, merged for alpha.34.** Merged at 21:15:28 UTC as #2413 (`95f156b2`), with 0132 T6, whose
+Status says from which deploy on it holds. Three images are built on the machine, each under a name
+that ends in the hash of its Dockerfile's instructions: the database's and the pooler's
+(`managed.yml`) and the site's nginx (`www.yml`). Their Dockerfiles take Alpine packages at exact
+versions, and Alpine's mirror keeps only a package's newest build, so a build that passed on the day
+of a release can fail days later. `deploy-live.sh` met that build late, inside the hold for the
+first two and after the release's migrations for the third. Among its refusals, before anything
+moves, it now builds each of them the machine does not have, from the tag's own Dockerfile; a build
+that fails refuses the deploy, naming the image, with Docker's last words and nothing moved. When
+the Dockerfile's own message says *the mirror no longer serves those versions*, no machine without
+the image can build it: the remedy is a pull request that moves the versions the Dockerfile names,
+and a new tag (`docs/managed-bring-up.md`, *The images a release builds on this machine*).
+`scripts/a-deploy-from-a-named-tag.unit.test.ts` has 24 new cases, all failing against the script as
+it was; nothing in the change ran against a real Docker.
+
+**2026-12-19: every CI job has a time limit, and fifteen hooks that start a database have 120
+seconds, merged for alpha.34.** Merged at 20:15:55 UTC as #2411 (`5d8f0ecd`). Fifteen jobs in five
+workflows named no `timeout-minutes`, so each had GitHub's 360 minutes: every job of `ci.yml`,
+`e2e.yml`'s gate, `images.yml`'s `build`, the `security-scan` job and the artifact check. On
+2026-12-13 the push run of `main` lost `integration-tests` 51 minutes into a job that takes 13, and
+it ended then only because GitHub noticed that its runner had stopped answering. A step that hangs
+on a runner that still answers is not noticed, and a hung push run holds every later push to `main`
+behind it. Each of the fifteen now has about three times what it usually takes, at least twice its
+longest run that passed, and never under ten minutes, read from the 509 runs of the five workflows
+created from 2026-12-08 to 2026-12-18; the comment beside each limit gives the two figures. Ten and
+not five, because on 2026-12-18 three fetches from GitHub waited five minutes and then succeeded;
+`gitleaks` and `security-scan` have 15, which outlasts two such waits. The thirty-six jobs that
+already had a limit keep it. `scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with
+no limit, a limit that is not a whole number in the file, one over 90 minutes that it does not name
+(`release.yml`'s `publish-images` keeps its 150), and one of the fifteen given less than its
+measured figures allow. Fifteen `beforeAll` hooks that start PGlite and apply both migration chains,
+four at 30 seconds and eleven at 60, have the 120 seconds #2371 gave three others: with a suite's
+own processes stopped for part of every 100 ms, two of them ran out of their 30 and 60 in 4 runs of
+4, and passed 3 runs of 3 with 120. `scripts/a-fixture-with-ten-seconds.unit.test.ts` holds each of
+the 269 such hooks to at least 120 seconds, written as a number it can read. No test body and no
+product code changes; `docs/testing.md` records both.
+
+**2026-12-19: an issue the image scan could not keep fails nothing, a comment that failed is said
+again, and the tags are asked for three times, merged for alpha.34.** Merged at 19:51:49 UTC as
+#2410 (`db2f9e64`). The report job failed whenever one `gh` call failed while it kept its issues,
+though every report had been read and `image-gate.json` written, and Release's preflight reads a
+report job that did not pass as *an image scan left no report*: one server error on the scan of a
+release's commit would have refused the tag for the wrong reason. The list job asked for the
+repository's tags once, and on 2026-12-08 one refused request cost that day's scheduled scan. Now
+only a report that is missing or cannot be read fails the report job. Each issue call and the
+request for the tags are tried three times, with pauses of seconds (`RETRY_PAUSES`) and time limits:
+20 seconds for one `gh` call (`GH_SECONDS`) and 120 for all the issue calls of a run
+(`ISSUE_SECONDS`), in `scripts/image-scan.mjs`. An issue the scan could not keep is a warning and a
+line of the summary in a green run, which the next run on `main` puts right; a comment whose edit
+failed is said again by the next run, where it was lost before; and the release gate's issue is kept
+first. `scripts/a-refusal-in-a-green-run.unit.test.ts` and
+`scripts/an-image-nobody-scanned.unit.test.ts` hold each case, and
+`scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts` the preflight's reading of the
+job; `docs/testing.md` and `docs/release.md` say so.
+
+**2026-12-19: the test mail server's Stalwart v1.3.0 waits for alpha.35 (the owner's answer).**
+The test mail server runs Stalwart v1.2.2's Alpine build, by tag and index digest, since #2269
+(alpha.26); live runs no Stalwart. Its move to v1.3.0 was put to the owner on 2026-12-19, as item
+10 of a numbered list of what blocked work, with the advice to wait for alpha.35: one move of the
+identity provider or the mail server per release, and alpha.34 takes Zitadel v4.22.1. The owner
+answered: *"No wait in accept for now, drop the §4.4 sentence, rest as advised"*. The reply does
+not name item 10, so item 10 takes its advice. So nothing moves for Stalwart in alpha.34. For
+alpha.35 the move is read as `docs/stalwart-integration-fix.md`'s *Moving the pin* asks: v1.3.0
+is a new minor line, so the reading starts from upstream's `UPGRADING/` notes; every copy moves in
+one change; and the decision is recorded as a dated update of ADR-0022 when it is made. Until
+then the pin watch's Stalwart row stays the owner's call (`STALWART_RULE` in
+`scripts/idp-pin-watch.mjs`).
+
+**2026-12-19: 34 BusyBox and krb5 findings accepted in six images, to 2027-01-02, while Alpine's
+aarch64 index does not serve their fixes (the owner's *"Accept, tag now"*).** The image scan of
+`main` at `e959de56` (Security Scan run 50386179601, 2026-12-18) read a release as refused by 34
+findings with a fixed version, three CVEs in six images, and the issue it keeps names each (#2406):
+- CVE-2026-38754 in `busybox`, `busybox-binsh` and `ssl_client` 1.37.0-r32, fixed in 1.37.0-r33: the
+  site's nginx, the web image, the two databases and the pooler, 15 findings;
+- CVE-2026-124747 in the same three packages of those five images, fixed in 1.37.0-r35, and in
+  `busybox` and `busybox-binsh` 1.38.0-r9 of GoAccess, fixed in 1.38.0-r12: 17 findings;
+- CVE-2026-137717 in `krb5-libs` 1.22.3-r0, fixed in 1.22.4-r0: the two databases, 2 findings.
+
+**The question and the answer.** On the morning of 2026-12-19, with Alpine's aarch64 index still
+behind after a night of hourly reads, the owner answered *"No wait in accept for now"*, and the
+question put back to make sure was: should alpha.33 ship now without the Alpine fixes, with the 34
+findings accepted until 2027-01-02, carrying Node 26.15.0, helmet 9.0.0, the npm group, semver and
+the documents, while the database, the pooler and the site's nginx stay alpha.30's images; or wait
+until Monday 2026-12-21. The answer: *"Accept, tag now"*. So alpha.33 ships without them, and the
+next release takes #2400, Alpine's packages at minimum versions with it (the owner's *"B:minimum"*
+of the same morning). The three images built on a machine keep their names, which are alpha.30's,
+so a machine already running alpha.30 or alpha.32 builds nothing new for them.
+
+Nothing of ours can take the fixes today. Alpine's x86_64 index serves the fixed builds (BusyBox
+1.37.0-r35 for Alpine 3.24 and 1.38.0-r12 for 3.25, `krb5-libs` 1.22.4-r0) and its aarch64 index
+does not yet, so an arm64 build cannot take them, and CI builds every one of the six on GitHub's
+arm64 runner: `images.yml` the web image, the pooler and the site's nginx, and the image scan the
+five it builds itself. The fixes are ready in #2400 and merge when Alpine's aarch64 index serves
+them. What each flaw is was read on 2026-12-18 from public summaries of the three, not from the
+upstream advisories; how it reaches each image was read in this repository's files, with nothing
+run:
+- **CVE-2026-38754**: a heap overflow in the BusyBox shell's word splitting (`ifsbreakup` in
+  `shell/ash.c`) on crafted input, and the shell crashes. The shell runs the entrypoints of the
+  site's nginx, the web image and the pooler, the health checks of the two databases and the pooler,
+  what the operator's scripts and runbooks exec in the managed stack's database and its pooler, and
+  the incident runbook's one command in the web container, all on the operator's own environment.
+  `images.yml` execs a shell too, in the builds it has just made of the site's nginx, the pooler and
+  the databases, each time with a command the workflow itself holds. No file here hands a shell
+  anything from outside.
+- **CVE-2026-124747**: an integer error and then a heap overflow in BusyBox `wget`'s FTP resume.
+  `wget` runs in two health checks, `deploy/compose/www.yml`'s for the site's nginx and the web
+  image's `HEALTHCHECK`, each against `http://127.0.0.1:80/`, and in one command of
+  `docs/incident-runbook.md`, by hand in the web container, against the stack's own API: plain HTTP
+  each time, with no FTP and no resume. `images.yml` runs www.yml's health check, word for word, on
+  the build of the site's nginx it has just made. No file here runs it in the databases, the pooler
+  or GoAccess, and `site-visits.sh` runs GoAccess alone, with no network.
+- **CVE-2026-137717**: in MIT krb5 before 1.22.4 an unauthenticated AS-REQ with many padata elements
+  exhausts the stack of the KDC, Kerberos's server. No stack here runs a KDC, and no stack file
+  configures GSSAPI or Kerberos; the databases' base image carries the library.
+
+Each is an entry of `scripts/image-scan-accepted.json`, decided 2026-12-19 and held to 2027-01-02,
+14 days, in the owner's words. The 23 entries before them stand as they were.
+`scripts/a-fixable-high-nobody-handled.unit.test.ts` pins all 57; the recorded-scan guard in
+`scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts` reads them against the scan of
+2026-12-02, where the 34 match no finding. The next release takes the fixes (#2400).
 
 **2026-12-18, evening: fifteen Go findings accepted in Zitadel's and Gatus's images, and the eight
 earlier ones kept, all to 2027-01-17 (the owner's *"Go findings: yes"*).** Go 1.26.12 and 1.27.5
@@ -59,6 +493,53 @@ from main would be refused by the image scan* (`scripts/image-scan.mjs`, `refusa
 The runs stay green: a CVE published overnight still never turns `main` red. docs/release.md §1
 names the issue; `scripts/a-refusal-in-a-green-run.unit.test.ts` holds it, and 12 of its cases
 failed before the change.
+
+**2026-12-18: Node 26.15.0, helmet 9.0.0 and Dependabot's npm group, for alpha.33.** One pull
+request carries #2395, #2396 and #2397; every release in it is past the three-day floor.
+- **Node 26.15.0** (#2395): `node:26.15.0-trixie-slim@sha256:d1bc497d…`, pushed 2026-12-09 17:53,
+  in the four `FROM node:` lines. nodejs.org's security release of 2026-12-09 fixes 17 CVEs, four
+  rated high (CVE-2026-143941 in HTTP/2, CVE-2026-143942 and CVE-2026-143943 in TLS,
+  CVE-2026-143948 in crypto), twelve medium and one low. **The Windows payload's `node.exe`.**
+  `SHASUMS256.txt` and `SHASUMS256.txt.sig` from `https://nodejs.org/dist/v26.15.0/`: `gpgv
+  --status-fd 1` with `scripts/node-release/release-keys.kbx` alone prints `[GNUPG:] GOODSIG` and
+  one `VALIDSIG` whose primary key is `5BE8A3F6C8A5C01D106C0AD820B1A390B168D356`, the key that
+  signed 26.14.0's, so the keyring pinned at nodejs/release-keys `481637f8` does not move;
+  signature made 2026-12-09 08:23:59. The list's 34 lines name v26.15.0 and no other version, and
+  give win-x64 `833569f1…` and win-arm64 `f685d121…`, `NODE_RUNTIME_SHA256`'s new entry. Read twice
+  more: the clear-signed list in the release announcement, read from nodejs.org's own page for
+  v26.15.0, good by the same key and the same 34 lines; and each `node.exe` downloaded and hashed,
+  never run: 99,895,112 bytes for win-x64 (99,791,176 at 26.14.0) and 87,750,984 for win-arm64
+  (87,718,728), the first naming `v26.15.0` in its strings. `apps/api/Dockerfile`'s comment by its
+  `FROM` line says what moved. The pin watch of 2026-12-15 reads nodejs/release-keys as moved past
+  `481637f8`; the key that signed this list is in the pinned keyring, so the keyring is not this
+  pull request's to move.
+- **helmet 9.0.0** (#2397), published 2026-12-09 02:10. Its breaking changes are all in options: a
+  Content-Security-Policy directive's value must be a string, an array or a `Set`, HSTS's
+  `max-age` must be under about 100 years, an empty `Referrer-Policy` is refused, some invalid
+  inputs are errors where they were warnings, and Node 22 is the floor. `apps/api/src/index.ts`
+  mounts `helmet()` with no options. Called that way on one answer, 9.0.0 and 8.3.0 set the same
+  13 headers with the same values.
+- **The npm minor-and-patch group** (#2396), each published between 2026-12-04 12:42 (undici
+  8.14.1) and 2026-12-11 06:13 (lucide-react 1.90.0): croner 11.1.0, `@types/node` 26.6.12,
+  `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint` 8.75.0,
+  jsdom 31.2.0, nodemailer 10.6.6, `playwright-core` 1.66.0, undici 8.14.1, express-rate-limit
+  8.7.6, jose 6.3.1, `@tanstack/react-query` and `@tanstack/react-query-devtools` 5.108.7,
+  lucide-react 1.90.0, react-router 8.5.4, `@testing-library/user-event` 14.6.15 and vite 8.4.2.
+  nodemailer 10.6.5 drops a caller's headers when its own fetch follows a redirect to another
+  origin. Nothing here reaches that fetch: both places that send mail
+  (`packages/connectors/src/smtp-transport.ts`, `scripts/live-target-nightly.ts`) sign in with a
+  password, and the first passes an attachment as base64 content. The lockfile is
+  Dependabot's two, with `apps/api/package.json` taking both pull requests' lines, and `pnpm
+  install --frozen-lockfile` takes it.
+  - `@electric-sql/pglite-tools` 0.5.3, the group's eighteenth, is left out: its peer is PGlite
+    0.6.3, PGlite here is 0.6.1, and `scripts/the-old-engine-only-carries-over.unit.test.ts` holds
+    the two paired, so it failed the group's CI. `.github/dependabot.yml` takes the tool out of
+    the group and puts it with PGlite in a group of their own, `pglite`, so a release of the tool
+    comes in one pull request with the engine it pairs with.
+  - `packages/core/src/a-key-changed-and-no-credential-lost.unit.test.ts` failed the group's CI
+    for a reason of its own: it looked for a key's value (`abc`) in everything a refusal said,
+    stack included, and a vitest directory's hashed name under `node_modules/.pnpm` held `aabc`.
+    It now leaves a stack's `at …` frames out and reads only what was said.
 
 **2026-12-14: alpha.32's published images, read after its tag: no critical and no high finding.**
 Security Scan run 49224312662 (#7541), dispatched on `main` at `fabc03f6` (the waiver on alpha.32's

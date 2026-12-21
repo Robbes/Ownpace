@@ -2,7 +2,117 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-07 (update this block at the end of every session)
+## Status — 2026-12-20 (update this block at the end of every session)
+
+**2026-12-19, evening: live runs `v0.2.0-alpha.33`, one-way over alpha.30 by three migrations and
+pg-boss's version, on a copy of alpha.30's databases (T6).** The owner deployed it the evening of
+its tag, in one run of alpha.30's `deploy-live.sh`, the checkout's, pasting the sheet's checked
+blocks one at a time. Live never took alpha.31 or alpha.32, so this deploy carries their changes
+too. Times are UTC, on 2026-12-19 unless a day is named. No values.
+
+- **The deploy log (T6 step 9).** 2026-12-19, `v0.2.0-alpha.33`: took at 19:15:04; one-way.
+  - The tag is tag object `255d6784…` on `f61efd16` (the fold, #2425), made on 2026-12-19 at
+    16:47 by Release run 50512900916. Its message names *Proved by: CI run #7356, Security Scan
+    run #7608 on main, its image scan, Security Scan run #7609, windows-payload run #118* and the
+    gate scan, run 50513023157.
+  - The owner waived its counted nights (`WAIVER_VERSIONS`, #2407, in the owner's words of
+    2026-12-18). Block 6d cited the tag message's waiver line in `deploys.log` at 20:00:03.
+  - One-way, as the dry run said, for two reasons: three migrations, ledger 0076 and managed 0071
+    and 0072, and pg-boss's version, from 12.40.1 to 12.41.0 (#2367); its job schema stayed at
+    version 48. alpha.30's script does not know alpha.32's rule for format 2, so its dry run did not
+    name it: from the first stored credential written after this deploy, alpha.30 could not read
+    it either. No identity-provider pin, no key and no unit moved. Images moved for the api and the
+    worker, on Node 26.15.0 and their runtime base with `libc6`'s fix, and for the web app; the
+    database's, the pooler's and the site's nginx did not, so live built none of the three.
+- **The self-hosted runner, stopped for the deploy (R1)** at 18:50, after a check that it ran no
+  job, so no E2E run could start on the Docker daemon live shares, and started again at R2,
+  after the hold went off.
+- **What block 4 builds from (R1b)**: Node's new base and the api's and the worker's new runtime
+  base, fetched before the hold; Alpine's mirror answered.
+- **Read-only checks first (0a to 0e)**, each as the sheet expects. The copy before alpha.30 had
+  gone, as alpha.30's block 5 said it would; the daily duties passed; and neither migration would
+  refuse anything on live's data. `check-env-agreement.sh` passed on live's `.env`. The app
+  answered through the front with alpha.30's commit.
+- **The hold (T6 step 2)** went on at 18:52:25, with no pass in flight. The site's visits since the
+  last daily duties were counted by hand inside it (2b), before block 4 made the site's container
+  again.
+- **The stored credentials (2e and 6h)** were read before and after, by format and key, as the
+  sheet expects: the counts the same after as before, the key the api and the worker hold the one
+  `.env` names, no previous key set, and `rotate-secret-key.sh check` exiting 0. No key changed.
+- **The dry run (block 3)** exited 0 and said one-way, naming the three migrations and pg-boss's
+  version and nothing else. The take would take the copy.
+- **The take (block 4)** at 19:15:04: one-way. The database and the pooler ran on as they were,
+  since neither image moved; the api, the web app and the worker were made again on alpha.33's
+  images, and the api applied the three migrations as it started, at 19:13:54. The site's
+  container was made again on alpha.30's image with the tag's `www-nginx.conf`. The identity
+  provider was made again on its pin, as the sheet expects when the sign-in token's duty has
+  written a new date. The app answered with alpha.33's commit, and the exposure check passed.
+- **The copy before alpha.33 (block 5)** was taken at 19:12:35, 5 entries, of alpha.30's databases,
+  the identity provider's included. The daily duties keep it for at most 7 days: its last day
+  starts on 2026-12-24 at 18:12, it can go from 2026-12-25 at 18:12, and the daily duties delete
+  it at their run on 2026-12-26.
+- **After the take (blocks 6a to 6h):**
+  - the api and the worker at `f61efd16`, on pg-boss: Node 26.15.0, `libc6` 2.41-12+deb13u6, and
+    no system OpenSSL; the worker at its size;
+  - the database and the pooler up since before the deploy, on the same images; the database, the
+    pooler, the web image and the site's nginx with OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r32, the
+    findings accepted to 2027-01-02 until Alpine serves the fix for both architectures the images
+    are built for (#2418, #2400);
+  - the site's container as `101:101`, healthy since 19:14:33;
+  - 17 job queues, none failed, and the tick holding while the hold was on; no schema refusal in
+    the worker's or the api's logs;
+  - PostgreSQL 18.7, pg-boss's schema at version 48, the ledger chain to 0076 and the managed
+    chain to 0072, applied at 19:13:54, and 0070's applied time the one alpha.26's deploy wrote, so
+    the database is the one that ran; the switch 0076 drops gone, its index there, no plan record of
+    Extra large, and 0072's function there;
+  - the site served from the tag, as the sheet expects: the plans counted in people, the estimate's
+    addresses sent to the pricing pages, the sitemap and the structured data, Apple's export, and
+    the terms' §6 and the privacy policy's §4.4 and §11 at 1.0;
+  - the identity provider on v4.20.6, the owner's own sign-in to live working, the four plans in
+    the app with no Extra large, and the Support page's three buttons under *Records*.
+  - The first connection to a provider under TLS 1.3 from live (#2349) is the next pass's.
+- **The hold went off (block 7)** at 20:10:34, after 1 hour, 18 minutes and 9 seconds. 7b's checks
+  were as the sheet expects: no hold open, no pass in flight, the box checks on time, and the copy
+  as block 5 showed it.
+- **The first daily duties after the deploy (7c and 7d)**, on 2026-12-20:
+  - They ran at 13:17 from alpha.33's checkout, and all 8 duties passed. The visits duty built
+    GoAccess's image anew on Alpine 3.25.0, with BusyBox 1.38.0-r9 and no OpenSSL, and the totals by
+    day and by week and the page drawn from them are both there. The line in which the duties keep
+    the copy before alpha.33, on day 1 of 7, was again missing from what 7c reads of their log; the
+    copy was as block 5 showed it, its entries and its note unchanged.
+  - 7d: the 17 job queues on pg-boss, none failed, and `operator.sh jobs` exiting 0.
+- **Next.** The copy before alpha.33 is kept until it is proven or its days are up. On its last
+  day, from 2026-12-24 at 18:12, every take refuses but a deploy of alpha.30, the release it holds;
+  unproven, it is kept by the daily duties of 2026-12-25, which fail and mail, as they must, and
+  deleted by those of 2026-12-26, at 13:17. So the next deploy is planned after that run. The credentials key's rotation was rehearsed on the OTA stack on 2026-12-20
+  (0186 T7); live's (T8) keeps this copy as its way back, and its `retire` follows the copy's
+  deletion.
+
+**2026-12-19: live's deploy builds the images a tag builds on the machine before anything moves, or
+refuses (T6), merged for alpha.34.** Merged at 21:15:28 UTC as #2413 (`95f156b2`), with 0119. The
+database's and the pooler's images (`managed.yml`) and the site's nginx (`www.yml`) are built on
+the machine, each under a name that ends in the hash of its Dockerfile's instructions, and a
+release that changes one of those Dockerfiles names an image the machine does not have.
+`deploy-live.sh` met that build late, inside the hold for the first two and after the release's
+migrations for the third, and live's deploys of alpha.28 and alpha.30 built the images by hand, by
+name, before the hold (R1b). Now, among its refusals and before it asks the database for the hold,
+the script asks Docker for each image the tag's `managed.yml` builds on the machine, and the tag's
+`www.yml` when `WWW_LIVE=true`, and builds what is missing from the tag's own Dockerfile, read from
+git's objects and handed to `docker build` on standard input, so the checkout is not touched. The
+bring-up and the site step then find the names and build nothing. A build that fails refuses the
+deploy (exit 1), naming the image, with Docker's last words and nothing moved; so do a Docker it
+cannot ask, a tag without the Dockerfile its `build:` names, and a build that leaves the machine
+without the name. `--dry-run` builds nothing and names what the deploy would build. It never builds
+a name the machine already has.
+
+**From which deploy on.** A deploy runs the script of the release live is on, so the first deploy
+that builds the images this way is the one after the deploy that moves live onto the first release
+that carries #2413. That deploy is run by the release before it and builds them where it always
+did: for that one deploy, the images are built by hand, by name, before the hold, as before. The
+script's header and `docs/managed-bring-up.md` (*The images a release builds on this machine*, the
+list of refusals and the `--dry-run` paragraph) say so.
+`scripts/a-deploy-from-a-named-tag.unit.test.ts` has 24 new cases, all failing against the script
+as it was; nothing in the change ran against a real Docker.
 
 **2026-12-06, evening: live runs `v0.2.0-alpha.30`, one-way over alpha.28 by pg-boss's version
 alone, on a copy of alpha.28's databases (T6).** The owner deployed it the evening of its tag, in
@@ -4726,7 +4836,7 @@ conflicted: both new entries kept. Nothing has run on the machine, and live does
 | T4 A stack that does not say it is production does not start | ✅ **done** in #1472, merged 2026-10-04 (`fb5a1336`); 📋 **Decided 2026-10-04** by the owner: every stack names its mode, the OTA stack runs *"Development, said explicitly"*, and a live `.env` without `ALERT_ENABLED=true` is refused (*"Refuse to deploy"*, 0142 T0); rejected: *"Production on both"* (the first proposal), *"Warn only"*, *"Leave as is"* — *was:* 🔨 **Built** on branch `claude/ownpace-public-readiness-y7orc6-a-stack-that-names-its-mode`, not merged (2026-10-04); 📋 **Proposed** (production on both) | §3. `managed.yml` takes `${NODE_ENV:?…}`, no default. The example keeps `production`. The gate writes `development` into the OTA stack's `.env` when it gives no value, before its backfill. `stand-up-live.sh` and `deploy-live.sh` refuse a live `.env` whose `NODE_ENV` is not `production` or whose `ALERT_ENABLED` is not `true`, and a line either does not read; `deploy-live.sh` also asks the api container. |
 | T4b An issuer without an audience does not start (added 2026-10-04; no workplan owned it) | ✅ **done** in #1472, merged 2026-10-04 (`fb5a1336`), with T4; stated in the plan, no owner decision needed — *was:* 🔨 **Built** on branch `claude/ownpace-public-readiness-y7orc6-a-stack-that-names-its-mode`, not merged (2026-10-04) | §3. The API refuses to start when `JWT_ISSUER` is set and `JWT_AUDIENCE` is empty, on every stack and whatever `NODE_ENV` says, and its verifier never passes an empty audience. Both stacks get `JWT_AUDIENCE` from `setup-zitadel.sh`, so nothing changes there. |
 | T5 No demo in the alpha, and the values that left the machine replaced | ✅ **Closed for live 2026-09-24** (D7), and the refusal of `--with-demo` on live ✅ **done** in #1309, merged 2026-09-28 (`4991094a`) (*was:* 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-first-bring-up-of-live`, not merged); 🅿️ **Parked for the OTA stack (trigger: 0026 row 24's own, the OTA stack stops being a demo)** — *was:* the refusal 📋 **Proposed** | §3 and §4. Live never had the demo or its values, so there is nothing to replace. `bootstrap-managed.sh` refuses `--with-demo` on a `.env` that is, or could be, live's (`stack_may_be_live`). Routes (a) and (b) are kept for the OTA stack. |
-| T6 One way to deploy live, from a tag | Step 4, the copy before the update, ✅ **done** in #1361, merged 2026-09-29 (`b65da810`): `deploy-live.sh` takes it with `copy-before-update.sh` (0139, rec-copies (a)), with the review's fixes of 2026-09-29 (a tag without the scripts live is kept by refused, the rollback's `since`); (a) `deploy-live.sh` ✅ **done** in #1277, merged 2026-09-28 (`2cfe7cd6`), with 0146 T5 (a), first run on live 2026-10-27/28 for `v0.2.0-alpha.2`, with the rollback by day 6 rehearsed to `v0.2.0-alpha.1` and alpha.2 deployed again (Status, 2026-10-29), and on 2026-10-30 for `v0.2.0-alpha.3`, in two runs, took at 23:44:35 UTC (Status, 2026-10-31); (b) ✅ **done** in #1232, merged 2026-09-27: every enqueue in the API goes through one function that answers 409 with the hold's sentence; the three web gaps (b) left ✅ **done** in #1284, merged 2026-09-28 (`f7a7a270`). The procedure's steps on the machine are the owner's, once live stands (T1b) and 0146 has cut a release tag — *was:* step 4 🔨 built 2026-09-28 on branch `claude/ownpace-public-readiness-y7orc6-one-copy-before-each-update`, not merged; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-deploy-from-a-named-tag`, not merged (2026-09-28); (b) ✅ **done** in #1232, merged 2026-09-27; the procedure and (a), `deploy-live.sh`, 📋 **Proposed** (D1, D5, D7) | §3. Hold, drain, a tag, bring-up without the demo, checks, lift. Replaces three procedures that disagree. With 0146. (a) is the deploy script, (b) the hold at every door. The Status block (2026-09-28) says how (a) was built. |
+| T6 One way to deploy live, from a tag | Step 4, the copy before the update, ✅ **done** in #1361, merged 2026-09-29 (`b65da810`): `deploy-live.sh` takes it with `copy-before-update.sh` (0139, rec-copies (a)), with the review's fixes of 2026-09-29 (a tag without the scripts live is kept by refused, the rollback's `since`); (a) `deploy-live.sh` ✅ **done** in #1277, merged 2026-09-28 (`2cfe7cd6`), with 0146 T5 (a), first run on live 2026-10-27/28 for `v0.2.0-alpha.2`, with the rollback by day 6 rehearsed to `v0.2.0-alpha.1` and alpha.2 deployed again (Status, 2026-10-29), and on 2026-10-30 for `v0.2.0-alpha.3`, in two runs, took at 23:44:35 UTC (Status, 2026-10-31); (b) ✅ **done** in #1232, merged 2026-09-27: every enqueue in the API goes through one function that answers 409 with the hold's sentence; the three web gaps (b) left ✅ **done** in #1284, merged 2026-09-28 (`f7a7a270`); the images a tag builds on the machine, built among the script's refusals before anything moves, ✅ **done** in #2413, merged 2026-12-19 (`95f156b2`), for alpha.34, from the deploy after the one that moves live onto the first release that carries it (Status, 2026-12-19). The procedure's steps on the machine are the owner's, once live stands (T1b) and 0146 has cut a release tag — *was:* step 4 🔨 built 2026-09-28 on branch `claude/ownpace-public-readiness-y7orc6-one-copy-before-each-update`, not merged; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-deploy-from-a-named-tag`, not merged (2026-09-28); (b) ✅ **done** in #1232, merged 2026-09-27; the procedure and (a), `deploy-live.sh`, 📋 **Proposed** (D1, D5, D7) | §3. Hold, drain, a tag, bring-up without the demo, checks, lift. Replaces three procedures that disagree. With 0146. (a) is the deploy script, (b) the hold at every door. The Status block (2026-09-28) says how (a) was built. |
 | T7 What the gate does for the OTA stack, done for live | The drill off live, its duty replaced by the copy's backstop `copies`, ✅ **done** in #1361, merged 2026-09-29 (`b65da810`) (0139, rec-drill (a)), with the review's fixes of 2026-09-29 (6 days less an hour, each file by its own age); ✅ **done** in #1276, merged 2026-09-28 (`b2e63ab0`): `box-duties.sh`, `setup-zitadel.sh --token-only` and `--count-organisations`, and a user timer in the bring-up; waits for live to stand (T1b to T1e, from 0146 T0's tag) and for the owner to install the timer; ✅ **done** in #1664, merged 2026-10-21 (`6bd020f6`): a failed run mails the owner (`OnFailure=`, 0142 T3), and each run leaves a record the box checks read; live takes it with its next tag — *was:* a failed run's mail 🔨 built 2026-10-21 on branch `claude/ownpace-public-readiness-y7orc6-owner-told`, not merged; the drill off live 🔨 built 2026-09-28 on branch `claude/ownpace-public-readiness-y7orc6-one-copy-before-each-update`, not merged; 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-duty-the-gate-used-to-do`, not merged (2026-09-28); 📋 **Proposed**, with T1b | §3. The identity provider's provisioning token, the Trigger.dev database drill (until 2026-09-28; since then the copy's backstop, 0139), T3's check and 0135's organisation count, on a timer on the machine, for live. |
 | T8 The gate gets a stack of its own on the same machine | ⛔ **Superseded 2026-09-24** by D7 | §3. The second stack is live, not the gate's. Its parts moved to T1, T1b and 0143. |
 | T9 An update proven without the owner's wait (added 2026-10-27; the owner, 2026-10-28: *build both*, one draft PR for alpha.3, merged only after live runs `v0.2.0-alpha.2`) | ✅ **done** in #1724, merged 2026-10-28 (`24864dcc`), after E2E (managed) run 40691667564 and E2E (self-hosted) run 40695344152; it reached live with the alpha.3 tag on 2026-10-30 (Status, 2026-10-31): of the steps in the entry of 2026-10-27, 2 and 4 done; 1 replaced, the copy before alpha.2 removed by hand before the deploy; 5 and 6 do not apply, since no migration has run on live and both copies were removed by hand; 3 not done, and nothing owed: the owner read no `LIVE_PASS_CHECK_MIGRATION` line in live's `.env` (2026-10-31/11-01), so `live-pass-check.sh` refuses before it asks Docker (exit 2, `deploy/compose/live-pass-check.sh`:116-119) and nothing else reads the key (Status, 2026-11-01; *was:* 3 not recorded); `COPY_DELETE_WHEN_PROVEN` is `true` again *(2026-11-08: `false` from alpha.4's deploy of 2026-11-04 until the owner removed both of its copies on 2026-11-08, and `true` since; Status, 2026-11-05 and 2026-11-08)* — *was:* it reaches live with the alpha.3 tag, then ⏳ **Owner**: the steps in the entry of 2026-10-27; 🔨 **Built** on branch `claude/ownpace-public-readiness-y7orc6-live-pass-check`, not merged (2026-10-27); merges only after live runs `v0.2.0-alpha.2` | §3 T6 steps 8 and 9, with 0139 rec-copies (a) and 0142 T3. (a) Live's box checks run `copy-before-update.sh delete-if-proven` every ten minutes: `delete`'s own rule, and stricter: no hold on, the checkout at the commit that took, a data type of a proving pass's migration completed, an hour after the hold was last lifted, nothing outside the copy's note, and `COPY_DELETE_WHEN_PROVEN` not false. They delete as `delete` does and mail *Update proven* once. (b) `deploy/compose/live-pass-check.sh` starts one pass on `LIVE_PASS_CHECK_MIGRATION` through *Sync now*'s own gates and enqueue (`pressSyncNow`, moved to `routes/migrations/sync-now.ts`), refuses while the hold is on or the tick's caps are full, and says within 15 minutes how it ended. |
