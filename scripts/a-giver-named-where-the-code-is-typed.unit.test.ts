@@ -14,11 +14,15 @@
  *
  * What a recipient sees of the giver changed, so the privacy text says so, in
  * both languages, in §4.4's *Gifts* (`site/legal/privacy.md`,
- * `site/legal/privacy.nl.md`), under 1.0, edited in place. This holds:
+ * `site/legal/privacy.nl.md`), under 1.0, edited in place. Since 2026-12-19
+ * that paragraph is *Recommendations* / *Aanbevelingen*, and §5's row *A
+ * recommendation*, in the words workplan 0177 T7 drafted (the owner, *"D: yes
+ * and now"*; `four-changes-that-waited-for-the-lawyer`). The
+ * giver's name stays in both. This holds:
  *
  *   - each text says that whoever types the code sees the giver's name, if
  *     the giver gave one, on that page and in the email that lets them in;
- *   - §5's row for a gift gives that as a purpose;
+ *   - §5's row for a recommendation gives that as a purpose;
  *   - the function answers the name and nothing else of the member: no
  *     address and no number, so the text has nothing more to say.
  */
@@ -58,22 +62,22 @@ function paragraph(file: string, lead: string): string {
 
 describe('the privacy text says who sees the giver’s name (§4.4)', () => {
   it('in English', () => {
-    expect(paragraph('site/legal/privacy.md', 'Gifts')).toContain(
+    expect(paragraph('site/legal/privacy.md', 'Recommendations')).toContain(
       'If the giver gave us their name, whoever types the code sees it on that page, and in the email that lets them in.',
     );
   });
 
   it('in Dutch', () => {
-    expect(paragraph('site/legal/privacy.nl.md', 'Cadeaus')).toContain(
+    expect(paragraph('site/legal/privacy.nl.md', 'Aanbevelingen')).toContain(
       'Heeft de gever ons een naam gegeven, dan ziet wie de code typt die naam op die pagina, en in de e-mail waarmee die wordt toegelaten.',
     );
   });
 });
 
-describe('§5 gives the purpose (the row for a gift)', () => {
+describe('§5 gives the purpose (the row for a recommendation)', () => {
   it.each([
-    ['site/legal/privacy.md', "| A gift (§4.4) | Letting a member give a place, recognising a request as their gift, and showing whoever types the code the giver's name, if they gave one |"],
-    ['site/legal/privacy.nl.md', '| Een cadeau (§4.4) | Een lid een plaats laten geven, een aanvraag als cadeau herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf |'],
+    ['site/legal/privacy.md', "| A recommendation (§4.4) | Letting a member recommend someone, letting that person in, recognising their request as the member's recommendation, and showing whoever types the code the giver's name, if they gave one |"],
+    ['site/legal/privacy.nl.md', '| Een aanbeveling (§4.4) | Een lid iemand laten aanbevelen, die persoon toelaten, een aanvraag als die aanbeveling herkennen, en wie de code typt de naam van de gever tonen, als die er een gaf |'],
   ])('%s', (file, row) => {
     expect(withoutComments(read(file))).toContain(row);
   });

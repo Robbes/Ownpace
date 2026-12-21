@@ -13,7 +13,10 @@
      2026-10-21, as no tester had accepted any version. Edited in place
      again on 2026-11-25, still 1.0: §8 no longer lists *handmatig
      verwijderen* among what a beheerder cannot do, as alpha.21 removes that
-     switch; alpha.md's briefing has the owner's words.
+     switch; alpha.md's briefing has the owner's words. Edited in place
+     again on 2026-12-19, still 1.0: §1 says *Alleen particulieren* and
+     names *familie en kennissen die u helpt*, as the tester guide does
+     (workplan 0176 D19); alpha.md's briefing has the owner's words.
      The briefing for the reviewing lawyer,
      including which language governs and which answer changed which section,
      is the comment at the top of alpha.md — it applies to both files.
@@ -25,7 +28,7 @@
 
 **Gelden voor:** de Alpha van de **beheerde Ownpace-dienst** op `ownpace.eu`.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-11-25
+**Laatst bijgewerkt:** 2026-12-19
 
 ---
 
@@ -34,9 +37,9 @@
 De Alpha is een proef met de beheerde Ownpace-dienst. Een kleine groep doet mee, en iedereen in
 die groep is persoonlijk uitgenodigd. De Alpha duurt enkele weken.
 
-**Alleen huishoudens.** U doet mee als particulier, met uw eigen accounts of die van uw gezin.
-Een bedrijf of een andere organisatie kan tijdens de Alpha niet meedoen. Dat de app uw omgeving
-een "organisatie" noemt, verandert daar niets aan.
+**Alleen particulieren.** U doet mee als particulier, met uw eigen accounts, of die van familie en
+kennissen die u helpt. Een bedrijf of een andere organisatie kan tijdens de Alpha niet meedoen.
+Dat de app uw omgeving een "organisatie" noemt, verandert daar niets aan.
 
 ## 2. Hoe deze voorwaarden bij de andere horen
 

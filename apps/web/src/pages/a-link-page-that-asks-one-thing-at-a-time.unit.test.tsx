@@ -29,6 +29,8 @@ import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
+import { NL_JE } from '../i18n/informal.ts';
 
 const { readMock, authorizeMock, reportAvailableMock, assignMock } = vi.hoisted(() => ({
   readMock: vi.fn(),
@@ -342,7 +344,7 @@ describe('8. shown again from the browser’s back cache', () => {
 const before = (a: Element, b: Element): boolean => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
 describe('9. before any button that leaves the page or sends a password', () => {
-  it('says where from and where to, which account, the date, and the texts a person accepts with their two links', async () => {
+  it('says where from and where to, which account, the date, and how Ownpace handles their data, with its two links', async () => {
     renderPage();
     await toReady();
     await press('Next');
@@ -351,7 +353,7 @@ describe('9. before any button that leaves the page or sends a password', () => 
       screen.getByText('To anna@soverin.net, Soverin: your email — messages, folders and labels.'),
       screen.getByText(/^Sign in as anna@work\.example\./),
       screen.getByText(/^This link works until /),
-      screen.getByText(/^By continuing you accept how your data is handled:/),
+      screen.getByText(/^How Ownpace handles your data:/),
       screen.getByRole('link', { name: 'Privacy policy' }),
       screen.getByRole('link', { name: 'Terms of service' }),
     ]) {
@@ -368,11 +370,25 @@ describe('9. before any button that leaves the page or sends a password', () => 
     for (const said of [
       screen.getByText('To anna@soverin.net, Soverin: your email — messages, folders and labels.'),
       screen.getByText(/^This link works until /),
-      screen.getByText(/^By continuing you accept how your data is handled:/),
+      screen.getByText(/^How Ownpace handles your data:/),
       screen.getByRole('link', { name: 'Privacy policy' }),
     ]) {
       expect(before(said, box!), said.textContent ?? '').toBe(true);
     }
+  });
+
+  // Workplan 0176 D18 (b), on the owner's word of 2026-12-19 (*"D: yes and now"*): the terms say
+  // that somebody who gives access through a link is no party to them (terms §1), so the page
+  // names the two texts and claims no acceptance, in every voice.
+  it.each([
+    ['en', 'How Ownpace handles your data:'],
+    ['nl', 'Zo gaat Ownpace met uw gegevens om:'],
+    ['nl-je', 'Zo gaat Ownpace met je gegevens om:'],
+  ] as const)('%s: the line above the two links says how Ownpace handles their data, and claims no acceptance', (voice, line) => {
+    const words = voice === 'en' ? STRINGS.en : voice === 'nl' ? STRINGS.nl : { ...STRINGS.nl, ...NL_JE };
+    const said = (words as Record<string, string>)['grant.disclosure'];
+    expect(said).toBe(line);
+    expect(said).not.toMatch(/accept|akkoord|door te gaan|continuing/i);
   });
 });
 

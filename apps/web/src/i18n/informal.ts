@@ -148,7 +148,7 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
   'grant.scope.dropbox.account': 'Je Dropbox-account: je naam, je e-mailadres en je gebruikte ruimte lezen.',
   'grant.signInAs.dropbox':
     'Log in als {account}. Dropbox bevestigt met welk account je je aanmeldt; andere accounts worden geweigerd. Biedt Dropbox een ander account aan, meld je daar dan eerst af.',
-  'grant.disclosure': 'Door door te gaan ga je akkoord met hoe je gegevens worden verwerkt:',
+  'grant.disclosure': 'Zo gaat Ownpace met je gegevens om:',
   'grant.group.from': 'De accounts waaruit je gegevens worden gekopieerd',
   'grant.group.to': 'De accounts waarnaar je gegevens worden gekopieerd',
   'grant.person.allConnected': 'Alle accounts zijn verbonden. Je kunt deze pagina sluiten.',
