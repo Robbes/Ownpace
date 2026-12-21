@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Security
+
+- **The databases' two accepted krb5-libs findings taken out** (#NNNN, workplan 0119). CVE-2026-137717
+  in `krb5-libs` was accepted in both databases' images to 2027-01-02, while Alpine's aarch64 index
+  did not serve the fix. On their new base, PostgreSQL 18.7's Alpine 3.24 build, the image scans of
+  both databases read no krb5-libs finding: the scan of #2445 (Security Scan run 50777026192) and the
+  image scan of alpha.35's commit (run #7699) each say both entries *match no finding of this scan:
+  it can go*. `scripts/image-scan-accepted.json` holds 25 entries. Two of Alpine's stay, to
+  2027-01-02: CVE-2026-124747 in GoAccess's busybox and busybox-binsh 1.38.0-r9.
+
 ## [0.2.0-alpha.35] - 2026-12-21
 
 A maintenance release that takes what alpha.34 left waiting. The five images this repository builds

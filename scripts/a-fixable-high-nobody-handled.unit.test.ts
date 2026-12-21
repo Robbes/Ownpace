@@ -251,34 +251,32 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     // of 2026-12-20 both indexes serve BusyBox 1.37.0-r35, and since 2026-12-21 the five images this repository
     // builds on Alpine 3.24 (the site's nginx, the web image, the pooler and both databases) take BusyBox's three at
     // 1.37.0-r35 or later, so their thirty BusyBox entries went: the image scan of alpha.34's commit (Security Scan
-    // run 50691309965) read none of them in four of the five already. Four stay, with the owner's words and the days:
-    // BusyBox's wget flaw in GoAccess, whose Alpine 3.25.1 carries busybox 1.38.0-r9 and no build of ours takes
-    // 1.38.0-r12, and krb5's in the two databases, which no RUN takes (workplan 0119, 2026-12-21).
+    // run 50691309965) read none of them in four of the five already. The two krb5-libs entries of the databases went
+    // after alpha.35's tag: the image scans of both databases on their new base read no krb5-libs finding (Security
+    // Scan run 50777026192 on #2445 and run #7699 on alpha.35's commit, both on arm64). Two stay, with the owner's
+    // words and the day: BusyBox's wget flaw in GoAccess, whose Alpine 3.25.1 carries busybox 1.38.0-r9 and no build
+    // of ours takes 1.38.0-r12 (workplan 0119, 2026-12-21).
     const WORDS = 'Accept, tag now';
     const DECIDED = '2026-12-19';
     const EXPIRES = '2027-01-02';
     const alpine = real.entries.slice(23);
     expect(alpine.map((e) => [e.image, e.id, e.package])).toEqual([
-      ['postgres-managed', 'CVE-2026-137717', 'krb5-libs'],
       ['goaccess', 'CVE-2026-124747', 'busybox'],
       ['goaccess', 'CVE-2026-124747', 'busybox-binsh'],
-      ['postgres-selfhost', 'CVE-2026-137717', 'krb5-libs'],
     ]);
     for (const e of alpine) {
       const at = `${e.image} ${e.id} ${e.package}`;
       expect([e.decided, e.by, e.expires], at).toEqual([DECIDED, 'the owner', EXPIRES]);
-      // The build the scan read, and Alpine's fix of it. GoAccess is on Alpine 3.25, with its own.
-      const [was, fixed] = e.image === 'goaccess' ? ['1.38.0-r9', '1.38.0-r12'] : ['1.22.3-r0', '1.22.4-r0'];
+      // The build the scan read, and Alpine 3.25's fix of it.
+      const [was, fixed] = ['1.38.0-r9', '1.38.0-r12'];
       // What the flaw is, said as read and no further, and how it reaches this image.
       const reach =
-        e.id === 'CVE-2026-124747'
-          ? "As its public summaries describe it, the flaw is in wget's FTP resume: an integer error, then a heap overflow. No file here runs wget in this image, which site-visits.sh runs with no network."
-          : "As its public summaries describe it, an unauthenticated request exhausts the stack of a KDC, Kerberos's server. No stack here runs a KDC, and no stack file configures GSSAPI or Kerberos.";
+        "As its public summaries describe it, the flaw is in wget's FTP resume: an integer error, then a heap overflow. No file here runs wget in this image, which site-visits.sh runs with no network.";
       // The whole reason, word for word: why no build of ours can take the fix yet, the flaw and its reach in this repository,
       // where the fix waited, and the owner's words with their day.
       expect(e.reason, at).toBe(`In Alpine's ${e.package} (${was}, fixed in ${fixed}): Alpine's aarch64 index does not serve the fix yet, so an arm64 build cannot take it. ${reach} The fix waits in #2400; the owner's "${WORDS}" of ${DECIDED} put it on this list.`);
     }
-    expect(real.entries).toHaveLength(27);
+    expect(real.entries).toHaveLength(25);
   });
 
   it("accepts no BusyBox finding in an image whose own build takes BusyBox's three at the build that fixes it (2026-12-21)", () => {
