@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@openmig/shared": "workspace:*",
-    "croner": "11.1.0",
+    "croner": "11.2.0",
     "pg-boss": "12.43.0",
     "pg": "catalog:"
   },

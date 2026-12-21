@@ -7,7 +7,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 ### Changed
 
 - **The managed edition's job runner is on pg-boss 12.43.0, from 12.41.0, and its job schema moves
-  from version 48 to 49, one way** (workplan 0119). pg-boss's migration adds one partial index,
+  from version 48 to 49, one way** (#2443, workplan 0119). pg-boss's migration adds one partial index,
   `job_i18`, for a fetch by group that the runner does not use. In one transaction under its own
   lock, it replaces `create_queue()` and queues the index's build. The worker then builds it with
   `CREATE INDEX CONCURRENTLY`, which holds up no read or write. The runner's
@@ -19,6 +19,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   from 12.42.1 to 12.43.0, and the rest of what 12.42 and 12.43 change is in parts of pg-boss the
   runner does not use (flows, a fetch by group, pg-boss's own `work()`, options of `findJobs` it
   does not pass) or in how pg-boss starts and stops.
+
+- **TypeScript 7.1.2 runs the type checks** (#2435). `tsc`, installed as `@typescript/native`, goes
+  from 7.0.2 to 7.1.2, the first stable 7.1, in the root, `apps/api` and `apps/web`. For
+  development and CI only. The name `typescript` stays on `@typescript/typescript6` 6.0.2:
+  typescript-eslint 8.76.0 admits TypeScript `>=4.8.4 <6.1.0`, and 7.1.2's package root still
+  exports only the version, though it moved its own API out of `unstable/` (AGENTS.md).
 
 ## [0.2.0-alpha.34] - 2026-12-20
 
