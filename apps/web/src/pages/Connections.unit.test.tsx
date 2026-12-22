@@ -94,6 +94,23 @@ vi.mock('../services/mapping-service', () => ({
 
 import Connections from './Connections.tsx';
 
+/**
+ * A new account starts with every face this deployment serves ticked (the
+ * owner, 2026-12-22: "Yes. By default a user want to be able to migrate all.
+ * So tick all by default."). Untick them all, so a case can tick exactly the
+ * ones it asks for; it answers how many were ticked before.
+ */
+async function untickEvery(): Promise<number> {
+  const legend = await screen.findByText('What this account will serve');
+  const set = legend.closest('fieldset') as HTMLElement;
+  const boxes = (): HTMLInputElement[] => within(set).getAllByRole('checkbox') as HTMLInputElement[];
+  await waitFor(() => expect(boxes().length).toBeGreaterThan(0));
+  const ticked = boxes().filter((b) => b.checked).length;
+  for (const box of boxes()) if (box.checked) fireEvent.click(box);
+  await waitFor(() => expect(boxes().some((b) => b.checked)).toBe(false));
+  return ticked;
+}
+
 const conn = (over: Partial<ConnectionSummary> = {}): ConnectionSummary => ({
   id: 'c1',
   role: 'source',
@@ -1215,7 +1232,7 @@ describe('adding a connection through the front door', () => {
     }
   });
 
-  it('the account kind asks for the faces ticked, and nothing with none ticked', async () => {
+  it('the account kind starts with every face ticked, asks for the faces ticked, and nothing with none ticked', async () => {
     providerClients.mockResolvedValue({ google: 'deployment', dropbox: 'connection', microsoft: 'connection' });
     googleAuthorize.mockResolvedValue({ url: 'https://accounts.google.com/x', redirectUri: 'r', scope: 'x' });
     const opened = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -1226,10 +1243,13 @@ describe('adding a connection through the front door', () => {
         target: { value: 'owner@gmail.com' },
       });
       const button = await screen.findByRole('button', { name: /Connect with Google/ });
-      // A connection has no mapping to read the faces from, so it asks; with
-      // none ticked there is nothing to ask Google for.
+      // A connection has no mapping to read the faces from, so it asks. It
+      // starts with every face served ticked (the owner, 2026-12-22), so it can
+      // ask at once; with none ticked there is nothing to ask Google for.
       await screen.findByText('What this account will serve');
-      expect(button).toBeDisabled();
+      await waitFor(() => expect(button).toBeEnabled());
+      expect(await untickEvery()).toBeGreaterThan(1);
+      await waitFor(() => expect(button).toBeDisabled());
       fireEvent.click(screen.getByLabelText('Calendar'));
       await waitFor(() => expect(button).toBeEnabled());
       fireEvent.click(button);
@@ -1259,6 +1279,7 @@ describe('adding a connection through the front door', () => {
       });
       await screen.findByText('What this account will serve');
       const tasks = await screen.findByLabelText('Tasks');
+      await untickEvery();
       fireEvent.click(screen.getByLabelText('Calendar'));
       fireEvent.click(tasks);
       const button = await screen.findByRole('button', { name: /Connect with Microsoft/ });
@@ -1305,6 +1326,7 @@ describe('adding a connection through the front door', () => {
       await screen.findByText('What this account will serve');
       const tasks = await screen.findByLabelText('Tasks');
       expect(screen.queryByLabelText('Email')).toBeNull();
+      await untickEvery();
       fireEvent.click(tasks);
       const button = await screen.findByRole('button', { name: /Connect with Google/ });
       await waitFor(() => expect(button).toBeEnabled());
@@ -1390,8 +1412,11 @@ describe('adding a connection through the front door', () => {
       });
       const button = await screen.findByRole('button', { name: /Connect with Microsoft/ });
       // An ACCOUNT kind, so the faces come first: the consent asks for exactly
-      // what is ticked, and nothing ticked is nothing to ask for.
-      expect(button).toBeDisabled();
+      // what is ticked, and nothing ticked is nothing to ask for. A new account
+      // starts with every face ticked (the owner, 2026-12-22).
+      await waitFor(() => expect(button).toBeEnabled());
+      await untickEvery();
+      await waitFor(() => expect(button).toBeDisabled());
       fireEvent.click(screen.getByRole('checkbox', { name: /Calendar/i }));
       await waitFor(() => expect(button).toBeEnabled());
       expect(screen.queryByRole('button', { name: /Connect with Google/ })).toBeNull();
