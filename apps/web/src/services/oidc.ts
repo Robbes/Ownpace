@@ -60,7 +60,6 @@ export function oidcConfig(): OidcConfig | null {
 export interface Endpoints {
   readonly authorization_endpoint: string;
   readonly token_endpoint: string;
-  readonly end_session_endpoint?: string;
 }
 
 const discovered = new Map<string, Promise<Endpoints>>();
@@ -214,7 +213,9 @@ export async function beginSignIn(
 }
 
 /**
- * Where to send the browser so the ISSUER'S session ends too, or null.
+ * Leave for the issuer's end-session address, so the ISSUER'S session ends
+ * too. A function of its own so the sign-out's tests can see it called: a
+ * browser's `location` cannot be replaced.
  *
  * ## The defect this exists for
  *
@@ -232,65 +233,18 @@ export async function beginSignIn(
  * on the button is a promise about the whole session, not about this tab's copy
  * of a token.
  *
- * ## What this builds
+ * ## Who builds the address (workplan 0158 T2)
  *
  * RP-initiated logout (OIDC RP-Initiated Logout 1.0): the issuer publishes
  * `end_session_endpoint` in its discovery document, and a browser sent there
  * with `id_token_hint` ends the session and returns to
- * `post_logout_redirect_uri`.
- *
- * **`id_token_hint` is what makes it silent AND safe.** It names the session to
- * end, so the issuer neither asks "log out of what?" nor takes an unauthenticated
- * caller's word for which redirect is allowed. It is also why the app keeps the
- * ID token rather than the access token (see `completeSignIn` above) — the hint
- * has to be an ID token issued to this client.
- *
- * **The redirect must already be registered**, and it is: `setup-zitadel.sh`
- * writes `postLogoutRedirectUris: ["${WEB_URL}/login"]` when it provisions the
- * application, and reconciles it on every re-run. An unregistered value is
- * refused by the issuer rather than followed, which is the whole point of
- * registering it — so this sends exactly that URL and does not invent one from
- * wherever the browser happens to be.
- *
- * ## Null, and why the caller must handle it rather than this throwing
- *
- * Three ordinary cases answer null: a deployment with no issuer at all (the
- * paste-a-token door, which has no remote session to end), an issuer whose
- * discovery document publishes no `end_session_endpoint`, and a caller with no
- * ID token to hint with. None is an error and none should stop a sign-out: the
- * local half must still happen. The caller signs out locally either way and
- * only ADDS this leg when there is one — which also means an issuer that cannot
- * be reached leaves somebody signed out here rather than stuck.
- */
-export async function signOutUrl(
-  idToken: string | null | undefined,
-  config: OidcConfig | null = oidcConfig(),
-): Promise<string | null> {
-  if (!config || !idToken) return null;
-
-  let endpoints: Endpoints;
-  try {
-    endpoints = await discover(config.issuer);
-  } catch {
-    // An unreachable issuer must not trap somebody in a half-signed-out state.
-    // The local half has already happened; this leg is the one we can lose.
-    return null;
-  }
-  const endpoint = endpoints.end_session_endpoint;
-  if (!endpoint) return null;
-
-  const params = new URLSearchParams({
-    id_token_hint: idToken,
-    post_logout_redirect_uri: `${browser.location.origin}/login`,
-    client_id: config.clientId,
-  });
-  return `${endpoint}?${params.toString()}`;
-}
-
-/**
- * Leave for the issuer's end-session address (`signOutUrl`'s answer), so its
- * session ends too. A function of its own so the sign-out's tests can see it
- * called: a browser's `location` cannot be replaced.
+ * `post_logout_redirect_uri`. This page built that address from the ID token
+ * it kept. It keeps none now: the sign-in is a cookie no script can read, so
+ * `POST /api/session/end` (`apps/api/src/routes/session.ts`) expires the
+ * cookie and answers with the address, built from the token the cookie held
+ * and with the redirect the issuer has registered (`${WEB_URL}/login`, which
+ * `setup-zitadel.sh` writes). It answers null where there is no address to
+ * build, and the sign-out happens here either way.
  */
 export function leaveForIssuer(url: string): void {
   browser.location.assign(url);

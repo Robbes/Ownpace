@@ -609,6 +609,10 @@ reading a file drops off its entry by itself.
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
 - [status-page](../scripts/status-page.unit.test.ts) — The status page's configuration says what we think it says (workplan 0094).
 
+### `apps/api/src/routes/session.ts`
+
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
+
 ### `apps/api/src/routes/support-paging.unit.test.ts`
 
 - [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
@@ -696,6 +700,11 @@ reading a file drops off its entry by itself.
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-helpdesk-the-api-was-never-handed](../scripts/a-helpdesk-the-api-was-never-handed.unit.test.ts) — A HELPDESK THE API WAS NEVER HANDED.
+
+### `apps/api/src/session-cookie.ts`
+
+- [a-placeholder-with-no-way-to-fill-it](../scripts/a-placeholder-with-no-way-to-fill-it.unit.test.ts) — A PLACEHOLDER WITH NO WAY TO FILL IT.
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
 ### `apps/selfhost/Dockerfile`
 
@@ -1024,6 +1033,10 @@ reading a file drops off its entry by itself.
 ### `apps/web/src/services/where-it-runs.unit.test.ts`
 
 - [a-country-both-builds-know-about](../scripts/a-country-both-builds-know-about.unit.test.ts) — A COUNTRY BOTH BUILDS KNOW ABOUT (workplan 0176 D16 (a), §22.5; the owner, 2026-11-26: *"P16: a"*).
+
+### `apps/web/src/stores/auth-store.ts`
+
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
 ### `apps/web/src/zod-without-eval.ts`
 
@@ -4055,6 +4068,7 @@ reading a file drops off its entry by itself.
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
 ### `site/legal/privacy.nl.md`
 
@@ -4067,6 +4081,7 @@ reading a file drops off its entry by itself.
 - [legal-docs](../scripts/legal-docs.unit.test.ts) — The published legal surface gets a guard, for three reasons that nothing else in this suite covers.
 - [one-way-to-report-a-vulnerability](../scripts/one-way-to-report-a-vulnerability.unit.test.ts) — ONE WAY TO REPORT A VULNERABILITY (workplan 0139 T9).
 - [the-end-of-the-alpha-empties-the-task-history](../scripts/the-end-of-the-alpha-empties-the-task-history.unit.test.ts) — THE END OF THE ALPHA EMPTIES THE TASK RUNNER'S HISTORY (docs/ending-the-alpha.md, *The switch* and *Checks*; site/legal/privacy.md §9).
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
 ### `site/legal/terms.md`
 
@@ -4188,6 +4203,7 @@ reading a file drops off its entry by itself.
 
 - [the-home-page-shows-the-app](../scripts/the-home-page-shows-the-app.unit.test.ts) — THE HOME PAGE SHOWS THE APP (workplan 0152 T3: "drawing now, app screen later").
 - [the-issuer-the-bundle-never-learned](../scripts/the-issuer-the-bundle-never-learned.unit.test.ts) — THE ISSUER THE BUNDLE NEVER LEARNED.
+- [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 - [what-a-browser-may-do-with-the-app](../scripts/what-a-browser-may-do-with-the-app.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APP (workplan 0158).
 
 ### `test/ui/site.ui.test.ts`
@@ -5971,6 +5987,7 @@ A PLACEHOLDER WITH NO WAY TO FILL IT.
 
 Reads:
 
+- `apps/api/src/session-cookie.ts`
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
 
@@ -8515,6 +8532,19 @@ Reads:
 - `scripts/one-copy-before-each-update.unit.test.ts`
 - `scripts/package-appliance.mjs`
 - `scripts/release-line.json`
+
+### [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts)
+
+THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
+
+Reads:
+
+- `apps/api/src/routes/session.ts`
+- `apps/api/src/session-cookie.ts`
+- `apps/web/src/stores/auth-store.ts`
+- `site/legal/privacy.md`
+- `site/legal/privacy.nl.md`
+- `test/ui/managed-ui.ui.test.ts`
 
 ### [the-release-an-upgrade-starts-from](../scripts/the-release-an-upgrade-starts-from.unit.test.ts)
 

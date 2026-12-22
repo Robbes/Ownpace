@@ -1,8 +1,8 @@
 # ADR-0042: Who holds the passwords — an issuer we can replace
 
 - **Status:** Accepted 2026-08-22, on the owner's condition; consolidated 2026-10-03
-  (ADR-0051); amended eight times (latest 2026-10-21: Dependabot never read the image's file,
-  so the weekly pin watch, not an ignore, keeps the pin from moving unnoticed)
+  (ADR-0051); amended nine times (latest 2026-12-22: the API discovers the end-session endpoint
+  and builds the sign-out's address, since it holds the token in the sign-in cookie, 0158 T2)
 - **Date:** 2026-08-22; consolidated 2026-10-03
 - **Deciders:** Owner, 2026-08-22 — accepted with a condition: *confirm* the issuer is
   replaceable rather than assert it (*Decision* 4)
@@ -33,9 +33,9 @@
   unprompted; Microsoft creates no account by itself; a provider may be an account's only method
   (owner, 2026-10-03). **Federation belongs in the issuer**:
   `scripts/a-second-door-with-the-linking-decided.unit.test.ts`.
-- **Every endpoint is DISCOVERED, never composed**: `jwks_uri` by the API; `authorization_endpoint`,
-  `token_endpoint` and `end_session_endpoint` by the browser, a **PUBLIC client, no secret**,
-  whose PKCE verifier (S256) never leaves its tab. A document naming another `issuer` is
+- **Every endpoint is DISCOVERED, never composed**: `jwks_uri` and `end_session_endpoint` by the
+  API; `authorization_endpoint` and `token_endpoint` by the browser, a **PUBLIC client, no
+  secret**, whose PKCE verifier (S256) never leaves its tab. A document naming another `issuer` is
   refused; `JWT_JWKS_URI` is the escape hatch:
   `issuer-is-replaceable.unit.test.ts`, `oidc.unit.test.ts`.
 - **Zitadel is the accepted issuer**, self-hosted, pinned, upgraded deliberately
@@ -43,10 +43,10 @@
   rebuild: `JWT_ISSUER`, `JWT_AUDIENCE`, `VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`
   (`scripts/idp-wiring.unit.test.ts`); on managed, for an issuer at `scheme://host[:port]` with
   its token endpoint on that origin (workplan 0158 D8).
-- **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout through the
-  discovered `end_session_endpoint`, with `id_token_hint` and the registered
-  `post_logout_redirect_uri`. The local half happens before the browser leaves for the issuer:
-  `apps/web/src/components/SignOut.tsx`, `oidc.unit.test.ts`.
+- **Signing out ends the ISSUER'S session, not only this tab's**: RP-Initiated Logout, the API
+  building the address from the sign-in cookie's token, with `id_token_hint` and the registered
+  `post_logout_redirect_uri`; the local half first: `SignOut.tsx`,
+  `the-sign-in-in-a-cookie.unit.test.ts`.
 - **The answer to a question you asked is not an invitation** (owner, 2026-09-01): a granted
   access request (`tenant_member.origin` `requested`, managed migration 0021) binds at the first
   VERIFIED sign-in; an invitation (`invited`, the default) still asks:
@@ -181,14 +181,18 @@ its organisations, projects, roles or management API.
 
 ### 7. Signing out ends the issuer's session
 
-Clearing the app's store and `localStorage` leaves the issuer's cookie alive, so the next "Sign
-in" completes without a prompt: on a shared or borrowed machine, an account handover. Signing out
-(`apps/web/src/components/SignOut.tsx`) therefore also follows the discovered
+Clearing the app's own session leaves the issuer's cookie alive, so the next "Sign in" completes
+without a prompt: on a shared or borrowed machine, an account handover. Signing out
+(`apps/web/src/components/SignOut.tsx`) therefore also follows the issuer's discovered
 `end_session_endpoint` with `id_token_hint` and the registered `post_logout_redirect_uri`: plain
-RP-Initiated Logout 1.0 with no issuer-specific call, so *Decision* 4 holds. The local half
-happens before the browser leaves for the issuer, so an issuer with no such endpoint, or one that
-refuses, leaves somebody signed out here rather than stuck (`oidc.unit.test.ts`); one that hangs
-delays it, since discovery has no timeout.
+RP-Initiated Logout 1.0 with no issuer-specific call, so *Decision* 4 holds. Since workplan 0158
+T2 the API builds that address: no script holds the ID token any more, so `POST /api/session/end`
+expires the sign-in cookie and answers with the address for the token the cookie held, from the
+discovery document of `JWT_ISSUER`, whose `issuer` must be that one. The local half happens
+before the browser leaves for the issuer, so an issuer with no such endpoint, one that refuses,
+or one that cannot be read leaves somebody signed out here rather than stuck
+(`apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`); one that hangs delays it by at most the
+API's five seconds.
 
 ### 8. The answer to a question you asked is not an invitation
 
@@ -347,6 +351,13 @@ they meant to link.
   watch, which keeps its issue open while the pin is behind (workplan 0146 T8,
   `scripts/idp-pin-watch.mjs`). Nothing was decided: upgrades stay deliberate. Record: this
   entry; *Decision* 6 stays as written.
+- **2026-12-22** — *Decision* 7's address is built by the API (workplan 0158 T2, *The change*,
+  item 6, planned on the owner's word of 2026-12-19: item 11, *"rest as advised"*). The sign-in is
+  a cookie no script can read, so the page no longer holds the ID token to hint with;
+  `POST /api/session/end` discovers the end-session endpoint and answers with the address, and
+  `signOutUrl` left `oidc.ts`. Nothing new was decided: the sign-out still ends the issuer's
+  session by plain RP-Initiated Logout. Record: the operative bullets "Every endpoint is
+  DISCOVERED" and "Signing out ends the ISSUER'S session", and *Decision* 7.
 
 The full record, word for word as it read before this consolidation:
 [history/0042-who-holds-the-passwords.md](./history/0042-who-holds-the-passwords.md).

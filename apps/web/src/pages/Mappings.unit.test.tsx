@@ -187,7 +187,7 @@ describe('Migrations — a failed read is never an empty list (hard rule 9)', ()
   });
 
   it('offers to send it to us, with the fault’s reference, where reports are taken', async () => {
-    useAuthStore.setState({ token: 'token' });
+    useAuthStore.setState({ isAuthenticated: true });
     try {
       vi.mocked(fetchReportingAvailable).mockResolvedValue(true);
       listMock.mockRejectedValue(axios500('Something went wrong listing your migrations. Reference 1a2b3c4d: mention it.'));
@@ -200,12 +200,12 @@ describe('Migrations — a failed read is never an empty list (hard rule 9)', ()
       expect(to.searchParams.get('category')).toBe('unknown');
       expect(to.searchParams.get('reference')).toBe('1a2b3c4d');
     } finally {
-      useAuthStore.setState({ token: null });
+      useAuthStore.setState({ isAuthenticated: false });
     }
   });
 
   it('offers no Send it to us where reports are not taken', async () => {
-    useAuthStore.setState({ token: 'token' });
+    useAuthStore.setState({ isAuthenticated: true });
     try {
       vi.mocked(fetchReportingAvailable).mockResolvedValue(false);
       listMock.mockRejectedValue(axios500('Something went wrong listing your migrations. Reference 1a2b3c4d: mention it.'));
@@ -216,7 +216,7 @@ describe('Migrations — a failed read is never an empty list (hard rule 9)', ()
       await waitFor(() => expect(fetchReportingAvailable).toHaveBeenCalled());
       expect(screen.queryByRole('link', { name: 'Send it to us' })).not.toBeInTheDocument();
     } finally {
-      useAuthStore.setState({ token: null });
+      useAuthStore.setState({ isAuthenticated: false });
     }
   });
 

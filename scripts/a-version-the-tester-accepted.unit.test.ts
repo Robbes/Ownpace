@@ -237,8 +237,13 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // Re-pinned on 2026-12-21, in both languages, when the owner, having read the new Dutch, had §5's
   // "een mens" become "een medewerker" (verbatim: "change 'mens' into 'medewerker'. Other texts: ok,
   // go with that."). Nobody had accepted any version.
-  'privacy.md@1.0': 'f6ee0d9622944d71bc9b19a0fed8c045260b06e03d3d63da387943dbba269bd7',
-  'privacy.nl.md@1.0': '42a10e7f3fa575cb11fb9cba5cd32380cc387b8726b2116c4dc1092aa601c239',
+  // Re-pinned in workplan 0158 T2's pull request, PROPOSED AND NOT YET THE OWNER'S WORD: §5 says
+  // that the app keeps the sign-in in one cookie of its own, `__Host-ownpace-session`, and only the
+  // language and a few choices in the browser's storage; the Last updated line moved to 2026-12-23,
+  // in both languages. Whether the words stay under 1.0 is the owner's, before it merges, and this
+  // comment then quotes the owner.
+  'privacy.md@1.0': '3ca2abc565d889ec29b49cd264f3dc8070ff3441a78220fba4d5346b7f384771',
+  'privacy.nl.md@1.0': 'd64216dc68dd69ef4dad107f60cc13a36a6c456bc5bd94b0e9a934359edffd3a',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
   // versioning stayes 1.0"): plans are counted in people since ADR-0014's amendment of 2026-12-06,
   // each person counting for 12 migrations at the same time, so §6's Free bullet says "for one

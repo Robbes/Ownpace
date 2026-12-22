@@ -23,7 +23,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import AuthCallback from './AuthCallback.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { completeSignIn } from '../services/oidc.ts';
-import { fetchMe } from '../services/session.ts';
+import { fetchMe, startSession } from '../services/session.ts';
 
 const navigateMock = vi.fn();
 vi.mock('react-router', async () => {
@@ -32,10 +32,11 @@ vi.mock('react-router', async () => {
 });
 
 vi.mock('../services/oidc.ts', () => ({ completeSignIn: vi.fn() }));
-vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn() }));
+vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn() }));
 
 const completeSignInMock = vi.mocked(completeSignIn);
 const fetchMeMock = vi.mocked(fetchMe);
+const startSessionMock = vi.mocked(startSession);
 
 /** Rendered bare by default; the StrictMode case passes StrictMode as `Wrapper`. */
 const Passthrough: React.FC<{ children: React.ReactNode }> = ({ children }) => <>{children}</>;
@@ -55,6 +56,8 @@ beforeEach(() => {
   navigateMock.mockReset();
   completeSignInMock.mockReset();
   fetchMeMock.mockReset();
+  startSessionMock.mockReset();
+  startSessionMock.mockResolvedValue(undefined);
   useAuthStore.getState().logout();
   localStorage.clear();
 });
@@ -77,12 +80,16 @@ describe('AuthCallback', () => {
     // narrowed the claims to sub and email precisely so they could not.
     const state = useAuthStore.getState();
     expect(state.isAuthenticated).toBe(true);
-    expect(state.token).toBe('the-token');
     expect(state.tenantId).toBe('tenant-a');
     expect(state.user).toMatchObject({ id: 'sub-1', email: 'owner@demo.test', role: 'owner' });
     // The header shows the local part, the same way the paste-box path does.
     expect(state.user?.name).toBe('owner');
-    expect(fetchMeMock).toHaveBeenCalledWith('the-token');
+    // The token went to the API once, for the cookie no script reads (0158
+    // T2), before /api/me was asked; and nothing on the page kept it.
+    expect(startSessionMock).toHaveBeenCalledWith('the-token');
+    expect(startSessionMock.mock.invocationCallOrder[0]).toBeLessThan(fetchMeMock.mock.invocationCallOrder[0]!);
+    expect(JSON.stringify({ ...localStorage })).not.toContain('the-token');
+    expect(JSON.stringify(state)).not.toContain('the-token');
   });
 
   it('exchanges the code ONCE under StrictMode — a code is single-use', async () => {
@@ -274,7 +281,7 @@ describe('AuthCallback', () => {
     // A token without a tenant is not a session, and storing one would put
     // somebody on a dashboard that 403s on its first request.
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().token).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain('the-token');
     expect(navigateMock).not.toHaveBeenCalled();
   });
 });

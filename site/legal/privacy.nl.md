@@ -6,6 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
+  PROPOSED, NOT YET THE OWNER'S WORD (written 2026-12-22, workplan 0158 T2): still 1.0, edited
+  in place: §5 says that the app keeps the sign-in in één eigen cookie, `__Host-ownpace-session`,
+  and only the language and a few choices in the browser's storage. privacy.md's briefing has why,
+  and what the owner decides before it merges.
   Still 1.0, edited in place on 2026-12-21 (the owner, that day, having read the new Dutch: "Row
   17 – privacy §5 (automated decisions): change 'mens' into 'medewerker'. Other texts: ok, go with
   that."): §5 says that een medewerker decides every request for access made without a code. The
@@ -75,7 +79,7 @@
 
 **Geldt voor:** de **beheerde Ownpace-dienst** op `ownpace.eu`, en deze website.
 **Versie:** 1.0
-**Laatst bijgewerkt:** 2026-12-21
+**Laatst bijgewerkt:** 2026-12-23
 
 > **Draait u Ownpace zelf**, dan geldt deze verklaring niet voor u en valt er voor ons niets
 > te verklaren: de software draait op uw eigen infrastructuur, uw gegevens bereiken ons nooit,
@@ -528,9 +532,11 @@ Een migratie raakt mensen die zich nooit bij ons hebben aangemeld. Dit bewaren w
 **We gebruiken uw gegevens niet voor advertenties, we stellen geen profielen op, en we
 verkopen of verhuren uw gegevens aan niemand.** Er zit geen analysetracker in de applicatie of
 op deze website; bezoeken aan deze website tellen we alleen uit onze serverlogs (§4.5). De app
-bewaart uw aanmelding in de eigen opslag van uw browser tot u zich afmeldt, en onthoudt daar uw
-taal en een paar keuzes; zelf plaatst ze geen cookie, en deze website ook niet. Onze inlogpagina
-plaatst de cookies die nodig zijn voor het aanmelden. Deze website laadt niets van andere servers.
+bewaart uw aanmelding in één eigen cookie, `__Host-ownpace-session`, die uw browser alleen naar
+de app stuurt en die vervalt als u zich afmeldt of uw aanmelding afloopt, uiterlijk na een dag.
+Uw taal en een paar keuzes onthoudt ze in de eigen opslag van uw browser. Deze website plaatst
+geen cookie. Onze inlogpagina plaatst de cookies die nodig zijn voor het aanmelden. Deze website
+laadt niets van andere servers.
 
 We nemen geen besluit over u dat alleen op geautomatiseerde verwerking berust: over elke aanvraag
 voor toegang zonder code beslist een medewerker, en met een code wordt u meteen toegelaten, op

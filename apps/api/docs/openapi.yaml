@@ -355,6 +355,89 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/SchedulerReadiness' }
 
+  /api/session:
+    post:
+      tags: [Account]
+      summary: Turn a sign-in into the session cookie
+      description: |
+        **Where a sign-in becomes a cookie no script can read** (workplan 0158
+        T2). The sign-in page hands over the identity provider's ID token it
+        has just received, once; the API verifies it exactly as every signed-in
+        request is verified (issuer, audience, signature, expiry) and answers
+        with `__Host-ownpace-session`: `HttpOnly; Secure; SameSite=Lax;
+        Path=/`, no `Domain`, ending when the token does and after a day at
+        most (an hour for a token with no `exp`). From then on the browser
+        sends it with every request to this origin by itself.
+
+        A request signed in by the cookie that changes something is refused
+        unless the browser says it comes from the app's own pages
+        (`Sec-Fetch-Site: same-origin`, else an `Origin` that is the app's);
+        this route checks that whatever it carries, and a request with an
+        `Authorization: Bearer` header is read by that header instead of the
+        cookie.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token:
+                  type: string
+                  description: The ID token the sign-in just received.
+      responses:
+        '204':
+          description: Signed in. The answer's `Set-Cookie` holds the session.
+          headers:
+            Set-Cookie:
+              description: The session cookie, `__Host-ownpace-session`.
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Another site's request (`cross_site`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/session/end:
+    post:
+      tags: [Account]
+      summary: End the session, here and at the issuer
+      description: |
+        The sign-out (workplan 0158 T2). Expires the session cookie and answers
+        with the issuer's end-session address for the token the cookie held,
+        `id_token_hint` and the registered `post_logout_redirect_uri` with it,
+        so the page can end the issuer's session too. `null` where there is
+        none to build: no cookie, no issuer, an issuer that publishes no
+        end-session endpoint, a discovery document that names another issuer,
+        or one that cannot be read. The cookie is expired either way. Refuses
+        another site's request.
+      security: []
+      responses:
+        '200':
+          description: The cookie is expired; where to go to end the issuer's session, if anywhere.
+          headers:
+            Set-Cookie:
+              description: The session cookie, expired.
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [endSessionUrl]
+                properties:
+                  endSessionUrl:
+                    type: [string, 'null']
+                    description: The issuer's end-session address, or null.
+        '403':
+          description: Another site's request (`cross_site`).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/me:
     get:
       tags: [Account]
@@ -9985,7 +10068,10 @@ components:
       bearerFormat: JWT
       description: |
         A tenant-scoped JWT. Local deployments sign it with `JWT_SECRET`;
-        managed SSO validates against a JWKS instead.
+        managed SSO validates against a JWKS instead. A browser carries the
+        same token in the session cookie `__Host-ownpace-session` instead
+        (`POST /api/session`, workplan 0158 T2); a request with this header is
+        read by the header.
 
         The token's subject must be a MEMBER of the tenant it names — an
         arbitrary subject with a valid signature is refused. Roles (`owner`,

@@ -99,7 +99,7 @@ describe('a sign-in that fails can say why', () => {
   it('does not navigate away while the callback is still exchanging', async () => {
     respondWith(401, { error: 'invalid_token', message: 'Invalid token' });
 
-    await expect(fetchMe('a-freshly-exchanged-token')).rejects.toThrow();
+    await expect(fetchMe()).rejects.toThrow();
 
     expect(
       locationStub().href,
@@ -114,7 +114,7 @@ describe('a sign-in that fails can say why', () => {
 
     // The rejection must still carry the API's own sentence — that is the whole
     // value of not redirecting.
-    await fetchMe('a-freshly-exchanged-token').then(
+    await fetchMe().then(
       () => expect.unreachable('a 401 must reject'),
       (err: { response?: { data?: { message?: string } } }) => {
         expect(err.response?.data?.message).toBe('Invalid token');
@@ -122,36 +122,29 @@ describe('a sign-in that fails can say why', () => {
     );
   });
 
-  it('sends the token it was given, not one left over from last time', async () => {
-    // The state during a real callback: a previous session's token is still in
-    // localStorage, because nothing has cleared it yet.
-    localStorage.setItem('auth_token', 'a-stale-token-from-the-last-issuer');
+  it('sends no token at all, not even one left over from last time: the cookie is the sign-in', async () => {
+    // Workplan 0158 T2: the API keeps the sign-in in a cookie no script reads,
+    // which the browser sends by itself. A token left in `auth_token` by a
+    // release before it must not ride along, on the sign-in client or on any
+    // other.
+    localStorage.setItem('auth_token', 'a-stale-token-from-the-last-release');
     const seen = respondWith(200, { userId: 'u1', tenants: [] });
 
-    await fetchMe('a-freshly-exchanged-token');
+    await fetchMe();
 
-    expect(
-      seen[0]?.headers?.Authorization,
-      'The request interceptor overwrote the explicitly-passed token with the\n' +
-        'stale one from localStorage. The request that exists to validate the NEW\n' +
-        'token was sent with the OLD one.',
-    ).toBe('Bearer a-freshly-exchanged-token');
+    expect(seen[0]?.headers?.Authorization).toBeUndefined();
   });
 
-  it('never lets the stored token override one a caller passed explicitly', async () => {
-    // `fetchMe` no longer goes through `apiClient`, but `answerInvitation` does
-    // and passes its token the same way. Benign today — the two values agree
-    // once somebody is signed in — and exactly the trap that cost a morning
-    // when they did not. A rule per fix, or the fix is only a habit.
+  it('adds no stored token to an ordinary request either, and leaves a caller’s own header as it is', async () => {
     locationStub().pathname = '/invitations';
     localStorage.setItem('auth_token', 'a-stale-token');
     const seen = respondWith(200, {}, [apiClient]);
 
-    await apiClient.post('/invitations/t1/accept', {}, {
-      headers: { Authorization: 'Bearer the-one-the-caller-meant' },
-    });
+    await apiClient.post('/invitations/t1/accept', {});
+    await apiClient.post('/invitations/t1/accept', {}, { headers: { Authorization: 'Bearer the-one-the-caller-meant' } });
 
-    expect(seen[0]?.headers?.Authorization).toBe('Bearer the-one-the-caller-meant');
+    expect(seen[0]?.headers?.Authorization).toBeUndefined();
+    expect(seen[1]?.headers?.Authorization).toBe('Bearer the-one-the-caller-meant');
   });
 
   it('STILL bounces a dead session on an ordinary screen', async () => {
@@ -161,7 +154,7 @@ describe('a sign-in that fails can say why', () => {
     locationStub().pathname = '/dashboard';
     useAuthStore
       .getState()
-      .login('t', { id: 'u1', email: 'u@x.io', name: 'U', role: 'owner' }, 'tenant-1');
+      .login({ id: 'u1', email: 'u@x.io', name: 'U', role: 'owner' }, 'tenant-1');
     respondWith(401, { error: 'Unauthorized', message: 'Token expired' }, [apiClient]);
 
     await expect(apiClient.get('/mappings')).rejects.toThrow();

@@ -89,6 +89,16 @@ const PUBLIC: Public[] = [
     operations: ['POST /api/gifts/check'],
     reason: 'The gift code door’s first step, before the person has an account: it writes and spends nothing, behind the redeem’s refusing limit, with the redeem’s one refusal for every bad code.',
   },
+  {
+    door: 'routes/session.ts POST /',
+    operations: ['POST /api/session'],
+    reason: 'Where a sign-in becomes the cookie (0158 T2): it takes an ID token in its body and verifies it as `authenticate` does, so the token is its credential; it refuses another site’s request and changes nothing but the answer’s cookie.',
+  },
+  {
+    door: 'routes/session.ts POST /end',
+    operations: ['POST /api/session/end'],
+    reason: 'The sign-out (0158 T2): it expires the cookie and builds the issuer’s end-session address from it, so a session that has already ended may still sign out; it refuses another site’s request.',
+  },
   { door: 'routes/scope-manifest.ts GET /', operations: ['GET /api/scope-manifest'], reason: 'What the product carries: the same static rows for everyone, no tenant’s data.' },
   { door: 'routes/provider-accounts.ts GET /', operations: ['GET /api/provider-accounts'], reason: 'Which provider accounts the deployment offers, never their values (the file’s header).' },
   { door: 'routes/provider-clients.ts GET /', operations: ['GET /api/provider-clients'], reason: 'Which provider clients the deployment has, never their secrets.' },

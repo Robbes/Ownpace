@@ -52,16 +52,12 @@ function newReference(): string {
 
 /** Send the report, and forget it: nothing that happens to it reaches the screen. */
 function send(body: UnreadableAnswerBody): void {
-  let token: string | null = null;
   try {
-    token = globalThis.localStorage?.getItem('auth_token') ?? null;
-  } catch {
-    // Storage unavailable (private mode): sent without, as the appliance's is.
-  }
-  try {
+    // Signed in by the cookie the browser sends to this origin by itself
+    // (workplan 0158 T2); the appliance's is sent without.
     void fetch(`${operatingBaseUrl()}/unreadable-answers`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
       keepalive: true,
     }).catch((err: unknown) => {

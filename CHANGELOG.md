@@ -15,6 +15,20 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   succeeded, so a grant withdrawn or replaced by a new consent is never written to. A Test and the
   appliance keep it in memory.
 
+### Security
+
+- **The sign-in is a cookie no script can read** (workplan 0158 T2; an outside, read-only check
+  of 2026-12-22, RSK-02). The app kept the identity provider's ID token in the browser's
+  `localStorage`, where any script running in the page could read it. The page now hands it to
+  the API once, at sign-in (`POST /api/session`), which verifies it and answers with the cookie
+  `__Host-ownpace-session`: `HttpOnly`, `Secure`, `SameSite=Lax`, host-only, ending when the token
+  does and after a day at most. A request signed in by the cookie that changes something is
+  refused unless the browser says it comes from the app's own pages; a request with an
+  `Authorization: Bearer` header is read by it, as before. The sign-out's answer expires the
+  cookie and gives the issuer's end-session address, so the issuer's session ends too. The link
+  pages send no cookie. Privacy §5 says so in both languages, and the two recipes that copied the
+  token from the browser console copy the cookie's value from the browser's list of cookies.
+
 ## [0.2.0-alpha.39] - 2026-12-22
 
 Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey

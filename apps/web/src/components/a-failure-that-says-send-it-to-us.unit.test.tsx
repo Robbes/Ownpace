@@ -79,7 +79,7 @@ beforeEach(() => {
   getMock.mockReset();
   getMock.mockResolvedValue({ data: { available: true } });
   useAuthStore.setState({
-    token: 'token',
+    isAuthenticated: true,
     user: { id: 'u1', email: 'someone@example.invalid', name: 'Someone', role: 'owner' },
   });
 });

@@ -50,11 +50,11 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import React from 'react';
 import { LocaleProvider } from '../i18n/index.tsx';
 
-const { getMock, postMock, edition, signOutUrlMock, leaveMock } = vi.hoisted(() => ({
+const { getMock, postMock, edition, endSessionMock, leaveMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
   postMock: vi.fn(),
   edition: { selfhost: false },
-  signOutUrlMock: vi.fn(),
+  endSessionMock: vi.fn(),
   leaveMock: vi.fn(),
 }));
 
@@ -65,10 +65,15 @@ vi.mock('../services/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/api.ts')>();
   return { ...actual, default: { get: getMock, post: postMock }, realClient: actual.default };
 });
-// The sign-in service's end-session address, and leaving for it.
+// The end of the session, which the API answers with the sign-in service's
+// end-session address (workplan 0158 T2), and leaving for it.
+vi.mock('../services/session.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/session.ts')>();
+  return { ...actual, endSession: endSessionMock };
+});
 vi.mock('../services/oidc.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/oidc.ts')>();
-  return { ...actual, signOutUrl: signOutUrlMock, leaveForIssuer: leaveMock };
+  return { ...actual, leaveForIssuer: leaveMock };
 });
 vi.mock('../services/edition.ts', () => ({
   isSelfHost: () => edition.selfhost,
@@ -179,8 +184,8 @@ beforeEach(() => {
   edition.selfhost = false;
   // A bundle built for the Alpha, as live's is: the only one that asks on load.
   vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
-  signOutUrlMock.mockResolvedValue(null);
-  useAuthStore.setState({ isAuthenticated: true, token: 'token', tenantId: 'tenant-1', tenantCount: 1 });
+  endSessionMock.mockResolvedValue(null);
+  useAuthStore.setState({ isAuthenticated: true, tenantId: 'tenant-1', tenantCount: 1 });
 });
 
 afterEach(() => {
@@ -315,14 +320,14 @@ describe('when acceptance is due', () => {
 describe('Not now', () => {
   it('signs out of the sign-in service too, so the next person at this machine is asked to sign in', async () => {
     const END = 'https://id.example.invalid/oidc/v1/end_session?id_token_hint=token';
-    signOutUrlMock.mockResolvedValue(END);
+    endSessionMock.mockResolvedValue(END);
     getMock.mockResolvedValue(me(DUE));
     renderGate('en');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Not now, sign out' }));
 
     await waitFor(() => expect(leaveMock).toHaveBeenCalledWith(END));
-    expect(signOutUrlMock).toHaveBeenCalledWith('token');
+    expect(endSessionMock).toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(postMock).not.toHaveBeenCalled();
   });
@@ -465,7 +470,7 @@ describe('when the answer could not be read', () => {
 
     expect(await screen.findByText('screen:login')).toBeInTheDocument();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().token).toBeNull();
+    expect(window.localStorage.getItem('auth_token')).toBeNull();
   });
 
   it('says a fault on our side in the reader’s language, keeping its reference', async () => {

@@ -16,29 +16,32 @@
  * next person lands on the screen, and could accept the texts on your behalf.
  * So the two buttons share this, rather than one of them remembering it.
  *
- * THE LOCAL HALF HAPPENS FIRST AND UNCONDITIONALLY. The remote leg can be
- * absent (no issuer configured — the paste-a-token door has no remote
- * session), unsupported (no `end_session_endpoint` published) or unreachable,
- * and none of those may leave somebody still signed in HERE. So the URL is
- * asked for before the state is cleared — it needs the ID token — and followed
- * after, if there is one. Without one, the sign-in page.
+ * THE LOCAL HALF HAPPENS UNCONDITIONALLY. The remote leg can be absent (no
+ * issuer configured — the paste-a-token door has no remote session),
+ * unsupported (no `end_session_endpoint` published) or unreachable, and none of
+ * those may leave somebody still signed in HERE. The API ends the app's
+ * session, expiring the cookie no script can read, and answers with the
+ * issuer's end-session address, which it alone can build now that no script
+ * holds the ID token (workplan 0158 T2). An API that cannot be reached still
+ * leaves the page signed out. Then the issuer, if there is an address; without
+ * one, the sign-in page.
  */
 
 import React from 'react';
 import { useNavigate } from 'react-router';
 import { useAuthStore } from '../stores/auth-store.ts';
-import { leaveForIssuer, signOutUrl } from '../services/oidc.ts';
+import { leaveForIssuer } from '../services/oidc.ts';
+import { endSession } from '../services/session.ts';
 
 export function useSignOut(): () => void {
-  const token = useAuthStore((s) => s.token);
   const logout = useAuthStore((s) => s.logout);
   const navigate = useNavigate();
   return React.useCallback(() => {
     void (async () => {
-      const url = await signOutUrl(token);
+      const url = await endSession().catch(() => null);
       logout();
       if (url) leaveForIssuer(url);
       else void navigate('/login', { replace: true });
     })();
-  }, [token, logout, navigate]);
+  }, [logout, navigate]);
 }

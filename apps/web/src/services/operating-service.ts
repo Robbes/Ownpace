@@ -61,14 +61,9 @@ const client: AxiosInstance = axios.create({
   headers: { 'Content-Type': 'application/json' },
 });
 
-// The appliance has no login (see `edition.ts`); the managed edition will need
-// this header once it implements the contract, and sending it when there is no
-// token costs nothing.
-client.interceptors.request.use((config) => {
-  const token = localStorage.getItem('auth_token');
-  if (token && config.headers) config.headers.Authorization = `Bearer ${token}`;
-  return config;
-});
+// No header to add: the appliance has no login (see `edition.ts`), and the
+// managed edition's sign-in is a cookie the browser sends to this origin by
+// itself (workplan 0158 T2).
 
 // Session expiry, same behaviour as services/api.ts (release-readiness,
 // 2026-08-10): without this, an expired token redirected Dashboard/Mappings

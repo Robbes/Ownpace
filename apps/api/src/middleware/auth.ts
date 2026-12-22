@@ -28,6 +28,7 @@ import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
 import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, NOT_A_MEMBER, log, withoutTrailing } from '@openmig/shared';
 import { configurationFault, serverFault } from '../server-fault.ts';
 import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts';
+import { crossSiteRefusal, crossSiteSaid, sessionCookieOf } from '../session-cookie.ts';
 
 /**
  * The refusals of the doors every signed-in request passes, in the one shape
@@ -39,6 +40,43 @@ import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts
 
 /** No bearer token: `not_signed_in`, every group's code for a request nobody signed in. */
 const NO_BEARER = { error: 'not_signed_in', message: 'Missing or invalid Authorization header' } as const;
+
+/**
+ * The token a request carries, and how (workplan 0158 T2): its `Authorization:
+ * Bearer` header's, else the session cookie's (`session-cookie.ts`). The
+ * header wins when a request carries both: a caller that names a token means
+ * that one. An Authorization header that is not a bearer refuses, as before,
+ * and the cookie is not read in its place.
+ */
+function tokenOf(req: Request): { readonly token: string; readonly via: 'header' | 'cookie' } | null {
+  const header = req.headers.authorization;
+  if (header !== undefined) {
+    return header.startsWith('Bearer ') ? { token: header.substring(7), via: 'header' } : null;
+  }
+  const cookie = sessionCookieOf(req);
+  return cookie ? { token: cookie, via: 'cookie' } : null;
+}
+
+/**
+ * The token, or the refusal already written: none at all is a 401, and a
+ * request signed in by the cookie that changes something and does not come
+ * from this app's own pages is a 403 (`crossSiteRefusal`).
+ */
+function tokenOrRefusal(req: Request, res: Response): string | null {
+  const carried = tokenOf(req);
+  if (!carried) {
+    writeRefusal(res, 401, NO_BEARER);
+    return null;
+  }
+  if (carried.via === 'cookie') {
+    const why = crossSiteRefusal(req);
+    if (why) {
+      writeRefusal(res, 403, crossSiteSaid(why));
+      return null;
+    }
+  }
+  return carried.token;
+}
 
 /** A route reached with nobody, or no organisation, on the request. */
 const NOT_AUTHENTICATED = { error: 'not_signed_in', message: 'Authentication required' } as const;
@@ -1065,7 +1103,7 @@ function assertRequiredClaims(payload: JwtPayload): void {
  * truth for `authenticate` (and `authenticateSubject`), so none can trust an
  * unverified token. Throws on any verification/claim/config failure.
  */
-async function verifyToken(token: string): Promise<JwtPayload> {
+export async function verifyToken(token: string): Promise<JwtPayload> {
   const mode = selectAuthMode(process.env.JWT_ISSUER, process.env.JWT_SECRET);
 
   if (mode === 'managed') {
@@ -1166,8 +1204,9 @@ export function assertTokenVerifierConfigured(env: NodeJS.ProcessEnv = process.e
 /**
  * Authentication middleware
  *
- * Validates JWT token from Authorization header and attaches
- * user context to the request object.
+ * Validates the JWT from the Authorization header, or else from the session
+ * cookie (`tokenOf`, workplan 0158 T2), and attaches user context to the
+ * request object.
  *
  * Security:
  * - Managed (JWT_ISSUER): Verifies signature with remote JWKS, validates iss/aud/exp
@@ -1180,14 +1219,8 @@ export async function authenticate(
   next: NextFunction
 ): Promise<void> {
   try {
-    const authHeader = req.headers.authorization;
-
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      writeRefusal(res, 401, NO_BEARER);
-      return;
-    }
-
-    const token = authHeader.substring(7);
+    const token = tokenOrRefusal(req, res);
+    if (token === null) return;
 
     // Verify the token (managed JWKS wins over a local secret — see selectAuthMode).
     const payload = await verifyToken(token);
@@ -1276,7 +1309,7 @@ export async function authenticate(
  * other answers 401, and the difference between "your token is bad" and "our
  * server is bad" is the whole of what a caller can act on.
  */
-function respondToAuthError(res: Response, error: unknown): void {
+export function respondToAuthError(res: Response, error: unknown): void {
   if (error instanceof AuthNotConfiguredError) {
     // Our configuration, said as the setting that fixes it (workplan 0182 T3).
     configurationFault(res, 'auth_not_configured', error.message);
@@ -1339,13 +1372,10 @@ export async function authenticateSubject(
   next: NextFunction
 ): Promise<void> {
   try {
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      writeRefusal(res, 401, NO_BEARER);
-      return;
-    }
+    const token = tokenOrRefusal(req, res);
+    if (token === null) return;
 
-    const payload = await verifyToken(authHeader.substring(7));
+    const payload = await verifyToken(token);
 
     const authenticatedReq = req as AuthenticatedRequest;
     authenticatedReq.userId = payload.sub;

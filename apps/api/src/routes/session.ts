@@ -1,0 +1,139 @@
+// Copyright 2026 The Ownpace authors (Apache-2.0)
+
+/**
+ * WHERE THE SIGN-IN BECOMES A COOKIE, AND WHERE IT ENDS (workplan 0158 T2).
+ *
+ * `POST /api/session` takes the ID token the sign-in page has just received,
+ * once, verifies it exactly as every signed-in request is verified (issuer,
+ * audience, signature, expiry: `verifyToken`), and answers with the session
+ * cookie (`session-cookie.ts`), ending when the token ends. The page keeps
+ * nothing: from then on the browser sends the cookie with every request to
+ * this origin by itself, and no script can read it.
+ *
+ * `POST /api/session/end` expires the cookie and answers with the issuer's
+ * end-session address for the token it held, `id_token_hint` and all, so the
+ * page can end the issuer's session too: no script holds the token any more
+ * to build that address with. `null` where there is none to build (no cookie,
+ * no issuer, an issuer that publishes no end-session endpoint, or one that
+ * cannot be reached), and the local half has happened anyway.
+ *
+ * Both refuse another site's request (`crossSiteRefusal`) whatever it carries:
+ * a cross-site sign-in would sign a person's browser in as somebody else.
+ */
+
+import { Router, type Request, type Response } from 'express';
+import { decodeJwt } from 'jose';
+import { log, withoutTrailing } from '@openmig/shared';
+import { appUrl } from '../access-notify.ts';
+import { respondToAuthError, verifyToken } from '../middleware/auth.ts';
+import {
+  crossSiteRefusal,
+  crossSiteSaid,
+  sessionCookie,
+  sessionCookieCleared,
+  sessionCookieOf,
+} from '../session-cookie.ts';
+import { writeRefusal } from '../write-refusal.ts';
+
+const router = Router();
+
+/** How long a token without `exp` is kept: never longer than an hour. */
+const AN_HOUR_IN_SECONDS = 3600;
+
+router.post('/', async (req: Request, res: Response) => {
+  const why = crossSiteRefusal(req);
+  if (why) return void writeRefusal(res, 403, crossSiteSaid(why));
+
+  const token = (req.body as { token?: unknown } | undefined)?.token;
+  if (typeof token !== 'string' || token.trim() === '') {
+    return void writeRefusal(res, 400, { error: 'invalid_body', message: 'A sign-in token is required.' });
+  }
+  let exp: number;
+  try {
+    const payload = (await verifyToken(token)) as { exp?: unknown };
+    const now = Math.floor(Date.now() / 1000);
+    exp = typeof payload.exp === 'number' ? Math.min(payload.exp, now + 24 * AN_HOUR_IN_SECONDS) : now + AN_HOUR_IN_SECONDS;
+  } catch (error) {
+    return void respondToAuthError(res, error);
+  }
+  res.append('Set-Cookie', sessionCookie(token, exp));
+  res.status(204).end();
+});
+
+router.post('/end', async (req: Request, res: Response) => {
+  const why = crossSiteRefusal(req);
+  if (why) return void writeRefusal(res, 403, crossSiteSaid(why));
+
+  const token = sessionCookieOf(req);
+  res.append('Set-Cookie', sessionCookieCleared());
+  res.json({ endSessionUrl: token ? await endSessionUrl(token) : null });
+});
+
+/** The issuer's end-session endpoint, asked once per issuer and kept. */
+const endpointByIssuer = new Map<string, Promise<string | null>>();
+
+/** Drop the cache. Exported for tests. */
+export function __resetEndSessionCacheForTests(): void {
+  endpointByIssuer.clear();
+}
+
+/**
+ * The issuer's `end_session_endpoint`, from its discovery document, whose
+ * `issuer` must be the one configured (OIDC Discovery §4.3, as
+ * `discoverJwksUri` asks). Null when it publishes none, or cannot be read.
+ */
+function endSessionEndpoint(issuer: string): Promise<string | null> {
+  let known = endpointByIssuer.get(issuer);
+  if (!known) {
+    known = (async () => {
+      const url = `${withoutTrailing(issuer, '/')}/.well-known/openid-configuration`;
+      const response = await fetch(url, { signal: AbortSignal.timeout(5000) });
+      if (!response.ok) throw new Error(`the discovery document answered ${response.status}`);
+      const document = (await response.json()) as { issuer?: unknown; end_session_endpoint?: unknown };
+      if (document.issuer !== issuer) throw new Error('the discovery document names another issuer');
+      return typeof document.end_session_endpoint === 'string' && document.end_session_endpoint !== ''
+        ? document.end_session_endpoint
+        : null;
+    })().catch((error: unknown) => {
+      endpointByIssuer.delete(issuer);
+      log.warn(
+        `[session] the issuer's end-session endpoint could not be read (${error instanceof Error ? error.message : 'unknown'}); ` +
+          'the sign-out ends this app\'s session only',
+      );
+      return null;
+    });
+    endpointByIssuer.set(issuer, known);
+  }
+  return known;
+}
+
+/**
+ * Where the browser goes to end the issuer's session as well: its end-session
+ * endpoint with `id_token_hint`, `post_logout_redirect_uri` (this app's
+ * sign-in page) and `client_id` (the token's `azp`, else its first audience).
+ * The token is not verified again: an expired one still names the session to
+ * end, and this address only ever ends a session.
+ */
+async function endSessionUrl(token: string): Promise<string | null> {
+  const issuer = process.env.JWT_ISSUER;
+  const app = appUrl();
+  if (!issuer || !app) return null;
+  let claims: { azp?: unknown; aud?: unknown };
+  try {
+    claims = decodeJwt(token);
+  } catch {
+    return null;
+  }
+  const endpoint = await endSessionEndpoint(issuer);
+  if (!endpoint) return null;
+  const clientId =
+    typeof claims.azp === 'string' ? claims.azp : Array.isArray(claims.aud) ? claims.aud[0] : claims.aud;
+  const params = new URLSearchParams({
+    id_token_hint: token,
+    post_logout_redirect_uri: `${app}/login`,
+    ...(typeof clientId === 'string' && clientId !== '' ? { client_id: clientId } : {}),
+  });
+  return `${endpoint}?${params.toString()}`;
+}
+
+export default router;
