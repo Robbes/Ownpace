@@ -4,6 +4,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.38] - 2026-12-22
+
+A deploy of live that checks itself, and two fixes testers meet on their first day. Live's deploy
+is eleven steps, each one command or one action in the app: `deploy-check.sh` works out what live
+should show before the deploy, right after it and in the afternoon after it, and says per check, in
+one short line, whether it does (workplan 0187). The Accounts page asks the company question before
+an organisation's own fields, and a new account starts with everything it can serve ticked (0153).
+The visits' count by hand no longer stops when the site's new container has served nobody yet
+(0183). No migration, and no job schema version (49) or pg-boss version moved since alpha.37: live
+goes from alpha.37 to this release reversibly, in its first deploy that checks itself.
+
 ### Added
 
 - **A deploy of live that checks itself: `deploy-check.sh before`, `after`, `afternoon` and
