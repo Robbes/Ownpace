@@ -43,11 +43,23 @@ function entraRefusal(text: string): string {
 export class MsalTokenProvider implements TokenProvider {
   private readonly config: TokenProviderConfig;
   private cachedToken: OAuth2Token | null = null;
+  /**
+   * The refresh token the next delegated refresh redeems: the configured one
+   * until Microsoft answers with a successor, then always the newest. Entra
+   * returns a new refresh token with every redemption and asks that the old
+   * one be dropped; it does not revoke the old one on use, but it does end it
+   * on its own lifetime, so redeeming the first one for as long as this
+   * provider lives would fail once that one ended, with a successor in hand
+   * (an outside check, 2026-12-22, 0006 §AG). In memory only: storing the
+   * successor where the grant is kept is its own change.
+   */
+  private refreshTokenToRedeem: string | undefined;
   private refreshPromise: Promise<OAuth2Token> | null = null;
   private readonly refreshBufferSeconds = 300; // 5 minutes before expiry
 
   constructor(config: TokenProviderConfig) {
     this.config = config;
+    this.refreshTokenToRedeem = config.refreshToken;
   }
 
   /**
@@ -232,8 +244,12 @@ export class MsalTokenProvider implements TokenProvider {
    * delegated shape with no refresh token, and nothing here offers it a secret.
    */
   private async acquireTokenWithRefreshToken(): Promise<OAuth2Token> {
-    if (this.config.refreshToken) {
-      return this.redeemRefreshToken(this.config.refreshToken);
+    if (this.refreshTokenToRedeem) {
+      const token = await this.redeemRefreshToken(this.refreshTokenToRedeem);
+      // Microsoft's successor, when it sent one, is what the next refresh
+      // redeems. An answer without one leaves the token just redeemed in place.
+      if (token.refreshToken) this.refreshTokenToRedeem = token.refreshToken;
+      return token;
     }
 
     // Dynamically import MSAL to avoid hard dependency

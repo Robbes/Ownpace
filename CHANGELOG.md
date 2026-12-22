@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **Each Microsoft refresh redeems the newest refresh token** (0006 §AG, RSK-02). Entra answers
+  every redemption with a successor and asks that the old one be dropped. The token provider kept
+  redeeming the one it was given for as long as it lived, which fails once that token's own
+  lifetime ends, with a successor in hand. It now redeems Microsoft's newest, and keeps the one it
+  redeemed when an answer carries none. In memory only: storing the successor where the grant is
+  kept follows separately.
+
 ## [0.2.0-alpha.39] - 2026-12-22
 
 Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey

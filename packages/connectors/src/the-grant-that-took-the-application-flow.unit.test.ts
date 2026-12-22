@@ -191,6 +191,34 @@ describe('which flow a stored credential shape selects', () => {
     expect(posts).toEqual([]);
   });
 
+  it("each refresh redeems Microsoft's newest refresh token, never the first one again", async () => {
+    // An outside check, 2026-12-22 (0006 §AG): Entra answers every redemption
+    // with a successor and asks that the old token be dropped. The provider
+    // went on redeeming the configured one for as long as it lived.
+    // The third answer carries no successor (JSON.stringify leaves the key out).
+    const answers = ['successor-1', 'successor-2', undefined, 'successor-3'].map((refresh_token) =>
+      JSON.stringify({ token_type: 'Bearer', access_token: 'at', expires_in: 3599, scope: 'Mail.Read', refresh_token }),
+    );
+    const posts: URLSearchParams[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: { body?: string }) => {
+        posts.push(new URLSearchParams(init?.body ?? ''));
+        const text = answers[posts.length - 1]!;
+        return { ok: true, status: 200, text: async () => text };
+      }),
+    );
+    const provider = createTokenProvider({ ...BASE, clientSecret: 'entra-secret', refreshToken: 'the-token' });
+    const first = await provider.getToken();
+    await provider.refresh();
+    const third = await provider.refresh();
+    const fourth = await provider.refresh();
+    // The third answer carried no successor: the token it redeemed stays.
+    expect(posts.map((p) => p.get('refresh_token'))).toEqual(['the-token', 'successor-1', 'successor-2', 'successor-2']);
+    // What the caller is handed carries the successor, or none when none came.
+    expect([first.refreshToken, third.refreshToken, fourth.refreshToken]).toEqual(['successor-1', undefined, 'successor-3']);
+  });
+
   it('nothing to sign in with is refused in one sentence, before any request is made', async () => {
     const posts = tokenEndpoint();
     await expect(createTokenProvider({ ...BASE }).getToken()).rejects.toThrow(/client credentials|user credentials/);
