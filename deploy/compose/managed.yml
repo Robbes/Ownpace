@@ -741,7 +741,19 @@ services:
     # layer that holds the binary grows by 26,752 bytes (linux/amd64) and 14,503
     # bytes (linux/arm64) compressed. It was on ghcr.io by 09:44 UTC that day,
     # so its three-day floor ends by 2026-12-25 at 09:44 UTC at the latest.
-    image: ghcr.io/zitadel/zitadel:v4.23.0
+    # v4.23.2 was read the same day, from its release notes and its commit
+    # b1aad4be (2026-12-22, 15:42 UTC) in the proxy's module zip against
+    # 78c3c6e5, and takes v4.23.0's place: an identity provider intent's success
+    # and failure URLs must be on the instance's domains unless the caller may
+    # write sessions on the instance (before, any signed-in user could have the
+    # intent token of whoever then signed in sent to a URL of their choice), and
+    # new instances refuse public organisation registration unless it is set to
+    # false, which this stack sets. cmd/setup and go.mod are unchanged. Per
+    # platform its base layers are v4.22.1's, and its binary's layer is 748
+    # bytes smaller (linux/amd64) and 422 bytes larger (linux/arm64) than
+    # v4.23.0's. On ghcr.io by 17:05 UTC that day: its floor ends by 2026-12-25
+    # at 17:05 UTC at the latest.
+    image: ghcr.io/zitadel/zitadel:v4.23.2
     container_name: ${COMPOSE_PROJECT_NAME}-idp
     restart: unless-stopped
     logging: *logging
