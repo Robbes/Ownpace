@@ -316,9 +316,14 @@ describe('the whole-domain option on the Google cards carries the tag', () => {
     expect(SOURCE_PROOFS.wholeDomain.verdict).toBe('experimental');
   });
 
-  it('on the Connections page, with the same why in a fold beside the box', async () => {
+  it('on the Connections page, behind the company question, with the same why in a fold beside the box', async () => {
     await renderAddForm();
     fireEvent.click(screen.getByRole('button', { name: /^Gmail/ }));
+    // An organisation's own key waits behind the company question here too: the
+    // Accounts page showed it, marked experimental, to anybody adding a Google
+    // account (the owner, 2026-12-22).
+    expect(screen.queryByText(/^Service account key/)).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: STRINGS.en['start.company.yes'] }));
     const label = screen.getByText(/^Service account key/);
     expect(label.textContent).toContain(STRINGS.en['frontDoor.experimental']);
     const box = keyBox(/^Service account key/);
