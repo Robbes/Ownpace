@@ -136,7 +136,7 @@ describe('2. the mails that speak of the Alpha', () => {
     },
     member_invited: {
       kind: 'member_invited',
-      organisation: 'Familie Berentsen',
+      organisation: 'Familie Jansen',
       invitedBy: 'rob@example.test',
       appUrl: 'https://app.ownpace.eu',
       email: 'test@ownpace.test',
