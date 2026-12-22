@@ -9,7 +9,9 @@
  * taken them off every screen. The account form both doors draw now draws
  * them. What is pinned here:
  *
- * - every such field, on every card, shows its line on the Accounts page;
+ * - every such field, on every card, shows its line on the Accounts page, an
+ *   organisation's own (Google's domain-wide key, Microsoft's tenant) once the
+ *   company question is answered yes, as in *Start a migration*;
  * - *Start a migration* shows them where its form puts the field: in plain
  *   view, in *Server settings*, or behind the company question once it is
  *   answered yes;
@@ -107,13 +109,22 @@ const LINED = (['source', 'target'] as const).flatMap((role) =>
   }),
 );
 
+/** An organisation's own fields, and the cards that are an organisation's own app (`AccountForm.tsx`). */
+const COMPANY: ReadonlySet<string> = new Set(['serviceAccountKey', 'tenantId']);
+const ORGANISATION_APP: ReadonlySet<string> = new Set(['graph', 'oauth2']);
+
 describe('on the Accounts page', () => {
   it('judges some fields', () => {
     expect(LINED.length).toBeGreaterThan(5);
   });
 
-  it.each(LINED)('$role $type: $key shows its line beside the box', ({ role, type, hintKey }) => {
+  it.each(LINED)('$role $type: $key shows its line beside the box', async ({ role, type, key, hintKey }) => {
     renderForm(role, type, 'accounts');
+    if (COMPANY.has(key) && !ORGANISATION_APP.has(type)) {
+      // Behind the company question, on this page too (the owner, 2026-12-22).
+      expect(screen.queryByText(STRINGS.en[hintKey])).toBeNull();
+      await userEvent.click(screen.getByRole('radio', { name: STRINGS.en['start.company.yes'] }));
+    }
     const line = screen.getByText(STRINGS.en[hintKey]);
     expect(line).toBeVisible();
     expect(line.closest('label'), 'the line is inside the label').toBeNull();

@@ -25,6 +25,30 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   steps are eleven, in docs/managed-bring-up.md, *A deploy, step by step*. The deploy that brings
   the script runs `before` from the tag's copy, through a pipe.
 
+### Changed
+
+- **A new Google or Microsoft account starts with everything it can serve ticked** (workplan 0153;
+  the owner, 2026-12-22: *"Yes. By default a user want to be able to migrate all. So tick all by
+  default."*). On the Accounts page, a new account's *What this account will serve* started with
+  nothing ticked; it now starts with every kind this deployment serves for that account, and the
+  consent still asks for exactly what is ticked. *Reconnect* starts from what the account carries,
+  and *Start a migration* from *What moves?*, as before.
+
+### Fixed
+
+- **The visits' count after a deploy, before anybody has visited the new site** (workplan 0183).
+  `site-visits.sh` stopped with exit 1 when the site's only container had served nobody through the
+  public name yet: the run added no line, and the merge then read a file of this run's lines that
+  was never made, blamed `totals.tsv`, and wrote no day into live's database. The file is now made,
+  empty, before the merge, so the run draws `trends.html` again and writes the days `totals.tsv`
+  keeps. Live met it on 2026-12-22, at the first count by hand after alpha.37's deploy, and one
+  visit to the site let the count through. The ten-minute count (`--today`) already made the file.
+
+- **The Accounts page asks the company question before an organisation's own fields** (workplan 0153
+  T7 (d)). Adding a Google account there showed Google's domain-wide service-account key, marked
+  experimental, to anybody, and a Microsoft account its tenant. As in *Start a migration*, they now
+  wait behind *Is this a company account with an administrator?*, and appear on a yes.
+
 ## [0.2.0-alpha.37] - 2026-12-21
 
 The release testers start on. The texts they accept are approved for the Alpha at 1.0, with four
