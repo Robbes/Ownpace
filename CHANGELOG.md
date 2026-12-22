@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.39] - 2026-12-22
+
+Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey
+from its environment, no longer from a command line any user on the host could read, and a guard
+keeps every secret off the stacks' command lines. The demo Nextcloud's admin gets a generated
+password instead of one written in the repository. The hourly purge names each organisation whose
+status and closure disagree. The request path keeps only SELECT and INSERT on the audit log and can
+no longer rewrite an erasure receipt. A pull request's image gate reads `main`'s accept list.
+Smaller fixes reach the env checker, `env-upsert.sh`, the Nextcloud setup and the DNS wait. Two
+migrations, ledger 0077 and managed 0074: live's deploy of this release is one-way. No job schema
+version (49) or pg-boss version moved since alpha.38.
+
 ### Added
 
 - **A guard that the API runs as one process** (#2460, 0006 §AF, question 3). A Google consent's
