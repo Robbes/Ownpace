@@ -1632,6 +1632,12 @@ whose status and closure disagree, each hour, counted as `disagreeing` in its su
 operator runbook's *An organisation the purge passes by* (the daily check's line is not built);
 and `skipped` out of the usage tiles' filter.
 
+**Built for alpha.39 (#2462).** The audit log narrowed for the request path to SELECT and INSERT
+(ledger 0077); `erasure_record`'s UPDATE narrowed to `withdrawn_at`, and a completed receipt
+refused any change, by any role (managed 0074); and a pull request's `image-gate` reading the base
+branch's accept list. The first two are migrations: the deploy that takes them is one-way. The
+runner's stored configuration stays the owner's decision.
+
 ---
 
 ## Out of scope (tracked in feature workplans)
