@@ -15,6 +15,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **The visits' count after a deploy, before anybody has visited the new site** (workplan 0183).
+  `site-visits.sh` stopped with exit 1 when the site's only container had served nobody through the
+  public name yet: the run added no line, and the merge then read a file of this run's lines that
+  was never made, blamed `totals.tsv`, and wrote no day into live's database. The file is now made,
+  empty, before the merge, so the run draws `trends.html` again and writes the days `totals.tsv`
+  keeps. Live met it on 2026-12-22, at the first count by hand after alpha.37's deploy, and one
+  visit to the site let the count through. The ten-minute count (`--today`) already made the file.
+
 - **The Accounts page asks the company question before an organisation's own fields** (workplan 0153
   T7 (d)). Adding a Google account there showed Google's domain-wide service-account key, marked
   experimental, to anybody, and a Microsoft account its tenant. As in *Start a migration*, they now

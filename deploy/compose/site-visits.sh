@@ -1216,6 +1216,13 @@ say "every report in ${SHOWN_DIR}, one per container of the site; the newest is 
 # from the whole of it (TRENDS). Both are written beside the reports in one
 # move each, and only once both are whole. A run that counted nothing, with
 # no file kept yet, writes neither.
+#
+# A container with nothing to count yet adds no line, so the file of this
+# run's lines is made here, empty, and the merge reads it either way: live's
+# first count after a deploy, on 2026-12-22, found the new container had served
+# nobody through the public name yet, and the merge then failed on a file that
+# was never made, blaming totals.tsv, and wrote no day.
+: >>"${WORK}/new"
 TOTALS="${VISITS_DIR}/totals.tsv"
 if [ -s "${WORK}/new" ] || [ -f "$TOTALS" ]; then
   kept="$TOTALS"

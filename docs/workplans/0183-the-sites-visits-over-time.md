@@ -2,7 +2,16 @@
 
 > **In one line:** The visit count kept one GoAccess report per release of the site, so no trend ran across a deploy: the same daily run now also keeps totals per day and per ISO week in one file beside the reports, and draws a page of the trends from it, totals only.
 
-## Status — 2026-12-21 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22: a count with nothing new to count, fixed (T6).** Live's first count by hand after
+alpha.37's deploy stopped with exit 1: the site's new container had served nobody through the public
+name yet, so the run added no line, and the merge then read a file that was never made, blaming
+`totals.tsv`. No day reached the database, though the ten-minute count had written today and
+yesterday. One visit to the site let the count through, and every day `totals.tsv` keeps was
+written. `site-visits.sh` now makes the file, empty, before the merge;
+`scripts/a-visit-count-that-kept-the-visitor.unit.test.ts` holds it, and failed first on the old
+script with live's own words.
 
 **2026-12-21: T6 built: the day totals into live's database, and today's every ten minutes, for
 the support page's numbers (0184 T4).** The owner, before go-live: *"Also do a small stats in the
