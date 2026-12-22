@@ -475,8 +475,9 @@ describe('the door (0177 §5, step 3 of 3: let in at once)', () => {
     const spies = (['info', 'warn', 'error'] as const).map((level) =>
       vi.spyOn(log, level).mockImplementation((...args: unknown[]) => void said.push(args.map(String).join(' '))),
     );
+    let code: string | undefined;
     try {
-      const { code } = await makeOne();
+      ({ code } = await makeOne());
       await check(code);
       await redeem(code, 'cato@example.com', { google: true });
       await redeem(code, 'cato@example.com');
@@ -485,7 +486,13 @@ describe('the door (0177 §5, step 3 of 3: let in at once)', () => {
     }
     const text = said.join('\n');
     expect(text).toMatch(/\[gift\] gift [0-9a-f-]{36} let in request [0-9a-f-]{36}/);
-    expect(text).not.toMatch(/cato@example\.com|[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}/);
+    // The code itself, and then its shape with the ids taken out: a UUID's
+    // groups of four can all be digits, and then the shape matched an id
+    // (CI on #2461, 2026-12-22: "8471-4989-8922-9…", about one run in 700).
+    expect(code).toBeTruthy();
+    expect(text).not.toContain(code!);
+    const withoutIds = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>');
+    expect(withoutIds).not.toMatch(/cato@example\.com|[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}/);
   });
 });
 

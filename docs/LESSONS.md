@@ -1342,6 +1342,7 @@ reading a file drops off its entry by itself.
 
 - [a-dependabot-directory-with-nothing-to-read](../scripts/a-dependabot-directory-with-nothing-to-read.unit.test.ts) — A DEPENDABOT DIRECTORY WITH NOTHING TO READ: `.github/dependabot.yml` listed `/deploy/compose` for its `docker-compose` updater from 2026-09-06, and in seven weeks of Mondays it never moved one image there (workplan 0146 T8).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
 
 ### `deploy/compose/dev.yml`
@@ -1354,6 +1355,7 @@ reading a file drops off its entry by itself.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
@@ -1493,6 +1495,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/job-runner.sh`
 
+- [a-demo-nextcloud-on-the-stacks-postgres](../scripts/a-demo-nextcloud-on-the-stacks-postgres.unit.test.ts) — A DEMO NEXTCLOUD ON THE STACK'S POSTGRES (workplan 0150; the owner, 2026-09-29: "ok, we'll move to postgres", and of the follow-up: "You take that aswell").
 - [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-deploy-from-a-named-tag](../scripts/a-deploy-from-a-named-tag.unit.test.ts) — A DEPLOY FROM A NAMED TAG (workplan 0132 T6 (a), with 0146 T5 (a)).
 - [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
@@ -1625,6 +1628,7 @@ reading a file drops off its entry by itself.
 - [a-scope-class-the-product-does-not-decide](../scripts/a-scope-class-the-product-does-not-decide.unit.test.ts) — A SETTING THE OPERATOR CANNOT FIND, OR THE API NEVER RECEIVES.
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [a-second-factor-for-the-keys](../scripts/a-second-factor-for-the-keys.unit.test.ts) — A SECOND FACTOR OFFERED, AND A LOCK AFTER TEN WRONG PASSWORDS (workplan 0135 T4).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
@@ -1834,6 +1838,7 @@ reading a file drops off its entry by itself.
 
 ### `deploy/compose/setup-managed-demo.sh`
 
+- [a-demo-nextcloud-on-the-stacks-postgres](../scripts/a-demo-nextcloud-on-the-stacks-postgres.unit.test.ts) — A DEMO NEXTCLOUD ON THE STACK'S POSTGRES (workplan 0150; the owner, 2026-09-29: "ok, we'll move to postgres", and of the follow-up: "You take that aswell").
 - [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
@@ -2051,6 +2056,7 @@ reading a file drops off its entry by itself.
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 - [a-refusal-in-a-green-run](../scripts/a-refusal-in-a-green-run.unit.test.ts) — A REFUSAL IN A GREEN RUN: for three days the daily image scan of `main` said that a release from `main` would be refused, and nobody read it (workplan 0119, 2026-12-18).
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
@@ -2087,6 +2093,7 @@ reading a file drops off its entry by itself.
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [a-name-every-file-had-to-agree-on](../scripts/a-name-every-file-had-to-agree-on.unit.test.ts) — The self-host dev stack's docker identifiers, and the ten files that have to agree on them.
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 
 ### `deploy/selfhost/compose.drill.yml`
@@ -2097,6 +2104,7 @@ reading a file drops off its entry by itself.
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 
 ### `deploy/selfhost/compose.pglite.yml`
@@ -2106,6 +2114,7 @@ reading a file drops off its entry by itself.
 - [a-dependabot-directory-with-nothing-to-read](../scripts/a-dependabot-directory-with-nothing-to-read.unit.test.ts) — A DEPENDABOT DIRECTORY WITH NOTHING TO READ: `.github/dependabot.yml` listed `/deploy/compose` for its `docker-compose` updater from 2026-09-06, and in seven weeks of Mondays it never moved one image there (workplan 0146 T8).
 - [a-month-of-container-output](../scripts/a-month-of-container-output.unit.test.ts) — A MONTH OF CONTAINER OUTPUT (workplan 0129 T3; the owner's decision, D2: application and container logs are kept for a month).
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [an-appliance-that-could-rewrite-its-own-code](../scripts/an-appliance-that-could-rewrite-its-own-code.unit.test.ts) — AN APPLIANCE THAT COULD REWRITE ITS OWN CODE (workplan 0119, Status of 2026-11-03).
@@ -2113,6 +2122,7 @@ reading a file drops off its entry by itself.
 ### `deploy/selfhost/compose.upgrade.yml`
 
 - [a-mapping-the-appliance-never-saw](../scripts/a-mapping-the-appliance-never-saw.unit.test.ts) — A MAPPING THE APPLIANCE NEVER SAW (workplan 0010, Status of 2026-12-19; found on 2026-12-18, item 12 of the list the owner answered on 2026-12-19).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 
 ### `deploy/selfhost/compose.yml`
 
@@ -2128,6 +2138,7 @@ reading a file drops off its entry by itself.
 - [a-network-the-tenant-cannot-see](../scripts/a-network-the-tenant-cannot-see.unit.test.ts) — A NETWORK THE TENANT CANNOT SEE (workplan 0136 T4's guard, built for its first bullet, the socket proxy, on 2026-11-02): until then every container of the stack, every task run included, could ask the Docker API to start a container.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
+- [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
@@ -4677,12 +4688,14 @@ Reads:
 - `deploy/compose/db-roles.sh`
 - `deploy/compose/ensure-env-secrets.sh`
 - `deploy/compose/env-read.sh`
+- `deploy/compose/job-runner.sh`
 - `deploy/compose/managed.env.example`
 - `deploy/compose/managed.yml`
 - `deploy/compose/nextcloud-counters.sql`
 - `deploy/compose/nextcloud-db.sh`
 - `deploy/compose/nextcloud-to-postgres.sh`
 - `deploy/compose/own-addresses.sh`
+- `deploy/compose/setup-managed-demo.sh`
 - `deploy/compose/stack-kind.sh`
 - `docs/managed-bring-up.md`
 
@@ -6670,6 +6683,22 @@ Reads:
 - `.github/workflows/exposure-probe.yml`
 - `.github/workflows/zizmor.yml`
 - `scripts/zizmor-secrets-report.mjs`
+
+### [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts)
+
+A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
+
+Reads:
+
+- `deploy/compose/dev.ci.yml`
+- `deploy/compose/dev.yml`
+- `deploy/compose/managed.yml`
+- `deploy/compose/www.yml`
+- `deploy/selfhost/compose.dev.yml`
+- `deploy/selfhost/compose.drill.yml`
+- `deploy/selfhost/compose.pglite.yml`
+- `deploy/selfhost/compose.upgrade.yml`
+- `deploy/selfhost/compose.yml`
 
 ### [a-secret-the-image-copied](../scripts/a-secret-the-image-copied.unit.test.ts)
 

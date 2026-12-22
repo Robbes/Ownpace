@@ -918,7 +918,7 @@ jobs:
           # No PORTS column: it prints every publish, and the binds are this
           # machine's addresses. `docker ps --format '{{.Names}} {{.Ports}}'`
           # on the machine itself shows them to whoever needs them. No COMMAND
-          # either: zitadel's carries its `--masterkey`.
+          # either: zitadel's carried its `--masterkey` until alpha.39.
           # (`--profile trigger` until alpha.18, for Trigger.dev's plane; gone
           # with it, workplan 0167 T9.)
           docker compose $MANAGED_COMPOSE ps --format 'table {{.Name}}\t{{.Image}}\t{{.Service}}\t{{.RunningFor}}\t{{.Status}}' || true
