@@ -4,6 +4,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **Three documents say what runs** (workplan 0006 §AF, an outside, read-only check of 2026-12-22).
+  The breach procedure no longer says a task run's output goes when its run ends, which was
+  Trigger.dev's until alpha.18: a job run's output is the worker container's, which a deploy
+  removes with the container. The incident runbook's disk row names the job worker, not "the task
+  runner". The bring-up guide's section on the site's nginx image says that since alpha.35 the
+  build takes BusyBox's three packages alone, at a floor, so a newer Alpine build no longer stops
+  it, and that the guard's lists are `PINS` and `FLOORED`.
+
 ### Security
 
 - **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#2449, workplan

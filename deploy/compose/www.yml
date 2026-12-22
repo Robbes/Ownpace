@@ -146,9 +146,9 @@ services:
     # 2026-12-21 (alpha.35) three: upstream's 1.31.11-alpine-slim carries
     # OpenSSL's two at 3.5.10-r0, and the build takes BusyBox's three alone,
     # at 1.37.0-r35 or later.
-    # deploy/compose/nginx/Dockerfile says which versions it takes, why exact
-    # ones and, since 2026-12-20, a floor for BusyBox's three, what the build
-    # risks, when it goes again, and why the name carries
+    # deploy/compose/nginx/Dockerfile says which versions it takes, why a
+    # floor for BusyBox's three (since 2026-12-20; exact ones before), what
+    # the build risks, when it goes again, and why the name carries
     # the hash of its instructions. Compose builds it on the first `up` that
     # finds no image of this name, before it touches the running container,
     # reaching Docker Hub and Alpine's mirror (dl-cdn.alpinelinux.org); `never`:
