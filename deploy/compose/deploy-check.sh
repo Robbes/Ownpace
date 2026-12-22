@@ -622,13 +622,17 @@ load_copy() {
       ($4 == "took" || $4 == "did-not-take") && $1 < t { prior = $3 "\t" $2 }
       ($4 == "took" || $4 == "did-not-take") && $1 >= t && next_tag == "" { next_tag = $2 }
       END { print prior; print next_tag }' "$DEPLOY_LOG")"
-    prior="${line%%$'\n'*}"
-    next="${line#*$'\n'}"
+    # Line by line: $(…) dropped the empty last line when no deploy is logged
+    # after the copy, so cutting at the newline would read prior as next.
+    { IFS= read -r prior || true; IFS= read -r next || true; } <<<"$line"
     if [ -n "$prior" ] && [ "${prior%%$'\t'*}" != "$COPY_FROM_COMMIT" ]; then
       COPY_STATE=mismatch COPY_WHY="its note says from ${COPY_FROM_TAG:-${from:0:12}}; deploys.log says ${prior#*$'\t'} ran"
       return 0
     fi
-    if [ "$next" != "$COPY_BEFORE" ] && [ "$COPY_BEFORE" != "$COPY_FROM_TAG" ]; then
+    # None logged after it yet: the copy this deploy's own take made, by a run
+    # that stopped before its line (a refused checkout, an interrupt).
+    if [ "$next" != "$COPY_BEFORE" ] && [ "$COPY_BEFORE" != "$COPY_FROM_TAG" ] &&
+      ! { [ -z "$next" ] && [ "$COPY_BEFORE" = "${TAG:-}" ]; }; then
       COPY_STATE=mismatch COPY_WHY="taken before ${COPY_BEFORE}; the next deploy logged is ${next:-none}"
       return 0
     fi
@@ -668,8 +672,11 @@ load_tag() {
   local out rc=0
   TAG_COMMIT='' TAG_VERSION='' TAG_WHY='' TAG_DETAIL=''
   if [ -n "$1" ]; then
-    if ! release_tag_on_origin "$REPO_ROOT" "$TAG"; then
-      TAG_DETAIL="${RELEASE_TAG_WHY[*]}"
+    # What git says when origin cannot be read goes under -v, not above the
+    # check lines (ERR_FILE, emptied by the next check).
+    if ! release_tag_on_origin "$REPO_ROOT" "$TAG" 2>"$ERR_FILE"; then
+      TAG_DETAIL="${RELEASE_TAG_WHY[*]}
+$(cat "$ERR_FILE")"
       case "${RELEASE_TAG_WHY[0]}" in
         *'ls-remote'*) TAG_WHY='git ls-remote --tags origin failed' ;;
         *'not on origin'*) TAG_WHY='not on origin, only here' ;;
@@ -684,8 +691,9 @@ load_tag() {
       TAG_DETAIL="$out"
       return 0
     fi
-    if ! release_tag_is_release "$REPO_ROOT" "$TAG" "$RELEASE_TAG_REMOTE_OBJECT"; then
-      TAG_DETAIL="${RELEASE_TAG_WHY[*]}"
+    if ! release_tag_is_release "$REPO_ROOT" "$TAG" "$RELEASE_TAG_REMOTE_OBJECT" 2>"$ERR_FILE"; then
+      TAG_DETAIL="${RELEASE_TAG_WHY[*]}
+$(cat "$ERR_FILE")"
       case "${RELEASE_TAG_WHY[0]}" in
         *'lightweight'*) TAG_WHY='a lightweight tag, not annotated' ;;
         *"is not origin's"*) TAG_WHY="the tag here is not origin's" ;;
@@ -1147,7 +1155,9 @@ check_site() {
   started_e="$(started_epoch "$C_STARTED")" || fail "its start time is not readable"
   [ "$started_e" -ge "$hold_e" ] || fail "started before the hold began: not made again"
   uid="${C_USER%%:*}"
-  u="$(docker top "$id" -eo uid 2>/dev/null | awk 'NR > 1 { print $1 }' | sort -u | paste -sd ' ' -)" ||
+  # Docker reads ps's output by its PID column, to keep the container's own
+  # processes, and refuses a listing without one.
+  u="$(docker top "$id" -eo pid,uid 2>/dev/null | awk 'NR > 1 { print $2 }' | sort -u | paste -sd ' ' -)" ||
     fail "its processes could not be listed"
   [ -n "$u" ] || fail "no process in it"
   [[ " ${u} " != *' 0 '* ]] || fail "a process in it runs as root"
@@ -1225,17 +1235,17 @@ check_worker_size() {
       fail "docker could not be asked for the machine"
     [[ "$host_cpus" =~ ^[0-9]+$ && "$host_mem" =~ ^[0-9]+$ ]] || fail "docker could not be asked for the machine"
     awk -v c="$WORKER_CPUS_SAID" -v h="$host_cpus" 'BEGIN { exit (c + 0 <= h + 0) ? 0 : 1 }' ||
-      fail "${WORKER_CPUS_SAID} CPUs, more than this machine has"
-    [ "$mem" -le "$host_mem" ] || fail "${WORKER_MEMORY_SAID}, more memory than this machine has"
-    pass "${WORKER_CPUS_SAID} CPUs and ${WORKER_MEMORY_SAID} fit this machine"
+      fail "its CPUs, more than this machine has"
+    [ "$mem" -le "$host_mem" ] || fail "its memory, more than this machine has"
+    pass "its CPUs and memory fit this machine"
   fi
   id="$(service_id worker)"
   [ -n "$id" ] || fail "the worker has no running container"
   inspect "$id" || fail "the worker's container could not be inspected"
   want_nano="$(awk -v c="$WORKER_CPUS_SAID" 'BEGIN { printf "%.0f", c * 1000000000 }')"
-  [ "$C_CPUS" = "$want_nano" ] || fail "$(awk -v n="$C_CPUS" 'BEGIN { printf "%g", n / 1e9 }') CPUs, the rule or .env says ${WORKER_CPUS_SAID}"
-  [ "$C_MEMORY" = "$mem" ] || fail "$((C_MEMORY / 1048576))m, the rule or .env says ${WORKER_MEMORY_SAID}"
-  pass "${WORKER_CPUS_SAID} CPUs and ${WORKER_MEMORY_SAID}, as the rule or .env says"
+  [ "$C_CPUS" = "$want_nano" ] || fail "its CPUs are not what the rule or .env says"
+  [ "$C_MEMORY" = "$mem" ] || fail "its memory is not what the rule or .env says"
+  pass "its CPUs and memory as the rule or .env says"
 }
 
 # The app through the front, at the origin in WEB_URL, never printed.
@@ -1284,16 +1294,22 @@ proof() {
   awk '/^secrets-proof: / { l = $0 } END { print l }' <<<"$SECRETS_OUT" | sed -n "s/.* ${1}=\([^ ]*\).*/\1/p"
 }
 
+# counts_hidden — how many credentials live stores is live's own (workplan
+# 0184 decision 5): -v shows what operator.sh secrets said, its counts not.
+counts_hidden() {
+  sed -E 's/=[0-9]+/=<n>/g; s/[0-9]+ of [0-9]+/<n> of <n>/g; s/(^|[^0-9a-z])[0-9]+ (stored|secret|credential)/\1<n> \2/g'
+}
+
 check_credentials() {
   local checked unreadable under rows previous
-  DETAIL="$(grep -E '^secrets-proof: |CANNOT be read' <<<"$SECRETS_OUT" || true)"
+  DETAIL="$(grep -E '^secrets-proof: |CANNOT be read' <<<"$SECRETS_OUT" | counts_hidden || true)"
   checked="$(proof checked)"
   [[ "$checked" =~ ^[0-9]+$ ]] || {
-    DETAIL="$(grep -vE '^\[operator\]' <<<"$SECRETS_OUT" | awk 'NR <= 6')"
+    DETAIL="$(grep -vE '^\[operator\]' <<<"$SECRETS_OUT" | awk 'NR <= 6' | counts_hidden)"
     fail "operator.sh secrets printed no secrets-proof line (exit ${SECRETS_RC})"
   }
   unreadable="$(proof unreadable)" under="$(proof under-previous)" rows="$(proof previous-key-rows)" previous="$(proof previous)"
-  [ "$unreadable" = 0 ] || fail "${unreadable} stored credential(s) no key reads"
+  [ "$unreadable" = 0 ] || fail "a stored credential no key reads: operator.sh secrets says which"
   [ "$under" = 0 ] && [ "$rows" = 0 ] && [ "$previous" = none ] || fail "rows still under the previous key: a rotation under way"
   [ "$SECRETS_RC" = 0 ] || fail "operator.sh secrets exit ${SECRETS_RC}"
   pass "every stored one reads, under the current key"
@@ -1313,18 +1329,30 @@ check_keys() {
 
 # ---- the jobs ---------------------------------------------------------------------
 
+# The table's failed column is pg-boss's own counter, which counts every failed
+# run it keeps, for its retention (7 days): a run that failed before the deploy
+# would read as this deploy's for a week. So the database names the runs that
+# failed since the hold that covered the deploy began (failed_new), and the
+# table says only whether every queue is made, and what is kept from before.
 check_jobs() {
-  local out rc=0 table queues=0 missing=0 failed=''
+  local out rc=0 table queues=0 missing=0 kept=0 new
   out="$("${SCRIPT_DIR}/operator.sh" jobs 2>&1 </dev/null)" || rc=$?
   table="$(awk '/^queue +queued +active +failed +active keys$/ { t = 1 } t && /^$/ { exit } t { print }' <<<"$out")"
   DETAIL="$table"
   [ -n "$table" ] || { DETAIL="$(grep -vE '^\[operator\]' <<<"$out" | awk 'NR <= 6')"; fail "operator.sh jobs printed no table (exit ${rc})"; }
   queues="$(awk 'NR > 1' <<<"$table" | grep -c .)" || true
   missing="$(grep -c ' not made yet$' <<<"$table")" || true
-  failed="$(awk 'NR > 1 && NF >= 4 && $4 ~ /^[0-9]+$/ && $4 > 0 { print $1 ": " $4 " failed" }' <<<"$table" | awk 'NR == 1')"
+  kept="$(awk 'NR > 1 && NF >= 4 && $4 ~ /^[0-9]+$/ { n += $4 } END { print n + 0 }' <<<"$table")"
   [ "$missing" -eq 0 ] || fail "${missing} queue(s) not made yet"
-  [ -z "$failed" ] || fail "$failed"
   [ "$rc" -eq 0 ] || fail "operator.sh jobs exit ${rc}"
+  new="${DB[failed_new]:-}"
+  case "$new" in
+    none) ;;
+    '?') fail "the hold that covered the deploy was not read" ;;
+    '' | -) fail "pg-boss's failed runs could not be read" ;;
+    *) fail "failed since the hold: ${new}" ;;
+  esac
+  if [ "$kept" -gt 0 ]; then pass "${queues} queues, none failed since the hold (older kept: ${kept})"; fi
   pass "${queues} queues, none with a failed run"
 }
 
@@ -1369,7 +1397,7 @@ check_visits() {
       fail "the box checks' last count did not run; -v says why"
     fi
   fi
-  [ "${DB[visit_day]:--}" = "$(date -u +%F)" ] || fail "no day total for today in the database"
+  [ "${DB[visit_day]:--}" = "$(date -u +%F)" ] || fail "no day total for today yet: the box checks write one every 10 min"
   if [ "$PHASE" = afternoon ]; then pass "totals.tsv and trends.html here, today's day total in"; fi
   pass "counted since the deploy, today's day total in the database"
 }
@@ -1411,6 +1439,18 @@ load_head() {
 # sql_time <ISO time> — that time as a SQL literal, or NULL.
 sql_time() {
   if [[ "${1:-}" =~ $ISO_RE ]]; then printf "'%s'::timestamptz" "$1"; else printf 'NULL::timestamptz'; fi
+}
+
+# sql_failed_new <hold> — the row naming each queue with a run that failed
+# since <hold> (a timestamptz expression: the start of the hold that covered
+# the deploy), and how many, as `<queue>:<n> …`; `none` for none, `?` when
+# <hold> is NULL, `-` before pg-boss's schema exists. query_to_xml, because the
+# table is named only once to_regclass found it.
+sql_failed_new() {
+  local hold="${1//\'/\'\'}"
+  printf "
+UNION ALL SELECT 'failed_new', (SELECT CASE WHEN to_regclass('pgboss.job') IS NULL THEN '-' WHEN %s IS NULL THEN '?'
+    ELSE coalesce((xpath('/row/v/text()', query_to_xml('SELECT string_agg(name || '':'' || n, '' '' ORDER BY name) AS v FROM (SELECT name, count(*) AS n FROM pgboss.job WHERE state = ''failed'' AND completed_on >= %s GROUP BY name) AS f', false, true, '')))[1]::text, 'none') END)" "$1" "$hold"
 }
 
 phase_before() {
@@ -1500,7 +1540,7 @@ phase_after() {
   local hold="(SELECT max(started_at) FROM platform_pause WHERE started_at <= ${took})"
   local sql="SELECT * FROM (SELECT 'superuser' AS k, (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END FROM pg_roles WHERE rolname = current_user) AS v${SQL_CHAINS}
 UNION ALL SELECT 'hold_start', (SELECT coalesce(to_char(${hold} AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '-'))
-UNION ALL SELECT 'beat', (SELECT coalesce((SELECT floor(extract(epoch FROM now() - beat_at))::bigint FROM sync_tick_beat WHERE task = 'managed-sync-tick'), -1)::text)${SQL_VISIT_DAY}"
+UNION ALL SELECT 'beat', (SELECT coalesce((SELECT floor(extract(epoch FROM now() - beat_at))::bigint FROM sync_tick_beat WHERE task = 'managed-sync-tick'), -1)::text)${SQL_VISIT_DAY}$(sql_failed_new "$hold")"
   if [ -n "$list" ]; then
     sql+="
 UNION ALL SELECT 'unforced', (SELECT coalesce(string_agg(t, ' ' ORDER BY t), '-') FROM unnest(ARRAY[${list}]::text[]) AS t
@@ -1548,13 +1588,14 @@ phase_afternoon() {
   load_tag ''
   load_copy
   fields "$TOOK_LINE" || L_TIME=''
-  local took
+  local took hold
   took="$(sql_time "$L_TIME")"
+  hold="(SELECT max(started_at) FROM platform_pause WHERE started_at <= ${took})"
   db_read afternoon "SELECT * FROM (SELECT 'superuser' AS k, (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END FROM pg_roles WHERE rolname = current_user) AS v
 UNION ALL SELECT 'holds', (SELECT count(*)::text FROM platform_pause WHERE ended_at IS NULL)
 UNION ALL SELECT 'hold_since', (SELECT coalesce(to_char(min(started_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"'), '-') FROM platform_pause WHERE ended_at IS NULL)
 UNION ALL SELECT 'lifted_since_took', (SELECT CASE WHEN max(ended_at) >= ${took} THEN 'yes' ELSE 'no' END FROM platform_pause)
-UNION ALL SELECT 'passes_since', (SELECT count(*)::text FROM run WHERE kind IN ('initial_copy', 'incremental') AND status = 'succeeded' AND started_at > ${took})${SQL_VISIT_DAY}) AS answer;"
+UNION ALL SELECT 'passes_since', (SELECT count(*)::text FROM run WHERE kind IN ('initial_copy', 'incremental') AND status = 'succeeded' AND started_at > ${took})${SQL_VISIT_DAY}$(sql_failed_new "$hold")) AS answer;"
   check deploy check_deploy
   check hold check_hold
   check 'daily duties' check_duties

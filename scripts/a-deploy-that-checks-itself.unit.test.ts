@@ -199,6 +199,7 @@ afterAll(() => {
 const requireFromLedger = createRequire(join(REPO_ROOT, 'packages', 'ledger', 'package.json'));
 interface PgliteLike {
   query(sql: string, params: unknown[], opts: { rowMode: 'array' }): Promise<{ rows: unknown[][] }>;
+  exec(sql: string): Promise<unknown>;
   close(): Promise<void>;
 }
 type PgliteCtor = new (dir: string, opts: unknown) => PgliteLike;
@@ -214,7 +215,8 @@ const POSTGRESQL_18 = { PGlite, pgcrypto } as unknown as PgliteEngine;
  * docker: `compose … exec -T postgres sh -c <cmd>` (run here, with the
  * container's two variables), `compose … ps -q <service>`, `compose … logs`,
  * `container inspect --format <template> <id>`, `ps -a --filter …` for the
- * site's container, `top <id> -eo uid`, `image inspect`, `info`, and
+ * site's container, `top <id> -eo pid,uid` (refused without pid, as Docker
+ * refuses it), `image inspect`, `info`, and
  * `exec -i <project>-db sh -c …` for copy-before-update.sh's own read. Every
  * call is logged; anything else fails.
  */
@@ -266,6 +268,10 @@ case "$1" in
     ;;
   top)
     [ -f "$S/top/$2" ] || { echo "Error: No such container: $2" >&2; exit 1; }
+    case ",$4," in
+      *,pid,*) ;;
+      *) echo "Error response from daemon: Couldn't find PID field in ps output" >&2; exit 1 ;;
+    esac
     cat "$S/top/$2"
     ;;
   image)
@@ -775,7 +781,7 @@ function stage(phase: Phase): Stage {
   writeFileSync(join(stub, 'inspect', IDS.pgbouncer), inspectLine({ image: PGBOUNCER, started: fresh }));
   writeFileSync(join(stub, 'inspect', IDS.zitadel), inspectLine({ image: ZITADEL, health: 'none' }));
   writeFileSync(join(stub, 'inspect', IDS.site), inspectLine({ image: NGINX, started: fresh, user: '101:101' }));
-  writeFileSync(join(stub, 'top', IDS.site), 'UID\n101\n101\n101\n');
+  writeFileSync(join(stub, 'top', IDS.site), 'PID UID\n4101 101\n4102 101\n4103 101\n');
 
   // The app through the front, the site's policy.
   writeFileSync(join(stub, 'curl', 'app.json'), JSON.stringify({ commit: commitOf(deployed), version: deployed.version }));
@@ -827,11 +833,12 @@ function stage(phase: Phase): Stage {
       unforced: '-',
       beat: 40,
       visit_day: today(),
+      failed_new: 'none',
     }),
   );
   writeFileSync(
     join(stub, 'sql', 'afternoon'),
-    answers({ superuser: 'yes', holds: 0, hold_since: '-', lifted_since_took: 'yes', passes_since: 0, visit_day: today() }),
+    answers({ superuser: 'yes', holds: 0, hold_since: '-', lifted_since_took: 'yes', passes_since: 0, visit_day: today(), failed_new: 'none' }),
   );
   return s;
 }
@@ -869,7 +876,7 @@ function run(s: Stage, args: string[], extra: NodeJS.ProcessEnv = {}, input?: st
   for (const l of out.split('\n')) expect(l.length, `a line over 90 characters: ${l}`).toBeLessThanOrEqual(90);
   // Nothing from .env, no key id, no address, no port, no machine.
   for (const [k, v] of Object.entries(SECRETS)) expect(out, `it printed ${k}'s value`).not.toContain(v);
-  for (const v of [APP_HOST, WWW_BIND, WWW_PORT, KEY_ID, HOSTNAME, '55432']) expect(out, `it printed ${v}`).not.toContain(v);
+  for (const v of [APP_HOST, WWW_BIND, WWW_PORT, KEY_ID, HOSTNAME, '55432', '4352m']) expect(out, `it printed ${v}`).not.toContain(v);
   expect(out, 'it printed the home directory, which names the account').not.toContain(s.env.HOME!);
   expect(out, 'it printed an IPv4 address').not.toMatch(/\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b/);
   // Every statement a SELECT; nothing asked of Docker that changes anything.
@@ -1061,6 +1068,20 @@ describe('before: what stops a deploy before anything moves', () => {
   );
 
   it(
+    "an origin it cannot read: git's own words go under -v, never above the lines (the review of 2026-12-22)",
+    () => {
+      const s = stage('before');
+      git(s.work, 'remote', 'set-url', 'origin', join(s.root, 'no-such-origin.git'));
+      const r = run(s, ['before', NEXT.tag]);
+      expect(lineOf(r, 'tag')).toMatch(/^STOP tag: /);
+      expect(r.out).not.toMatch(/fatal:|does not appear/);
+      const v = run(s, ['-v', 'before', NEXT.tag]);
+      expect(v.out).toMatch(/^ {5}.*(fatal|does not appear)/m);
+    },
+    CASE_MS,
+  );
+
+  it(
     "a tag here that is not origin's: moved to another commit",
     () => {
       const s = stage('before');
@@ -1081,6 +1102,23 @@ describe('before: what stops a deploy before anything moves', () => {
       const r = run(s, ['before', NEXT.tag]);
       expect(lineOf(r, 'copy')).toMatch(/^STOP copy: .*v0\.2\.0-alpha\.9/);
       expect(r.status).toBe(1);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "a copy this deploy's own take made, by a run that stopped before its line: none logged after it yet (the review of 2026-12-22)",
+    () => {
+      const s = stage('before');
+      rmSync(join(s.persist, 'copy-before-update'), { recursive: true });
+      plantCopy(s, { before: NEXT.tag, from: `${RUNNING.tag} (${commitOf(RUNNING)})`, ago: 10 * MIN });
+      const r = run(s, ['before', NEXT.tag]);
+      expect(lineOf(r, 'copy'), r.out).toMatch(/^ok {3}copy: before v0\.2\.0-alpha\.2, day 1 of 7/);
+      // Taken before another release, with none logged after it: that one stops it.
+      const t = stage('before');
+      rmSync(join(t.persist, 'copy-before-update'), { recursive: true });
+      plantCopy(t, { before: 'v0.2.0-alpha.9', from: `${RUNNING.tag} (${commitOf(RUNNING)})`, ago: 10 * MIN });
+      expect(lineOf(run(t, ['before', NEXT.tag]), 'copy')).toBe('STOP copy: taken before v0.2.0-alpha.9; the next deploy logged is none');
     },
     CASE_MS,
   );
@@ -1258,9 +1296,12 @@ describe('before: what stops a deploy before anything moves', () => {
       writeFileSync(join(s.stub, 'rotate-secret-key.check.out'), ROTATE_OUT('0123456789abcdef'));
       writeFileSync(join(s.stub, 'rotate-secret-key.check.rc'), '1');
       const r = run(s, ['-v', 'before', NEXT.tag]);
-      expect(lineOf(r, 'credentials')).toMatch(/^STOP credentials: 1 /);
+      expect(lineOf(r, 'credentials')).toBe('STOP credentials: a stored credential no key reads: operator.sh secrets says which');
       expect(lineOf(r, 'keys')).toMatch(/^STOP keys: /);
       expect(r.out).not.toContain('0123456789abcdef');
+      // How many live stores is live's own (workplan 0184 decision 5), with -v too.
+      expect(r.out).toContain('unreadable=<n>');
+      expect(r.out).not.toMatch(/(checked|unreadable)=\d/);
     },
     CASE_MS,
   );
@@ -1372,15 +1413,32 @@ describe('after: what the deploy left that is not what the tag says', () => {
   );
 
   it(
-    'a queue with a failed run, and a queue not made yet',
+    'a queue with a run failed since the hold, and a queue not made yet',
     () => {
       const s = stage('after');
       writeFileSync(join(s.stub, 'operator.jobs.out'), JOBS_OUT(2));
+      writeFileSync(join(s.stub, 'sql', 'after'), readFileSync(join(s.stub, 'sql', 'after'), 'utf8').replace('failed_new|none', 'failed_new|managed-sync-tick:2'));
       const r = run(s, ['after', NEXT.tag]);
-      expect(lineOf(r, 'jobs')).toMatch(/^STOP jobs: managed-sync-tick: 2 failed/);
+      expect(lineOf(r, 'jobs')).toMatch(/^STOP jobs: failed since the hold: managed-sync-tick:2$/);
       const t = stage('after');
       writeFileSync(join(t.stub, 'operator.jobs.out'), JOBS_OUT().replace(/^managed-digest .*$/m, 'managed-digest             not made yet'));
       expect(lineOf(run(t, ['after', NEXT.tag]), 'jobs')).toMatch(/not made yet/);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "runs that failed before the hold are pg-boss's to keep for a week, not this deploy's: after and afternoon go on (the review of 2026-12-22)",
+    () => {
+      for (const phase of ['after', 'afternoon'] as const) {
+        const s = stage(phase);
+        writeFileSync(join(s.stub, 'operator.jobs.out'), JOBS_OUT(2));
+        const r = run(s, [phase, NEXT.tag]);
+        expect(lineOf(r, 'jobs'), r.out).toBe('ok   jobs: 2 queues, none failed since the hold (older kept: 2)');
+        const t = stage(phase);
+        writeFileSync(join(t.stub, 'sql', phase), readFileSync(join(t.stub, 'sql', phase), 'utf8').replace('failed_new|none', 'failed_new|?'));
+        expect(lineOf(run(t, [phase, NEXT.tag]), 'jobs')).toMatch(/^STOP jobs: the hold that covered the deploy was not read$/);
+      }
     },
     CASE_MS,
   );
@@ -1471,7 +1529,7 @@ describe('afternoon: after the first daily duties since the deploy', () => {
       const s = stage('afternoon');
       writeFileSync(
         join(s.stub, 'sql', 'afternoon'),
-        answers({ superuser: 'yes', holds: 1, hold_since: iso(AT.holdStarted), lifted_since_took: 'no', passes_since: 0, visit_day: today() }),
+        answers({ superuser: 'yes', holds: 1, hold_since: iso(AT.holdStarted), lifted_since_took: 'no', passes_since: 0, visit_day: today(), failed_new: 'none' }),
       );
       const r = run(s, ['afternoon', NEXT.tag]);
       expect(lineOf(r, 'hold')).toMatch(/^STOP hold: still on/);
@@ -1566,6 +1624,7 @@ describe('-v says what a STOP read, and still nothing secret', () => {
     () => {
       const s = stage('after');
       writeFileSync(join(s.stub, 'operator.jobs.out'), JOBS_OUT(3));
+      writeFileSync(join(s.stub, 'sql', 'after'), readFileSync(join(s.stub, 'sql', 'after'), 'utf8').replace('failed_new|none', 'failed_new|managed-sync-tick:3'));
       const r = run(s, ['-v', 'after', NEXT.tag]);
       const at = r.lines.findIndex((l) => l.startsWith('STOP jobs: '));
       expect(at).toBeGreaterThanOrEqual(0);
@@ -1622,6 +1681,43 @@ describe("every statement it sends runs on the real schema, and answers in the s
           }
         }
       } finally {
+        await db.close();
+      }
+    },
+    PGLITE_CASE_MS,
+  );
+
+  it(
+    "the runs failed since the hold that covered the deploy, and not those pg-boss keeps from before it (the review of 2026-12-22)",
+    async () => {
+      const s = stage('after');
+      run(s, ['after', NEXT.tag]);
+      const sql = readFileSync(s.sqlLog, 'utf8')
+        .split('\n-- (end of one psql call)\n')
+        .find((q) => /^-- deploy-check: after$/m.test(q));
+      expect(sql, 'after sent no statement').toBeDefined();
+      const db = new PGlite(dataDir, { extensions: { pgcrypto } });
+      const failedNew = async (): Promise<string> =>
+        String((await db.query(sql!, [], { rowMode: 'array' })).rows.find((row) => row[0] === 'failed_new')![1]);
+      try {
+        await db.exec('BEGIN');
+        // Before pg-boss's schema exists, and with it but no hold before the deploy.
+        expect(await failedNew()).toBe('-');
+        await db.exec('CREATE SCHEMA pgboss; CREATE TABLE pgboss.job (name text NOT NULL, state text NOT NULL, completed_on timestamptz);');
+        expect(await failedNew()).toBe('?');
+        const at = (msAgo: number) => `'${iso(msAgo)}'::timestamptz`;
+        await db.exec(`INSERT INTO platform_pause (started_at, ended_at, started_by) VALUES (${at(3 * DAY)}, ${at(3 * DAY - HOUR)}, 'a test'), (${at(AT.holdStarted)}, NULL, 'a test');`);
+        expect(await failedNew()).toBe('none');
+        await db.exec(
+          `INSERT INTO pgboss.job (name, state, completed_on) VALUES ('managed-sync-tick', 'failed', ${at(2 * HOUR)}), ('managed-digest', 'failed', ${at(2 * DAY)}), ('managed-sync-tick', 'completed', ${at(5 * MIN)});`,
+        );
+        expect(await failedNew(), 'a run that failed before the hold counted as this deploy\'s').toBe('none');
+        await db.exec(
+          `INSERT INTO pgboss.job (name, state, completed_on) VALUES ('managed-sync-tick', 'failed', ${at(10 * MIN)}), ('managed-sync-tick', 'failed', ${at(AT.holdStarted)}), ('managed-digest', 'failed', ${at(MIN)});`,
+        );
+        expect(await failedNew()).toBe('managed-digest:1 managed-sync-tick:2');
+      } finally {
+        await db.exec('ROLLBACK');
         await db.close();
       }
     },

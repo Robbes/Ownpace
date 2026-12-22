@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-22 (update this block at the end of every session)
 
+**2026-12-22: read again before its first run, and six faults fixed.** An independent read of the
+script, against the scripts and the code it reads, found six faults no stub showed. `after` listed
+the site's processes with `docker top … -eo uid`, which Docker refuses without the PID column it
+keeps a container's processes by, so `after` would never have said ALL OK while the site is on. The
+jobs check read pg-boss's own counter of failed runs, which keeps every failure for its retention (7
+days), so a failure from before the deploy would have stopped `after` and `afternoon` for a week:
+the database now names the runs that failed since the hold that covered the deploy began, and the
+line says how many older ones are kept. A copy taken by a deploy that stopped before its line in
+deploys.log read as one taken before another release, since `$(…)` drops the empty last line. A
+stored credential no key reads was counted in its line, and the counts were shown under -v; the
+worker's CPUs and memory from `.env` were printed; and git's own words, when origin could not be
+read, came above the check lines. Each has a case that fails on the script before (45 cases, all
+pass), and the stub for `docker top` now refuses a listing without a PID column, as Docker does. Two
+read as plausible stay as they are: a pnpm that switches itself to the checkout's `packageManager`
+makes `before` compare the running release's pin, not the tag's (alpha.37 and the next both name
+11.29.1); and right after midnight UTC, until the box checks' next count, today's day total is not
+in yet, which its line now says.
+
 **2026-12-22: T1 to T5 built, for the release after alpha.37.** `deploy/compose/deploy-check.sh`
 runs four phases from live's checkout: `before <tag>` (22 checks, the sheet's 0a, 0b, 0d, 0e, 2d,
 2e and 3, with 1 and 2's hold and drain), `after <tag>` (20 checks, 5, 6a to 6f, 6h and 6i, and
@@ -25,7 +43,7 @@ from a pipe (§6), and T7, what that first real run shows.
 | T1 `before <tag>` | ✅ Built 2026-12-22 | S. The checkout and deploys.log, the tag and its message, the shell, `.env`'s keys, the runner, the timers and duties, the copy and the take's dry run, the hold, the database, the images, the site, the worker's size, the app, the credentials and keys, the deploy's dry run. |
 | T2 `after <tag>`, and 6d's one line | ✅ Built 2026-12-22 | S. The deploy, the copy, the containers and their images, the site and every file it serves, the migrations, pg-boss, row security, the queues, the tick, the sign-in service, the credentials and keys, the visits; the Release cited once. |
 | T3 `afternoon <tag>` and `hold` | ✅ Built 2026-12-22 | S. The first daily duties since the deploy, the hold lifted, the runner on, the copy kept and why or deleted and by whom, the queues; the hold and the drain. |
-| T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 41 cases. |
+| T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 45 cases since the read of 2026-12-22. |
 | T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
 | T6 The first deploy with it | 📋 The next deploy | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
 | T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
@@ -99,7 +117,7 @@ STOP for every check that needed it, never an ok.
 | after | api and worker, worker size, images, site | `OPENMIG_COMMIT` the tag's, the jobs on the runner job-runner.sh reads, both healthy; the worker at its size; the database, the pooler and the sign-in service on the images the tag's `managed.yml` names; the site on the image its `www.yml` names, healthy, started in this deploy's hold, no process as root. |
 | after | site pages | Every file of `site/dist` served on loopback byte for byte; every page stamped `v<version> · <commit>`; the home page sent the strict policy `www-nginx.conf` states. |
 | after | migrations, pg-boss, row security | Each chain ending at the tag's last file; every file the tag adds over the release before applied after the hold began; pg-boss's schema the tag's; every table the tag's migrations FORCE row security on forced. |
-| after | jobs, tick, schema refusals | `operator.sh jobs`: every queue made, none with a failed run; the tick's beat within five minutes (`TICK_LATE_AFTER_MS`); no `pg-boss schema version` refusal in the worker's and the api's logs since the hold began. |
+| after | jobs, tick, schema refusals | `operator.sh jobs`: every queue made; no run failed since the hold that covered the deploy began (pg-boss's own counter keeps a week of failures); the tick's beat within five minutes (`TICK_LATE_AFTER_MS`); no `pg-boss schema version` refusal in the worker's and the api's logs since the hold began. |
 | after | sign-in service | `setup-zitadel.sh --count-organisations`: one organisation. |
 | after, afternoon | visits | The box checks' `visits:` lines since the deploy, the last one a count (`site-visits.sh --today` exit 0); today's day total in the database; in the afternoon, `totals.tsv` and `trends.html` beside the reports. |
 | afternoon | deploy, hold, daily duties, timers, runner, copy, jobs | Still the tag's `took` and checkout; no hold open, one lifted since the deploy; the duties passed after the deploy; the timers and the runner on; the copy kept (and why) or deleted (and by whom, from the box checks' or the duties' journal); the queues. |
