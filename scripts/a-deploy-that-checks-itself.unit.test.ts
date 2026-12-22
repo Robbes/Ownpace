@@ -120,7 +120,7 @@ const PGLITE_CASE_MS = 180_000;
 /** The public origin in the fixture's `.env`, and the site's port and bind: never printed. */
 const APP_HOST = 'app.example.test';
 const WWW_PORT = '3917';
-const WWW_BIND = '100.64.0.77';
+const WWW_BIND = '100.64.9.2';
 /** Values that must never be printed, with or without -v. */
 const SECRETS = {
   POSTGRES_PASSWORD: 'pg-sentinel-58d1c0',
