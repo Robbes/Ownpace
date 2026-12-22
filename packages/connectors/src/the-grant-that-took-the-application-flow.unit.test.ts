@@ -219,6 +219,67 @@ describe('which flow a stored credential shape selects', () => {
     expect([first.refreshToken, third.refreshToken, fourth.refreshToken]).toEqual(['successor-1', undefined, 'successor-3']);
   });
 
+  it('each successor is handed to where the grant is kept, with the token it succeeded, before the access token is', async () => {
+    // ADR-0052, amended 2026-12-22: a pass stores Microsoft's successor where
+    // the token it redeemed was read, so a grant outlives its first token's
+    // 90 days. No successor, or the same token back, hands nothing.
+    const answers = ['successor-1', undefined, 'successor-1', 'successor-2'].map((refresh_token) =>
+      JSON.stringify({ token_type: 'Bearer', access_token: 'at', expires_in: 3599, scope: 'Mail.Read', refresh_token }),
+    );
+    let served = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        const text = answers[served++]!;
+        return { ok: true, status: 200, text: async () => text };
+      }),
+    );
+    const kept: Array<[string, string]> = [];
+    const provider = createTokenProvider({
+      ...BASE,
+      clientSecret: 'entra-secret',
+      refreshToken: 'the-token',
+      keepSuccessor: async (successor, redeemed) => {
+        kept.push([successor, redeemed]);
+      },
+    });
+    await provider.getToken();
+    expect(kept, 'stored before getToken resolved').toEqual([['successor-1', 'the-token']]);
+    await provider.refresh(); // no successor in the answer
+    await provider.refresh(); // the same token back
+    await provider.refresh();
+    expect(kept).toEqual([
+      ['successor-1', 'the-token'],
+      ['successor-2', 'successor-1'],
+    ]);
+  });
+
+  it('a keeper that fails costs the refresh nothing: the access token is handed out, the successor kept in memory', async () => {
+    const answers = ['successor-1', 'successor-2'].map((refresh_token) =>
+      JSON.stringify({ token_type: 'Bearer', access_token: 'at', expires_in: 3599, scope: 'Mail.Read', refresh_token }),
+    );
+    const posts: URLSearchParams[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: { body?: string }) => {
+        posts.push(new URLSearchParams(init?.body ?? ''));
+        const text = answers[posts.length - 1]!;
+        return { ok: true, status: 200, text: async () => text };
+      }),
+    );
+    const provider = createTokenProvider({
+      ...BASE,
+      clientSecret: 'entra-secret',
+      refreshToken: 'the-token',
+      keepSuccessor: async () => {
+        throw new Error('the database is away');
+      },
+    });
+    await expect(provider.getToken()).resolves.toMatchObject({ accessToken: 'at' });
+    await provider.refresh();
+    expect(posts.map((p) => p.get('refresh_token'))).toEqual(['the-token', 'successor-1']);
+  });
+
   it('nothing to sign in with is refused in one sentence, before any request is made', async () => {
     const posts = tokenEndpoint();
     await expect(createTokenProvider({ ...BASE }).getToken()).rejects.toThrow(/client credentials|user credentials/);

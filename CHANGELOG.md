@@ -6,11 +6,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
-- **Each Microsoft refresh redeems the newest refresh token** (0006 §AG, RSK-02). Microsoft
-  answers every redemption with a new refresh token and asks that the old one be dropped. The
-  token provider kept redeeming the one it was given for as long as it lived. It now redeems
-  Microsoft's newest, and keeps the one it redeemed when an answer carries none. In memory only,
-  for one pass: each pass still starts from the token stored at consent, which lasts 90 days.
+- **A Microsoft grant no longer ends 90 days after the person's consent** (0006 §AG, RSK-02;
+  ADR-0052 amended on the owner's *"A, B: yes."*). Microsoft answers every refresh with a new
+  refresh token and lets the old one run out on its own 90 days; the token provider kept
+  redeeming the one it was given, and every pass started again from the token stored at consent.
+  The provider now redeems the newest token it holds, and a pass stores each new one where the
+  grant it read is kept: the migration's own grant, or the account's. Only over the very token it
+  succeeded, so a grant withdrawn or replaced by a new consent is never written to. A Test and the
+  appliance keep it in memory.
 
 ## [0.2.0-alpha.39] - 2026-12-22
 

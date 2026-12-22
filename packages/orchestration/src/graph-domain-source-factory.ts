@@ -47,6 +47,12 @@ export interface GraphEntraCredsAsFound {
   readonly clientId?: string | undefined;
   readonly clientSecret?: string | undefined;
   readonly refreshToken?: string | undefined;
+  /**
+   * Where Microsoft's new refresh token is stored, for a pass that knows the
+   * row its token was read from (`microsoftSuccessorKeeper`, ADR-0052 as
+   * amended 2026-12-22). Absent, the successor is kept in memory only.
+   */
+  readonly keepSuccessor?: ((successor: string, redeemed: string) => Promise<void>) | undefined;
 }
 
 /**
@@ -145,6 +151,7 @@ export function graphTokenProviderWithScope(
     refreshToken: creds.refreshToken,
     tenantId: endpoint.tenantId,
     scope: creds.refreshToken ? delegatedScope : 'https://graph.microsoft.com/.default',
+    ...(creds.refreshToken && creds.keepSuccessor ? { keepSuccessor: creds.keepSuccessor } : {}),
   });
 }
 

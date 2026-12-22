@@ -52,10 +52,10 @@ export class MsalTokenProvider implements TokenProvider {
    * (learn.microsoft.com, "Refresh tokens in the Microsoft identity
    * platform", updated 2026-12-10, read 2026-12-22). An outside check of
    * 2026-12-22 found this provider redeeming the configured one for as long
-   * as it lived (0006 §AG). In memory only, for one pass: each pass still
-   * starts from the token stored at consent, and keeping a grant alive past
-   * that token's 90 days means storing the successor, which ADR-0052's first
-   * rule does not allow for Microsoft today.
+   * as it lived (0006 §AG). Each pass starts from the token stored where the
+   * grant is kept, so a grant outlives its first token's 90 days only if the
+   * successor is stored there too: `config.keepSuccessor` does that, where a
+   * pass sets it (ADR-0052, amended 2026-12-22).
    */
   private refreshTokenToRedeem: string | undefined;
   private refreshPromise: Promise<OAuth2Token> | null = null;
@@ -249,10 +249,20 @@ export class MsalTokenProvider implements TokenProvider {
    */
   private async acquireTokenWithRefreshToken(): Promise<OAuth2Token> {
     if (this.refreshTokenToRedeem) {
-      const token = await this.redeemRefreshToken(this.refreshTokenToRedeem);
+      const redeemed = this.refreshTokenToRedeem;
+      const token = await this.redeemRefreshToken(redeemed);
       // Microsoft's successor, when it sent one, is what the next refresh
       // redeems. An answer without one leaves the token just redeemed in place.
-      if (token.refreshToken) this.refreshTokenToRedeem = token.refreshToken;
+      const successor = token.refreshToken;
+      if (successor) this.refreshTokenToRedeem = successor;
+      if (successor && successor !== redeemed && this.config.keepSuccessor) {
+        try {
+          await this.config.keepSuccessor(successor, redeemed);
+        } catch {
+          // The keeper reports its own failure (`TokenProviderConfig.keepSuccessor`).
+          // The access token is good, and the successor is kept in memory.
+        }
+      }
       return token;
     }
 
