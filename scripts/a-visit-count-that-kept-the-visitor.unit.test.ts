@@ -1107,6 +1107,23 @@ describe("the day totals, into live's database for the support page (workplans 0
     }
   });
 
+  it('a deploy’s new container with nothing to count yet: the totals kept are drawn and written all the same (live, 2026-12-22)', () => {
+    // Live's first count by hand after alpha.37's deploy: the site's new container had served nobody
+    // through the public name yet, so the run read no line of it, and the merge then asked for a file
+    // of this run's lines that was never made: exit 1, blaming totals.tsv, and no day written.
+    const s = stage();
+    expect(run(s).status).toBe(0);
+    container(s, ID_SECOND, '2026-10-08T12:00:00Z', LOG.split('\n').filter((l) => !l.includes(NETBIRD)).join('\n'));
+    const r = run(s, { STUB_IDS: ID_SECOND });
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toMatch(/nothing to count yet: no report for/);
+    expect(r.out).not.toMatch(/FAIL|cannot open file/);
+    // The days totals.tsv keeps from the report before the deploy, written as they were.
+    expect(valuesOf(r.sql)).toEqual([`    ('2026-10-07', 2, 3, 0, now()),`, `    ('2026-10-08', 5, 8, 1, now())`]);
+    expect(r.out).toMatch(/the day totals: 2 day\(s\) written to ownpace-live's database/);
+    expectNobody(s, r);
+  });
+
   it('asks the database nothing when nothing was counted and no totals are kept', () => {
     const s = stage();
     container(s, ID_FIRST, '2026-10-07T03:12:45Z', LOG.split('\n').filter((l) => !l.includes(NETBIRD)).join('\n'));
