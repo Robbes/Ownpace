@@ -43,11 +43,27 @@ function entraRefusal(text: string): string {
 export class MsalTokenProvider implements TokenProvider {
   private readonly config: TokenProviderConfig;
   private cachedToken: OAuth2Token | null = null;
+  /**
+   * The refresh token the next delegated refresh redeems: the configured one
+   * until Microsoft answers with a successor, then always the newest.
+   * Microsoft returns a new refresh token with every redemption, does not
+   * revoke the old one on use, and asks that the old one be dropped; for a
+   * confidential client each lasts 90 days, which cannot be configured
+   * (learn.microsoft.com, "Refresh tokens in the Microsoft identity
+   * platform", updated 2026-12-10, read 2026-12-22). An outside check of
+   * 2026-12-22 found this provider redeeming the configured one for as long
+   * as it lived (0006 §AG). Each pass starts from the token stored where the
+   * grant is kept, so a grant outlives its first token's 90 days only if the
+   * successor is stored there too: `config.keepSuccessor` does that, where a
+   * pass sets it (ADR-0052, amended 2026-12-22).
+   */
+  private refreshTokenToRedeem: string | undefined;
   private refreshPromise: Promise<OAuth2Token> | null = null;
   private readonly refreshBufferSeconds = 300; // 5 minutes before expiry
 
   constructor(config: TokenProviderConfig) {
     this.config = config;
+    this.refreshTokenToRedeem = config.refreshToken;
   }
 
   /**
@@ -232,8 +248,22 @@ export class MsalTokenProvider implements TokenProvider {
    * delegated shape with no refresh token, and nothing here offers it a secret.
    */
   private async acquireTokenWithRefreshToken(): Promise<OAuth2Token> {
-    if (this.config.refreshToken) {
-      return this.redeemRefreshToken(this.config.refreshToken);
+    if (this.refreshTokenToRedeem) {
+      const redeemed = this.refreshTokenToRedeem;
+      const token = await this.redeemRefreshToken(redeemed);
+      // Microsoft's successor, when it sent one, is what the next refresh
+      // redeems. An answer without one leaves the token just redeemed in place.
+      const successor = token.refreshToken;
+      if (successor) this.refreshTokenToRedeem = successor;
+      if (successor && successor !== redeemed && this.config.keepSuccessor) {
+        try {
+          await this.config.keepSuccessor(successor, redeemed);
+        } catch {
+          // The keeper reports its own failure (`TokenProviderConfig.keepSuccessor`).
+          // The access token is good, and the successor is kept in memory.
+        }
+      }
+      return token;
     }
 
     // Dynamically import MSAL to avoid hard dependency
