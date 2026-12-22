@@ -463,7 +463,7 @@ describe('both Alpha mails open with their welcome, then say what the note does 
     },
     member_invited: {
       kind: 'member_invited',
-      organisation: 'Familie Berentsen',
+      organisation: 'Familie Jansen',
       invitedBy: 'rob@example.test',
       appUrl: 'https://app.ownpace.eu',
       email: 'test@ownpace.test',

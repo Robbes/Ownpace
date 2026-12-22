@@ -2,7 +2,22 @@
 
 > **In one line:** What Ownpace counts for its owner's own insight, and where: the service's totals from live's database by `operator.sh numbers`, counts only and private; no counting in the app's or the website's pages; what `/metrics` is and is not; and the owner's decisions of 2026-12-05.
 
-## Status — 2026-12-05 (update this block at the end of every session)
+## Status — 2026-12-21 (update this block at the end of every session)
+
+**2026-12-21: T4 built, the numbers on the support page.** The owner, before go-live: *"Also do a
+small stats in the UI: i need it before golive to have some idea of number of visitors."*, and the
+same day: *"I want live stats, not just with each deploy."* Support's first screen has a *Numbers*
+card: the website's visits a day for the last 28 days from live's database (workplan 0183 T6),
+today so far among them, counted every ten minutes, and the blocks `operator.sh numbers` prints.
+`GET /api/support/numbers` reads two support views of managed migration 0073 in a READ ONLY
+transaction. Who may read is the views' operator predicate: anybody else reads no row and is
+answered 404. It records no support read, as the Alpha's overview on the same screen records
+none: the numbers are of nobody. Decision 3 stands, nothing counts in the app's or the website's
+pages: the card shows what the server's log and live's database already hold, and decision 5 too,
+the card says the numbers are private. `apps/api/src/routes/support-numbers.unit.test.ts` (8
+cases, all failing before; the fixture of the command's own test gives the same numbers through
+the route) and `apps/web/src/components/SupportNumbers.unit.test.tsx` (7, its file failing to load
+before).
 
 **2026-12-05: decided, and T1 to T3 built for alpha.29.** The owner asked what Ownpace can count
 for its owner's insight that fits what it already runs. Six choices were put to them; on
@@ -19,6 +34,7 @@ and §9), asked when the briefing goes out.
 | T1 `operator.sh numbers` | ✅ Built 2026-12-05 (alpha.29) | S. Decision 1. `apps/api/src/scripts/operator-numbers.ts`; `an-operator-reads-the-numbers.unit.test.ts`. |
 | T2 The decisions written down | ✅ Written 2026-12-05 | S. Decisions 3, 4 and 5, here and in the runbook. |
 | T3 The runbook and the changelog | ✅ Written 2026-12-05 | S. docs/operator-runbook.md, *The service's own numbers*. |
+| T4 The numbers on the support page | ✅ Built 2026-12-21 (#2450) | S. `GET /api/support/numbers`, managed migration 0073, `SupportNumbers.tsx`; the website's days from 0183 T6. |
 
 ## 1. The decisions
 

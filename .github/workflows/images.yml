@@ -79,6 +79,16 @@ jobs:
   build:
     name: build (${{ matrix.image }}, ${{ matrix.arch }})
     runs-on: ${{ matrix.runner }}
+    # A LIMIT, AS EVERY OTHER JOB HERE HAS (workplan 0119, 2026-12-18): this was
+    # the one job of this workflow without a `timeout-minutes`, so a build that
+    # hung had GitHub's 360, longer than the 140 minutes Release waits for
+    # this workflow's run on a tag. A leg takes 1.1 minutes, 3.1 at worst (the
+    # 76 runs created from 2026-12-08 to 2026-12-18), starting from the
+    # registry's layer cache. 20 leaves room for the longest path a leg has:
+    # a build that finds nothing in that cache, the two-minute wait after a
+    # refused push, and the second attempt. Held, with every other job's
+    # limit, by scripts/a-job-with-six-hours-to-hang.unit.test.ts.
+    timeout-minutes: 20
     permissions:
       contents: read
       # The ghcr.io login below pushes with this token: this platform's image,
@@ -765,17 +775,42 @@ jobs:
   # start on it and read back the row written there. E2E (self-hosted) and its
   # backup and restore drill start the appliance on new volumes. On a pull
   # request only: on main and on a tag this workflow publishes, and this job has
-  # nothing to publish. The arm64 builds are the daily image scan's, and a
-  # pull request's that changes one (security-scan.yml), which count the
-  # findings. Held by
-  # scripts/a-database-started-as-root.unit.test.ts.
+  # nothing to publish.
+  #
+  # ON BOTH PLATFORMS, EACH ON A RUNNER OF ITS OWN (workplan 0119, 2026-12-18),
+  # as the pooler's and the site's builds below. Until then this was one leg,
+  # `build (postgres)`, on amd64, and of a pull request's checks only the image
+  # scan's legs built these on arm64 (security-scan.yml, when the pull request
+  # changes a Dockerfile, as the daily scan's do), to count findings. The
+  # packages the Dockerfiles' RUNs take are Alpine's builds for each platform,
+  # served from an index of each, and on 2026-12-18 the aarch64 index did not
+  # yet serve a version the x86_64 index did. On #2401, which moved BusyBox and
+  # then krb5-libs, this job was green on amd64 at 16:32, 19:18 and 21:23 UTC,
+  # each time with every version the pull request then named installed, and
+  # each time the arm64 builds of the same two Dockerfiles could not select
+  # BusyBox's. For the databases that showed in the scan's legs alone, and a
+  # build stops at the first RUN that fails: at 21:23 the RUN after BusyBox's,
+  # which takes krb5-libs, was never tried on arm64, so nothing said whether
+  # that platform's index served it. Now each leg brings both builds up on its
+  # own platform and checks that the image it started is that platform's, and
+  # a leg that fails does not cancel the other. So this job is also where it
+  # shows that Alpine's mirror serves the versions the Dockerfiles name, to
+  # both. Held by scripts/a-database-started-as-root.unit.test.ts.
   database:
-    name: build (postgres)
+    name: build (postgres, ${{ matrix.arch }})
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     env:
       COMPOSE_FILE_PATH: deploy/compose/dev.yml
       # dev.yml's published port, moved off anything the runner has on 5433.
@@ -812,6 +847,8 @@ jobs:
         run: echo "POSTGRES_PASSWORD=${BUILD_CHECK_POSTGRES_PASSWORD}" > deploy/selfhost/.env
 
       - name: Compose builds each database's image where it is missing, and Postgres starts as uid 70
+        env:
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           # One compose file's postgres, asked as its own role and database.
@@ -821,7 +858,12 @@ jobs:
             cid="$(docker compose -f "$file" ps -q postgres)"
             image="$(docker inspect --format '{{.Config.Image}}' "$cid")"
             user="$(docker image inspect --format '{{.Config.User}}' "$image")"
-            echo "${file}: built and started ${image}, whose user is '${user}'"
+            platform="$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "$image")"
+            echo "${file}: built and started ${image}, ${platform}, whose user is '${user}'"
+            if [ "$platform" != "linux/${ARCH}" ]; then
+              echo "::error::${image} (${file}) is ${platform}, not linux/${ARCH}: this leg did not take its own platform's packages"
+              exit 1
+            fi
             if [ "$user" != "70:70" ]; then
               echo "::error::${image} (${file}) runs as '${user}', not 70:70"
               exit 1
@@ -912,17 +954,21 @@ jobs:
   # 2026-11-13, for alpha.8). managed.yml's pgbouncer runs
   # `localhost/pgbouncer:<tag>-<hash>`, which compose builds on the machine
   # from deploy/compose/pgbouncer: edoburu's image at its pinned digest, with
-  # ten Alpine packages at the versions that carry their fixes. Nothing
-  # publishes it, so the matrix above never builds it, and without this job
-  # the first build of a pull request that moved it would be the branch's E2E
-  # (managed). The packages are Alpine's builds for each platform, so both
+  # six Alpine packages at the versions that carry their fixes (ten until
+  # 2026-12-21, when libpq, the client and musl's two left with the move to
+  # upstream's v1.26.2-p0). Nothing publishes it, so the matrix above never builds it,
+  # and without this job the first build of a pull request that moved it
+  # would be the branch's E2E (managed). The packages are Alpine's builds for each platform, so both
   # build, natively: the box is arm64, GitHub's runners amd64. This job is
   # also where it shows that Alpine's mirror serves the versions the
-  # Dockerfile names, to both.
+  # Dockerfile names, to both: BusyBox's three at their floor or later since
+  # 2026-12-20, when Alpine's x86_64 and aarch64 indexes served different
+  # builds of them.
   #
   # It builds the directory under the name managed.yml gives it, whose own
-  # RUNs take the ten at their exact versions, refuse a base that carries one
-  # already and anything else that moved, and start pgbouncer and psql as
+  # RUNs take three of the six at their exact versions and BusyBox's three at
+  # their floor or later, refuse a base that carries one already and anything
+  # else that moved, and start pgbouncer and psql as
   # upstream's user. It checks the image's user, entrypoint, command, working
   # directory, ports and environment are upstream's. Then it starts the image
   # as managed.yml runs pgbouncer: read-only, /tmp in memory, every capability
@@ -930,8 +976,11 @@ jobs:
   # pooler reads it, and a userlist with a password made here. No database is
   # behind it, and none is needed: it asks the pooler's own admin console,
   # with the command managed.yml's healthcheck runs, word for word. Then it
-  # reads the ten from the running image's package database, at the versions
-  # the Dockerfile names; process 1 must be pgbouncer, as uid 70; and SHOW
+  # reads the six from the running image's package database, at the versions
+  # the Dockerfile names, BusyBox's three at their floor or later as the
+  # image's own apk compares them, and says which build of each it holds: the
+  # image's name no longer says it for those three. Process 1 must be
+  # pgbouncer, as uid 70; and SHOW
   # POOLS must list the console's own pool. The job exits with the verdict of
   # every check, and the guard runs this step against a stub docker that
   # answers each check wrongly in turn. On a pull request only, publishing
@@ -975,6 +1024,12 @@ jobs:
           pins="$(sed -n 's/^[[:space:]]*for pin in \(.*\); do \\$/\1/p' deploy/compose/pgbouncer/Dockerfile)"
           if [ -z "$pins" ] || [ "$(wc -l <<<"$pins")" != 1 ]; then
             echo "::error::deploy/compose/pgbouncer/Dockerfile names no single list of packages: '${pins}'"
+            exit 1
+          fi
+          # What its RUN asks of Alpine's mirror, which says which of the packages it takes at a floor ('name>=version').
+          adds="$(sed -n 's/^[[:space:]]*apk add --no-cache \(.*\) || { \\$/\1/p' deploy/compose/pgbouncer/Dockerfile)"
+          if [ -z "$adds" ] || [ "$(wc -l <<<"$adds")" != 1 ]; then
+            echo "::error::deploy/compose/pgbouncer/Dockerfile asks for its packages in no single line: '${adds}'"
             exit 1
           fi
           echo "::group::${ref}: deploy/compose/pgbouncer on ${base}"
@@ -1021,13 +1076,27 @@ jobs:
             echo "::error::the pooler did not pass managed.yml's healthcheck within 30 seconds"
             exit 1
           fi
-          # The ten packages, as the running image's package database has them.
+          # The six packages, as the running image's package database has them: each at the version its Dockerfile names, or, where its RUN takes the package at a floor, at that version or later, as the image's own apk compares them.
           have="$(docker exec pooler-built awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed || true)"
+          took=''
           for pin in $pins; do
-            if ! grep -qxF "$pin" <<<"$have"; then
-              echo "::error::${ref} does not carry ${pin}, which its Dockerfile names"
+            name="${pin%%=*}"
+            want="${pin#*=}"
+            now="$(awk -F= -v name="$name" '$1 == name { print $2 }' <<<"$have")"
+            if [[ " ${adds} " == *" '${name}>=${want}' "* ]]; then
+              order=''
+              if [ -n "$now" ]; then
+                order="$(docker exec pooler-built apk version -t "$now" "$want" || true)"
+              fi
+              if [ "$order" != '>' ] && [ "$order" != '=' ]; then
+                echo "::error::${ref} carries ${name} '${now}', not ${want} or later, the floor its Dockerfile names"
+                exit 1
+              fi
+            elif [ "$now" != "$want" ]; then
+              echo "::error::${ref} carries ${name} '${now}', not ${want}, which its Dockerfile names"
               exit 1
             fi
+            took="${took:+${took} }${name}=${now}"
           done
           # Process 1 is the pooler, as upstream's user: the entrypoint handed over to its command.
           uid="$(docker exec pooler-built awk '/^Uid:/ { print $2 }' /proc/1/status || true)"
@@ -1043,7 +1112,7 @@ jobs:
             exit 1
           fi
           client="$(docker exec pooler-built psql --version || true)"
-          echo "${ref}: ${platform}, $(docker image inspect --format '{{.Id}}, user {{.Config.User}}' "$ref"); ${pins}; process 1 is ${comm} as uid ${uid}, and ${client} asked it"
+          echo "${ref}: ${platform}, $(docker image inspect --format '{{.Id}}, user {{.Config.User}}' "$ref"); ${took}; process 1 is ${comm} as uid ${uid}, and ${client} asked it"
 
       - name: The pooler's log, when it did not come up as it should
         if: failure()
@@ -1057,19 +1126,24 @@ jobs:
   # 0119, 2026-12-02, for alpha.28). www.yml's www runs
   # `localhost/nginx:<tag>-<hash>`, which compose builds on the machine from
   # deploy/compose/nginx: upstream's nginx at the digest the web image's
-  # runtime stage pins, with five Alpine packages at the versions that carry
-  # their fixes. Nothing publishes it and no workflow brings www.yml up, so
-  # without this job the first build of a pull request that moved it would be
-  # a machine's: the OTA site's next `up`, or live's deploy. The packages are
+  # runtime stage pins, with BusyBox's three Alpine packages at a floor that
+  # carries their fixes (five packages until 2026-12-21, when OpenSSL's two
+  # left with the move to upstream's 1.31.11). Nothing publishes it and no workflow
+  # brings www.yml up, so without this job the first build of a pull request
+  # that moved it would be a machine's: the OTA site's next `up`, or live's
+  # deploy. The packages are
   # Alpine's builds for each platform, so both build, natively: the box is
   # arm64, GitHub's runners amd64. This job is also where it shows that
-  # Alpine's mirror serves the versions the Dockerfile names, to both.
+  # Alpine's mirror serves the versions the Dockerfile names, to both:
+  # BusyBox's three at their floor or later since 2026-12-20, when Alpine's
+  # x86_64 and aarch64 indexes served different builds of them.
   #
   # It builds the directory under the name www.yml gives it, whose first RUN
-  # takes the five at their exact versions and refuses a base that carries
-  # one already and anything else that moved, and whose last RUN and USER make
-  # nginx's own user the image's. It checks the image's entrypoint, command,
-  # stop signal, working directory, ports and environment are upstream's, and
+  # takes BusyBox's three at their floor or later and refuses a base that
+  # carries one already and anything else that moved, and whose last RUN and
+  # USER make nginx's own user the image's. It checks the image's entrypoint,
+  # command, stop signal, working directory, ports and environment are
+  # upstream's, and
   # its user 101:101, nginx's own (since alpha.29: an outside, read-only check
   # of 2026-12-05, GEN-21, workplan 0006 §Z). Then it starts the image as
   # www.yml runs www: no new privileges, every capability dropped and none
@@ -1077,9 +1151,13 @@ jobs:
   # net.ipv4.ip_unprivileged_port_start=0, www.yml's www-nginx.conf mounted
   # where nginx reads it, and a page made here where the site's build goes. It
   # asks the site with www.yml's healthcheck, word for word. Then it reads the
-  # five from the running image's package database, at the versions the
-  # Dockerfile names; process 1 must be nginx, and it and its workers uid 101:
-  # www's user model. The job exits with the verdict of every check, and the guard
+  # three from the running image's package database, at their floor or later
+  # as the image's own apk compares them, and says which build of each it
+  # holds: the image's name does not say it. (A package the RUN took at an
+  # exact version would be read at that version, as the pooler's job reads
+  # its three; none is since 2026-12-21.) Process 1 must be nginx, and it
+  # and its workers uid 101: www's user model. The job exits with the verdict
+  # of every check, and the guard
   # runs this step against a stub docker that answers each check wrongly in
   # turn. On a pull request only, publishing nothing. Held by
   # scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts.
@@ -1122,6 +1200,12 @@ jobs:
           pins="$(sed -n 's/^[[:space:]]*for pin in \(.*\); do \\$/\1/p' deploy/compose/nginx/Dockerfile)"
           if [ -z "$pins" ] || [ "$(wc -l <<<"$pins")" != 1 ]; then
             echo "::error::deploy/compose/nginx/Dockerfile names no single list of packages: '${pins}'"
+            exit 1
+          fi
+          # What its RUN asks of Alpine's mirror, which says which of the packages it takes at a floor ('name>=version').
+          adds="$(sed -n 's/^[[:space:]]*apk add --no-cache \(.*\) || { \\$/\1/p' deploy/compose/nginx/Dockerfile)"
+          if [ -z "$adds" ] || [ "$(wc -l <<<"$adds")" != 1 ]; then
+            echo "::error::deploy/compose/nginx/Dockerfile asks for its packages in no single line: '${adds}'"
             exit 1
           fi
           echo "::group::${ref}: deploy/compose/nginx on ${base}"
@@ -1172,13 +1256,27 @@ jobs:
             echo "::error::the site's nginx did not pass www.yml's healthcheck within 30 seconds"
             exit 1
           fi
-          # The five packages, as the running image's package database has them.
+          # The three packages, as the running image's package database has them: each at the version its Dockerfile names, or, where its RUN takes the package at a floor, at that version or later, as the image's own apk compares them.
           have="$(docker exec site-built awk '/^P:/ { name = substr($0, 3) } /^V:/ { print name "=" substr($0, 3) }' /lib/apk/db/installed || true)"
+          took=''
           for pin in $pins; do
-            if ! grep -qxF "$pin" <<<"$have"; then
-              echo "::error::${ref} does not carry ${pin}, which its Dockerfile names"
+            name="${pin%%=*}"
+            want="${pin#*=}"
+            now="$(awk -F= -v name="$name" '$1 == name { print $2 }' <<<"$have")"
+            if [[ " ${adds} " == *" '${name}>=${want}' "* ]]; then
+              order=''
+              if [ -n "$now" ]; then
+                order="$(docker exec site-built apk version -t "$now" "$want" || true)"
+              fi
+              if [ "$order" != '>' ] && [ "$order" != '=' ]; then
+                echo "::error::${ref} carries ${name} '${now}', not ${want} or later, the floor its Dockerfile names"
+                exit 1
+              fi
+            elif [ "$now" != "$want" ]; then
+              echo "::error::${ref} carries ${name} '${now}', not ${want}, which its Dockerfile names"
               exit 1
             fi
+            took="${took:+${took} }${name}=${now}"
           done
           # Process 1 is nginx's master, as uid 101: nginx's own user from its first process.
           uid="$(docker exec site-built awk '/^Uid:/ { print $2 }' /proc/1/status || true)"
@@ -1194,7 +1292,7 @@ jobs:
             echo "::error::nginx's workers run as uid '${workers//$'\n'/ }', not as 101 alone, upstream's nginx"
             exit 1
           fi
-          echo "${ref}: ${platform}, $(docker image inspect --format '{{.Id}}, user "{{.Config.User}}"' "$ref"); ${pins}; process 1 is ${comm} as uid ${uid}, its workers uid 101, and www.yml's healthcheck passed"
+          echo "${ref}: ${platform}, $(docker image inspect --format '{{.Id}}, user "{{.Config.User}}"' "$ref"); ${took}; process 1 is ${comm} as uid ${uid}, its workers uid 101, and www.yml's healthcheck passed"
 
       - name: The site's log, when it did not come up as it should
         if: failure()

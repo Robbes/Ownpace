@@ -116,6 +116,46 @@ export const OPERATOR_STRINGS = {
   // a link to Gifts, by its menu name.
   'support.alpha.title': 'The Alpha',
   'support.alpha.line': 'Nothing refuses your own yes: you keep count. The numbers are set on {gifts}.',
+  // The numbers on the first screen (workplans 0183 and 0184; the owner,
+  // 2026-12-21: a small stats card before go-live, and "live stats, not just
+  // with each deploy"): the website's visits a day from live's database, today
+  // so far among them, and the service's own counts as `operator.sh numbers`
+  // prints them. Counts only, and private (0184, decision 5).
+  'support.numbers.title': 'Numbers',
+  'support.numbers.private':
+    'Counts only, and private: keep them out of every issue, pull request, commit and repository.',
+  'support.numbers.unread': 'The numbers could not be read.',
+  'support.numbers.site': 'Visits to the website',
+  'support.numbers.site.never':
+    'No visits are counted on this deployment: only live counts its website (site-visits.sh), and the OTA stack never does.',
+  'support.numbers.site.counted': 'Last counted {when}. Days are UTC; a day counted before it ended says so far.',
+  'support.numbers.site.today': 'Today so far: {visits} visits, {views} page views.',
+  'support.numbers.site.last7': 'Last 7 days: {visits} visits, {views} page views.',
+  'support.numbers.site.last28': 'Last 28 days: {visits} visits, {views} page views.',
+  'support.numbers.site.none28': 'No visits counted in the last 28 days.',
+  'support.numbers.site.bar': '{day}: {visits} visits',
+  'support.numbers.site.noCount': '{day}: not counted',
+  'support.numbers.site.days': 'Day by day',
+  'support.numbers.site.soFar': 'so far',
+  'support.numbers.col.day': 'Day',
+  'support.numbers.col.visits': 'Visits',
+  'support.numbers.col.views': 'Page views',
+  'support.numbers.col.notFound': 'Not found',
+  'support.numbers.app': 'The service',
+  'support.numbers.app.note':
+    'By today’s state. The 30 and 7 days count back from now: a request from when it was sent, an organisation from when it was made, a member from when they joined or were invited, a run from when it was queued, a check from when it started.',
+  'support.numbers.col.all': 'In all',
+  'support.numbers.col.last30': '30 days',
+  'support.numbers.col.last7': '7 days',
+  'support.numbers.accessRequests': 'Access requests',
+  'support.numbers.organisations': 'Organisations',
+  'support.numbers.members': 'Members',
+  'support.numbers.runs': 'Migration runs',
+  'support.numbers.checks': 'Checks of a migration',
+  'support.numbers.together': 'together',
+  'support.numbers.noneYet': 'none yet',
+  'support.numbers.withAnOperator': 'Of these, {n} with an operator in them: your own tests among them.',
+  'support.numbers.operatorMemberships': 'Of the active and invited ones, {n} an operator’s own.',
   'support.recorded':
     'Every screen you open here is logged against your name, and customers can view that.',
   'support.recorded.why':

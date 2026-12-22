@@ -28,7 +28,9 @@ Before any Stalwart or integration-test work: read `docs/stalwart-integration-fi
   **Remove the split** once typescript-eslint ships a release whose peer range
   admits TypeScript 7 — today's is `>=4.8.4 <6.1.0`, and the work is tracked in
   [typescript-eslint#10940](https://github.com/typescript-eslint/typescript-eslint/issues/10940)
-  (TS 7.1 is the release expected to restore the API). Then `typescript` goes
+  (TypeScript 7.1.2, 2026-12-17, moved its own API out of `unstable/`, as
+  `typescript/sync`, `typescript/async` and `typescript/ast`, but its package
+  root still exports only the version). Then `typescript` goes
   back to plain `typescript@7` and `typecheck:legacy` goes away.
   `scripts/toolchain-split.unit.test.ts` guards the arrangement and should be
   deleted in the same change.

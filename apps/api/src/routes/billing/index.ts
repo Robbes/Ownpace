@@ -1869,51 +1869,12 @@ router.get('/payment-methods', authenticate, requireBillingRead, async (req: Aut
   }
 });
 
-/**
- * POST /api/billing/payment-methods
- * 
- * Add a new payment method
- */
-router.post('/payment-methods', authenticate, requireBillingWrite, async (req: AuthenticatedRequest, res: Response) => {
-  try {
-    const tenantId = req.tenantId;
-    if (!tenantId) {
-      return void writeRefusal(res, 401, NOT_SIGNED_IN);
-    }
-    const body = z.object({
-      type: z.enum(['card', 'banktransfer', 'other']),
-      last4: z.string().optional(),
-      brand: z.string().optional(),
-      expiryMonth: z.number().optional(),
-      expiryYear: z.number().optional(),
-      mollieId: z.string().optional(),
-    }).parse(req.body);
-
-    const [paymentMethod] = await withTenantDb(tenantId, getSharedPool(), async (db) => {
-      return await db.insert(schema.paymentMethod).values({
-        tenantId,
-        mollieId: body.mollieId || `pm-${Date.now()}`,
-        type: body.type,
-        brand: body.brand,
-        lastFour: body.last4,
-        expiryMonth: body.expiryMonth,
-        expiryYear: body.expiryYear,
-        isDefault: false,
-        status: 'active',
-      }).returning();
-    });
-
-    res.status(201).json({
-      paymentMethod,
-    });
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      refuseInvalid(res, 'invalid_body', error.issues);
-    } else {
-      serverFault(res, 'payment_method_failed', 'adding this payment method', error);
-    }
-  }
-});
+// POST /api/billing/payment-methods is retired (0006 §AD: an outside,
+// read-only check of 2026-12-20, RSK-01). It stored what the request said as
+// an active payment method, a made-up Mollie id included, and asked Mollie
+// nothing; no screen called it and nothing charges a stored method. An add
+// answers 404 `route_not_found`, as any address with nothing at it does. A
+// real one needs Mollie's own mandate flow first, which is not built.
 
 /**
  * PATCH /api/billing/payment-methods/:paymentMethodId/default

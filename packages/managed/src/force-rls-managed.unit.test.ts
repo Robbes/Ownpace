@@ -79,6 +79,8 @@ const MANAGED_RLS_TABLES = [
   'person',
   'person_migration',
   'platform_operator',
+  // Managed 0073: the site's visits a day, with no policy at all; the view reads it.
+  'site_visit_day',
   'support_read',
   'tenant_closure',
   'tenant_member',

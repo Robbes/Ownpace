@@ -400,6 +400,11 @@ router.put(
   },
 );
 
+/** "0, 7, 30 or 90": windows as a sentence lists them. */
+function windowsInWords(windows: ReadonlyArray<number>): string {
+  return windows.length > 1 ? `${windows.slice(0, -1).join(', ')} or ${windows[windows.length - 1]}` : windows.join('');
+}
+
 /**
  * DELETE /api/tenants/:tenantId — retired (workplan 0085 T1).
  *
@@ -423,6 +428,12 @@ router.put(
  * Exported for the same reason `missingFieldsRefusal` is: the interesting part
  * of a refusal is what it tells somebody to do next, and that is worth pinning
  * without standing up Postgres to read one JSON object.
+ *
+ * The windows come from `CLOSE_WINDOWS_DAYS`, and only those above 0 are
+ * promised a reopen (0006 §AD: an outside, read-only check of 2026-12-20,
+ * RSK-01). The sentence once said of all four that the close "can be undone
+ * until then"; at 0, `reopenTenant` finds no window still open and refuses,
+ * as the close route's own refusal below says.
  */
 export function deleteTenantRefusal(): {
   readonly error: 'use_close';
@@ -434,10 +445,12 @@ export function deleteTenantRefusal(): {
     message:
       'Deleting a tenant outright is no longer available: it destroyed invoices that must be ' +
       'kept for tax purposes, and left no window in which to undo a mistake. Close the ' +
-      'account instead — POST /api/tenants/:tenantId/close with windowDays of 0, 7, 30 or 90. ' +
+      `account instead — POST /api/tenants/:tenantId/close with windowDays of ${windowsInWords(CLOSE_WINDOWS_DAYS)}. ` +
       'Closing stops billing immediately, and from then on no new work starts with the access ' +
-      'you gave: work already running finishes what it is doing, and then stops. The erasure ' +
-      'runs when the window is up, and can be undone until then.',
+      'you gave: work already running finishes what it is doing, and then stops. ' +
+      `With ${windowsInWords(CLOSE_WINDOWS_DAYS.filter((days) => days > 0))} the erasure runs when ` +
+      'the window is up, and POST /api/tenants/:tenantId/reopen undoes the close until then; ' +
+      '0 erases at the next purge and cannot be undone.',
     // The other half of the answer, and the half nobody thinks to ask for
     // (0085 T6). Somebody calling DELETE is trying to end the relationship, and
     // the refusal above tells them how — but not what it will do to the two

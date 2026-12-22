@@ -10,7 +10,7 @@
  * CI step on a bare checkout and needs no type stripping.
  */
 
-import type { Net, Repo, Row } from './idp-pin-watch.mjs';
+import type { Net, OpenIssue, Repo, Row } from './idp-pin-watch.mjs';
 
 export declare const SCAN_FILES: string[];
 export declare const SCRIPT_DIRS: string[];
@@ -20,13 +20,17 @@ export declare const OWNPACE_IMAGES: string[];
 export declare const ISSUE_PREFIX: string;
 /** The one issue a run on main keeps open while a release from its commit would be refused (`refusalIssue`). */
 export declare const REFUSAL_ISSUE_TITLE: string;
-export declare const TASK_IMAGE: string;
-export declare const TASK_CONFIG: string;
 /** The only ref whose run keeps the issues: `refs/heads/main`. */
 export declare const ISSUES_REF: string;
+/** The seconds between the tries of a request that is asked again when it fails: one more try than it has entries. */
+export declare const RETRY_PAUSES: number[];
+/** The tags are asked for again only while the request has taken less than this many seconds in all. */
+export declare const TAGS_SECONDS: number;
+/** The seconds one run's issue calls may take in all: past them `patient` starts no try. */
+export declare const ISSUE_SECONDS: number;
+/** The longest one `gh` may run, in seconds, before it counts as a call that failed. */
+export declare const GH_SECONDS: number;
 export declare const BUILT_HERE: string;
-/** What the tasks' prebuilt base is built from (workplan 0119 §3 item 13). */
-export declare const TASK_BASE_DOCKERFILE: string;
 
 /** Where an image runs (the owner, 2026-11-03): the report's order, production first. */
 export type Tier = 'production-public' | 'production-internal' | 'shipped' | 'test-only';
@@ -103,7 +107,12 @@ export interface Summary {
 export declare function stackOf(file: string): string;
 export declare function isFloating(image: { tag: string; digest: string }): boolean;
 export declare function newestReleaseTag(lsRemote: string): string;
-export declare function imagesToScan(repo: Repo, net: Net, options?: { upstream?: string }): Promise<ScanImage[]>;
+/** The list. `pause` (milliseconds) and `say` are for each try of the repository's tags that failed and is asked again; `now` gives milliseconds. */
+export declare function imagesToScan(
+  repo: Repo,
+  net: Net,
+  options?: { upstream?: string; pause?: (ms: number) => Promise<unknown>; say?: (line: string) => void; now?: () => number },
+): Promise<ScanImage[]>;
 export declare function readReport(text: string): ImageReport;
 /** Two versions in dpkg's order, with Go's `v` and a pre-release's `-rc` read as such. */
 export declare function compareVersions(a: string, b: string): number;
@@ -115,7 +124,16 @@ export declare const INVENTORY_LINES: number;
 export declare function inventoryLines(read: Summary['read']): string[];
 export declare function eoslIssue(image: ScanImage, report: ImageReport): Row;
 export declare function summarize(images: ScanImage[], readFile: (name: string) => string | null): Summary;
-export declare function keepIssues(images: ScanImage[], summary: Summary, gh: (args: string[]) => string): string[];
+/** The end-of-life issues, one line each; `listed` is the open issues, read here when left out. A call that fails is thrown. */
+export declare function keepIssues(images: ScanImage[], summary: Summary, gh: (args: string[]) => string, listed?: OpenIssue[]): string[];
+/**
+ * `gh`, asked again after a pause when a call fails, while the calls have taken less than `ISSUE_SECONDS` in all; a
+ * create is looked for before it is sent again. `pause` blocks, for milliseconds, and `now` gives milliseconds.
+ */
+export declare function patient(
+  gh: (args: string[]) => string,
+  options?: { pause?: (ms: number) => void; say?: (line: string) => void; now?: () => number },
+): (args: string[]) => string;
 export declare function imagesFromEnv(text: string | undefined): ScanImage[];
 
 /** The release gate (the owner's "Scan 2: a", 2026-12-02): the accept list, the rule, and what the report job hands the preflight. */
@@ -192,7 +210,10 @@ export declare function gateLines(judgement: GateJudgement, problems?: string[],
 export declare function withGate(lines: string[], gate: string[]): string[];
 /** The release gate as an issue row: 'behind' while a release from `commit` would be refused, 'current' when nothing would, 'error' when only a report is missing. */
 export declare function refusalIssue(judgement: GateJudgement, problems?: string[], where?: { commit?: string; run?: string }): Row;
-/** `keepIssues`, then the release gate's issue (`REFUSAL_ISSUE_TITLE`): one line each. */
+/**
+ * The release gate's issue (`REFUSAL_ISSUE_TITLE`, named `release gate`), then the end-of-life issues, each kept on
+ * its own from one read of the open issues: its outcome, or why it was not kept. Nothing is thrown.
+ */
 export declare function keepReportIssues(
   images: ScanImage[],
   summary: Summary,
@@ -200,7 +221,13 @@ export declare function keepReportIssues(
   problems: string[],
   gh: (args: string[]) => string,
   where?: { commit?: string; run?: string },
-): string[];
+): Array<{ name: string; outcome: string } | { name: string; error: string }>;
+/** The commands, and the exit code: `gh`, the network, the pauses between tries and the clock are the guard's to stub. */
+export declare function main(
+  argv: string[],
+  env: Record<string, string | undefined>,
+  io?: { gh?: (args: string[]) => string; net?: Net; pause?: (ms: number) => void; wait?: (ms: number) => Promise<unknown>; now?: () => number },
+): Promise<number>;
 export declare function imageFromEnv(text: string | undefined): ScanImage;
 
 /** One image a pull request changes: the image as the list names it, why, and for one built here the Dockerfile its leg builds. */

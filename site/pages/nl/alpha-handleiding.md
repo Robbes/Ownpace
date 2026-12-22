@@ -23,12 +23,17 @@
      file never names an app's address.
 
      Not a contract: the Alpha conditions (site/legal/alpha.nl.md) bind, and
-     this page promises nothing they or the code do not, but for one
-     sentence the owner chose to ship in alpha.21 before the lawyer's read
-     (0176 D19): "Zo werkt het voor familie en kennissen die u helpt." The
-     conditions say "uw gezin" until their next version, which the lawyer
-     reads together with that sentence. Until then, where the two differ,
-     the conditions apply, as this page's first lines say.
+     this page promises nothing they or the code do not. The owner chose to
+     ship one sentence in alpha.21 before the lawyer's read (0176 D19): "Zo
+     werkt het voor familie en kennissen die u helpt." Since 2026-12-19 the
+     conditions' §1 says the same, under 1.0, before the lawyer too (the
+     owner, 2026-12-19: "D: yes and now"): "Alleen particulieren. U doet mee
+     als particulier, met uw eigen accounts, of die van familie en kennissen
+     die u helpt." Since 2026-12-21 this page's bullet under "Wat de Alpha
+     is" says it in the conditions' own words (the owner, 2026-12-21: "align
+     the guide with §1."), where it said "Alleen voor huishoudens" and "uw
+     gezin". Where the two differ, the conditions apply, as this page's first
+     lines say.
 
      The target folder is promised for mail, and for files only on a WebDAV
      or Nextcloud destination: only the WebDAV writer applies the folder to
@@ -68,7 +73,8 @@ De Alpha is een proef met die dienst. Een kleine groep doet mee, en iedereen is 
 uitgenodigd. De Alpha duurt enkele weken.
 
 - **Gratis.** Er wordt niets in rekening gebracht.
-- **Alleen voor huishoudens.** U doet mee met uw eigen accounts of die van uw gezin.
+- **Alleen particulieren.** U doet mee als particulier, met uw eigen accounts, of die van familie
+  en kennissen die u helpt.
 - **Geen verplichtingen, aan beide kanten.** U mag op elk moment stoppen. Wij mogen de Alpha
   stoppen of opnieuw laten beginnen. Dat melden wij minstens 7 dagen van tevoren per e-mail. De
   dienst kan haperen.
@@ -146,7 +152,7 @@ uw familielid geeft zelf toestemming.
 2. **Maak de link.** Open de persoon bij *Migraties* en kies *Toegangslink maken*. Kies hoe de
    pagina uw familielid aanspreekt: Nederlands met *u*, Nederlands met *je*, of Engels. Vink aan
    dat u het hebt verteld. Bij de link hoort een bericht, dat u mag aanpassen. Stuur ze zelf,
-   zoals u die persoon altijd bereikt. Wij sturen hem nooit.
+   zoals u die persoon altijd bereikt. Wij sturen ze nooit.
 3. **Doe de stap bij Google het liefst samen:** aan de telefoon, of aan tafel. Uw familielid typt
    het eigen wachtwoord zelf. U hoeft het niet te weten, en u vraagt er niet om. Aan tafel helpt
    papier: *Een vel voor … afdrukken* opent alles wat de link zegt op één pagina.

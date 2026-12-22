@@ -34,7 +34,7 @@
  */
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -198,6 +198,20 @@ const renderPanel = (locale: Locale, type: string) =>
     '/connections',
   );
 
+/**
+ * A new account starts with every face ticked (the owner, 2026-12-22: "Yes. By
+ * default a user want to be able to migrate all. So tick all by default.").
+ * Untick them all, so a case can tick exactly the one it is about.
+ */
+async function untickEvery(locale: Locale): Promise<void> {
+  const legend = await screen.findByText(words(locale, 'connections.googleFaces'));
+  const set = legend.closest('fieldset') as HTMLElement;
+  const boxes = (): HTMLInputElement[] => within(set).getAllByRole('checkbox') as HTMLInputElement[];
+  await waitFor(() => expect(boxes().length).toBeGreaterThan(0));
+  for (const box of boxes()) if (box.checked) fireEvent.click(box);
+  await waitFor(() => expect(boxes().some((x) => x.checked)).toBe(false));
+}
+
 /** Whether the line sits beside this button: inside the block the button is in. */
 function lineBeside(locale: Locale, button: HTMLElement): HTMLElement | null {
   const line = screen.queryByText(words(locale, 'account.google.readsOnly'));
@@ -212,6 +226,7 @@ describe('one line beside Connect with Google, in the consent panel (0144 T3 (a)
 
     it(`${locale}: a Google account with calendars ticked shows it`, async () => {
       renderPanel(locale, 'google');
+      await untickEvery(locale);
       fireEvent.click(await screen.findByLabelText(words(locale, 'domain.calendar')));
       const line = lineBeside(locale, connect());
       expect(line).not.toBeNull();
@@ -222,6 +237,7 @@ describe('one line beside Connect with Google, in the consent panel (0144 T3 (a)
 
     it(`${locale}: a Google account with tasks alone does not`, async () => {
       renderPanel(locale, 'google');
+      await untickEvery(locale);
       fireEvent.click(await screen.findByLabelText(words(locale, 'domain.task')));
       expect(lineBeside(locale, connect())).toBeNull();
     });

@@ -205,7 +205,7 @@ export async function listDriveItemPermissions(
         on: label,
         role,
         viaLink: true,
-        raw: JSON.stringify(entry),
+        raw: JSON.stringify(linkWithoutItsKey(entry)),
       });
       continue;
     }
@@ -223,6 +223,27 @@ export async function listDriveItemPermissions(
 
   log.debug(`[graph-permissions] ${label}: ${grants.length} drive grant(s)`);
   return { kind: 'listed', grants };
+}
+
+/**
+ * A sharing link's permission less what opens the item to whoever holds it
+ * (workplan 0006 §AD), everything else as Graph sent it: the link's address
+ * (`link.webUrl`), the embed code that carries it (`link.webHtml`) and the
+ * token the shares API takes (`shareId`). These went into `share_grant.raw`,
+ * which the sharing door returns with the whole row, and nothing reads them:
+ * a link share is never applied.
+ */
+function linkWithoutItsKey(entry: GraphItemPermission): Record<string, unknown> {
+  const kept = withoutKeys(entry, ['shareId']);
+  const link = kept.link;
+  return typeof link === 'object' && link !== null
+    ? { ...kept, link: withoutKeys(link, ['webUrl', 'webHtml']) }
+    : kept;
+}
+
+/** `object` without `keys`, every other key kept in its order. */
+function withoutKeys(object: object, keys: readonly string[]): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
 }
 
 type Fetched<T> =

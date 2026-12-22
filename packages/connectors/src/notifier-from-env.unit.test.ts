@@ -50,11 +50,14 @@ describe('an unconfigured environment', () => {
 });
 
 describe('a configured environment', () => {
-  it('announces ON with the recipients and the server it will use', () => {
+  it('announces ON with how many recipients, at which domain, and the server it will use', () => {
     const channel = notifierFromEnv(FULL, () => {});
     expect(channel.config.enabled).toBe(true);
     expect(channel.announcement).toContain('ON');
-    expect(channel.announcement).toContain('owner@example.nl');
+    // How many and where, never who (workplan 0006 §AD;
+    // `a-start-up-line-that-names-no-recipient`).
+    expect(channel.announcement).not.toContain('owner@example.nl');
+    expect(channel.announcement).toContain('1 recipient at example.nl');
     // The host and port are in the line on purpose: "notifications are on" is
     // not a useful thing to read in a log when the box has three mail relays.
     expect(channel.announcement).toContain('smtp.example.nl:587');

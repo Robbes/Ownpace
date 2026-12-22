@@ -76,6 +76,13 @@
  *   and none of it is mailed or printed. A `copy-before-update.sh` that is not
  *   there is a NOT DONE too, and the disk and the duties are still checked.
  *
+ *   The website's visits so far today (workplans 0183 and 0184; the owner,
+ *   2026-12-21: *"I want live stats, not just with each deploy."*): every run
+ *   asks `site-visits.sh --today`, a stub in this file, last, and writes its one line
+ *   in the journal. A count that fails, is refused, runs past
+ *   `BOX_CHECKS_VISITS_TIMEOUT` (stopped, with what it started) or is not in
+ *   the checkout is one line too, and never a mail or a failed run.
+ *
  * The units themselves, and the record `box-duties.sh` writes, are asserted in
  * `a-duty-the-gate-used-to-do.unit.test.ts`, beside the duties' own; the rows
  * in `docs/incident-runbook.md` in `a-runbook-for-every-alert.unit.test.ts`.
@@ -308,6 +315,22 @@ printf '%s\\n' "\${STUB_COPY_LINE-none}"
 exit "\${STUB_COPY_RC:-0}"
 `;
 
+/**
+ * site-visits.sh, for --today: its call, then after STUB_VISITS_SLEEP seconds
+ * the one line it prints when it wrote today's count (exit 0), or the line of a
+ * failure on stderr with STUB_VISITS_RC as its exit.
+ */
+const VISITS_STUB = `#!/usr/bin/env bash
+echo "site-visits.sh $*" >>"$STUB_LOG"
+[ -z "\${STUB_VISITS_SLEEP:-}" ] || sleep "$STUB_VISITS_SLEEP"
+if [ "\${STUB_VISITS_RC:-0}" = 0 ]; then
+  echo "[site-visits] today so far: the day totals of 2026-10-20 and 2026-10-21 written to ownpace-live's database; no report, totals.tsv or trends.html was touched."
+else
+  echo "[site-visits] FAIL: the day totals could not be written to ownpace-live's database (psql's words above)." >&2
+fi
+exit "\${STUB_VISITS_RC:-0}"
+`;
+
 /** curl: its arguments, its environment, the config on fd 3 and the message on stdin, each call apart. */
 const CURL_STUB = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >>"$STUB_CURL_ARGS"
@@ -337,6 +360,8 @@ interface StageOptions {
   dotEnv?: string;
   /** The real tell-owner.sh, with curl stubbed, instead of the stand-in. */
   realTell?: boolean;
+  /** No site-visits.sh beside it, as in a checkout from before workplan 0183's count of today. */
+  noVisits?: boolean;
 }
 
 function stage(opts: StageOptions = {}): Stage {
@@ -357,6 +382,7 @@ function stage(opts: StageOptions = {}): Stage {
     writeExec(join(compose, 'tell-owner.sh'), TELL_STUB);
   }
   writeExec(join(compose, 'copy-before-update.sh'), COPY_STUB);
+  if (!opts.noVisits) writeExec(join(compose, 'site-visits.sh'), VISITS_STUB);
   writeFileSync(join(compose, '.env'), opts.dotEnv ?? LIVE_ENV);
 
   const bin = join(root, 'bin');
@@ -1135,6 +1161,79 @@ function configLines(cfg: string): string[] {
       return m[3] !== undefined ? `${m[1]} ${m[3]}` : m[1]!;
     });
 }
+
+describe('the website’s visits so far today, every run (workplans 0183 and 0184; the owner, 2026-12-21: "I want live stats, not just with each deploy.")', () => {
+  const visitsCalls = (s: Stage): string[] => calls(s, 'site-visits.sh');
+  const visitsLines = (out: string): string[] => out.split('\n').filter((l) => l.startsWith('[box-checks] visits: '));
+
+  it('every run asks site-visits.sh --today, exactly that, and says its one line in the journal', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s);
+    expect(r.status, r.out).toBe(0);
+    expect(visitsCalls(s)).toEqual(['site-visits.sh --today']);
+    expect(visitsLines(r.out)).toEqual([
+      "[box-checks] visits: today so far: the day totals of 2026-10-20 and 2026-10-21 written to ownpace-live's database; no report, totals.tsv or trends.html was touched.",
+    ]);
+    expect(told(s)).toEqual([]);
+  });
+
+  it.each([
+    ['fails', '1'],
+    ['is refused', '2'],
+  ])('a count that %s is one line, and never the run’s failure nor a mail: the next run counts again', (_l, rc) => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, [], { STUB_VISITS_RC: rc });
+    expect(r.status, r.out).toBe(0);
+    expect(visitsLines(r.out)).toEqual([
+      `[box-checks] visits: not counted (exit ${rc}), the next run counts again: FAIL: the day totals could not be written to ownpace-live's database (psql's words above).`,
+    ]);
+    expect(r.out).not.toMatch(/NOT DONE/);
+    expect(told(s)).toEqual([]);
+  });
+
+  it('a count that runs past its time is stopped, one line, and the run goes on', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const started = Date.now();
+    const r = checks(s, [], { STUB_VISITS_SLEEP: '30', BOX_CHECKS_VISITS_TIMEOUT: '1' });
+    expect(Date.now() - started, 'it waited for the count').toBeLessThan(25_000);
+    expect(r.status, r.out).toBe(0);
+    expect(visitsLines(r.out)).toEqual(['[box-checks] visits: not counted: it ran past 1s and was stopped; the next run counts again']);
+    expect(told(s)).toEqual([]);
+  });
+
+  it('a site-visits.sh that is not there is one line, and the rest is checked as ever', () => {
+    const s = stage({ noVisits: true });
+    dutiesPassed(s);
+    const r = checks(s);
+    expect(r.status, r.out).toBe(0);
+    expect(visitsLines(r.out)).toEqual(['[box-checks] visits: not counted: site-visits.sh is not beside this script, or cannot be run']);
+    expect(calls(s, 'df')).toHaveLength(2);
+    expect(calls(s, 'copy-before-update.sh')).toEqual(['copy-before-update.sh delete-if-proven']);
+  });
+
+  it('a time limit that is not a whole number of seconds is one line, and nothing is counted', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, [], { BOX_CHECKS_VISITS_TIMEOUT: '2m' });
+    expect(r.status, r.out).toBe(0);
+    expect(visitsCalls(s)).toEqual([]);
+    expect(visitsLines(r.out)).toEqual(['[box-checks] visits: not counted: BOX_CHECKS_VISITS_TIMEOUT is not a whole number of seconds']);
+  });
+
+  it('counts last, so a slow count holds back no check and no message', () => {
+    const s = stage();
+    dutiesPassed(s);
+    expect(checks(s).status).toBe(0);
+    const order = readFileSync(s.log, 'utf8')
+      .split('\n')
+      .map((l) => l.split(' ')[0])
+      .filter((w) => w === 'df' || w === 'copy-before-update.sh' || w === 'site-visits.sh');
+    expect(order).toEqual(['df', 'df', 'copy-before-update.sh', 'site-visits.sh']);
+  });
+});
 
 describe('tell-owner.sh sends one mail through the alert relay, and puts nothing on a command line', () => {
   it('STARTTLS required on 587, the bare sender, each recipient and the login, all on fd 3', () => {

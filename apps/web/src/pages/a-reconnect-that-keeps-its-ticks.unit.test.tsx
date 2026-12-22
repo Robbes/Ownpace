@@ -18,8 +18,10 @@
  * served. Opening or closing the panel puts the ticks back there.
  *
  * The least-privilege door is unchanged, and pinned here too: the ticks stay
- * on screen and can be unticked, the consent asks for exactly what is ticked,
- * and the add form on the same page still starts from none.
+ * on screen and can be unticked, and the consent asks for exactly what is
+ * ticked. The add form on the same page starts from every face served (the
+ * owner, 2026-12-22: "Yes. By default a user want to be able to migrate all.
+ * So tick all by default.").
  */
 
 import React from 'react';
@@ -400,7 +402,7 @@ describe('the ticks stay the person’s, and the panel starts from the same plac
     expect(within(row).getByText(words('en', 'account.google.connect.needsDomains'))).toBeTruthy();
   });
 
-  it('the add form on the same page still starts from none: a new account has nothing to start from', async () => {
+  it('the add form on the same page starts from every face served: a new account moves it all unless unticked', async () => {
     list.mockResolvedValue([conn({ qualification: grant(['calendar', 'contact', 'task']) })]);
     renderPage();
     await pressReconnect('en', GOOGLE_ROW);
@@ -411,7 +413,7 @@ describe('the ticks stay the person’s, and the panel starts from the same plac
     fireEvent.click(screen.getByRole('button', { name: /^Google[ -]account/ }));
     const form = screen.getByRole('region', { name: words('en', 'connections.add') });
     await waitFor(() => expect(drawnIn(form, 'en')).toEqual(SENSITIVE));
-    expect(tickedIn(form, 'en'), 'a new account started with ticks it was never given').toEqual([]);
+    expect(tickedIn(form, 'en'), 'a new account did not start with every face served').toEqual(SENSITIVE);
     // And the row's own panel kept its ticks beside it.
     expect(tickedIn(row, 'en')).toEqual(SENSITIVE);
   });

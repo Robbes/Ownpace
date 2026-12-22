@@ -2,7 +2,102 @@
 
 > **In one line:** The stored credentials' version byte made a dispatcher, a second format written under a key it names, and the key rotated on live and the OTA stack with every row proven moved before the old key goes (ADR-0037 decision 4; 0185 T4; alpha.32).
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-20 (update this block at the end of every session)
+
+**2026-12-20: T7 done, the rotation rehearsed on the OTA stack.** The owner ran the rehearsal from
+the OTA stack's own checkout, pasting a sheet's checked blocks one at a time, the day after
+alpha.33's tag, as decided on 2026-12-19 (item 8). Times are UTC. No key and no key's id is
+recorded here.
+- **Before.** E2E (managed) #699 on `main` at `3166e9a9` passed at 07:16, and `main` stayed there
+  until the rehearsal's last run. The CI runner was off whenever `begin`, `retire` or a bring-up
+  ran, since an E2E (managed) run copies the persisted `.env` in at its start and back at its Fill
+  step. The checkout the bring-up builds from was moved to the commit the stack ran, from a release
+  four weeks older, which had no `rotate-secret-key.sh`.
+- **The rows before:** 91 stored credentials, all in `connection.secret_ref`, all readable: 5 in
+  format 2 under the current key and 86 in format 1. The other three columns held no rows.
+  `check-env-agreement.sh` found nothing ambiguous.
+- **The hold** from 07:33:01 to 08:42:06, with no pass in flight. `begin --dry-run`, then `begin`:
+  a new key made on the machine, the old one held as the previous, in one write through the link
+  to the persisted `.env`; no copy, as on every stack but live. `.env` was copied off the machine
+  before and after.
+- **The bring-up, then `check`:** the api and the worker both held the new key and the old one.
+  `operator.sh secrets rotate`: 91 rows moved, none already under the new key, none changed
+  underneath, none unreadable. `operator.sh secrets`: all 91 in format 2 under the new key, none
+  under the previous key, none in format 1, all 91 decrypting.
+- **Run A**, E2E (managed) #700 on `main`, with both keys held: green, 08:42 to 08:49. After it, the
+  same 91 rows, the same proof.
+- **`retire`:** the previous key emptied in `.env`, after its dry run found no row needing it and
+  no copy; the bring-up; `check`: both processes with the new key alone.
+- **Run B**, E2E (managed) #701 on `main`, with the new key alone: green, 09:01 to 09:07. After it,
+  all 91 rows readable and in format 2 under the new key, `previous=none`. The owner then removed
+  the old key from every copy of the OTA stack's `.env` kept off the machine.
+- **Found on the way:** `check-env-agreement.sh` named in remedies without the file it needs, and
+  its `--fix` replacing a linked `.env` with a plain file (#2430).
+- **T8** is live's rotation, a day after alpha.33's deploy on live is proven. Its `begin` keeps the
+  copy before alpha.33 as the way back, and its `retire` waits until that copy is gone: the daily
+  duties delete it on 2026-12-26.
+
+**2026-12-19, later: the checker's remedy names the file, and its `--fix` follows a linked
+`.env`.** Found while preparing T7's sheet, on the path an operator takes when
+`rotate-secret-key.sh check` says the api and the worker hold different keys.
+- **The remedy named no file.** `check-env-agreement.sh` takes the file as its argument, and
+  without one it prints its usage and exits 64. Every place that sent an operator to it left the
+  file out: `rotate-secret-key.sh`'s `--help` and five of its messages, the runbook's *Rotating
+  the credentials key* (step 5 and its table) and §8's table here. Each now names it as the
+  scripts run, from the checkout root:
+  `./deploy/compose/check-env-agreement.sh deploy/compose/.env`, with `--fix` before the file
+  where it fixes.
+- **`--fix` replaced a linked `.env` with a plain file.** It made its working copy beside the path
+  it was given and renamed it over that path. On the OTA stack `deploy/compose/.env` is a link to
+  `~/.persistent/<project>/.env`, the file the nightly gate restores, so `--fix` would have left
+  the fixed copy in the checkout as a plain file and the persisted file unfixed: two files again,
+  which `env-upsert.sh` already avoids. `--fix` now resolves the link as `env-upsert.sh` does,
+  refuses with 64 a link it cannot resolve, puts its working copy and backup beside the file the
+  link points to, and leaves the link a link.
+
+`scripts/a-value-two-parsers-read-differently.unit.test.ts` gains four cases: `--fix` given a link
+(the link still a link to the same file, the value single-quoted in that file, the backup beside
+it, nothing new beside the link); a link through a missing directory refused with 64 and nothing
+written; and every instruction to run the checker naming the file, in what a compose script prints
+or runs (`--help` included) and in the runbook. All four failed on the code before the change; the
+missing directory was already refused with 64 there, as *not found*, so that case failed on its
+message alone. All 38 cases pass after it. T7 and T8 are unchanged, and still the operator's.
+
+**2026-12-19: the owner's answers on T7, T8 and the breach procedure.** Two items of a numbered
+list of what blocked work, each with its advice, were put to the owner on 2026-12-19. The owner
+answered: *"No wait in accept for now, drop the §4.4 sentence, rest as advised"*. The reply names
+neither item, so each takes its advice.
+
+- **Item 8, when T7 and T8 run.** Advice: rehearse the rotation on the OTA stack the day after
+  alpha.33 is tagged, then rotate live's key a day after alpha.33's deploy on live is proven.
+  Neither had run by 2026-12-18 (the entry of that day below). So:
+  - **T7**, §7's steps on the OTA stack: the day after alpha.33's tag, once the stack's nightly
+    gate is green (§10).
+  - **T8**, live's rotation: a day after alpha.33's deploy on live is proven, and after T7.
+
+  alpha.33 is not tagged on 2026-12-19, so neither has a date yet: each takes its day from its
+  event. Decision 5 holds as it was: the rotation is a step of its own, never in a deploy's
+  window, and rehearsed on the OTA stack first. Both stay the operator's.
+- **Item 9, the breach procedure's step 5.** `docs/breach-procedure.md`'s *Tell the testers*
+  told a tester only of a breach likely to result in a high risk to them, which is what GDPR
+  Art. 34 requires. The privacy policy promises more, in both languages (§11, *If a breach
+  happens*): *"If a breach of security affects your personal data, we report it to the Autoriteit
+  Persoonsgegevens where the law requires that, and we tell you."* The Alpha conditions §4 say
+  the same. Advice: make the procedure follow the texts. So step 5 now tells each tester whose
+  personal data the breach affects, whatever the risk, and quotes the English promise word for
+  word. It names Art. 34, with its exceptions, as the floor, and the texts' promise as what is
+  done. Step 3, *Assess*, no longer sends only a high risk to step 5: the risk decides what the
+  mail says, not whether it is sent. `docs/incident-runbook.md`, `docs/operator-runbook.md` and
+  `SECURITY.md` were read for the same narrower statement, and none has it: the operator
+  runbook's *Writing to the testers* already promises a mail after a breach of their data.
+  `scripts/a-procedure-that-said-no-rotation.unit.test.ts` gains four cases: the privacy
+  policy's promise in both languages, step 5 quoting it and telling whatever the risk, Art. 34
+  named as the floor, and step 3. Three of the four failed on the procedure before the change;
+  all eight cases passed after it. `site/legal/dpa.md`'s *Open* note under *Incidents* no longer
+  says the step that tells a controller is the one for a high risk. Step 5 also tells a family
+  member who gave access on a grant link, since Ownpace holds that access and their account's
+  address (privacy §4.6). The guard gains two cases for these, the DPA's note and the family
+  member; both failed on the documents before the change, and all ten cases pass after it.
 
 **2026-12-18: the breach procedure says the key has a rotation.** `docs/breach-procedure.md`'s
 *Keys* section still quoted `SECURITY.md` as saying the stored credentials have no rotation, two
@@ -124,8 +219,8 @@ before they are answered; the tasks below are sized on the advice.
 | T4 The proof that every row moved | ✅ **Merged 2026-12-08 at 09:44 UTC** as #2368 (`0490e85f`), for alpha.32 | S. `operator.sh secrets`, by format and key, and a guard on the list of columns. §5. The same pull request. |
 | T5 The key's scripts | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | M. `rotate-secret-key.sh`: begin, check, retire. §4, §6. Decision 4. The second pull request. |
 | T6 The papers | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32 | S. The deploy sheet, the runbook, `docs/cryptography.md`, SECURITY.md, the two module headers. §7. The second pull request. |
-| T7 The rehearsal on the OTA stack | 📋 Decided 2026-12-07: the operator's, on the OTA stack after alpha.32's deploy | S. §7. Decision 5. |
-| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's, a day after alpha.32's deploy is proven | S, the operator's. After alpha.32's deploy is proven. §7. Decision 5. |
+| T7 The rehearsal on the OTA stack | ✅ **Done 2026-12-20** on the OTA stack, the day after alpha.33's tag: 91 stored credentials moved to a new key, runs #700 and #701 green, the old key retired (Status) — *was:* 📋 Decided 2026-12-07: the operator's; scheduled 2026-12-19 for the day after alpha.33's tag | S. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): the day after alpha.33 is tagged, once the stack's nightly gate is green. alpha.33 was tagged on 2026-12-19, and the stack's E2E (managed) run on `main` was green the next morning. |
+| T8 Live's rotation | 📋 Decided 2026-12-07: the operator's; **scheduled 2026-12-19** for a day after alpha.33's deploy on live is proven — *was:* a day after alpha.32's deploy is proven | S, the operator's. §7. Decision 5. The owner, 2026-12-19, item 8, as advised (Status): a day after alpha.33's deploy on live is proven, and after T7. Live took alpha.33 on 2026-12-19 (0132), and T7 is done. Its `begin` keeps the copy before alpha.33 as the way back, and its `retire` waits until the daily duties delete that copy, on 2026-12-26. *Was:* after alpha.32's deploy is proven. |
 | T9 The appliance | ✅ **Merged 2026-12-08 at 10:12 UTC** as #2369 (`a8918a95`), for alpha.32: the places written down | S on the advice (the places written down), M otherwise. §4. Decision 6. The second pull request. |
 
 ## 1. What exists (read on `main` at `856e04f6`, 2026-12-07)
@@ -347,7 +442,7 @@ when the owner chooses).
 | The job stops halfway (a drop, a restart) | Rows are mixed, both keys held, everything reads | Run it again; it skips what moved |
 | A row changed under the job | Nothing written for it, counted | Run it again |
 | A row neither key reads | Left as it was, listed with its remedy | The credential is entered again; it was lost before the rotation |
-| The api and the worker hold different keys (a parser read `.env` differently) | `check` refuses; a write by one is unreadable by the other | `check-env-agreement.sh --fix`, bring-up, `check` |
+| The api and the worker hold different keys (a parser read `.env` differently) | `check` refuses; a write by one is unreadable by the other | `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, bring-up, `check` |
 | The new key is lost while the old one is still held | Rows already moved are unreadable | Restore the copy taken at `begin`; the old key reads it |
 | A key is suspected exposed while a previous key is still held | `begin` refuses | `retire --give-up-the-copy` (§6), which gives up the last `begin`'s copy for credentials, then `begin` |
 | A key change goes wrong in a way nobody foresaw, before `retire` | — | Swap the two values in `.env`, bring-up, run the job: everything moves back under the old key, in format 2 |
@@ -387,8 +482,8 @@ Everything else in a rotation can be undone while the old key is held.
 | T4 | S | `operator.sh secrets` by format and key id; the guard tying `SECRET_SITES` to `information_schema`. | Unit and integration. |
 | T5 | M | `deploy/compose/rotate-secret-key.sh`: `begin`, `check`, `retire`, with §6's refusals; `retire --give-up-the-copy` for an emergency rotation (§6), which skips only the copy's condition and says what it gives up; `--dry-run` for each. `deploy-live.sh --dry-run` says *one-way* for alpha.32. | Unit against a fixture `.env`, as `rotate-db-passwords.unit.test.ts` does. |
 | T6 | S | The deploy sheet (§7), the runbook, `docs/cryptography.md`, SECURITY.md, `.env.example`'s rotation paragraph, ADR-0037's amendment log. | `docs` checks. |
-| T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. | The proof's output in this plan's Status. |
-| T8 | S | Live's rotation, the operator's, a day after alpha.32's deploy is proven. | The same, and a pass. |
+| T7 | S | The rehearsal on the OTA stack, §7's steps, after its nightly gate is green. The day after alpha.33's tag (the owner, 2026-12-19, item 8, as advised). | The proof's output in this plan's Status. |
+| T8 | S | Live's rotation, the operator's, a day after alpha.33's deploy on live is proven, and after T7 (the owner, 2026-12-19, item 8, as advised; *was:* alpha.32's). | The same, and a pass. |
 | T9 | S | The appliance on the advice: §4's places written into ADR-0037 and the appliance's docs; nothing built. (M if decision 6 is (b): the key-file provider on Linux and Windows.) | `docs` checks; (b): unit on both platforms' permissions. |
 
 ## 11. The owner's decisions

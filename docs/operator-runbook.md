@@ -236,10 +236,18 @@ replaced by a number that lasts as long as the run, with no query string, no pat
 of a request that found no page (`/(not shown)`), the Referer cut to its site and
 the browser string to its versions, and keeps GoAccess's HTML report of totals,
 one per container of the site, in `~/.persistent/ownpace-live/site-visits/`: no
-address, no database, and no copy of the log at all, since the log streams
-through the filter into GoAccess. Beside the reports it keeps `totals.tsv`, the
+address, no database of GoAccess's own, and no copy of the log at all, since the
+log streams through the filter into GoAccess. Beside the reports it keeps `totals.tsv`, the
 same visits as totals per day and per ISO week, and draws `trends.html` from it at
-every run: open that page for the trend across releases (workplan 0183). It
+every run: open that page for the trend across releases (workplan 0183). Then it
+writes each day's visits, page views and pages not found into live's database
+(`site_visit_day`, managed migration 0073), totals only, for the *Numbers* card
+on the support page; a database it cannot write fails the duty. Every ten
+minutes the box checks run `./deploy/compose/site-visits.sh --today`, which
+writes only today's and yesterday's day totals there, so the card shows today so
+far, marked as such, with when it was last counted; it builds no image and
+writes no file, and a count that fails is one line in
+`journalctl --user -u ownpace-box-checks`, never a mail. It
 refuses while the checkout's privacy text
 does not yet say visits are counted (privacy 1.2). Reading it, and why GoAccess
 keeps no database of its own: [managed-bring-up.md](managed-bring-up.md),
@@ -866,6 +874,15 @@ when it started. The organisations and memberships an operator is in are counted
 your own tests are not read as testers. It prints counts only, no name, address or id; it reads
 in one READ ONLY transaction over the owner connection and writes nothing.
 
+**On the support page too** (workplans 0183 and 0184, 2026-12-21): the *Numbers* card on
+Support's first screen shows the same blocks, read through the view `support_numbers` (managed
+migration 0073) at each opening of the screen, and beside them the website's visits a day for the
+last 28 days, with today so far and the totals of the last 7 and 28 days, from the day totals
+`site-visits.sh` writes (*Counting visits to the website*, above). Only a platform operator gets
+it: the views serve anybody else no row, and the route answers them 404. It reads in a READ ONLY
+transaction and writes no support read: the numbers are of nobody. On the OTA stack the card says
+the site is never counted there.
+
 **The numbers are private** (0184, decision 5): keep them out of every issue, pull request,
 commit, the public repository and the business repository. A public record may say that you
 read them, and when, never what they were. The website's visits are counted from the site's own
@@ -932,6 +949,18 @@ variable by hand: rows under a key nobody holds any more are lost, which is what
 deploy's window (0186 decision 5). The OTA stack: `~/ownpace-managed`, which rehearses it first.
 No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or `retire` in CI.
 
+**On the OTA stack, two things first** (its rehearsal of 2026-12-20, 0186 T7):
+- The checkout must be at the commit the stack runs: the bring-up in step 5 builds the api, web
+  and worker images from it, while the nightly gate builds from the runner's own checkout. Compare
+  `git rev-parse HEAD` with the api's `OPENMIG_COMMIT`; if they differ, check out that commit and
+  run `pnpm install --frozen-lockfile` before step 1.
+- The self-hosted runner is stopped while `begin`, `retire` or a bring-up runs. An E2E (managed)
+  run copies the persisted `.env` in at its start and back at its Fill step, so one that overlaps
+  `begin` would put the old key back alone and lose the new one from the machine.
+
+That stack's pass, in steps 8 and 9, is an E2E (managed) run on `main` with the runner back on:
+`live-pass-check.sh` refuses it.
+
 1. Copy `.env` off the machine, as before any change to it.
 2. Start the hold (the support screen, *Hold new passes*) and wait for the drain. `begin` does not
    need it to be safe: until the bring-up the running processes keep the old key and every write
@@ -948,7 +977,7 @@ No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or 
 5. The bring-up, from the same checkout (`./deploy/compose/bootstrap-managed.sh --only app`): the api and the
    worker are recreated with both keys. Then `./deploy/compose/rotate-secret-key.sh check`: both
    say `credentials keys: current <new id>, previous <old id>`. If one does not,
-   `./deploy/compose/check-env-agreement.sh --fix`, the bring-up, `check` again.
+   `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` again.
 6. `./deploy/compose/operator.sh secrets rotate`: every row onto the new key, one row at a time,
    under the row's lock, written only if it still holds what was read, so a pass writing a
    Cirrux token back at the same moment is never overwritten. It prints counts per column, and
@@ -956,7 +985,8 @@ No E2E lane rotates a key, and `rotate-secret-key.sh` refuses to run `begin` or 
    again: it carries on. It exits 1 while a readable row is left behind.
 7. `./deploy/compose/operator.sh secrets`: per column, *format 2 under the current key* for every
    row, *under the previous key: 0*, *format 1: 0*, apart from rows no key reads, listed.
-8. Lift the hold. A pass succeeds (`./deploy/compose/live-pass-check.sh` on live).
+8. Lift the hold. A pass succeeds (`./deploy/compose/live-pass-check.sh` on live; on the OTA
+   stack, an E2E (managed) run on `main`).
 9. When no copy of the databases needs the old key: `./deploy/compose/rotate-secret-key.sh retire
    --dry-run`, then `retire`. It refuses while a row needs the previous key, and while a copy is
    kept in `copy-before-update`'s directory: that copy holds rows under the old key, and restored
@@ -980,7 +1010,7 @@ again. Then `begin` at once, from step 3.
 | The job stopped halfway | Run it again; both keys are held, everything reads |
 | A row changed under the job | Counted; run it again |
 | A row no key reads | Lost before the rotation: the credential is entered again |
-| `check` says the api and the worker differ | `check-env-agreement.sh --fix`, the bring-up, `check` |
+| `check` says the api and the worker differ | `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` |
 | The new key is lost while the old one is still held | Restore the copy taken at `begin`; the old key reads it |
 | Anything nobody foresaw, before `retire` | Swap the two values in `.env`, the bring-up, `operator.sh secrets rotate`: every row moves back under the old key, in format 2 |
 

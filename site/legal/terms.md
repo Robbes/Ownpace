@@ -604,13 +604,21 @@
   rest of §6 stands: the tier is still derived from use, and a year paid ahead still costs six
   months' price. The Last updated line moved to 2026-12-06, in both languages; ACCEPTED_WORDS
   re-pins both files under 1.0. Question 28 has a line for it.
+
+  Still 1.0, edited in place on 2026-12-19, on the owner's word that day. Asked whether four parked
+  wording changes go in now or after the lawyer, the owner answered: "D: yes and now". Nobody had
+  accepted any version. One is this text's, in Dutch only: §6 and §8 of terms.nl.md name the free
+  plan Gratis, where they said Free, as the Dutch site, app and mails do since the owner's decision
+  of 2026-11-24 (workplan 0180 L2). §6's bullet opens "Gratis is gratis", as the pricing page does.
+  The English is unchanged but for its Last updated line, which moved to 2026-12-19 with the
+  Dutch; ACCEPTED_WORDS re-pins both files under 1.0.
 -->
 
 # Terms of service
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-12-06
+**Last updated:** 2026-12-19
 
 > **These terms do not govern the software.** Ownpace is open source under the Apache
 > License 2.0, and running it yourself is governed by that licence, not by these terms. These

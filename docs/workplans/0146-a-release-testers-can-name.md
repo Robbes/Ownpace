@@ -2,7 +2,189 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-21: alpha.37 is tagged and published (T2).** The Release tagged alpha.37 on 2026-12-21 at
+21:20 UTC, at C (`6100ffa9`, the fold, #2451), in Release run 50901422870, after its preflight (run
+50901202124) and the owner's approval. Its tag message names *Proved by: CI run #7453, Security Scan
+run #7720 on main, its image scan, Security Scan run #7721, windows-payload run #129* and the gate
+scan, run 50901663480. The release is published as a prerelease with its ten assets, and its verify
+passed at 21:26 UTC. Live deployed it on the morning of 2026-12-22, before the first invitation
+(0132).
+
+**2026-12-21: alpha.37 folded (T2), its nights waived in the owner's standing words (T4).**
+`[Unreleased]` is folded into `0.2.0-alpha.37`, dated 2026-12-21, and `package.json`, the API
+description's `info.version` and `scripts/release-line.json` name it. It carries the texts the first
+testers accept, approved by the owner on 2026-12-21 with one word changed (#2417), and the
+operator's numbers on the Support page, the website's visits a day among them (#2450). Managed
+migration 0073 is its one migration: the website's day totals, totals only, and two views only an
+operator reads. No ledger migration, and no job schema version (49) or pg-boss version moved since
+alpha.36. Not in it: Zitadel v4.22.1 (#2375), after the launch, and CVE-2026-97047's four accept
+entries (#2449), which wait for the scheduled image scan of 2026-12-22.
+- **The nights.** On 2026-12-21 the owner wrote: *"For what it matters, ik waive all nights for
+  alpha releases."* `v0.2.0-alpha.37` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with
+  those words, in this pull request, as each alpha's fold will from now on; both list guards name
+  it, and `v0.2.0-alpha.38` is now the version a waiver is refused for; `docs/release.md` lists it.
+  It waives the nights and nothing else: the commit, the gates and the E2E runs in their place are
+  read as for alpha.36.
+- **Live, the morning of 2026-12-22, before the first invitation.** The owner: *"We launch Tuesday
+  morning"*, and *"Deploy alpha.37 tomorrow morning before go-live."* Live goes from alpha.33 to
+  alpha.37 in one deploy, past alpha.34, alpha.35 and alpha.36 (the owner, 2026-12-21: *"Skip 34:
+  yes"*; for alpha.35, *"Can i skip this deployment?"*, answered yes; for alpha.36, *"We skip the
+  deploy for now."*). One way: pg-boss from 12.41.0 to 12.43.0 and the job schema from 48 to 49
+  (alpha.35), and managed migration 0073; each database restarts once on its renamed image. The copy
+  before alpha.33 is on day 3 of at most 7 that morning and not yet proven, so the take keeps it and
+  takes no second copy: until a pass after the deploy proves it, or the daily duties of 2026-12-26
+  delete it, the way back is that copy, of alpha.30's databases, a trade the owner accepted the same
+  day: *"Yes"*.
+- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.37's waiver is in it,
+  so nothing merges after C.
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one at
+  a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill from
+  alpha.36 would be vacuous (no ledger migration since alpha.36, and no carry-over), so Release
+  lists it as not checked (docs/release.md §1).
+
+**2026-12-21: alpha.36 is tagged and published (T2).** The Release tagged alpha.36 on 2026-12-21 at
+16:58 UTC, at C (`0ad2341f`, the fold, #2448), in Release run 50851560313, after the owner's
+approval. Its tag message names *Proved by: CI run #7444, Security Scan run #7708 on main, its image
+scan, Security Scan run #7709, windows-payload run #127* and the gate scan, run 50851897745. The
+release is published as a prerelease with its ten assets, and its verify passed at 17:03 UTC. Live
+runs alpha.33 and skips alpha.36 as well (the owner, 2026-12-21: *"We skip the deploy for now."*).
+
+**2026-12-21: alpha.36 folded (T2), its nights waived in the owner's words (T4).** `[Unreleased]`
+is folded into `0.2.0-alpha.36`, dated 2026-12-21, and `package.json`, the API description's
+`info.version` and `scripts/release-line.json` name it. It carries the last of Alpine's accepted
+findings out (#2447): GoAccess takes BusyBox at 1.38.0-r12 or later, Alpine 3.25's fix, which its
+arm64 build took at 1.38.0-r13, and the databases' two krb5-libs entries went, since the image
+scans of their new base read no such finding. No ledger or managed migration, no job schema
+version (49) and no pg-boss version moved since alpha.35. Not in it: Zitadel v4.22.1 (#2375), which
+waits for the owner's count, and the legal texts (#2417), which wait for the owner's reading.
+- **The nights.** On 2026-12-21, after alpha.35's tag, the owner wrote: *"I waive all nights for
+  the next alpha."* `v0.2.0-alpha.36` joins `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with
+  those words, in this pull request; both list guards name it, and `v0.2.0-alpha.37` is now the
+  version a waiver is refused for; `docs/release.md` lists it. It waives the nights and nothing
+  else: the commit, the gates and the E2E runs in their place are read as for alpha.35.
+- **Live skips alpha.35.** The owner asked the same day: *"Can i skip this deployment?"* The answer
+  was yes, since skipping costs nothing: live's deploy waits until the daily duties of 2026-12-26
+  delete the copy before alpha.33 (0132), and alpha.36 is ready before then. So live goes from
+  alpha.33 to alpha.36 in one deploy, one-way as alpha.35's would have been: pg-boss from 12.41.0
+  to 12.43.0, the job schema from 48 to 49, and each database restarts once on its renamed image.
+- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.36's waiver is in it,
+  so nothing merges after C.
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
+  at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
+  from alpha.35 would be vacuous (no ledger migration since alpha.35, and no carry-over), so Release
+  lists it as not checked (docs/release.md §1).
+
+**2026-12-21: alpha.35 is tagged and published (T2).** The Release tagged alpha.35 on 2026-12-21
+at 14:18 UTC, at C (`4eaa6c10`, the fold, #2446), in Release run 50819997038, after its preflight
+(run 50819690718) and the owner's approval. Its tag message names *Proved by: CI run #7438,
+Security Scan run #7698 on main, its image scan, Security Scan run #7699, windows-payload run #125*
+and the gate scan, run 50820268643. The release is published as a prerelease with its ten assets,
+and its verify passed at 14:24 UTC. Live runs alpha.33; 0132 plans its deploy of alpha.35 after the
+daily duties of 2026-12-26.
+
+**2026-12-21: alpha.35 folded (T2), its nights waived in the owner's words (T4).** `[Unreleased]`
+is folded into `0.2.0-alpha.35`, dated 2026-12-21, and `package.json`, the API description's
+`info.version` and `scripts/release-line.json` name it. It carries what alpha.34 left waiting: the
+image updates in one change (#2445, carrying #2400, #2419, #2420, #2421, #2429 and #2440), with
+BusyBox 1.37.0-r35 or later in the five images built on Alpine 3.24 and their thirty accepted
+BusyBox findings taken out, nginx 1.31.11, PgBouncer 1.26.2, GoAccess on Alpine 3.25.1 and both
+databases on PostgreSQL 18.7's Alpine 3.24 build, named by its line, built and started on arm64 too
+in a pull request that changes them; and pg-boss 12.43.0 with job schema 49, one way (#2443,
+carrying #2428). With them: PGlite 0.6.3 and pglite-tools 0.5.3 (#2442), TypeScript 7.1.2
+(#2435), Dependabot's npm group (#2437) and @azure/msal-node 7.2.5 (#2444), and a test-only change
+(#2441). No ledger or managed migration moved since alpha.34. Not in it: Zitadel v4.22.1 (#2375),
+which waits for the owner's count, and the legal texts (#2417), which wait for the owner's reading.
+- **alpha.34 is tagged.** The Release tagged alpha.34 on 2026-12-21 at 07:03 UTC, at C
+  (`ea360f62`, #2436; Release run 50747136746), and published it as a prerelease; its verify
+  passed.
+- **The nights.** On 2026-12-21 the owner wrote: *"Just continue with the next alpha. I waive the
+  nights and waiting, build efficient. Work autonomously."* `v0.2.0-alpha.35` joins
+  `WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words, in this pull request; both
+  list guards name it, and `v0.2.0-alpha.36` is now the version a waiver is refused for;
+  `docs/release.md` lists it. It waives the nights and nothing else: the commit, the gates and the
+  E2E runs in their place are read as for alpha.34.
+- **Live skips alpha.34**, on the owner's word of 2026-12-21: *"Skip 34: yes"*. Its deploy from
+  alpha.33 takes pg-boss from 12.41.0 to 12.43.0 and the job schema from 48 to 49, so it is
+  one-way, and each database restarts once on its renamed image. 0132 plans it after the daily
+  duties of 2026-12-26 delete the copy before alpha.33, so that its own copy is of alpha.33's
+  databases.
+- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.35's waiver is in it,
+  so nothing merges after C.
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
+  at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
+  from alpha.34 would be vacuous (no ledger migration since alpha.34, and no carry-over), so Release
+  lists it as not checked (docs/release.md §1).
+
+**2026-12-20: alpha.34 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.34`, dated
+2026-12-20, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries the outside check of 2026-12-20, its thirteen true
+findings fixed and `POST /api/billing/payment-methods` retired (#2433, 0006 §AD); live's deploy
+building the images a tag builds on the machine (#2413); the scan of the running API failing a
+pull request (#2412); the image scan's report job (#2410); every CI job's time limit (#2411);
+Dependabot's npm group with imapflow 2.15.0 and nodemailer 10.6.7 (#2424) and its actions group
+(#2423); the appliance's mapping mounted where it reads it (#2427); `check-env-agreement.sh --fix`
+through a linked `.env` (#2430); and the tester guide's and the breach procedure's words (#2426).
+No ledger or managed migration, no job schema version (48) and no pg-boss version moved since
+alpha.33. Not in it: the Alpine fixes (#2400, with #2429), which wait for Alpine's aarch64 index;
+pg-boss 12.42.1 and job schema 49 (#2428), which wait for the owner's word; Zitadel v4.22.1
+(#2375), which waits for the owner's count; and the legal texts (#2417), which wait for the
+owner's reading.
+- **The nights.** alpha.34's were waived on 2026-12-19 (#2415). On 2026-12-20 the owner wrote:
+  *"Ok, continue autonomously. I waive the nights and other waiting."* Nothing else in alpha.34's
+  way waits on a waiver.
+- **Live's deploy from alpha.33** moves no migration. The copy before alpha.33 is kept, and from
+  its last day, 2026-12-24 at 18:12 UTC, every deploy but alpha.30's refuses until the daily duties
+  of 2026-12-26 delete it (0132). So alpha.34 goes to live before that day, or after those duties.
+- **C was this fold's squash** (`4ef58756`), and its image scan refused it: the site's nginx, the
+  pooler and both databases have no report, since their builds took BusyBox at an exact build
+  Alpine's mirror no longer serves (0119, 2026-12-20). C is now the squash of their fix (#2436),
+  and `main` is frozen from it to the tag. alpha.34's waiver is on `main` already (#2415).
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
+  at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
+  from alpha.33 would be vacuous (no migration since alpha.33), so Release lists it as not checked
+  (docs/release.md §1).
+
+**2026-12-20: live runs `v0.2.0-alpha.33`, deployed the evening of its tag (T6).** The deploy,
+one-way over alpha.30, its copy of alpha.30's databases, and the first daily duties after it
+are in 0132's Status.
+
+**2026-12-19: alpha.34's counted nights waived, in the owner's words (T4).** On the morning of
+2026-12-19 the owner answered a numbered list. Its item E asked whether alpha.34's counted nights
+are waived again, or the 30-hour gap between two counted nights widened, since this week's
+scheduled runs started 3 to 20 hours late. The answer: *"E: waived"*. `v0.2.0-alpha.34` joins
+`WAIVER_VERSIONS` in `scripts/release-nights.mjs` with those words; both list guards name it,
+and `v0.2.0-alpha.35` is now the version a waiver is refused for; `docs/release.md` lists it. It
+waives the nights and nothing else: the commit, the gates and the E2E runs in their place are read
+as for alpha.33. The gap of 30 hours is not changed.
+- **After alpha.33's tag.** The Release tagged alpha.33 on 2026-12-19 at 16:47 UTC, at C
+  (`f61efd16`, the fold below; Release run 50512900916), without the Alpine fixes, on the owner's
+  *"Accept, tag now"*. This merged after the tag, so `main` did not move under alpha.33's last pull
+  request and its fold.
+
+**2026-12-19: alpha.33 folded (T2).** `[Unreleased]` is folded into `0.2.0-alpha.33`, dated
+2026-12-19, and `package.json`, the API description's `info.version` and
+`scripts/release-line.json` name it. It carries Node 26.15.0 with helmet 9.0.0, Dependabot's npm
+group and semver 7.8.6, with the 34 BusyBox and krb5 findings accepted to 2027-01-02 on the owner's
+*"Accept, tag now"* of 2026-12-19 (#2418); the issue the image scan keeps while a release would be
+refused (#2403); Go's December findings accepted in Zitadel's and Gatus's images to 2027-01-17
+(#2405); the breach procedure's *Keys* section (#2408); `SECURITY.md`'s browser and supply-chain
+lines and the README's *Status* (#2409); CodeQL's action 4.39.6 (#2394) and a test-only change
+(#2392). The Alpine fixes, with Alpine's packages at minimum versions (the owner's *"B:minimum"*),
+wait in #2400 for Alpine's aarch64 index, and the next release takes them. No ledger or managed
+migration, no job schema version (48) and no pg-boss version moved since alpha.32.
+- **Live goes from alpha.30 to alpha.33**, past alpha.31 and alpha.32, on the owner's word of
+  2026-12-18: *"Skip 32: yes"*. Its deploy applies ledger 0076 and managed 0071 and 0072, takes
+  pg-boss from 12.40.1 to 12.41.0, and stored credentials are written in format 2 from then on,
+  so it is one-way, as alpha.32's would have been from alpha.30. The database, the pooler and the
+  site's nginx keep alpha.30's images, which are on the machine.
+- **C is this fold's squash**, and `main` is frozen from it to the tag. alpha.33's waiver is on
+  `main` already (#2407), so nothing merges after C.
+- **Owed at C before the dispatch:** its push runs, the Windows run of C, the three E2E lanes one
+  at a time, and the image scan dispatched on `main` at C after C's Images run. The upgrade drill
+  from alpha.32 would be vacuous (no migration since alpha.32, and no carry-over), so Release lists
+  it as not checked (docs/release.md §1).
 
 **2026-12-18: alpha.33's counted nights waived, in the owner's words (T4).** Asked on 2026-12-18
 whether live skips alpha.32 and goes from alpha.30 straight to alpha.33, the owner answered

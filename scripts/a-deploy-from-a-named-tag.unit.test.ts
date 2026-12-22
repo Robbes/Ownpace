@@ -150,6 +150,39 @@
  *   the hold on, like any other check. And with the switch off, nothing about
  *   the site runs at all.
  *
+ *   It learns that an image cannot be built once the checkout has moved
+ *   (workplan 0132 T6, with 0119). Three images are built on the machine
+ *   itself, under names that end in the hash of their Dockerfile's
+ *   instructions: the database's and the pooler's (`managed.yml`) and the
+ *   site's nginx (`www.yml`). A release that changes one of those Dockerfiles
+ *   is a name the machine does not have, and the script found that out late:
+ *   the bring-up built the database's at its first step and the pooler's
+ *   after it, both after the checkout and inside the hold, and the site step
+ *   built the third after the release's migrations had been applied. Each
+ *   takes exact Alpine package versions, and Alpine's mirror keeps only a
+ *   package's newest build, so a build that passed on the day of the release
+ *   can fail days later. Live's deploys of alpha.28 and alpha.30 built them
+ *   by hand, by name, before the hold (0132's Status, R1b). Now the script
+ *   does, among its refusals: for each `image: localhost/…` the tag's
+ *   `managed.yml` names (and its `www.yml`, when the site is on) it asks the
+ *   machine by that name, and builds what is missing from the tag's own
+ *   Dockerfile, read from git's objects and handed to `docker build` on
+ *   standard input, before the database is asked, the copy is taken or the
+ *   checkout moves. A build that fails refuses the deploy, naming the image,
+ *   with Docker's last words and nothing moved; so do a machine that cannot
+ *   be asked (never taken for one without the image), a tag without the
+ *   Dockerfile, and a build that leaves the machine without the name. A run
+ *   that is then refused for the hold has built what was missing, so a run
+ *   before the hold opens builds outside it. A dry run builds nothing: it
+ *   names what the deploy would build, and says that it cannot say whether
+ *   that build passes. What the script does not read as one Dockerfile's
+ *   whole build (a name the environment fills in part, a service in a
+ *   profile, no `build:` or one that is not one directory, a Dockerfile with
+ *   COPY, ADD or a mount) it leaves as before, to the `up` after the
+ *   checkout, and says so. A name two services run is built for the one a
+ *   build can be made for, whichever stands first. And this checkout's three
+ *   are read: a machine with none of them builds exactly the three.
+ *
  * HOW IT RUNS. Every case builds a checkout of its own: a real git repository
  * with a bare `origin` beside it, whose commits carry the script under test,
  * the two helpers it sources, the real `managed.yml`, one file in each
@@ -180,6 +213,12 @@
  * `site/dist` on 127.0.0.1 once that `up` ran, as nginx would. One case builds
  * the real `site/` from its tag, with the real count, or the real full
  * build's verdict when that count is 0.
+ *
+ * For the images built on the machine, the `docker` stub answers
+ * `image ls --quiet <name>` from a list of the names the machine has, which
+ * starts as the running release's own, and records a `build`: its command
+ * line, the Dockerfile it was handed on standard input and the commit checked
+ * out while it ran. A build that passes adds its name to the list.
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
@@ -277,6 +316,8 @@ const API_ID = 'a91e0001';
  * NODE_ENV `compose ps -q api` and `container inspect` of that id, and for the
  * site `ps` of a project's `www` containers (never the whole daemon),
  * `inspect` of the site's container, and `compose -p ownpace-live-www … up`.
+ * And for the images built on the machine, `image ls --quiet <name>` and
+ * `build --progress=plain --tag <name> -`.
  * Nothing else: an exec into the api is refused (0146 T13a).
  */
 const DOCKER_STUB = `#!/usr/bin/env bash
@@ -335,6 +376,34 @@ case "$1" in
     [ "\${*: -1}" = ownpace-live-worker ] || { echo "docker stub: unexpected $1: $*" >&2; exit 92; }
     [ "$1" = stop ] || : >"$STUB_LOG.worker-gone"
     exit "\${STUB_WORKER_STOP_EXIT:-0}"
+    ;;
+  image)
+    # Whether the machine has an image, asked by its whole name: the names in
+    # STUB_IMAGES, one a line. Its id when it does, nothing when it does not;
+    # a daemon that cannot be asked fails the call, which is neither.
+    [ "$2" = ls ] && [ "$3" = --quiet ] && [ "$#" -eq 4 ] || { echo "docker stub: unexpected image call: $*" >&2; exit 91; }
+    if [ -n "\${STUB_IMAGES_FAIL:-}" ]; then echo 'Cannot connect to the Docker daemon' >&2; exit 1; fi
+    if grep -qxF -- "$4" "$STUB_IMAGES"; then echo 5ca1ab1e0001; fi
+    exit 0
+    ;;
+  build)
+    # An image built by name from the Dockerfile on standard input and nothing
+    # else: no context, no file. The Dockerfile it was handed is kept under
+    # the name, with the commit checked out while it ran. STUB_BUILD_FAIL
+    # names the images whose build fails, saying STUB_BUILD_WORDS;
+    # STUB_BUILD_NOT_KEPT builds and leaves the machine without the name.
+    [ "$2" = --progress=plain ] && [ "$3" = --tag ] && [ "$5" = - ] && [ "$#" -eq 5 ] || { echo "docker stub: unexpected build: $*" >&2; exit 90; }
+    kept="$STUB_BUILDS/\${4//\\//_}"
+    cat >"$kept"
+    git -C "$STUB_WORK" rev-parse HEAD >"$kept.head"
+    case ",\${STUB_BUILD_FAIL:-}," in
+      *",$4,"*)
+        printf '%s\\n' "\${STUB_BUILD_WORDS:-ERROR: failed to solve: the build did not complete successfully: exit code: 1}" >&2
+        exit 1
+        ;;
+    esac
+    [ -n "\${STUB_BUILD_NOT_KEPT:-}" ] || printf '%s\\n' "$4" >>"$STUB_IMAGES"
+    exit 0
     ;;
   compose) shift ;;
   *) echo "docker stub: unexpected call: $*" >&2; exit 98 ;;
@@ -651,6 +720,8 @@ interface Release {
   template?: (text: string) => string;
   /** Take scripts/app-headers.mjs and scripts/nginx-config.mjs out at this commit, as a tag cut before 0158 T4. */
   noHeaderReader?: boolean;
+  /** www.yml changed at this commit, after its container's name. */
+  www?: (yml: string) => string;
 }
 
 interface Stage {
@@ -663,6 +734,10 @@ interface Stage {
   deployLog: string;
   /** Made by the docker stub when the site is brought up. */
   siteUp: string;
+  /** The names of the images the machine has, one a line: what the docker stub answers `image ls` from. */
+  images: string;
+  /** Where the docker stub keeps the Dockerfile each `build` was handed, and the commit checked out then. */
+  builds: string;
   env: NodeJS.ProcessEnv;
   commit: Record<string, string>;
 }
@@ -834,6 +909,32 @@ function ghcrTrigger(yml: string): string {
   return back;
 }
 
+/**
+ * The images a compose file names that are built on the machine: its
+ * `image: localhost/…` lines whose name is written out in full.
+ */
+function localImages(yml: string): string[] {
+  return [...yml.matchAll(/^[ \t]*image:[ \t]*(localhost\/[a-z0-9._/-]+:[A-Za-z0-9._-]+)[ \t]*$/gm)].map((m) => m[1]!);
+}
+
+/** The one image of that repository a compose file names, `localhost/<repo>:…`. */
+function localImage(yml: string, repo: string): string {
+  const found = localImages(yml).filter((name) => name.startsWith(`localhost/${repo}:`));
+  if (found.length !== 1) throw new Error(`the file names ${found.length} images localhost/${repo}:…, not one: this fixture needs a look`);
+  return found[0]!;
+}
+
+/**
+ * A compose file with one of its local builds under another name, as a
+ * changed Dockerfile gives it: the twelve hex digits at the name's end, which
+ * are the hash of that Dockerfile's instructions.
+ */
+function moveLocalImage(yml: string, repo: 'postgres' | 'pgbouncer' | 'nginx', hash: string): string {
+  const moved = yml.replace(new RegExp(`^([ \\t]*image:[ \\t]*localhost/${repo}:\\S+-)[0-9a-f]{12}[ \\t]*$`, 'm'), `$1${hash}`);
+  if (moved === yml) throw new Error(`the file has no image: localhost/${repo}:…-<12 hex> line this fixture knows how to move`);
+  return moved;
+}
+
 /** managed.yml with another hash in the Trigger.dev builds' names: their Dockerfiles changed, the version did not. */
 function moveTriggerBuild(yml: string): string {
   const moved = yml.replace(/(localhost\/(?:trigger\.dev|supervisor):\$\{TRIGGER_IMAGE_TAG:-v[0-9.]+\})-[0-9a-f]{12}/g, '$1-0123456789ab');
@@ -891,6 +992,8 @@ function stage(opts: StageOptions = {}): Stage {
     writeFileSync(join(work, rel), body);
   }
   writeFileSync(join(compose, 'www.yml'), wwwYml());
+  // The machine runs this release, so it has each image the release builds on it.
+  const machineHas = [...localImages(readFileSync(join(compose, 'managed.yml'), 'utf8')), ...localImages(wwwYml())];
   writeExec(join(compose, 'bootstrap-managed.sh'), BOOTSTRAP_STUB);
   writeExec(join(compose, 'exposure-check.sh'), EXPOSURE_STUB);
   writeExec(join(compose, 'copy-before-update.sh'), COPY_STUB);
@@ -942,7 +1045,7 @@ function stage(opts: StageOptions = {}): Stage {
       writeFileSync(join(work, rel), body);
     }
     for (const f of r.omit ?? []) rmSync(join(compose, f));
-    writeFileSync(join(compose, 'www.yml'), wwwYml(r.fixedSiteName));
+    writeFileSync(join(compose, 'www.yml'), r.www ? r.www(wwwYml(r.fixedSiteName)) : wwwYml(r.fixedSiteName));
     if (r.realSite) {
       rmSync(siteDir, { recursive: true, force: true });
       cpSync(join(REPO_ROOT, 'site'), siteDir, {
@@ -999,6 +1102,10 @@ function stage(opts: StageOptions = {}): Stage {
   const persist = join(root, '.persistent', 'ownpace-live');
   const deployLog = join(persist, 'deploys.log');
   const siteUp = join(root, 'site-is-up');
+  const images = join(root, 'images-on-the-machine');
+  writeFileSync(images, machineHas.map((name) => `${name}\n`).join(''));
+  const builds = join(root, 'builds');
+  mkdirSync(builds);
 
   const env: NodeJS.ProcessEnv = {
     ...gitEnv(root),
@@ -1008,13 +1115,16 @@ function stage(opts: StageOptions = {}): Stage {
     STUB_HTTP: http,
     STUB_SITE_UP: siteUp,
     STUB_SITE_DIST: join(work, 'site', 'dist'),
+    STUB_IMAGES: images,
+    STUB_BUILDS: builds,
+    STUB_WORK: work,
     // A superuser, one open hold fifteen minutes old, nothing in flight.
     STUB_PSQL_ANSWER: 'yes|1|900|0|-\n',
     DEPLOY_LIVE_CHECK_TRIES: '1',
     DEPLOY_LIVE_CHECK_INTERVAL: '0',
     DEPLOY_LIVE_SITE_WAIT: '0',
   };
-  const s: Stage = { root, work, compose, log, sqlLog, http, deployLog, siteUp, env, commit };
+  const s: Stage = { root, work, compose, log, sqlLog, http, deployLog, siteUp, images, builds, env, commit };
 
   // The app answers as the next release, when there is one: the API and the
   // web app's own build alike (0145).
@@ -1489,7 +1599,10 @@ describe('a stack, a checkout or a moment that is not ready is refused, and noth
       const r = run(s, [NEXT.tag], { STUB_PROJECT: 'ownpace-managed' });
       expect(r.status, r.out).toBe(1);
       expect(r.out).toContain("docker compose reports the project 'ownpace-managed', and this checkout chooses 'ownpace-live'");
+      // Before it, the machine is asked for the images the tag builds on it,
+      // each by its name: a question to the daemon, of no project.
       expect(called(s, 'docker')).toEqual([
+        ...localImages(readFileSync(join(COMPOSE_DIR, 'managed.yml'), 'utf8')).map((name) => `docker image ls --quiet ${name}`),
         `docker compose -f ${join(s.compose, 'managed.yml')} --env-file ${join(s.compose, '.env')} config`,
       ]);
       expect(called(s, 'psql'), 'the database was read').toEqual([]);
@@ -3761,6 +3874,436 @@ describe("the site, www.ownpace.eu: built from the tag and served as ownpace-liv
       expect(header, `the header of ${SCRIPT} says ${word}`).toContain(word);
     }
   });
+});
+
+// ---------------------------------------------------------------------------
+// The images built on the machine (workplan 0132 T6, with 0119)
+// ---------------------------------------------------------------------------
+
+/**
+ * THE IMAGES A TAG BUILDS ON THE MACHINE, BUILT BEFORE ANYTHING MOVES. The
+ * database's, the pooler's and the site's nginx are built here, each under a
+ * name that ends in the hash of its Dockerfile's instructions, so a changed
+ * Dockerfile is a name the machine does not have. The bring-up and the site
+ * step built such an image where they first needed it: inside the hold, and
+ * for the site after the migrations. The script now asks for each by name
+ * among its refusals and builds what is missing from the tag's Dockerfile,
+ * out of git's objects; a build that fails is a refusal, with nothing moved.
+ */
+describe('the images a tag builds on this machine: built before anything moves, or the deploy is refused (0132 T6, with 0119)', () => {
+  const REAL_MANAGED = readFileSync(join(COMPOSE_DIR, 'managed.yml'), 'utf8');
+  /** The hash a changed Dockerfile gives its image's name, in these cases. */
+  const HASH = '0a1b2c3d4e5f';
+  /** A Dockerfile as the three are: a base by its digest and RUN lines, and nothing read from beside it. */
+  const dockerfile = (what: string): string =>
+    `# ${what}. No COPY, no ADD and no --mount: the name is the content.\nFROM alpine:3.24.4@sha256:${'5a'.repeat(32)}\nRUN echo '${what}'\nUSER 70:70\n`;
+  const DB_NEW = localImage(moveLocalImage(REAL_MANAGED, 'postgres', HASH), 'postgres');
+  const POOLER_NEW = localImage(moveLocalImage(REAL_MANAGED, 'pgbouncer', HASH), 'pgbouncer');
+  const SITE_NEW = localImage(moveLocalImage(wwwYml(), 'nginx', HASH), 'nginx');
+  const DB_DOCKERFILE = 'deploy/compose/postgres/Dockerfile';
+  /** A release whose database Dockerfile changed, and its image's name with it. */
+  const DB_MOVED: Release = {
+    ...NEXT,
+    yml: (y) => moveLocalImage(y, 'postgres', HASH),
+    files: { [DB_DOCKERFILE]: dockerfile("the tag's database") },
+  };
+  const MODES: Array<[string, string[]]> = [
+    ['deploy', [NEXT.tag]],
+    ['dry run', ['--dry-run', NEXT.tag]],
+  ];
+  /** The names the machine was asked for, in order. */
+  const asked = (s: Stage): string[] =>
+    called(s, 'docker')
+      .filter((l) => l.startsWith('docker image '))
+      .map((l) => l.replace(/^docker image ls --quiet /, ''));
+  const builds = (s: Stage): string[] => called(s, 'docker').filter((l) => l.startsWith('docker build '));
+  const buildLine = (name: string): string => `docker build --progress=plain --tag ${name} -`;
+  /** The Dockerfile the build of that image was handed on standard input, and the commit checked out while it ran. */
+  const handed = (s: Stage, name: string): { dockerfile: string; head: string } => {
+    const kept = join(s.builds, name.replace(/\//g, '_'));
+    return { dockerfile: readFileSync(kept, 'utf8'), head: readFileSync(`${kept}.head`, 'utf8').trim() };
+  };
+  const firstCall = (s: Stage, what: string): number => calls(s).findIndex((l) => l.startsWith(`${what} `));
+
+  it(
+    'a machine that has each of them: asked for by name before the database is, none built, and the deploy takes',
+    () => {
+      const s = stage({ releases: [NEXT] });
+      const r = run(s, [NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      // The database's and the pooler's, as managed.yml names them.
+      expect(asked(s)).toEqual(localImages(REAL_MANAGED));
+      expect(asked(s).map((name) => name.replace(/:.*$/, ''))).toEqual(['localhost/postgres', 'localhost/pgbouncer']);
+      expect(builds(s)).toEqual([]);
+      expect(r.out).toContain('(image: localhost/… in managed.yml), each asked for by its name:');
+      for (const name of asked(s)) expect(r.out).toContain(`[deploy-live]   ${name}: here`);
+      const lastAsked = calls(s).reduce((at, l, i) => (l.startsWith('docker image ') ? i : at), -1);
+      expect(lastAsked).toBeLessThan(firstCall(s, 'psql'));
+      expect(r.out).toMatch(/the deploy took/);
+      expect(r.out).not.toMatch(/no image was built|not built now|not asked for/);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "the site's image is the site's: with the switch off it is not asked for, and a machine without it deploys the app",
+    () => {
+      // www.yml at the tag names an image the machine does not have, and the tag has no Dockerfile for it.
+      const s = stage({ releases: [{ ...NEXT, www: (y) => moveLocalImage(y, 'nginx', HASH) }] });
+      const r = run(s, [NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(asked(s)).toEqual(localImages(REAL_MANAGED));
+      expect(builds(s)).toEqual([]);
+      expect(r.out).not.toContain('localhost/nginx');
+      expect(r.out).toMatch(/the deploy took/);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "a tag whose database Dockerfile changed: its image is built by name from the tag's Dockerfile, on standard input, before the database is asked, the copy taken or the checkout moved",
+    () => {
+      const s = stage({
+        runningFiles: { [DB_DOCKERFILE]: dockerfile("the running release's database") },
+        releases: [DB_MOVED],
+      });
+      const r = run(s, [NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(builds(s)).toEqual([buildLine(DB_NEW)]);
+      // The tag's Dockerfile, out of git's objects: the checkout still held the running release's.
+      const was = handed(s, DB_NEW);
+      expect(was.dockerfile).toBe(dockerfile("the tag's database"));
+      expect(was.head, 'the checkout had moved when the image was built').toBe(s.commit[RUNNING.tag]);
+      const built = calls(s).indexOf(buildLine(DB_NEW));
+      for (const later of ['psql', 'copy-before-update', 'pnpm', 'bootstrap']) {
+        expect(firstCall(s, later), `${later} was never called`).toBeGreaterThan(-1);
+        expect(built, `the image was built after ${later}`).toBeLessThan(firstCall(s, later));
+      }
+      expect(r.out).toContain(
+        `[deploy-live]   ${DB_NEW}: not here; building it from ${DB_DOCKERFILE} at ${NEXT.tag}, read from git's objects`,
+      );
+      expect(r.out).toContain(`[deploy-live]   ${DB_NEW}: built`);
+      expect(r.out).toContain(`[deploy-live]   ${localImage(REAL_MANAGED, 'pgbouncer')}: here`);
+      expect(r.out).toMatch(/the deploy took/);
+      // The machine has it now: run again, the deploy builds nothing.
+      const again = run(s, [NEXT.tag]);
+      expect(again.status, again.out).toBe(0);
+      expect(again.out).toContain(`[deploy-live]   ${DB_NEW}: here`);
+      expect(builds(s)).toEqual([buildLine(DB_NEW)]);
+    },
+    CASE_MS,
+  );
+
+  it(
+    'the dry run of that tag builds nothing: it names the image the deploy would build, and says that it cannot say whether the build passes',
+    () => {
+      const s = stage({ releases: [DB_MOVED] });
+      const r = run(s, ['--dry-run', NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(builds(s)).toEqual([]);
+      expect(asked(s)).toEqual([DB_NEW, localImage(REAL_MANAGED, 'pgbouncer')]);
+      expect(r.out).toContain(
+        `[deploy-live]   ${DB_NEW}: not here; the deploy would build it from ${DB_DOCKERFILE} at ${NEXT.tag}, before anything moves`,
+      );
+      expect(r.out).toContain(
+        `[deploy-live] dry run: no image was built. This machine does not have 1 of the images ${NEXT.tag} builds here (above). The deploy builds each before anything moves, and refuses, with nothing moved, when a build fails; whether one would fail, this dry run cannot say.`,
+      );
+      expect(r.out).toContain(`dry run: a deploy of ${NEXT.tag} now would be reversible.`);
+      expectNothingChanged(s, r.out, 'reads');
+      // A build that would fail is not found by it either: the deploy refuses it (below).
+      const failing = stage({ releases: [DB_MOVED] });
+      const dry = run(failing, ['--dry-run', NEXT.tag], { STUB_BUILD_FAIL: DB_NEW });
+      expect(dry.status, dry.out).toBe(0);
+      expect(builds(failing)).toEqual([]);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "a build that fails refuses the deploy, naming the image, with docker's last words and nothing moved",
+    () => {
+      // A machine address in the .env, which docker's words may name and the refusal may not.
+      const s = stage({ releases: [DB_MOVED], dotEnv: `${LIVE_ENV}WEB_BIND=${SITE_BIND}\n` });
+      const words = [
+        ...Array.from({ length: 60 }, (_, i) => `#7 0.${String(i + 1).padStart(3, '0')} step ${i + 1} of the build`),
+        `#7 1.204 fetching through ${SITE_BIND}: connection refused`,
+        "#7 1.310 Alpine's libxml2 2.13.9-r5 could not be installed: the mirror no longer serves those versions",
+        'ERROR: failed to solve: the build did not complete successfully: exit code: 1',
+      ].join('\n');
+      const r = run(s, [NEXT.tag], { STUB_BUILD_FAIL: DB_NEW, STUB_BUILD_WORDS: words });
+      expect(r.status, r.out).toBe(1);
+      expect(builds(s)).toEqual([buildLine(DB_NEW)]);
+      expect(r.out).toContain(
+        `[deploy-live] refused: ${DB_NEW} could not be built on this machine (docker's last words above), from ${DB_DOCKERFILE} at ${NEXT.tag}.`,
+      );
+      // Docker's own last lines, the Dockerfile's message among them, and not the whole build.
+      expect(r.out).toContain('the mirror no longer serves those versions');
+      expect(r.out).toContain('step 60 of the build');
+      expect(r.out).not.toContain('step 1 of the build');
+      // Without the machine's own address.
+      expect(r.out).toContain('fetching through <WEB_BIND>: connection refused');
+      expect(r.out).not.toContain(SITE_BIND);
+      // What to do, for either cause.
+      expect(r.out).toContain('dl-cdn.alpinelinux.org');
+      expect(r.out).toContain(`a pull request moves the versions ${DB_DOCKERFILE} names, and a new tag carries it`);
+      expect(r.out).toContain('[deploy-live] The checkout and the stack are as they were.');
+      expect(r.out).not.toMatch(/Built in this run/);
+      // Nothing moved, and nothing was asked of the database or copied.
+      expect(called(s, 'psql'), 'the database was read').toEqual([]);
+      expect(called(s, 'copy-before-update'), 'a copy was taken').toEqual([]);
+      expectNothingChanged(s, r.out, 'reads');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'two images to build and the second fails: the refusal says the first was built and is kept, and the next run builds only the second',
+    () => {
+      const both: Release = {
+        ...NEXT,
+        yml: (y) => moveLocalImage(moveLocalImage(y, 'postgres', HASH), 'pgbouncer', HASH),
+        files: {
+          [DB_DOCKERFILE]: dockerfile("the tag's database"),
+          'deploy/compose/pgbouncer/Dockerfile': dockerfile("the tag's pooler"),
+        },
+      };
+      const s = stage({ releases: [both] });
+      const r = run(s, [NEXT.tag], { STUB_BUILD_FAIL: POOLER_NEW });
+      expect(r.status, r.out).toBe(1);
+      expect(builds(s)).toEqual([buildLine(DB_NEW), buildLine(POOLER_NEW)]);
+      expect(handed(s, POOLER_NEW).dockerfile).toBe(dockerfile("the tag's pooler"));
+      expect(r.out).toContain(`[deploy-live] refused: ${POOLER_NEW} could not be built on this machine`);
+      expect(r.out).toContain(`Built in this run, and kept: ${DB_NEW}. The next run finds it here.`);
+      expectNothingChanged(s, r.out, 'reads');
+      const again = run(s, [NEXT.tag]);
+      expect(again.status, again.out).toBe(0);
+      expect(builds(s)).toEqual([buildLine(DB_NEW), buildLine(POOLER_NEW), buildLine(POOLER_NEW)]);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "with the site on, www.yml's image too: named by the dry run, and built by the deploy before the checkout, so the site step's up finds it",
+    () => {
+      const release: Release = {
+        ...NEXT,
+        www: (y) => moveLocalImage(y, 'nginx', HASH),
+        files: { 'deploy/compose/nginx/Dockerfile': dockerfile("the tag's nginx") },
+      };
+      const s = stage({ releases: [release], dotEnv: SITE_ENV });
+      const dry = run(s, ['--dry-run', NEXT.tag]);
+      expect(dry.status, dry.out).toBe(0);
+      expect(asked(s)).toEqual([...localImages(REAL_MANAGED), SITE_NEW]);
+      expect(dry.out).toContain('(image: localhost/… in managed.yml and www.yml)');
+      expect(dry.out).toContain(
+        `[deploy-live]   ${SITE_NEW}: not here; the deploy would build it from deploy/compose/nginx/Dockerfile at ${NEXT.tag}, before anything moves`,
+      );
+      expect(builds(s)).toEqual([]);
+
+      const r = run(s, [NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(builds(s)).toEqual([buildLine(SITE_NEW)]);
+      const was = handed(s, SITE_NEW);
+      expect(was.dockerfile).toBe(dockerfile("the tag's nginx"));
+      expect(was.head, 'the checkout had moved when the image was built').toBe(s.commit[RUNNING.tag]);
+      expect(calls(s).indexOf(buildLine(SITE_NEW))).toBeLessThan(firstCall(s, 'bootstrap'));
+      expect(r.out).toContain(`[deploy-live]   ${SITE_NEW}: built`);
+      expect(r.out).toMatch(/the deploy took/);
+    },
+    CASE_MS,
+  );
+
+  it.each<[string, string, RegExp]>([
+    ['before the hold opens', 'yes|0|-1|0|-\n', /no hold is open/],
+    ['under a hold a minute old', 'yes|1|60|0|-\n', /the hold began 1 minute\(s\) ago/],
+  ])(
+    'a run that is then refused for the hold has built what was missing, outside the hold, and the next run finds it here (%s)',
+    (_when, answer, refusal) => {
+      const s = stage({ releases: [DB_MOVED] });
+      // The database is asked after the images.
+      const r = run(s, [NEXT.tag], { STUB_PSQL_ANSWER: answer });
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toMatch(refusal);
+      expect(r.out).toContain(`[deploy-live]   ${DB_NEW}: built`);
+      expect(builds(s)).toEqual([buildLine(DB_NEW)]);
+      expect(calls(s).indexOf(buildLine(DB_NEW))).toBeLessThan(firstCall(s, 'psql'));
+      expectNothingChanged(s, r.out, 'reads');
+      const again = run(s, [NEXT.tag]);
+      expect(again.status, again.out).toBe(0);
+      expect(again.out).toContain(`[deploy-live]   ${DB_NEW}: here`);
+      expect(builds(s)).toEqual([buildLine(DB_NEW)]);
+    },
+    CASE_MS,
+  );
+
+  it(
+    'a tag that builds no image here, as a release from before these builds: nothing is asked for, and it says so',
+    () => {
+      const pulled = (y: string): string => {
+        const out = y
+          .replace(/^([ \t]*image:[ \t]*)localhost\/postgres:\S+$/m, '$1postgres:18.6-alpine')
+          .replace(/^([ \t]*image:[ \t]*)localhost\/pgbouncer:\S+$/m, '$1edoburu/pgbouncer:v1.25.0-p0');
+        if (localImages(out).length !== 0) throw new Error('managed.yml names an image built here that this fixture does not know');
+        return out;
+      };
+      const s = stage({ releases: [{ ...NEXT, yml: pulled }] });
+      const r = run(s, ['--dry-run', NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(asked(s)).toEqual([]);
+      expect(builds(s)).toEqual([]);
+      expect(r.out).toContain('[deploy-live]   none is named there');
+    },
+    CASE_MS,
+  );
+
+  it.each(MODES)(
+    'a machine that cannot be asked is never taken for one without the image (%s)',
+    (_mode, args) => {
+      const s = stage({ releases: [DB_MOVED] });
+      const r = run(s, args, { STUB_IMAGES_FAIL: '1' });
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toContain(`[deploy-live] refused: docker could not be asked whether this machine has the image ${DB_NEW} (above)`);
+      expect(r.out).not.toMatch(/not here|would build|building it/);
+      expect(builds(s)).toEqual([]);
+      expectNothingChanged(s, r.out, 'reads');
+    },
+    CASE_MS,
+  );
+
+  it.each(MODES)(
+    'a tag whose build names a directory without a Dockerfile: refused, naming the image and the path (%s)',
+    (_mode, args) => {
+      const s = stage({ releases: [{ ...NEXT, yml: (y) => moveLocalImage(y, 'postgres', HASH) }] });
+      const r = run(s, args);
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toContain(
+        `[deploy-live] refused: ${DB_NEW} is not on this machine, and ${NEXT.tag} has no ${DB_DOCKERFILE} to build it from`,
+      );
+      expect(builds(s)).toEqual([]);
+      expectNothingChanged(s, r.out, 'reads');
+    },
+    CASE_MS,
+  );
+
+  it(
+    'docker says it built, and the machine still has no image of that name: refused, since the bring-up would build it again inside the hold',
+    () => {
+      const s = stage({ releases: [DB_MOVED] });
+      const r = run(s, [NEXT.tag], { STUB_BUILD_NOT_KEPT: '1' });
+      expect(r.status, r.out).toBe(1);
+      expect(r.out).toContain(`[deploy-live] refused: docker built ${DB_NEW}, and this machine still has no image of that name`);
+      expect(r.out).not.toContain(`${DB_NEW}: built`);
+      expectNothingChanged(s, r.out, 'reads');
+    },
+    CASE_MS,
+  );
+
+  /** managed.yml changed at one exact place, or the fixture needs a look. */
+  const swap = (yml: string, from: string, to: string): string => {
+    if (yml.split(from).length !== 2) throw new Error(`managed.yml does not hold ${JSON.stringify(from)} exactly once`);
+    return yml.replace(from, to);
+  };
+  const copies = (line: string): Release => ({ ...DB_MOVED, files: { [DB_DOCKERFILE]: `${dockerfile("the tag's database")}${line}\n` } });
+  // [what, the release, what the script says of it, whether the machine is asked for the name]
+  const LEFT: Array<[string, Release, RegExp, boolean]> = [
+    [
+      'a name the environment fills in part',
+      { ...NEXT, yml: (y) => y.replace(/^([ \t]*image:[ \t]*localhost\/postgres:)\S+$/m, `$1\${POSTGRES_BUILD:-18.7}-${HASH}`) },
+      /localhost\/postgres:\$\{POSTGRES_BUILD:-18\.7\}-0a1b2c3d4e5f: not asked for: its name is not written out in full in managed\.yml\./,
+      false,
+    ],
+    [
+      'a service in a profile, which the bring-up starts only when asked',
+      { ...DB_MOVED, yml: (y) => swap(moveLocalImage(y, 'postgres', HASH), '    build: ./postgres\n', '    build: ./postgres\n    profiles: ["demo"]\n') },
+      /: not here, and not built now: its service is in a profile\./,
+      true,
+    ],
+    [
+      'an image with no build beside it',
+      { ...DB_MOVED, yml: (y) => swap(moveLocalImage(y, 'postgres', HASH), '    build: ./postgres\n', '') },
+      /: not here, and not built now: managed\.yml names no build beside it\./,
+      true,
+    ],
+    [
+      'a build that is a mapping, not one directory',
+      { ...DB_MOVED, yml: (y) => swap(moveLocalImage(y, 'postgres', HASH), '    build: ./postgres\n', '    build:\n      context: ./postgres\n') },
+      /: not here, and not built now: its build is not one directory beside managed\.yml \(build: \.\/<directory>\)\./,
+      true,
+    ],
+    ['a Dockerfile that copies a file from beside it', copies('COPY postgresql.conf /etc/postgresql/'), /: not here, and not built now: deploy\/compose\/postgres\/Dockerfile at v0\.2\.0-alpha\.2 reads files from beside it \(COPY, ADD or a mount\), so it is not the whole build\./, true],
+    ['a Dockerfile that adds one', copies('add extra.tar.gz /opt/'), /reads files from beside it/, true],
+    ['a Dockerfile that mounts its directory', copies('RUN --mount=type=bind,target=/src cp /src/x /x'), /reads files from beside it/, true],
+  ];
+
+  it.each(LEFT)(
+    'what is not one Dockerfile, read whole, is left as before, to the up after the checkout, and said: %s',
+    (_label, release, said, askedFor) => {
+      for (const [, args] of MODES) {
+        const s = stage({ releases: [release] });
+        const r = run(s, args);
+        expect(r.status, r.out).toBe(0);
+        expect(r.out).toMatch(said);
+        expect(r.out).toContain('As before, it is left to the up that starts its service, after the checkout.');
+        expect(asked(s).some((name) => name.startsWith('localhost/postgres:'))).toBe(askedFor);
+        expect(builds(s)).toEqual([]);
+        // It is not among what a dry run says the deploy would build.
+        expect(r.out).not.toMatch(/no image was built/);
+      }
+    },
+    CASE_MS,
+  );
+
+  it(
+    'a name two services run, the first of them in a profile: built once, for the service the bring-up starts',
+    () => {
+      // alpha.17's stopped plane ran the database's image too, in a profile, after the database. Here it comes first.
+      const release: Release = {
+        ...DB_MOVED,
+        yml: (y) =>
+          swap(
+            moveLocalImage(y, 'postgres', HASH),
+            '\nservices:\n',
+            `\nservices:\n  archive:\n    image: ${DB_NEW}\n    build: ./postgres\n    profiles: ["archive"]\n`,
+          ),
+      };
+      const s = stage({ releases: [release] });
+      const r = run(s, [NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      // Asked for once before its build and once after it, and not a third time for the second service.
+      expect(asked(s)).toEqual([DB_NEW, DB_NEW, localImage(REAL_MANAGED, 'pgbouncer')]);
+      expect(builds(s)).toEqual([buildLine(DB_NEW)]);
+      expect(r.out).toContain(`[deploy-live]   ${DB_NEW}: built`);
+      expect(r.out).not.toMatch(/not built now|not asked for/);
+      expect(r.out).toMatch(/the deploy took/);
+    },
+    CASE_MS,
+  );
+
+  it(
+    "this checkout's own three: a machine with none of them builds exactly the database's, the pooler's and the site's, each from its Dockerfile as it is here",
+    () => {
+      const real = (dir: string): string => readFileSync(join(COMPOSE_DIR, dir, 'Dockerfile'), 'utf8');
+      const dirs = ['postgres', 'pgbouncer', 'nginx'];
+      const names = [...localImages(REAL_MANAGED), ...localImages(wwwYml())];
+      expect(names.map((name) => name.replace(/:.*$/, ''))).toEqual(dirs.map((dir) => `localhost/${dir}`));
+      // Every line that names such an image is one the fixture reads too.
+      for (const yml of [REAL_MANAGED, wwwYml()]) {
+        expect(yml.match(/^\s*image:\s*["']?localhost\//gm) ?? []).toHaveLength(localImages(yml).length);
+      }
+      const s = stage({
+        releases: [{ ...NEXT, files: Object.fromEntries(dirs.map((dir) => [`deploy/compose/${dir}/Dockerfile`, real(dir)])) }],
+        dotEnv: SITE_ENV,
+      });
+      writeFileSync(s.images, '');
+      const r = run(s, [NEXT.tag]);
+      expect(r.status, r.out).toBe(0);
+      expect(builds(s)).toEqual(names.map(buildLine));
+      names.forEach((name, i) => expect(handed(s, name).dockerfile, name).toBe(real(dirs[i]!)));
+      expect(r.out).not.toMatch(/not built now|not asked for/);
+      expect(r.out).toMatch(/the deploy took/);
+    },
+    CASE_MS,
+  );
 });
 
 describe('the script survives its own checkout', () => {

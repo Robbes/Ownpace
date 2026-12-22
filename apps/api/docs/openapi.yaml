@@ -31,7 +31,7 @@ openapi: 3.1.0
 
 info:
   title: Ownpace — managed API
-  version: 0.2.0-alpha.32
+  version: 0.2.0-alpha.37
   summary: Migrate mail, calendar, contacts and files off US cloud, on your own schedule.
   description: |
     The multi-tenant managed edition. Every request is scoped to one tenant by
@@ -83,7 +83,8 @@ info:
       content encoding the API does not read.
     - `body_unreadable`: any other body the parser could not read, with the
       parser's own `4xx` status. A gzip, deflate or br body that does not
-      decompress is one of these, answered `400`.
+      decompress is one of these, answered `400`, and so is a JSON body that
+      nests objects and arrays deeper than 64 levels.
 
     A text with a NUL character in the body or the query is the caller's
     `400` too, `nul_in_text`: nothing can store it.
@@ -8896,24 +8897,6 @@ paths:
               schema: { type: object }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
-    post:
-      tags: [Billing]
-      summary: Add a payment method
-      description: Owner/admin.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object }
-      responses:
-        '201':
-          description: The stored method.
-          content:
-            application/json:
-              schema: { type: object }
-        '400': { $ref: '#/components/responses/BadRequest' }
-        '401': { $ref: '#/components/responses/Unauthorized' }
-        '403': { $ref: '#/components/responses/Forbidden' }
 
   /api/billing/payment-methods/{paymentMethodId}/default:
     parameters:
@@ -9789,6 +9772,81 @@ paths:
                               description: When the newest result was taken; null when none has been.
         '401': { $ref: '#/components/responses/Unauthorized' }
 
+  /api/support/numbers:
+    get:
+      tags: [Support]
+      summary: The numbers on Support's first screen
+      description: |
+        Counts only, for a platform operator (workplans 0183 and 0184; the
+        owner, 2026-12-21). `site`: the website's visits a day for the 28 days
+        ending today (UTC), from the day totals `site-visits.sh` writes into
+        `site_visit_day` (managed migration 0073), in full once a day and today
+        and yesterday every ten minutes; oldest first, a day never counted left
+        out rather than made a zero, `soFar` on a day last counted before it
+        ended, and `lastCountedAt`, the newest count over every day kept, null
+        on a deployment that never counts its site (the OTA stack). `app`: the
+        service's own counts as `operator.sh numbers` makes them, each state in
+        all and over the last 30 and 7 days, and the operators' own beside them.
+
+        Read through `support_site_visits` and `support_numbers`, which carry
+        the operator predicate every support view carries, in a READ ONLY
+        transaction. Nothing that names anyone, and no read is recorded in the
+        support read log: these are counts of nobody.
+      responses:
+        '200':
+          description: The numbers.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [readAt, site, app]
+                properties:
+                  readAt: { type: string, format: date-time }
+                  site:
+                    type: object
+                    required: [from, to, days, lastCountedAt]
+                    properties:
+                      from: { type: string, format: date, description: The first day of the window (UTC). }
+                      to: { type: string, format: date, description: The last day of the window, today (UTC). }
+                      days:
+                        type: array
+                        description: Oldest first. A day never counted has no entry.
+                        items:
+                          type: object
+                          required: [day, visits, pageViews, notFound, soFar]
+                          properties:
+                            day: { type: string, format: date }
+                            visits: { type: integer, minimum: 0 }
+                            pageViews: { type: integer, minimum: 0 }
+                            notFound: { type: integer, minimum: 0 }
+                            soFar: { type: boolean, description: Last counted before the day ended. }
+                      lastCountedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+                        description: When the site was last counted; null where it never was.
+                  app:
+                    type: object
+                    required: [accessRequests, organisations, organisationsWithAnOperator, members, operatorMemberships, runs, checks]
+                    properties:
+                      accessRequests: { $ref: '#/components/schemas/SupportStateCounts' }
+                      organisations: { $ref: '#/components/schemas/SupportStateCounts' }
+                      organisationsWithAnOperator: { type: integer, minimum: 0 }
+                      members: { $ref: '#/components/schemas/SupportStateCounts' }
+                      operatorMemberships: { type: integer, minimum: 0 }
+                      runs: { $ref: '#/components/schemas/SupportStateCounts' }
+                      checks: { $ref: '#/components/schemas/SupportStateCounts' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: |
+            `route_not_found`, *There is nothing at this address.*: not an
+            operator. The views serve such a caller no row, and the door is an
+            operator's, so to anybody else it is not there at all, as the
+            hold's doors answer.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
   /api/platform-pause:
     get:
       tags: [Platform]
@@ -10063,6 +10121,17 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
 
   schemas:
+    SupportStateCounts:
+      type: array
+      description: One kind's states, each counted in all and over the last 30 and 7 days, by state name.
+      items:
+        type: object
+        required: [state, all, last30, last7]
+        properties:
+          state: { type: string }
+          all: { type: integer, minimum: 0 }
+          last30: { type: integer, minimum: 0 }
+          last7: { type: integer, minimum: 0 }
     ConfirmStartResponse:
       type: object
       description: |

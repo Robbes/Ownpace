@@ -135,7 +135,7 @@ const CARDS_OF_ONE_KIND: ReadonlyMap<string, ReadonlyArray<{ type: string; nameK
  * served. Either way the ticks stay on screen and can be changed before
  * anything is asked, and what is asked is exactly what is ticked
  * (`consentAsks`, and the server after it). A new account has no record and
- * still starts from none.
+ * starts from every face served too (the owner, 2026-12-22).
  *
  * Not the standing failures: they name only the faces a migration failed on,
  * which is part of what the grant carries, not all of it.

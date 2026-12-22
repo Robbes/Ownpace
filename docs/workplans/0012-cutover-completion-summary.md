@@ -2,6 +2,12 @@
 
 > **In one line:** History of the 0009 cutover work: records the cutover tables and persistence, verification engine, verify-only DNS, deSEC adapter, worker CLI subcommands, Trigger.dev cutover jobs, integration tests, runbook and comms templates.
 
+> ⚠️ **SUPERSEDED by [workplan 0009](./0009-cutover-integration.md)** — kept as history, do not
+> execute from this file. It is a summary of the cutover work, written before that work merged: it
+> says *COMPLETED* and, further down, that about 80 TypeScript errors remain and that nothing was
+> committed or pushed. Ground truth is 0009's Status block. Banner added 2026-12-18 (0147 T3);
+> nothing below it is changed.
+
 ## Objective
 
 Complete the Ownpace cutover system implementation by documenting the 12 completed steps and resolving linting errors.

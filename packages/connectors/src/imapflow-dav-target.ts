@@ -44,8 +44,10 @@
  *
  * `ImapDavMailTarget.findByNaturalKey` searched ALL, then issued **one HEADER
  * FETCH PER MESSAGE**, string-scanned each for a line starting `message-id:`,
- * and compared. This does one `FETCH … ENVELOPE` for the whole mailbox instead.
- * Faster by the size of the mailbox, and **more correct in one case that is
+ * and compared. This does one `FETCH … ENVELOPE` for the whole mailbox instead,
+ * once per mailbox and connection, and after that reads only the messages newer
+ * than the newest one read (`findByNaturalKey`; workplan 0006 §AD). Faster by
+ * the size of the mailbox, and **more correct in one case that is
  * worth stating rather than smuggling**: a Message-ID folded across two lines
  * is missed by a line-prefix scan and parsed correctly by ENVELOPE. The old
  * path would therefore fail to find such a message and APPEND A DUPLICATE.
@@ -110,6 +112,12 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * mailboxes that keep none are said once each.
    */
   private readonly keepsKeywords = new Map<string, (flag: string) => boolean>();
+  /**
+   * Per mailbox, its messages by Message-ID as `findByNaturalKey` last read
+   * them, kept current by what this writer appends (`MailboxKeys`). Emptied by
+   * `disconnect()`, and per mailbox by any lookup that fails.
+   */
+  private readonly mailboxKeys = new Map<string, MailboxKeys>();
 
   constructor(config: ImapDavTargetConfig) {
     this.config = config;
@@ -206,6 +214,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     this.client = null;
     this.connectPromise = null;
     this.keepsKeywords.clear();
+    this.mailboxKeys.clear();
     if (!client) return;
     try {
       await client.logout();
@@ -336,6 +345,19 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
    * hard rule 9 forbids turning a failure into an empty result. Failing loudly
    * is safe and resumable: the pass aborts, the folder keeps its cursor, and
    * the next pass re-scans from the same point.
+   *
+   * **The mailbox is read once, not once per message** (workplan 0006 §AD).
+   * This fetched the envelope of every message in the mailbox on every call,
+   * and `upsertEmail` calls it for every message it writes, so a first copy of
+   * n messages read n(n-1)/2 envelopes. It now reads the mailbox once per
+   * connection into `mailboxKeys` and keeps that current (`lookUp`). The
+   * answer is the one a complete scan would give: what was read is confirmed
+   * by its UID before it is trusted, and whatever arrived since is read before
+   * a key counts as absent.
+   *
+   * Never by `SEARCH HEADER Message-ID`, which would leave the looking to the
+   * server: workplan 0032 saw Stalwart's search miss a message that was there,
+   * and a miss here is a duplicate.
    */
   async findByNaturalKey(mailboxId: string, naturalKey: string): Promise<string | undefined> {
     const client = await this.live();
@@ -349,51 +371,77 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     try {
       lock = await client.getMailboxLock(mailboxId);
     } catch (err) {
-      throw new Error(
-        `Lookup failed for Message-ID ${naturalKey} in mailbox ${mailboxId}; refusing to treat ` +
-          `this as "not present" because that would append a duplicate. Cause: ${message(err)}`,
-        { cause: err },
-      );
+      this.mailboxKeys.delete(mailboxId);
+      throw lookupFailed(naturalKey, mailboxId, err);
     }
 
     try {
-      // ONE fetch for the whole mailbox. See the header for why this is
-      // ENVELOPE rather than a per-message HEADER string scan, and what that
-      // changes.
-      //
-      // A **UID** range (`{ uid: true }`), not a sequence range, and there is
-      // no `mailbox.exists === 0` short-circuit in front of it. Both details
-      // are the same bug, caught by the parity harness on its first real run:
-      // `client.mailbox.exists` is a SNAPSHOT taken when the mailbox was
-      // SELECTed, and imapflow's `getMailboxLock` does not re-SELECT one that
-      // is already open — so after `upsertEmail` appended into a mailbox first
-      // locked while empty, `exists` was still 0 and this returned `undefined`
-      // for messages that were right there. That is the exact shape hard rule 9
-      // forbids: a stale optimisation answering "not present", which
-      // `upsertEmail` turns into a duplicate APPEND.
-      //
-      // A UID range of `1:*` is also the reason the guard is not needed at all:
-      // RFC 3501 says a UID FETCH matching nothing returns no data rather than
-      // an error, unlike a sequence FETCH with an out-of-range number — which
-      // is what the guard was there to avoid in the first place.
-      const messages = await client.fetchAll('1:*', { uid: true, envelope: true }, { uid: true });
-      for (const msg of messages) {
-        const found = msg.envelope?.messageId;
-        if (typeof found === 'string' && normaliseKey(found) === wanted) {
-          return String(msg.uid);
-        }
-      }
-      // A COMPLETE scan that matched nothing — this really is "not present".
-      return undefined;
+      return await this.lookUp(client, mailboxId, wanted);
     } catch (err) {
-      throw new Error(
-        `Lookup failed for Message-ID ${naturalKey} in mailbox ${mailboxId}; refusing to treat ` +
-          `this as "not present" because that would append a duplicate. Cause: ${message(err)}`,
-        { cause: err },
-      );
+      // Nothing read before a failure is kept: the next lookup reads the
+      // mailbox again from the start.
+      this.mailboxKeys.delete(mailboxId);
+      throw lookupFailed(naturalKey, mailboxId, err);
     } finally {
       lock.release();
     }
+  }
+
+  /**
+   * The lowest UID in `mailbox` whose Message-ID is `wanted`, or undefined,
+   * asked under the mailbox's lock. imapflow's lock is a queue, so no two of
+   * these run at once on one connection.
+   *
+   * - **Not read yet on this connection, or its UIDVALIDITY changed**: the
+   *   whole mailbox is read. Under another UIDVALIDITY every UID held names
+   *   another message, so nothing held is kept.
+   * - **A key the mailbox held**: confirmed by fetching those UIDs' own
+   *   envelopes. A UID that is gone, or that carries another Message-ID, no
+   *   longer counts for it; another client may have deleted the message since.
+   * - **Otherwise**: the messages newer than the newest one read are read,
+   *   and the key is looked up again. A message that arrived since has a
+   *   higher UID than any read, because UIDs are given in strictly ascending
+   *   order (RFC 9051 §2.3.1.1), and below that every message was read; so a
+   *   key still absent is absent from the whole mailbox.
+   */
+  private async lookUp(client: ImapFlow, mailbox: string, wanted: string): Promise<string | undefined> {
+    const box = client.mailbox;
+    if (!box || typeof box === 'boolean') throw new Error('No mailbox opened');
+    const uidValidity = String(box.uidValidity);
+
+    const known = this.mailboxKeys.get(mailbox);
+    if (known === undefined || known.uidValidity !== uidValidity) {
+      const keys: MailboxKeys = { uidValidity, uids: new Map(), readThrough: 0 };
+      await readNewer(client, keys);
+      this.mailboxKeys.set(mailbox, keys);
+      // Read from the whole mailbox just now: nothing to confirm.
+      return lowestUid(keys, wanted);
+    }
+
+    if (known.uids.has(wanted)) {
+      const still = await confirmHeld(client, known, wanted);
+      if (still !== undefined) return String(still);
+    }
+    await readNewer(client, known);
+    return lowestUid(known, wanted);
+  }
+
+  /**
+   * Keep `mailbox`'s keys current with a message this writer just appended,
+   * by the UID the server reported for it (APPENDUID, RFC 4315), and only
+   * that. Without APPENDUID, imapflow looks up the UID of the message at the
+   * mailbox's last sequence number and leaves `uidValidity` unset; such a
+   * UID is not filed, and the next read finds the message itself.
+   */
+  private noteAppended(mailbox: string, messageId: string, uid: number, uidValidity: bigint | undefined): void {
+    const keys = this.mailboxKeys.get(mailbox);
+    if (keys === undefined || uidValidity === undefined) return;
+    if (String(uidValidity) !== keys.uidValidity) {
+      // Appended under another UIDVALIDITY: the mailbox was made again.
+      this.mailboxKeys.delete(mailbox);
+      return;
+    }
+    file(keys, normaliseKey(messageId), uid);
   }
 
   // ---------------------------------------------------------------------
@@ -453,6 +501,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     // and this is the ONLY way to know for certain which message we just wrote.
     // `ImapDavMailTarget` had to search afterwards and fall back to a rescan.
     if (typeof appended.uid === 'number') {
+      this.noteAppended(mailboxId, messageId, appended.uid, appended.uidValidity);
       return { targetId: String(appended.uid), created: true, targetVersion };
     }
 
@@ -597,7 +646,7 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
     const lock = await client.getMailboxLock(boxName);
     try {
       const entries: TargetEntry[] = [];
-      // UID range, no `exists` short-circuit — see `findByNaturalKey` for why
+      // UID range, no `exists` short-circuit — see `readNewer` for why
       // both matter. Here the stale-`exists` bug reindexes an account as EMPTY,
       // which is worse than the lookup case: the rebuilt ledger looks complete
       // and the next sync re-appends every message in it.
@@ -955,6 +1004,102 @@ export class ImapFlowDavMailTarget implements TargetWriter, TargetReindexer, Tar
  */
 function normaliseKey(value: string): string {
   return value.replace(/[<>]/g, '').trim();
+}
+
+/**
+ * One mailbox's messages by Message-ID, as `findByNaturalKey` has read them
+ * (workplan 0006 §AD): the whole mailbox once, then only what is newer.
+ *
+ * What it costs to keep: a Message-ID and a UID for each message in the
+ * mailboxes this writer looked up in, where each lookup before held the
+ * envelopes of a whole mailbox at once, subject and addresses included.
+ */
+interface MailboxKeys {
+  /** The UIDVALIDITY the UIDs were read under. Under another, they name other messages. */
+  readonly uidValidity: string;
+  /** Message-ID, normalised, to every UID that carries it, lowest first. */
+  readonly uids: Map<string, number[]>;
+  /**
+   * Every message up to this UID has been read. One that arrives later gets a
+   * higher UID (RFC 9051 §2.3.1.1), so `readThrough + 1:*` is all not yet read.
+   */
+  readThrough: number;
+}
+
+/**
+ * Read every message newer than the newest one read into `keys`: the whole
+ * mailbox when nothing has been read yet.
+ *
+ * A **UID** range (`{ uid: true }`), not a sequence range, and there is no
+ * `mailbox.exists === 0` short-circuit in front of it. Both details are the
+ * same bug, caught by the parity harness on its first real run:
+ * `client.mailbox.exists` is a SNAPSHOT taken when the mailbox was SELECTed,
+ * and imapflow's `getMailboxLock` does not re-SELECT one that is already open
+ * — so after `upsertEmail` appended into a mailbox first locked while empty,
+ * `exists` was still 0 and the lookup returned `undefined` for messages that
+ * were right there. That is the exact shape hard rule 9 forbids: a stale
+ * optimisation answering "not present", which `upsertEmail` turns into a
+ * duplicate APPEND.
+ *
+ * A UID range is also the reason the guard is not needed at all: RFC 3501 says
+ * a UID FETCH matching nothing returns no data rather than an error, unlike a
+ * sequence FETCH with an out-of-range number — which is what the guard was
+ * there to avoid in the first place. And `*` is the highest UID in the
+ * mailbox (RFC 9051 §9), so `n:*` with `n` past it still answers the newest
+ * message: it is filed again, which changes nothing.
+ */
+async function readNewer(client: ImapFlow, keys: MailboxKeys): Promise<void> {
+  const messages = await client.fetchAll(`${keys.readThrough + 1}:*`, { uid: true, envelope: true }, { uid: true });
+  for (const msg of messages) {
+    const found = msg.envelope?.messageId;
+    if (typeof found === 'string') file(keys, normaliseKey(found), msg.uid);
+    if (msg.uid > keys.readThrough) keys.readThrough = msg.uid;
+  }
+}
+
+/**
+ * The lowest of the UIDs `keys` holds for `wanted` that still carries it, read
+ * by those UIDs' own envelopes, or undefined. A UID that is gone, or carries
+ * another Message-ID, is taken off `wanted`.
+ */
+async function confirmHeld(client: ImapFlow, keys: MailboxKeys, wanted: string): Promise<number | undefined> {
+  const held = keys.uids.get(wanted) ?? [];
+  if (held.length === 0) return undefined;
+  const messages = await client.fetchAll(held.join(','), { uid: true, envelope: true }, { uid: true });
+  const still = messages
+    .filter((msg) => held.includes(msg.uid))
+    .filter((msg) => typeof msg.envelope?.messageId === 'string' && normaliseKey(msg.envelope.messageId) === wanted)
+    .map((msg) => msg.uid)
+    .sort((a, b) => a - b);
+  if (still.length > 0) keys.uids.set(wanted, still);
+  else keys.uids.delete(wanted);
+  return still[0];
+}
+
+/** The lowest UID `keys` holds for `wanted`, as the ledger records it, or undefined. */
+function lowestUid(keys: MailboxKeys, wanted: string): string | undefined {
+  const uid = keys.uids.get(wanted)?.[0];
+  return uid === undefined ? undefined : String(uid);
+}
+
+/** File `uid` among the UIDs that carry `key`, once, lowest first. */
+function file(keys: MailboxKeys, key: string, uid: number): void {
+  const uids = keys.uids.get(key);
+  if (uids === undefined) {
+    keys.uids.set(key, [uid]);
+  } else if (!uids.includes(uid)) {
+    uids.push(uid);
+    uids.sort((a, b) => a - b);
+  }
+}
+
+/** A lookup that could not finish, said as one, never as "not present". */
+function lookupFailed(naturalKey: string, mailboxId: string, err: unknown): Error {
+  return new Error(
+    `Lookup failed for Message-ID ${naturalKey} in mailbox ${mailboxId}; refusing to treat ` +
+      `this as "not present" because that would append a duplicate. Cause: ${message(err)}`,
+    { cause: err },
+  );
 }
 
 /** An unknown thrown value as text, without losing a non-Error. */

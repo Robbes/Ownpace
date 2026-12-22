@@ -4,6 +4,449 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Changed
+
+- **A new Google or Microsoft account starts with everything it can serve ticked** (workplan 0153;
+  the owner, 2026-12-22: *"Yes. By default a user want to be able to migrate all. So tick all by
+  default."*). On the Accounts page, a new account's *What this account will serve* started with
+  nothing ticked; it now starts with every kind this deployment serves for that account, and the
+  consent still asks for exactly what is ticked. *Reconnect* starts from what the account carries,
+  and *Start a migration* from *What moves?*, as before.
+
+### Fixed
+
+- **The visits' count after a deploy, before anybody has visited the new site** (workplan 0183).
+  `site-visits.sh` stopped with exit 1 when the site's only container had served nobody through the
+  public name yet: the run added no line, and the merge then read a file of this run's lines that
+  was never made, blamed `totals.tsv`, and wrote no day into live's database. The file is now made,
+  empty, before the merge, so the run draws `trends.html` again and writes the days `totals.tsv`
+  keeps. Live met it on 2026-12-22, at the first count by hand after alpha.37's deploy, and one
+  visit to the site let the count through. The ten-minute count (`--today`) already made the file.
+
+- **The Accounts page asks the company question before an organisation's own fields** (workplan 0153
+  T7 (d)). Adding a Google account there showed Google's domain-wide service-account key, marked
+  experimental, to anybody, and a Microsoft account its tenant. As in *Start a migration*, they now
+  wait behind *Is this a company account with an administrator?*, and appear on a yes.
+
+## [0.2.0-alpha.37] - 2026-12-21
+
+The release testers start on. The texts they accept are approved for the Alpha at 1.0, with four
+parked changes made in place and one word the owner chose on reading them: privacy §5 says that a
+member of staff (*een medewerker*) decides every request for access made without a code. Privacy
+§4.4's gifts are recommendations, the Alpha conditions' §1 says private individuals only, with
+family and acquaintances you help, privacy §4.6 says what a person's own pages show, and the Dutch
+terms name the free plan *Gratis*; the tester guide says §1 in its own words. The operator's Support
+page shows the service's own numbers and the website's visits a day, today's so far among them,
+which live counts from the site's own log into its database every ten minutes. Managed migration
+0073 holds those day totals, totals only, and two views only an operator reads. No ledger migration,
+and no job schema version (49) or pg-boss version moved since alpha.36. Live goes from alpha.33 to
+this release in one deploy, past alpha.34, alpha.35 and alpha.36: one way, pg-boss's job schema
+moves from 48 to 49 and managed migration 0073 is applied.
+
+### Added
+
+- **Numbers on the support page: the website's visits a day, today so far among them, and the
+  service's own counts** (#2450, workplans 0183 and 0184; the owner, 2026-12-21: *"Also do a small
+  stats in the UI: i need it before golive to have some idea of number of visitors. Also record them
+  for the www site (if you did not do so already)."* and *"I want live stats, not just with each
+  deploy."*). Support's first screen has a *Numbers* card: the visits to www.ownpace.eu a day for
+  the last 28 days, as bars and a table, today so far and the visits and page views of the last 7
+  and 28 days, a day counted before it ended marked *so far*, and when the site was last counted;
+  and the blocks `operator.sh numbers` prints, each state in all, in 30 days and in 7. A deployment
+  that never counts its site, the OTA stack, says so. **Managed migration 0073** adds
+  `site_visit_day`, one row a day of totals only (visits, page views, pages not found, when
+  counted), with row security FORCEd, no policy and no privilege for `app_user`, and two support
+  views with the operator predicate, `support_site_visits` and `support_numbers`. `GET
+  /api/support/numbers` reads both in a READ ONLY transaction, answers anybody who is no operator
+  404, and records no support read: the numbers are of nobody. `site-visits.sh` writes every day of
+  `totals.tsv` into the table once `totals.tsv` and `trends.html` are written, as one upsert in one
+  transaction over the owner connection; a day's numbers never go down, and a database it cannot
+  write fails the run with both files kept. `site-visits.sh --today` writes only today's and
+  yesterday's day rows, with no image build, no GoAccess and no file, and `box-checks.sh` runs it
+  every ten minutes on the timer live already has: a count that fails is one line in its journal,
+  never a mail or a failed check. No new systemd unit. The site's take-down also deletes the rows.
+  The privacy text is unchanged: the same totals, counted from the same log, kept as long as the
+  site runs. Live's deploy of the release that carries this applies migration 0073.
+
+### Changed
+
+- **The texts a tester accepts, approved for the Alpha at 1.0, with four parked changes made in
+  place** (#2417, workplans 0139, 0176, 0177 and 0180). On the owner's *"D: yes and now"* of
+  2026-12-19, and the owner's read of every new Dutch sentence on 2026-12-21. Privacy §4.4's *Gifts*
+  is *Recommendations*: a code lets its person in at once, the giver sees that it was used, and a yes
+  at the door that the address is a Google account puts it on Google's list; §5 says that a member of
+  staff decides every request made without a code (*een medewerker*, the owner's word of 2026-12-21),
+  and that a code lets its person in on the recommendation of the member who made it. The Alpha
+  conditions' §1 says *Private individuals only*, with family and acquaintances you help, and
+  privacy §3 cites it. Privacy §4.6 keeps how a person's own pages speak to them, and says what those
+  pages show of the member who sent the link; the link page says *How Ownpace handles your data:*
+  where it said *By continuing you accept how your data is handled:*. The Dutch terms name the free
+  plan *Gratis*. Nobody had accepted any version, so all six files stay 1.0, edited in place: privacy
+  last updated 2026-12-21, the terms and the Alpha conditions 2026-12-19. The tester guide's bullet on
+  who takes part says the conditions' §1 in its own words.
+
+## [0.2.0-alpha.36] - 2026-12-21
+
+A small release that clears the last of Alpine's accepted findings. GoAccess, which counts the
+site's visits, takes busybox and busybox-binsh at 1.38.0-r12 or later, Alpine 3.25's fix for
+CVE-2026-124747, and its arm64 build took 1.38.0-r13. The databases' two krb5-libs entries go too,
+since the image scans of their new base read no such finding. `scripts/image-scan-accepted.json`
+holds Zitadel's and Gatus's 23 and none of Alpine's. No ledger or managed migration, no job schema
+version (49) and no pg-boss version moved since alpha.35. Live skips alpha.35: its deploy from
+alpha.33 to this release takes pg-boss's job schema from 48 to 49, one way.
+
+### Security
+
+- **The databases' two accepted krb5-libs findings taken out** (#2447, workplan 0119).
+  CVE-2026-137717 in `krb5-libs` was accepted in both databases' images to 2027-01-02, while
+  Alpine's aarch64 index did not serve the fix. On their new base, PostgreSQL 18.7's Alpine 3.24
+  build, the image scans of both databases read no krb5-libs finding: the scan of #2445 (Security
+  Scan run 50777026192) and the image scan of alpha.35's commit (run #7699) each say both entries
+  *match no finding of this scan: it can go*. No Dockerfile changed for them.
+
+- **GoAccess takes BusyBox at 1.38.0-r12 or later, and its two accepted findings are out** (#2447,
+  workplan 0119). GoAccess, which counts the site's visits, builds on `alpine:3.25.1`, whose busybox
+  and busybox-binsh 1.38.0-r9 the image scan read at one high each, CVE-2026-124747, accepted to
+  2027-01-02. The first RUN of the run stage in `deploy/compose/goaccess/Dockerfile` now takes both
+  at 1.38.0-r12, Alpine 3.25's fix, or any later build, from Alpine's signed repository, as the
+  site's nginx takes BusyBox's three. It refuses a base that already carries the fix, stops with a
+  message naming the fix when Alpine's mirror serves no build at the floor, refuses an install that
+  moved anything else, and prints what it took. Not ssl_client, which the run stage removes with
+  OpenSSL. `scripts/image-scan-accepted.json` holds 23 entries, none of them Alpine's, and the guard
+  that refuses an entry for a BusyBox fix an image's own build takes reads GoAccess too, with Alpine
+  3.25's fix. Alpine 3.25's aarch64 index serves the fix: this pull request's arm64 build took
+  busybox, busybox-binsh and ssl_client 1.38.0-r13, and its image scan of GoAccess read nothing a
+  release would refuse and nothing accepted. `site-visits.sh` builds the image again at its first
+  run after the deploy that brings this, and that build reaches Alpine's mirror.
+
+## [0.2.0-alpha.35] - 2026-12-21
+
+A maintenance release that takes what alpha.34 left waiting. The five images this repository builds
+on Alpine 3.24 take BusyBox 1.37.0-r35 or later, so thirty accepted BusyBox findings are out of the
+accept list. The site and the web image run nginx 1.31.11 and the pooler PgBouncer 1.26.2; GoAccess
+builds on Alpine 3.25.1, and both databases on PostgreSQL 18.7's Alpine 3.24 build, named by its
+line. Each machine builds the renamed images at its next `up`, and each database restarts once. A
+pull request that changes a database's Dockerfile builds and starts both databases on arm64 too.
+The managed edition's job runner moves to pg-boss 12.43.0 and its job schema from 48 to 49, one
+way: once this release's worker has started on a database, the code of alpha.34 or earlier does not
+run on it again. PGlite 0.6.3 with pglite-tools 0.5.3 (PostgreSQL 19.0 both, no carry-over),
+TypeScript 7.1.2 for the type checks, and Dependabot's npm group with @azure/msal-node 7.2.5. No
+ledger or managed migration moved since alpha.34. Live skips alpha.34.
+
+### Changed
+
+- **Dependabot's npm group, seven updates over two pull requests, with @azure/msal-node 7.2.5**
+  (#2437, #2444, Dependabot's minor-and-patch group). At run time: @azure/msal-node 7.2.4 to 7.2.5,
+  in the connectors, croner 11.1.0 to 11.2.0, the scheduler's cron parser, and for the web app
+  `@tanstack/react-query` and `@tanstack/react-query-devtools` 5.108.7 to 5.108.8, lucide-react
+  1.93.0 to 1.94.0 and react-router 8.5.4 to 8.5.5. For tests only: playwright-core 1.66.0 to
+  1.66.1.
+
+- **The managed edition's job runner is on pg-boss 12.43.0, from 12.41.0, and its job schema moves
+  from version 48 to 49, one way** (#2443, workplan 0119). pg-boss's migration adds one partial index,
+  `job_i18`, for a fetch by group that the runner does not use. In one transaction under its own
+  lock, it replaces `create_queue()` and queues the index's build. The worker then builds it with
+  `CREATE INDEX CONCURRENTLY`, which holds up no read or write. The runner's
+  `PG_BOSS_SCHEMA_VERSION` is 49, so the worker and API of alpha.34, or of any earlier release,
+  refuse the migrated schema rather than run on it. Once this release's worker has started on a
+  database, alpha.34's code does not run on that database again; the way back is the copy taken
+  before the deploy. The deploy to this release is therefore one-way, which `deploy-live.sh` says.
+  Live skips alpha.34 and takes this move with alpha.35. The migration is the same in every release
+  from 12.42.1 to 12.43.0, and the rest of what 12.42 and 12.43 change is in parts of pg-boss the
+  runner does not use (flows, a fetch by group, pg-boss's own `work()`, options of `findJobs` it
+  does not pass) or in how pg-boss starts and stops.
+
+- **PGlite 0.6.3, with its dump tool pglite-tools 0.5.3** (#2442, carrying Dependabot's #2438). The
+  appliance's embedded database moves from 0.6.1 to 0.6.3, PostgreSQL 19.0 both, so a data directory
+  needs no carry-over. The dump tool moves with it: each release of the tool names the one PGlite
+  it pairs with, and the carry-over's dump must pair with the engine
+  (`scripts/the-old-engine-only-carries-over.unit.test.ts`). Dependabot's pglite group offered the
+  tool alone, since the engine's range `^0.6.1` already admitted 0.6.3; the range now names 0.6.3.
+  The old engine, PGlite 0.5.17 under `pglite-postgres18`, is unchanged. The whole unit suite passed
+  on the move.
+
+- **TypeScript 7.1.2 runs the type checks** (#2435). `tsc`, installed as `@typescript/native`, goes
+  from 7.0.2 to 7.1.2, the first stable 7.1, in the root, `apps/api` and `apps/web`. For
+  development and CI only. The name `typescript` stays on `@typescript/typescript6` 6.0.2:
+  typescript-eslint 8.76.0 admits TypeScript `>=4.8.4 <6.1.0`, and 7.1.2's package root still
+  exports only the version, though it moved its own API out of `unstable/` (AGENTS.md).
+
+- **nginx 1.31.11 for the web image and the site's nginx, and Alpine 3.25.1 for GoAccess** (#2445, workplan
+  0119; Dependabot's three pull requests, carried in one change). The site's build stopped at its
+  check of the base on both platforms, as its Dockerfile said it would: `nginx:1.31.11-alpine-slim`
+  carries libcrypto3 3.5.10-r0, the version the step took from Alpine's mirror (Images run
+  50486289810). OpenSSL's two left the site's step and the web image's OpenSSL step went; the pull
+  request's builds of both images and its image scans are the check that the base carries both. The
+  site's build takes BusyBox's three alone, and `images.yml` reads those three back. GoAccess builds
+  on `alpine:3.25.1`: the image scan of Dependabot's pull request read no finding with a fix in it on
+  arm64 but busybox's and busybox-binsh's at 1.38.0-r9, both accepted (Security Scan run
+  50486288181). The site's image is renamed `localhost/nginx:1.31.11-alpine-slim-9e444723de77`,
+  which each machine builds at its next `up`.
+
+- **The pooler is PgBouncer 1.26.2** (`edoburu/pgbouncer:v1.26.2-p0`, #2445, workplan 0119; Dependabot's
+  pull request, carried in this change). Its build stopped at its check of the base on both
+  platforms: the base carries libpq 18.7-r0, the version the step took (Images run 50745000664).
+  Upstream's image is Alpine 3.24.4's root filesystem with PostgreSQL's client added, by its history
+  on Docker Hub, so libpq, postgresql18-client, musl and musl-utils left the step, which takes six
+  packages: BusyBox's three at their floor and libcrypto3, libssl3 and zlib at exact versions. The
+  pull request's builds and its image scan of the pooler are the check that the base carries the
+  four. The last step asks for PgBouncer 1.26.2 and psql 18.7, and a guard refuses a base older
+  than 1.26.2, the release Dependabot offered. `pgbouncer.ini` is unchanged. The image is renamed
+  `localhost/pgbouncer:v1.26.2-p0-77cb28378e4d`.
+
+- **Both databases run the official image's Alpine 3.24 build, named by its line** (#2445, workplan 0119;
+  the owner's option A). The bases were `postgres:18.7-alpine`, a tag whose build of 2026-12-16 is on
+  Alpine 3.25; they are `postgres:18.7-alpine3.24` at its build of 2026-12-16, the same PostgreSQL
+  18.7 on the same Alpine 3.24.4 root filesystem as before. Dependabot is expected to propose 3.24
+  builds and 18.x on 3.24 only, and a guard holds the line. The two steps that took libxml2
+  2.13.9-r5 and OpenSSL 3.5.10-r0 from Alpine's mirror went with the move; the pull request's builds
+  of both databases and its image scans are the check that the base carries both. The integration
+  tests' Postgres and migration-lint's dev database move with it, and the pin watch compares a tag
+  that names its Alpine line with that line's tags alone. Both databases' image is renamed
+  `localhost/postgres:18.7-alpine3.24-8293931113ef`; each machine builds it at its next `up`, and
+  each database restarts once.
+
+### Fixed
+
+- **A pull request that changes a database's Dockerfile builds and starts both databases on arm64
+  too** (#2445, workplan 0119). The check was one amd64 leg, `build (postgres)`, while Alpine serves each
+  platform's packages from an index of its own; on 2026-12-18 the arm64 builds failed where amd64
+  passed, and only the image scan's legs showed it. It is now `build (postgres, amd64)` and
+  `build (postgres, arm64)`, each on a runner of its platform, each checking the image it started is
+  that platform's, and neither cancelling the other.
+
+### Security
+
+- **BusyBox 1.37.0-r35 or later in the five images this repository builds on Alpine 3.24, and the thirty
+  accepted BusyBox findings taken out** (#2445, workplan 0119). The site's nginx, the web image, the pooler
+  and both databases take busybox, busybox-binsh and ssl_client at a floor of 1.37.0-r35, which
+  carries Alpine's fixes for CVE-2026-38754 and CVE-2026-124747; both of Alpine's indexes serve it
+  since 2026-12-20, and an index that serves only r32 is refused. The image scan of alpha.34's commit
+  read none of the thirty in four of the five already, and the web image's next build takes r35. Four
+  accepted findings stay, to 2027-01-02: CVE-2026-124747 in GoAccess's busybox 1.38.0-r9, which
+  Alpine 3.25.1 still carries, and CVE-2026-137717 in krb5-libs in both databases, which no step
+  takes: the pull request's image scan of each database reads the new base's, and where it finds
+  none the two entries can go. A guard refuses an accepted BusyBox finding in an image whose own
+  build takes the fix.
+
+## [0.2.0-alpha.34] - 2026-12-20
+
+A hardening release. An outside, read-only check listed fourteen findings on 2026-12-20; each was
+read, and the thirteen true ones are fixed. Among them: the IMAP writer read a destination folder
+once for every message it wrote, a link share was stored with what opens it, and an API route
+stored a payment method nobody checked. That route is retired, a breaking change for any caller
+outside this repository. Live's deploy builds the images a tag builds on the machine before
+anything moves, or refuses. The scan of the running API fails a pull request on a door without
+sign-in or a server error. Every CI job has a time limit. The appliance reads the mapping the
+quickstart has you write. Dependabot's npm group brings imapflow 2.15.0 and nodemailer 10.6.7. No
+ledger or managed migration, no job schema version (48) and no pg-boss version moved since
+alpha.33. The site's nginx, the pooler and both databases build on amd64 again, with BusyBox's
+three at a floor rather than an exact build. The BusyBox and krb5-libs findings stay accepted to
+2027-01-02 (#2418); #2400 raises the floors once Alpine's aarch64 index serves the fixes.
+
+### Changed
+
+- **Dependabot's npm group, 12 updates, with imapflow 2.15.0 and nodemailer 10.6.7** (#2424,
+  Dependabot's minor-and-patch group). At run time: imapflow 2.12.2 to 2.15.0 and nodemailer 10.6.6
+  to 10.6.7, in the mail connectors, and for the web app lucide-react 1.90.0 to 1.93.0 and its
+  build's vite 8.4.2 to 8.4.4. For development and tests only: eslint 10.17.0, `typescript-eslint`,
+  `@typescript-eslint/eslint-plugin` and `@typescript-eslint/parser` 8.76.0, jsdom 31.3.0,
+  testcontainers 12.2.3, tsx 4.23.16 and `@types/react` 19.3.4. E2E (self-hosted) on PostgreSQL and
+  on PGlite, and E2E (managed), were green on its branch.
+
+- **Live's deploy builds the images a tag builds on the machine before anything moves, or refuses**
+  (#2413, workplan 0132 T6, with 0119). Three images are built on the machine itself, never pulled,
+  each under a name that ends in the hash of its Dockerfile's instructions: the database's
+  and the pooler's (`managed.yml`) and the site's nginx (`www.yml`). A release that changes one of
+  those Dockerfiles names an image the machine does not have, and `deploy-live.sh` met its build
+  late: inside the hold for the first two, and after the release's migrations for the third. The
+  Dockerfiles take Alpine packages at exact versions, and Alpine's mirror keeps only a package's
+  newest build, so a build that passed on the day of a release can fail days later. The script now
+  builds what is missing among its refusals, from the tag's own Dockerfile read from git's objects,
+  so the checkout is not touched. A build that fails refuses the deploy, naming the image, with
+  Docker's last words and nothing moved; so do a Docker it cannot ask, a tag without the Dockerfile,
+  and a build that leaves the machine without the name. `--dry-run` builds nothing and names what
+  the deploy would build, and a name the machine already has is never built again. A deploy runs the
+  script of the release live is on, so this holds from the deploy after the one that moves live onto
+  this release; for that one, the images are built by hand before the hold, as before
+  (`docs/managed-bring-up.md`, *The images a release builds on this machine*).
+  `scripts/a-deploy-from-a-named-tag.unit.test.ts` has 24 new cases, against a stubbed Docker;
+  nothing in the change ran against a real one.
+
+- **The scan of the running API fails a pull request, and a dispatch, on a door without sign-in or a
+  server error** (#2412, workplan 0178 T8; the owner's D4 (a) of 2026-11-26). Schemathesis has
+  scanned the running API nightly on `main` since 2026-11-27 and failed nothing it found, so a door
+  that lost its sign-in was read the night after its merge. D4 (a) asked for 14 quiet nights first,
+  and the nineteen scheduled runs from 2026-11-29 to 2026-12-18 flagged no operation under
+  `ignored_auth` or `not_a_server_error`. `schemathesis.yml` now also runs on every pull request,
+  with no `paths:` filter, and an operation either of those two checks flags fails the job. A
+  dispatch fails the same way: the job is `Schemathesis` on every event, a required check is matched
+  by its name, and a dispatch on a pull request's branch reports on that pull request's own commit.
+  The night's run on `main` alone reports only, and the two conformance checks and the second
+  identity fail nothing on any event. A pull request is scanned with the night's cap of 100 cases
+  per operation; its summary counts, names no operation and gives the run's seed, and a re-run draws
+  a new seed, so a green re-run is not a fix. `Schemathesis` becomes a required check once the owner
+  adds it to the ruleset on `main` (the owner's answer of 2026-12-19, as advised); until then a red
+  one stops no merge. CI only: nothing deployed changes.
+
+- **The image scan's report job fails for a missing report, never for an issue it could not keep**
+  (#2410, workplan 0119). It failed whenever one `gh` call failed while it kept its issues, though
+  every report had been read and `image-gate.json` written, and Release's preflight reads a report
+  job that did not pass as *an image scan left no report*: one server error on the scan of a
+  release's commit would have refused the tag for the wrong reason. Now only a report that is
+  missing or cannot be read fails it. Each issue call is tried three times, with short pauses and
+  time limits (20 seconds for one `gh` call, 120 for all the issue calls of a run). An issue the
+  scan could not keep is a warning in a green run, a comment whose edit failed is said again by the
+  next run, where it was lost before, and the release gate's issue is kept first. The list job asked
+  for the repository's tags once, and on 2026-12-08 one refused request cost that day's scheduled
+  scan; it now asks three times. Nothing deployed changes.
+
+- **Every CI job has a time limit, and fifteen hooks that start a database get 120 seconds** (#2411,
+  workplan 0119). Fifteen jobs in five workflows named no `timeout-minutes`, so each had GitHub's
+  360 minutes. On 2026-12-13 the push run of `main` lost `integration-tests` 51 minutes into a job
+  that takes 13, and it ended then only because GitHub noticed that its runner had stopped
+  answering; a hung push run holds every later push to `main` behind it. Each of the fifteen now has
+  about three times what it usually takes, at least twice its longest run that passed, and never
+  under ten minutes, read from the 509 runs of the five workflows created from 2026-12-08 to
+  2026-12-18; `gitleaks` and `security-scan` have 15. The thirty-six jobs that already had a limit
+  keep it. `scripts/a-job-with-six-hours-to-hang.unit.test.ts` fails on a job with no limit, or with
+  one over 90 minutes that it does not name (`release.yml`'s `publish-images` keeps its 150).
+  Fifteen `beforeAll` hooks that start PGlite and apply both migration chains, four at 30 seconds
+  and eleven at 60, get the 120 seconds #2371 gave three others in alpha.32, and
+  `scripts/a-fixture-with-ten-seconds.unit.test.ts` holds each of the 269 such hooks to at least
+  120. No product code changes.
+
+- **CI's CodeQL action moves to v4.39.7** (#2423, Dependabot's actions group), in the three
+  workflows that analyse or upload with it: `codeql.yml`, `security-scan.yml` and `semgrep.yml`. The
+  release addresses GHSA-r4rr-x8p7-qv2x and moves the default CodeQL bundle to 2.27.7. Nothing
+  deployed changes.
+
+### Removed
+
+- **`POST /api/billing/payment-methods`, which stored a payment method nobody checked** (#2433,
+  workplan 0006 §AD; an outside, read-only check of 2026-12-20). It stored what it was sent as an
+  active payment method, with a Mollie id made up from the clock when none was sent, and asked
+  Mollie nothing. No screen has called it since 0039 T4, nothing charges a stored method, and the
+  alpha invoices nothing. An add now answers 404 `route_not_found` and writes nothing; its entry in
+  `apps/api/docs/openapi.yaml` and the web client's unused `addPaymentMethod` went with it. The
+  list (`GET`) and the default (`PATCH …/default`) stay. **A breaking change** for any caller
+  outside this repository; none inside it calls the route.
+
+### Fixed
+
+- **The site's nginx, the pooler and both databases build on amd64 again, with BusyBox's three at a
+  floor of 1.37.0-r32** (#2436, workplan 0119). Their Dockerfiles took busybox, busybox-binsh and
+  ssl_client at exactly 1.37.0-r32, and Alpine's mirror keeps only a package's newest build: on
+  2026-12-20 its x86_64 index served only 1.37.0-r35 of the three, so every amd64 build of the four
+  failed at the add, and the image scan of `main` that day left no report for them. Each now takes
+  the three at 1.37.0-r32 or later, as the web image does: amd64 builds take 1.37.0-r35, and arm64
+  builds whichever build at or past r32 Alpine's aarch64 index serves.
+  Every other package keeps its exact version, and each build still refuses an install that moved
+  anything else. Each prints the BusyBox build it took, which the image's name no longer says, and
+  `images.yml`'s builds read it back. The names move to
+  `localhost/nginx:1.31.10-alpine-slim-85f78cdf0dad`, `localhost/pgbouncer:v1.26.1-p0-e8837ad4fad5`
+  and `localhost/postgres:18.7-alpine-9629cb6c2e79`, which each machine builds at its next `up`. The
+  accepted BusyBox and krb5-libs findings are unchanged, to 2027-01-02.
+
+- **`check-env-agreement.sh --fix` keeps a linked `.env` a link, and every remedy names the file**
+  (#2430, workplan 0186). Every place that sent an operator to the checker left out the file it
+  takes, so it printed its usage and exited 64; each now names it as the scripts run, from the
+  checkout root. `--fix` replaced a symlinked `.env` with a plain file, leaving the file the link
+  points to unfixed; it now resolves the link, fixes that file and leaves the link a link.
+
+- **The tester guide says what the tester sends, and the breach procedure tells every tester a
+  breach affects** (#2426, workplans 0144 and 0139). The guide says *"Wij sturen ze nooit"* /
+  *"We never send them"*: the tester sends the link and its message. The breach procedure's step 5
+  tells each tester whose personal data a breach affects, whatever the risk, as the privacy policy
+  promises, and a family member who gave access on a grant link; a guard holds the procedure to the
+  policy's words.
+
+- **Thirteen true findings of an outside, read-only check of 2026-12-20, fixed** (#2433, workplan
+  0006 §AD), each with a test that failed on the old code first. The IMAP writer reads a destination
+  folder once per folder and connection, then only newer messages, where it read the whole folder
+  for every message it wrote. The IMAP source refreshes its token for a refused login only, not for
+  a command whose UIDs hold `401`. A link share is stored without what opens it: Nextcloud's token,
+  address and password, and Graph's link addresses, are left out of `share_grant.raw`, and a rescan
+  rewrites `raw`; a row stored before keeps them until its migration's next sharing scan. A
+  failure's label reads 403, 409, 412, 422 and 507 only as a status or by their reason phrases, not
+  as any number in a message. A provider whose addresses are published keeps no typed port, Apple
+  keeps no typed address, and a DAV address stays only over https on 443. A failed measure in the
+  Test says why without the provider's response body. A JSON body nested deeper than 64 levels is
+  the caller's 400, `body_unreadable`, before any handler. The retired delete of an organisation
+  promises a reopen only for a window above 0. *Who is this for?* makes a new person once when
+  adding the migration to them fails. The appliance's start-up line gives the number of
+  notification recipients and their domains, never an address. And two development scripts: the
+  product-name check reads a UTF-16 file with a byte-order mark, and the app screen's five files
+  are written together, or not at all.
+
+- **The appliance reads the mapping the quickstart has you write** (#2427, workplan 0010). The
+  quickstart has a person copy the template to `deploy/selfhost/config/mapping.json` on the host,
+  but `compose.yml` mounted only the state volume, so the appliance read the image's own
+  `/data/config`, which holds only the template, and started with no migration. `compose.yml` now
+  mounts `./config` read-only at `/data/config`, and the launcher only reads that folder: one it
+  cannot read stops it, by name. **The checkout and the image go together:** an image built from
+  2026-08-06 until this change checks that it can write that folder, so on the new `compose.yml`
+  it stops with *The appliance cannot write its config directory*. The quickstart's *Upgrades* and
+  Troubleshooting say what to do.
+
+## [0.2.0-alpha.33] - 2026-12-19
+
+A maintenance release: a newer runtime, and the image scan's findings in the images built
+on Alpine accepted for a short time. Node is 26.15.0, nodejs.org's security release of 2026-12-09,
+with helmet 9.0.0, Dependabot's npm group and semver 7.8.6. BusyBox's CVE-2026-38754 and
+CVE-2026-124747 and krb5-libs' CVE-2026-137717 are fixed in Alpine's x86_64 index and not yet in its
+aarch64 index, so an arm64 build cannot take them: the owner accepted the 34 findings they make in
+six images until 2027-01-02, and the next release takes the fixes. The database, the pooler and the
+site's nginx keep alpha.30's images. A release the image scan would refuse now keeps an issue open
+on `main`, and the scan accepts Go's December findings inside Zitadel's and Gatus's own binaries
+until 2027-01-17, as the owner decided. Three documents catch up with the tree: the breach
+procedure says the credentials key has a rotation, `SECURITY.md` says the appliance's screens are
+served under a Content-Security-Policy, and the README says the managed jobs run on pg-boss in the
+worker. No migration, no job schema version (48) and no pg-boss version moves since alpha.32. Live
+takes this release from alpha.30, past alpha.31 and alpha.32 (the owner, 2026-12-18: *"Skip 32:
+yes"*), so its deploy applies their three migrations and is one-way.
+
+### Changed
+
+- **Node 26.15.0, helmet 9.0.0 and Dependabot's npm group** (Dependabot, #2395 to #2397). Every
+  release here is past the three-day floor.
+  - **Node 26.15.0** (#2395), nodejs.org's security release of 2026-12-09, in the api's, worker's,
+    appliance's and web build's `FROM node:` line (`node:26.15.0-trixie-slim`, pushed 2026-12-09).
+    It fixes 17 CVEs, four of them rated high: one in HTTP/2 (a file handle let go during a read),
+    two in TLS (`authorized` kept across a renegotiation, and bracketed IPv6 server identities)
+    and one in crypto (a passphrase prompt while parsing a public PEM key). The Windows
+    payload's `node.exe` moves with it: `NODE_RUNTIME_SHA256` in `scripts/package-appliance.mjs`
+    holds the two sums the release's `SHASUMS256.txt` gives, and `scripts/node-release/` that list
+    and its signature, which `gpgv` reads as good with the pinned keyring, by the key that signed
+    26.14.0's. The clear-signed copy in nodejs.org's release announcement is good by the same key
+    and gives the same 34 lines, and each `node.exe`, downloaded and hashed, has its sum.
+  - **helmet 9.0.0** (#2397), the API's security headers. Its breaking changes are all in options
+    (a Content-Security-Policy directive's value must be a string, an array or a `Set`; HSTS's
+    `max-age` must be under about 100 years; an empty `Referrer-Policy` is refused; Node 22 or
+    later). The API mounts `helmet()` with no options, and 9.0.0's defaults set the same 13
+    headers, with the same values, as 8.3.0's.
+  - **The npm minor-and-patch group, 17 updates** (#2396): croner 11.1.0, `@types/node` 26.6.12,
+    `@typescript-eslint/eslint-plugin`, `@typescript-eslint/parser` and `typescript-eslint`
+    8.75.0, jsdom 31.2.0, nodemailer 10.6.6, `playwright-core` 1.66.0, undici 8.14.1,
+    express-rate-limit 8.7.6, jose 6.3.1, `@tanstack/react-query` and
+    `@tanstack/react-query-devtools` 5.108.7, lucide-react 1.90.0, react-router 8.5.4,
+    `@testing-library/user-event` 14.6.15 and vite 8.4.2. nodemailer 10.6.5 drops a caller's
+    headers when its own fetch follows a redirect to another origin; the senders here never reach
+    that fetch, since an attachment arrives as base64 content and SMTP signs in with a password.
+  - **PGlite's dump tool stays 0.5.1, with PGlite 0.6.1.** The group also offered
+    `@electric-sql/pglite-tools` 0.5.3, which pairs with PGlite 0.6.3. Dependabot now offers the
+    two together, in a group of their own (`.github/dependabot.yml`), so a release of the tool
+    never comes without the engine it pairs with.
+  - A unit test looked for a key's value (`abc`) in everything a refusal said, its stack's file
+    paths included, and on the group's run a directory's hashed name under `node_modules` held
+    `aabc`. It now leaves the stack's `at …` frames out and reads what was said.
+
+- **CI's CodeQL action moves to v4.39.6** (#2394, Dependabot's actions group), in the three
+  workflows that analyse or upload with it. Nothing deployed changes.
+
+- **Three test files take scripts and comments out of HTML by scanning, not with regular
+  expressions** (#2392): two of the site's tests and one of the scripts' guards. Test files only.
+
 ### Security
 
 - **A release the image scan would refuse is an issue, no longer only a warning in a green run**
@@ -27,6 +470,58 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   2026-12-02 and 2026-12-13, held to 2027-01-01, are kept to the same day in the owner's same words.
   `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 23 entries. Nothing deployed
   changes.
+
+- **The image scan accepts the 34 BusyBox and krb5 findings whose fix Alpine's aarch64 index does
+  not serve yet, in six images, to 2027-01-02** (workplan 0119; the owner, 2026-12-19: *"Accept, tag
+  now"*). Alpine fixed CVE-2026-38754 in BusyBox 1.37.0-r33, CVE-2026-124747 in 1.37.0-r35
+  (1.38.0-r12 for Alpine 3.25) and CVE-2026-137717 in `krb5-libs` 1.22.4-r0. Its x86_64 index serves
+  1.37.0-r35, 1.38.0-r12 and 1.22.4-r0 and its aarch64 index does not yet, so an arm64 build cannot
+  take them, and CI builds every one of these images on GitHub's arm64 runner (`images.yml`, and the
+  image scan's own builds): nothing of ours can fix it today. The image scan of `main` reads them 34
+  times in six images: the site's nginx, the web image, the two databases, the pooler and GoAccess
+  (#2406). Read from public summaries of the three, against how each image runs in our stacks: the
+  shell flaw needs crafted input, and no file here hands a shell anything from outside; the `wget`
+  flaw is in FTP resume, and `wget` asks over plain HTTP alone here, in two health checks, each
+  against `http://127.0.0.1:80/`, and in the incident runbook's one command, against the stack's own
+  API; the krb5 flaw is in the KDC, Kerberos's server, and no stack runs one. The fixes are ready in
+  #2400 and merge when Alpine's aarch64 index serves them: the next release takes them.
+  `scripts/a-fixable-high-nobody-handled.unit.test.ts` holds the 57 entries. Nothing deployed
+  changes.
+
+- **semver 7.8.6, past GHSA-rfgr-cjwv-66j6** (a ReDoS in range parsing, moderate; its fixes, 5.7.3,
+  6.3.2 and 7.8.6, were published on 2026-11-02, and `pnpm audit` and Dependabot listed it on
+  2026-12-18). The tree's one semver, 7.8.5, comes through jsonwebtoken (the api's and
+  msal-node's), which compares only Node's own version with it, against fixed ranges, and through
+  better-sqlite3's build: no range from outside reaches it. The three semver overrides in
+  `pnpm-workspace.yaml` move to the three fixed versions, the lockfile to 7.8.6, and `pnpm audit`
+  then reads nothing.
+
+### Fixed
+
+- **The breach procedure says the credentials key has a rotation** (workplan 0186). Its *Keys*
+  section still quoted `SECURITY.md` as saying the stored credentials have no rotation, after
+  alpha.32 gave the key one, so a leaked key would have sent every tester to their provider. It now
+  says what a leak asks for by what may have been read: the key alone (rotate it, by the runbook's
+  *Rotating the credentials key* or its *In an emergency* steps; no tester acts), the key and the
+  stored values together (every credential is treated as read and withdrawn at its provider; a
+  rotation does not undo that), and a stack on a release before alpha.32 (no rotation).
+  `scripts/a-procedure-that-said-no-rotation.unit.test.ts` holds the procedure, the runbook and
+  `SECURITY.md` together.
+
+- **`SECURITY.md` and the README say what runs today, and name nothing that is gone** (workplan
+  0158). It still said *"the appliance's screens send no policy yet"*, after alpha.32 gave the
+  appliance the managed app's policy, and `apps/web/README.md` said the same. Both now say what it
+  sends: the policy without the sign-in host, `nosniff`, `X-Frame-Options: DENY` and
+  `Referrer-Policy: no-referrer` on every answer, and no HSTS, because it serves plain http and does
+  not end TLS. The page's supply-chain line still named the Trigger.dev SDK and images, ClickHouse,
+  MinIO and the tasks' Node, which alpha.18 removed; it now names what `.github/dependabot.yml`
+  ignores today and no pin that is gone. The README's *Status* still described every managed job
+  *"as a deployed Trigger.dev task"* with *"no worker container"*; it now says the jobs run on
+  pg-boss in the `worker` service (ADR-0054), lists `-worker` among the managed images, and says a
+  scheduled job drafts the month invoices by tier and makes none while `OWNPACE_BILLING_FROM` is
+  empty. `scripts/a-security-page-that-named-what-had-gone.unit.test.ts` holds both pages to the
+  headers the appliance sets, the stack files' image lines and services, Dependabot's ignores and
+  the images the workflow publishes.
 
 ## [0.2.0-alpha.32] - 2026-12-13
 

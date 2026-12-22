@@ -101,7 +101,8 @@
  * builds and the `latest` and `canary` channels the repository lists.
  *
  * THE SCHEMATHESIS THE RUNNING API IS SCANNED WITH (workplan 0178 T7,
- * 2026-11-26). The scan, report only, runs `schemathesis/schemathesis` by the
+ * 2026-11-26). The scan, report only until two of its checks began to fail a
+ * pull request on 2026-12-19 (T8), runs `schemathesis/schemathesis` by the
  * tag and index digest of its job's one `SCHEMATHESIS_IMAGE`, read the same
  * way: against Docker Hub's newest tag of the same shape and major, past the
  * `v`-prefixed copies, the `-trixie` builds and the `stable` and `latest`
@@ -338,9 +339,27 @@ describe('the one issue', () => {
     const { gh, calls } = fakeGh([OTHER, watch(issueBody({ pin: 'v4.17.3', newest: 'v4.19.0' }))]);
     expect(keepIssue(behind, gh)).toBe('updated');
     expect(calls).toEqual([
-      ['issue', 'edit', '42', '--body', issueBody(behind)],
       ['issue', 'comment', '42', '--body', "The pin is v4.17.3, and upstream's newest release is now **v4.19.1**."],
+      ['issue', 'edit', '42', '--body', issueBody(behind)],
     ]);
+  });
+
+  it('says the newer release before it edits the body: a comment that failed leaves the body as it was, and the next run says it (2026-12-18)', () => {
+    // What is new is told from the open issue's body, and the comment is the call that notifies. Edited first, the
+    // body held the newer release already when the comment failed, and no later run found anything left to say
+    // (`a-refusal-in-a-green-run` has the story: the image scan keeps its issues with this function).
+    const open = watch(issueBody({ pin: 'v4.17.3', newest: 'v4.19.0' }));
+    const refused = fakeGh([OTHER, open]);
+    const noComment = (args: string[]) => {
+      if (args[1] === 'comment') throw new Error('HTTP 502: Server Error');
+      return refused.gh(args);
+    };
+    expect(() => keepIssue(behind, noComment)).toThrow('HTTP 502: Server Error');
+    // Nothing was written, so the issue is as the next run needs to find it.
+    expect(refused.calls).toEqual([]);
+    const next = fakeGh([OTHER, open]);
+    expect(keepIssue(behind, next.gh)).toBe('updated');
+    expect(next.calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'comment'], ['issue', 'edit']]);
   });
 
   it('writes nothing in a week with nothing new, whatever line endings GitHub hands back', () => {
@@ -1113,7 +1132,10 @@ describe('the routine pins, in one summary issue', () => {
     );
     expect(line, 'a pull request nobody opens').not.toContain('take its pull request');
     // Every other image built here ends in letters alone, or in nothing, so a newer tag of its shape ends the same
-    // and stays Dependabot's; the pooler's ending is the one with a number in it.
+    // and stays Dependabot's; the pooler's ending is one with a number in it. The other is the stacks' Postgres,
+    // whose tag names its Alpine line since 2026-12-21 (`-alpine3.24`, the owner's option A): upstream builds each
+    // release for each line it supports, a newer line is a decision, and the watch compares within the line
+    // (ALPINE_LINE), as Dependabot does.
     const endings = new Map<string, string>();
     for (const file of COMPOSE_FILES) {
       for (const image of readImages(REAL.read(file)!)) {
@@ -1124,7 +1146,10 @@ describe('the routine pins, in one summary issue', () => {
     expect(
       [...endings].filter(([, ending]) => /\d/.test(ending)),
       'the bases built here whose tag ends in a number: a newer tag of one may end otherwise, which Dependabot does not propose. Read how its upstream tags a rebuild, and name it here',
-    ).toEqual([['edoburu/pgbouncer', endingOf(pgbouncer.tag)]]);
+    ).toEqual([
+      ['postgres', '-alpine3.24'],
+      ['edoburu/pgbouncer', endingOf(pgbouncer.tag)],
+    ]);
     expect([endingOf('18.7-alpine'), endingOf('7.4.12-bookworm'), endingOf('v4.8.5')]).toEqual(['-alpine', '-bookworm', '']);
   });
 
@@ -1177,6 +1202,22 @@ describe('the routine pins, in one summary issue', () => {
     // Without the Dockerfile there is nothing to say what the image is: an error, never "current".
     const without: Repo = { read: (rel) => (rel === 'deploy/compose/postgres/Dockerfile' ? null : REAL.read(rel)), list: REAL.list };
     await expect(routineRows(without, fakeNet(registry()))).rejects.toThrow(/deploy\/compose\/postgres\/Dockerfile, which is not in this checkout/);
+  });
+
+  it("compares a Postgres pinned to its Alpine line with that line's tags alone, as Dependabot does (2026-12-21)", async () => {
+    // The stacks' Postgres names its Alpine line since 2026-12-21 (`18.7-alpine3.24`, the owner's option A): Docker Hub
+    // lists the same release's build for the next line beside it, which is a decision, never a newer tag of this pin.
+    const from = /^FROM postgres:(\S+)@/m.exec(REAL.read('deploy/compose/postgres/Dockerfile')!)![1]!;
+    expect(from, "the stacks' Postgres names its Alpine line").toMatch(/^\d+\.\d+-alpine3\.\d+$/);
+    const otherLine = from.replace(/-alpine3\.\d+$/, '-alpine3.99');
+    const across = (await routineRows(REAL, fakeNet(registry({ 'library/postgres': otherLine })))).rows.filter((r) => r.name === 'postgres');
+    expect(across.map((r) => [r.pin, r.newest, r.state])).toEqual([[from, from, 'current']]);
+    // A newer release on the same line is behind, and Dependabot's to move.
+    const [, major, minor, line] = /^(\d+)\.(\d+)(-alpine3\.\d+)$/.exec(from)!;
+    const newer = `${major}.${Number(minor) + 1}${line}`;
+    const along = (await routineRows(REAL, fakeNet(registry({ 'library/postgres': newer })))).rows.filter((r) => r.name === 'postgres');
+    expect(along.map((r) => [r.pin, r.newest, r.state])).toEqual([[from, newer, 'behind']]);
+    expect(along[0]!.notes).toEqual([builtNote('deploy/compose/postgres/Dockerfile')]);
   });
 
   it('holds the copies together: the site with the web image, the scripts with the compose busybox, Stalwart with itself', async () => {
@@ -2882,7 +2923,7 @@ describe('one issue per title', () => {
     expect(reworded.calls).toEqual([['issue', 'edit', '5', '--body', row.body]]);
     const moved = fakeGh([{ number: 5, title: TITLES.pnpm, body: 'pnpm is behind **11.27.0**', state: 'open' }]);
     expect(keepIssue(row, moved.gh, TITLES.pnpm)).toBe('updated');
-    expect(moved.calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'edit'], ['issue', 'comment']]);
+    expect(moved.calls.map((c) => c.slice(0, 2))).toEqual([['issue', 'comment'], ['issue', 'edit']]);
   });
 });
 

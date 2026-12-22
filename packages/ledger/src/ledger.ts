@@ -1214,8 +1214,15 @@ export class PgLedger implements Ledger {
           // queue still grouping it under last week's folder would be wrong on
           // screen. `state`, `decidedBy` and `decidedAt` are untouched, which
           // is what "a rescan never reopens a settled row" means.
+          //
+          // `raw` likewise (workplan 0006 §AD): the source's words as last
+          // read, a fact and not a decision. It was written once, so a link's
+          // key a scan used to keep stayed in a row stored before the scans
+          // left it out; a rescan now takes it out. No migration rewrites the
+          // old rows.
           set: {
             scannedAt: new Date(),
+            raw: g.raw,
             itemKey: g.itemKey ?? null,
             parentKey: g.parentKey ?? null,
             isContainer: g.isContainer ?? null,

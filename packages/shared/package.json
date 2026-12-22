@@ -11,6 +11,6 @@
     "./tls-versions-seen": "./src/tls-versions-seen.ts"
   },
   "dependencies": {
-    "undici": "^8.14.0"
+    "undici": "^8.14.1"
   }
 }

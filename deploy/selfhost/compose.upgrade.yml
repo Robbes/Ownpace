@@ -10,14 +10,18 @@
 #    `ownpace-selfhost-app`, and `container_name` is not namespaced by the
 #    project (compose.drill.yml found it on 2026-08-04).
 #
-# 2. A CONFIG DIRECTORY OF ITS OWN, FOR BOTH IMAGES. The appliance's config is
-#    baked into its image: the released one carries only the example, and the
-#    build the other gates made carries every mapping they wrote into
-#    deploy/selfhost/config/. So `CONFIG_DIR` points at a directory the gate
-#    makes, holding its one mapping, and both images read that and nothing
-#    else. Writable, because the launcher writes and removes a probe file there
-#    before it starts (compose.drill.yml, item 2): the gate makes it 0777, in a
+# 2. A CONFIG DIRECTORY OF ITS OWN, FOR BOTH IMAGES. compose.yml mounts
+#    deploy/selfhost/config/ read-only at /data/config (since 2026-12-19,
+#    workplan 0010), and there the other gates wrote every mapping they run;
+#    the released image's own folder carries only the example. So `CONFIG_DIR`
+#    points at a directory the gate makes, holding its one mapping, and both
+#    images read that and nothing else; the folder at /data/config is mounted
+#    and unread. Writable, because the released launcher writes and removes a
+#    probe file there before it starts (compose.drill.yml, item 2), which it
+#    could not do in the read-only folder: the gate makes it 0777, in a
 #    temporary directory of its own, and removes it after.
+#    scripts/a-mapping-the-appliance-never-saw.unit.test.ts holds that this
+#    directory is not read-only.
 
 services:
   postgres:

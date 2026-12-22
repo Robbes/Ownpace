@@ -157,7 +157,19 @@ startup (files ending in `.example` are ignored). Start from the template:
 ```sh
 cp deploy/selfhost/config/mapping.json.example \
    deploy/selfhost/config/mapping.json
+chmod 755 deploy/selfhost/config                # the appliance (uid 10001) must be able to list it
+chmod 644 deploy/selfhost/config/mapping.json   # and read the file
 ```
+
+The compose file mounts this folder into the app, **read-only**, at
+`/data/config`, the directory the appliance reads its mappings from. It reads
+them when it starts and never writes there, so after you edit a file, restart
+the app: `docker compose -f deploy/selfhost/compose.yml restart app`. The app
+runs as uid 10001, which is not your user, so the folder and every file in it
+must be readable by everyone on the host: `chmod 755` for the folder and
+`chmod 644` for each file. A mapping file holds no secret, only the names of
+the variables in `.env` (step 2); keep it that way, and keep `.env` where it
+is, outside this folder.
 
 Edit `mapping.json` — set the source/target hosts and users, point
 `tokenFromEnv` / `passwordFromEnv` at the variable names you defined in `.env`,
@@ -282,13 +294,14 @@ docker compose -f deploy/selfhost/compose.yml up -d
 ```
 
 The first start builds the database's image, which takes a few seconds:
-compose pulls the official `postgres:18.7-alpine` image by the digest
+compose pulls the official `postgres:18.7-alpine3.24` image by the digest
 `deploy/selfhost/postgres/Dockerfile` pins, removes gosu from it (a critical
 finding a scanner reports in that image, which needs gosu only to drop from
-root), takes libxml2 2.13.9-r5, OpenSSL's libcrypto3 and libssl3 3.5.10-r0, and
-busybox, busybox-binsh and ssl_client 1.37.0-r32 from Alpine's mirror
-(`dl-cdn.alpinelinux.org`; with Alpine's fixes for CVE-2026-86144,
-CVE-2026-124709 and CVE-2026-140044, which the image does not carry yet), and starts
+root), takes busybox, busybox-binsh and ssl_client 1.37.0-r35 or later from
+Alpine's mirror (`dl-cdn.alpinelinux.org`; with Alpine's fixes for
+CVE-2026-140044, CVE-2026-38754 and CVE-2026-124747, which the image does not
+carry yet; until 0.2.0-alpha.34 it also took libxml2 and OpenSSL's two from
+that mirror), and starts
 it as PostgreSQL's own user, uid 70. So the first start needs Docker Hub and
 Alpine's mirror, and nothing else. No registry serves the built image's name,
 so nothing ever pulls it, and no login is needed. Then Postgres comes up and
@@ -822,6 +835,17 @@ leaves them alone. If you copied `deploy/selfhost/` rather than cloning, copy
 the new one over it, `postgres/` included, and keep your `.env` and
 `config/`.
 
+**From a `compose.yml` without the config mount.** Every release before
+2026-12-19 came with a compose file that mounted no `config/` folder: the app
+read the copy of it inside its image, which in the published image holds only
+the template, so a `mapping.json` you put on the host never reached it. If
+`/status` showed no mapping, this is why. The current `compose.yml` mounts
+`config/` read-only at `/data/config`, and needs an image whose start only
+reads that folder: an image built before that change stops at start with
+`The appliance cannot write its config directory`. Steps 2 and 3 together, as
+for any upgrade, bring the two in line. Before `up -d`, make the folder and its
+files readable as step 3 says.
+
 The database's image follows the checkout, not the app's image: it is built
 here, never pulled, `pull app` leaves it alone, and its name ends in a hash of
 `deploy/selfhost/postgres/Dockerfile`. An upgrade whose checkout changed that
@@ -958,6 +982,36 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
 - **App unhealthy / restarts:** `… logs app`. A bad `mapping.json` prints the
   offending path; a source/target auth failure shows up as a domain `lastError`
   in `/status`.
+- **`/status` lists no mapping, or the log says `loaded 0 mapping(s) from
+  /data/config`:** the app reads `deploy/selfhost/config/` when it starts. Put
+  your file there, ending in `.json` (a file ending in `.example` is skipped),
+  and restart the app. If the log says `The appliance cannot read its config
+  directory`, or `EACCES` for your file, the app (uid 10001) may not read
+  them: `chmod 755` the folder, `chmod 644` the file, and restart.
+  On a host with SELinux enforcing, where Docker labels its containers, chmod
+  is not enough: Docker also has to label the folder for the container, which
+  `z` on the mount asks for. Put that mount in a file of your own,
+  `deploy/selfhost/compose.selinux.yml`, so the checkout stays as `git pull`
+  left it:
+
+  ```yaml
+  services:
+    app:
+      volumes:
+        - ./config:/data/config:ro,z
+  ```
+
+  It replaces the mount `compose.yml` names at `/data/config`, as compose
+  merges a service's volumes by their target. Start with both files:
+
+  ```sh
+  docker compose -f deploy/selfhost/compose.yml \
+    -f deploy/selfhost/compose.selinux.yml up -d
+  ```
+- **The app exits with `The appliance cannot write its config directory`:**
+  this `compose.yml` mounts `config/` read-only, and the image is older than
+  that change (built before 2026-12-19): its launcher writes a probe file
+  there. Bring the two together (*Upgrades*, steps 2 and 3) and `up -d`.
 - **`app` unhealthy while `/healthz` answers `{"status":"ok"}`:** the checkout
   and the image are from either side of 0.2.0-alpha.5. `docker container
   inspect ownpace-selfhost-app --format '{{json .State.Health.Log}}'` says `exec:
@@ -980,12 +1034,14 @@ docker compose -f deploy/selfhost/compose.yml down -v       # ALSO delete the DB
   builds with the engine's classic builder where the engine still has one:
   the Dockerfile needs nothing BuildKit adds.
 - **`up` stops while it builds the database's image, at the step that takes
-  libxml2 2.13.9-r5, at the one that takes libcrypto3 and libssl3 3.5.10-r0,
-  or at the one that takes busybox, busybox-binsh and ssl_client 1.37.0-r32**
-  (apk says it is `unable to select packages`, or the step says `libxml2 is …
-  in the base, not 2.13.9-r2`, `libcrypto3 is … in the base, not 3.5.9-r0`,
-  or `busybox is … in the base, not 1.37.0-r31`): this release's database
-  build takes those packages from Alpine's mirror at exactly those versions.
+  busybox, busybox-binsh and ssl_client 1.37.0-r35 or later** (apk says it is
+  `unable to select packages`, or the step says `busybox is … in the base, not
+  older than 1.37.0-r35`; up to 0.2.0-alpha.34 also at the steps that took
+  libxml2 2.13.9-r5 and libcrypto3 and libssl3 3.5.10-r0, saying `libxml2 is
+  … in the base, not 2.13.9-r2` or `libcrypto3 is … in the base, not
+  3.5.9-r0`): this release's database build takes those packages from
+  Alpine's mirror, BusyBox's three at that version or later and the others
+  at exactly theirs.
   If this machine cannot reach `dl-cdn.alpinelinux.org`, let it, and run
   `up -d` again. If it can, Alpine's
   mirror serves a newer build of one of them by now and no longer this one (it

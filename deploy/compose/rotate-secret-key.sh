@@ -55,8 +55,8 @@
 # `credentials keys:` line (docker compose logs) and compares each with the
 # ids of the keys .env holds. Exit 0 when both say what .env says; 1 when one
 # does not (the bring-up has not run since .env changed, or a parser read .env
-# otherwise: check-env-agreement.sh --fix, the bring-up, check); 2 when a line
-# could not be read.
+# otherwise: ./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env,
+# the bring-up, check); 2 when a line could not be read.
 #
 # retire refuses, before anything changes:
 #   xtrace and CI, as begin does; no previous key set (nothing to retire);
@@ -258,7 +258,7 @@ require_processes_hold() {
   [ "$rc" -eq 0 ] && return 0
   refuse "the api and the worker do not both hold the keys .env names (above)." \
     "Bring the stack up from this checkout (./deploy/compose/bootstrap-managed.sh --only app recreates both from .env), then run ./deploy/compose/rotate-secret-key.sh check." \
-    "If one still differs, a parser read .env otherwise: ./deploy/compose/check-env-agreement.sh --fix, the bring-up, check."
+    "If one still differs, a parser read .env otherwise: ./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env, the bring-up, check."
 }
 
 # --------------------------------------------------------------- the proof --
@@ -290,7 +290,7 @@ read_proof() {
   done
   say "operator.sh secrets read ${PROOF_CHECKED} stored credential(s): ${PROOF_UNREADABLE} unreadable, ${PROOF_UNDER_PREVIOUS} only under the previous key, ${PROOF_PREVIOUS_ROWS} in format 2 naming it."
   if [ "$PROOF_CURRENT" != "$CURRENT_ID" ] || [ "$PROOF_PREVIOUS" != "${PREVIOUS_ID:-none}" ]; then
-    refuse "operator.sh secrets read current ${PROOF_CURRENT}, previous ${PROOF_PREVIOUS}; .env names $(expected_line). They read the same .env, so something between them differs: ./deploy/compose/check-env-agreement.sh."
+    refuse "operator.sh secrets read current ${PROOF_CURRENT}, previous ${PROOF_PREVIOUS}; .env names $(expected_line). They read the same .env, so something between them differs: ./deploy/compose/check-env-agreement.sh deploy/compose/.env."
   fi
 }
 
@@ -314,7 +314,7 @@ case "$CMD" in
         ;;
       1)
         printf '[rotate-secret-key] the api and the worker do not both hold what .env names (above). A credential one writes the other may not read.\n' >&2
-        printf '  Bring the stack up from this checkout, then check again; if one still differs, ./deploy/compose/check-env-agreement.sh --fix first.\n' >&2
+        printf '  Bring the stack up from this checkout, then check again; if one still differs, ./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env first.\n' >&2
         ;;
       *)
         printf '[rotate-secret-key] a start line could not be read (above), so nothing is established.\n' >&2
@@ -368,7 +368,7 @@ case "$CMD" in
     read_keys
     if [ "$CURRENT_ID" != "$NEW_ID" ] || [ "$PREVIOUS_ID" != "$old_id" ]; then
       printf '[rotate-secret-key] .env was written, and reads back as %s, not current %s, previous %s.\n' "$(expected_line)" "$NEW_ID" "$old_id" >&2
-      printf '  Look at it before anything else (its values are not printed): ./deploy/compose/check-env-agreement.sh.\n' >&2
+      printf '  Look at it before anything else (its values are not printed): ./deploy/compose/check-env-agreement.sh deploy/compose/.env.\n' >&2
       exit 1
     fi
     say "begun: .env now names current ${CURRENT_ID} (new, made on this machine), previous ${PREVIOUS_ID}."
@@ -420,7 +420,7 @@ case "$CMD" in
     retired="$PREVIOUS_ID"
     read_keys
     [ -z "$PREVIOUS_ID" ] || {
-      printf '[rotate-secret-key] .env was written, and still names a previous key (%s). Look at it: ./deploy/compose/check-env-agreement.sh.\n' "$PREVIOUS_ID" >&2
+      printf '[rotate-secret-key] .env was written, and still names a previous key (%s). Look at it: ./deploy/compose/check-env-agreement.sh deploy/compose/.env.\n' "$PREVIOUS_ID" >&2
       exit 1
     }
     say "retired: .env names current ${CURRENT_ID}, previous none. The old key (id ${retired}) is gone from .env."

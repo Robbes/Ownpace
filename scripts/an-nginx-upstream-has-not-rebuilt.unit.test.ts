@@ -21,7 +21,33 @@
  * So `deploy/compose/nginx/Dockerfile` builds upstream's image with those
  * five at the versions Alpine's 3.24 serves, as the pooler's build does
  * (`a-rebuild-upstream-has-not-made`), until upstream's image carries them.
- * Its header says what was read, the risk taken and the way out. This holds:
+ * Its header says what was read, the risk taken and the way out.
+ *
+ * A FLOOR FOR BUSYBOX'S THREE (2026-12-20, for alpha.34). The RUN took
+ * busybox, busybox-binsh and ssl_client at exactly 1.37.0-r32 until then.
+ * Alpine's mirror keeps only a package's newest build, and that day its
+ * x86_64 index served 1.37.0-r35 of the three and no longer r32, while its
+ * aarch64 index still served r32: no exact build installed on both
+ * platforms, and the image scan of `main` left no report for this image
+ * (workplan 0119, 2026-12-20). So the RUN takes the three at 1.37.0-r32 or
+ * later, as the web image does, and OpenSSL's two still at their exact
+ * version. What a floor gives up: the image's name no longer says which
+ * BusyBox build it holds. The RUN prints what it took, and images.yml's job
+ * reads it back.
+ *
+ * UPSTREAM'S 1.31.11, AND THE FLOOR AT 1.37.0-r35 (2026-12-21, for alpha.35).
+ * The build of `nginx:1.31.11-alpine-slim` (its index `16e1ee26…`,
+ * Dependabot's #2420) stopped at the RUN's check of libcrypto3 on both
+ * platforms, as THE WAY OUT says it would: the base carries libcrypto3
+ * 3.5.10-r0, the version the RUN named, and busybox and busybox-binsh older
+ * than 1.37.0-r32 (Images run 50486289810). So OpenSSL's two left the RUN,
+ * PINS and images.yml's check, libssl3 with libcrypto3, and the RUN takes
+ * BusyBox's three alone; the builds and image scan of the pull request that
+ * made the move are the check on libssl3. And since the evening of
+ * 2026-12-20 both of Alpine's indexes serve 1.37.0-r35 of the three, which
+ * also carries Alpine's fixes for CVE-2026-38754 and CVE-2026-124747: the
+ * floor is r35, so every build carries them, and an index that serves only
+ * r32 is refused at the add. This holds:
  *
  *  - THE DOCKERFILE IS UPSTREAM'S IMAGE, THE PACKAGES' RUN, AND NGINX'S OWN
  *    USER. One FROM, the slim variant of an exact nginx release by tag and
@@ -38,14 +64,22 @@
  *    RUN is run here too, on a stand-in nginx.conf: it takes out
  *    `user  nginx;`, moves the pid file to /tmp, makes /var/cache/nginx uid
  *    101's, and refuses a base whose nginx.conf or nginx user moved;
- *  - THE RUN TAKES EXACTLY THE VERSIONS IT NAMES. apk is asked for
- *    `add --no-cache name=version …` and `version -t` and nothing else:
- *    never a floor, an upgrade or another repository. The RUN is run here,
- *    on a stand-in package database and a stand-in apk: it takes the five
- *    and nothing else, refuses a base that already carries any one of them
- *    before it installs (upstream's image has that fix, and the build is on
- *    its way out), says what to do when apk cannot install them, and refuses
- *    an install that moved anything else;
+ *  - THE RUN TAKES BUSYBOX'S THREE AT A FLOOR, AND NOTHING ELSE (and
+ *    OpenSSL's two at their exact version until 2026-12-21). apk is asked
+ *    for `add --no-cache name=version …` and `version -t` and nothing else:
+ *    never an upgrade or another repository, and a floor, `'name>=version'`,
+ *    quoted, for busybox, busybox-binsh and ssl_client alone. This guard runs
+ *    the RUN on a stand-in package database and a stand-in apk that serves
+ *    one build of each package, as Alpine's mirror does: it takes the three
+ *    and nothing else, at whichever build at or past 1.37.0-r35 the mirror
+ *    serves (r35, as both indexes do since 2026-12-20, or a later one),
+ *    refuses one that serves only an older build (r32, as aarch64's still
+ *    did on the morning of 2026-12-20), refuses a base that already carries
+ *    any one of the three at or past its floor before it installs
+ *    (upstream's image has that fix, and the RUN is on its way out), says
+ *    what to do when apk cannot install them, and refuses an install that
+ *    moved anything else, OpenSSL's two among them, or left one of the three
+ *    below its floor;
  *  - www.yml runs it as `localhost/nginx:<builtTag>`, with `build: ./nginx`
  *    and `pull_policy: never`, no `user:` (the image's USER is nginx's own),
  *    `net.ipv4.ip_unprivileged_port_start=0` so that uid 101 binds port 80,
@@ -65,18 +99,21 @@
  *    here against a stub docker that answers as the build should, and then
  *    wrongly in turn (another user, upstream's root among them, another
  *    command, entrypoint or stop signal, another platform, a site that never
- *    answers, a package at its old version, process 1 not nginx or as root,
- *    workers that are not uid 101), and must fail each;
+ *    answers, a package at its old version, one of BusyBox's three below its
+ *    floor, r32 among them, an apk that compares nothing, process 1 not nginx
+ *    or as root, workers that are not uid 101), and must fail each, and must
+ *    pass BusyBox's three at a later build than their floor as at the floor;
  *  - Dependabot reads the directory in an entry of its own, the one way out
  *    it proposes (upstream's rebuild: a new digest of the tag, or a newer
  *    nginx). The web image's base moves in the apps' entry, and the pin
  *    watch says when the two differ (`a-pin-that-knows-it-is-behind`).
  *
  * TAKING A PACKAGE OUT, once upstream's image carries it (the Dockerfile's
- * header, THE WAY OUT): out of the RUN and out of PINS below in one change.
+ * header, THE WAY OUT): out of the RUN and out of PINS below in one change
+ * (and out of FLOORED, for one of BusyBox's three).
  * With the RUN alone changed, the Dockerfile's checks here ask for the
  * package back; they say so now. Once the RUN names none, it goes, with PINS,
- * this file's reading of it and images.yml's check of the five; the build
+ * this file's reading of it and images.yml's check of the three; the build
  * stays, for nginx's own user.
  */
 
@@ -106,24 +143,62 @@ const PORT_SYSCTL = 'net.ipv4.ip_unprivileged_port_start';
 /** The Dockerfile's instructions, in order. */
 const KINDS = ['FROM', 'RUN', 'RUN', 'USER'] as const;
 
-/** What the RUN installs, each at its exact version (the Dockerfile's header, WHAT IT IS). */
+/**
+ * What the RUN installs, each at the version that carries its fix, which its
+ * list `for pin in` names and images.yml reads too (the Dockerfile's header,
+ * WHAT IT IS): at exactly that version, or at it or later for FLOORED.
+ */
 const PINS: Readonly<Record<string, string>> = {
-  busybox: '1.37.0-r32',
-  'busybox-binsh': '1.37.0-r32',
-  libcrypto3: '3.5.10-r0',
-  libssl3: '3.5.10-r0',
-  ssl_client: '1.37.0-r32',
+  busybox: '1.37.0-r35',
+  'busybox-binsh': '1.37.0-r35',
+  ssl_client: '1.37.0-r35',
 };
+/**
+ * The packages of PINS the RUN takes at their version or later, a floor, and
+ * not at one exact version: BusyBox's three, since 2026-12-20, and at
+ * 1.37.0-r35 since 2026-12-21 (the Dockerfile's header, A FLOOR FOR
+ * BUSYBOX'S THREE). Every package of PINS since 2026-12-21, when OpenSSL's
+ * two, the last taken at one exact version, left the RUN.
+ */
+const FLOORED: ReadonlySet<string> = new Set(['busybox', 'busybox-binsh', 'ssl_client']);
 const NAMED = Object.entries(PINS).map(([name, version]) => `${name}=${version}`);
+/** The RUN's apk add, as the line writes it: a floor quoted, so the shell hands apk the `>=`. */
+const ASKED = Object.entries(PINS).map(([name, version]) => (FLOORED.has(name) ? `'${name}>=${version}'` : `${name}=${version}`));
 /** Said where the RUN and PINS disagree: the way out changes both, and so does a moved version. */
 const PINS_MOVE_TOO =
-  "Where the RUN is right (a package upstream's image carries now was taken out, or a version moved), PINS in this file names the same packages and versions: change it with the RUN, and then the cases here that name that package";
+  "Where the RUN is right (a package upstream's image carries now was taken out, or a version moved), PINS in this file names the same packages and versions, and FLOORED those of them taken at a floor: change them with the RUN, and then the cases in this file that name that package";
+/** Why one of BusyBox's three is taken at a floor and at nothing else. */
+const WHY_A_FLOOR =
+  "Alpine's mirror keeps only a package's newest build, and on 2026-12-20 its x86_64 index served 1.37.0-r35 of BusyBox's three and its aarch64 index 1.37.0-r32, so no exact build installed on both platforms; a bare name keeps whatever the base has";
 
 /**
- * The base's packages as the RUN reads them, from /lib/apk/db/installed: the
- * 21 that `c293b287…` carries, the same on linux/arm64 (70006048…) and
- * linux/amd64 (836c5af5…), read from both platform images' layers on
- * 2026-12-02, each blob checked against its digest.
+ * Alpine's mirror as the stand-in apk serves it: one build of each package,
+ * its newest. `busybox` is the build of BusyBox's three, which is all the
+ * RUN names since 2026-12-21; `rest` serves any other package a case asks.
+ */
+const served = (busybox: string, rest: Readonly<Record<string, string>> = {}): Record<string, string> => ({
+  ...PINS,
+  busybox,
+  'busybox-binsh': busybox,
+  ssl_client: busybox,
+  ...rest,
+});
+/** Alpine's x86_64 and aarch64 indexes since the evening of 2026-12-20: BusyBox's three at 1.37.0-r35 (#2436's builds took it on both platforms). */
+const SERVED = served('1.37.0-r35');
+/** A later build than the floor, which the mirror will serve one day in r35's place: the floor takes it. */
+const LATER = served('1.37.0-r36');
+/** An index that serves only 1.37.0-r32, the floor until 2026-12-21, as Alpine's aarch64 index did on the morning of 2026-12-20: older than the floor. */
+const BEHIND = served('1.37.0-r32');
+
+/**
+ * The base's packages as the RUN reads them, from /lib/apk/db/installed: a
+ * model of `16e1ee26…`, upstream's 1.31.11-alpine-slim, and not a reading of
+ * it. The 21 are those `c293b287…`, upstream's 1.31.10, which the build took
+ * until 2026-12-21, carried on both platforms (each blob read and checked
+ * against its digest on 2026-12-02), with nginx at a 1.31.11 build and
+ * OpenSSL's two at 3.5.10-r0: libcrypto3's version, and busybox and
+ * busybox-binsh older than 1.37.0-r32, are what 1.31.11's build read on both
+ * platforms (Images run 50486289810, 2026-12-19).
  */
 const BASE_PACKAGES: Readonly<Record<string, string>> = {
   'alpine-baselayout': '3.7.2-r1',
@@ -136,12 +211,12 @@ const BASE_PACKAGES: Readonly<Record<string, string>> = {
   'ca-certificates-bundle': '20261020-r0',
   'gettext-envsubst': '1.0-r0',
   libapk: '3.0.9-r0',
-  libcrypto3: '3.5.9-r1',
+  libcrypto3: '3.5.10-r0',
   libintl: '1.0-r0',
-  libssl3: '3.5.9-r1',
+  libssl3: '3.5.10-r0',
   musl: '1.2.6-r3',
   'musl-utils': '1.2.6-r3',
-  nginx: '1.31.10-r1',
+  nginx: '1.31.11-r1',
   pcre2: '10.49-r0',
   scanelf: '1.3.9-r1',
   ssl_client: '1.37.0-r31',
@@ -171,9 +246,10 @@ function instructionsOf(text: string): string[] {
 const APK_COMMAND = /(?:^|[^\w.-])(?:\/[\w./-]*\/)?apk\s+(\S+)([^;&|)}]*)/g;
 
 /**
- * What the Dockerfile asks of apk that the image's name would not say. Only
- * `apk add --no-cache name=1.2.3-r0 …` and `apk version -t` pass, so a message
- * the RUN prints must not say "apk" before a space.
+ * What the Dockerfile asks of apk that its line would not say. Only
+ * `apk add --no-cache name=1.2.3-r0 …`, with a quoted floor
+ * (`'name>=1.2.3-r0'`) for FLOORED and for nothing else, and `apk version
+ * -t` pass, so a message the RUN prints must not say "apk" before a space.
  */
 function apkProblems(instructions: readonly string[]): string[] {
   const problems: string[] = [];
@@ -195,8 +271,15 @@ function apkProblems(instructions: readonly string[]): string[] {
       if (!options.includes('--no-cache')) problems.push('`apk add` without --no-cache');
       if (!packages.length) problems.push('`apk add` names no package on its line');
       for (const pkg of packages) {
-        if (!/^[a-z0-9][a-z0-9._+-]*=\d[0-9a-z._]*-r\d+$/.test(pkg)) {
-          problems.push(`\`apk add\` takes \`${pkg}\`, not one exact version (\`name=1.2.3-r0\`): a floor, or no version, builds whatever Alpine's mirror holds that day under the same name`);
+        const floor = /^(['"])([a-z0-9][a-z0-9._+-]*)>=\d[0-9a-z._]*-r\d+\1$/.exec(pkg);
+        const exact = /^([a-z0-9][a-z0-9._+-]*)=\d[0-9a-z._]*-r\d+$/.exec(pkg);
+        const name = floor?.[2] ?? exact?.[1] ?? /^['"]?([a-z0-9][a-z0-9._+-]*)/.exec(pkg)?.[1] ?? pkg;
+        if (FLOORED.has(name)) {
+          if (floor) continue;
+          if (/^[a-z0-9][a-z0-9._+-]*>=/.test(pkg)) problems.push(`\`apk add\` takes \`${pkg}\` unquoted: the shell reads its \`>\` as a redirection, and apk gets the bare name. Quote the floor (\`'${name}>=1.2.3-r0'\`)`);
+          else problems.push(`\`apk add\` takes \`${pkg}\`, not a floor (\`'${name}>=1.2.3-r0'\`, quoted): ${WHY_A_FLOOR}`);
+        } else if (!exact) {
+          problems.push(`\`apk add\` takes \`${pkg}\`, not one exact version (\`name=1.2.3-r0\`): a floor, or no version, builds whatever Alpine's mirror holds that day under the same name, and only BusyBox's three are taken at a floor`);
         }
       }
     }
@@ -215,7 +298,7 @@ function dockerfileProblems(text: string): string[] {
   }
   if (base) {
     if (base.repo !== UPSTREAM) problems.push(`it builds on ${base.repo}, not ${UPSTREAM}`);
-    if (!/^\d+\.\d+\.\d+-alpine-slim$/.test(base.tag)) problems.push(`its base is ${base.tag}, not an exact release of upstream's -alpine-slim (\`1.31.10-alpine-slim\`)`);
+    if (!/^\d+\.\d+\.\d+-alpine-slim$/.test(base.tag)) problems.push(`its base is ${base.tag}, not an exact release of upstream's -alpine-slim (\`1.31.11-alpine-slim\`)`);
   }
   for (const line of text.split('\n')) {
     if (!/^\s*#\s*[a-z][a-z0-9]*\s*=/i.test(line)) break;
@@ -237,40 +320,57 @@ function dockerfileProblems(text: string): string[] {
   if (JSON.stringify(chowns) !== JSON.stringify([`chown ${OWN_USER} /var/cache/nginx`])) problems.push(`nginx's user's RUN chowns ${JSON.stringify(chowns)}, not /var/cache/nginx alone to ${OWN_USER}: nginx writes its temp directories there and nowhere else here`);
   if (last.trim() !== `USER ${OWN_USER}`) problems.push(`its last instruction is \`${last.trim()}\`, not \`USER ${OWN_USER}\`: nginx's own user, by number (the Dockerfile's header, AS NGINX'S OWN USER)`);
   problems.push(...apkProblems(instructions));
-  // The RUN names the five once, the same in its checks and in its apk add.
+  // The RUN names the five once in its checks and once in its apk add, BusyBox's three there at their floor.
   if (!/^RUN set -eu;/.test(packages)) problems.push("the packages' RUN does not start with `set -eu;`: a check that fails could be passed by");
   const listed = /\bfor pin in ([^;]*); do\b/.exec(packages)?.[1]?.trim().split(/\s+/) ?? [];
   if (JSON.stringify(listed) !== JSON.stringify(NAMED)) problems.push(`the RUN checks ${JSON.stringify(listed)} against the base, not ${NAMED.join(' ')}. ${PINS_MOVE_TOO}`);
-  if (!packages.includes(`apk add --no-cache ${NAMED.join(' ')} ||`)) problems.push(`the RUN's apk add does not take ${NAMED.join(' ')}, each at its exact version. ${PINS_MOVE_TOO}`);
+  if (!packages.includes(`apk add --no-cache ${ASKED.join(' ')} ||`)) problems.push(`the RUN's apk add does not take ${ASKED.join(' ')}, BusyBox's three at their floor and the rest at their exact version. ${PINS_MOVE_TOO}`);
   return problems;
 }
 
 /**
- * A stand-in for apk in the RUN's shell: `version -t` compares as apk does
- * for the versions the tests give it, and `add` takes the named versions into
- * the package database, takes one package more besides (`more`), or fails as
- * apk fails when the mirror no longer serves a version (`unserved`).
+ * A stand-in for apk in the RUN's shell. `version -t` compares as apk does
+ * for the versions the tests give it. `add` reads Alpine's mirror from
+ * APK_STUB_INDEX, one build of each package, its newest, as the mirror keeps
+ * them: `name=version` takes that build only if it is that version, and
+ * `name>=version` only if it is that version or later. Anything else fails
+ * as apk fails, in apk's words, before anything is installed. In `more` it
+ * also moves one package more (APK_STUB_MORE, `name=version`), and in
+ * `stale` it says yes and installs nothing, an add that left the base's.
  */
 const APK_STUB = String.raw`const fs = require('node:fs');
 const [command, ...args] = process.argv.slice(2);
 fs.appendFileSync(process.env.APK_STUB_LOG, [command, ...args].join(' ') + '\n');
+const compare = (a, b) => a.localeCompare(b, 'en', { numeric: true });
 if (command === 'version' && args[0] === '-t') {
-  const c = args[1].localeCompare(args[2], 'en', { numeric: true });
+  const c = compare(args[1], args[2]);
   process.stdout.write(c < 0 ? '<\n' : c > 0 ? '>\n' : '=\n');
   process.exit(0);
 }
 if (command === 'add') {
-  if (process.env.APK_STUB_MODE === 'unserved') {
-    process.stderr.write('ERROR: unable to select packages:\n  busybox-1.37.0-r33:\n    breaks: world[busybox=1.37.0-r32]\n');
+  const index = JSON.parse(process.env.APK_STUB_INDEX);
+  const line = (name) => new RegExp('^(P:' + name.replace(/[.+]/g, '\\$&') + '\\nV:)(.*)$', 'm');
+  let db = fs.readFileSync(process.env.APK_STUB_DB, 'utf8');
+  const moves = [];
+  const broken = [];
+  for (const arg of args.filter((a) => !a.startsWith('-'))) {
+    const asked = /^([a-z0-9][a-z0-9._+-]*)(>=|=)(.+)$/.exec(arg);
+    if (!asked) {
+      process.stderr.write('the stand-in apk takes name=version or name>=version, not ' + arg + '\n');
+      process.exit(2);
+    }
+    const [, name, op, version] = asked;
+    const build = index[name];
+    if (build !== undefined && (op === '=' ? build === version : compare(build, version) >= 0)) moves.push([name, build]);
+    else broken.push('  ' + name + '-' + (line(name).exec(db)?.[2] ?? build) + ':\n    breaks: world[' + arg + ']\n');
+  }
+  if (broken.length) {
+    process.stderr.write('ERROR: unable to select packages:\n' + broken.join(''));
     process.exit(1);
   }
-  const pins = args.filter((a) => !a.startsWith('-'));
-  if (process.env.APK_STUB_MODE === 'more') pins.push(process.env.APK_STUB_MORE);
-  let db = fs.readFileSync(process.env.APK_STUB_DB, 'utf8');
-  for (const pin of pins) {
-    const [name, version] = pin.split('=');
-    db = db.replace(new RegExp('^(P:' + name.replace(/[.+]/g, '\\$&') + '\\nV:).*$', 'm'), '$1' + version);
-  }
+  if (process.env.APK_STUB_MODE === 'stale') process.exit(0);
+  if (process.env.APK_STUB_MODE === 'more') moves.push(process.env.APK_STUB_MORE.split('='));
+  for (const [name, version] of moves) db = db.replace(line(name), '$1' + version);
   fs.writeFileSync(process.env.APK_STUB_DB, db);
   process.exit(0);
 }
@@ -360,12 +460,19 @@ function runUser(dockerfile: string, conf: string = BASE_NGINX_CONF, ids: readon
 }
 
 /**
- * Runs the RUN on a package database of `base` and the stand-in apk (which, in
- * `more`, also moves `more`): what it exited with, what it said, what it asked
- * apk and what it left installed. This machine's sh and sort run it, in the C
- * locale, which orders bytes as busybox's sort does.
+ * Runs the RUN on a package database of `base` and the stand-in apk, which
+ * serves `index` (SERVED unless given; in `more` it also moves `more`, in
+ * `stale` it installs nothing): what it exited with, what it said, what it
+ * asked apk and what it left installed. This machine's sh and sort run it,
+ * in the C locale, which orders bytes as busybox's sort does.
  */
-function runPackages(dockerfile: string, mode: 'ok' | 'more' | 'unserved', base: Readonly<Record<string, string>> = BASE_PACKAGES, more = 'musl=1.2.6-r4') {
+function runPackages(
+  dockerfile: string,
+  mode: 'ok' | 'more' | 'stale',
+  base: Readonly<Record<string, string>> = BASE_PACKAGES,
+  more = 'musl=1.2.6-r4',
+  index: Readonly<Record<string, string>> = SERVED,
+) {
   const dir = mkdtempSync(join(tmpdir(), 'site-apk-'));
   try {
     mkdirSync(join(dir, 'bin'));
@@ -378,7 +485,15 @@ function runPackages(dockerfile: string, mode: 'ok' | 'more' | 'unserved', base:
     writeFileSync(join(dir, 'log'), '');
     const ran = spawnSync('sh', ['-c', script], {
       encoding: 'utf8',
-      env: { PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`, LC_ALL: 'C', APK_STUB_MODE: mode, APK_STUB_MORE: more, APK_STUB_DB: join(dir, 'installed'), APK_STUB_LOG: join(dir, 'log') },
+      env: {
+        PATH: `${join(dir, 'bin')}:${process.env['PATH'] ?? ''}`,
+        LC_ALL: 'C',
+        APK_STUB_MODE: mode,
+        APK_STUB_MORE: more,
+        APK_STUB_INDEX: JSON.stringify(index),
+        APK_STUB_DB: join(dir, 'installed'),
+        APK_STUB_LOG: join(dir, 'log'),
+      },
     });
     const installed = Object.fromEntries([...readFileSync(join(dir, 'installed'), 'utf8').matchAll(/^P:(.+)\nV:(.+)$/gm)].map((m) => [m[1]!, m[2]!]));
     return { status: ran.status, stdout: ran.stdout, stderr: ran.stderr, asked: readFileSync(join(dir, 'log'), 'utf8'), installed, left: readdirSync(join(dir, 'tmp')) };
@@ -540,9 +655,12 @@ function workflowProblems(workflow: string, www: string): string[] {
  * inspect` answers upstream's configuration for the base, and for the build
  * too unless WRONG_FIELD names a field, and the platform PLATFORM names;
  * `exec` answers the healthcheck with HEALTH, the package database with
- * PACKAGES, process 1 with PID1_UID and PID1_COMM, and every process's status
- * with nginx's master and a worker for each uid in WORKER_UIDS. `sleep`
- * returns.
+ * PACKAGES, process 1 with PID1_UID and PID1_COMM, every process's status
+ * with nginx's master and a worker for each uid in WORKER_UIDS, and the
+ * image's own `apk version -t` as apk compares (sort -V, which agrees with
+ * it on every version these tests give it), or with nothing unless
+ * APK_ANSWERS is yes.
+ * `sleep` returns.
  */
 const STUBS = String.raw`docker() {
   printf '%s\n' "$*" >> "$DOCKER_LOG"
@@ -563,7 +681,7 @@ const STUBS = String.raw`docker() {
             StopSignal) echo '"SIGQUIT"' ;;
             WorkingDir) echo '"/"' ;;
             ExposedPorts) echo '{"80/tcp":{}}' ;;
-            Env) echo '["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","NGINX_VERSION=1.31.10"]' ;;
+            Env) echo '["PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin","NGINX_VERSION=1.31.11"]' ;;
             *) echo "unexpected field: $field" >&2; return 3 ;;
           esac ;;
         *) echo "unexpected: docker $*" >&2; return 3 ;;
@@ -583,6 +701,11 @@ const STUBS = String.raw`docker() {
             printf 'Name:\tnginx\nPid:\t%s\nPPid:\t1\nUid:\t%s\t%s\t%s\t%s\n' "$n" "$uid" "$uid" "$uid" "$uid"
           done
           printf 'Name:\tsh\nPid:\t40\nPPid:\t0\nUid:\t0\t0\t0\t0\nName:\tcat\nPid:\t41\nPPid:\t40\nUid:\t0\t0\t0\t0\n' ;;
+        'apk version -t '*)
+          [ "$APK_ANSWERS" = yes ] || return 0
+          if [ "$4" = "$5" ]; then echo '='; return 0; fi
+          first="$(printf '%s\n%s\n' "$4" "$5" | sort -V | sed -n 1p)"
+          if [ "$first" = "$4" ]; then echo '<'; else echo '>'; fi ;;
         *) echo "unexpected: docker exec $*" >&2; return 3 ;;
       esac ;;
     *) echo "unexpected: docker $*" >&2; return 3 ;;
@@ -598,10 +721,14 @@ const RIGHT: Readonly<Record<string, string>> = {
   PLATFORM: 'linux/amd64',
   HEALTH: '0',
   PACKAGES: [...Object.entries({ ...BASE_PACKAGES, ...PINS })].map(([name, version]) => `${name}=${version}`).join('\n'),
+  APK_ANSWERS: 'yes',
   PID1_UID: '101',
   PID1_COMM: 'nginx',
   WORKER_UIDS: '101 101',
 };
+
+/** RIGHT's packages with BusyBox's three at 1.37.0-r36, a later build than their floor, which the mirror will serve one day. */
+const BUSYBOX_LATER = RIGHT['PACKAGES']!.replace(/^(busybox|busybox-binsh|ssl_client)=1\.37\.0-r35$/gm, '$1=1.37.0-r36');
 
 /** Wrong answers, each given to the step in a run of its own: none may pass. */
 const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, string>]> = [
@@ -612,8 +739,12 @@ const WRONG: ReadonlyArray<readonly [what: string, answers: Record<string, strin
   ["a build whose stop signal is not upstream's", { WRONG_FIELD: 'StopSignal' }],
   ['a build for another platform', { PLATFORM: 'linux/arm64' }],
   ['a site that never passes the healthcheck', { HEALTH: '1' }],
-  ["a package still at the base's version", { PACKAGES: RIGHT['PACKAGES']!.replace('libssl3=3.5.10-r0', 'libssl3=3.5.9-r1') }],
+  ["a package still at the base's version", { PACKAGES: RIGHT['PACKAGES']!.replace('busybox-binsh=1.37.0-r35', 'busybox-binsh=1.37.0-r31') }],
+  ["one of BusyBox's three below its floor", { PACKAGES: RIGHT['PACKAGES']!.replace('busybox=1.37.0-r35', 'busybox=1.37.0-r31') }],
+  ["one of BusyBox's three at 1.37.0-r32, the floor until 2026-12-21", { PACKAGES: RIGHT['PACKAGES']!.replace('ssl_client=1.37.0-r35', 'ssl_client=1.37.0-r32') }],
+  ["one of BusyBox's three the image does not carry", { PACKAGES: RIGHT['PACKAGES']!.replace(/^ssl_client=.*\n?/m, '') }],
   ['an exec that reads no package database', { PACKAGES: '' }],
+  ['an image whose apk compares nothing', { APK_ANSWERS: 'no' }],
   ['process 1 as root', { PID1_UID: '0' }],
   ['process 1 a shell, not nginx', { PID1_COMM: 'sh' }],
   ['a worker as root', { WORKER_UIDS: '101 0' }],
@@ -645,6 +776,10 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   const want = `${NAME}:${builtTag(dockerfile)}`;
   const right = runStep(run);
   if (right.status !== 0 || /^::error::/m.test(right.out)) return [`with a build as it should be, the step exits ${right.status}:\n${right.out}`];
+  // BusyBox's three past their floor, as a build takes them once the mirror serves a later one: what the floor is for, and the step says which build it read.
+  const later = runStep(run, { PACKAGES: BUSYBOX_LATER });
+  if (later.status !== 0 || /^::error::/m.test(later.out)) return [`with BusyBox's three at 1.37.0-r36, the step exits ${later.status}: their floor takes a later build\n${later.out}`];
+  if (!later.out.includes('busybox=1.37.0-r36') || !right.out.includes('busybox=1.37.0-r35')) return [`the step does not say which build of BusyBox the image carries:\n${later.out}`];
   if (!right.docker.includes(`build --pull --progress=plain --tag ${want} ${CONTEXT}`)) return [`the step does not build ${CONTEXT} as ${want}: ${JSON.stringify(right.docker)}`];
   if (!right.docker.includes(`pull --quiet ${dockerfileBase(dockerfile).ref}`)) return [`the step does not pull the Dockerfile's base to compare with: ${JSON.stringify(right.docker)}`];
   for (const [what, answers] of WRONG) {
@@ -654,7 +789,7 @@ function verdictProblems(workflow: string, dockerfile: string): string[] {
   return [];
 }
 
-describe("the site's nginx is upstream's image with five Alpine packages at exact versions, and nothing else changed", () => {
+describe("the site's nginx is upstream's image with BusyBox's three Alpine packages at a floor, and nothing else changed", () => {
   const dockerfile = read(DOCKERFILE);
   const swap = (from: RegExp | string, to: string) => {
     const text = dockerfile.replace(from, to);
@@ -725,30 +860,72 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
     }
     expect(problems('    chown 101:101 /var/cache/nginx\n', '    chown -R 101:101 /etc/nginx /var/cache/nginx\n')).toEqual([expect.stringContaining('not /var/cache/nginx alone')]);
     expect(problems(" -e 's|^pid        /run/nginx\\.pid;$|pid        /tmp/nginx.pid;|'", '')).toEqual([expect.stringContaining('move its pid file to /tmp')]);
-    // apk asked for more than the versions the line names.
-    expect(problems('apk add --no-cache busybox=', 'apk add --no-cache --upgrade busybox=')).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
-    expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r32 \|\|/, '$1ssl_client ||')).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
-    expect(problems(/(apk add --no-cache [^|]*)ssl_client=1\.37\.0-r32 \|\|/, "$1'ssl_client>=1.37.0-r32' ||")).toEqual(expect.arrayContaining([expect.stringContaining('not one exact version')]));
+    // apk asked for more than the versions the line names: an option, a bare name, a floor for anything but BusyBox's three.
+    expect(problems("apk add --no-cache 'busybox>=", "apk add --no-cache --upgrade 'busybox>=")).toEqual(expect.arrayContaining([expect.stringContaining('an option beyond --no-cache')]));
+    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' \|\|/, '$1ssl_client ||')).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client`, not a floor')]));
+    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' \|\|/, "$1'ssl_client>=1.37.0-r35' 'libssl3>=3.5.10-r0' ||")).toEqual(expect.arrayContaining([expect.stringContaining("takes `'libssl3>=3.5.10-r0'`, not one exact version")]));
+    // BusyBox at one exact version again: what stopped every amd64 build on 2026-12-20.
+    const exact = problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' \|\|/, '$1ssl_client=1.37.0-r35 ||');
+    expect(exact).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client=1.37.0-r35`, not a floor')]));
+    expect(exact.join('\n')).toContain('no exact build installed on both platforms');
+    // Unquoted, the shell takes the floor's `>` for a redirection, and apk gets the bare name.
+    expect(problems(/(apk add --no-cache [^|]*)'ssl_client>=1\.37\.0-r35' \|\|/, '$1ssl_client>=1.37.0-r35 ||')).toEqual(expect.arrayContaining([expect.stringContaining('takes `ssl_client>=1.37.0-r35` unquoted')]));
     expect(problems('    installed /tmp/apk-before; \\\n', '    apk upgrade --no-cache; \\\n    installed /tmp/apk-before; \\\n')).toEqual([expect.stringContaining('`apk upgrade` changes what is installed')]);
-    // A package dropped from one list and not the other.
+    // A package dropped from one list and not the other, or the floor moved on one side.
     expect(problems(/\bfor pin in busybox=\S+ /, 'for pin in ')).toEqual([expect.stringContaining('against the base, not')]);
-    expect(problems(/(apk add --no-cache [^|]*)libssl3=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
+    expect(problems(/(apk add --no-cache [^|]*)'busybox-binsh>=\S+ /, '$1')).toEqual([expect.stringContaining("apk add does not take")]);
+    expect(problems(/(apk add --no-cache )'busybox>=1\.37\.0-r35' /, "$1'busybox>=1.37.0-r32' ")).toEqual([expect.stringContaining("apk add does not take")]);
+    // OpenSSL's two back in the RUN, at the version it took until 2026-12-21: PINS names them no more (THE WAY OUT).
+    const openssl = problems(/\bfor pin in (busybox=\S+ busybox-binsh=\S+) (ssl_client=\S+); do/, 'for pin in $1 libcrypto3=3.5.10-r0 libssl3=3.5.10-r0 $2; do');
+    expect(openssl).toEqual([expect.stringContaining('against the base, not busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35')]);
   });
 
-  it("the RUN takes exactly the five versions, refuses a base that carries one, and says what to do when it cannot", () => {
+  // THE INDEXES (2026-12-21). Alpine's mirror keeps only a package's newest build, and each platform's index is its own:
+  // on the morning of 2026-12-20 x86_64's served BusyBox's three at 1.37.0-r35 and aarch64's still at r32, and since
+  // that evening both serve r35. The floor is r35 since 2026-12-21, so an index that serves only r32 builds nothing.
+  it("an index that serves 1.37.0-r35 of BusyBox's three, as both of Alpine's indexes do since 2026-12-20: the RUN builds on 1.31.11's base, and takes r35 alone", () => {
+    const both = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, SERVED);
+    expect(both.asked, 'apk is asked for the floor').toContain(`add --no-cache ${ASKED.map((w) => w.replaceAll("'", '')).join(' ')}\n`);
+    expect(both.stderr).toBe('');
+    expect(both.status).toBe(0);
+    expect(both.installed).toEqual({ ...BASE_PACKAGES, ...SERVED });
+    expect(both.stdout).toContain("Taken from Alpine's mirror: busybox-binsh=1.37.0-r35 busybox=1.37.0-r35 ssl_client=1.37.0-r35\n");
+    expect(both.left, 'the RUN leaves files in /tmp').toEqual([]);
+  });
+
+  it('an index that serves a later build than the floor, 1.37.0-r36: the same floor takes it', () => {
+    const later = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, LATER);
+    expect(later.stderr).toBe('');
+    expect(later.status).toBe(0);
+    expect(later.installed).toEqual({ ...BASE_PACKAGES, ...LATER });
+    expect(later.stdout).toContain("Taken from Alpine's mirror: busybox-binsh=1.37.0-r36 busybox=1.37.0-r36 ssl_client=1.37.0-r36\n");
+  });
+
+  it("an index that serves only 1.37.0-r32, the floor until 2026-12-21, as aarch64's did on the morning of 2026-12-20: refused at the add, with the floor named, and nothing installed", () => {
+    const behind = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, BEHIND);
+    expect(behind.status).toBe(1);
+    for (const name of FLOORED) expect(behind.stderr, name).toContain(`breaks: world[${name}>=1.37.0-r35]`);
+    expect(behind.stderr).toContain("Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 or later could not be installed (the error above)");
+    expect(behind.installed, 'nothing installed').toEqual(BASE_PACKAGES);
+    expect(behind.stdout).not.toContain('Taken from');
+  });
+
+  it("the RUN takes BusyBox's three at their floor and nothing else, refuses a base that carries one, and says what to do when it cannot", () => {
     const ok = runPackages(dockerfile, 'ok');
     expect(ok.stderr).toBe('');
     expect(ok.status).toBe(0);
-    expect(ok.asked).toContain(`add --no-cache ${NAMED.join(' ')}\n`);
+    expect(ok.asked).toContain(`add --no-cache ${ASKED.map((w) => w.replaceAll("'", '')).join(' ')}\n`);
     expect(ok.asked.split('\n').filter((l) => l.startsWith('add ')), 'apk is asked to add once').toHaveLength(1);
     expect(ok.installed).toEqual({ ...BASE_PACKAGES, ...PINS });
     expect(ok.left, 'the RUN leaves files in /tmp').toEqual([]);
-    // Alpine's mirror no longer serves a version, or cannot be reached: apk's error, then the build's own words.
-    const unserved = runPackages(dockerfile, 'unserved');
+    // Alpine's mirror serves no build at the floor, or cannot be reached: apk's error, then the build's own words.
+    const unserved = runPackages(dockerfile, 'ok', BASE_PACKAGES, undefined, BEHIND);
     expect(unserved.status).toBe(1);
+    expect(unserved.stderr).toContain('breaks: world[busybox>=1.37.0-r35]');
+    expect(unserved.installed, 'nothing installed').toEqual(BASE_PACKAGES);
     const said = unserved.stderr.slice(unserved.stderr.indexOf('breaks: world'));
     for (const words of [
-      "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r32 and libcrypto3 and libssl3 3.5.10-r0 could not be installed",
+      "Alpine's busybox, busybox-binsh and ssl_client 1.37.0-r35 or later could not be installed",
       "cannot reach Alpine's mirror, dl-cdn.alpinelinux.org",
       'the mirror no longer serves those versions',
       'a machine that has the image keeps running it',
@@ -757,30 +934,48 @@ describe("the site's nginx is upstream's image with five Alpine packages at exac
       expect(said, `the failure does not say "${words}"`).toContain(words);
     }
     expect(unserved.stderr).not.toContain('changed more than');
-    // Anything else moved: the C library under every program here, or nginx itself.
-    for (const extra of ['musl=1.2.6-r4', 'nginx=1.31.10-r2', 'zlib=1.4-r0']) {
+    // Anything else moved: the C library under every program in the image, or nginx itself; or OpenSSL, which the RUN no longer takes since 1.31.11.
+    for (const extra of ['musl=1.2.6-r4', 'nginx=1.31.11-r2', 'zlib=1.4-r0', 'libssl3=3.5.10-r1']) {
       const more = runPackages(dockerfile, 'more', BASE_PACKAGES, extra);
       expect(more.status, extra).toBe(1);
-      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh, libcrypto3, libssl3 and ssl_client');
+      expect(more.stderr, extra).toContain('The install changed more than busybox, busybox-binsh and ssl_client');
       expect(more.stderr, extra).toContain(` ${extra}`);
     }
-    // The base carries a fix already, any of the five: refused before anything is installed, with the way out.
+    // One of BusyBox's three below its floor after the add, everything else as named: only the check of the floor sees it.
+    const short = runPackages(dockerfile, 'more', BASE_PACKAGES, 'busybox=1.37.0-r32');
+    expect(short.status).toBe(1);
+    expect(short.stderr).toContain('Below 1.37.0-r35: busybox=1.37.0-r32.');
+    // An add that said yes and left the three where the base had them: below their floor too.
+    const stale = runPackages(dockerfile, 'stale');
+    expect(stale.status).toBe(1);
+    expect(stale.stderr).toContain('Below 1.37.0-r35: busybox=1.37.0-r31 busybox-binsh=1.37.0-r31 ssl_client=1.37.0-r31.');
+    // A base that carries 1.37.0-r32 of the three, the floor until 2026-12-21: older than the floor, so the RUN takes r35.
+    const r32 = { ...BASE_PACKAGES, busybox: '1.37.0-r32', 'busybox-binsh': '1.37.0-r32', ssl_client: '1.37.0-r32' };
+    const moved = runPackages(dockerfile, 'ok', r32);
+    expect(moved.stderr).toBe('');
+    expect(moved.installed).toEqual({ ...r32, ...PINS });
+    // The base carries a fix already, any of the three, at its floor or past it: refused before anything is installed, with the way out.
     for (const [name, version] of Object.entries(PINS)) {
-      const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: version });
-      expect(fixed.status, name).toBe(1);
-      expect(fixed.stderr, name).toContain(`The base's ${name} is '${version}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none`);
-      expect(fixed.asked, `${name}: it installed before it refused`).not.toMatch(/^add /m);
+      for (const carried of FLOORED.has(name) ? [version, '1.37.0-r36'] : [version]) {
+        const fixed = runPackages(dockerfile, 'ok', { ...BASE_PACKAGES, [name]: carried });
+        expect(fixed.status, `${name} ${carried}`).toBe(1);
+        expect(fixed.stderr, `${name} ${carried}`).toContain(`The base's ${name} is '${carried}', not older than ${version}: upstream's image carries that fix. Take ${name} out of this RUN, and the RUN itself once it names none`);
+        expect(fixed.asked, `${name} ${carried}: it installed before it refused`).not.toMatch(/^add /m);
+      }
     }
-    // A base without one of the five at all: refused too, rather than installing it.
+    // A base without one of the three at all: refused too, rather than installing it.
     const { ssl_client: _gone, ...without } = BASE_PACKAGES;
     const missing = runPackages(dockerfile, 'ok', without);
     expect(missing.status).toBe(1);
-    expect(missing.stderr).toContain("The base's ssl_client is '', not older than 1.37.0-r32");
-    // A check cut out lets what it was for through: the after-check, then the before-check.
+    expect(missing.stderr).toContain("The base's ssl_client is '', not older than 1.37.0-r35");
+    // A check cut out lets what it was for through: the after-check, its floor alone, then the before-check.
     const unchecked = swap(/if \[ "\$added" != [^\n]*; then \\$/m, 'if false; then \\');
     expect(runPackages(unchecked, 'more').status, 'without its after-check the RUN takes an install that moved more').toBe(0);
+    expect(runPackages(unchecked, 'stale').status, 'without its after-check the RUN takes an add that left BusyBox below its floor').toBe(0);
+    const unfloored = swap(' || [ -n "$below" ]; then', '; then');
+    expect(runPackages(unfloored, 'more', BASE_PACKAGES, 'busybox=1.37.0-r30').status, 'without the check of the floor the RUN takes busybox below it').toBe(0);
     const unasked = swap(`!= '<' ]; then`, `= 'never' ]; then`);
-    expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, libcrypto3: PINS['libcrypto3']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
+    expect(runPackages(unasked, 'ok', { ...BASE_PACKAGES, ssl_client: PINS['ssl_client']! }).stderr, 'without its before-check the RUN installs on a base that has the fix').not.toContain('carries that fix');
   });
 });
 
@@ -880,7 +1075,7 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
     expect(problems(inJob(`--tag "$ref" ${CONTEXT}\n`, '--tag "$ref" deploy/compose/goaccess\n'))).toHaveLength(1);
     expect(problems(inJob('name: build (nginx, ${{ matrix.arch }})', 'name: build (www, ${{ matrix.arch }})'))).toEqual([expect.stringContaining('docs/testing.md')]);
     expect(problems(inJob(/( {2}nginx:\n(?:.*\n)*? {10}- arch: amd64\n {12}runner: ubuntu-24\.04\n) {10}- arch: arm64\n {12}runner: ubuntu-24\.04-arm\n/, '$1'))).toEqual([expect.stringContaining('each natively')]);
-    expect(problems(inJob('          # The five packages, as the running image', '          exit 0\n          # The five packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
+    expect(problems(inJob('          # The three packages, as the running image', '          exit 0\n          # The three packages, as the running image'))).toEqual([expect.stringContaining('`exit 0` exits, and not to fail')]);
   });
 
   it('refuses a step that passes a build it should not', () => {
@@ -890,7 +1085,11 @@ describe('images.yml builds it on a pull request, on both platforms, and asks it
       expect.stringMatching(/^with a build whose command is not upstream's, the step exits 0/),
     ]);
     expect(verdict(inJob('if [ "$uid" != 101 ] || [ "$comm" != nginx ]; then', 'if [ "$comm" != nginx ]; then'))).toEqual([expect.stringMatching(/^with process 1 as root, the step exits 0/)]);
-    expect(verdict(inJob('if ! grep -qxF "$pin" <<<"$have"; then', 'if false; then'))).toEqual([expect.stringMatching(/^with a package still at the base's version, the step exits 0/)]);
+    // The packages' check: BusyBox's three at their floor or later. No package of the RUN is taken at an exact version
+    // since 2026-12-21, so the step's check of one, which the pooler's job shares and a-rebuild-upstream-has-not-made
+    // runs, has nothing to read in this job; the floor's check refuses the base's build and the floor's old one.
+    expect(verdict(inJob(`if [ "$order" != '>' ] && [ "$order" != '=' ]; then`, 'if false; then'))).toEqual([expect.stringMatching(/^with a package still at the base's version, the step exits 0/)]);
+    expect(verdict(inJob(`if [ "$order" != '>' ] && [ "$order" != '=' ]; then`, `if [ "$order" = '<' ]; then`))).toEqual([expect.stringMatching(/^with one of BusyBox's three the image does not carry, the step exits 0/)]);
     expect(verdict(inJob('if [ "$healthy" != yes ]; then', 'if false; then'))).toEqual([expect.stringMatching(/^with a site that never passes the healthcheck, the step exits 0/)]);
     expect(verdict(inJob('if [ -z "$workers" ] || grep -qvxF 101 <<<"$workers"; then', 'if [ -z "$workers" ]; then'))).toEqual([expect.stringMatching(/^with a worker as root, the step exits 0/)]);
   }, 120_000);

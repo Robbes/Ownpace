@@ -110,6 +110,9 @@ const SUPPORT_VIEWS = [
   'support_audit_export',
   'support_money_to_give_back',
   'support_tenant_address_changes',
+  // Managed 0073: the site's visits a day, and the service's own counts.
+  'support_site_visits',
+  'support_numbers',
 ] as const;
 
 beforeAll(async () => {
@@ -204,11 +207,14 @@ beforeAll(async () => {
   }
 },
   // Both migration chains in an in-memory Postgres, before any test runs —
-  // the same cost `support-routes.unit.test.ts` states 30s for. This hook
+  // the same cost `support-routes.unit.test.ts` states. This hook
   // outgrew vitest's 10s default when the managed chain reached seventeen
   // migrations; the number lives here so the failure mode is a red assertion
   // rather than a timeout that reads as a hung machine.
-  60_000,
+  // It had 60s until 2026-12-18. On 2026-12-08 a sibling's 30s ran out on a
+  // slow runner, with no test failing, so this has the 120s its siblings get
+  // (#2371).
+  120_000,
 );
 
 afterAll(async () => {

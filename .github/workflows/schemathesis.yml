@@ -1,6 +1,7 @@
-# Schemathesis against the API, on a stack this job composes itself, REPORT
-# ONLY (workplan 0178 T7; the owner's decisions D3 (a) and D4 (a) of
-# 2026-11-26).
+# Schemathesis against the API, on a stack this job composes itself: TWO OF
+# ITS CHECKS FAIL A PULL REQUEST AND A DISPATCH, and the night's run on main
+# reports only (workplan 0178 T7 and T8; the owner's decisions D3 (a) and
+# D4 (a) of 2026-11-26).
 #
 # scripts/schemathesis-report.mjs does the work and its header says it in
 # full. In short: the API from this checkout, with Postgres, both migration
@@ -25,10 +26,52 @@
 # comes first, against the fixture's another-organisation.yaml: a door that
 # serves whichever organisation it is asked for must be read as a leak.
 #
-# IT BLOCKS NOTHING YET. The job fails only when the scan did not finish
-# (security-scan.yml's rule). Per pull request, blocking ignored_auth and
-# not_a_server_error, is T8, after 14 quiet nights on main; so there is no
-# pull_request trigger here, and nothing here is a required check.
+# WHAT FAILS IT. On every event, a scan that did not finish
+# (security-scan.yml's rule). ON A PULL REQUEST AND ON A DISPATCH, also an
+# operation that ignored_auth or not_a_server_error flags: a door the
+# description secures that answered without a valid sign-in, or a server
+# error (0178 §8 step 4, T8, since 2026-12-19). D4 asked for 14 quiet nights
+# on main before that, and the nineteen scheduled runs from 2026-11-29 to
+# 2026-12-18 flagged no operation under either. The scheduled run on main
+# alone reports only, whatever it finds, and the two conformance checks and
+# the second identity fail nothing on any event. The script reads the event
+# from the runner (GITHUB_EVENT_NAME), so no step here names one.
+#
+# ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME. The job below is named
+# `Schemathesis` on every event, and a required check is matched by its
+# name, not by the event that ran it. A dispatch on a pull request's branch
+# reports on that pull request's own commit, so it fails where the pull
+# request's run does: reporting only, it would lay a newer, green
+# `Schemathesis` over the red one for the same reading. The night's run is
+# on main's own commit, where no pull request waits for it.
+#
+# A RE-RUN IS ANOTHER SCAN. Only a dispatch can give a seed (the input
+# below). A pull request's run draws its own, so a re-run of a red job may
+# not reach the input that found the fault, and a green re-run is not a fix.
+# The blocked summary gives the seed, and a dispatch with it scans the
+# branch again with the same seed.
+#
+# A REQUIRED CHECK, BY ITS JOB'S NAME, `Schemathesis`
+# (every-pr-check-is-classified.unit.test.ts, docs/testing.md's required
+# checks). It is not in ci.yml, whose ci-complete cannot wait for another
+# file's job, so the repository ruleset that holds main's required checks
+# has to name it, which is the owner's step there; until it is taken a red
+# one shows on a pull request and does not stop its merge. The name is
+# load-bearing: renamed, a merge would wait for a check that never reports.
+# For the same reason the pull_request trigger has no `paths:` filter (0178
+# §8 step 4). Nor would one stay right: the scan runs the API from the
+# checkout, so what it reads is the description, the routes, the packages
+# under them, both migration chains, the seed, the lockfile and the two
+# Dockerfiles' bases, a list the next package would outgrow. A pull request
+# that touches none of them, a docs-only one, pays about two minutes of a
+# hosted runner for it.
+#
+# A PULL REQUEST IS SCANNED AS THE NIGHT IS: the same checks, phases and cap
+# (MAX_EXAMPLES in the script, which says what it measured). The whole job
+# took about two minutes in the last twelve scheduled runs, inside the five
+# the plan allows a pull request (0178 §6.2), so the smaller cap step 4
+# foresaw is not taken: it could pass a change that the night after its
+# merge would flag.
 #
 # WHERE IT RUNS (D3 (a)). On a GitHub-hosted runner only, never the
 # self-hosted one, never the managed E2E's stack, the live service or the
@@ -50,6 +93,10 @@
 name: Schemathesis
 
 on:
+  # No `branches:` filter (ci.yml's trigger block says why), and no `paths:`,
+  # so the check reports on every pull request, as a required check must
+  # (A REQUIRED CHECK, above).
+  pull_request:
   schedule:
     - cron: '47 2 * * *'
   workflow_dispatch:
@@ -64,12 +111,15 @@ permissions:
 
 concurrency:
   group: schemathesis-${{ github.ref }}
-  cancel-in-progress: false
+  # As in ci.yml: a superseded pull request run is cancelled, a run on main is not.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   schemathesis:
+    # The required check's name (A REQUIRED CHECK, above): keep it as it is.
     name: Schemathesis
-    # GitHub-hosted, always (WHERE IT RUNS, above).
+    # GitHub-hosted, always (WHERE IT RUNS, above), which is also where every
+    # pull_request job runs: see ci.yml's "Which machine runs untrusted code".
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:

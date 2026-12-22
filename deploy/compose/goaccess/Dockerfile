@@ -6,16 +6,28 @@
 # v0.76.1's table), and upstream's Dockerfile at `master` still says
 # `FROM alpine:3.20` in both stages (read on 2026-10-25). Alpine's own package
 # is GoAccess 1.10.2 on 3.24, and 1.12 only on edge. So this is upstream's own
-# Dockerfile at the tag v1.12, with six changes and no other:
+# Dockerfile at the tag v1.12, with seven changes and no other:
 #
 #   1. Both stages start from a supported Alpine, by exact tag and the digest
-#      of its index. The pin taken on 2026-12-07 is 3.25.0: its index, read
+#      of its index. The pin taken on 2026-12-07 was 3.25.0: its index, read
 #      that day through mirror.gcr.io at the digest Dependabot took from Docker
 #      Hub, lists amd64 and arm64, and its arm64 layer's package database
 #      carries musl 1.2.6-r7, openssl 3.5.10-r0, zlib 1.4-r0 and busybox
 #      1.38.0-r9, each at or past its fix (CVE-2026-107891 in musl 1.2.6-r3,
 #      CVE-2026-124709 in openssl 3.5.10-r0, CVE-2026-140044 in busybox
 #      1.37.0-r32).
+#      The pin is 3.25.1 since 2026-12-21 (Dependabot's #2419; Docker Hub
+#      pushed its index, deacde40…, on 2026-12-16, amd64 and arm64 among its
+#      platforms). The arm64 build of Dependabot's pull request, scanned on
+#      2026-12-19 (Security Scan run 50486288181), removed libcrypto3 and
+#      libssl3 3.5.10-r0, zlib 1.4-r0 and ssl_client 1.38.0-r9 from its run
+#      stage (change 6), and the scan read no finding with a fix in what was
+#      left but busybox and busybox-binsh 1.38.0-r9, one high each. That is
+#      short of 1.38.0-r12, Alpine's fix for CVE-2026-124747: both were
+#      accepted to 2027-01-02 (scripts/image-scan-accepted.json) until the
+#      run stage took the fix on 2026-12-21 (change 7). No file in this
+#      repository runs wget in this image, and site-visits.sh runs it with
+#      no network.
 #      Dependabot moves this pin, tag and digest together, a new Alpine line
 #      included, in a pull request of its own (.github/dependabot.yml), and
 #      that pull request builds this file (.github/workflows/script-images.yml).
@@ -56,6 +68,39 @@
 #      libraries is left, or if the binary loads one. Nothing can install a
 #      package in the image after that, and nothing needs to: a change is a
 #      new build from this file.
+#   7. busybox and busybox-binsh at 1.38.0-r12 or later, a floor (since
+#      2026-12-21, workplan 0119). That is Alpine 3.25's build with its fix
+#      for CVE-2026-124747, which the base's 1.38.0-r9 lacks. No file in this
+#      repository runs wget in this image (change 1), and the two findings go
+#      all the same, as the site's nginx's did: a finding nobody can reach
+#      still hides the next one that somebody can. The run stage's first RUN,
+#      as root while apk is still in the image, takes both from Alpine's
+#      signed repository, the base's /etc/apk/repositories, at the floor or
+#      any later build, as deploy/compose/nginx/Dockerfile takes BusyBox's
+#      three (A FLOOR FOR BUSYBOX'S THREE there): site-visits.sh builds this
+#      file at every run, and Alpine's mirror keeps only a package's newest
+#      build. Not ssl_client, which change 6 removes; apk may move it with
+#      busybox before then, so the RUN leaves it out of what it reads. The RUN
+#      fails loudly
+#        - before it installs, when the base's busybox or busybox-binsh is no
+#          older than 1.38.0-r12. The base carries the fix then (a new Alpine
+#          pin, which Dependabot offers), and THE WAY OUT is to delete the
+#          RUN, its comment and this item, counting six changes again, and
+#          goaccess's entry in BUILT in
+#          scripts/a-fixable-high-nobody-handled.unit.test.ts;
+#        - when apk cannot install the two at the floor, with a message of
+#          its own after apk's that names the fix. Either the machine cannot
+#          reach Alpine's mirror (dl-cdn.alpinelinux.org), and the same build
+#          goes through once it can, or the mirror serves no build at the
+#          floor for its platform: the build stops, and site-visits.sh with
+#          it before it reads a log, until a pull request moves the floor or
+#          the pin;
+#        - after it installs, unless exactly those two changed, each to the
+#          floor or later, and nothing else was installed, upgraded or
+#          removed. It prints what it took.
+#      Whether Alpine 3.25's aarch64 index serves 1.38.0-r12 is not assumed:
+#      the pull request that made this change shows it, by its arm64 build
+#      (script-images.yml) and its image scan of this image.
 #
 # The configure flags, the compiler, the volume, the port, the entrypoint and
 # the command are upstream's, so GoAccess behaves as the 1.12 the script was
@@ -69,7 +114,7 @@
 # builds it on an arm64 runner and scans what it built.
 
 # Build stage
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS builds
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e AS builds
 RUN apk add --no-cache \
     autoconf \
     automake \
@@ -103,7 +148,41 @@ RUN make -j"$(nproc)" && make DESTDIR=/dist install
 RUN ldd /dist/usr/bin/goaccess && echo "Dependencies checked"
 
 # Runtime stage
-FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+FROM alpine:3.25.1@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
+# Not upstream's: busybox and busybox-binsh 1.38.0-r12 or later, from Alpine's
+# signed repository, and nothing else (the header's change 7). First in the
+# stage and as root, while apk is still in the image; ssl_client is not read.
+RUN set -eu; \
+    installed() { awk '/^P:/ { name = substr($0, 3) } /^V:/ && name != "ssl_client" { print name "=" substr($0, 3) }' /lib/apk/db/installed > /tmp/apk-listed; sort /tmp/apk-listed > "$1"; rm /tmp/apk-listed; }; \
+    installed /tmp/apk-before; \
+    for pin in busybox=1.38.0-r12 busybox-binsh=1.38.0-r12; do \
+      name="${pin%%=*}"; fixed="${pin#*=}"; \
+      have="$(awk -F= -v name="$name" '$1 == name { print $2 }' /tmp/apk-before)"; \
+      if [ -z "$have" ] || [ "$(apk version -t "$have" "$fixed")" != '<' ]; then \
+        echo "The base's ${name} is '${have}', not older than ${fixed}: Alpine's image carries that fix. Take this RUN out (this file's header, change 7, THE WAY OUT)." >&2; \
+        exit 1; \
+      fi; \
+    done; \
+    apk add --no-cache 'busybox>=1.38.0-r12' 'busybox-binsh>=1.38.0-r12' || { \
+      echo "Alpine's busybox and busybox-binsh 1.38.0-r12 or later could not be installed (the error above). If this machine cannot reach Alpine's mirror, dl-cdn.alpinelinux.org, let it and run the same command again. If it can, the mirror serves no build at that floor for this platform, and this checkout's GoAccess image cannot be built: a pull request moves the floor deploy/compose/goaccess/Dockerfile names, or its Alpine pin to a build that carries the fix (its header, change 7)." >&2; \
+      exit 1; \
+    }; \
+    installed /tmp/apk-after; \
+    added="$(awk 'NR == FNR { was[$0] = 1; next } !($0 in was) { printf "%s%s", sep, $0; sep = " " }' /tmp/apk-before /tmp/apk-after)"; \
+    gone="$(awk 'NR == FNR { now[$0] = 1; next } !($0 in now) { sub(/=.*/, ""); printf "%s%s", sep, $0; sep = " " }' /tmp/apk-after /tmp/apk-before)"; \
+    busybox="$(awk -F= '$1 == "busybox" { print $2 }' /tmp/apk-after)"; \
+    busybox_binsh="$(awk -F= '$1 == "busybox-binsh" { print $2 }' /tmp/apk-after)"; \
+    rm /tmp/apk-before /tmp/apk-after; \
+    below=''; \
+    for took in "busybox=${busybox}" "busybox-binsh=${busybox_binsh}"; do \
+      now="${took#*=}"; \
+      if [ -z "$now" ] || [ "$(apk version -t "$now" 1.38.0-r12)" = '<' ]; then below="${below} ${took}"; fi; \
+    done; \
+    if [ "$added" != "busybox-binsh=${busybox_binsh} busybox=${busybox}" ] || [ "$gone" != 'busybox-binsh busybox' ] || [ -n "$below" ]; then \
+      echo "The install changed more than busybox and busybox-binsh, or left one of them below 1.38.0-r12. Installed: ${added}. Replaced or removed: ${gone}. Below 1.38.0-r12:${below:- none}." >&2; \
+      exit 1; \
+    fi; \
+    echo "Taken from Alpine's mirror: ${added}"
 RUN apk add --no-cache \
     libintl \
     libmaxminddb-libs \

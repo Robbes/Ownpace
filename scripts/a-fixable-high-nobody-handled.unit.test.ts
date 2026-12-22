@@ -44,11 +44,14 @@
  * what the list accepts and until when, and an entry past its day. What the
  * report job says and writes for the preflight (`image-gate.json`, kept as
  * the run's artifact `image-gate`), run from the command line as the job runs
- * it, and that it fails nothing for a finding. The command a pull request's
- * leg runs on one image. The workflow's steps that carry it.
+ * it, and that it fails nothing for a finding, nor for an issue GitHub did
+ * not let it keep (2026-12-18: the preflight reads the report job's result as
+ * "every image left a report", so only a report that is missing may fail
+ * it; `a-refusal-in-a-green-run` holds how an issue is kept). The command a
+ * pull request's leg runs on one image. The workflow's steps that carry it.
  */
 
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -73,6 +76,7 @@ import {
   gateLines,
   gatesRelease,
   judgeGate,
+  main,
   readAccepted,
   readGateDocument,
   readReport,
@@ -219,7 +223,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
       ['CVE-2026-97050', 'stdlib'],
       ['CVE-2026-97053', 'stdlib'],
     ]);
-    for (const e of real.entries) {
+    for (const e of [...zitadel, ...gatus]) {
       const at = `${e.image} ${e.id} ${e.package}`;
       expect([e.decided, e.by, e.expires], at).toEqual(['2026-12-18', 'the owner', '2027-01-17']);
       expect(e.reason, at).toContain(e.image === 'zitadel' ? "Zitadel's own binary" : "Gatus's own binary (v5.38.0");
@@ -237,7 +241,71 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     expect(gatus[5]!.reason).toContain('"Yes" of 2026-12-13');
     // The finding alpha.32 was held for, accepted in both images that carry it.
     expect(real.entries.filter((e) => e.id === 'CVE-2026-116591').map((e) => e.image)).toEqual(['zitadel', 'gatus']);
+    expect([...zitadel, ...gatus]).toHaveLength(23);
+  });
+
+  it("holds none of Alpine's findings: each one the owner accepted went once a build of ours took its fix, or the image scan of its new base read none (2026-12-21)", () => {
+    // On 2026-12-19 the owner accepted 34 of Alpine's findings in six images, to 2027-01-02: CVE-2026-38754 and
+    // CVE-2026-124747 in BusyBox, and CVE-2026-137717 in krb5-libs. Alpine's x86_64 index served the fixed builds and
+    // its aarch64 index did not yet, so no arm64 build could take them (workplan 0119, 2026-12-19). Since the evening
+    // of 2026-12-20 both indexes serve BusyBox 1.37.0-r35, and since 2026-12-21 the five images this repository
+    // builds on Alpine 3.24 (the site's nginx, the web image, the pooler and both databases) take BusyBox's three at
+    // 1.37.0-r35 or later, so their thirty BusyBox entries went: the image scan of alpha.34's commit (Security Scan
+    // run 50691309965) read none of them in four of the five already. The two krb5-libs entries of the databases went
+    // after alpha.35's tag: the image scans of both databases on their new base read no krb5-libs finding (Security
+    // Scan run 50777026192 on #2445 and run #7699 on alpha.35's commit, both on arm64). GoAccess's two went last:
+    // BusyBox's wget flaw in the busybox and busybox-binsh 1.38.0-r9 of its Alpine 3.25.1, which its run stage takes
+    // at 1.38.0-r12 or later, Alpine 3.25's fix, since 2026-12-21 (deploy/compose/goaccess/Dockerfile, change 7;
+    // workplan 0119). One of Alpine's findings back on the list is a new decision of the owner's, and changes this case.
+    expect(real.entries.filter((e) => e.image !== 'zitadel' && e.image !== 'gatus').map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual([]);
     expect(real.entries).toHaveLength(23);
+  });
+
+  it("accepts no BusyBox finding in an image whose own build takes BusyBox at the build that fixes it (2026-12-21)", () => {
+    // Each image this repository builds from a Dockerfile that takes BusyBox's packages at a floor: an entry for a
+    // BusyBox fix at or below the floor its image takes that package at accepts a finding no build of the image can
+    // carry, and hides it if one ever does. The fix is Alpine's for the line the image is built on. On 3.24,
+    // CVE-2026-38754 is fixed in 1.37.0-r33 and CVE-2026-124747 in 1.37.0-r35, and the five images on it take
+    // busybox, busybox-binsh and ssl_client at 1.37.0-r35 or later. On 3.25, GoAccess's line, CVE-2026-124747 is
+    // fixed in 1.38.0-r12, and GoAccess takes busybox and busybox-binsh at 1.38.0-r12 or later, and no ssl_client,
+    // which its run stage removes (its header, changes 6 and 7).
+    const ON_324: Record<string, string> = { 'CVE-2026-38754': '1.37.0-r33', 'CVE-2026-124747': '1.37.0-r35' };
+    const ON_325: Record<string, string> = { 'CVE-2026-124747': '1.38.0-r12' };
+    const R35 = { busybox: '1.37.0-r35', 'busybox-binsh': '1.37.0-r35', ssl_client: '1.37.0-r35' };
+    // Each image's Dockerfile, the floor it takes each of BusyBox's packages at, and Alpine's fixes for its line.
+    const BUILT: Record<string, { dockerfile: string; floors: Record<string, string>; fixed: Record<string, string> }> = {
+      nginx: { dockerfile: 'deploy/compose/nginx/Dockerfile', floors: R35, fixed: ON_324 },
+      'ownpace-web-edge': { dockerfile: 'apps/web/Dockerfile', floors: R35, fixed: ON_324 },
+      pgbouncer: { dockerfile: 'deploy/compose/pgbouncer/Dockerfile', floors: R35, fixed: ON_324 },
+      'postgres-managed': { dockerfile: 'deploy/compose/postgres/Dockerfile', floors: R35, fixed: ON_324 },
+      'postgres-selfhost': { dockerfile: 'deploy/selfhost/postgres/Dockerfile', floors: R35, fixed: ON_324 },
+      goaccess: { dockerfile: 'deploy/compose/goaccess/Dockerfile', floors: { busybox: '1.38.0-r12', 'busybox-binsh': '1.38.0-r12' }, fixed: ON_325 },
+    };
+    // Each of BusyBox's packages a Dockerfile's apk add takes at a floor, with that floor; comments are not read.
+    const floorsOf = (dockerfile: string) => {
+      const code = read(dockerfile)
+        .split('\n')
+        .filter((line) => !/^\s*#/.test(line))
+        .join('\n');
+      return Object.fromEntries([...code.matchAll(/'(busybox|busybox-binsh|ssl_client)>=(\d[0-9a-z._]*-r\d+)'/g)].map((m) => [m[1]!, m[2]!]));
+    };
+    const atOrPast = (version: string, fix: string) => version.localeCompare(fix, 'en', { numeric: true }) >= 0;
+    const stale = (entries: readonly AcceptEntry[]) =>
+      entries.filter((e) => {
+        const built = BUILT[e.image];
+        const floor = built ? floorsOf(built.dockerfile)[e.package] : undefined;
+        const fix = built?.fixed[e.id];
+        return floor !== undefined && fix !== undefined && atOrPast(floor, fix);
+      });
+    for (const { dockerfile, floors } of Object.values(BUILT)) expect(floorsOf(dockerfile), `${dockerfile} takes BusyBox at no floor, or at another`).toEqual(floors);
+    expect(stale(real.entries).map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual([]);
+    // Such an entry back, in an image on each line: refused by name.
+    const reason = 'Alpine has not built the fix for arm64 yet; the owner waits for it.';
+    const back = [
+      entry({ image: 'pgbouncer', id: 'CVE-2026-124747', package: 'ssl_client', reason }),
+      entry({ image: 'goaccess', id: 'CVE-2026-124747', package: 'busybox-binsh', reason }),
+    ];
+    expect(stale([...real.entries, ...back]).map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual(['pgbouncer CVE-2026-124747 ssl_client', 'goaccess CVE-2026-124747 busybox-binsh']);
   });
 
   it.each([
@@ -452,6 +520,36 @@ describe('the report job and a pull request’s leg, from the command line', () 
     expect(doc).toMatchObject({ commit: 'd'.repeat(40), ref: 'refs/heads/main', run: '1' });
     // And the log carries the document, folded, so it can be read from the run without its artifact.
     expect(r.stdout).toContain(`::group::${GATE_FILE}, what Release's preflight reads`);
+  });
+
+  it('the report exits 0 and writes image-gate.json with every report read, though GitHub let it keep no issue: only a missing report fails it (2026-12-18)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'image-gate-'));
+    const out = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const files = { ...REPORTS, 'trivy-image-postgres-selfhost.json': trivy('db (alpine 3.24.4)', 'os-pkgs', []), 'accepted.json': accepted };
+      for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text);
+      const env = { IMAGES: JSON.stringify(IMAGES), GITHUB_SHA: 'd'.repeat(40), GITHUB_REF: 'refs/heads/main', GITHUB_RUN_ID: '1' };
+      const args = ['report', dir, '--issue', '--gate', join(dir, GATE_FILE), '--accepted', join(dir, 'accepted.json')];
+      // A GitHub that answers no call, as `gh` says it; the pause between two tries waits for nothing.
+      const io = {
+        gh: (): string => {
+          throw Object.assign(new Error('Command failed: gh issue list'), { stderr: 'HTTP 503: Service Unavailable\n' });
+        },
+        pause: () => undefined,
+      };
+      expect(await main(args, env, io)).toBe(0);
+      // What the preflight reads is whole, and its verdict is the document's, whatever became of the issue.
+      const doc = readGateDocument(readFileSync(join(dir, GATE_FILE), 'utf8'));
+      expect(doc.images.every((i) => i.report)).toBe(true);
+      expect(judgeGate(doc, [entry({}, TODAY)], TODAY).blocking).toHaveLength(5);
+      expect(out.mock.calls.map((call) => String(call[0]))).toContainEqual(expect.stringMatching(/^::warning::issue, every issue: not kept\. gh issue list failed in 3 tries \(the last: HTTP 503: Service Unavailable\)/));
+      // And a report that is missing still fails it, as it did.
+      rmSync(join(dir, 'trivy-image-zitadel.json'));
+      expect(await main(args, env, io)).toBe(1);
+    } finally {
+      out.mockRestore();
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("a pull request's leg fails on a finding a release would refuse, naming it, and passes on one the list accepts", () => {
