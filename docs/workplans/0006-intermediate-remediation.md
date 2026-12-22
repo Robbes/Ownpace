@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-20: A to Z, AA, AB, AC and AD done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -35,6 +35,7 @@
 | AB — The same sixteen findings under RSK-01, the risks found by reading the code, listed again by an outside, read-only check on 2026-12-07 at 01:01 | ✅ Read 2026-12-07 (§AB): nothing new. Twenty-three of the twenty-five quoted lines no longer stand at their lines on `main` at `856e04f6`; the two that do were read as not risks in §X. The comment at `confirmed.ts:162` no longer quotes the Dutch it replaced (branch `claude/ownpace-public-readiness-y7orc6-a32-confirmed-comment`, for alpha.32) | the owner, 2026-12-07: *"Yes on rewording the code"* |
 | AC — Twenty-two vulnerabilities with a fix in six base images, listed under IMG-1 by an outside, read-only check on 2026-12-20 at 01:01, on `3166e9a9` | ✅ Read 2026-12-20 (§AC): nothing new. Twenty are the BusyBox and krb5-libs findings the owner accepted to 2027-01-02 (#2418), whose fix waits on Alpine's aarch64 index (#2400, #2429); the web image's two OpenSSL findings, and GoAccess's ssl_client among the twenty, are not in the images the builds make | the owner, 2026-12-20, asked what to mark: *"list for each what (temporarily) resolution I need to do"* |
 | AD — Fourteen findings in twenty-five places under RSK-01, the risks found by reading the code, listed by an outside, read-only check on 2026-12-20 at 11:04 | ✅ Read and fixed 2026-12-20 (§AD), for alpha.34, on `main` at `70e9dcd7`: thirteen true, in full or in part, each fixed with a test that failed first. The appliance's start-up line names no recipient; the route that stored a payment method nobody checked is retired; the retired delete says a window of 0 cannot be undone; a new person is made once when the link fails; the IMAP writer reads a folder once, not once per message; the IMAP source refreshes its token for a refused login only; a link share is stored without what opens it; refusals are read by number only as a status; a provider whose addresses are published keeps no typed address or port, and a DAV address only https on 443; a failed measure's body stays out of the Test; a JSON body nested deeper than 64 levels is refused; and two development scripts. Twelve read and left: not risks as quoted, by design, or the owner's to decide (P7). No migration: an old row loses a link's key at its next sharing scan | asked for, 2026-12-20 |
+| AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1539,6 +1540,36 @@ a UID it looked up by sequence number, without a UIDVALIDITY, and `upsertEmail` 
 copy's UID, though its comments say only APPENDUID is certain. The new lookup files no such UID, and
 checks a UID it holds by its envelope, but the recorded id is unchanged: a question for its own
 change.
+
+---
+
+## AE — A base image read again, and thirty places in the history read as dumps (an outside, read-only check, 2026-12-21)
+
+**Evidence.** An outside, read-only check read `main` twice on 2026-12-21. At `0ad2341f` (alpha.36's
+fold, #2448) it listed, under IMG-1 (a high or critical vulnerability with a fix in a base image),
+`deploy/compose/goaccess/Dockerfile:151`, the `FROM alpine:3.25.1` line of GoAccess's runtime stage.
+At 22:50, at `6100ffa9` (alpha.37's fold, #2451), it listed, under DATA-4 (database dumps and
+exports, and real personal data in test data and seed files), thirty places, of which it showed
+twenty-five: `packages/ledger/migrations/0001_init.sql` to `0024_item_absent.sql`, both 0007s among
+them. It counts per file and per kind, and shows no value.
+
+**Read.**
+- IMG-1: fixed in the build. GoAccess's runtime stage takes BusyBox at 1.38.0-r12 or later, Alpine
+  3.25's fix (#2447), and the image scan of alpha.36's commit, Security Scan run #7709, reads no
+  finding in GoAccess's image. `alpine:3.25.1` is the newest 3.25 base, and the check reads the
+  base, not the image built from it. Nothing changed.
+- DATA-4: none of the places is a dump, an export or personal data. The files shown are the ledger's
+  first schema migrations, squashed into one generated baseline on 2026-07-30 (`0001_baseline.sql`);
+  they are in the history only. Every one of their 37 versions in the history holds schema
+  statements only (tables, indexes, row-security policies, roles): no `INSERT` or `COPY`, no dump
+  header, and no e-mail address, phone number, IBAN or citizen number. The five places not shown
+  were not read; the old chain had twenty-nine files. Nothing to remove, and nothing gained by
+  rewriting the history.
+- Read alongside it, a real family's name served as a made-up organisation in six lines of five
+  tests. An invented name replaces it (#2454); the history keeps the old lines.
+
+**Advised.** On 2026-12-22 the owner was given a one-paragraph reply for the check: DATA-4 is a
+false positive, the files being schema-only migrations that exist in the history only.
 
 ---
 
