@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-21 (update this block at the end of every session)
 
+**2026-12-21: CVE-2026-97047's four entries out of the accept list.** The image scans of
+2026-12-21 read CVE-2026-97047 (GO-2026-7052, below) in neither Zitadel's nor Gatus's image, in
+`golang.org/x/net` or in Go's standard library: the scheduled scan (Security Scan run #7705, at
+alpha.35's commit) and the image scan of alpha.36's commit (run #7709) each say the four entries
+*match no finding of this scan: it can go*. The image scan of alpha.35's commit that morning (run
+#7699) still read all four, and neither image moved between those runs, so what changed is what
+the scan's advisory data says of these builds. So they went (#2449), and the list holds 19 entries:
+Zitadel's 7 and Gatus's 12, all to 2027-01-17 on the owner's *"Go findings: yes"*. The guards that
+pin the list and the recorded scan of 2026-12-02 failed against the list as it was, 3 cases of 165.
+
 **2026-12-21: GoAccess takes BusyBox at 1.38.0-r12 or later, and its two accepted findings out.**
 The first RUN of GoAccess's run stage takes busybox and busybox-binsh at 1.38.0-r12, Alpine 3.25's
 fix for CVE-2026-124747, or any later build, as the site's nginx takes BusyBox's three: it refuses a
