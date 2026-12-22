@@ -4,6 +4,17 @@
 
 ## Status — 2026-12-22 (update this block at the end of every session)
 
+**2026-12-22: alpha.39 is tagged and published (T2).** The Release tagged alpha.39 on 2026-12-22 at
+22:12 UTC, at C (`bd735532`, the fold, #2463), in Release run 51182784414, whose own preflight
+refused nothing, after the owner's approval. Its tag message names *Proved by: CI run #7494,
+Security Scan run #7768 on main, its image scan, Security Scan run #7769, windows-payload run #133*
+and the gate scan, run 51183156945, and carries the owner's waiver line. At C, before the dispatch:
+E2E (managed) #718, E2E (self-hosted) #793 on PostgreSQL and #794 on PGlite, and the image scan of
+C, run #7769, in which nothing blocks and the same 19 findings as alpha.38's are accepted. The
+release is published as a prerelease with its ten assets, and its verify passed at 22:18 UTC. Its
+deploy is one-way, so live takes it, or alpha.40, from 2026-12-25 at 18:12 UTC, and alpha.38 before
+2026-12-24 at 18:12 UTC (0132).
+
 **2026-12-22: alpha.39 folded (T2), its nights waived in the owner's words (T4).** `[Unreleased]`
 is folded into `0.2.0-alpha.39`, dated 2026-12-22, and `package.json`, the API description's
 `info.version` and `scripts/release-line.json` name it. It carries the answers to two outside,
