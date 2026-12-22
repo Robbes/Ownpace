@@ -2,7 +2,94 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-20 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22, morning: live runs `v0.2.0-alpha.37`, one-way over alpha.33 by managed 0073 and
+pg-boss's job schema, with the copy of alpha.30's databases as its way back (T6).** The owner
+deployed it the morning after its tag and before the first invitation (*"We launch Tuesday
+morning"*), in one run of alpha.33's `deploy-live.sh`, the checkout's, from a run card that put the
+sheet's checked blocks into ten pastes. Live never took alpha.34, alpha.35 or alpha.36, so this
+deploy carries their changes too. Times are UTC, on 2026-12-22 unless a day is named. No values.
+
+- **The deploy log (T6 step 9).** 2026-12-22, `v0.2.0-alpha.37`: took at 07:22:42; one-way.
+  - The tag is tag object `d37a5a3c…` on `6100ffa9` (the fold, #2451), made on 2026-12-21 at 21:20
+    by Release run 50901422870, after its preflight (run 50901202124). Its message names *Proved by:
+    CI run #7453, Security Scan run #7720 on main, its image scan, Security Scan run #7721,
+    windows-payload run #129* and the gate scan, run 50901663480.
+  - The owner waived its counted nights in standing words (`WAIVER_VERSIONS`, #2451). Block 6d cited
+    the tag message's waiver line in `deploys.log` at 07:28:26.
+  - One-way, as the dry run said, for two reasons: managed migration 0073 (#2450), and pg-boss's
+    version, from 12.41.0 to 12.43.0, with its job schema from 48 to 49 (#2443). No ledger
+    migration, no identity-provider pin, no key and no unit moved. The database's, the pooler's and
+    the site's images were renamed (#2445, #2447), and the api's, the worker's and the web app's
+    images moved.
+- **The self-hosted runner, stopped for the deploy (R1)**, after a check that it ran no job, and
+  started again at R2, after the hold went off.
+- **What block 4 builds from (R1b)**, all before the hold: the database's and the pooler's new
+  images were on the machine already, built for the OTA stack on 2026-12-21; the site's nginx was
+  built by name; Node's base, the runtime base, the web's nginx base and GoAccess's Alpine 3.25.1
+  were fetched; Alpine's mirror answered. The new database image carries the running database's ICU
+  and musl, so no index needed rebuilding.
+- **Read-only checks first (0a to 0e)**, each as the sheet expects. The copy before alpha.33 was on
+  day 3 of 7 and not proven, and the take's dry run kept it; the daily duties of 2026-12-21 passed,
+  the line in which they keep the copy again missing from what 0a reads of their log.
+  `check-env-agreement.sh` passed on live's `.env`. The app answered through the front with
+  alpha.33's commit. The first paste, about 20 KB, was cut off by the terminal in its last block,
+  which was then pasted alone; every later paste was kept well under that.
+- **The hold (T6 step 2)** went on at 07:04:49, with no pass in flight. The site's visits since the
+  last daily duties were counted by hand just before it (2b), before block 4 made the site's
+  container again.
+- **The stored credentials (2e and 6h)** were read before and after, by format and key, as the sheet
+  expects: the counts the same after as before, the key the api and the worker hold the one `.env`
+  names, no previous key set, and `rotate-secret-key.sh check` exiting 0. No key changed.
+- **The dry run (block 3)** exited 0 and said one-way, naming 0073 and pg-boss's version and schema
+  and nothing else. The take would keep the copy before alpha.33 and take none.
+- **The deploy shell.** The `tmux` session of alpha.33's deploy was still there, stuck in a paste
+  cut off on 2026-12-19; it was cleared, and block 4 ran from a line that first checked, in that
+  shell, what 2d asks: tmux, Node 26, pnpm 11.29.1, the umask and no `OWNPACE_JOB_RUNNER`.
+- **The take (block 4)** at 07:22:42: one-way. The database and the pooler were made again on their
+  new images, inside the hold, and the api, the web app and the worker on alpha.37's; the api
+  applied 0073 as it started, at 07:21:31, and the worker moved pg-boss's job schema to 49. The
+  site's container was made again on its new image at 07:22:11. The identity provider ran on as it
+  was. The app answered with alpha.37's commit, and every check after the bring-up passed.
+- **The copy (block 5)**: none was taken. The copy before alpha.33, of alpha.30's databases, is
+  kept, its entries and note unchanged: its last day starts on 2026-12-24 at 18:12, it can go from
+  2026-12-25 at 18:12, and the daily duties delete it at their run on 2026-12-26, or the box checks
+  once a pass proves this deploy. The owner accepted that way back on 2026-12-21 (*"Yes"*).
+- **After the take (blocks 6a to 6i):**
+  - the api and the worker at `6100ffa9`, on pg-boss: Node 26.15.0, `libc6` 2.41-12+deb13u6, and no
+    system OpenSSL; the worker at its size;
+  - the database and the pooler on their new images, made again inside the hold; the database, the
+    pooler, the web image and the site's nginx with OpenSSL 3.5.10-r0 and BusyBox 1.37.0-r35;
+  - the site's container as `101:101`, healthy since 07:22:11, and answering from inside;
+  - 17 job queues, none failed, and the tick holding while the hold was on; no schema refusal in the
+    worker's or the api's logs;
+  - PostgreSQL 18.7, pg-boss's schema at version 49 with its index `job_common_i18` valid, the
+    ledger chain to 0076 and the managed chain to 0073; ledger 0076 and managed 0071 and 0072
+    applied on 2026-12-19 at 19:13:54 and 0070 at alpha.26's time, so the database is the one that
+    ran; `site_visit_day` with row security forced;
+  - the site served from the tag, exactly as the sheet expects: the texts at 1.0 with their new
+    dates and the owner's word in privacy §5, the tester guide's two changes, the four plans counted
+    in people, the sitemap and the structured data;
+  - the identity provider on v4.20.6, still accepting its provisioning token; the owner's own
+    sign-in to live working, the plans offered at the door with no Extra large, and the Support page
+    with the *Numbers* card above *Records*;
+  - the website's visits in live's database (6i): the count by hand failed first, since the site's
+    new container had served nobody through the public name yet (fixed by #2452); after one visit it
+    passed and wrote every day `totals.tsv` keeps. The box checks' ten-minute count wrote today and
+    yesterday from 07:30 on; its run at 07:20, inside block 4 and before 0073 existed, said `not
+    counted`, as the sheet expects.
+- **The hold went off (block 7)** at 07:48:09, after 43 minutes and 20 seconds, ahead of R2 and of
+  the owner's look in the browser; nothing ran in between, and both followed as the sheet expects.
+  7b's checks were as the sheet expects: no hold open, no pass in flight, the box checks on time,
+  and the copy as block 5 showed it.
+- **Next.** 7c and 7d, the first daily duties after the deploy and the jobs after them, are read at
+  14:00. The copy before alpha.33 is kept until a pass proves this deploy or its days are up: from
+  its last day, 2026-12-24 at 18:12, every take refuses but a deploy of alpha.30, the release it
+  holds, until the daily duties delete it on 2026-12-26 at 13:17. So the next deploy is before
+  2026-12-24 at 18:12 or after that run. alpha.38 carries a deploy that checks itself, one script
+  for each part of it (0187), and its deploy is the first to use it. Live's key rotation (0186 T8)
+  keeps this copy as its way back, and its `retire` follows the copy's deletion.
 
 **2026-12-19, evening: live runs `v0.2.0-alpha.33`, one-way over alpha.30 by three migrations and
 pg-boss's version, on a copy of alpha.30's databases (T6).** The owner deployed it the evening of
