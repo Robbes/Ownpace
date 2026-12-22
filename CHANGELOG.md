@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **A guard that the API runs as one process** (#2460, 0006 §AF, question 3). A Google consent's
+  state lives in the API's process memory, signed with a key the process makes when it starts, so
+  a second instance would fail about every other consent. `scripts/an-api-that-runs-as-one-process.unit.test.ts`
+  fails on `replicas`, `scale`, a dropped `container_name`, `node:cluster` or a process manager.
+
 ### Fixed
 
 - **Seven findings of an outside, read-only check of 2026-12-22, fixed** (#2461, 0006 §AG).
@@ -23,6 +30,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   runner". The bring-up guide's section on the site's nginx image says that since alpha.35 the
   build takes BusyBox's three packages alone, at a floor, so a newer Alpine build no longer stops
   it, and that the guard's lists are `PINS` and `FLOORED`.
+- **The hourly purge names each organisation whose status and closure disagree** (#2460, 0006 §AF,
+  question 7, an outside, read-only check of 2026-12-22). It erases an organisation only when its
+  status is `closed` and its closure row's day has passed. Where the two disagree (closed with no
+  closure row, a closure row beside an open one, or one left `deleting`), it passed the
+  organisation by without a word, and the first kind was never erased. Each run now warns once
+  per organisation and counts them as `disagreeing` in its summary. It never decides which half is
+  right: the operator runbook's *An organisation the purge passes by* says what to do.
+- **The Billing screen's Storage and Data transfer tiles leave out a skipped item** (#2460, 0006
+  §AF, question 9). Their filter named `skipped` beside `copied` and `updated`, though a skipped
+  item writes nothing to the target. Nothing writes `skipped` today, so no number changes, and the
+  bill reads the tier, not these tiles.
 
 ### Security
 

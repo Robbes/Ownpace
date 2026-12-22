@@ -272,6 +272,40 @@ describe('Usage Metering - Integration', () => {
       expect(result.egressBytes).toBe(1000);
     });
 
+    // 0006 §AF, question 9: an outside, read-only check of 2026-12-22. These
+    // tiles are what was written to the target, so an item a pass skipped or
+    // found already there wrote nothing and counts nothing, whatever its dates
+    // and size. Nothing writes `skipped` today; the filter named it anyway.
+    it('excludes an item a pass skipped or adopted, which wrote nothing to the target', async () => {
+      await createFixture(TEST_TENANT_ID, TEST_MAPPING_ID);
+
+      const inPeriod = new Date('2026-07-15T10:00:00Z');
+      await db.insert(itemTable).values(
+        (['copied', 'skipped', 'adopted'] as const).map((status, i) => ({
+          tenantId: TEST_TENANT_ID,
+          mappingId: TEST_MAPPING_ID,
+          domain: 'email' as const,
+          collection: 'Inbox',
+          naturalKey: `msg-${status}`,
+          naturalKeyHash: `hash-${status}`,
+          sizeBytes: BigInt(1000 * 10 ** i),
+          status,
+          firstSeenAt: inPeriod,
+          lastSyncedAt: inPeriod,
+        })),
+      );
+
+      const result = await deriveStorageAndEgressForPeriod(
+        db,
+        TEST_TENANT_ID,
+        '2026-07-01',
+        '2026-07-31'
+      );
+
+      expect(result.storageBytes).toBe(1000); // the copied one alone
+      expect(result.egressBytes).toBe(1000);
+    });
+
     it('should return zeros for empty set', async () => {
       await db.insert(tenantTable).values({
         id: TEST_TENANT_ID,
