@@ -189,15 +189,22 @@ reject() {
 
 declare -a NAMES=()
 declare -a VALUES=()
+# Each pair is named by its place in the list when it is refused, never by its
+# text: an argument with no `=` may be a value typed without its name, the
+# secret itself, and so may the text before a first `=` that is not a name.
+# That reached the terminal, or a CI log, before (0006 §AG, an outside,
+# read-only check of 2026-12-22). A valid name is printed, as below.
+position=0
 for pair in "$@"; do
+  position=$((position + 1))
   case "$pair" in
     *=*) : ;;
-    *) reject "$pair" "not a KEY=VALUE pair" ;;
+    *) reject "pair ${position}" "not a KEY=VALUE pair (not printed: it may be a value)" ;;
   esac
   name="${pair%%=*}"
   value="${pair#*=}"
   [[ "$name" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] ||
-    reject "$name" "not a valid environment variable name"
+    reject "pair ${position}" "the text before its first '=' is not a valid environment variable name (not printed: it may be part of a value)"
   [[ "$value" == *$'\n'* ]] &&
     reject "$name" "value contains a newline — one key over two lines, and the second line is a command to the shell"
   case "$value" in

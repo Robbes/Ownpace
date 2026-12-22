@@ -316,6 +316,13 @@ fi
 # nextcloud-to-postgres.sh --sync-password makes them one (config.php first).
 # Generated on live too, where nothing reads it: live runs no demo.
 ensure NEXTCLOUD_DB_PASSWORD 24
+# The demo Nextcloud's admin (0006 §AG, an outside, read-only check of
+# 2026-12-22). managed.yml and the example gave it a password written in this
+# repository. Generated over the example's old `change-me-…` too: an installed
+# Nextcloud keeps the admin password it was installed with, and the demo setup
+# aligns it with .env's on the 401 that follows (setup-nextcloud-users.sh).
+# Generated on live too, where nothing reads it: live runs no demo.
+ensure NEXTCLOUD_ADMIN_PASSWORD 16
 
 # THE DATABASE PASSWORDS (workplan 0132 T2): POSTGRES_PASSWORD and
 # APP_DB_PASSWORD (and Trigger.dev's three, until alpha.18): shipped-passwords.sh's

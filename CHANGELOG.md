@@ -13,6 +13,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **Seven findings of an outside, read-only check of 2026-12-22, fixed** (#2461, 0006 §AG).
+  Zitadel reads its masterkey from its environment (`--masterkeyFromEnv`), no longer from a
+  command line every user on the host could read, and a guard holds every stack file to no
+  secret on a command line. The demo Nextcloud's admin no longer takes a password written in
+  the repository: `ensure-env-secrets.sh` generates it, and the demo setup refuses an empty one.
+  `check-env-agreement.sh` refuses text after a closing quote and checks an indented line;
+  `env-upsert.sh` names a refused pair by its place and never prints it;
+  `setup-nextcloud-users.sh` shows its hint when nothing answers; `checkPropagation` reads
+  every TXT record and refuses a type it cannot check; and `optionalAuth`, which no route used
+  and which passed a failed membership read on as an anonymous request, is gone.
 - **Three documents say what runs** (workplan 0006 §AF, an outside, read-only check of 2026-12-22).
   The breach procedure no longer says a task run's output goes when its run ends, which was
   Trigger.dev's until alpha.18: a job run's output is the worker container's, which a deploy
