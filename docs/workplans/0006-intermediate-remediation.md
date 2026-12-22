@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -36,6 +36,7 @@
 | AC — Twenty-two vulnerabilities with a fix in six base images, listed under IMG-1 by an outside, read-only check on 2026-12-20 at 01:01, on `3166e9a9` | ✅ Read 2026-12-20 (§AC): nothing new. Twenty are the BusyBox and krb5-libs findings the owner accepted to 2027-01-02 (#2418), whose fix waits on Alpine's aarch64 index (#2400, #2429); the web image's two OpenSSL findings, and GoAccess's ssl_client among the twenty, are not in the images the builds make | the owner, 2026-12-20, asked what to mark: *"list for each what (temporarily) resolution I need to do"* |
 | AD — Fourteen findings in twenty-five places under RSK-01, the risks found by reading the code, listed by an outside, read-only check on 2026-12-20 at 11:04 | ✅ Read and fixed 2026-12-20 (§AD), for alpha.34, on `main` at `70e9dcd7`: thirteen true, in full or in part, each fixed with a test that failed first. The appliance's start-up line names no recipient; the route that stored a payment method nobody checked is retired; the retired delete says a window of 0 cannot be undone; a new person is made once when the link fails; the IMAP writer reads a folder once, not once per message; the IMAP source refreshes its token for a refused login only; a link share is stored without what opens it; refusals are read by number only as a status; a provider whose addresses are published keeps no typed address or port, and a DAV address only https on 443; a failed measure's body stays out of the Test; a JSON body nested deeper than 64 levels is refused; and two development scripts. Twelve read and left: not risks as quoted, by design, or the owner's to decide (P7). No migration: an old row loses a link's key at its next sharing scan | asked for, 2026-12-20 |
 | AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
+| AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision; sector and size are the owner's to answer | answered, owner advised |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1570,6 +1571,66 @@ them. It counts per file and per kind, and shows no value.
 
 **Advised.** On 2026-12-22 the owner was given a one-paragraph reply for the check: DATA-4 is a
 false positive, the files being schema-only migrations that exist in the history only.
+
+---
+
+## AF — Fourteen questions of an outside, read-only check, answered (2026-12-22)
+
+**Evidence.** On 2026-12-22 an outside, read-only check asked fourteen questions: three about
+documents last reviewed on 2026-11-20 with files changed since, nine about the code and its
+configuration, and two about the organisation, its sector and its size, which are the owner's to
+answer. Read at `main` (`d4aee5be`, after alpha.38's tag) the same day, with nothing run against a
+stack.
+
+**Read.**
+- **Live's Moneybird administration:** none. Live runs the alpha with no `MONEYBIRD_*` key and
+  invoices nobody; the OTA stack uses Moneybird's sandbox. Before the alpha ends live takes its own,
+  real administration, never the sandbox (docs/managed-bring-up.md, *8i*; docs/ending-the-alpha.md).
+  `operator.sh moneybird check` reads it on live without writing.
+- **"Incident response plan"** (docs/incident-runbook.md, with docs/breach-procedure.md): four of
+  the six files flagged were deleted with Trigger.dev on 2026-11-23 (alpha.18), and the worker's and
+  the site's images are those the plan's rows describe. One sentence of the breach procedure still
+  described Trigger.dev's task runs, and the incident runbook named "the task runner": both
+  corrected here.
+- **"Runbooks"** (docs/operator-runbook.md): still correct; it says nothing of the site's image.
+  That image's procedure, in docs/managed-bring-up.md, still spoke of five packages and of OpenSSL's
+  updates stopping the build; since alpha.35 the build takes BusyBox's three alone, at a floor.
+  Corrected here, with `www.yml`'s comment.
+- **"Logging"** (the operator runbook's *Whose address a log line names*): still correct. The
+  Dockerfile's changes touched nginx's user and pid lines, not its log format or where its logs go.
+- **The API's instances:** one process in one container. The in-memory consent store, of single-use
+  states that last ten minutes under a key each process makes, relies on that, which only comments
+  say. Proposed: a guard that says it.
+- **Erasure receipts (`erasure_record`):** a fixed record, kept with no end date, which `app_user`
+  cannot delete but can still update in every column. Proposed: its update narrowed to what a reopen
+  and the purge write, and none after the purge.
+- **An organisation with one of the two dates:** the closure table holds both as NOT NULL. The
+  one-time carry-over from the old columns skipped half-set rows by design, and the purge skips a
+  status and a closure that disagree without a line. Proposed: a line from the purge, and the daily
+  check's.
+- **An exception a pull request adds:** that pull request's own `image-gate` reads the accept list
+  as the pull request has it, so the exception counts for its own check; a release reads only
+  `main`'s list at C. Proposed: the pull request's gate reads `main`'s list.
+- **Skipped items and billed bytes:** not counted. What is billed is a tier, by peak concurrent
+  migrations and first-copy data, and nothing in the alpha. The per-period storage and egress
+  figures are shown only, and their filter's `skipped` matches no row any code writes. Proposed:
+  `skipped` out of the filter.
+- **The purge job's role:** `managed-purge-closed` runs as `ownpace_system`: BYPASSRLS on purpose,
+  no superuser, no owner and a member of no role, limited by its grants.
+- **The audit log:** append-only by intent and in the code, but `app_user` still holds UPDATE and
+  DELETE on `audit_log`. Proposed: both revoked; the purge keeps DELETE.
+- **The E2E configuration on the runner:** a `.env` outside the checkout, mode 600, owned by the
+  runner's account, which every job on that runner shares. No pull request reaches the runner, and
+  no fork; a dispatch from a branch can. Which workflows may run there is the owner's decision.
+
+**Advised.** The proposals are pull requests of their own for alpha.39. Two of them, the receipts'
+and the audit log's, change database privileges, so the deploy that takes them is one-way.
+
+**Built for alpha.39 (#2460).** The guard that the API runs as one process
+(`scripts/an-api-that-runs-as-one-process.unit.test.ts`); the purge's line for an organisation
+whose status and closure disagree, each hour, counted as `disagreeing` in its summary, with the
+operator runbook's *An organisation the purge passes by* (the daily check's line is not built);
+and `skipped` out of the usage tiles' filter.
 
 ---
 
