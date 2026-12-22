@@ -729,9 +729,10 @@ live in [README.md](./README.md), the register.
 
 ## [ADR-0052: A rotating refresh token is written back, one refresh at a time](./0052-a-rotating-refresh-token-is-written-back.md)
 
-- **A pass writes a stored credential back only for a provider whose refresh tokens rotate**,
-  each refresh retiring the last: Cirrux today. Every other connector reads its credential and
-  never writes it, and Box keeps its client-credentials grant (`box-token-provider.ts`).
+- **A pass writes a stored credential back only for a provider whose refresh tokens rotate**:
+  Cirrux, and Microsoft since 2026-12-22, its successor stored on the row the token was read
+  from, only over that token (`microsoft-grant-keeper.ts`). Every other connector never writes
+  its credential; Box keeps its client-credentials grant (`box-token-provider.ts`).
 - **One refresh at a time per connection**: from reading the stored token to storing its
   successor, the refresh holds the connection row's lock (`SELECT … FOR UPDATE`), so two runs
   never spend one token (`cirrux-grant-store.ts`; `two-refreshes-one-token.unit.test.ts`,
