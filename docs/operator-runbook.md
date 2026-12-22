@@ -1930,6 +1930,29 @@ of the invoice copies it deleted, and which invoices were kept.
 The record is written **at close**, not at purge, so a purge that never ran
 leaves `purged_at` NULL — the signal that something owed did not happen.
 
+**An organisation the purge passes by.** The purge erases an organisation only
+when both halves say so: its status is `closed` and its closure row's day has
+passed. A close writes both and a reopen removes both, each in one transaction,
+so one where they disagree was changed some other way: by hand, or by managed
+migration 0001, which made no closure row for a close it found half-written.
+Every hourly run names each in a warning (`[purge] tenant <id> … Its status and
+closure disagree`) and counts them as `disagreeing` in its summary. It never
+decides which half is right, because that is the customer's: ask them, then
+use the doors that write both halves together.
+
+- **Closed, with no closure row.** It has no day, so the purge never erases it.
+  `operator.sh close` (above) closes it like any other, with the window they
+  choose, and gives it its dates.
+- **A closure row beside an open one.** The purge passes it by, but once its
+  status says `closed`, by any hand, it erases it on the row's day, which may
+  have passed. If they are staying, *Reopen* on its support page removes the
+  row while that day is ahead; once it has passed, a close and then a reopen,
+  one after the other, replace the row and remove it.
+- **Left `deleting`.** A purge sets that and deletes the organisation in one
+  transaction, so it is never seen committed. Only a hand leaves it, and only
+  a hand sets it back: to `closed` or `active`, as the last `tenant.closed` or
+  `tenant.reopened` in its audit log says, as the database's owner.
+
 ### 3. What survives, and what is never touched
 
 **Survives:** the invoices' **numbers**. The books (Moneybird) issue each

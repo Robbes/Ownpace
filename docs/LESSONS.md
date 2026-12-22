@@ -319,6 +319,7 @@ reading a file drops off its entry by itself.
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-worker-image-on-the-apis-base](../scripts/a-worker-image-on-the-apis-base.unit.test.ts) — A WORKER IMAGE ON ANOTHER BASE THAN THE API'S (workplan 0167 T7).
 - [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
+- [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
 - [an-image-that-shipped-what-it-never-runs](../scripts/an-image-that-shipped-what-it-never-runs.unit.test.ts) — The API image carried the whole development tree, and ran none of it.
@@ -337,6 +338,7 @@ reading a file drops off its entry by itself.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 - [a-verb-three-files-have-to-agree-on](../scripts/a-verb-three-files-have-to-agree-on.unit.test.ts) — A SUB-COMMAND IS A HANDSHAKE BETWEEN THREE FILES, and none of them checks the other two.
 - [a-visitor-every-log-called-netbird](../scripts/a-visitor-every-log-called-netbird.unit.test.ts) — A VISITOR EVERY LOG CALLED NETBIRD (the owner, 2026-09-28, ops-trust-proxy (b): *"Keep visitors' addresses in all our logs"*; privacy §4.5).
+- [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 - [what-a-browser-may-do-with-the-app](../scripts/what-a-browser-may-do-with-the-app.unit.test.ts) — WHAT A BROWSER MAY DO WITH THE APP (workplan 0158).
 
 ### `apps/api/src/a-report-that-reaches-support-by-mail.unit.test.ts`
@@ -385,6 +387,7 @@ reading a file drops off its entry by itself.
 - [a-rule-nothing-switched-on](../scripts/a-rule-nothing-switched-on.unit.test.ts) — A RULE THAT NOTHING SWITCHED ON REFUSED NOTHING (workplan 0136 T1 (a), third slice, with T2).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
 - [an-api-image-with-nothing-to-exec](../scripts/an-api-image-with-nothing-to-exec.unit.test.ts) — AN API IMAGE WITH NOTHING TO EXEC (workplan 0146 T13a, the readers first, and T13, the switch).
+- [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 - [an-image-that-shipped-what-it-never-runs](../scripts/an-image-that-shipped-what-it-never-runs.unit.test.ts) — The API image carried the whole development tree, and ran none of it.
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
 - [gate-coverage](../scripts/gate-coverage.unit.test.ts) — What the managed gate actually asks the running stack for.
@@ -488,6 +491,10 @@ reading a file drops off its entry by itself.
 
 - [a-client-the-worker-never-got](../scripts/a-client-the-worker-never-got.unit.test.ts) — A CLIENT THE API HAS AND THE WORKER DOES NOT.
 
+### `apps/api/src/routes/migrations/consent-flows.ts`
+
+- [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
+
 ### `apps/api/src/routes/migrations/dropbox-consent.ts`
 
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
@@ -514,6 +521,7 @@ reading a file drops off its entry by itself.
 - [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [a-grant-stored-with-less-than-was-asked](../scripts/a-grant-stored-with-less-than-was-asked.unit.test.ts) — A SILENCE ON ONE SCREEN THAT DEPENDS ON A REFUSAL IN ANOTHER FILE.
 - [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
+- [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 
 ### `apps/api/src/routes/migrations/google-consent.unit.test.ts`
 
@@ -1632,6 +1640,7 @@ reading a file drops off its entry by itself.
 - [an-address-that-was-not-an-example](../scripts/an-address-that-was-not-an-example.unit.test.ts) — AN ADDRESS THAT WAS NOT AN EXAMPLE.
 - [an-alert-someone-reads](../scripts/an-alert-someone-reads.unit.test.ts) — AN ALERT SOMEONE READS (workplan 0142 T1).
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
+- [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
 - [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
@@ -7384,6 +7393,19 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/operator-runbook.md`
 - `docs/release.md`
+
+### [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts)
+
+AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
+
+Reads:
+
+- `apps/api/Dockerfile`
+- `apps/api/package.json`
+- `apps/api/src/index.ts`
+- `apps/api/src/routes/migrations/consent-flows.ts`
+- `apps/api/src/routes/migrations/google-consent.ts`
+- `deploy/compose/managed.yml`
 
 ### [an-appliance-that-could-rewrite-its-own-code](../scripts/an-appliance-that-could-rewrite-its-own-code.unit.test.ts)
 
