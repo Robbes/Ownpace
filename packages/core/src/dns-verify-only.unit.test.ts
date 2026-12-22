@@ -274,6 +274,39 @@ describe('dns-verify-only', () => {
       vi.useRealTimers();
     });
 
+    // 0006 §AG: an outside, read-only check of 2026-12-22 (RSK-07). A TXT wait
+    // looked only at the domain's SPF records, so any other TXT record there was
+    // never found; and a type it had no branch for was never looked at, which
+    // left it counted as found on the first attempt.
+    it('finds a TXT record at the name that is not SPF', async () => {
+      global.fetch = makeFetchMock({
+        records: { 'TXT:example.com': ['v=spf1 -all', 'ownpace-verification=abc123'] },
+      }) as unknown as typeof fetch;
+
+      const result = await checkPropagation('example.com', [{ type: 'TXT', value: 'ownpace-verification=abc123' }], 1, 0);
+
+      expect(result).toBe(true);
+    });
+
+    it('still finds an SPF record by TXT, and not a TXT record that is not there', async () => {
+      global.fetch = makeFetchMock({
+        records: { 'TXT:example.com': ['v=spf1 include:mail.example.net -all'] },
+      }) as unknown as typeof fetch;
+
+      expect(await checkPropagation('example.com', [{ type: 'TXT', value: 'include:mail.example.net' }], 1, 0)).toBe(true);
+      expect(await checkPropagation('example.com', [{ type: 'TXT', value: 'ownpace-verification=abc123' }], 1, 0)).toBe(false);
+    });
+
+    it('refuses a record type it cannot check, rather than calling it found', async () => {
+      const fetchMock = makeFetchMock({ records: {} });
+      global.fetch = fetchMock as unknown as typeof fetch;
+
+      await expect(
+        checkPropagation('example.com', [{ type: 'CNAME', value: 'target.example.net' }], 1, 0),
+      ).rejects.toThrow(/CNAME/);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
     it('returns true on the first attempt without waiting when records already match', async () => {
       global.fetch = makeFetchMock({
         records: { 'MX:example.com': ['10 mail.example.com'] },

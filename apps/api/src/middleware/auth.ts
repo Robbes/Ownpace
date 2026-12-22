@@ -1061,8 +1061,8 @@ function assertRequiredClaims(payload: JwtPayload): void {
 }
 
 /**
- * Verify a bearer token and return its validated payload. Single source of truth
- * for both `authenticate` and `optionalAuth` so neither can accidentally trust an
+ * Verify a bearer token and return its validated payload. The single source of
+ * truth for `authenticate` (and `authenticateSubject`), so none can trust an
  * unverified token. Throws on any verification/claim/config failure.
  */
 async function verifyToken(token: string): Promise<JwtPayload> {
@@ -1488,69 +1488,14 @@ export function authenticateGrantLink(
   };
 }
 
-/**
- * Optional authentication middleware
- *
- * Attaches user context if token is present, but doesn't require it.
- * Useful for endpoints that work both with and without authentication.
+/*
+ * `optionalAuth` was here, a middleware that attached a signed-in user's
+ * context when a token came and passed the request on without one when none
+ * did. No route used it. Its `catch` passed every failure on as anonymous with
+ * no log line, a failed membership read among them (0006 §AG, an outside,
+ * read-only check of 2026-12-22, RSK-02), so it went rather than wait to be
+ * wired up. A route that wants optional sign-in brings its own, reviewed.
  */
-export async function optionalAuth(
-  req: Request,
-  res: Response,
-  next: NextFunction
-): Promise<void> {
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    // No token, continue without authentication
-    next();
-    return;
-  }
-
-  try {
-    const token = authHeader.substring(7);
-    // Same verification as authenticate() — never trust an unverified token
-    // (the previous jwt.decode fallback attached forged claims in managed mode).
-    const payload = await verifyToken(token);
-
-    // Same membership gate as authenticate() (0020 T1) — a token naming a
-    // tenant the subject doesn't belong to attaches NO context here, because
-    // "optional" means the auth may be absent, not that it may be weaker.
-    let role = payload.role;
-    const mode = selectAuthMode(process.env.JWT_ISSUER, process.env.JWT_SECRET);
-
-    // Resolved the same way as in `authenticate`, and a refusal here is simply
-    // NO CONTEXT rather than an error body: optional means the authentication
-    // may be absent. An ambiguous tenant is one it cannot resolve, so it does
-    // not — it must not pick one, for the same reason `authenticate` refuses to.
-    const resolved = await resolveTenant(payload, req.headers[TENANT_HEADER] as string | undefined);
-    if ('refusal' in resolved) {
-      next();
-      return;
-    }
-    const tenantId = resolved.tenantId;
-
-    if (mode !== 'dev') {
-      const membership = await membershipLookup(tenantId, payload.sub);
-      if (!membership) {
-        next();
-        return;
-      }
-      role = membership.role;
-    }
-
-    const authenticatedReq = req as AuthenticatedRequest;
-    authenticatedReq.userId = payload.sub;
-    authenticatedReq.tenantId = tenantId;
-    authenticatedReq.userRole = role;
-    authenticatedReq.userEmail = payload.email;
-
-    next();
-  } catch (_error) {
-    // Token missing/invalid — continue without authentication.
-    next();
-  }
-}
 
 /**
  * Role-based access control middleware

@@ -59,6 +59,11 @@ exit 0
  * \`-o /dev/null -w '%{http_code}'\`). PROPFIND_CODES is the sequence to hand
  * back, one per call; the last value repeats, so '429' means "throttled and
  * it never lets up" without listing it ten times.
+ *
+ * A 000 exits 7, as real curl does when nothing answers: it writes the 000
+ * and fails. The stub exited 0 there, so the script's `|| echo 000` added a
+ * second 000 unseen, and the hint for 000 never showed (0006 §AG, an outside,
+ * read-only check of 2026-12-22).
  */
 const CURL_STUB = `#!/usr/bin/env bash
 printf 'curl %s\\n' "$*" >> "$ARGDIR/calls.log"
@@ -73,6 +78,7 @@ read -r -a codes <<< "$PROPFIND_CODES"
 i=$((n - 1))
 [ "$i" -ge "\${#codes[@]}" ] && i=$(( \${#codes[@]} - 1 ))
 echo "\${codes[$i]}"
+[ "\${codes[$i]}" = 000 ] && exit 7
 exit 0
 `;
 
@@ -227,6 +233,7 @@ describe("what the readiness refusal says", () => {
   it("reads a 000 as unreachable rather than as Nextcloud being broken", () => {
     const res = run("000");
     expect(res.status).toBe(1);
+    expect(res.stderr).toContain("last PROPFIND status: 000)");
     expect(res.stderr).toContain("NEXTCLOUD_URL=http://nextcloud/");
     expect(res.stderr).not.toContain("user:resetpassword");
   });

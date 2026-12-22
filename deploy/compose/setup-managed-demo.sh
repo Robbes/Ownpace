@@ -62,16 +62,12 @@ set -euo pipefail
 #     127.0.0.1:$NEXTCLOUD_HOST_PORT doesn't work.
 #   NEXTCLOUD_ADMIN_PASSWORD — the admin password to authenticate account-provisioning
 #     requests with. Read from deploy/compose/.env automatically if not set in your own
-#     environment (falls back to the same admin_managed_pw default docker-compose itself
-#     uses for the fallback case where .env doesn't set it either -- see managed.yml). Set
-#     it explicitly only if your .env genuinely differs from what actually created the
-#     running container (e.g. you changed .env after `docker compose up` without
-#     recreating nextcloud). Getting this wrong doesn't error at bring-up: it makes every
-#     account-provisioning request 401, which then trips Nextcloud's brute-force guard
-#     into 429s on top (confirmed live on the box, 2026-07-25 -- managed.env.example
-#     ships NEXTCLOUD_ADMIN_PASSWORD=change-me-nextcloud-admin, NOT this script's old
-#     hardcoded admin_managed_pw fallback, and the manual .env setup walkthrough never
-#     overrides it).
+#     environment; ensure-env-secrets.sh generates it there. Empty in both, this refuses:
+#     it fell back to a password written in this repository until 2026-12-22, and on a 401
+#     setup-nextcloud-users.sh aligns the volume's admin with the password it is given, so
+#     the fallback could set a known password on a running instance (0006 §AG, an outside,
+#     read-only check). A value .env gained after the install is the drift that 401 and
+#     that alignment are for: the first run after it aligns the volume, once.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # One reader for this file, shared with every other script here: what
@@ -88,6 +84,11 @@ REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 COMPOSE_ENV_FILE="${REPO_ROOT}/deploy/compose/.env"
 if [ -z "${NEXTCLOUD_ADMIN_PASSWORD:-}" ] && [ -f "$COMPOSE_ENV_FILE" ]; then
   NEXTCLOUD_ADMIN_PASSWORD="$(env_value "$COMPOSE_ENV_FILE" NEXTCLOUD_ADMIN_PASSWORD)"
+fi
+if [ -z "${NEXTCLOUD_ADMIN_PASSWORD:-}" ]; then
+  echo "[setup-managed-demo] REFUSED: NEXTCLOUD_ADMIN_PASSWORD is empty, here and in ${COMPOSE_ENV_FILE}." >&2
+  echo "[setup-managed-demo] Run ./deploy/compose/ensure-env-secrets.sh, which generates it, then this again. Nothing was changed." >&2
+  exit 1
 fi
 
 # Must match the ACTUAL Docker network name docker compose creates for managed.yml's
@@ -134,7 +135,7 @@ echo "[setup-managed-demo] Provisioning demo Nextcloud accounts (DAV source+targ
 NEXTCLOUD_CONTAINER="${NEXTCLOUD_CONTAINER}" \
 NEXTCLOUD_HOST_PORT="${NEXTCLOUD_HOST_PORT}" \
 NEXTCLOUD_URL="${NEXTCLOUD_URL:-}" \
-NEXTCLOUD_ADMIN_PASSWORD="${NEXTCLOUD_ADMIN_PASSWORD:-admin_managed_pw}" \
+NEXTCLOUD_ADMIN_PASSWORD="${NEXTCLOUD_ADMIN_PASSWORD}" \
 NEXTCLOUD_SOURCE_USER=tenant-a-source NEXTCLOUD_SOURCE_PASSWORD=tenant_a_source_pw \
 NEXTCLOUD_TARGET_USER=tenant-a-target NEXTCLOUD_TARGET_PASSWORD=tenant_a_target_pw \
   "${REPO_ROOT}/deploy/selfhost/setup-nextcloud-users.sh"
@@ -142,7 +143,7 @@ NEXTCLOUD_TARGET_USER=tenant-a-target NEXTCLOUD_TARGET_PASSWORD=tenant_a_target_
 NEXTCLOUD_CONTAINER="${NEXTCLOUD_CONTAINER}" \
 NEXTCLOUD_HOST_PORT="${NEXTCLOUD_HOST_PORT}" \
 NEXTCLOUD_URL="${NEXTCLOUD_URL:-}" \
-NEXTCLOUD_ADMIN_PASSWORD="${NEXTCLOUD_ADMIN_PASSWORD:-admin_managed_pw}" \
+NEXTCLOUD_ADMIN_PASSWORD="${NEXTCLOUD_ADMIN_PASSWORD}" \
 NEXTCLOUD_SOURCE_USER=tenant-b-source NEXTCLOUD_SOURCE_PASSWORD=tenant_b_source_pw \
 NEXTCLOUD_TARGET_USER=tenant-b-target NEXTCLOUD_TARGET_PASSWORD=tenant_b_target_pw \
   "${REPO_ROOT}/deploy/selfhost/setup-nextcloud-users.sh"

@@ -200,13 +200,40 @@ export async function verifyAutodiscover(domain: string): Promise<DnsVerificatio
   return { success: false, recordType: 'Autodiscover', expected: ['autodiscover'], found: [], missing: ['No autodiscover'], warnings: ['Autodiscover not configured'], resolverResults: {}, consensus: false };
 }
 
+/**
+ * The TXT records at `domain` itself, every one and not only SPF's, as two of
+ * the three public resolvers agree to answer (the consensus `verifyMX` asks).
+ * A DKIM or a DMARC record lives at a name of its own (`verifyDKIM`,
+ * `verifyDMARC`), so it is asked for there and never here.
+ */
+async function txtAt(domain: string): Promise<{ consensus: boolean; found: string[] }> {
+  const results = await Promise.all(PUBLIC_DNS_RESOLVERS.map((r) => queryDoh(r, domain, 'TXT')));
+  const answered = results.filter((r) => r.success);
+  const found = new Set<string>();
+  for (const result of answered) for (const record of result.records) found.add(record);
+  return { consensus: answered.length >= 2, found: Array.from(found) };
+}
+
+/** The record types `checkPropagation` can wait for. */
+const PROPAGATION_TYPES = ['MX', 'TXT'] as const;
+
 export async function checkPropagation(domain: string, expectedRecords: { type: string; value: string }[], maxAttempts: number = 10, backoffMs: number = 30000): Promise<boolean> {
+  // A type with no branch below used to be looked at by nothing, and so count
+  // as found on the first attempt (0006 §AG, an outside, read-only check of
+  // 2026-12-22). Refused before any lookup instead.
+  const unchecked = expectedRecords.filter((r) => !(PROPAGATION_TYPES as readonly string[]).includes(r.type));
+  if (unchecked.length > 0) {
+    throw new Error(
+      `checkPropagation cannot wait for ${unchecked.map((r) => r.type).join(', ')}: it checks ${PROPAGATION_TYPES.join(' and ')} records only.`,
+    );
+  }
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let allFound = true;
     for (const expected of expectedRecords) {
       try {
         if (expected.type === 'MX') { const result = await verifyMX(domain); if (!result.consensus || !result.found.some((f: string) => f.includes(expected.value))) allFound = false; }
-        else if (expected.type === 'TXT') { const result = await verifySPF(domain); if (!result.consensus || !result.found.some((f: string) => f.includes(expected.value))) allFound = false; }
+        // Every TXT record at the name, not only SPF's (the same check).
+        else { const result = await txtAt(domain); if (!result.consensus || !result.found.some((f: string) => f.includes(expected.value))) allFound = false; }
       } catch { allFound = false; }
     }
     if (allFound) return true;

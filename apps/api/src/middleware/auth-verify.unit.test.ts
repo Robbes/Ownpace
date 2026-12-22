@@ -22,9 +22,9 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Request, Response } from 'express';
+import * as authModule from './auth.ts';
 import {
   authenticate,
-  optionalAuth,
   selectAuthMode,
   assertProductionAuthConfig,
   assertManagedAudience,
@@ -206,58 +206,12 @@ describe('tenant-membership gate (0020 T1)', () => {
     expect(res.status).toHaveBeenCalledWith(500);
   });
 
-  /**
-   * A NOTE ON WHAT THIS TEST CANNOT SEE, because the next person to mutate it
-   * deserves the answer rather than the puzzle.
-   *
-   * Deleting the `if (!membership) { next(); return; }` guard in `optionalAuth`
-   * does NOT fail this test, and no assertion here could make it. With the
-   * guard gone, `membership` is null, `role = membership.role` throws a
-   * TypeError, and `optionalAuth`'s blanket `catch (_error) { next(); }` turns
-   * that into the same observable outcome this test asserts: next() called
-   * once, no context attached. The two are externally identical.
-   *
-   * So it is an EQUIVALENT MUTANT, not a coverage gap — but only because that
-   * catch swallows everything. It is also the reason a genuine bug in
-   * `optionalAuth` (a typo, a null dereference) degrades silently to
-   * "unauthenticated" rather than surfacing, which is hard rule 9's shape on a
-   * security path. Narrowing the catch to verification failures would make
-   * this mutant detectable AND stop masking our own errors; it would also mean
-   * some requests that currently pass through anonymously become 500s, which
-   * is a behaviour change on an auth boundary and an owner's call.
-   */
-  it('optionalAuth attaches NO context without membership — optional means absent, not weaker', async () => {
-    __setMembershipLookupForTests(async () => null);
-    const token = jwt.sign(claims(), SECRET, { algorithm: 'HS256' });
-    const req = reqWith(token);
-    const next = vi.fn();
-
-    await optionalAuth(req, mockRes(), next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect((req as unknown as { userId?: string }).userId).toBeUndefined();
-    expect((req as unknown as { tenantId?: string }).tenantId).toBeUndefined();
-  });
-
-  it('optionalAuth takes the role from the ROW too, not from the token', async () => {
-    // The gap the test above does not close. `authenticate` has had this
-    // assertion since 0020 T1; `optionalAuth` never did, and on 2026-08-07
-    // deleting its `role = membership.role` survived the whole suite.
-    //
-    // It is the same privilege escalation, on a path that is easy to think of
-    // as lower-stakes because the auth is "optional". It is not lower-stakes:
-    // a route using optionalAuth still reads `userRole` when a token IS
-    // present, and here the token would be setting it.
-    __setMembershipLookupForTests(async () => ({ role: 'viewer' }));
-    const token = jwt.sign(claims({ role: 'owner' }), SECRET, { algorithm: 'HS256' });
-    const req = reqWith(token);
-    const next = vi.fn();
-
-    await optionalAuth(req, mockRes(), next);
-
-    expect(next).toHaveBeenCalledTimes(1);
-    expect((req as unknown as { userRole?: string }).userRole).toBe('viewer');
-    expect((req as unknown as { tenantId?: string }).tenantId).toBe('tenant-1');
+  // 0006 §AG, an outside, read-only check of 2026-12-22 (RSK-02). `optionalAuth`
+  // passed every failure on as anonymous, a failed membership read among them,
+  // with no log line, and no route used it. It went, with the two cases that
+  // held its membership gate and its role from the row; `authenticate` keeps both.
+  it('offers no middleware that turns a failed sign-in into an anonymous request', () => {
+    expect(Object.keys(authModule)).not.toContain('optionalAuth');
   });
 });
 
@@ -526,18 +480,6 @@ describe('no verifier at all: a token is read unverified only under NODE_ENV dev
     expect(res.status).toHaveBeenCalledWith(500);
     const message = (res as { body?: { message?: string } }).body?.message ?? '';
     for (const setting of SETTINGS) expect(message, setting).toContain(setting);
-    expect((req as unknown as { userId?: string }).userId).toBeUndefined();
-    expect((req as unknown as { tenantId?: string }).tenantId).toBeUndefined();
-  });
-
-  it.each(REFUSED)('NODE_ENV %s: optionalAuth attaches nothing from such a token', async (_label, nodeEnv) => {
-    useNodeEnv(nodeEnv);
-    const req = reqWith(FORGED);
-    const next = vi.fn();
-
-    await optionalAuth(req, mockRes(), next);
-
-    expect(next).toHaveBeenCalledTimes(1);
     expect((req as unknown as { userId?: string }).userId).toBeUndefined();
     expect((req as unknown as { tenantId?: string }).tenantId).toBeUndefined();
   });

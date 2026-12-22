@@ -276,9 +276,15 @@ while IFS= read -r line || [ -n "$line" ]; do
   lineno=$((lineno + 1))
   original="$line"
 
-  # Blank, or a whole-line comment.
+  # Blank, or a whole-line comment, indented or not, and nothing else: an
+  # indented assignment is an assignment to both parsers, and is checked below
+  # like any other. (`[[:space:]]*` was here, which is a space and then
+  # ANYTHING, so an indented line skipped every check: an outside, read-only
+  # check of 2026-12-22, 0006 §AG.) The indent is kept for --fix.
+  indent="${line%%[![:space:]]*}"
+  line="${line#"$indent"}"
   case "$line" in
-    '' | [[:space:]]* | '#'*)
+    '' | '#'*)
       emit "$original"
       continue
       ;;
@@ -328,16 +334,22 @@ while IFS= read -r line || [ -n "$line" ]; do
         emit "$original"
         continue
       fi
-      # Anything after the closing quote must be only whitespace or a comment.
+      # After the closing quote: nothing, whitespace, or whitespace and then a
+      # comment. Only those: `[[:space:]]*` was here, a space and then ANYTHING,
+      # so `KEY='v' extra` passed (an outside, read-only check of 2026-12-22,
+      # 0006 §AG). A `#` straight after the quote is not a comment to bash.
       tail_after="${rest#\'}"
-      case "$tail_after" in
-        '' | [[:space:]]*'#'* | [[:space:]]*) ;;
-        *)
-          echo "  ${key} (line ${lineno}): text after the closing quote." >&2
-          echo "      Both parsers stop at the quote and then disagree about the rest." >&2
-          problems=$((problems + 1))
-          ;;
+      tail_text="${tail_after#"${tail_after%%[![:space:]]*}"}"
+      tail_ok=0
+      case "$tail_text" in
+        '') tail_ok=1 ;;
+        '#'*) [ "$tail_text" = "$tail_after" ] || tail_ok=1 ;;
       esac
+      if [ "$tail_ok" = 0 ]; then
+        echo "  ${key} (line ${lineno}): text after the closing quote." >&2
+        echo "      Both parsers stop at the quote and then disagree about the rest." >&2
+        problems=$((problems + 1))
+      fi
       emit "$original"
       continue
       ;;
@@ -364,7 +376,7 @@ while IFS= read -r line || [ -n "$line" ]; do
   fi
 
   if [ "$FIX" = 1 ] && plan_fix "$bare"; then
-    emit "${prefix}${key}=${FIXED_VALUE}${comment}"
+    emit "${indent}${prefix}${key}=${FIXED_VALUE}${comment}"
     echo "  ${key} (line ${lineno}): single-quoted. The value itself was not touched." >&2
     fixed=$((fixed + 1))
     continue
