@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -37,6 +37,7 @@
 | AD — Fourteen findings in twenty-five places under RSK-01, the risks found by reading the code, listed by an outside, read-only check on 2026-12-20 at 11:04 | ✅ Read and fixed 2026-12-20 (§AD), for alpha.34, on `main` at `70e9dcd7`: thirteen true, in full or in part, each fixed with a test that failed first. The appliance's start-up line names no recipient; the route that stored a payment method nobody checked is retired; the retired delete says a window of 0 cannot be undone; a new person is made once when the link fails; the IMAP writer reads a folder once, not once per message; the IMAP source refreshes its token for a refused login only; a link share is stored without what opens it; refusals are read by number only as a status; a provider whose addresses are published keeps no typed address or port, and a DAV address only https on 443; a failed measure's body stays out of the Test; a JSON body nested deeper than 64 levels is refused; and two development scripts. Twelve read and left: not risks as quoted, by design, or the owner's to decide (P7). No migration: an old row loses a link's key at its next sharing scan | asked for, 2026-12-20 |
 | AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
 | AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision; sector and size are the owner's to answer | answered, owner advised |
+| AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token); the rest on purpose or not right | read, owner advised |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1625,6 +1626,77 @@ stack.
 
 **Advised.** The proposals are pull requests of their own for alpha.39. Two of them, the receipts'
 and the audit log's, change database privileges, so the deploy that takes them is one-way.
+
+---
+
+## AG — Twenty-nine findings read one by one (an outside, read-only check, 2026-12-22)
+
+**Evidence.** An outside, read-only check read `main` at `d4aee5be` (#2458's squash) on 2026-12-22
+at 17:53 and listed, the owner pasting each page that evening: RSK-11 (risks read from the code,
+process and delivery) 7, IMG-1 (a base image's vulnerability with a fix) 1, SBOM-1 (its list of
+packages against ours) 2, RSK-02 (risks read from the code, security) 3, MIG-1 (migration steps
+that remove or narrow data) 2, CQ-15 (imports against the usual direction) 3, RSK-07 (risks read
+from the code, architecture) 1 and QUAL-4 (signals about the tests, measured, no pass or fail) 10.
+Each was read on `main` at `5afeaf0b`, where every quoted line was as quoted.
+
+**Fixed for alpha.39, one pull request:**
+- RSK-11, `deploy/compose/check-env-agreement.sh:333`: after a closing quote the check let through
+  any text that a space began, because `[[:space:]]*` in a `case` pattern is one whitespace
+  character and then anything. Line 280 had the same pattern, so an indented line skipped every
+  check, though both parsers read it as an assignment. Now only nothing, whitespace, or
+  whitespace and a comment may follow a quote, and an indented line is checked, its indent kept
+  by `--fix`.
+- RSK-11, `deploy/compose/env-upsert.sh:195`: an argument without `=` was printed whole in the
+  refusal, and it may be a value typed without its name. Both refusals that could print part of
+  a value now name the pair by its place.
+- RSK-11, `deploy/compose/managed.yml:683`: Zitadel's masterkey was an argument, on a command line
+  every user on the host reads with `ps`. Zitadel now reads it from its environment
+  (`--masterkeyFromEnv`, in live's v4.20.6 as in v4.23.2). The deploy recreates the identity
+  provider's container. `scripts/a-secret-on-a-command-line.unit.test.ts` holds every stack file
+  to no interpolated secret in a command, an entrypoint or a healthcheck.
+- RSK-11, `deploy/compose/managed.yml:1951`: with `NEXTCLOUD_ADMIN_PASSWORD` unset the demo
+  Nextcloud's admin took a password written in the repository, and the example shipped another.
+  `ensure-env-secrets.sh` now generates it, over the old example value too; the demo setup
+  refuses an empty one rather than fall back, and `setup-nextcloud-users.sh` aligns an installed
+  admin with `.env`'s value on its 401, as it did for drift. Live runs no demo.
+- RSK-11, `deploy/selfhost/setup-nextcloud-users.sh:156`: when nothing answered, curl wrote `000`
+  and `|| echo 000` added another, so the hint for `000` never showed. The test's curl stub now
+  fails as real curl does, which showed it.
+- RSK-02, `apps/api/src/middleware/auth.ts:1549`: `optionalAuth` passed every failure on as an
+  anonymous request without a line, a failed membership read among them. No route used it; it
+  went.
+- RSK-07, `packages/core/src/dns-verify-only.ts:208`: a TXT wait read only the domain's SPF
+  records, and a type it had no branch for counted as found at once. It reads every TXT record at
+  the name and refuses a type it cannot check. Its one caller waits for MX.
+
+**Left for alpha.40:**
+- RSK-02, `apps/web/src/stores/auth-store.ts:63`: the sign-in token in the browser's storage. The
+  fix is 0158 T2, the sign-in in a cookie no script reads, planned for alpha.35 and not built; the
+  policy meanwhile refuses injected scripts and a token sent with `fetch` (0158).
+- RSK-02, `packages/connectors/src/token-provider.ts:236`: Microsoft returns a new refresh token
+  with each refresh, and the provider goes on redeeming the one stored. Microsoft does not revoke
+  the old one on use; a migration that outlives it would stop refreshing. The fix stores the new
+  one, as the Cirrux provider's store does (ADR-0052).
+
+**Not changed:**
+- RSK-11, `copy-before-update.sh:884`: not right. Both lists are sorted with `LC_ALL=C sort`
+  before `comm` reads them (lines 322 and 333).
+- RSK-11, `managed.yml:1615`: on purpose. With `STATUS_BIND` unset the two port lines are one and
+  Compose keeps one (the file's header).
+- IMG-1, `deploy/compose/goaccess/Dockerfile:151`: as in §AE. The check reads the base; the build
+  installs BusyBox 1.38.0-r12 or later. `alpine:3.25.1` is the newest 3.25 base, last pushed on
+  2026-12-16 at the digest pinned (Docker Hub, read 2026-12-22).
+- SBOM-1, both: as in §T. The check named no package.
+- MIG-1, ledger 0076 line 68 and managed 0020 line 54: on purpose and applied on every stack.
+  The first drops a switch nothing read since alpha.21; the second removes only later duplicates
+  of open access requests, and no decision.
+- CQ-15, all three: test and development tooling that imports test helpers. No product file
+  imports test code.
+- QUAL-4, all ten: measured, no pass or fail. Each test checks, through a helper that fails on a
+  bad step or a statement that throws; one flag is a test's own sample text, and
+  `apps/web/package.json` has a test command.
+
+**Advised.** The owner was given the list with a resolution per line on 2026-12-22.
 
 ---
 
