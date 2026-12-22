@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **An invitation and a role change are recorded** (workplan 0137 T4, open question 4). Beside
+  `member.removed`, the Team page's invitation writes `member.invited` and a role change writes
+  `member.role_changed`, in the act's own transaction, with the caller as actor and no address,
+  so "who let this person in, and as what" has an answer in the operator's log.
+
 ## [0.2.0-alpha.39] - 2026-12-22
 
 Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey
