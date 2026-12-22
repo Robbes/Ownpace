@@ -5316,6 +5316,86 @@ thing. One script moves it:
    is older than six days less an hour whatever happens, and fail the day
    before to remind you.
 
+#### A deploy, step by step
+
+`deploy-check.sh` reads what a deploy needs, right before it, right after it
+and in the afternoon after it, and says one line per check, `ok` or `STOP`
+and why, at most 90 characters, then `ALL OK (<n> checks)` or
+`STOP: <k> of <n> checks failed` (workplan 0187). It works out every
+expectation itself, from the tag, `deploys.log`, the copy's note and the
+stack; nothing it prints is a value from `.env`, a key, an address or a count
+of visitors. With `-v` it says, under each `STOP`, what that check read. It
+reads, and writes one line: `after` cites the Release run, what proved the
+tag and a waiver in `deploys.log`, once (docs/release.md §5). From
+`~/ownpace-live`, as yourself:
+
+1. **The deploy shell.** `tmux new -s deploy -c ~/ownpace-live`, or
+   `tmux attach -t deploy`. Everything below runs there.
+2. **The CI runner off** (it shares this machine's Docker; sudo, so by hand):
+
+   ```bash
+   if [ "$(pgrep -c -f Runner.Worker)" = 0 ]; then sudo systemctl stop 'actions.runner.*'; else echo 'a CI job is running: wait for it'; fi
+   ```
+
+3. **The hold on**, in the app: *Support*, *Hold new passes*, a sentence in
+   Dutch.
+4. **The site's visits, counted by hand**, before the deploy replaces the
+   site's container and its log: `./deploy/compose/site-visits.sh` (it writes
+   a report and `totals.tsv`; the operator runbook's *Counting visits to the
+   website*).
+5. **`./deploy/compose/deploy-check.sh before <tag>`**, until it says
+   `ALL OK`. Its `hold` line stops until the drain is done and the hold is
+   five minutes old: run it again then. It reads the checkout and
+   `deploys.log`, the tag and its message, this shell's Node, pnpm and umask,
+   `.env`'s keys and its two readers, the runner, the daily duties and their
+   timers, the copy and what the take would do with it, the hold, the
+   database, the images live and the copy's release run, the site, the
+   worker's size, the app through the front, the stored credentials and the
+   keys, and last the deploy's own dry run. Run it early too: every line but
+   the runner's, the hold's and the dry run's says where live stands. When the
+   dry run's line says it would build images, `./deploy/compose/deploy-live.sh
+   <tag>` run before the hold builds them outside it and stops at *no hold is
+   open* (*The images a release builds on this machine*, below).
+6. **The deploy:** `./deploy/compose/deploy-live.sh <tag>`.
+7. **`./deploy/compose/deploy-check.sh after <tag>`**, at least ten minutes
+   after the deploy, until it says `ALL OK`: its `visits` line waits for the
+   box checks' first count since the deploy. It reads the deploy and the
+   copy, the containers and their images, every file the site serves, the
+   migrations, pg-boss, row security, the queues, the tick, the sign-in
+   service, the credentials and the keys, and the visits; then it cites the
+   Release in `deploys.log`.
+8. **In a private browser window:** the sign-in page names the support
+   address; signed in, *Support* shows the *Numbers* card, *Records* and
+   *Organisations*; a *Test* on an account of each provider your organisation
+   has passes, its *Connection security:* line saying TLS 1.3.
+9. **The CI runner on:**
+
+   ```bash
+   u="$(systemctl list-unit-files --no-legend 'actions.runner.*' | awk '{ print $1 }')"; [ -n "$u" ] && sudo systemctl start $u
+   ```
+
+10. **The hold lifted**, in the app, after looking.
+    `./deploy/compose/deploy-check.sh hold` then says `none open; last lifted
+    …`.
+11. **After the first daily duties since the deploy** (13:17 UTC):
+    `./deploy/compose/deploy-check.sh afternoon <tag>`. The deploy still the
+    one that took, the hold lifted since, the duties passed since, their
+    timers and the runner on, the copy kept and why or deleted and by whom,
+    the visits' files, the queues.
+
+**The first deploy of a release that carries the script, from one that does
+not.** `before` runs the running release's copy, as `deploy-live.sh` runs the
+running release's. From alpha.37, run the tag's copy from git's objects
+instead; nothing is written, and it sources the helpers of the checkout it
+runs in:
+
+```bash
+git fetch -q --tags origin && git show <tag>:deploy/compose/deploy-check.sh | bash -s -- before <tag>
+```
+
+`after` and `afternoon` run the tag's own copy: the checkout is at the tag by
+then.
+
 #### The images a release builds on this machine
 
 Three images are built on the machine and pulled from nowhere, each under a

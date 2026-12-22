@@ -83,13 +83,20 @@ deploy carries their changes too. Times are UTC, on 2026-12-22 unless a day is n
   the owner's look in the browser; nothing ran in between, and both followed as the sheet expects.
   7b's checks were as the sheet expects: no hold open, no pass in flight, the box checks on time,
   and the copy as block 5 showed it.
-- **Next.** 7c and 7d, the first daily duties after the deploy and the jobs after them, are read at
-  14:00. The copy before alpha.33 is kept until a pass proves this deploy or its days are up: from
-  its last day, 2026-12-24 at 18:12, every take refuses but a deploy of alpha.30, the release it
-  holds, until the daily duties delete it on 2026-12-26 at 13:17. So the next deploy is before
-  2026-12-24 at 18:12 or after that run. alpha.38 carries a deploy that checks itself, one script
-  for each part of it (0187), and its deploy is the first to use it. Live's key rotation (0186 T8)
-  keeps this copy as its way back, and its `retire` follows the copy's deletion.
+- **The first daily duties after the deploy (7c and 7d)**, read on 2026-12-22 after 14:00:
+  - They ran that afternoon from alpha.37's checkout, and all 8 duties passed. The visits duty
+    counted on GoAccess's image that 6i built on Alpine 3.25.1, with BusyBox 1.38.0-r13 and no
+    OpenSSL, wrote the totals by day and by week and the page drawn from them, and wrote the day
+    totals into live's database, for the *Numbers* card. The line in which the duties keep the copy
+    before alpha.33, on day 3 of 7, was again missing from what 7c reads of their log; the copy was
+    as block 5 showed it, its entries and its note unchanged.
+  - 7d: the 17 job queues on pg-boss, none failed, and `operator.sh jobs` exiting 0.
+- **Next.** alpha.38, tagged on 2026-12-22, is deployed before 2026-12-24 at 18:12, the first deploy
+  that runs `deploy-check.sh` (0187 T6). The copy before alpha.33 is kept until a pass proves this
+  deploy or its days are up: from its last day, 2026-12-24 at 18:12, every take refuses but a deploy
+  of alpha.30, the release it holds, until the daily duties delete it on 2026-12-26 at 13:17. So the
+  next deploy is before 2026-12-24 at 18:12 or after that run. Live's key rotation (0186 T8) keeps
+  this copy as its way back, and its `retire` follows the copy's deletion.
 
 **2026-12-19, evening: live runs `v0.2.0-alpha.33`, one-way over alpha.30 by three migrations and
 pg-boss's version, on a copy of alpha.30's databases (T6).** The owner deployed it the evening of
