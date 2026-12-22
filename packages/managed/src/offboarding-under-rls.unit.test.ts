@@ -86,6 +86,12 @@ beforeEach(async () => {
   }
 });
 
+/** Postgres refused it for want of a privilege: drizzle wraps that error in its own, as `cause`. */
+function deniedByTheDatabase(error: unknown): boolean {
+  const cause = (error as { cause?: unknown } | null)?.cause;
+  return /permission denied/.test(`${String(error)} ${cause instanceof Error ? cause.message : String(cause)}`);
+}
+
 describe('offboarding under the role the API really uses', () => {
   it('closes a tenant when the tenant context is set', async () => {
     const result = await withTenant(driver, TENANT, (db) =>
@@ -167,5 +173,44 @@ describe('offboarding under the role the API really uses', () => {
         await (db as unknown as PgDatabase).execute(sql`DELETE FROM erasure_record`);
       }),
     ).rejects.toThrow();
+  });
+
+  // 0006 §AF, questions 6 and 11 (an outside, read-only check of 2026-12-22).
+  // The request path could still change a receipt in every column and change
+  // or remove its organisation's audit rows: the baseline's default grants.
+  it('can record a withdrawal on an erasure record, and change nothing else on it', async () => {
+    await withTenant(driver, TENANT, (db) =>
+      closeTenant(db as unknown as PgDatabase, TENANT, 7, 'owner@example.test', NOW),
+    );
+    await expect(
+      withTenant(driver, TENANT, async (db) => {
+        await (db as unknown as PgDatabase).execute(sql`UPDATE erasure_record SET purged_at = now()`);
+      }),
+    ).rejects.toSatisfy(deniedByTheDatabase);
+    await expect(
+      withTenant(driver, TENANT, async (db) => {
+        await (db as unknown as PgDatabase).execute(sql`UPDATE erasure_record SET window_days = 0`);
+      }),
+    ).rejects.toSatisfy(deniedByTheDatabase);
+    // What a reopen writes, it still may.
+    await withTenant(driver, TENANT, (db) => reopenTenant(db as unknown as PgDatabase, TENANT, NOW));
+  });
+
+  it('can add to the audit log, and change or remove nothing in it', async () => {
+    await withTenant(driver, TENANT, async (db) => {
+      await (db as unknown as PgDatabase).execute(
+        sql`INSERT INTO audit_log (tenant_id, action) VALUES (${TENANT}::uuid, 'probe.written')`,
+      );
+    });
+    await expect(
+      withTenant(driver, TENANT, async (db) => {
+        await (db as unknown as PgDatabase).execute(sql`UPDATE audit_log SET action = 'probe.changed'`);
+      }),
+    ).rejects.toSatisfy(deniedByTheDatabase);
+    await expect(
+      withTenant(driver, TENANT, async (db) => {
+        await (db as unknown as PgDatabase).execute(sql`DELETE FROM audit_log`);
+      }),
+    ).rejects.toSatisfy(deniedByTheDatabase);
   });
 });
