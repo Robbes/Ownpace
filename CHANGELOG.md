@@ -15,6 +15,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   succeeded, so a grant withdrawn or replaced by a new consent is never written to. A Test and the
   appliance keep it in memory.
 
+### Security
+
+- **The self-hosted runner takes only the jobs on its own list** (0006 §AF, question 12; the
+  owner's *"A, B: yes."*). The runner holds the Docker socket of the machine live runs on, and a
+  branch that added a workflow naming it would have run there at its push, before any guard in
+  the repository read it. `deploy/runner/job-started.sh` runs on the runner before every job and
+  refuses any job it does not list: five workflows, each with its events, jobs and refs, the
+  E2E lanes from any branch and the rest from `main` only. `deploy/runner/install-job-hook.sh`
+  installs, checks and removes it, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
+  holds the list to the workflows. The owner installs it on the runner (operator runbook, *The
+  runner's own list*).
+
 ## [0.2.0-alpha.39] - 2026-12-22
 
 Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey

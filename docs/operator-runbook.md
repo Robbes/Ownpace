@@ -595,6 +595,48 @@ credentials live here:
   `Restart=always` and `RestartUSec=30s`. A job queued for longer than a run
   takes, with nothing in progress, means the runner is down: look here first.
 
+### The runner's own list
+
+The runner runs `deploy/runner/job-started.sh` before every job, and a job the
+script does not list runs no step (0006 §AF, question 12; the owner,
+2026-12-22: *"A, B: yes."*). The workflows' own guards keep pull requests off
+the runner, but they are files in the repository: a branch that added a
+workflow naming the runner would run here at its push. The list names the five
+workflows that can reach the runner, each with its events, its jobs and the
+refs it may run from:
+
+- the two E2E lanes, `e2e.yml` and `e2e-managed.yml`, by schedule or dispatch,
+  from any branch, as a pull request's lanes are run;
+- the lane against live, `e2e-live-target.yml`, from `main` only;
+- `ci.yml`'s and `security-scan.yml`'s push jobs, from `main` only, for when
+  `CI_PUSH_ON_SELF_HOSTED` sends them back.
+
+A workflow a branch adds, a push from a branch, and a job the list does not
+name are refused. `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
+holds the list to the workflows, both ways.
+
+- **Install it** as the runner's account, from a checkout of `main`:
+  `./deploy/runner/install-job-hook.sh`. It finds the one runner directory
+  under `$HOME`, or takes its path. It copies the script into that directory
+  and names it in the runner's `.env`, which the runner reads when it starts,
+  so restart the runner when no job runs; the script prints the command for a
+  runner installed as a service.
+- **Check it**: `./deploy/runner/install-job-hook.sh --check` says `OK` once the
+  `.env` names the hook and the hook is the checkout's. After a change to the
+  list reaches `main`, it says `STALE`: install again.
+- **See it work**: a job on the runner prints `job-started: … on the list.` in
+  its log before its first step. A dispatch of `e2e-live-target.yml` on a
+  branch fails there instead, with `job-started: refused`.
+- **Take it out**: `./deploy/runner/install-job-hook.sh --remove`, then restart
+  the runner.
+- **What it does not stop**: an E2E lane dispatched on a branch runs that
+  branch's files, the workflow's own steps included. A dispatch needs write
+  access to the repository, which only the owner grants. That is the trust the
+  lanes rest on.
+- **The persisted folders** hold each stack's `.env`, mode 600, outside every
+  checkout. `chmod 700 ~/.persistent` keeps every other account on the machine
+  from even listing them. No container mounts them.
+
 **The rule:** before the first non-demo tenant is onboarded, CI and production
 must not share this machine. Two ways to get there:
 
