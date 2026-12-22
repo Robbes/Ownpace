@@ -2,7 +2,42 @@
 
 > **In one line:** Umbrella for the managed alpha: its decisions (free, invite-only, Dutch, no backups), an alpha note on pages and grant mail, experimental labels on `SOURCE_CARDS`, Billing wording, end-of-alpha fate, go/no-go list for 0132 to 0150 and 0152 to 0154.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22: the alpha is launched, and T5's rows read forward (records).** Docs only. The
+owner, 2026-12-21: *"We launch Tuesday morning."* Live runs `v0.2.0-alpha.37` since that morning's
+deploy, made before the launch (0132's Status). T5's table below stands as it did on 2026-11-30.
+This entry reads each of its rows against the plans' own Status blocks on `main` at `d8893b0b`; the
+table's cells are left as they were.
+
+- **Done, where the table says open:**
+  - 0146, the tag the first invitation waits for: alpha.37, deployed before the launch (0146's and
+    0132's Status, 2026-12-22).
+  - 0149, the runs §4's minimum asks for: recorded in 0149's Status of 2026-11-30.
+  - 0134, the list of testers: the support mailbox is the list, and `operator.sh testers` prints
+    their addresses (#2242; 0134's Status, 2026-11-29).
+  - 0139, the texts: changed after 2026-11-29, and read again by the owner on 2026-12-21 (*"Other
+    texts: ok, go with that."*), still at version 1.0. Live serves them since alpha.37 (0139's and
+    0132's Status).
+  - 0144 T6, the support line: since #2246 (2026-11-30) a deploy refuses a support address that is
+    empty or not one address. The owner's read of the line on live is not recorded.
+  - 0132 T3 (c), the second tripwire: merged as #2020 (`4c5384dd`).
+- **The owner's, none of them recorded as done:**
+  - the check of a forged `X-Forwarded-For` (0132 T3 (d), 0093 T2c);
+  - the walk with an outside inbox (0133 T4);
+  - each consent screen reached on live with the providers' callbacks (0140 T11), and each
+    tester's Google address as a test user (0140 T0);
+  - the walk with two strangers and the organiser canary (0141 T12, T9 (a));
+  - the test alert with its recovery, and T3's test mail (0142 T0);
+  - the box's sizing sitting and its numbers (0143 T9, T0);
+  - the retest, the Dutch read and the walk on two phones (0145 T0, T6, T10);
+  - the Dutch card guides against live (0148 T0);
+  - the new site copy (0152 T0);
+  - a report of about 5 MB from live with its build line (0130, 0146);
+  - the note and the Billing page on live (T5's row for 0131);
+  - this plan's open question 5, the label on target cards.
+- **Built for the owner's answer:** 0137's open question 4, invitations and role changes in the
+  audit log, on a branch of its own (0137's Status, 2026-12-22).
 
 **2026-12-19: the guide's three passages accepted (0144).** The three changes to the Dutch guide
 that waited for the owner's read (#2158, #2198, #2196; the entry of 2026-11-30 below) were put to
