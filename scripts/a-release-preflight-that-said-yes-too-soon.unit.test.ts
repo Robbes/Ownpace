@@ -1096,15 +1096,16 @@ describe('the image gate’s verdict on a recorded scan after #2301: Security Sc
     for (const n of accepted) expect(n).toMatch(/^(zitadel|gatus): CVE-\d{4}-\d+ in \S+ v\S+, high, fixed in \S+ \([^)]+\) is accepted by the owner to 2027-01-17$/);
     expect(accepted.filter((n) => n.startsWith('gatus: '))).toHaveLength(5);
     // The entries for findings read after this scan match none of its findings: CVE-2026-116591
-    // in Zitadel's and Gatus's images (2026-12-13), and the fifteen of Go's fixes of 2026-12-04 and
-    // 2026-12-08 (the owner's "Go findings: yes" of 2026-12-18).
+    // in Zitadel's and Gatus's images (2026-12-13), and the eleven of Go's fixes of 2026-12-04 and
+    // 2026-12-08 the list still holds (the owner's "Go findings: yes" of 2026-12-18; the four for
+    // CVE-2026-97047 went on 2026-12-21, when two image scans read it in neither image).
     const unmatched = notes.filter((n) => !n.includes(' is accepted by '));
     // The list holds none of the 34 of Alpine's fixes the owner accepted on 2026-12-19 (workplan 0119): the thirty
     // BusyBox entries of the five images whose builds take 1.37.0-r35 went on 2026-12-21, the databases' two krb5-libs
     // entries after alpha.35's tag, and GoAccess's two once its build took busybox and busybox-binsh at 1.38.0-r12 or
     // later.
     expect(unmatched.filter((n) => !/^the accept list’s entry for (zitadel|gatus) /.test(n))).toEqual([]);
-    expect(unmatched).toHaveLength(17);
+    expect(unmatched).toHaveLength(13);
     for (const n of unmatched) {
       expect(n).toMatch(/^the accept list’s entry for (zitadel|gatus) CVE-2026-(116591|970\d\d) \S+ matches no finding of Security Scan run #7218: it can go$/);
     }

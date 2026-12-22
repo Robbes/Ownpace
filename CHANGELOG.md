@@ -14,6 +14,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   build takes BusyBox's three packages alone, at a floor, so a newer Alpine build no longer stops
   it, and that the guard's lists are `PINS` and `FLOORED`.
 
+### Security
+
+- **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#2449, workplan
+  0119). The owner accepted it in both images' own Go binaries, in `golang.org/x/net` and in Go's
+  standard library, to 2027-01-17 (*"Go findings: yes"* of 2026-12-18). The image scans of
+  2026-12-21 read it in neither image: the scheduled one (Security Scan run #7705) and the one of
+  alpha.36's commit (run #7709) each say the four entries *match no finding of this scan: it can
+  go*, and so do the two of 2026-12-22, the scan of alpha.38's commit (run #7740) and the scheduled
+  one (run #7742). Neither image changed; what changed is what the scan's advisory data says of
+  their builds. `scripts/image-scan-accepted.json` holds 19 entries, Zitadel's 7 and Gatus's 12, to
+  2027-01-17.
+
 ## [0.2.0-alpha.38] - 2026-12-22
 
 A deploy of live that checks itself, and two fixes testers meet on their first day. Live's deploy
