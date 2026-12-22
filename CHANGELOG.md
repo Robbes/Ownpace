@@ -17,6 +17,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
+- **The self-hosted runner takes only the jobs on its own list** (0006 §AF, question 12; the
+  owner's *"A, B: yes."*). The runner holds the Docker socket of the machine live runs on, and a
+  branch that added a workflow naming it would have run there at its push, before any guard in
+  the repository read it. `deploy/runner/job-started.sh` runs on the runner before every job and
+  refuses any job it does not list: five workflows, each with its events, jobs and refs, the
+  E2E lanes from any branch and the rest from `main` only. `deploy/runner/install-job-hook.sh`
+  installs, checks and removes it, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
+  holds the list to the workflows. The owner installs it on the runner (operator runbook, *The
+  runner's own list*).
 - **The sign-in is a cookie no script can read** (workplan 0158 T2; an outside, read-only check
   of 2026-12-22, RSK-02). The app kept the identity provider's ID token in the browser's
   `localStorage`, where any script running in the page could read it. The page now hands it to
@@ -25,10 +34,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   does and after a day at most. A request signed in by the cookie that changes something is
   refused unless the browser says it comes from the app's own pages, and one that reads is
   refused when the browser says another site sent it; a request with an `Authorization: Bearer`
-  header is read by it, as before. The sign-out's answer expires the
-  cookie and gives the issuer's end-session address, so the issuer's session ends too. The link
-  pages send no cookie. Privacy §5 says so in both languages, and the two recipes that copied the
-  token from the browser console copy the cookie's value from the browser's list of cookies.
+  header is read by it, as before. The sign-out's answer expires the cookie and gives the
+  issuer's end-session address, so the issuer's session ends too. The link pages send no cookie.
+  Privacy §5 says so in both languages, and the two recipes that copied the token from the
+  browser console copy the cookie's value from the browser's list of cookies.
 
 ## [0.2.0-alpha.39] - 2026-12-22
 

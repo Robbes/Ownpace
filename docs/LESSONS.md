@@ -74,6 +74,7 @@ reading a file drops off its entry by itself.
 - [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts) — A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
 - [a-release-that-names-itself](../scripts/a-release-that-names-itself.unit.test.ts) — A RELEASE THAT NAMES ITSELF: nothing checked that a tag, the root `package.json` and `CHANGELOG.md` name the same release before the tag published images and a release (workplan 0146 T2).
 - [a-run-that-was-cancelled-and-called-green](../scripts/a-run-that-was-cancelled-and-called-green.unit.test.ts) — A RUN THAT WAS CANCELLED, AND A GREEN TICK OVER THE TREE IT WAS TESTING.
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
@@ -101,6 +102,7 @@ reading a file drops off its entry by itself.
 - [a-credential-the-next-step-printed](../scripts/a-credential-the-next-step-printed.unit.test.ts) — A CREDENTIAL THE NEXT STEP PRINTED.
 - [a-gate-on-a-version-nothing-ships](../scripts/a-gate-on-a-version-nothing-ships.unit.test.ts) — A GATE ON A VERSION NOTHING SHIPS.
 - [a-merge-that-ran-beside-the-socket](../scripts/a-merge-that-ran-beside-the-socket.unit.test.ts) — A MERGE THAT RAN BESIDE THE SOCKET: every push to `main` ran CI on the self-hosted runner, which holds the Docker socket of the machine live and its testers' credentials are on (workplan 0132, open question 1).
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 
 ### `.github/workflows/e2e-managed.yml`
@@ -116,6 +118,7 @@ reading a file drops off its entry by itself.
 - [a-pool-that-had-not-happened-yet](../scripts/a-pool-that-had-not-happened-yet.unit.test.ts) — A POOL THAT HAD NOT HAPPENED YET.
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 - [a-secret-kept-where-its-job-is](../scripts/a-secret-kept-where-its-job-is.unit.test.ts) — A SECRET KEPT WHERE ITS JOB IS (workplan 0163 T1; the owner's decision D2 of 2026-11-20: move the secrets into GitHub environments, and D7, which took the O365 lane and its seven secrets out).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
@@ -141,6 +144,7 @@ reading a file drops off its entry by itself.
 - [a-port-published-on-purpose](../scripts/a-port-published-on-purpose.unit.test.ts) — A PORT PUBLISHED ON PURPOSE.
 - [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-report-domain-the-gate-never-reads](../scripts/a-report-domain-the-gate-never-reads.unit.test.ts) — Every domain the §20 report accounts for is a domain the e2e gates actually read (workplan 0113, the follow-up to T8).
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
 - [a-workflow-step-bash-cannot-parse](../scripts/a-workflow-step-bash-cannot-parse.unit.test.ts) — AN APOSTROPHE IN A COMMENT TOOK THE WHOLE GATE DOWN.
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
@@ -232,6 +236,7 @@ reading a file drops off its entry by itself.
 - [a-release-page-with-no-sbom](../scripts/a-release-page-with-no-sbom.unit.test.ts) — A RELEASE PAGE WITH NO SBOM: neither release this repository has published is complete, and nothing said so (workplan 0146, Status of 2026-10-23).
 - [a-release-preflight-that-said-yes-too-soon](../scripts/a-release-preflight-that-said-yes-too-soon.unit.test.ts) — A RELEASE PREFLIGHT THAT SAID YES TOO SOON: on 2026-10-22 the names check passed `v0.2.0-alpha.2` while `CHANGELOG.md`'s `[Unreleased]` still held about 170 lines above a section dated 2026-10-11 (workplan 0146 T2, the fold not done).
 - [a-release-that-names-itself](../scripts/a-release-that-names-itself.unit.test.ts) — A RELEASE THAT NAMES ITSELF: nothing checked that a tag, the root `package.json` and `CHANGELOG.md` name the same release before the tag published images and a release (workplan 0146 T2).
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
 - [a-scan-that-skipped-itself](../scripts/a-scan-that-skipped-itself.unit.test.ts) — A security scan that skipped itself, and reported green.
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
@@ -611,6 +616,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/api/src/routes/session.ts`
 
+- [a-client-that-reaches-a-tenant-host](../scripts/a-client-that-reaches-a-tenant-host.unit.test.ts) — A CLIENT THAT REACHES A TENANT'S HOST (workplan 0136 T1).
 - [the-privacy-text-names-the-sign-in-cookie](../scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts) — THE PRIVACY TEXT NAMES THE SIGN-IN COOKIE, AND THE CODE SETS NO OTHER (workplan 0158 T2).
 
 ### `apps/api/src/routes/support-paging.unit.test.ts`
@@ -2095,6 +2101,14 @@ reading a file drops off its entry by itself.
 - [bootstrap-managed](../scripts/bootstrap-managed.unit.test.ts) — The scripts a managed bring-up cannot get wrong, tested.
 - [the-alias-that-shadowed-the-front](../scripts/the-alias-that-shadowed-the-front.unit.test.ts) — THE ALIAS THAT SHADOWED THE FRONT.
 
+### `deploy/runner/install-job-hook.sh`
+
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
+
+### `deploy/runner/job-started.sh`
+
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
+
 ### `deploy/selfhost/README.md`
 
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
@@ -3451,6 +3465,10 @@ reading a file drops off its entry by itself.
 
 - [a-drop-that-cut-a-connection-on-its-way-out](../scripts/a-drop-that-cut-a-connection-on-its-way-out.unit.test.ts) — A DROP THAT CUT A CONNECTION ON ITS WAY OUT: an integration test dropped the database it made `WITH (FORCE)`, or ran `pg_terminate_backend` over it first, after ending its own pools, and every test passed while the run failed (`docs/test…
 
+### `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`
+
+- [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts) — A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
+
 ### `scripts/a-pass-that-opened-the-owners-pool.unit.test.ts`
 
 - [a-route-that-opened-the-owners-pool](../scripts/a-route-that-opened-the-owners-pool.unit.test.ts) — A ROUTE THAT OPENED THE OWNER'S POOL (workplan 0138 T6).
@@ -4382,6 +4400,7 @@ Reads:
 - `apps/api/src/routes/permissions.ts`
 - `apps/api/src/routes/platform-status.ts`
 - `apps/api/src/routes/ready.ts`
+- `apps/api/src/routes/session.ts`
 - `apps/api/src/services/zammad.ts`
 - `apps/selfhost/src/index.ts`
 - `apps/worker/src/cli/index.ts`
@@ -6538,6 +6557,21 @@ Reads:
 - `docs/breach-procedure.md`
 - `docs/incident-runbook.md`
 - `docs/operator-runbook.md`
+
+### [a-runner-that-takes-only-its-jobs](../scripts/a-runner-that-takes-only-its-jobs.unit.test.ts)
+
+A RUNNER THAT TAKES ONLY ITS JOBS (0006 §AF, question 12; the owner, 2026-12-22: "A, B: yes.").
+
+Reads:
+
+- `.github/workflows/ci.yml`
+- `.github/workflows/e2e-live-target.yml`
+- `.github/workflows/e2e-managed.yml`
+- `.github/workflows/e2e.yml`
+- `.github/workflows/security-scan.yml`
+- `deploy/runner/install-job-hook.sh`
+- `deploy/runner/job-started.sh`
+- `scripts/a-merge-that-ran-beside-the-socket.unit.test.ts`
 
 ### [a-runtime-only-its-own-host-vouched-for](../scripts/a-runtime-only-its-own-host-vouched-for.unit.test.ts)
 
