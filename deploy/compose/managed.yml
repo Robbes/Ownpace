@@ -719,7 +719,29 @@ services:
     # with deploy/compose/dump-idp.sh right before E2E (managed) on its branch,
     # then the owner's hand check there, as for v4.20.6, and the merge right
     # after it.
-    image: ghcr.io/zitadel/zitadel:v4.22.1
+    # v4.23.0 was read on 2026-12-22, the day it was published, and takes
+    # v4.22.1's place on that route, for alpha.39. Its release notes were not
+    # read; upstream's v4.x branch was, in the proxy's module zip, at its head
+    # 78c3c6e5 (2026-12-22, 06:38 UTC), against 1b27e35f above. In what this
+    # stack runs: login v1's password change now waits for the flow's
+    # change-password step, which comes only after the first factor and any
+    # second factor; before, anybody who knew a user's current password could
+    # change it while the flow still waited for the second factor. An
+    # organisation's domain claims users of other organisations by the exact
+    # suffix, no longer as a LIKE pattern; new instances verify organisation
+    # domains by default, an existing one keeps its setting, and a new
+    # permission, org.domain.verify, adds a domain as verified. This stack has
+    # one organisation and its sign-in founds none
+    # (disallowPublicOrgRegistration), so nobody but the operator can claim a
+    # domain. cmd/setup's last step is still 82, go.mod is unchanged, and
+    # cmd/defaults.yaml changes only ValidateOrgDomains and the instance roles'
+    # permissions; the service ping's default and the telemetry switch are
+    # unchanged. Its images, read through ghcr.io's registry without being run:
+    # per platform, the two base layers are v4.22.1's byte for byte, and the
+    # layer that holds the binary grows by 26,752 bytes (linux/amd64) and 14,503
+    # bytes (linux/arm64) compressed. It was on ghcr.io by 09:44 UTC that day,
+    # so its three-day floor ends by 2026-12-25 at 09:44 UTC at the latest.
+    image: ghcr.io/zitadel/zitadel:v4.23.0
     container_name: ${COMPOSE_PROJECT_NAME}-idp
     restart: unless-stopped
     logging: *logging

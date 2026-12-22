@@ -2,7 +2,50 @@
 
 > **In one line:** Audit and upgrade policy for container images, npm packages and GitHub Actions: Dependabot over Dockerfiles and compose files, `trigger-version.sh` for Trigger.dev, owner decisions on Zitadel, Redis, MinIO and pnpm `minimumReleaseAge`, and vitest 5.
 
-## Status — 2026-12-21 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22: the identity provider's pin moves on to Zitadel v4.23.0, past v4.22.1, for alpha.39
+(#2375).** v4.23.0 was published on 2026-12-22, before v4.22.1's move had run on the OTA stack: it
+waited for the launch (0146). The owner asked that day: *"Check zitadel release 4.23.0
+(2026-12-22)"*. Read the same day, without running anything:
+- **ghcr.io's tag list:** v4.23.0 is the newest, with no v4.22.2 and no v5; it was there at 09:44
+  UTC. Its index is `sha256:5bbf794e…`. Per platform, the two base layers are v4.22.1's byte for
+  byte, and the layer that holds the binary grows by 26,752 bytes (linux/amd64) and 14,503 bytes
+  (linux/arm64) compressed.
+- **Its release notes were not read.** The Go module proxy refuses its tag, as it refused v4.22.1's
+  (upstream's go.mod names the module without `/v4`), so upstream's v4.x branch, which
+  `.releaserc.js` releases 4.x from, was read in the proxy's module zip at its head `78c3c6e5`
+  (2026-12-22, 06:38 UTC), against the head `1b27e35f` of 2026-12-16 read for v4.22.1. 102 files
+  differ: 73 of them the console and the new login, which this stack does not run, and their
+  translations. In what this stack runs:
+  - **login v1's password change waits for the second factor.** The hosted login's change-password
+    handler now refuses the change unless the flow has reached its change-password step, which comes
+    only after the first factor and any second factor have passed. Before, anybody who knew a user's
+    current password could change it while the flow still waited for the second factor, and lock the
+    user out. The new login takes the same fix.
+  - **An organisation's domain claims users of other organisations by the exact suffix.** The query
+    that finds them compared the domain as a LIKE pattern; it now compares `@<domain>` exactly. New
+    instances verify organisation domains by default (`ValidateOrgDomains: true`); an existing
+    instance keeps its stored setting, and this stack's `setup-zitadel.sh` keeps the one it reads. A
+    new permission, `org.domain.verify`, held by the instance roles, adds a domain as verified. This
+    stack has one organisation, and its sign-in page founds none (`disallowPublicOrgRegistration`,
+    held by the smoke), so nobody but the operator can claim a domain.
+  - The init-code mail can say whether a password is set (`PasswordSet`).
+  - cmd/setup's last step is still 82, so the move is as one-way as v4.22.1's, no more. go.mod is
+    the same file: toolchain go1.26.10, `golang.org/x/net` v0.61.0 and
+    `github.com/klauspost/compress` v1.19.1, as v4.22.1. cmd/defaults.yaml changes only
+    `ValidateOrgDomains` and the instance roles' permissions; the service ping's default and the
+    telemetry switch are unchanged.
+- **The route is v4.22.1's, with v4.23.0 in its place.** The owner counts `zstd.(*Decoder)` and
+  `huff0.ReadTable` in v4.23.0's binary and finds neither; the reasons in
+  `scripts/image-scan-accepted.json` are reworded for it; CI green; its three-day floor, which ends
+  by 2026-12-25 at 09:44 UTC at the latest; the owner's fresh dump of the OTA instance's identity
+  provider with `deploy/compose/dump-idp.sh`, right before E2E (managed) on the branch; the owner's
+  hand check there; the merge right after. Live takes it in alpha.39, after the copy before alpha.33
+  is gone (from 2026-12-24 at 18:12 UTC a take refuses all but alpha.30, and the daily duties of
+  2026-12-26 delete it). The login v1 fix makes it a security release of the identity provider,
+  applied within seven days (0135 T7): by 2026-12-29.
+- **The guard.** `a-service-that-phones-home` reads Zitadel's row at v4.23.0.
 
 **2026-12-21: GoAccess takes BusyBox at 1.38.0-r12 or later, and its two accepted findings out.**
 The first RUN of GoAccess's run stage takes busybox and busybox-binsh at 1.38.0-r12, Alpine 3.25's
