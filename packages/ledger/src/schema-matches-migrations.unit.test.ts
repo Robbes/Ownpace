@@ -121,6 +121,23 @@ afterAll(async () => {
  * a narrower GRANT would change nothing.
  */
 const NARROWER_ON_PURPOSE: Record<string, { privileges: string[]; why: string }> = {
+  erasure_record: {
+    privileges: ['INSERT', 'SELECT'],
+    why:
+      'The evidence of an erasure (workplan 0085). The request path writes a receipt at the ' +
+      "close and records a reopen's withdrawal, `withdrawn_at`, the one column granted back to " +
+      'it, and reads its own; DELETE was revoked by managed 0001 and table-wide UPDATE by managed ' +
+      '0074 (0006 §AF, question 6). Its own case below pins both.',
+  },
+  audit_log: {
+    privileges: ['INSERT', 'SELECT'],
+    why:
+      'What happened, and who did it: written by inserts, never changed. The request path ' +
+      'reads its organisation\'s rows and adds to them; the purge of a closed organisation ' +
+      'deletes them as the system role (managed 0033), and retention does not prune it. UPDATE ' +
+      'and DELETE are revoked (ledger 0077; 0006 §AF, question 11), so a session cannot change ' +
+      'or remove what the log says it did.',
+  },
   deployment_key: {
     privileges: [],
     why:
@@ -427,8 +444,16 @@ describe('the Drizzle schema and the migrations describe the same database', () 
     // this by writing a narrower GRANT, which changed nothing: a grant cannot
     // take away what default privileges already gave.
     const privileges = new Set(rows.map((r) => r.privilege_type));
-    expect([...privileges].sort()).toEqual(['INSERT', 'SELECT', 'UPDATE']);
+    // And no UPDATE of the table either since managed 0074 (0006 §AF,
+    // question 6): the one column a reopen writes, granted by itself.
+    expect([...privileges].sort()).toEqual(['INSERT', 'SELECT']);
     expect(privileges.has('DELETE')).toBe(false);
+    const columns = await conn.query<{ column_name: string }>(
+      `SELECT column_name FROM information_schema.column_privileges
+        WHERE grantee = 'app_user' AND table_schema = 'public' AND table_name = 'erasure_record'
+          AND privilege_type = 'UPDATE'`,
+    );
+    expect(columns.rows.map((r) => r.column_name)).toEqual(['withdrawn_at']);
   });
 
   it('puts billed_to_name on invoice and NOT on usage_metric', async () => {

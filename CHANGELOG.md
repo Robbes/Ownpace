@@ -44,6 +44,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Security
 
+- **The request path keeps only SELECT and INSERT on the audit log, and an erasure receipt is kept as written** (#2462, 0006
+  §AF, questions 11 and 6, an outside, read-only check of 2026-12-22). Ledger 0077 revokes UPDATE and
+  DELETE on `audit_log` from `app_user`. Managed 0074 narrows its UPDATE on `erasure_record` to
+  `withdrawn_at`, the one column a reopen writes, and a trigger refuses any change to a receipt the
+  purge completed, whoever asks. **These are migrations: the deploy that takes them is one-way.**
+- **A pull request's image gate reads the base branch's accept list** (#2462, 0006 §AF, question 8).
+  An exception a pull request added counted for its own image; a release reads `main`'s list at C,
+  and so does the gate now. An exception goes in by a pull request of its own first.
 - **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#2449, workplan
   0119). The owner accepted it in both images' own Go binaries, in `golang.org/x/net` and in Go's
   standard library, to 2027-01-17 (*"Go findings: yes"* of 2026-12-18). The image scans of

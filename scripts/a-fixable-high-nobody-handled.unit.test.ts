@@ -757,6 +757,26 @@ describe('.github/workflows/security-scan.yml: a pull request that changes an im
     });
   });
 
+  // 0006 §AF, question 8 (an outside, read-only check of 2026-12-22): read with
+  // the pull request's own accept list, an exception the pull request added
+  // let its own image pass. A release reads main's list at C; so does the gate.
+  it("judges by the base branch's accept list, never the one the pull request brings", () => {
+    const base = scan.steps.find((s) => s.uses?.startsWith('actions/checkout@') && s.with?.path === 'base');
+    expect(base, 'no checkout of the base branch’s accept list').toBeDefined();
+    expect(base!.with).toMatchObject({
+      'persist-credentials': false,
+      ref: '${{ github.event.pull_request.base.sha }}',
+      path: 'base',
+      'sparse-checkout': 'scripts/image-scan-accepted.json',
+      'sparse-checkout-cone-mode': false,
+    });
+    const src = scan.steps.find((s) => s.uses?.startsWith('actions/checkout@') && s.with?.path === 'src')!;
+    expect(base!.uses).toBe(src.uses);
+    const last = scan.steps.at(-1)!;
+    expect(scan.steps.indexOf(base!)).toBeLessThan(scan.steps.indexOf(last));
+    expect(last.run).toContain('--accepted base/scripts/image-scan-accepted.json');
+  });
+
   it('fails the leg on a finding a release would refuse, by the gate command of the pull request’s own checkout, naming a build or a scan that failed first', () => {
     const last = scan.steps.at(-1)!;
     expect(last.if).toBe('always()');

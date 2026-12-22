@@ -621,6 +621,19 @@ describe('purging a tenant', () => {
     expect(withdrawn.purged_counts).toEqual({});
   });
 
+  // 0006 §AF, question 6 (an outside, read-only check of 2026-12-22): a
+  // receipt the purge completed is kept as it was written, whoever asks.
+  it('keeps a completed erasure record as the purge wrote it, even for the owner', async () => {
+    await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW);
+    await purgeTenant(db, LEAVING, NOW);
+    await expect(
+      conn.query(`UPDATE erasure_record SET window_days = 90 WHERE tenant_ref = $1`, [tenantRef(LEAVING)]),
+    ).rejects.toThrow(/kept as it was written/);
+    await expect(
+      conn.query(`UPDATE erasure_record SET purged_at = NULL WHERE tenant_ref = $1`, [tenantRef(LEAVING)]),
+    ).rejects.toThrow(/kept as it was written/);
+  });
+
   it('close, a second close refused, and purge completes exactly one record', async () => {
     await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
     await expect(closeTenant(db, LEAVING, 0, 'operator-subject', NOW)).rejects.toBeInstanceOf(
