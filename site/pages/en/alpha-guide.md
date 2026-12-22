@@ -26,7 +26,8 @@ The Alpha is a trial of that service. A small group takes part, and everyone was
 personally. The Alpha lasts a few weeks.
 
 - **Free.** Nothing is charged.
-- **Households only.** You take part with your own accounts or your family's.
+- **Private individuals only.** You take part as a private individual, with your own accounts, or
+  those of family and acquaintances you help.
 - **No obligations, on either side.** You may stop at any time. We may stop the Alpha or start it
   over. We tell you at least 7 days in advance by email. The service may falter.
 - **No backups.** Only right before an update do we make one copy. We keep it until the update has

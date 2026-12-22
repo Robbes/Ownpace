@@ -2,7 +2,18 @@
 
 > **In one line:** The Migrations page lists people: one flow (who, from where, what, to where) takes a person from one or more old accounts to a new home and creates their migrations underneath, and protocols, kinds and ids stay off screen until needed. Four faults the audit found go first.
 
-## Status — 2026-11-19 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22: the Accounts page asks the company question too, and a new account starts with every
+face ticked.** On go-live day the owner, adding a Google account on the Accounts page, asked why an
+experimental field showed and why not everything was ticked. The page drew every field of the card,
+Google's domain-wide service-account key among them, marked experimental, where *Start a migration*
+keeps an organisation's own fields (that key, Microsoft's tenant) behind *Is this a company account
+with an administrator?* (T7 (d)); now both doors ask it. A new account's ticks started from none;
+the owner: *"Yes. By default a user want to be able to migrate all. So tick all by default."* A new
+account now starts with every face the deployment serves ticked, and the consent still asks for
+exactly what is ticked; *Reconnect* still starts from what the account carries, and *Start a
+migration* from *What moves?*.
 
 **2026-11-19: *Who is it for?* chooses the member's own person; merged as #1954 (`6128a442`).** Nothing said which person on the
 list is the member who is signed in: a person was a name and an address. Asked to choose between an

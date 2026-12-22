@@ -154,6 +154,8 @@
 #
 # WHEN IT RUNS. Once a day, as box-duties.sh's eighth duty, `visits`, and by
 # hand whenever the owner wants a fresh report, and right before a deploy.
+# With --today, today's count alone, every ten minutes from box-checks.sh
+# (TODAY SO FAR, below).
 # Daily because the log goes with its container at every deploy: what nobody
 # counted before then is never counted, so a daily run loses at most the hours
 # since the last one. Each run reads the container's whole log again, so
@@ -188,6 +190,39 @@
 # static, no script, nothing loaded from elsewhere, every name escaped. Only
 # the two paths and the file's number of lines are printed.
 #
+# AND THE DAY TOTALS INTO LIVE'S DATABASE, FOR THE SUPPORT PAGE (2026-12-21,
+# workplans 0183 and 0184; the owner: "Also do a small stats in the UI: i
+# need it before golive to have some idea of number of visitors. Also record
+# them for the www site (if you did not do so already)."). Once totals.tsv
+# and trends.html are written, the run writes the day totals of the whole
+# file into site_visit_day (managed migration 0073), where the operator's
+# support page reads the last 28 days: per day, the visits, the page views
+# and the pages not found, summed over the reports a deploy splits a day
+# into (DAY_TOTALS below). Totals only: no week, no page, no site, no
+# browser, no system, no hour. psql runs as the image's owner in this stack's
+# postgres service, the way deploy-live.sh asks it, and its first statement
+# stops it when that role would not pass row security, which the table
+# FORCEs with no policy; the rows go in as one upsert in one transaction, and
+# a day's numbers never go down, as a group's in totals.tsv never does. A
+# database it cannot write, or an answer that is not the number of days it
+# sent, fails the run and says so; totals.tsv and trends.html stay as
+# written. It prints the number of days, never a count of visits.
+#
+# TODAY SO FAR: --today (2026-12-21; the owner: "I want live stats, not just
+# with each deploy."). box-checks.sh, live's ten-minute timer, runs
+# ./deploy/compose/site-visits.sh --today. It refuses what the whole run
+# refuses, and reads what it reads, through the same filter into the same
+# counter: each container's log, once. It builds no image, runs no GoAccess,
+# and writes no report, no totals.tsv and no trends.html: only the day rows
+# of today and of yesterday, each the sum of what the containers' logs hold
+# and what totals.tsv keeps of the containers a deploy replaced, by the same
+# merge, and today's as counted even when the log holds nothing of it yet. A
+# count of a day that has not ended is a count so far, and the support page
+# says so, with when it was counted. It prints one line, the days and the
+# project, no count. box-checks.sh writes that line in its journal, and a
+# count that fails is a line there and nothing more: no mail, no failed
+# check, and the next run counts again.
+#
 # LIVE'S ONLY, AND ONLY ONCE THE POLICY SAYS SO. It refuses a .env without
 # live's marker (stack_is_live), the OTA stack's among them: the OTA site is
 # not counted. It refuses a project the reader refuses (compose_project), and
@@ -200,13 +235,16 @@
 # the .env, and prints counts, a container's short id and a path, never an
 # address or a log line. Nothing that runs this may use `set -x`.
 #
-# Usage:  ./deploy/compose/site-visits.sh      (from live's checkout, no arguments)
+# Usage:  ./deploy/compose/site-visits.sh           (from live's checkout: the whole count)
+#         ./deploy/compose/site-visits.sh --today   (today's and yesterday's day rows only)
 # Exit:   0 counted, or nothing to count (WWW_LIVE not true, or no request
 #         through the public name yet); 1 not counted, the reason named (no
 #         container of the site, GoAccess's image not built, docker,
-#         GoAccess or the counter failing, a totals file it cannot read); 2 refused before
-#         asking Docker anything (not live's .env, the project, the switch, an
-#         argument, a privacy text that does not say it).
+#         GoAccess or the counter failing, a totals file it cannot read), or
+#         counted and the day totals not written to the database, said as
+#         such; 2 refused before asking Docker anything (not live's .env, the
+#         project, the switch, an argument, a privacy text that does not say
+#         it).
 # scripts/a-visit-count-that-kept-the-visitor.unit.test.ts runs it.
 set -euo pipefail
 
@@ -295,8 +333,14 @@ privacy_says() {
 
 # ---------------------------------------------------------- before docker --
 
-[ "$#" -eq 0 ] ||
-  refuse "this script takes no arguments. Usage: ./deploy/compose/site-visits.sh, from live's checkout."
+# The whole count, or with --today the day rows of today and yesterday alone
+# (the header, TODAY SO FAR).
+TODAY_ONLY=''
+case "$#:${1-}" in
+  0:) ;;
+  1:--today) TODAY_ONLY=1 ;;
+  *) refuse "this script takes no argument but --today. Usage: ./deploy/compose/site-visits.sh [--today], from live's checkout." ;;
+esac
 [ -f "$ENV_FILE" ] ||
   refuse "no .env beside this script (${ENV_FILE}). The visits counted are www.ownpace.eu's, live's copy of the site, from live's checkout."
 stack_is_live "$ENV_FILE" ||
@@ -327,6 +371,8 @@ SITE_PROJECT="${COMPOSE_PROJECT}-www"
 VISITS_DIR="${HOME}/.persistent/${COMPOSE_PROJECT}/site-visits"
 # As printed: the home directory as ~, a path to paste, not a user name.
 SHOWN_DIR="~/.persistent/${COMPOSE_PROJECT}/site-visits"
+# This checkout's own stack, for psql in its postgres service (the day totals).
+COMPOSE=(docker compose -f "${SCRIPT_DIR}/managed.yml" --env-file "${ENV_FILE}")
 
 # The reports are this account's alone, and so is the run's directory.
 umask 077
@@ -949,6 +995,75 @@ TOTALS_HEADER=(
   '# name, count. Each run writes it again.'
 )
 
+# ------------------------------------------- the day totals, into live's database --
+#
+# The header says what is written and why (AND THE DAY TOTALS INTO LIVE'S
+# DATABASE). DAY_TOTALS: lines of totals.tsv's shape in, one line a day out,
+# the day and its visits, page views and pages not found summed over the
+# reports; with -v from=<day>, that day and the days after it only.
+IFS= read -r -d '' DAY_TOTALS <<'AWK' || true
+BEGIN { FS = "\t" }
+/^#/ { next }
+$1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && $5 ~ /^[0-9]+$/ && (from == "" || $1 >= from) {
+  d[$1] = 1
+  if ($3 == "visits") v[$1] += $5
+  else if ($3 == "views") p[$1] += $5
+  else if ($3 == "notfound") n[$1] += $5
+}
+END { for (k in d) printf "%s\t%d\t%d\t%d\n", k, v[k], p[k], n[k] }
+AWK
+
+# The upsert, in one transaction, as the image's owner. Its first statement
+# stops the call when that role would not pass row security: the table FORCEs
+# it with no policy, so any other owner would write nothing. A day's numbers
+# never go down, as a group's in totals.tsv never does; when it was counted
+# is this run's.
+IFS= read -r -d '' DAY_ROWS_HEAD <<'SQL' || true
+BEGIN;
+DO $$
+BEGIN
+  IF NOT coalesce((SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user), false) THEN
+    RAISE EXCEPTION 'site-visits: the role % does not pass row security on site_visit_day, and could write no day', current_user;
+  END IF;
+END
+$$;
+WITH written AS (
+  INSERT INTO public.site_visit_day AS kept (day, visits, page_views, not_found, counted_at)
+  VALUES
+SQL
+IFS= read -r -d '' DAY_ROWS_TAIL <<'SQL' || true
+  ON CONFLICT (day) DO UPDATE
+     SET visits = GREATEST(kept.visits, EXCLUDED.visits),
+         page_views = GREATEST(kept.page_views, EXCLUDED.page_views),
+         not_found = GREATEST(kept.not_found, EXCLUDED.not_found),
+         counted_at = EXCLUDED.counted_at
+  RETURNING 1
+)
+SELECT count(*) FROM written;
+COMMIT;
+SQL
+
+# write_days <day lines> <what stays as it was> — the lines DAY_TOTALS makes
+# into site_visit_day, and DAYS_WRITTEN how many. Fails the run, saying what
+# is kept, when the database cannot be written or answers anything but the
+# number of days it was sent. A day and three counts, from the counter's own
+# integers, are all the SQL is given.
+write_days() {
+  local lines="$1" kept="$2" days values sql answer
+  days="$(grep -c . <<<"$lines" || true)"
+  values="$(LC_ALL=C awk -v q="'" 'BEGIN { FS = "\t" } { printf "%s    (%s%s%s, %d, %d, %d, now())", (NR > 1 ? ",\n" : ""), q, $1, q, $2, $3, $4 } END { print "" }' <<<"$lines")"
+  sql="${DAY_ROWS_HEAD}${values}"$'\n'"${DAY_ROWS_TAIL%$'\n'}"
+  if ! answer="$("${COMPOSE[@]}" exec -T postgres sh -c 'exec psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' \
+    <<<"$sql" 2>"${WORK}/db.said")"; then
+    own_address_redact "$ENV_FILE" <"${WORK}/db.said" >&2 ||
+      say "  what psql and docker said could not be filtered, and is not shown."
+    fail "the day totals could not be written to ${COMPOSE_PROJECT}'s database (psql's and docker's words above), so the support page does not show this count. ${kept} Run it again once the database answers."
+  fi
+  [[ "$answer" =~ ^[0-9]+$ ]] && [ "$answer" -eq "$days" ] ||
+    fail "the database in ${COMPOSE_PROJECT} answered something that is not the ${days} day(s) it was sent, so what it holds is not known. ${kept}"
+  DAYS_WRITTEN="$days"
+}
+
 # ------------------------------------------------------- each container ---
 
 ids="$(docker ps -a --filter "label=com.docker.compose.project=${SITE_PROJECT}" --filter "label=com.docker.compose.service=www" --format '{{.ID}}')" ||
@@ -964,12 +1079,15 @@ ids="$(docker ps -a --filter "label=com.docker.compose.project=${SITE_PROJECT}" 
 # addresses. --progress=plain, not --quiet: BuildKit's quiet mode drops each
 # step's own output, so a failed `apk add` or compile would show only "did not
 # complete successfully"; plain ends with the failed step's last lines.
-built="$(docker build --progress=plain --tag "$GOACCESS_IMAGE" "$GOACCESS_CONTEXT" 2>&1)" || {
-  own_address_redact "$ENV_FILE" <<<"$(tail -n 40 <<<"$built")" >&2 ||
-    say "  docker's words could not be filtered, and are not shown."
-  fail "GoAccess's image could not be built from deploy/compose/goaccess/Dockerfile (docker's last words above), so nothing was read. Its first build, and one after its pin moved, needs Docker Hub, Alpine's mirrors and github.com. ${SHOWN_DIR} is as it was."
-}
-say "GoAccess's image: ${GOACCESS_IMAGE}, built from deploy/compose/goaccess/Dockerfile."
+# Not for today's count, which runs no GoAccess.
+if [ -z "$TODAY_ONLY" ]; then
+  built="$(docker build --progress=plain --tag "$GOACCESS_IMAGE" "$GOACCESS_CONTEXT" 2>&1)" || {
+    own_address_redact "$ENV_FILE" <<<"$(tail -n 40 <<<"$built")" >&2 ||
+      say "  docker's words could not be filtered, and are not shown."
+    fail "GoAccess's image could not be built from deploy/compose/goaccess/Dockerfile (docker's last words above), so nothing was read. Its first build, and one after its pin moved, needs Docker Hub, Alpine's mirrors and github.com. ${SHOWN_DIR} is as it was."
+  }
+  say "GoAccess's image: ${GOACCESS_IMAGE}, built from deploy/compose/goaccess/Dockerfile."
+fi
 
 for id in $ids; do
   short="${id:0:12}"
@@ -982,6 +1100,16 @@ for id in $ids; do
   hhmmss="${BASH_REMATCH[2]}${BASH_REMATCH[3]}${BASH_REMATCH[4]}"
   since="${made} ${BASH_REMATCH[2]}:${BASH_REMATCH[3]} UTC"
   name="${made}-${hhmmss}-${short}.html"
+
+  # Today's count: the log once, through the same filter, into the same
+  # counter, under the same report's name, and nothing else.
+  if [ -n "$TODAY_ONLY" ]; then
+    if ! docker logs "$id" 2>/dev/null | awk -v counts=/dev/null "$FILTER" |
+      LC_ALL=C awk -v report="${name%.html}" "${DATES}${COUNTER}" >>"${WORK}/new"; then
+      fail "the reading of ${short}'s log for today's count failed. Nothing was written."
+    fi
+    continue
+  fi
 
   counts="${WORK}/counts"
   statuses="${WORK}/statuses"
@@ -1055,6 +1183,31 @@ for id in $ids; do
   say "  the report: ${SHOWN_DIR}/${name}"
 done
 
+# ------------------------------------------------------------ today so far --
+#
+# This run's lines merged with what totals.tsv keeps (MERGE), as the whole
+# run merges them, and only today's and yesterday's days written: no file.
+if [ -n "$TODAY_ONLY" ]; then
+  : >>"${WORK}/new"
+  kept="${VISITS_DIR}/totals.tsv"
+  [ -f "$kept" ] || kept=/dev/null
+  if ! LC_ALL=C awk "$MERGE" "${WORK}/new" "$kept" >"${WORK}/merged"; then
+    fail "${SHOWN_DIR}/totals.tsv holds a line this run cannot read, so today's count was not written. Its lines are period, report, kind, name and count, separated by tabs."
+  fi
+  today="$(date -u +%Y-%m-%d)"
+  [[ "$today" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] ||
+    fail "today's date could not be read (date -u), so today's count was not written."
+  yesterday="$(LC_ALL=C awk -v today="$today" "${DATES}"'BEGIN { print ymd(dnum(today) - 1) }')"
+  day_lines="$(LC_ALL=C awk -v from="$yesterday" "$DAY_TOTALS" "${WORK}/merged" | LC_ALL=C sort)" ||
+    fail "the day totals of today and yesterday could not be summed. Nothing was written."
+  # Today is counted even when the log holds nothing of it yet: none so far.
+  [[ $'\n'"${day_lines}" == *$'\n'"${today}"$'\t'* ]] || day_lines="${day_lines:+${day_lines}$'\n'}${today}"$'\t0\t0\t0'
+  write_days "$day_lines" "No report, totals.tsv or trends.html was touched."
+  shown="$(cut -f1 <<<"$day_lines" | paste -sd ' ' -)"
+  say "today so far: the day totals of ${shown// / and } written to ${COMPOSE_PROJECT}'s database; no report, totals.tsv or trends.html was touched."
+  exit 0
+fi
+
 say "every report in ${SHOWN_DIR}, one per container of the site; the newest is the current one."
 
 # ------------------------------------------------- the totals and the page --
@@ -1063,6 +1216,13 @@ say "every report in ${SHOWN_DIR}, one per container of the site; the newest is 
 # from the whole of it (TRENDS). Both are written beside the reports in one
 # move each, and only once both are whole. A run that counted nothing, with
 # no file kept yet, writes neither.
+#
+# A container with nothing to count yet adds no line, so the file of this
+# run's lines is made here, empty, and the merge reads it either way: live's
+# first count after a deploy, on 2026-12-22, found the new container had served
+# nobody through the public name yet, and the merge then failed on a file that
+# was never made, blaming totals.tsv, and wrote no day.
+: >>"${WORK}/new"
 TOTALS="${VISITS_DIR}/totals.tsv"
 if [ -s "${WORK}/new" ] || [ -f "$TOTALS" ]; then
   kept="$TOTALS"
@@ -1082,4 +1242,13 @@ if [ -s "${WORK}/new" ] || [ -f "$TOTALS" ]; then
   mv -f "${WORK}/trends.html" "${VISITS_DIR}/trends.html" || fail "trends.html could not be put in ${SHOWN_DIR}."
   lines="$(grep -vc '^#' "$TOTALS" || true)"
   say "the totals by day and by week: ${SHOWN_DIR}/totals.tsv (${lines} line(s)); the page drawn from them: ${SHOWN_DIR}/trends.html"
+
+  # The day totals into live's database, once both files are written (the
+  # header, AND THE DAY TOTALS INTO LIVE'S DATABASE).
+  day_lines="$(LC_ALL=C awk "$DAY_TOTALS" "$TOTALS" | LC_ALL=C sort)" ||
+    fail "the day totals of ${SHOWN_DIR}/totals.tsv could not be summed, so none was written to ${COMPOSE_PROJECT}'s database. totals.tsv and trends.html are written and kept."
+  if [ -n "$day_lines" ]; then
+    write_days "$day_lines" "totals.tsv and trends.html are written and kept: ${SHOWN_DIR}/totals.tsv and ${SHOWN_DIR}/trends.html."
+    say "the day totals: ${DAYS_WRITTEN} day(s) written to ${COMPOSE_PROJECT}'s database, where the support page shows the last 28."
+  fi
 fi

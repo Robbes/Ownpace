@@ -130,27 +130,33 @@ describe('the Dutch guide says familielid, never gezinslid (the owner, 2026-11-2
   });
 });
 
-describe('the guide names acquaintances once, in a family member’s part (0176 D19; point 5)', () => {
-  const D19: Readonly<Record<Locale, { readonly heading: string; readonly sentence: string; readonly word: RegExp }>> = {
+// Since 2026-12-21 the guide's bullet on who takes part says the Alpha conditions' §1 in its own words (the owner,
+// 2026-12-21: "align the guide with §1."), and §1 names family and acquaintances too. So the guide names acquaintances
+// twice: in that bullet, as §1 says them, and in a family member's part. Nowhere else.
+describe('the guide names acquaintances in a family member’s part and in §1’s own bullet, and nowhere else (0176 D19; point 5)', () => {
+  const D19: Readonly<Record<Locale, { readonly heading: string; readonly sentence: string; readonly bullet: string; readonly word: RegExp }>> = {
     en: {
       heading: '### When a family member gets a link {#family-link}',
       sentence: 'This is how it works for family and acquaintances you help.',
+      bullet: '**Private individuals only.** You take part as a private individual, with your own accounts, or those of family and acquaintances you help.',
       word: /\bacquaintances?\b/gi,
     },
     nl: {
       heading: '### Als een familielid een link krijgt {#familielid-link}',
       sentence: 'Zo werkt het voor familie en kennissen die u helpt.',
+      bullet: '**Alleen particulieren.** U doet mee als particulier, met uw eigen accounts, of die van familie en kennissen die u helpt.',
       word: /\bkennis(sen)?\b/gi,
     },
   };
 
-  it.each(['en', 'nl'] as const)('%s: the part says it, and the guide names acquaintances nowhere else', (locale) => {
+  it.each(['en', 'nl'] as const)('%s: the part and §1’s bullet say it, and the guide names acquaintances nowhere else', (locale) => {
     const text = prose(read(GUIDE[locale]));
     const start = text.indexOf(D19[locale].heading);
     expect(start, 'the part, under its heading').toBeGreaterThanOrEqual(0);
     const part = text.slice(start, text.indexOf(' ### ', start + 1));
     expect(part).toContain(D19[locale].sentence);
-    expect(text.match(D19[locale].word) ?? [], 'acquaintances, named once').toHaveLength(1);
+    expect(text, 'the bullet on who takes part, in §1’s own words').toContain(D19[locale].bullet);
+    expect(text.match(D19[locale].word) ?? [], 'acquaintances, named in the part and in the bullet').toHaveLength(2);
   });
 });
 

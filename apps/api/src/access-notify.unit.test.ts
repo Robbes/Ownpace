@@ -248,7 +248,7 @@ describe('the grant mail says alpha when the deployment does', () => {
  */
 describe('the invitation mail says alpha, and links its texts, when the deployment does', () => {
   const INVITED = {
-    organisation: 'Familie Berentsen',
+    organisation: 'Familie Jansen',
     invitedBy: 'rob@example.test',
     appUrl: 'https://app.ownpace.eu',
     email: 'test@ownpace.test',

@@ -7,6 +7,42 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
+  Still 1.0, edited in place on 2026-12-21, in both languages, on the owner's word that day. Having
+  read the new Dutch of the changes of 2026-12-19, the owner answered: "Row 17 – privacy §5
+  (automated decisions): change 'mens' into 'medewerker'. Other texts: ok, go with that." So §5
+  says that a member of staff (een medewerker) decides every request for access made without a
+  code, where it said a person (een mens). Nobody had accepted any version. The Last updated line
+  moved to 2026-12-21, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
+  Still 1.0, edited in place on 2026-12-19, in both languages, on the owner's word that day. Asked
+  whether to approve the texts as they read that day, and whether four parked wording changes go in
+  now or after the lawyer, the owner answered: "D: yes and now". Nobody had accepted any version.
+  Why: three of the four are this policy's, each drafted and decided before, and parked until the
+  lawyer's read; testers accept before the lawyer reads. What changed:
+  (a) §4.4's Gifts is Recommendations, in the words drafted in #2198 for workplan 0177 T7 (the
+  owner, 2026-11-26: "Q1: yes"), with the giver's name of 2026-12-08 kept: a code lets its person in
+  at once (managed migration 0066), the giver sees that it was used, and a yes at the door that the
+  address is a Google account puts it on Google's list. The sentence that a declined request gives
+  the gift back, so the giver can tell, goes, and so does the sentence #2198 drafted that a request
+  with a code we decline lets the giver recommend someone else (the owner, the same day: "drop the
+  §4.4 sentence"). §5's row and §9's row say a recommendation. §5's sentence on automated decisions
+  says that a person decides every request for access made without a code, and that a code lets its
+  person in at once, on the recommendation of the member who made it. For the lawyer, with question
+  22 (c): whether a code that lets its person in at once, and the door's "full" at the Alpha's
+  ceiling, are decisions by automated means alone (Art. 22(1)). §5's next sentence still names the
+  lock as the only thing that happens by itself. Left for the owner: §4.4's request paragraph still
+  says it keeps our decision and who made it; for a request with a code, nobody made one (managed
+  migration 0066). No draft covers that sentence, so it stands, and its words are the owner's to
+  choose.
+  (b) §3 says that only private individuals take part, as the Alpha conditions' §1 now says
+  (workplan 0176 D19). §3's household case is unchanged: whether helping an acquaintance stays a
+  personal activity is still a question for the lawyer.
+  (c) §4.6: the people you migrate for are kept with how their own pages speak to them, and a new
+  bullet says what a person's pages show of the member who sent the link (workplan 0176 T10, the
+  owner, 2026-11-26: "P: yes"), in the words drafted in #2196.
+  The Last updated line moved to 2026-12-19, in both languages; ACCEPTED_WORDS re-pins both files
+  under 1.0.
+
   Still 1.0, edited in place on 2026-12-08, in both languages (the owner, 2026-12-06: "We have no
   users yet, so text versioning stayes 1.0"; "4 yes" to workplan 0177's T9; and, having read these
   two sentences on 2026-12-08, "2360: ok"). Why: the page where a code is typed, and the email
@@ -814,7 +850,7 @@
 
 **Applies to:** the Ownpace **managed service** at `ownpace.eu`, and this website.
 **Version:** 1.0
-**Last updated:** 2026-12-08
+**Last updated:** 2026-12-21
 
 > **If you run Ownpace yourself**, this policy does not apply to you and there is nothing for
 > us to state: the software runs on your infrastructure, your data never reaches us, and we
@@ -875,8 +911,8 @@ depends on who is migrating:
   sub-processor list in §7 and the retention in §9 apply to you in full, and §2's promises
   hold.
 
-**During the Alpha**, only households take part (Alpha conditions §1). So for your migration's
-content the second case applies to you, and no data-processing agreement is involved.
+**During the Alpha**, only private individuals take part (Alpha conditions §1). So for your
+migration's content the second case applies to you, and no data-processing agreement is involved.
 
 A mailbox also contains **other people** — the correspondents who wrote to you, and the people
 in your contacts and calendars — and a migration can involve a family member, or people you
@@ -998,13 +1034,16 @@ a name, an address, a VAT number, the email address your invoices are sent to �
 until your data is erased, and if you ask the app to check a VAT number, it is checked with the
 European Commission's VIES service.
 
-**Gifts.** If someone in the Alpha gives you a place as a gift, we keep who gave it, a fingerprint
-of the code (never the code itself), the card's language, when it was made, until when it is valid,
-and when it was used and for which request, or when it was revoked. If the giver gave us their
-name, whoever types the code sees it on that page, and in the email that lets them in. We keep no
-name, address or message of the person it is for. If you use a code, we keep your request like any request, marked as
-a gift from the giver. If we decline your request, the giver gets the gift back, and so can tell
-that you were not let in. A gift is deleted with the giver's organisation.
+**Recommendations.** If someone in the Alpha recommends you, we keep who recommended you, a
+fingerprint of the code (never the code itself), the card's language, when it was made, until when
+it is valid, and when it was used and for which request, or when it was withdrawn. If the giver gave
+us their name, whoever types the code sees it on that page, and in the email that lets them in. We
+keep no name, address or message of the person it is for. If you use a code, you are let in at once:
+we keep your request like any request that is granted, marked as a recommendation from the giver,
+and the giver sees that the code was used. If you say at the door that your address is a Google
+account you want to move, we keep that answer with your request, and enter the address in the list
+of test users that Google keeps for our app (§6). A recommendation is deleted with the giver's
+organisation.
 
 ### 4.5 Support and operational logs
 
@@ -1175,8 +1214,9 @@ necessary, and aggregated figures that identify nobody.
 A migration touches people who never signed up with us. This is what we hold about them.
 
 - **The people you migrate for.** To group a person's migrations you give them a name, and if you
-  like an email address for their grant links. We keep both until you delete that person or your
-  data is erased.
+  like an email address for their grant links, and how their own pages speak to them: Dutch with
+  *u*, Dutch with *je*, or English. We keep all three until you delete that person or your data is
+  erased.
 - **A family member whose account you migrate.** If you send them a grant link, they sign in at
   their own provider and give Ownpace access themselves, from a page that says who asked, from
   which account and to where. Or, for an account that signs in with a password (Apple, a mail
@@ -1191,6 +1231,13 @@ A migration touches people who never signed up with us. This is what we hold abo
   provider allows that. At their provider, it makes what we hold useless, and we delete it when
   you delete the migration or your data is erased. To connect a Google account, its address must
   also be on Google's list of test users (§6).
+- **You, on the pages of the people you send a link to.** If you give a name and a phone number of
+  your own under *Team & organisation*, the pages of the people you send a link to show them: your
+  name, and your number as something to check, or your organisation's where you gave none. The link
+  page also shows the address you sign in with; the progress page shows no address of yours. For a
+  copy that goes to an account your organisation set up, the progress page says that you can open
+  the copy there too. Your name and number stay until you remove them, leave the organisation, or
+  its data is erased.
 - **People you shared files, folders or calendars with.** When you ask the app to check your
   sharing, it keeps a list of who had access to what at your old provider: their address, the
   name of the file, folder or calendar, and their role. If you ask the app to tell them where
@@ -1221,7 +1268,7 @@ A migration touches people who never signed up with us. This is what we hold abo
 |---|---|---|
 | Credentials, ledger, the count when you review your migration | Performing the migration you asked for | Contract, including steps you request before one (Art. 6(1)(b)) — on your instructions as processor for an organisation; as controller for a household migration (§3) |
 | Your request for access | Deciding whether to let you in, and telling you | Steps you ask for before a contract (Art. 6(1)(b)) |
-| A gift (§4.4) | Letting a member give a place, recognising a request as their gift, and showing whoever types the code the giver's name, if they gave one | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |
+| A recommendation (§4.4) | Letting a member recommend someone, letting that person in, recognising their request as the member's recommendation, and showing whoever types the code the giver's name, if they gave one | Contract with the giver; for your request, steps you ask for before a contract (Art. 6(1)(b)) |
 | Your account and sign-in account, invoices, usage figures | Providing the service, letting you sign in safely, and billing for it | Contract (Art. 6(1)(b)); legal obligation for invoice retention (Art. 6(1)(c)). No invoices during the Alpha |
 | The record of failed attempts, and the lock on your sign-in account after 10 wrong passwords in a row (§4.4) | Protecting your sign-in account from use by someone else | Legitimate interests (Art. 6(1)(f)) — yours as much as ours |
 | Your Google address on Google's list of test users (Alpha) | Letting Google allow the connection you ask for | Contract (Art. 6(1)(b)) |
@@ -1239,10 +1286,12 @@ your browser's own storage until you sign out, and remembers your language and a
 there; it sets no cookie of its own, and neither does this website. Our sign-in page sets the
 cookies that signing in needs. This website loads nothing from other servers.
 
-We make no decision about you by automated means alone: a person decides every request for access.
-Only the lock after 10 wrong passwords in a row (§4.4) happens by itself, and we lift it when you
-ask. To take part, you give us your email address; to connect a Google account during the Alpha, you
-also give us its address. Without them we cannot let you in, or connect that account.
+We make no decision about you by automated means alone: a member of staff decides every request for
+access made without a code, and with a code you are let in at once, on the recommendation of the
+member who made it (§4.4). Only the lock after 10 wrong passwords in a row (§4.4) happens by itself,
+and we lift it when you ask. To take part, you give us your email address; to connect a Google
+account during the Alpha, you also give us its address. Without them we cannot let you in, or
+connect that account.
 
 ## 6. Google user data — the specific commitments
 
@@ -1538,7 +1587,7 @@ target. We show you the target before anything is written.
 | The lock on your sign-in account after 10 wrong passwords in a row (§4.4) | Until we unlock your sign-in account at your request, or it is removed. |
 | The history our sign-in service keeps of your sign-in account: every change to it, such as your name and email address as they were and a second step or passkey you added, also after you removed it; your sign-ins; and every failed attempt, such as a wrong password (§4.4) | As long as we run this sign-in service, because it cannot remove them. Removing your sign-in account adds an entry to that history; it does not remove the earlier ones. |
 | Your request for access (§4.4) | While it is open. Declined: deleted 30 days after our decision. Granted: kept with your account, and erased with it. |
-| A gift (§4.4) | Until the giver's organisation is deleted. |
+| A recommendation (§4.4) | Until the giver's organisation is deleted. |
 | A sign-in account that someone created at our sign-in page but that we never let in, and that therefore opens nothing (§4.4) | 30 days after it was created, unless a request for access with that address is still open. |
 | The sign-in account of someone who was removed from an organisation and is no longer a member of any (§4.4) | 7 days after they were removed, unless a request for access or an invitation with that address is still open. |
 | Support mail and problem reports, and the copies of the service's own mail in the same mailbox (§4.5) | Until the question or problem is resolved, and then 6 months more. The same holds for the copies of the service's own mail. Then deleted from the mailbox. |

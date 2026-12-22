@@ -24,6 +24,20 @@
   unchanged. The Last updated line moved to 2026-11-25, in both languages; ACCEPTED_WORDS
   re-pins both files under 1.0.
 
+  STILL 1.0, EDITED IN PLACE ON 2026-12-19, on the owner's word that day. Asked whether four parked
+  wording changes go in now or after the lawyer, the owner answered: "D: yes and now". Nobody had
+  accepted any version. §1 says what the tester guide says since alpha.21 (workplan 0176 D19; the
+  owner, 2026-11-26: "Or perhaps 'familie en kennissen', with a focus on family"), in the words
+  drafted for it:
+  "Private individuals only. You take part as a private individual, with your own accounts, or
+  those of family and acquaintances you help." / "Alleen particulieren. U doet mee als
+  particulier, met uw eigen accounts, of die van familie en kennissen die u helpt." It said
+  "Households only" and "your family's" / "uw gezin". Still no business or other organisation. Left
+  for the lawyer: whether helping an acquaintance stays a personal activity under the GDPR
+  (Art. 2(2)(c)), which privacy §3's household case rests on. §9 and §10 still say *a family
+  member* / *een gezinslid* for the person a grant link goes to. The Last updated line moved to
+  2026-12-19, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+
   VERSION 1.0, 2026-09-28: the owner's text for the Alpha. It stays 1.0 while
   it is edited, until the first tester accepts it; every change after that
   gets a new number (alpha-version-number (a), 2026-09-28). Edited in place
@@ -229,7 +243,7 @@
 
 **Apply to:** the Alpha of the Ownpace **managed service** at `ownpace.eu`.
 **Version:** 1.0
-**Last updated:** 2026-11-25
+**Last updated:** 2026-12-19
 
 ---
 
@@ -238,8 +252,9 @@
 The Alpha is a trial of the Ownpace managed service. A small group takes part, and everyone in it
 was invited personally. The Alpha lasts a few weeks.
 
-**Households only.** You take part as a private individual, with your own accounts or your
-family's. A business or another organisation cannot take part during the Alpha. That the app
+**Private individuals only.** You take part as a private individual, with your own accounts, or
+those of family and acquaintances you help. A business or another organisation cannot take part
+during the Alpha. That the app
 calls your workspace an "organisation" does not change this.
 
 ## 2. How these conditions fit with the others

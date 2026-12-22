@@ -104,6 +104,7 @@ import { formatDateTime } from '../i18n/datetime.ts';
 import { Hint } from '../components/Hint.tsx';
 import { AuditExportDownload } from '../components/AuditExportDownload.tsx';
 import { CeilingLine } from '../components/CeilingLine.tsx';
+import { SupportNumbers } from '../components/SupportNumbers.tsx';
 import { listAllGifts } from '../services/gifts.ts';
 import { FAILURE_KEY, FAILURE_SIDE_KEY } from '../i18n/failure-key.ts';
 
@@ -666,6 +667,12 @@ export const SupportTenants: React.FC = () => {
       <Hint className="mb-4" text={t('support.metadataOnly')} why={t('support.metadataOnly.why')} />
 
       <AlphaOverview />
+
+      {/* The website's visits a day, today so far among them, and the
+          service's own counts (workplans 0183 and 0184; the owner,
+          2026-12-21). Counts only, and no read the log records: they are of
+          nobody. */}
+      <SupportNumbers />
 
       {/* The three screens that read across every organisation, as buttons
           under a heading of their own, as the hold and the search stand. The

@@ -119,7 +119,7 @@ beforeAll(async () => {
   // The organisation's summaries are in Dutch, so its invitations are too.
   await rows('INSERT INTO tenant (id, name, settings) VALUES ($1, $2, $3)', [
     TENANT,
-    'Familie Berentsen',
+    'Familie Jansen',
     JSON.stringify({ notifications: { digest: 'daily', locale: 'nl' } }),
   ]);
 }, 120_000);
@@ -165,7 +165,7 @@ describe('inviting mails the invited person', () => {
     expect(mail.to).toEqual(['test@ownpace.test']);
     // In the organisation's language, which is Dutch here.
     expect(mail.subject).toBe('Ownpace — u bent uitgenodigd deel te nemen');
-    expect(mail.body).toContain('Organisatie: Familie Berentsen');
+    expect(mail.body).toContain('Organisatie: Familie Jansen');
     expect(mail.body).toContain('De uitnodiging komt van: rob@example.test');
     expect(mail.body).toContain('Meld u hier aan: https://app.example.test/login?locale=nl\n');
     expect(mail.body).toContain('Gebruik dit e-mailadres: test@ownpace.test');

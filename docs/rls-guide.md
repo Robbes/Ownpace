@@ -397,6 +397,12 @@ list is a snapshot and those tests are the check.
 `platform_operator`, `platform_pause`, `support_read`, `tenant_closure`,
 `tenant_member`, `tenant_pricing`, `usage_metric`, `vat_consultation`.
 
+Since then, among others: `site_visit_day` (managed `0073`), the website's visits
+a day, which has row security FORCEd and no policy at all, and no `tenant_id`.
+`app_user` holds no privilege on it; `site-visits.sh` writes it over the owner's
+connection, and an operator reads it through the view `support_site_visits`,
+which carries the operator predicate every support view carries.
+
 `cutover_state` and `cutover_event` came under row security in `0055`. The
 cutover job, the rollback job and the operator CLI read those two through
 `tenantCutoverStore` (`packages/ledger/src/cutover-store.ts`), which runs every

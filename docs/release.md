@@ -275,7 +275,7 @@ the tag pushed by hand for that case, so the order above holds.
 
 **Which versions.** Only those in `WAIVER_VERSIONS` in
 `scripts/release-nights.mjs`, each there with the owner's words and the day:
-today `v0.2.0-alpha.3`, `v0.2.0-alpha.4`, `v0.2.0-alpha.5`, `v0.2.0-alpha.6`, `v0.2.0-alpha.7`, `v0.2.0-alpha.8`, `v0.2.0-alpha.9`, `v0.2.0-alpha.10`, `v0.2.0-alpha.11`, `v0.2.0-alpha.12`, `v0.2.0-alpha.13`, `v0.2.0-alpha.14`, `v0.2.0-alpha.15`, `v0.2.0-alpha.16`, `v0.2.0-alpha.17`, `v0.2.0-alpha.18`, `v0.2.0-alpha.19`, `v0.2.0-alpha.20`, `v0.2.0-alpha.21`, `v0.2.0-alpha.22`, `v0.2.0-alpha.23`, `v0.2.0-alpha.24`, `v0.2.0-alpha.25`, `v0.2.0-alpha.26`, `v0.2.0-alpha.27`, `v0.2.0-alpha.28`, `v0.2.0-alpha.29`, `v0.2.0-alpha.30`, `v0.2.0-alpha.31`, `v0.2.0-alpha.32`, `v0.2.0-alpha.33`, `v0.2.0-alpha.34`, `v0.2.0-alpha.35` and `v0.2.0-alpha.36`. A waiver for any other version is refused. The
+today `v0.2.0-alpha.3`, `v0.2.0-alpha.4`, `v0.2.0-alpha.5`, `v0.2.0-alpha.6`, `v0.2.0-alpha.7`, `v0.2.0-alpha.8`, `v0.2.0-alpha.9`, `v0.2.0-alpha.10`, `v0.2.0-alpha.11`, `v0.2.0-alpha.12`, `v0.2.0-alpha.13`, `v0.2.0-alpha.14`, `v0.2.0-alpha.15`, `v0.2.0-alpha.16`, `v0.2.0-alpha.17`, `v0.2.0-alpha.18`, `v0.2.0-alpha.19`, `v0.2.0-alpha.20`, `v0.2.0-alpha.21`, `v0.2.0-alpha.22`, `v0.2.0-alpha.23`, `v0.2.0-alpha.24`, `v0.2.0-alpha.25`, `v0.2.0-alpha.26`, `v0.2.0-alpha.27`, `v0.2.0-alpha.28`, `v0.2.0-alpha.29`, `v0.2.0-alpha.30`, `v0.2.0-alpha.31`, `v0.2.0-alpha.32`, `v0.2.0-alpha.33`, `v0.2.0-alpha.34`, `v0.2.0-alpha.35`, `v0.2.0-alpha.36` and `v0.2.0-alpha.37`, `v0.2.0-alpha.38`. A waiver for any other version is refused. The
 next one is a pull request that adds its version there, quoting the owner,
 merged before the dispatch; the guard holds that each is a pre-release.
 
@@ -488,7 +488,18 @@ script is
 `deploy/compose/deploy-live.sh <tag>`, run from `~/ownpace-live` with the hold
 on and the drain done. The steps, and what the script refuses and checks, are
 in [managed-bring-up.md](./managed-bring-up.md#updating-a-running-deployment),
-*`ownpace-live`: a release tag, with `deploy-live.sh`*.
+*`ownpace-live`: a release tag, with `deploy-live.sh`*, and step by step in its
+*A deploy, step by step*.
+
+Most of this list is read by `./deploy/compose/deploy-check.sh` (workplan
+0187): `before <tag>` right before the deploy (the shell's Node and pnpm, the
+tag and the Release run its message names, the hold and the drain, the copy,
+the dry run), `after <tag>` right after it (what runs, what the site serves,
+the migrations, the jobs, the credentials and the visits), and `afternoon
+<tag>` after the first daily duties. Each prints one line per check and ends
+`ALL OK (<n> checks)`, or `STOP: <k> of <n> checks failed` and exits 1. `after`
+writes the citation this list asks for: one `#` line in `deploys.log` with the
+Release run, what proved the tag and the waiver, from the tag's message, once.
 
 - [ ] **The shell you deploy from runs Node 26.** In that shell,
       as yourself, in `~/ownpace-live`: `command -v node` names the node the

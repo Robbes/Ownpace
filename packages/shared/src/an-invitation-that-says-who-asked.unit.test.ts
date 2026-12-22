@@ -26,7 +26,7 @@ const LOCALES = ['en', 'nl'] as const;
 
 const INVITED = {
   kind: 'member_invited',
-  organisation: 'Familie Berentsen',
+  organisation: 'Familie Jansen',
   invitedBy: 'rob@example.test',
   appUrl: 'https://app.example.test',
   email: 'test@ownpace.test',

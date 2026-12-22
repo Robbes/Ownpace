@@ -2941,15 +2941,18 @@ deploy/compose/.env down`.
 live's copy for a while: switch it off as above, take it down with
 `docker compose -p ownpace-live-www -f deploy/compose/www.yml --env-file deploy/compose/.env down`,
 and delete its visit reports with it,
-`rm -rf ~/.persistent/ownpace-live/site-visits`. Privacy §9 keeps the visit
-totals *"as long as we run this website"* (privacy 1.2), and
-nothing else ends them. With `WWW_LIVE` no longer true, the duty `visits` reads
-nothing from then on.
+`rm -rf ~/.persistent/ownpace-live/site-visits`, and the day totals the support
+page reads from live's database (managed migration 0073), from `~/ownpace-live`:
+`docker compose -f deploy/compose/managed.yml --env-file deploy/compose/.env exec -T postgres sh -c 'psql -X -q -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "DELETE FROM public.site_visit_day"'`.
+Privacy §9 keeps the visit totals *"as long as we run this website"* (privacy
+1.2), and nothing else ends them. With `WWW_LIVE` no longer true, the duty
+`visits` and the box checks' count of today read nothing from then on.
 
 **Counting its visits** (privacy §4.5). The visits to `www.ownpace.eu` are
 counted from the site's own
 access log, by GoAccess, as totals that identify nobody. Nothing is added to the
-pages, nothing leaves the machine, `app.`, `id.` and `status.ownpace.eu` are not
+pages, nothing of the log leaves the machine (the day totals reach the
+operator's support page, below), `app.`, `id.` and `status.ownpace.eu` are not
 counted, and NetBird's own log is not read (no NetBird API token).
 [`site-visits.sh`](../deploy/compose/site-visits.sh) does it once a day, as the
 duty `visits` (*Live's daily duties*), and by hand whenever you want a fresh
@@ -3034,6 +3037,26 @@ report, from `~/ownpace-live`:
   release marked, week by week, pages and sources over 8 weeks, phone or
   computer, Dutch or English, and pages not found. It counts from the first
   run that carries it; the reports hold the days before.
+- **And the day totals, on the support page** (workplans 0183 and 0184). Once
+  both files are written, the run writes each day's visits, page views and
+  pages not found, summed over the reports, into live's database
+  (`site_visit_day`, managed migration 0073), as one upsert in one
+  transaction, psql as the image's owner in the `postgres` service. Totals
+  only: no week, page, site, browser or system. The operator's support page
+  shows the last 28 days from there, with the service's own counts beside
+  them. A database it cannot write fails the run, and the duty with it;
+  `totals.tsv` and `trends.html` stay as written.
+- **Today so far, every ten minutes:** `./deploy/compose/site-visits.sh
+  --today`, run by `box-checks.sh` on its own timer (*Live's daily duties*).
+  Its refusals are the run's, and it reads the same logs through the same
+  filter into the same counter, once each, then writes only the day rows of
+  today and yesterday, adding what `totals.tsv` keeps of a container a deploy
+  replaced: no image build, no GoAccess, no report, no `totals.tsv` and no
+  `trends.html`. Today's row is written as counted even before the log holds
+  any of it. The support page marks a day counted before it ended as *so
+  far*, and says when the site was last counted. A count of today that fails
+  is one line in the box checks' journal and nothing more: no mail, and the
+  next run counts again. The daily run still writes every day.
 - **While `WWW_LIVE` is not true** it reads nothing, says so, and exits 0.
 
 **Reading the report,** from the mesh only: it is a file on the machine, and
@@ -4356,7 +4379,7 @@ does eight duties, each one whatever the one before it did:
 | `site` | `www-live.sh check` | Read-only. Fails when a container of live's project has the compose service `www`, where a `www.yml` command without `-p` puts the site; and, when live's `.env` says `WWW_LIVE=true`, when `ownpace-live-www` is not running and healthy (*`www.ownpace.eu`: live's copy*). |
 | `strays` | `idp-strays.sh --remove --at-most 20` | Removes the sign-in accounts nobody let in, older than 30 days, and those of members removed from an organisation 7 or more days ago, as privacy §9 says (the runbook's *Sign-in accounts nobody let in*). A removed member's account stays while the removal is younger than 7 days, or while they are a member again, an operator, or hold an open request or invitation; so does an account of another organisation at the provider or with a role there. More than 20 at once removes none and fails the duty: run `./deploy/compose/idp-strays.sh` from `~/ownpace-live` to see them, then `--remove` by hand if they are right. A database with no operator row (*Become the operator*, above) removes none and fails the duty too. One that has its operator row back and not its members, after a reset or restore that kept the provider's accounts, is not seen: turn the duties off before such a reset and on again once the members are back (the runbook says how). Its lines name an account's id, never its address. |
 | `searches` | `support-read-prune.sh --delete` | Deletes the support screens' reads recorded with no organisation (a search by address, a download of the audit log, the organisation list, the invoices kept after an erasure, a log page not filtered to one organisation) 12 months after they were recorded, as privacy §4.5 and §9 say (the runbook's *Searches and downloads on the support screens*). As the database's owner: `app_user` cannot delete from that log, and the tasks' system role can, for the purge of an erased organisation, but its grant (`SELECT` on `tenant_id`, and `DELETE`) lets it pick rows by organisation, never by age. It stops, deleting nothing, and fails the duty when that connection does not pass row security. It prints a count. |
-| `visits` | `site-visits.sh` | The visits in the log of live's copy of the site, counted by GoAccess as totals that identify nobody (privacy §4.5), into one HTML report per container of the site under `~/.persistent/ownpace-live/site-visits/` (*Counting its visits*). Daily because a deploy replaces the container and its log, and what no run counted before then is never counted. GoAccess is given no address and no text a visitor or a link chose, and keeps no database. With `WWW_LIVE` not true it reads nothing and passes; while the checkout's privacy text does not say visits are counted (privacy 1.2, §4.5 and §5) it refuses, and the duty fails. It prints counts, never an address. |
+| `visits` | `site-visits.sh` | The visits in the log of live's copy of the site, counted by GoAccess as totals that identify nobody (privacy §4.5), into one HTML report per container of the site under `~/.persistent/ownpace-live/site-visits/` (*Counting its visits*). Daily because a deploy replaces the container and its log, and what no run counted before then is never counted. GoAccess is given no address and no text a visitor or a link chose, and keeps no database. The day totals then go into live's database for the support page, and a database it cannot write fails the duty (the box checks write today's every ten minutes). With `WWW_LIVE` not true it reads nothing and passes; while the checkout's privacy text does not say visits are counted (privacy 1.2, §4.5 and §5) it refuses, and the duty fails. It prints counts, never an address. |
 
 It exits 0 when all eight pass, 1 naming every duty that failed, and 2 when it
 refused before any duty: a `.env` without live's marker (the OTA stack's duties
@@ -4591,6 +4614,17 @@ Each message has a row under its name in the
   other copy is deleted until it is. A kept copy is no mail: the summary says
   why. An answer it cannot read is in the journal and a failed run, never a
   mail.
+- **The website's visits so far today** (workplans 0183 and 0184; the owner,
+  2026-12-21: *"I want live stats, not just with each deploy."*). The same run
+  then runs `./deploy/compose/site-visits.sh --today`, for at most
+  `BOX_CHECKS_VISITS_TIMEOUT` seconds (120 without it), which writes today's
+  and yesterday's day totals into live's database for the support page
+  (*Counting its visits*). Its one line goes to the journal. A count that
+  fails, is refused, runs past its time or is not in the checkout is a line
+  there too, and nothing more: never a mail and never a failed run, since a
+  check that failed every ten minutes would mail every ten minutes. The next
+  run counts again; the daily duty `visits` fails loudly if the database
+  cannot be written.
 - **One summary a day,** at its first run from 07:00 UTC: *Daily summary*,
   numbers only. Free space; the duties' last run and pass, their timer and
   the token's date; every database of each stack's `postgres`, live's and the
@@ -5281,6 +5315,86 @@ thing. One script moves it:
    the copy is erased and deleted again). The daily duties delete it once it
    is older than six days less an hour whatever happens, and fail the day
    before to remind you.
+
+#### A deploy, step by step
+
+`deploy-check.sh` reads what a deploy needs, right before it, right after it
+and in the afternoon after it, and says one line per check, `ok` or `STOP`
+and why, at most 90 characters, then `ALL OK (<n> checks)` or
+`STOP: <k> of <n> checks failed` (workplan 0187). It works out every
+expectation itself, from the tag, `deploys.log`, the copy's note and the
+stack; nothing it prints is a value from `.env`, a key, an address or a count
+of visitors. With `-v` it says, under each `STOP`, what that check read. It
+reads, and writes one line: `after` cites the Release run, what proved the
+tag and a waiver in `deploys.log`, once (docs/release.md §5). From
+`~/ownpace-live`, as yourself:
+
+1. **The deploy shell.** `tmux new -s deploy -c ~/ownpace-live`, or
+   `tmux attach -t deploy`. Everything below runs there.
+2. **The CI runner off** (it shares this machine's Docker; sudo, so by hand):
+
+   ```bash
+   if [ "$(pgrep -c -f Runner.Worker)" = 0 ]; then sudo systemctl stop 'actions.runner.*'; else echo 'a CI job is running: wait for it'; fi
+   ```
+
+3. **The hold on**, in the app: *Support*, *Hold new passes*, a sentence in
+   Dutch.
+4. **The site's visits, counted by hand**, before the deploy replaces the
+   site's container and its log: `./deploy/compose/site-visits.sh` (it writes
+   a report and `totals.tsv`; the operator runbook's *Counting visits to the
+   website*).
+5. **`./deploy/compose/deploy-check.sh before <tag>`**, until it says
+   `ALL OK`. Its `hold` line stops until the drain is done and the hold is
+   five minutes old: run it again then. It reads the checkout and
+   `deploys.log`, the tag and its message, this shell's Node, pnpm and umask,
+   `.env`'s keys and its two readers, the runner, the daily duties and their
+   timers, the copy and what the take would do with it, the hold, the
+   database, the images live and the copy's release run, the site, the
+   worker's size, the app through the front, the stored credentials and the
+   keys, and last the deploy's own dry run. Run it early too: every line but
+   the runner's, the hold's and the dry run's says where live stands. When the
+   dry run's line says it would build images, `./deploy/compose/deploy-live.sh
+   <tag>` run before the hold builds them outside it and stops at *no hold is
+   open* (*The images a release builds on this machine*, below).
+6. **The deploy:** `./deploy/compose/deploy-live.sh <tag>`.
+7. **`./deploy/compose/deploy-check.sh after <tag>`**, at least ten minutes
+   after the deploy, until it says `ALL OK`: its `visits` line waits for the
+   box checks' first count since the deploy. It reads the deploy and the
+   copy, the containers and their images, every file the site serves, the
+   migrations, pg-boss, row security, the queues, the tick, the sign-in
+   service, the credentials and the keys, and the visits; then it cites the
+   Release in `deploys.log`.
+8. **In a private browser window:** the sign-in page names the support
+   address; signed in, *Support* shows the *Numbers* card, *Records* and
+   *Organisations*; a *Test* on an account of each provider your organisation
+   has passes, its *Connection security:* line saying TLS 1.3.
+9. **The CI runner on:**
+
+   ```bash
+   u="$(systemctl list-unit-files --no-legend 'actions.runner.*' | awk '{ print $1 }')"; [ -n "$u" ] && sudo systemctl start $u
+   ```
+
+10. **The hold lifted**, in the app, after looking.
+    `./deploy/compose/deploy-check.sh hold` then says `none open; last lifted
+    …`.
+11. **After the first daily duties since the deploy** (13:17 UTC):
+    `./deploy/compose/deploy-check.sh afternoon <tag>`. The deploy still the
+    one that took, the hold lifted since, the duties passed since, their
+    timers and the runner on, the copy kept and why or deleted and by whom,
+    the visits' files, the queues.
+
+**The first deploy of a release that carries the script, from one that does
+not.** `before` runs the running release's copy, as `deploy-live.sh` runs the
+running release's. From alpha.37, run the tag's copy from git's objects
+instead; nothing is written, and it sources the helpers of the checkout it
+runs in:
+
+```bash
+git fetch -q --tags origin && git show <tag>:deploy/compose/deploy-check.sh | bash -s -- before <tag>
+```
+
+`after` and `afternoon` run the tag's own copy: the checkout is at the tag by
+then.
 
 #### The images a release builds on this machine
 

@@ -137,7 +137,7 @@ export function useProviderConsent(opts: {
    * The faces an account's consent asks for, where the door already asked:
    * *Start a migration* decides them on *What moves?*, so each consent asks
    * for exactly what was ticked (0153 T4, T1 (c)). Left out, the panel offers
-   * its own ticks, starting from `initialDomains`, or from none.
+   * its own ticks, starting from `initialDomains`, or from every face served.
    */
   readonly fixedDomains?: ReadonlyArray<DiscoveryDomain>;
   /**
@@ -145,7 +145,10 @@ export function useProviderConsent(opts: {
    * already carries: given the faces this deployment serves for the kind, the
    * ones to start ticked. *Reconnect* passes it (the owner, 2026-11-15); a new
    * account has nothing to start from and leaves it out, so its ticks start
-   * from none. Only a face the panel draws can start ticked.
+   * from every face this deployment serves: by default a person moves it all
+   * (the owner, 2026-12-22: *"Yes. By default a user want to be able to
+   * migrate all. So tick all by default."*), and unticks what should stay.
+   * Only a face the panel draws can start ticked.
    */
   readonly initialDomains?: (served: ReadonlyArray<DiscoveryDomain>) => ReadonlyArray<DiscoveryDomain>;
 }): ProviderConsent {
@@ -181,13 +184,16 @@ export function useProviderConsent(opts: {
     : [];
 
   // WHERE THE TICKS START: the door's own faces, else what the door says the
-  // account carries, else none. What the door says is kept to the faces
-  // drawn: a tick nobody can see would still be asked for, and the server
-  // refuses a face this deployment does not serve.
+  // account carries, else every face drawn (a new account, the owner,
+  // 2026-12-22). What the door says is kept to the faces drawn: a tick nobody
+  // can see would still be asked for, and the server refuses a face this
+  // deployment does not serve.
   const startingDomains = (): DiscoveryDomain[] =>
     fixedDomains !== undefined
       ? [...fixedDomains]
-      : (initialDomains?.(faces) ?? []).filter((face) => faces.includes(face));
+      : initialDomains !== undefined
+        ? initialDomains(faces).filter((face) => faces.includes(face))
+        : [...faces];
   // The ticks the person has changed since the door last started them, or
   // null while they stand where it started them. Until then they are read
   // again on every render, so they follow facts that arrive after the door

@@ -2,7 +2,17 @@
 
 > **In one line:** What a tester is told: a Dutch tester guide, a known-limitations page guarded by the feature matrix, corrected read-only wording on site and grant page, `APPLY_FLAG_WARNING`, a support contact, Request access on sign-in, organisation closure.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-21 (update this block at the end of every session)
+
+**2026-12-21: the guide's bullet on who takes part says the conditions' §1 (T1).** The guide's
+bullet under *Wat de Alpha is* / *What the Alpha is* still said *Alleen voor huishoudens* / *Households
+only*, with *uw gezin* / *your family's*, while the Alpha conditions' §1 says *Alleen particulieren* /
+*Private individuals only*, with family and acquaintances, since 2026-12-19 (0139). Asked, the owner
+answered: *"align the guide with §1."* So the bullet now reads, in the conditions' own words:
+*Alleen particulieren. U doet mee als particulier, met uw eigen accounts, of die van familie en
+kennissen die u helpt.* / *Private individuals only. You take part as a private individual, with your
+own accounts, or those of family and acquaintances you help.* The words are §1's, which the owner
+read in the same pull request (#2417), so nothing new waits for the owner's read.
 
 **2026-12-19: the three passages accepted, with the fix (T0, T1).** The three passages the entry of
 2026-11-30 below names, #2158's, #2198's and #2196's, were put to the owner again on 2026-12-19, as

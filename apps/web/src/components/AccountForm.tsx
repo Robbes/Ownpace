@@ -288,9 +288,11 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     ? new Set([...Object.keys(providerDefaultsFor(role, type)), 'url'])
     : new Set();
   const organisationApp = ORGANISATION_APP_CARDS.has(type);
-  // Asked here only where the door has not asked it already.
+  // Asked here only where the door has not asked it already: in the flow, and
+  // on the Accounts page, which showed Google's domain-wide key, marked
+  // experimental, to anybody adding a Google account (the owner, 2026-12-22).
   const companyFields =
-    flow && !organisationApp && companyAnswer === undefined ? fields.filter((f) => COMPANY_FIELDS.has(f.key)) : [];
+    !organisationApp && companyAnswer === undefined ? fields.filter((f) => COMPANY_FIELDS.has(f.key)) : [];
   const [company, setCompany] = React.useState(() =>
     companyFields.some((f) => (values[f.key] ?? '').trim() !== ''),
   );
@@ -306,13 +308,15 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   const placement = (
     field: CredentialField,
   ): 'server' | 'company' | 'more' | 'alternative' | 'migration' | 'shown' => {
+    // An organisation's own fields wait behind the company question on every
+    // door, the Accounts page's included.
+    if (COMPANY_FIELDS.has(field.key) && !organisationApp) {
+      return companyAnswer === undefined ? 'company' : companyAnswer ? 'shown' : 'more';
+    }
     if (!flow) return 'shown';
     if (serverKeys.has(field.key)) return 'server';
     // Gmail's app password: a way in of its own, under the consent's button.
     if (field.key === 'appPassword') return 'alternative';
-    if (COMPANY_FIELDS.has(field.key) && !organisationApp) {
-      return companyAnswer === undefined ? 'company' : companyAnswer ? 'shown' : 'more';
-    }
     // Where in the account a migration starts (a folder, a path) is the
     // migration's, asked once the account is connected, under *Only one
     // folder* (0153 open question 5, item 4). The flow's form does not draw it.

@@ -11,8 +11,123 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   standard library, to 2027-01-17 (*"Go findings: yes"* of 2026-12-18). The image scans of
   2026-12-21 read it in neither image: the scheduled one (Security Scan run #7705) and the one of
   alpha.36's commit (run #7709) each say the four entries *match no finding of this scan: it can
-  go*. Neither image changed; what changed is what the scan's advisory data says of their builds.
-  `scripts/image-scan-accepted.json` holds 19 entries, Zitadel's 7 and Gatus's 12, to 2027-01-17.
+  go*, and so do the two of 2026-12-22, the scan of alpha.38's commit (run #7740) and the scheduled
+  one (run #7742). Neither image changed; what changed is what the scan's advisory data says of
+  their builds. `scripts/image-scan-accepted.json` holds 19 entries, Zitadel's 7 and Gatus's 12, to
+  2027-01-17.
+
+## [0.2.0-alpha.38] - 2026-12-22
+
+A deploy of live that checks itself, and two fixes testers meet on their first day. Live's deploy
+is eleven steps, each one command or one action in the app: `deploy-check.sh` works out what live
+should show before the deploy, right after it and in the afternoon after it, and says per check, in
+one short line, whether it does (workplan 0187). The Accounts page asks the company question before
+an organisation's own fields, and a new account starts with everything it can serve ticked (0153).
+The visits' count by hand no longer stops when the site's new container has served nobody yet
+(0183). No migration, and no job schema version (49) or pg-boss version moved since alpha.37: live
+goes from alpha.37 to this release reversibly, in its first deploy that checks itself.
+
+### Added
+
+- **A deploy of live that checks itself: `deploy-check.sh before`, `after`, `afternoon` and
+  `hold`** (workplan 0187; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I
+  copy paste. Can you perhaps merge most of the steps into one or a few scripts, or remove steps
+  that are no longer needed?"*). Live's deploy ran from a sheet of some 37 blocks, each with its
+  expected output written out by hand and read back against prose. `deploy/compose/deploy-check.sh`
+  works every expectation out itself, from the tag and its message, `deploys.log`, the copy's note,
+  the tag's own files, `.env`'s keys and the running stack, and prints one line per check, at most
+  90 characters, `ok` or `STOP` and why, then `ALL OK (<n> checks)` or `STOP: <k> of <n> checks
+  failed`, exit 0 only when every check is ok; `-v` says what a stopped check read. `before <tag>`
+  (22 checks, ending with the deploy's own dry run) runs right before the deploy, `after <tag>` (20)
+  right after it, and `afternoon <tag>` (8) after the first daily duties; `hold` reads the hold and
+  the drain. It never prints a value from `.env`, a key or its id, an address or a count of
+  visitors, and it writes one line: `after` cites the Release run, what proved the tag and the
+  waiver in `deploys.log`, once. The images a release builds on this machine are no longer built
+  by hand before the hold (`deploy-live.sh` builds them since alpha.34), and the visits are no
+  longer counted by hand after the deploy (the box checks count them every ten minutes): the
+  steps are eleven, in docs/managed-bring-up.md, *A deploy, step by step*. The deploy that brings
+  the script runs `before` from the tag's copy, through a pipe.
+
+### Changed
+
+- **A new Google or Microsoft account starts with everything it can serve ticked** (workplan 0153;
+  the owner, 2026-12-22: *"Yes. By default a user want to be able to migrate all. So tick all by
+  default."*). On the Accounts page, a new account's *What this account will serve* started with
+  nothing ticked; it now starts with every kind this deployment serves for that account, and the
+  consent still asks for exactly what is ticked. *Reconnect* starts from what the account carries,
+  and *Start a migration* from *What moves?*, as before.
+
+### Fixed
+
+- **The visits' count after a deploy, before anybody has visited the new site** (workplan 0183).
+  `site-visits.sh` stopped with exit 1 when the site's only container had served nobody through the
+  public name yet: the run added no line, and the merge then read a file of this run's lines that
+  was never made, blamed `totals.tsv`, and wrote no day into live's database. The file is now made,
+  empty, before the merge, so the run draws `trends.html` again and writes the days `totals.tsv`
+  keeps. Live met it on 2026-12-22, at the first count by hand after alpha.37's deploy, and one
+  visit to the site let the count through. The ten-minute count (`--today`) already made the file.
+
+- **The Accounts page asks the company question before an organisation's own fields** (workplan 0153
+  T7 (d)). Adding a Google account there showed Google's domain-wide service-account key, marked
+  experimental, to anybody, and a Microsoft account its tenant. As in *Start a migration*, they now
+  wait behind *Is this a company account with an administrator?*, and appear on a yes.
+
+## [0.2.0-alpha.37] - 2026-12-21
+
+The release testers start on. The texts they accept are approved for the Alpha at 1.0, with four
+parked changes made in place and one word the owner chose on reading them: privacy §5 says that a
+member of staff (*een medewerker*) decides every request for access made without a code. Privacy
+§4.4's gifts are recommendations, the Alpha conditions' §1 says private individuals only, with
+family and acquaintances you help, privacy §4.6 says what a person's own pages show, and the Dutch
+terms name the free plan *Gratis*; the tester guide says §1 in its own words. The operator's Support
+page shows the service's own numbers and the website's visits a day, today's so far among them,
+which live counts from the site's own log into its database every ten minutes. Managed migration
+0073 holds those day totals, totals only, and two views only an operator reads. No ledger migration,
+and no job schema version (49) or pg-boss version moved since alpha.36. Live goes from alpha.33 to
+this release in one deploy, past alpha.34, alpha.35 and alpha.36: one way, pg-boss's job schema
+moves from 48 to 49 and managed migration 0073 is applied.
+
+### Added
+
+- **Numbers on the support page: the website's visits a day, today so far among them, and the
+  service's own counts** (#2450, workplans 0183 and 0184; the owner, 2026-12-21: *"Also do a small
+  stats in the UI: i need it before golive to have some idea of number of visitors. Also record them
+  for the www site (if you did not do so already)."* and *"I want live stats, not just with each
+  deploy."*). Support's first screen has a *Numbers* card: the visits to www.ownpace.eu a day for
+  the last 28 days, as bars and a table, today so far and the visits and page views of the last 7
+  and 28 days, a day counted before it ended marked *so far*, and when the site was last counted;
+  and the blocks `operator.sh numbers` prints, each state in all, in 30 days and in 7. A deployment
+  that never counts its site, the OTA stack, says so. **Managed migration 0073** adds
+  `site_visit_day`, one row a day of totals only (visits, page views, pages not found, when
+  counted), with row security FORCEd, no policy and no privilege for `app_user`, and two support
+  views with the operator predicate, `support_site_visits` and `support_numbers`. `GET
+  /api/support/numbers` reads both in a READ ONLY transaction, answers anybody who is no operator
+  404, and records no support read: the numbers are of nobody. `site-visits.sh` writes every day of
+  `totals.tsv` into the table once `totals.tsv` and `trends.html` are written, as one upsert in one
+  transaction over the owner connection; a day's numbers never go down, and a database it cannot
+  write fails the run with both files kept. `site-visits.sh --today` writes only today's and
+  yesterday's day rows, with no image build, no GoAccess and no file, and `box-checks.sh` runs it
+  every ten minutes on the timer live already has: a count that fails is one line in its journal,
+  never a mail or a failed check. No new systemd unit. The site's take-down also deletes the rows.
+  The privacy text is unchanged: the same totals, counted from the same log, kept as long as the
+  site runs. Live's deploy of the release that carries this applies migration 0073.
+
+### Changed
+
+- **The texts a tester accepts, approved for the Alpha at 1.0, with four parked changes made in
+  place** (#2417, workplans 0139, 0176, 0177 and 0180). On the owner's *"D: yes and now"* of
+  2026-12-19, and the owner's read of every new Dutch sentence on 2026-12-21. Privacy §4.4's *Gifts*
+  is *Recommendations*: a code lets its person in at once, the giver sees that it was used, and a yes
+  at the door that the address is a Google account puts it on Google's list; §5 says that a member of
+  staff decides every request made without a code (*een medewerker*, the owner's word of 2026-12-21),
+  and that a code lets its person in on the recommendation of the member who made it. The Alpha
+  conditions' §1 says *Private individuals only*, with family and acquaintances you help, and
+  privacy §3 cites it. Privacy §4.6 keeps how a person's own pages speak to them, and says what those
+  pages show of the member who sent the link; the link page says *How Ownpace handles your data:*
+  where it said *By continuing you accept how your data is handled:*. The Dutch terms name the free
+  plan *Gratis*. Nobody had accepted any version, so all six files stay 1.0, edited in place: privacy
+  last updated 2026-12-21, the terms and the Alpha conditions 2026-12-19. The tester guide's bullet on
+  who takes part says the conditions' §1 in its own words.
 
 ## [0.2.0-alpha.36] - 2026-12-21
 
