@@ -1295,9 +1295,9 @@ jobs:
   #                   under src/ for an image built here (Ownpace's from the
   #                   repository's root), and the registry's otherwise. Its
   #                   last step reads the report with the release's rule
-  #                   against the pull request's own accept list
-  #                   (image-scan.mjs `gate`). A test-only image is scanned
-  #                   and said, and fails nothing.
+  #                   against the base branch's accept list, as a release
+  #                   reads main's (image-scan.mjs `gate`; 0006 §AF). A
+  #                   test-only image is scanned and said, and fails nothing.
   #   image-gate      one check of one name whatever changed: green when the
   #                   pull request changes no image or every leg passed. A
   #                   required check once the change that made it has
@@ -1364,6 +1364,20 @@ jobs:
         with:
           persist-credentials: false
           path: src
+      # THE BASE BRANCH'S ACCEPT LIST, NOT THIS PULL REQUEST'S (0006 §AF,
+      # question 8: an outside, read-only check of 2026-12-22). An entry a pull
+      # request adds is an exception not yet merged; read with the pull
+      # request's own list, it let that pull request's own image pass. A
+      # release reads main's list at C, so the gate reads the base's: an
+      # exception goes in by a pull request of its own, which changes no
+      # image and so has nothing to scan, before the image that needs it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          sparse-checkout: scripts/image-scan-accepted.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '26'
@@ -1457,8 +1471,8 @@ jobs:
           exit-code: '0'
           cache: 'false'
 
-      # The release's rule, against the accept list as the pull request has
-      # it: a critical or high finding with a fixed version in an image a
+      # The release's rule, against the base branch's accept list (above): a
+      # critical or high finding with a fixed version in an image a
       # release reads, that no entry accepts to today, fails the leg and is
       # named (an ::error:: each), and so does an entry of this image past
       # its last day. A build or a scan that did not finish is named first.
@@ -1479,7 +1493,7 @@ jobs:
             echo "::error::${NAME}: the Trivy step ended '${TRIVY_OUTCOME}', so there is no report to read"
             exit 1
           fi
-          node src/scripts/image-scan.mjs gate "trivy-image-${NAME}.json"
+          node src/scripts/image-scan.mjs gate "trivy-image-${NAME}.json" --accepted base/scripts/image-scan-accepted.json
 
   image-gate:
     name: image-gate
