@@ -64,7 +64,7 @@ import { sql } from 'drizzle-orm';
 import * as schemaPg from '@openmig/ledger/schema-pg';
 import type { PgDatabase } from '@openmig/ledger';
 import { appEventSinkOn, auditExportOn, pgDriver } from '@openmig/ledger';
-import { purgeTenant } from '@openmig/managed';
+import { closureDisagreementSentence, findClosuresThatDisagree, purgeTenant } from '@openmig/managed';
 import {
   log,
   summariseRevocations,
@@ -175,8 +175,8 @@ export const managedPurgeClosedRun = leavesAReference(
     // second, and the close and the reopen each run in one transaction, so the
     // two agree once either has committed. A tenant where they disagree was
     // changed some other way; requiring both means it is skipped by this job
-    // rather than purged by it. It also leaves out a tenant whose purge has
-    // already begun (`deleting`).
+    // rather than purged by it, and named just below. It also leaves out a
+    // tenant whose purge has already begun (`deleting`).
     const { rows } = await pool.query<DueRow>(
       `SELECT t.id
          FROM tenant t
@@ -184,6 +184,21 @@ export const managedPurgeClosedRun = leavesAReference(
         WHERE t.status = 'closed' AND c.purge_after <= $1`,
       [now],
     );
+
+    // The ones that query passes by because their two halves disagree, each
+    // named (0006 §AF, question 7). Apart from the erasures and never in
+    // their way: a check that fails says so, and the purge goes on.
+    let disagreeing: number | null = null;
+    try {
+      const found = await findClosuresThatDisagree(db);
+      disagreeing = found.length;
+      for (const d of found) log.warn(`[purge] ${closureDisagreementSentence(d)}`);
+    } catch (error) {
+      log.warn(
+        '[purge] could not read which organisations have a status and a closure that disagree: ' +
+          `${error instanceof Error ? error.message : String(error)}. The erasures go on.`,
+      );
+    }
 
     let purged = 0;
     let skippedRunning = 0;
@@ -302,6 +317,8 @@ export const managedPurgeClosedRun = leavesAReference(
       landedStale: landed,
       needsAttention,
       failed: failed.length,
+      // null when the check itself could not be read.
+      disagreeing,
     };
     log.info('[purge]', summary);
     return summary;
