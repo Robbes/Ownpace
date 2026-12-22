@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-22 (update this block at the end of every session)
 
+**2026-12-22: alpha.38 is tagged and published (T2).** The Release tagged alpha.38 on 2026-12-22 at
+16:38 UTC, at C (`d1784daa`, the fold, #2457), in Release run 51111506757, after its preflight (run
+51111171145, nothing refused) and the owner's approval. Its tag message names *Proved by: CI run
+#7469, Security Scan run #7739 on main, its image scan, Security Scan run #7742, windows-payload run
+#131* and the gate scan, run 51111813053, and carries the owner's waiver line. At C, before the
+dispatch: E2E (managed) #715, E2E (self-hosted) #791 on PostgreSQL and #792 on PGlite, and the image
+scan of C, run #7740, in which nothing blocks. The release is published as a prerelease with its ten
+assets, and its verify passed at 16:44 UTC. Live deploys it before 2026-12-24 at 18:12 UTC, the
+first deploy that runs `deploy-check.sh` (0132, 0187).
+
 **2026-12-22: alpha.38 folded (T2), its nights waived in the owner's standing words (T4).**
 `[Unreleased]` is folded into `0.2.0-alpha.38`, dated 2026-12-22, and `package.json`, the API
 description's `info.version` and `scripts/release-line.json` name it. It carries a deploy of live
