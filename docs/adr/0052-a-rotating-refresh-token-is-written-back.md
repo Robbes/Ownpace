@@ -1,7 +1,8 @@
 # ADR-0052: A rotating refresh token is written back, one refresh at a time
 
 - **Status:** **Accepted 2026-11-19** by the owner, for Cirrux Drive in alpha.12 (workplan 0160
-  T5); built in that workplan, not yet run against a live Cirrux client (T2b).
+  T5); built in that workplan, not yet run against a live Cirrux client (T2b). **Amended
+  2026-12-22** by the owner, for Microsoft's successor in alpha.40 (Amendment log).
 - **Date:** 2026-11-19
 - **Deciders:** owner
 - **Relates to:** [ADR-0037](./0037-keys-credentials-and-transport-floors.md) (one credential
@@ -17,9 +18,10 @@
      the narrative below stays append-only. Assembled into OPERATIVE.md by
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
-- **A pass writes a stored credential back only for a provider whose refresh tokens rotate**,
-  each refresh retiring the last: Cirrux today. Every other connector reads its credential and
-  never writes it, and Box keeps its client-credentials grant (`box-token-provider.ts`).
+- **A pass writes a stored credential back only for a provider whose refresh tokens rotate**:
+  Cirrux, and Microsoft since 2026-12-22, its successor stored on the row the token was read
+  from, only over that token (`microsoft-grant-keeper.ts`). Every other connector never writes
+  its credential; Box keeps its client-credentials grant (`box-token-provider.ts`).
 - **One refresh at a time per connection**: from reading the stored token to storing its
   successor, the refresh holds the connection row's lock (`SELECT … FOR UPDATE`), so two runs
   never spend one token (`cirrux-grant-store.ts`; `two-refreshes-one-token.unit.test.ts`,
@@ -157,3 +159,21 @@ again by every pass after it.
   sent to Cirrux and the answer's revocation status is `unsupported`; the person ends the
   sign-in at Cirrux under Settings → Security (`https://cirrux.co/help/security`). The door is
   open to a closed organisation, since it ends access and starts nothing.
+- **2026-12-22** — **Microsoft's successor is stored too** (0006 §AG; the owner, asked whether a
+  pass should store Microsoft's new refresh token after each refresh: *"A, B: yes."*). An outside,
+  read-only check of 2026-12-22 found `MsalTokenProvider` redeeming the refresh token it was given
+  for as long as it lived. Microsoft's page *Refresh tokens in the Microsoft identity platform*
+  (`https://learn.microsoft.com/en-us/entra/identity-platform/refresh-tokens`, updated
+  2026-12-10, read 2026-12-22): refresh tokens *"replace themselves with a fresh token upon every
+  use"*; the platform *"doesn't revoke old refresh tokens when used to fetch new access
+  tokens"* and asks to *"securely delete the old refresh token after acquiring a new one"*; a
+  confidential client's lasts 90 days, and *"Refresh token lifetime isn't configurable."* A pass
+  starts from the token stored where the grant is kept, so a person's grant stopped working 90
+  days after their consent, however often their sync had run since. The provider now redeems the
+  newest token it holds, and hands each successor, with the token it succeeded, to a keeper the
+  pass binds to the row the token was read from. What differs from Cirrux, and why: Microsoft
+  retires no token on use, so no lock is held across its call, and two passes that redeem one
+  token both succeed; the first to store moves the row on, and the other's successor stays in its
+  memory. A withdrawal is never undone: a migration whose grant was withdrawn is not written to,
+  whatever a pass that started before it holds. The first rule above names Microsoft beside
+  Cirrux, and the second is new.

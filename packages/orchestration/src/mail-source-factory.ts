@@ -60,6 +60,12 @@ export interface ResolvedGraphCreds {
   readonly clientSecret?: string;
   readonly refreshToken?: string;
   /**
+   * Where Microsoft's new refresh token is stored, for a pass that knows the
+   * row its token was read from (`microsoftSuccessorKeeper`, ADR-0052 as
+   * amended 2026-12-22). Absent (the appliance), it is kept in memory only.
+   */
+  readonly keepSuccessor?: ((successor: string, redeemed: string) => Promise<void>) | undefined;
+  /**
    * How to NAME these credentials when refusing, in words the operator can act
    * on. Not a credential itself, but determined by the same thing that supplies
    * them — a config file's operator sets environment variables, a managed
@@ -138,6 +144,7 @@ export function buildGraphMailSourceFrom(
     scope: creds.refreshToken
       ? 'https://graph.microsoft.com/Mail.Read offline_access'
       : 'https://graph.microsoft.com/.default',
+    ...(creds.refreshToken && creds.keepSuccessor ? { keepSuccessor: creds.keepSuccessor } : {}),
   });
 
   return new GraphMailSource(tokenProvider, endpoint.tenantId, {
@@ -260,16 +267,18 @@ export function withGraphFallback(
     readonly clientId?: string | undefined;
     readonly clientSecret?: string | undefined;
     readonly refreshToken?: string | undefined;
+    /** Where Microsoft's new refresh token is stored (`ResolvedGraphCreds.keepSuccessor`). */
+    readonly keepSuccessor?: ((successor: string, redeemed: string) => Promise<void>) | undefined;
   },
   throttleLimiter?: ThrottleLimiter,
 ): SourceConnector {
-  const { tenantId, clientId, clientSecret, refreshToken } = graph;
+  const { tenantId, clientId, clientSecret, refreshToken, keepSuccessor } = graph;
   if (!tenantId || !clientId || !(clientSecret || refreshToken)) return imap;
 
   return new MailSourceWithGraphFallback(imap, () =>
     buildGraphMailSourceFrom(
       { tenantId },
-      { clientId, clientSecret, refreshToken },
+      { clientId, clientSecret, refreshToken, ...(keepSuccessor ? { keepSuccessor } : {}) },
       throttleLimiter,
     ),
   );
