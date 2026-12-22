@@ -1626,6 +1626,12 @@ stack.
 **Advised.** The proposals are pull requests of their own for alpha.39. Two of them, the receipts'
 and the audit log's, change database privileges, so the deploy that takes them is one-way.
 
+**Built for alpha.39 (#2460).** The guard that the API runs as one process
+(`scripts/an-api-that-runs-as-one-process.unit.test.ts`); the purge's line for an organisation
+whose status and closure disagree, each hour, counted as `disagreeing` in its summary, with the
+operator runbook's *An organisation the purge passes by* (the daily check's line is not built);
+and `skipped` out of the usage tiles' filter.
+
 ---
 
 ## Out of scope (tracked in feature workplans)

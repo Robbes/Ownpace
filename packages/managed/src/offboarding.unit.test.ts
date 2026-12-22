@@ -18,6 +18,9 @@
  */
 
 import { describe, it, expect, beforeEach, beforeAll, afterAll } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createPgliteDb } from '@openmig/ledger';
 import { runMigrations } from '@openmig/ledger';
 import { runManagedMigrations } from './migrate-managed.ts';
@@ -25,6 +28,8 @@ import {
   closeTenant,
   reopenTenant,
   purgeTenant,
+  findClosuresThatDisagree,
+  closureDisagreementSentence,
   tenantRef,
   PURGED_TABLES,
   PURGED_BY_MEMBER,
@@ -54,6 +59,7 @@ const DST2 = '5abb0000-e29b-41d4-a716-446655441922';
 const MAPPING2 = '5abb0000-e29b-41d4-a716-446655441931';
 
 const NOW = new Date('2026-08-18T12:00:00.000Z');
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 
 let driver: LedgerDriver;
 let conn: StatementsInTurn;
@@ -481,6 +487,80 @@ describe('closing a tenant', () => {
     expect(isCloseWindow(30)).toBe(true);
     expect(isCloseWindow(45)).toBe(false);
     expect(isCloseWindow('30')).toBe(false);
+  });
+});
+
+describe('an organisation whose status and closure disagree', () => {
+  // 0006 §AF, question 7: an outside, read-only check of 2026-12-22. The purge
+  // erases an organisation only when its status is `closed` AND its closure
+  // row's day has come, so one where the two disagree is never erased by it,
+  // and the job passed it by without a word. These are the states it names.
+  it('names none while every organisation is open, or closed with its dates', async () => {
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    expect(await findClosuresThatDisagree(db)).toEqual([]);
+  });
+
+  it('names one marked closed with no closure row, which no purge reaches', async () => {
+    await conn.query(`UPDATE tenant SET status = 'closed' WHERE id = $1`, [LEAVING]);
+    expect(await findClosuresThatDisagree(db)).toEqual([
+      { tenantId: LEAVING, status: 'closed', hasClosure: false },
+    ]);
+  });
+
+  it('names a closure row beside an open organisation, whose passed day would erase it once marked closed', async () => {
+    await conn.query(
+      `INSERT INTO tenant_closure (tenant_id, closed_at, purge_after, closed_by)
+       VALUES ($1, $2, $2, 'operator-subject')`,
+      [STAYING, NOW],
+    );
+    expect(await findClosuresThatDisagree(db)).toEqual([
+      { tenantId: STAYING, status: 'active', hasClosure: true },
+    ]);
+  });
+
+  it('names one left deleting, which its purge would have erased in the same transaction', async () => {
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await conn.query(`UPDATE tenant SET status = 'deleting' WHERE id = $1`, [LEAVING]);
+    await conn.query(`UPDATE tenant SET status = 'deleting' WHERE id = $1`, [STAYING]);
+    const named = await findClosuresThatDisagree(db);
+    expect(named).toEqual(
+      [
+        { tenantId: LEAVING, status: 'deleting', hasClosure: true },
+        { tenantId: STAYING, status: 'deleting', hasClosure: false },
+      ].sort((a, b) => a.tenantId.localeCompare(b.tenantId)),
+    );
+  });
+
+  it('says of each what is wrong and that a person decides, never which half is right', () => {
+    const closed = closureDisagreementSentence({ tenantId: LEAVING, status: 'closed', hasClosure: false });
+    expect(closed).toContain(`tenant ${LEAVING} is closed with no closure row`);
+    expect(closed).toContain('the purge never erases it');
+    const open = closureDisagreementSentence({ tenantId: STAYING, status: 'active', hasClosure: true });
+    expect(open).toContain(`tenant ${STAYING} has a closure row but its status is active`);
+    expect(open).toContain("erases it on the row's day, which may have passed");
+    const left = closureDisagreementSentence({ tenantId: LEAVING, status: 'deleting', hasClosure: false });
+    expect(left).toContain('is left deleting');
+    for (const sentence of [closed, open, left]) {
+      expect(sentence).toContain('Its status and closure disagree, and a person decides which is right');
+    }
+  });
+
+  it('points at a paragraph the operator runbook has', () => {
+    const named = /operator runbook, "([^"]+)"/.exec(
+      closureDisagreementSentence({ tenantId: LEAVING, status: 'closed', hasClosure: false }),
+    )?.[1];
+    expect(named).toBeTruthy();
+    const runbook = readFileSync(join(ROOT, 'docs', 'operator-runbook.md'), 'utf8');
+    expect(runbook).toContain(`**${named}.**`);
+  });
+
+  it('names none after a close, a reopen, and a purge', async () => {
+    await closeTenant(db, LEAVING, 30, 'owner@acme.example', NOW);
+    await reopenTenant(db, LEAVING, NOW);
+    expect(await findClosuresThatDisagree(db)).toEqual([]);
+    await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW);
+    await purgeTenant(db, LEAVING, NOW);
+    expect(await findClosuresThatDisagree(db)).toEqual([]);
   });
 });
 
