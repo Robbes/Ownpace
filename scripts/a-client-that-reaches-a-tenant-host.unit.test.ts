@@ -63,6 +63,7 @@ const NOT_READ = ['packages/testing/'];
 const FIXED_HOSTS: ReadonlyArray<{ readonly file: string; readonly uses: number; readonly host: string }> = [
   // Ours.
   { file: 'apps/api/src/middleware/auth.ts', uses: 1, host: "the identity provider's discovery document" },
+  { file: 'apps/api/src/routes/session.ts', uses: 1, host: "the identity provider's discovery document, for its end-session endpoint (0158 T2)" },
   { file: 'apps/api/src/routes/ready.ts', uses: 1, host: 'the identity provider, for the readiness check' },
   { file: 'apps/api/src/routes/platform-status.ts', uses: 1, host: 'the status page' },
   { file: 'apps/api/src/services/zammad.ts', uses: 2, host: "the operator's Zammad" },

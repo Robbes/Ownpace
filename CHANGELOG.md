@@ -23,8 +23,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   the API once, at sign-in (`POST /api/session`), which verifies it and answers with the cookie
   `__Host-ownpace-session`: `HttpOnly`, `Secure`, `SameSite=Lax`, host-only, ending when the token
   does and after a day at most. A request signed in by the cookie that changes something is
-  refused unless the browser says it comes from the app's own pages; a request with an
-  `Authorization: Bearer` header is read by it, as before. The sign-out's answer expires the
+  refused unless the browser says it comes from the app's own pages, and one that reads is
+  refused when the browser says another site sent it; a request with an `Authorization: Bearer`
+  header is read by it, as before. The sign-out's answer expires the
   cookie and gives the issuer's end-session address, so the issuer's session ends too. The link
   pages send no cookie. Privacy §5 says so in both languages, and the two recipes that copied the
   token from the browser console copy the cookie's value from the browser's list of cookies.

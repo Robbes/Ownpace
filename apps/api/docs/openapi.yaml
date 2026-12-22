@@ -371,10 +371,11 @@ paths:
 
         A request signed in by the cookie that changes something is refused
         unless the browser says it comes from the app's own pages
-        (`Sec-Fetch-Site: same-origin`, else an `Origin` that is the app's);
-        this route checks that whatever it carries, and a request with an
-        `Authorization: Bearer` header is read by that header instead of the
-        cookie.
+        (`Sec-Fetch-Site: same-origin`, else an `Origin` that is the app's),
+        and a read is refused when the browser says another site sent it
+        (`cross_site`); this route checks that whatever it carries, and a
+        request with an `Authorization: Bearer` header is read by that header
+        instead of the cookie.
       security: []
       requestBody:
         required: true

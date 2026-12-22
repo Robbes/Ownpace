@@ -11,7 +11,8 @@
  *   sign-out's answer expires it;
  * - a request signed in by the cookie that changes something is refused
  *   unless it comes from this app's own pages, by `Sec-Fetch-Site` or else by
- *   `Origin`; one that changes nothing is not;
+ *   `Origin`; one that changes nothing is refused only when the browser says
+ *   another site sent it;
  * - the Authorization header wins when a request carries both, and is never
  *   held to the cross-site check, which a page on another site cannot pass
  *   with a header it cannot set;
@@ -82,8 +83,15 @@ describe('another site’s request', () => {
   const env = { WEB_URL: 'https://app.example.test' };
   const req = (method: string, headers: Record<string, string>) => ({ method, headers });
 
-  it('is let through for a request that changes nothing', () => {
-    expect(crossSiteRefusal(req('GET', { 'sec-fetch-site': 'cross-site' }), env)).toBeNull();
+  it('lets a read through unless the browser says another site sent it', () => {
+    expect(crossSiteRefusal(req('GET', {}), env)).toBeNull();
+    expect(crossSiteRefusal(req('GET', { 'sec-fetch-site': 'same-origin' }), env)).toBeNull();
+    expect(crossSiteRefusal(req('GET', { 'sec-fetch-site': 'none' }), env)).toBeNull();
+    expect(crossSiteRefusal(req('HEAD', { origin: 'https://elsewhere.example' }), env)).toBeNull();
+    // A link on another site's page carries a SameSite=Lax cookie when it is
+    // followed, which a header never did.
+    expect(crossSiteRefusal(req('GET', { 'sec-fetch-site': 'cross-site' }), env)).toMatch(/cross-site/);
+    expect(crossSiteRefusal(req('GET', { 'sec-fetch-site': 'same-site' }), env)).toMatch(/same-site/);
   });
 
   it('is told apart by Sec-Fetch-Site first, else by Origin, and refused with neither', () => {
@@ -98,10 +106,15 @@ describe('another site’s request', () => {
 });
 
 describe('a signed-in request reads the header first, else the cookie', () => {
-  it('reads the cookie, for a request that changes nothing whatever its site', async () => {
-    const res = await request(app).get('/api/whoami').set('Cookie', `${SESSION_COOKIE}=${tokenFor('pat')}`).set('Sec-Fetch-Site', 'cross-site');
+  it('reads the cookie for a read, and refuses one another site’s link sent', async () => {
+    const cookie = `${SESSION_COOKIE}=${tokenFor('pat')}`;
+    const res = await request(app).get('/api/whoami').set('Cookie', cookie).set('Sec-Fetch-Site', 'same-origin');
     expect(res.status).toBe(200);
     expect(res.body).toEqual({ userId: 'pat' });
+    await request(app).get('/api/whoami').set('Cookie', cookie).expect(200);
+    const followed = await request(app).get('/api/whoami').set('Cookie', cookie).set('Sec-Fetch-Site', 'cross-site');
+    expect(followed.status).toBe(403);
+    expect(followed.body.error).toBe('cross_site');
   });
 
   it('reads the cookie for a change from this app’s own pages, and refuses another site’s', async () => {

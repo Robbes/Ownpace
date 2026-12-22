@@ -68,21 +68,32 @@ function appOrigin(env: { readonly WEB_URL?: string }): string | null {
 }
 
 /**
- * Why a request is refused as another site's, or null when it is this app's
- * own, or changes nothing.
+ * Why a request signed in by the cookie is refused as another site's, or null
+ * when it is this app's own.
  *
  * `Sec-Fetch-Site`, which every browser this app supports sends and no page
- * can set, says it first: only `same-origin` passes. A request without it is
- * judged by its `Origin`, which must be `WEB_URL`'s. One with neither is
- * refused: a browser's request that changes something names at least one.
+ * can set, says it first. A request that changes something passes only as
+ * `same-origin`; without the header it is judged by its `Origin`, which must
+ * be `WEB_URL`'s, and with neither it is refused: a browser's request that
+ * changes something names at least one.
+ *
+ * A request that changes nothing is refused too when the browser says another
+ * site sent it (`cross-site`, `same-site`). The cookie is `SameSite=Lax`, so
+ * it rides along when a page on another site links to the API and the person
+ * follows the link, which a header never did; and a read is not always free of
+ * effects (`GET /api/me` claims an invitation). One the browser says nothing
+ * about, or that a person typed (`none`), passes.
  */
 export function crossSiteRefusal(
   req: Pick<Request, 'method' | 'headers'>,
   env: { readonly WEB_URL?: string } = process.env,
 ): string | null {
-  if (CHANGES_NOTHING.has(req.method.toUpperCase())) return null;
-  const site = req.headers['sec-fetch-site'];
-  if (typeof site === 'string' && site !== '') {
+  const header = req.headers['sec-fetch-site'];
+  const site = typeof header === 'string' && header !== '' ? header : null;
+  if (CHANGES_NOTHING.has(req.method.toUpperCase())) {
+    return site === 'cross-site' || site === 'same-site' ? `its Sec-Fetch-Site is ${site}` : null;
+  }
+  if (site !== null) {
     return site === 'same-origin' ? null : `its Sec-Fetch-Site is ${site}, not same-origin`;
   }
   const origin = req.headers.origin;
@@ -99,7 +110,7 @@ export function crossSiteSaid(why: string): { readonly error: 'cross_site'; read
   return {
     error: 'cross_site',
     message:
-      "Refused: a request that changes something, signed in by this app's cookie, must come from " +
-      `this app's own pages (${why}).`,
+      "Refused: a request signed in by this app's cookie must come from this app's own pages " +
+      `(${why}).`,
   };
 }

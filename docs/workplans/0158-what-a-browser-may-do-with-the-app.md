@@ -21,8 +21,12 @@ three choices it left to the building:
   managed smoke, the scan of the running API and the second identity sign as before.
 - **The cross-site check sits where the cookie is read**: in `tokenOrRefusal`
   (`apps/api/src/middleware/auth.ts`), so every route signed in by the cookie has it, and in both
-  session routes, whatever they carry. `Sec-Fetch-Site` first, else `Origin` against the origin
-  of `WEB_URL`, else refused (`403`, `cross_site`). `session-cookie.ts` holds it with the cookie.
+  session routes, whatever they carry. A request that changes something passes on
+  `Sec-Fetch-Site: same-origin`, else on an `Origin` that is `WEB_URL`'s, else is refused (`403`,
+  `cross_site`). A read is refused too when `Sec-Fetch-Site` says `cross-site` or `same-site`:
+  the cookie is `SameSite=Lax`, so it rides along when a person follows another site's link to
+  the API, which a header never did, and a read is not always free of effects (`GET /api/me`
+  claims an invitation). `session-cookie.ts` holds the rule with the cookie.
 
 The sign-out's end-session address is the API's now (`POST /api/session/end`), and
 `signOutUrl` left `oidc.ts`; its three cases of no address moved to the API's test with it. The
