@@ -2,7 +2,15 @@
 
 > **In one line:** Cutting an alpha release after `v0.1.0-rc.1`: tag, version and changelog checks, the build in problem reports, `ownpace-live` deploying only tags, Trigger.dev tasks on Node 24, ending pre-release squashing, upgrade drills and the frozen MinIO image.
 
-## Status — 2026-12-21 (update this block at the end of every session)
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-21: alpha.37 is tagged and published (T2).** The Release tagged alpha.37 on 2026-12-21 at
+21:20 UTC, at C (`6100ffa9`, the fold, #2451), in Release run 50901422870, after its preflight (run
+50901202124) and the owner's approval. Its tag message names *Proved by: CI run #7453, Security Scan
+run #7720 on main, its image scan, Security Scan run #7721, windows-payload run #129* and the gate
+scan, run 50901663480. The release is published as a prerelease with its ten assets, and its verify
+passed at 21:26 UTC. Live deployed it on the morning of 2026-12-22, before the first invitation
+(0132).
 
 **2026-12-21: alpha.37 folded (T2), its nights waived in the owner's standing words (T4).**
 `[Unreleased]` is folded into `0.2.0-alpha.37`, dated 2026-12-21, and `package.json`, the API
