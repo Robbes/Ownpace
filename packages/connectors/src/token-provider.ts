@@ -45,13 +45,17 @@ export class MsalTokenProvider implements TokenProvider {
   private cachedToken: OAuth2Token | null = null;
   /**
    * The refresh token the next delegated refresh redeems: the configured one
-   * until Microsoft answers with a successor, then always the newest. Entra
-   * returns a new refresh token with every redemption and asks that the old
-   * one be dropped; it does not revoke the old one on use, but it does end it
-   * on its own lifetime, so redeeming the first one for as long as this
-   * provider lives would fail once that one ended, with a successor in hand
-   * (an outside check, 2026-12-22, 0006 §AG). In memory only: storing the
-   * successor where the grant is kept is its own change.
+   * until Microsoft answers with a successor, then always the newest.
+   * Microsoft returns a new refresh token with every redemption, does not
+   * revoke the old one on use, and asks that the old one be dropped; for a
+   * confidential client each lasts 90 days, which cannot be configured
+   * (learn.microsoft.com, "Refresh tokens in the Microsoft identity
+   * platform", updated 2026-12-10, read 2026-12-22). An outside check of
+   * 2026-12-22 found this provider redeeming the configured one for as long
+   * as it lived (0006 §AG). In memory only, for one pass: each pass still
+   * starts from the token stored at consent, and keeping a grant alive past
+   * that token's 90 days means storing the successor, which ADR-0052's first
+   * rule does not allow for Microsoft today.
    */
   private refreshTokenToRedeem: string | undefined;
   private refreshPromise: Promise<OAuth2Token> | null = null;
