@@ -117,10 +117,14 @@ const LIVE = 'ownpace-live';
 const CASE_MS = 60_000;
 const PGLITE_CASE_MS = 180_000;
 
-/** The public origin in the fixture's `.env`, and the site's port and bind: never printed. */
+/**
+ * The public origin in the fixture's `.env`, and the site's port and bind: never printed. The bind
+ * is an example, the repository's documented placeholder for a mesh address (an address that was
+ * not an example).
+ */
 const APP_HOST = 'app.example.test';
 const WWW_PORT = '3917';
-const WWW_BIND = '100.64.9.2';
+const WWW_BIND = '100.64.0.1';
 /** Values that must never be printed, with or without -v. */
 const SECRETS = {
   POSTGRES_PASSWORD: 'pg-sentinel-58d1c0',
