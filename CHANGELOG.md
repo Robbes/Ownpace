@@ -4,6 +4,27 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **A deploy of live that checks itself: `deploy-check.sh before`, `after`, `afternoon` and
+  `hold`** (workplan 0187; the owner, 2026-12-21: *"The deployment now costs a lot of steps, that I
+  copy paste. Can you perhaps merge most of the steps into one or a few scripts, or remove steps
+  that are no longer needed?"*). Live's deploy ran from a sheet of some 37 blocks, each with its
+  expected output written out by hand and read back against prose. `deploy/compose/deploy-check.sh`
+  works every expectation out itself, from the tag and its message, `deploys.log`, the copy's note,
+  the tag's own files, `.env`'s keys and the running stack, and prints one line per check, at most
+  90 characters, `ok` or `STOP` and why, then `ALL OK (<n> checks)` or `STOP: <k> of <n> checks
+  failed`, exit 0 only when every check is ok; `-v` says what a stopped check read. `before <tag>`
+  (22 checks, ending with the deploy's own dry run) runs right before the deploy, `after <tag>` (20)
+  right after it, and `afternoon <tag>` (8) after the first daily duties; `hold` reads the hold and
+  the drain. It never prints a value from `.env`, a key or its id, an address or a count of
+  visitors, and it writes one line: `after` cites the Release run, what proved the tag and the
+  waiver in `deploys.log`, once. The images a release builds on this machine are no longer built
+  by hand before the hold (`deploy-live.sh` builds them since alpha.34), and the visits are no
+  longer counted by hand after the deploy (the box checks count them every ten minutes): the
+  steps are eleven, in docs/managed-bring-up.md, *A deploy, step by step*. The deploy that brings
+  the script runs `before` from the tag's copy, through a pipe.
+
 ## [0.2.0-alpha.37] - 2026-12-21
 
 The release testers start on. The texts they accept are approved for the Alpha at 1.0, with four

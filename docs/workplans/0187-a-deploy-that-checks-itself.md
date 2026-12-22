@@ -1,0 +1,164 @@
+# Workplan 0187 — A deploy that checks itself
+
+> **In one line:** Live's deploy ran from a sheet of some 37 pasted blocks whose expected output was written out by hand; `deploy-check.sh before`, `after` and `afternoon` work out every expectation from the tag, deploys.log, the copy's note and the stack, and print one short line per check, `ok` or `STOP`.
+
+## Status — 2026-12-22 (update this block at the end of every session)
+
+**2026-12-22: T1 to T5 built, for the release after alpha.37.** `deploy/compose/deploy-check.sh`
+runs four phases from live's checkout: `before <tag>` (22 checks, the sheet's 0a, 0b, 0d, 0e, 2d,
+2e and 3, with 1 and 2's hold and drain), `after <tag>` (20 checks, 5, 6a to 6f, 6h and 6i, and
+6g's count of organisations; it writes 6d's line in deploys.log, once), `afternoon <tag>` (8
+checks, 7c and 7d, with 7's hold lifted and R2's runner on again) and `hold` (1 and 2, and 7).
+Each prints one line per check, at most 90 characters, and `ALL OK (<n> checks)` or
+`STOP: <k> of <n> checks failed` last; -v says, under each STOP, what that check read.
+`scripts/a-deploy-that-checks-itself.unit.test.ts` holds it: 41 cases on a real git origin with
+three annotated releases, the real `copy-before-update.sh` and `check-env-agreement.sh`, and the
+statements every phase sends replayed on PGlite with both migration chains applied. Before the
+script existed the file could not set up; against a script that does nothing, 38 of its first 39
+cases failed (the one that passed holds that `before`, `afternoon` and `hold` write nothing). All
+41 pass. Nothing here ran against a real Docker or a real live: every container, journal and
+database answer in the tests is a stub's. Left: T6, the first deploy with it, which runs `before`
+from a pipe (§6), and T7, what that first real run shows.
+
+| Task | State | Note |
+|---|---|---|
+| T1 `before <tag>` | ✅ Built 2026-12-22 | S. The checkout and deploys.log, the tag and its message, the shell, `.env`'s keys, the runner, the timers and duties, the copy and the take's dry run, the hold, the database, the images, the site, the worker's size, the app, the credentials and keys, the deploy's dry run. |
+| T2 `after <tag>`, and 6d's one line | ✅ Built 2026-12-22 | S. The deploy, the copy, the containers and their images, the site and every file it serves, the migrations, pg-boss, row security, the queues, the tick, the sign-in service, the credentials and keys, the visits; the Release cited once. |
+| T3 `afternoon <tag>` and `hold` | ✅ Built 2026-12-22 | S. The first daily duties since the deploy, the hold lifted, the runner on, the copy kept and why or deleted and by whom, the queues; the hold and the drain. |
+| T4 The guard | ✅ Written 2026-12-22 | S. `scripts/a-deploy-that-checks-itself.unit.test.ts`, 41 cases. |
+| T5 The docs | ✅ Written 2026-12-22 | S. docs/managed-bring-up.md, *A deploy, step by step*; the runbook's Upgrade; docs/release.md §5; the changelog. |
+| T6 The first deploy with it | 📋 The next deploy | S. From alpha.37, whose checkout has no copy of the script: `before` from the tag's copy, through a pipe (§6). |
+| T7 What the first real run shows | ⏳ The owner's run | S. A check a stub answered and live answers otherwise is fixed in the script, with a case. |
+
+## 1. Why
+
+The owner, 2026-12-21: *"The deployment now costs a lot of steps, that I copy paste. Can you
+perhaps merge most of the steps into one or a few scripts, or remove steps that are no longer
+needed?"*
+
+Live's deploy of alpha.37 (alpha.33 to alpha.37, 2026-12-22) ran from a sheet of about 37 blocks
+of bash, grouped into ten pastes, each block with the output it should print written out beside
+it. The owner pasted each from a phone-sized terminal and sent the output back, where it was read
+against the sheet's prose, line by line. A paste of some 20 KB was cut off on its way into the
+terminal, and an old terminal session was found stuck in a paste cut off the same way. Every value
+the sheet expected was one the machine can work out itself, or a rule the repository already
+states: the tag's object, commit, version and message; the last deploy that took; the copy's note
+and what the take would do with it; the last file of each migration chain at a tag; pg-boss's
+schema version at a tag; the images a tag's `managed.yml` and `www.yml` name; the worker's size
+from `MAX_PASSES_IN_FLIGHT`; the pages `site/dist` holds. Writing them out by hand for each release
+was the work, and reading the output against them was the owner's.
+
+## 2. What it does
+
+```bash
+cd ~/ownpace-live
+./deploy/compose/deploy-check.sh before <tag>      # right before the deploy
+./deploy/compose/deploy-check.sh after <tag>       # right after it, and ten minutes on
+./deploy/compose/deploy-check.sh afternoon <tag>   # after the first daily duties since
+./deploy/compose/deploy-check.sh hold              # the hold and the drain, any time
+```
+
+**What it prints.** One line per check, made for a phone: `ok   <check>: <what it found>` or
+`STOP <check>: <why>`, at most 90 characters, then `ALL OK (<n> checks)` or
+`STOP: <k> of <n> checks failed`. Exit 0 only when every check is ok. With `-v`, under each STOP,
+what that check read, folded and indented. Never a value from `.env` (a check names the key), a
+key or a key's id (compared, never shown), an address or the site's port, a count of visitors or
+of stored credentials, a package list, the name of the machine a journal line was written on, or
+the home directory. What a script it runs says passes through `own-addresses.sh`'s filter before
+-v shows it.
+
+**What it writes.** One line, once: `after`, when the deploy of the tag took, appends to
+deploys.log the line that cites what proved the tag (docs/release.md §5), from the tag's message:
+`# <UTC time> <tag> <commit>: Release run <url>; Proved by: <what>[; <waiver>]`. Every reader of
+deploys.log skips a `#` line. A second run finds it and adds none. Every statement it sends the
+database is a SELECT, as the image's owner over the postgres container's own socket.
+
+**A check that stops itself is a STOP.** Each runs in a subshell; one that ends without saying ok
+or STOP says that it stopped (hard rule 9). A database, Docker or journal that cannot be read is a
+STOP for every check that needed it, never an ok.
+
+## 3. Where each expectation comes from
+
+| Phase | Check | Expected, and where from |
+|---|---|---|
+| before | checkout, last deploy | A clean tree at the commit deploys.log's last `took` line names; that line the last deploy line. |
+| before | tag | release-tag.sh's rule (on origin, the same object here, annotated, `v`, its package.json's version, what live is kept by), and its message naming a Release run and what proved it. |
+| before | node and pnpm, this shell | The tag's `engines.node` and `packageManager`; no `OWNPACE_JOB_RUNNER`, `COMPOSE_FILE` or `COMPOSE_ENV_FILES` in the shell; a umask that lets others read the site the deploy builds. |
+| before | runner | No `actions.runner.*` unit active (the CI runner shares the machine's Docker). |
+| before | .env, .env readers | The keys the bring-up and the api need set, `SECRET_ENCRYPTION_KEY_PREVIOUS` empty, mode 600, no key the tag's worker reads set to a comment (the bring-up's `worker_env_fit`); `check-env-agreement.sh` passes. |
+| before | timers, daily duties | Both user timers active; the duties' last run passed, within 26 hours (the box checks' rule). |
+| before, after, afternoon | copy | Its note's header readable, its directory holding exactly the files the note names, `from=` the release deploys.log says ran when it was taken, `before=` the next deploy logged (or `from=`'s own tag, for a key rotation's copy); its day, and the day the daily duties delete it at the latest. |
+| before | copy take | `copy-before-update.sh take --dry-run <tag>` keeps it, or would take one. |
+| before, hold | hold | One open, begun after the last deploy took, at least `DEPLOY_LIVE_QUIET_MINUTES` old, nothing in flight, no pg-boss job waiting: deploy-live.sh's own count. |
+| before | migrations, pg-boss | Each chain's last applied file the running release's last; pg-boss's schema the running release's `PG_BOSS_SCHEMA_VERSION`. |
+| before | images | Every image the running release and the copy's release run, by name, here: the way back runs on them. |
+| before | site, worker size, app | The site on the image the running release's `www.yml` names, healthy, its config readable by uid 101; the worker's size (`.env`'s or the rule's) within the machine's; `/api/version` through the front naming the running release. |
+| before, after | credentials, keys | `operator.sh secrets`: every row read, none under a previous key, no previous key; `rotate-secret-key.sh check`: the api and the worker hold the key `.env` names, the one the rows are under. |
+| before | dry run | `deploy-live.sh --dry-run <tag>` passes; one-way or reversible, and the images it would build first, said. |
+| after | deploy, checkout | deploys.log's last line the tag's `took`; the checkout clean at its commit. |
+| after | api and worker, worker size, images, site | `OPENMIG_COMMIT` the tag's, the jobs on the runner job-runner.sh reads, both healthy; the worker at its size; the database, the pooler and the sign-in service on the images the tag's `managed.yml` names; the site on the image its `www.yml` names, healthy, started in this deploy's hold, no process as root. |
+| after | site pages | Every file of `site/dist` served on loopback byte for byte; every page stamped `v<version> · <commit>`; the home page sent the strict policy `www-nginx.conf` states. |
+| after | migrations, pg-boss, row security | Each chain ending at the tag's last file; every file the tag adds over the release before applied after the hold began; pg-boss's schema the tag's; every table the tag's migrations FORCE row security on forced. |
+| after | jobs, tick, schema refusals | `operator.sh jobs`: every queue made, none with a failed run; the tick's beat within five minutes (`TICK_LATE_AFTER_MS`); no `pg-boss schema version` refusal in the worker's and the api's logs since the hold began. |
+| after | sign-in service | `setup-zitadel.sh --count-organisations`: one organisation. |
+| after, afternoon | visits | The box checks' `visits:` lines since the deploy, the last one a count (`site-visits.sh --today` exit 0); today's day total in the database; in the afternoon, `totals.tsv` and `trends.html` beside the reports. |
+| afternoon | deploy, hold, daily duties, timers, runner, copy, jobs | Still the tag's `took` and checkout; no hold open, one lifted since the deploy; the duties passed after the deploy; the timers and the runner on; the copy kept (and why) or deleted (and by whom, from the box checks' or the duties' journal); the queues. |
+
+## 4. What stays the operator's, and what goes
+
+**Stays, by hand:** the CI runner off before and on after (`sudo systemctl`: never in a script
+that could run without the operator watching; two one-liners in the steps); the hold on and off,
+in the app; the visits counted by hand right before the deploy (`site-visits.sh`, the sheet's 2b,
+which writes a report and `totals.tsv`: the deploy replaces the site's container and its log);
+the deploy itself; what a browser shows (6g: the sign-in page's support address, the Support
+page, a *Test* per provider); the reads from outside the mesh (8a to 8c, optional).
+
+**Goes:**
+
+- **R1b, the images built by hand before the hold.** `deploy-live.sh` builds the images a tag
+  builds on this machine itself, before anything moves, since alpha.34 (#2413); a run before the
+  hold builds them and stops at *no hold is open*. `before`'s dry-run line says how many it would
+  build.
+- **6i's count by hand after the deploy.** The box checks count today's visits every ten minutes
+  since alpha.37, and the daily duty the rest; `after` reads the box checks' lines and today's
+  day total.
+- **The sheet's per-release prose** (the texts' sentences in 6f, the package lists in 6a and R1b,
+  0c's diff of the two releases): a release's own tests hold its texts and images; `after` holds
+  that the site serves exactly what the tag's build wrote, and the dry run says what is one-way.
+- **0d's reads of what the bring-up or the app already refuse**, or that no rule derives: the
+  Trigger.dev plane and keys (removed in alpha.18; the bring-up removes what is left), the
+  Microsoft tenants' forms (the app refuses them, naming the key),
+  `MAX_MIGRATIONS_PER_ORGANISATION` (the owner's own value), the volume count.
+
+## 5. The steps
+
+docs/managed-bring-up.md, *A deploy, step by step*, has them, eleven steps where the sheet had ten
+pastes of some 37 blocks.
+
+## 6. The first deploy with it
+
+`before` runs the running release's copy of the script, as `deploy-live.sh` runs the running
+release's; alpha.37 has none. Its deploy to the release that brings the script runs the tag's copy
+from git's objects, from live's checkout, with nothing written:
+
+```bash
+cd ~/ownpace-live && git fetch -q --tags origin && git show <tag>:deploy/compose/deploy-check.sh | bash -s -- before <tag>
+```
+
+Read from a pipe, it takes `deploy/compose` under the directory it runs in as its own, and
+sources the helpers there, alpha.37's, which carry every function it uses. `after` and `afternoon`
+run from the checkout, at the tag by then.
+
+## 7. Open questions
+
+1. **The credentials' count before and after.** The sheet held 6h's count of stored credentials to
+   2e's. The script keeps nothing between phases (it writes one line, §2), so `after` reads the
+   same verdict again (every row read, under the key `.env` names, none under another) and does
+   not compare the count. A private file of counts between `before` and `after` would; the owner
+   decides whether it is worth a second write.
+2. **`check-env-agreement.sh` stops a deploy now.** On the sheet it informed (0d, the owner's yes
+   of 2026-12-06: the next alpha wires it in only if it passes on live's `.env`, which it did at
+   alpha.33 and alpha.37). `before` says STOP when it does not pass. Keep, or let it inform?
+3. **The count by hand before the deploy (2b)** stays a command of its own, because it writes.
+   `deploy-live.sh` could run it right before the site step, inside the hold; that is a change to
+   the deploy, not to its checks.

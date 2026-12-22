@@ -488,7 +488,18 @@ script is
 `deploy/compose/deploy-live.sh <tag>`, run from `~/ownpace-live` with the hold
 on and the drain done. The steps, and what the script refuses and checks, are
 in [managed-bring-up.md](./managed-bring-up.md#updating-a-running-deployment),
-*`ownpace-live`: a release tag, with `deploy-live.sh`*.
+*`ownpace-live`: a release tag, with `deploy-live.sh`*, and step by step in its
+*A deploy, step by step*.
+
+Most of this list is read by `./deploy/compose/deploy-check.sh` (workplan
+0187): `before <tag>` right before the deploy (the shell's Node and pnpm, the
+tag and the Release run its message names, the hold and the drain, the copy,
+the dry run), `after <tag>` right after it (what runs, what the site serves,
+the migrations, the jobs, the credentials and the visits), and `afternoon
+<tag>` after the first daily duties. Each prints one line per check and ends
+`ALL OK (<n> checks)`, or `STOP: <k> of <n> checks failed` and exits 1. `after`
+writes the citation this list asks for: one `#` line in `deploys.log` with the
+Release run, what proved the tag and the waiver, from the tag's message, once.
 
 - [ ] **The shell you deploy from runs Node 26.** In that shell,
       as yourself, in `~/ownpace-live`: `command -v node` names the node the
