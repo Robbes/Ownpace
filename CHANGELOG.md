@@ -4,6 +4,18 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+## [0.2.0-alpha.40] - 2026-12-23
+
+The sign-in moves out of the browser's storage into a cookie no script can read, and the sign-out
+ends the identity provider's session by a redirect no script reads (workplan 0158 T2). The identity
+provider is Zitadel v4.23.2, with two security fixes. A pass stores Microsoft's new refresh token
+where the grant it read is kept, so a Microsoft grant no longer ends 90 days after consent
+(ADR-0052 amended). Invitations and role changes are recorded in the audit log. The self-hosted
+runner takes only the jobs on its own list, once the owner installs its hook. A large file
+rewritten on Nextcloud no longer records the version it replaced. No migration of the ledger or the
+managed database since alpha.39, and no job schema version (49) or pg-boss version moved; the
+identity provider's database moves one way with Zitadel.
+
 ### Added
 
 - **An invitation and a role change are recorded** (workplan 0137 T4, open question 4). Beside
