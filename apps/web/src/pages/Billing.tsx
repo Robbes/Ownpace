@@ -37,7 +37,8 @@ import TierPick from '../components/TierPick.tsx';
 import YearAhead from '../components/YearAhead.tsx';
 import Withdrawal from '../components/Withdrawal.tsx';
 import InvoiceDownload from '../components/InvoiceDownload.tsx';
-import { INVOICE_DETAILS_ANCHOR, useBroughtIntoView } from '../components/InvoiceDetailsFirst.tsx';
+import { INVOICE_DETAILS_ANCHOR } from '../components/InvoiceDetailsFirst.tsx';
+import { useBroughtIntoView } from '../components/BroughtIntoView.tsx';
 import { DataTypeIcon, ICON_OF_DOMAIN } from '../components/icons/data-type-icons.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { fetchProgress } from '../services/progress-service.ts';
@@ -112,7 +113,7 @@ const InvoiceDetailsCard: React.FC<{ free: boolean }> = ({ free }) => {
   // Opened at from a refused yes (0111 decision 14): `/billing#invoice-details`.
   const cardRef = React.useRef<HTMLDivElement>(null);
   const headingRef = React.useRef<HTMLHeadingElement>(null);
-  useBroughtIntoView(cardRef, headingRef);
+  useBroughtIntoView(INVOICE_DETAILS_ANCHOR, cardRef, headingRef);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['billing-party'],
@@ -240,7 +241,7 @@ const InvoiceDetailsCard: React.FC<{ free: boolean }> = ({ free }) => {
 
   return (
     // The anchor a refused yes links to (InvoiceDetailsFirst, 0111 decision 14).
-    <div ref={cardRef} id={INVOICE_DETAILS_ANCHOR} className="bg-white rounded-lg border border-gray-200 scroll-mt-4">
+    <div ref={cardRef} id={INVOICE_DETAILS_ANCHOR} className="bg-white rounded-lg border border-gray-200 scroll-mt-20">
       <div className="px-6 py-4 border-b border-gray-200">
         <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-gray-900">
           {t('billing.party.title')}

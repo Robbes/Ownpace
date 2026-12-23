@@ -1299,7 +1299,15 @@ paths:
         still contain it ages out — a further `backupRetentionDays` — and that
         is when the erasure actually completes. `erasureCompletesText` is the
         same thing as a sentence, in both languages, for showing to the
-        customer. Backups are not edited retrospectively; they expire.
+        customer. Backups are not edited retrospectively; they expire. During
+        the Alpha there are none, and the sentence says so, apart from the one
+        copy before each update; the two dates are reckoned the same way.
+
+        The operator is mailed afterwards (workplan 0144 T8): two steps of the
+        erasure are theirs to take by hand, the sign-in accounts and, during
+        the Alpha, Google's list of test users. The mail names the organisation
+        by its id, the day, and the sign-in subjects, and no name or address.
+        It never changes this answer. `GET /closure` reads the answer back.
       requestBody:
         required: true
         content:
@@ -1363,17 +1371,46 @@ paths:
                       permission sitting unused, a live app password is a
                       working way in.
                     properties:
-                      en: { type: array, items: { type: object } }
-                      nl: { type: array, items: { type: object } }
+                      en: { type: array, items: { $ref: '#/components/schemas/OutlivingAccess' } }
+                      nl: { type: array, items: { $ref: '#/components/schemas/OutlivingAccess' } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Closed already; its window stands until a reopen undoes it.
+          description: Closed already; its window stands until a reopen undoes it (`not_open`).
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
+
+  /api/tenants/{tenantId}/closure:
+    parameters:
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      tags: [Tenants]
+      summary: Whether this tenant is closed, and what its close promised
+      description: |
+        For every member, not only the owner (workplan 0144 T8). The app says
+        at the top of every page that the organisation was closed, and the
+        owner's Team page shows the close's answer again after a reload.
+
+        The days and the sentences are the close's own, read from what it
+        wrote and never reckoned again: a change of the backup retention later
+        does not move a day that was promised.
+
+        `closed: false` and nothing else while it is open, and after a reopen.
+        An organisation that was closed by hand, with no closure recorded,
+        answers `closed: true` with `purgeAfter: null` and no other field,
+        because it was given no days.
+      responses:
+        '200':
+          description: Open, or closed with what the close promised.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrganisationClosure' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /api/tenants/{tenantId}/reopen:
     parameters:
@@ -1399,10 +1436,10 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Not closed, or the window has already passed.
+          description: Not closed, or the window has already passed (`cannot_reopen`).
           content:
             application/json:
-              schema: { type: object }
+              schema: { $ref: '#/components/schemas/Error' }
 
   /api/tenants/{tenantId}/notifications:
     parameters:
@@ -11003,6 +11040,73 @@ components:
               code: { type: string, pattern: '^[a-z][a-z0-9_]{0,47}$' }
             required: [reference, code]
 
+    OrganisationClosure:
+      type: object
+      description: |
+        Whether an organisation is closed, and what its close promised
+        (workplan 0144 T8). Every field but `closed` is absent while it is
+        open; the fields a close answered with are those of `POST /close`.
+      required: [closed]
+      properties:
+        closed: { type: boolean }
+        closedAt:
+          type: [string, 'null']
+          format: date-time
+          description: The moment of the close. Null when none was recorded.
+        purgeAfter:
+          type: [string, 'null']
+          format: date-time
+          description: >-
+            When the live database stops holding this tenant's data. Null when
+            the organisation was closed by hand and given no day.
+        windowDays: { type: integer, enum: [0, 7, 30, 90] }
+        backupsExpireAt:
+          type: string
+          format: date-time
+          description: When the erasure completes, as the close said it.
+        backupRetentionDays:
+          type: integer
+          description: The retention the close promised, not the setting of today.
+        erasureCompletesText:
+          type: object
+          description: The same promise as a sentence.
+          properties:
+            en: { type: string }
+            nl: { type: string }
+        canReopenUntil:
+          type: [string, 'null']
+          format: date-time
+          description: Null when the window was 0. An owner may reopen until this moment.
+        outlivingAccess:
+          type: object
+          description: >-
+            What keeps working after the erasure and only they can end, with
+            where to end it, credentials first.
+          properties:
+            en: { type: array, items: { $ref: '#/components/schemas/OutlivingAccess' } }
+            nl: { type: array, items: { $ref: '#/components/schemas/OutlivingAccess' } }
+        neverTouched:
+          type: object
+          description: >-
+            What an erasure never touches: the accounts at both providers and
+            what is in them. `boundaries` is the English in parts, for a caller
+            that lays it out itself.
+          properties:
+            en: { type: string }
+            nl: { type: string }
+            boundaries: { type: array, items: { type: object } }
+    OutlivingAccess:
+      type: object
+      required: [id, category, heading, body, where]
+      properties:
+        id: { type: string }
+        category:
+          type: string
+          enum: [credential, consent]
+          description: An app password they gave, or a permission in their provider's console.
+        heading: { type: string }
+        body: { type: string }
+        where: { type: string, description: Where to end it. }
     AccountClosed:
       type: object
       description: |

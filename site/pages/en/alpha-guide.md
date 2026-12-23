@@ -151,9 +151,12 @@ We help you personally.
 
 You may stop at any time.
 
-- **Ask us to close your account,** by email or with *Report a problem*. There is no button for it
-  yet. Choose when your data is erased: at once, or after 7, 30 or 90 days. We close your account
-  within 7 days, and tell you the date on which your data will be erased.
+- **Close your account yourself.** In the app, at the bottom of the *Team* page, under *Close this
+  organisation*. The owner of the organisation can do that. Choose when your data is erased: at
+  once, or after 7, 30 or 90 days. The page then tells you the date. Until that date you can
+  reopen it on the same page, unless you chose at once.
+- **Or ask us,** by email or with *Report a problem*, and name when your data should be erased. We
+  close your account within 7 days, and tell you the date.
 - **What stays.** The copies at your new provider, and your old account.
 - **What you withdraw yourself.** Access you created yourself at a provider, such as an app
   password or the permission at Microsoft or Dropbox. We tell you which.

@@ -4366,11 +4366,12 @@ terms §11 true in the alpha is an operator command.
   organisation's page under Support, for an operator at a browser rather than at the machine,
   and a reopen while the window is open. Both go through the functions the routes above call
   (`runCloseCommand`, `reopenAccount`), and the list of organisations says which ones nobody uses
-  (managed migration 0060). The owner's own screen stays 0144 T8.
+  (managed migration 0060). The owner's own screen is 0144 T8, built 2026-12-23.
 - **The identity provider's account.** The runbook's *Tenant offboarding* gains 0135 T8's step
   after the purge. Until 0135 T8's script exists, the owner removes the account in the console.
 - **The path a tester takes.** T2 says it: ask the owner through the report form or the support
-  address, and choose a window. The owner closes within a stated number of days.
+  address, and choose a window. The owner closes within a stated number of days. Since 0144 T8 an
+  organisation's own owner can also press it, on the Team page, and the operator is mailed.
 - **The end of the alpha** (0131 T4, option a) uses the same command for every organisation.
 
 **Guard.** `apps/api/src/scripts/an-account-a-tester-can-end.integration.test.ts` fails today,

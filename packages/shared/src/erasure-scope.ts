@@ -68,7 +68,7 @@ const BOUNDARIES: readonly BoundaryCopy[] = [
       heading: 'Waar uw gegevens vandaan kwamen',
       body:
         'Wij hebben daar nooit iets verwijderd. Niet tijdens de migratie, niet aan het eind ervan ' +
-        'en niet wanneer u uw account opzegt — het enige wat dit product ooit met een bron doet, ' +
+        'en niet wanneer u uw account sluit — het enige wat dit product ooit met een bron doet, ' +
         'is die lezen. Wat daar staat, blijft precies zoals het is, en het is niet aan ons om het ' +
         'weg te halen.',
     },
@@ -90,7 +90,7 @@ const BOUNDARIES: readonly BoundaryCopy[] = [
       heading: 'Waar uw gegevens naartoe zijn gegaan',
       body:
         'De e-mail, agenda’s, contacten en bestanden die wij hebben gekopieerd, staan in uw ' +
-        'eigen systeem, in uw eigen account, en die blijven daar. Het opzeggen van uw account ' +
+        'eigen systeem, in uw eigen account, en die blijven daar. Het sluiten van uw account ' +
         'komt niet aan uw nieuwe postvak en verwijdert daar geen enkel bericht. Wat wij wissen is ' +
         'onze REGISTRATIE van de migratie — de lijst van wat waarheen is gekopieerd, en alles ' +
         'wat wij hebben opgeslagen om te kunnen kopiëren — niet de kopieën zelf.',

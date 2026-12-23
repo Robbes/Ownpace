@@ -96,6 +96,9 @@ const LAYOUT = {
   // The organisation's address changes, which the person's page reads (0168
   // §6.3): none, as most organisations have, and as the UI smoke answers.
   'GET /api/address-changes': { rows: [], door: 'api', file: null },
+  // Whether the organisation was closed, which the line above every page reads
+  // (workplan 0144 T8): it was not, so that line is not there.
+  [`GET /api/tenants/${TENANT}/closure`]: { closed: false },
   'GET /api/auth/mode': { mode: 'local', acceptsSeedToken: true },
   // The paste box hands its token to the API once and is answered with the
   // sign-in cookie (workplan 0158 T2). Nothing here reads a cookie, so the

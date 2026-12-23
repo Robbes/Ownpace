@@ -369,7 +369,7 @@ describe('Sync now, a queue never made, and the close', () => {
         closedBy: 'tester',
         via: 'screen',
         closedAt: new Date(),
-        backupRetentionDays: 7,
+        copies: { backupRetentionDays: 7, alpha: false },
       },
       { cancelRun },
     );

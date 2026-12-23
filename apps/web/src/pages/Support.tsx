@@ -1458,9 +1458,9 @@ async function readTheChangeBack(client: QueryClient, tenantId: string): Promise
  * CLOSING AN ORGANISATION FROM ITS PAGE (workplan 0139 T7 (b)).
  *
  * The close `operator.sh close` makes, through the same function on the API
- * (`closeAccount`): for a tester who asked to end their account and cannot
- * press their own Close (0144 T8 is that screen, and it is not built), or an
- * organisation nobody uses. The API decides who may: a subject who is not an
+ * (`closeAccount`): for somebody who asked us to end their account rather than
+ * press Close themselves (0144 T8, `CloseOrganisation`), or an organisation
+ * nobody uses. The API decides who may: a subject who is not an
  * operator gets "not found", and this section is only reached from a page the
  * same rule already served.
  *

@@ -1109,3 +1109,39 @@ describe('money to give back — addressed to the operator, in English (0111; 20
     expect(renderEvent(event, 'nl')).toEqual(renderEvent(event, 'en'));
   });
 });
+
+describe('an organisation its owner closed — addressed to the operator, in English (0144 T8)', () => {
+  const base = { kind: 'organisation_closed', organisationId: 'org-1', subjects: ['sub-1', 'sub-2'] } as const;
+  const closed = { ...base, windowDays: 30, erasedFrom: '2027-01-22' } as const;
+
+  it('says the day, and the two steps by hand, each account with its command', () => {
+    const { subject, body } = renderEvent(closed, 'en');
+    expect(subject).toBe('Ownpace — an organisation was closed by its owner');
+    expect(body).toContain('Organisation: org-1');
+    expect(body).toContain('Its data is erased on 2027-01-22 (they chose 30 days). Until then its owner can reopen it');
+    const google = body.indexOf("1. Google's list of test users");
+    const accounts = body.indexOf('2. The sign-in accounts');
+    // Google first: an account that is still there says whose address it was.
+    expect(google).toBeGreaterThan(-1);
+    expect(accounts).toBeGreaterThan(google);
+    expect(body).toContain('./deploy/compose/idp-strays.sh --subject sub-1 --remove\n./deploy/compose/idp-strays.sh --subject sub-2 --remove');
+    expect(body).toContain('Tenant offboarding, section 4');
+  });
+
+  it('for 0 days: within the hour, and no way back', () => {
+    const { body } = renderEvent({ ...closed, windowDays: 0, erasedFrom: '2026-12-23' }, 'en');
+    expect(body).toContain('erased by the next purge, within the hour. That cannot be undone.');
+    expect(body).not.toMatch(/reopen|2026-12-23/);
+  });
+
+  it('says so when nobody ever signed in to it', () => {
+    const { body } = renderEvent({ ...closed, subjects: [] }, 'en');
+    expect(body).toContain('2. No sign-in account: nobody signed in to it.');
+    expect(body).not.toContain('idp-strays.sh');
+  });
+
+  it('is in English whatever language is asked for, and does not say to open the app', () => {
+    expect(renderEvent(closed, 'nl')).toEqual(renderEvent(closed, 'en'));
+    expect(renderEvent(closed, 'en').body).not.toMatch(/open the app/i);
+  });
+});

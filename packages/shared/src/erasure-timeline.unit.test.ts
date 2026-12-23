@@ -8,7 +8,9 @@
  * restore their data from a backup. So the tests below care most about the
  * things that would make it a lie — a backup window measured from the wrong
  * moment, a zero-retention deployment claiming a second date it does not have,
- * and a misconfigured window silently defaulting instead of refusing.
+ * and a misconfigured window silently defaulting instead of refusing. And, since
+ * an owner reads it on their own screen (workplan 0144 T8), backups named to
+ * somebody whose Alpha conditions say that none are made.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -18,6 +20,7 @@ import {
   erasureTimeline,
   erasureTimelineText,
 } from './erasure-timeline.ts';
+import { renderEvent } from './notifications.ts';
 
 const CLOSED_AT = new Date('2026-08-18T09:30:00.000Z');
 
@@ -142,5 +145,42 @@ describe('erasureTimelineText', () => {
   it('names the number of days, so the promise can be checked against the schedule', () => {
     expect(erasureTimelineText(t, 'en')).toContain('7 days');
     expect(erasureTimelineText(t, 'nl')).toContain('7 dagen');
+  });
+
+  describe('during the Alpha, which makes no backups', () => {
+    const inTheAlpha = (locale: 'en' | 'nl', days = 7) =>
+      erasureTimelineText(erasureTimeline({ closedAt: CLOSED_AT, windowDays: 30, backupRetentionDays: days }), locale, {
+        alpha: true,
+      });
+
+    /** The mail that let them in, which says it first. */
+    const theMail = (locale: 'en' | 'nl') =>
+      renderEvent(
+        { kind: 'access_granted', organisation: 'Familie de Vries', appUrl: 'https://app.example.test', email: 'stranger@example.test', alpha: true },
+        locale,
+      ).body;
+
+    it.each([
+      ['en', /There are no backups, apart from one copy before each update, kept up to 7 days\./],
+      ['nl', /Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens 7 dagen wordt bewaard\./],
+    ] as const)('says so in the words of the mail that let them in, in %s', (locale, words) => {
+      expect(inTheAlpha(locale)).toMatch(words);
+      expect(theMail(locale)).toMatch(words);
+      expect(inTheAlpha(locale), 'no backup that expires').not.toMatch(/expire|verlopen|still contain|nog bevatten/i);
+    });
+
+    it('promises the same two days as anywhere else', () => {
+      for (const locale of ['en', 'nl'] as const) {
+        expect(inTheAlpha(locale).match(/\d{4}-\d{2}-\d{2}/g)).toEqual(['2026-09-17', '2026-09-24']);
+        expect(erasureTimelineText(t, locale).match(/\d{4}-\d{2}-\d{2}/g)).toEqual(['2026-09-17', '2026-09-24']);
+      }
+    });
+
+    it('names the days this deployment keeps the copy, and none where it keeps none', () => {
+      expect(inTheAlpha('nl', 5)).toContain('hoogstens 5 dagen');
+      expect(inTheAlpha('en', 0)).toBe(
+        erasureTimelineText(erasureTimeline({ closedAt: CLOSED_AT, windowDays: 30, backupRetentionDays: 0 }), 'en'),
+      );
+    });
   });
 });

@@ -715,6 +715,35 @@ describe('purging a tenant', () => {
     expect(left.rows.map((r) => r.user_id)).toEqual(['sub-both', 'sub-nobody', 'sub-staying']);
   });
 
+  /**
+   * Google's list of test users is the operator's to clear by hand (the
+   * runbook's Tenant offboarding, section 4), and an address nobody wrote down
+   * is found by what the service no longer knows. So the statement printed
+   * there has to name every address still in use, wherever it is kept, and
+   * none of an organisation that was erased.
+   */
+  it("the runbook's statement names every address still known, and none of the organisation erased", async () => {
+    const runbook = readFileSync(join(ROOT, 'docs', 'operator-runbook.md'), 'utf8');
+    const from = runbook.indexOf('**Their Google addresses, while the Google client is in Testing.**');
+    expect(from, "the runbook has no paragraph on Google's list of test users").toBeGreaterThan(-1);
+    const statement = /<<'SQL'\n([\s\S]*?)\nSQL\n/.exec(runbook.slice(from, runbook.indexOf('\n**', from + 2)))?.[1];
+    expect(statement, 'and no statement under it').toBeTruthy();
+    const known = async () => (await conn.query<Record<string, string>>(statement!)).rows.map((r) => Object.values(r)[0]);
+
+    // The account each migration reads, as the form stores it; a login that is no address is passed over.
+    await conn.query(`UPDATE mailbox SET primary_address = 'Oma.Leaving@Gmail.example ' WHERE id = $1`, [SRC]);
+    await conn.query(`UPDATE mailbox SET primary_address = 'Oma.Staying@Gmail.example' WHERE id = $1`, [SRC2]);
+    await conn.query(`UPDATE mailbox SET primary_address = 'mail123456' WHERE id = $1`, [DST2]);
+    const staying = ['anna-staying', 'asker-staying', 'owner-staying'].map((who) => `${who}@example.test`);
+    const leaving = ['anna-leaving', 'asker-leaving', 'owner-leaving'].map((who) => `${who}@example.test`);
+    const everybody = [...staying, ...leaving, 'oma.leaving@gmail.example', 'oma.staying@gmail.example'];
+    expect((await known()).sort()).toEqual(everybody.sort());
+
+    await closeTenant(db, LEAVING, 0, 'owner@acme.example', NOW);
+    await purgeTenant(db, LEAVING, NOW);
+    expect((await known()).sort()).toEqual([...staying, 'oma.staying@gmail.example'].sort());
+  });
+
   it('leaves the OTHER tenant completely untouched', async () => {
     // Snapshot and compare, rather than asserting every table HAS a row for the
     // staying tenant. The first version did the latter and failed on tables the

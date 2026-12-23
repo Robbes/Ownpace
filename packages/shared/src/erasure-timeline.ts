@@ -47,6 +47,11 @@
  * from the purge rather than from the request, because a backup taken the hour
  * before the purge is the last one that can contain anything.
  *
+ * During the Alpha it does not speak of backups that expire at all: there are
+ * none, and the Alpha conditions §6 say so beside the one copy made right
+ * before each update (workplan 0144 T8). `erasureTimelineText` says it in the
+ * words of that paragraph; the dates are the same either way.
+ *
  * Bilingual, adjacent, per `docs/i18n-prose-boundary.md` class 4 — this is
  * prose we author, shown to a customer at the moment they ask us to forget
  * them, and `apps/selfhost` needs it as much as the console does.
@@ -180,8 +185,17 @@ function day(d: Date): string {
  * The zero-backup case gets its own sentence rather than a second date equal
  * to the first, because "and from our backups by the same day" reads as an
  * evasion even when it is true.
+ *
+ * And so does the Alpha (`alpha`), where the days kept are one copy's, made
+ * right before an update: "backups that still contain it" would tell somebody
+ * who accepted *We make no backups* that there are some. In the words the mail
+ * that let them in uses (`grantedAlpha`), so all three places say one thing.
  */
-export function erasureTimelineText(t: ErasureTimeline, locale: RefusalLocale): string {
+export function erasureTimelineText(
+  t: ErasureTimeline,
+  locale: RefusalLocale,
+  { alpha = false }: { readonly alpha?: boolean } = {},
+): string {
   const purge = day(t.purgeAfter);
   const backups = day(t.backupsExpireAt);
 
@@ -189,6 +203,12 @@ export function erasureTimelineText(t: ErasureTimeline, locale: RefusalLocale): 
     return locale === 'nl'
       ? `Wij verwijderen uw gegevens op ${purge} uit de actieve dienst. Deze omgeving bewaart geen back-ups, dus daarmee is de verwijdering voltooid.`
       : `We remove your data from the live service on ${purge}. This deployment keeps no backups, so that completes the erasure.`;
+  }
+
+  if (alpha) {
+    return locale === 'nl'
+      ? `Wij verwijderen uw gegevens op ${purge} uit de actieve dienst. Er worden geen back-ups gemaakt, op één kopie vlak voor elke update na, die hoogstens ${t.backupRetentionDays} dagen wordt bewaard. De verwijdering is dus uiterlijk op ${backups} voltooid.`
+      : `We remove your data from the live service on ${purge}. There are no backups, apart from one copy before each update, kept up to ${t.backupRetentionDays} days. So the erasure completes by ${backups}.`;
   }
 
   return locale === 'nl'
