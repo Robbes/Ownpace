@@ -21,7 +21,7 @@ export const en = {
   'verify.didNotComplete': 'The check did not complete.',
   'verify.notAResult':
     'Nothing is known about the migration’s completeness either way; this is not a result.',
-  'verify.restarted': 'The appliance restarted while the check ran. Run it again.',
+  'verify.restarted': 'The check was cut off before it was done. Run it again.',
   'verify.ready': 'This migration is ready to switch.',
   'verify.notReady': 'Not ready to switch yet. See below.',
   'verify.countsOnly': 'No content was compared. This rests on counts and sizes alone.',
@@ -133,7 +133,7 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.didNotComplete': 'De verificatie is niet voltooid.',
   'verify.notAResult':
     'De verificatie is niet afgerond: dit zegt niets over de volledigheid, en is geen resultaat.',
-  'verify.restarted': 'De appliance is herstart terwijl de verificatie liep. Voer hem opnieuw uit.',
+  'verify.restarted': 'De verificatie is afgebroken voordat alles klaar was. Voer de verificatie opnieuw uit.',
   'verify.ready': 'Deze migratie is klaar voor overstap.',
   'verify.notReady': 'Nog niet klaar voor overstap. Zie hieronder.',
   'verify.countsOnly': 'Er is geen inhoud vergeleken. Dit rust alleen op aantallen en groottes.',

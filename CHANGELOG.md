@@ -575,6 +575,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   history calls it *Cut off* (*Afgebroken*), not *Failed*, and says that what it copied is kept. The
   appliance closes the rows its last process left open when it starts.
 
+- **A check that was killed no longer holds its button** (0143). A check whose worker was killed at
+  each of its three attempts said *running* for good, and *Run the check* only joined it, so that
+  migration could not be checked again. After four hours it reads as no check, and a press starts a
+  new one. The page's sentence for a check that is gone named the appliance on the service too.
+
 - **Access that was taken back is not used by a count, a check or a read-back that is running**
   (0108 T8 (c)). A pass asks between items whether it must stop, and stopped within a quarter of a
   minute after somebody withdrew their permission. A count and a check read on to their end, and a

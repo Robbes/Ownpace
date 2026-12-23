@@ -425,7 +425,8 @@ const Verify: React.FC = () => {
           stopPolling();
           setState({ kind: 'error', message: r.error });
         } else if (r.state === 'never-run') {
-          // The appliance restarted mid-run and honestly forgot. Say so rather
+          // The run is gone: the appliance restarted and honestly forgot it, or
+          // managed's was killed, or was of the last 90 days. Say so rather
           // than spinning forever against a run that no longer exists.
           stopPolling();
           setState({ kind: 'error', message: t('verify.restarted') });
