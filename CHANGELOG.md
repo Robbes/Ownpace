@@ -16,6 +16,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
   document's §19 now lists what is watched and what is not (0142 T8).
 
+### Changed
+
+- **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
+  1556706, is registered. `NOTICE`, `TRADEMARK.md` and the README say so, with ®, and every page's
+  footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
+  Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
+
 ## [0.2.0-alpha.41] - 2026-12-23
 
 A new screen's heading takes the keyboard's focus, so a screen reader says which screen opened,

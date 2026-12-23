@@ -7,6 +7,11 @@
  * reads the line from privacy §1 rather than keeping a copy, so the two cannot
  * drift: this file holds that every page carries privacy §1's line, in its own
  * language.
+ *
+ * Since 2026-12-23 it also holds the mark's line (ADR-0040's amendment of that
+ * day): every page's footer says Ownpace® is a registered trademark of the
+ * owner `TRADEMARK.md` names, without saying where (the owner: "leave out the
+ * Benelux mention").
  */
 
 import { describe, it, expect } from 'vitest';
@@ -60,6 +65,19 @@ describe('the company in the footer (0152 T8 (c))', () => {
       expect(footer, `${page.file}: no footer`).toMatch(/^<footer/);
       const line = escaped(whoWeAre(PRIVACY[page.locale] ?? 'privacy.md'));
       expect(footer, `${page.file}: the footer does not name the company as privacy §1 does`).toContain(line);
+    }
+  });
+
+  it("every page's footer marks the name with ® and names the mark's owner as TRADEMARK.md does", async () => {
+    const policy = readFileSync(join(HERE, '..', 'TRADEMARK.md'), 'utf8');
+    const owner = policy.match(/is a registered trademark of \*\*([^*]+)\*\*/)?.[1];
+    expect(owner, 'TRADEMARK.md no longer names the owner of the mark in bold').toBeDefined();
+    const mark = new RegExp(`Ownpace®[^<]{0,60}${owner!.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`);
+    const { rendered } = (await import('./build.mjs')) as unknown as { rendered: Page[] };
+    for (const page of rendered) {
+      const footer = page.html.slice(page.html.lastIndexOf('<footer'));
+      expect(footer, `${page.file}: the footer does not say whose registered trademark Ownpace® is`).toMatch(mark);
+      expect(footer, `${page.file}: the footer names where the mark is registered`).not.toMatch(/Benelux/);
     }
   });
 });

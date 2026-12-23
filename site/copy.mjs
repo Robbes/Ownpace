@@ -61,6 +61,8 @@ export const COPY = {
     footerOss: (p) =>
       `<a href="${p.repository}">Open source</a> under the Apache License 2.0. <a href="${p.selfHost}">Run it yourself</a>, or let us run it.`,
     footerStatus: 'Status',
+    // The mark is registered (ADR-0040, 2026-12-23); the owner: "leave out the Benelux mention".
+    footerMark: 'Ownpace® is a registered trademark of Archico B.V.',
     // A 404 on a site about moving data should reassure before it jokes: the
     // first thing a visitor wonders is whether something of theirs went
     // missing. It did not — nothing here is their data.
@@ -424,6 +426,7 @@ export const COPY = {
       (p) =>
         `<a href="${p.repository}">Open source</a> onder de Apache License 2.0. <a href="${p.selfHost}">Draai het zelf</a>, of laat ons het draaien.`,
     footerStatus: 'Status',
+    footerMark: 'Ownpace® is een geregistreerd merk van Archico B.V.',
     notFound: {
       title: 'Pagina niet gevonden',
       heading: '404 \u2014 Hier staat niets. Zelfs geen kopie!',
