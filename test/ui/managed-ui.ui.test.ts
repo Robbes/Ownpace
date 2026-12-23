@@ -821,6 +821,11 @@ async function openEveryFold(page: Page): Promise<void> {
  * grant page's *Technical details* holds its widest words, the scope's
  * unbroken addresses, and a closed fold is not laid out, so it would never
  * count.
+ *
+ * AND NOTHING STICKS OUT OF ITS CARD (2026-12-23). The page's margin hides
+ * that from the width above: on the second screen of *Start a migration* three
+ * cards had their tick box over their own edge, or past it, in Dutch, with
+ * every measure here passing.
  */
 async function expectItFitsAPhone(page: Page, what: string, phoneWidth = PHONE.viewport!.width): Promise<void> {
   await openEveryFold(page);
@@ -830,6 +835,57 @@ async function expectItFitsAPhone(page: Page, what: string, phoneWidth = PHONE.v
   }));
   expect(width.window, `${what} is wider than a phone, which zoomed out to fit it`).toBe(phoneWidth);
   expect(width.page, `${what} scrolls sideways at ${phoneWidth}px`).toBeLessThanOrEqual(phoneWidth + 1);
+  expect(await whatSticksOutOfItsCard(page), `${what} at ${phoneWidth}px: past the edge of the card it is in`).toEqual([]);
+}
+
+/**
+ * Each control and each line of text that reaches over the side of the card it
+ * is in, its border included: a card is any box with a border on both sides
+ * that neither scrolls nor cuts off what is in it. What is placed over the
+ * page (a menu) is no part of a card.
+ */
+async function whatSticksOutOfItsCard(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found: string[] = [];
+    const shown = (el: Element): boolean => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const isCard = (el: Element): boolean => {
+      const c = getComputedStyle(el);
+      return parseFloat(c.borderLeftWidth) > 0 && parseFloat(c.borderRightWidth) > 0 && c.overflowX === 'visible' && c.display !== 'inline';
+    };
+    /** The nearest card around it, or null: none, or something on the way scrolls, cuts off or is placed by itself. */
+    const cardOf = (el: Element): Element | null => {
+      for (let at: Element | null = el; at; at = at.parentElement) {
+        const c = getComputedStyle(at);
+        if (c.position === 'absolute' || c.position === 'fixed') return null;
+        if (at !== el && isCard(at)) return at;
+        if (at !== el && c.overflowX !== 'visible') return null;
+      }
+      return null;
+    };
+    const look = (what: string, el: Element, rects: DOMRectList): void => {
+      const card = cardOf(el);
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      const border = getComputedStyle(card);
+      const left = box.left + parseFloat(border.borderLeftWidth);
+      const right = box.right - parseFloat(border.borderRightWidth);
+      for (const r of rects) {
+        const past = Math.max(r.right - right, left - r.left);
+        if (r.width > 0 && past > 1) found.push(`${what}: ${Math.round(past)}px`);
+      }
+    };
+    for (const el of document.querySelectorAll('input, select, textarea, button, a, img, svg')) {
+      if (shown(el)) look(`${el.tagName.toLowerCase()} of "${(el.closest('label, li, p, div')?.textContent ?? '').trim().slice(0, 60)}"`, el, el.getClientRects());
+    }
+    const lines = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = lines.nextNode(); n; n = lines.nextNode()) {
+      if (!n.textContent?.trim() || !n.parentElement || !shown(n.parentElement)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      look(`"${n.textContent.trim().slice(0, 60)}"`, n.parentElement, range.getClientRects());
+    }
+    return found;
+  });
 }
 
 /**

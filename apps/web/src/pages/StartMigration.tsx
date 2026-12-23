@@ -1433,9 +1433,10 @@ export const FromStep: React.FC<{
                 }`}
               >
                 <label className="flex flex-1 min-h-[44px] cursor-pointer items-center justify-between gap-3 p-3">
-                  <span className="flex items-center gap-1 font-medium text-gray-900">
-                    <ProviderTile type={provider} role="source" size={48} name={label(provider)} />
-                    {experimental && <ExperimentalTag />}
+                  <span className="flex min-w-0 items-center font-medium text-gray-900">
+                    <ProviderTile type={provider} role="source" size={48} name={label(provider)}>
+                      {experimental && <ExperimentalTag />}
+                    </ProviderTile>
                   </span>
                   <input type="checkbox" checked={on} onChange={() => toggle(provider)} className="h-5 w-5 shrink-0" />
                 </label>

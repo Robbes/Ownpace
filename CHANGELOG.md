@@ -305,6 +305,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   start, from a log that is capped. It asks Docker which keys their containers were started with,
   so it answers the same days later. It prints ids, never a key.
 
+- **Every tick box is inside its card on a phone** (0145 T8 (a)). On the second screen of *Start a
+  migration*, in Dutch, the word *Experimenteel* stood beside a long name and pushed the tick box
+  of three cards over the card's edge. The word now follows the name and goes to the next line with
+  it. The phone checks in the UI tests looked at the page's width only, which the margin hid this
+  from; they now also fail on a control or a line of text that reaches over the edge of its card.
+
 - **The demo's scripts refuse live, run by hand too** (0139). `setup-managed-demo.sh`,
   `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh` make accounts whose
   passwords are in this repository, and nothing stopped one in live's checkout. Each now refuses
