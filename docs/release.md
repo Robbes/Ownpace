@@ -38,8 +38,8 @@ one line per check, `pass` or `refuse`, every reason at once):
   later than the day after.
 - **`main` is green for C:** C's own push run of CI on `main` ran and passed
   `lint`, `unit-tests (all)`, `ui-tests`, the push's one arm64 integration leg
-  and `ci-complete`, none skipped (a docs-only merge skips the suite and still
-  reports success), and C's push run of Security Scan is green. The leg is
+  and `ci-complete`, none skipped (a merge of workplans alone skips the suite and
+  still reports success), and C's push run of Security Scan is green. The leg is
   named after its runner: `integration-tests (ubuntu-24.04-arm)` while CI's
   push jobs run on GitHub's runner during the alpha, `integration-tests
   (self-hosted)` once the repository variable `CI_PUSH_ON_SELF_HOSTED` turns
