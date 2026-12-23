@@ -4388,7 +4388,7 @@ does ten duties, each one whatever the one before it did:
 | `strays` | `idp-strays.sh --remove --at-most 20` | Removes the sign-in accounts nobody let in, older than 30 days, and those of members removed from an organisation 7 or more days ago, as privacy §9 says (the runbook's *Sign-in accounts nobody let in*). A removed member's account stays while the removal is younger than 7 days, or while they are a member again, an operator, or hold an open request or invitation; so does an account of another organisation at the provider or with a role there. More than 20 at once removes none and fails the duty: run `./deploy/compose/idp-strays.sh` from `~/ownpace-live` to see them, then `--remove` by hand if they are right. A database with no operator row (*Become the operator*, above) removes none and fails the duty too. One that has its operator row back and not its members, after a reset or restore that kept the provider's accounts, is not seen: turn the duties off before such a reset and on again once the members are back (the runbook says how). Its lines name an account's id, never its address. |
 | `searches` | `support-read-prune.sh --delete` | Deletes the support screens' reads recorded with no organisation (a search by address, a download of the audit log, the organisation list, the invoices kept after an erasure, a log page not filtered to one organisation) 12 months after they were recorded, as privacy §4.5 and §9 say (the runbook's *Searches and downloads on the support screens*). As the database's owner: `app_user` cannot delete from that log, and the tasks' system role can, for the purge of an erased organisation, but its grant (`SELECT` on `tenant_id`, and `DELETE`) lets it pick rows by organisation, never by age. It stops, deleting nothing, and fails the duty when that connection does not pass row security. It prints a count. |
 | `visits` | `site-visits.sh` | The visits in the log of live's copy of the site, counted by GoAccess as totals that identify nobody (privacy §4.5), into one HTML report per container of the site under `~/.persistent/ownpace-live/site-visits/` (*Counting its visits*). Daily because a deploy replaces the container and its log, and what no run counted before then is never counted. GoAccess is given no address and no text a visitor or a link chose, and keeps no database. The day totals then go into live's database for the support page, and a database it cannot write fails the duty (the box checks write today's every ten minutes). With `WWW_LIVE` not true it reads nothing and passes; while the checkout's privacy text does not say visits are counted (privacy 1.2, §4.5 and §5) it refuses, and the duty fails. It prints counts, never an address. |
-| `settings` | `settings-check.sh` | Read-only. Four settings that sentences of the privacy policy rest on, as live's api and worker were started with them, held to the policy in the checkout, in both languages: `OWNPACE_STAGE` (`alpha` while §9 says *During the Alpha we make no backups*, empty once it no longer does), `BACKUP_RETENTION_DAYS` (§9's days a copy can hold erased data), `LEDGER_RETENTION_DAYS` (§9's days for a pass's log lines) and `ZAMMAD_URL` (with `ZAMMAD_TOKEN` set too, a problem report no longer goes by email, as §4.5 says). One that does not agree, a sentence it no longer finds, or a container it cannot read fails the duty; its line names the setting, never its value. `deploy-check.sh after` asks the same after a deploy. |
+| `settings` | `settings-check.sh` | Read-only. Four settings that sentences of the privacy policy rest on, as live's api and worker were started with them, held to the policy in the checkout, in both languages: `OWNPACE_STAGE` (`alpha` while §9 says *During the Alpha we make no backups*, empty once it no longer does), `BACKUP_RETENTION_DAYS` (§9's days a copy can hold erased data), `LEDGER_RETENTION_DAYS` (§9's days for a pass's log lines) and `ZAMMAD_URL` (with `ZAMMAD_TOKEN` set too, a problem report goes to a helpdesk, and §4.5 says that it goes by email). One that does not agree, a sentence it no longer finds, or a container it cannot read fails the duty; its line names the setting, never its value. `deploy-check.sh after` asks the same after a deploy. |
 | `images` | `image-prune.sh --remove` | Removes from Docker what builds and pulls leave behind: images without a name, at the second daily run that finds them unused; old versions of the images `deploy/` names, once every run for 14 days found them unused; and build cache no build has used for 14 days. Never a container, never a volume, and never an image a container has or the way back needs (*The images a release builds on this machine*). Images that `deploy/` does not name are counted and left alone. The daily summary says what went and how much room that gave. `./deploy/compose/image-prune.sh` from `~/ownpace-live` says what a run would remove, and `IMAGE_PRUNE=false` in live's `.env` switches the duty off. |
 
 It exits 0 when all ten pass, 1 naming every duty that failed, and 2 when it
@@ -4550,8 +4550,8 @@ journalctl --user -u 'ownpace-tell-owner@*' -n 20 --no-pager
   `systemctl --user daemon-reload`. The first tag with the duties
   `settings` and `images` does: `TimeoutStartSec` goes from 170 to 210
   minutes, ten duties of 20. A unit copied before it still runs all ten, and
-  cuts a run short only when nearly every duty runs to its 20 minutes. The first tag with the box
-  checks does too: `ownpace-box-duties.service` gains its
+  cuts a run short only when nearly every duty runs to its 20 minutes. The
+  first tag with the box checks does too: `ownpace-box-duties.service` gains its
   `OnFailure=` line, and three units are new, so copy all five, then
   `systemctl --user enable --now ownpace-box-checks.timer` and the test mail.
   `deploy-live.sh` names, after a deploy that took, each unit the tag carries
@@ -4666,8 +4666,8 @@ Each message has a row under its name in the
   cannot be written.
 - **One summary a day,** at its first run from 07:00 UTC: *Daily summary*,
   numbers only. Free space; the duties' last run and pass, their timer,
-  the token's date and what the duty `images` removed; every database of each stack's `postgres`, live's and the
-  OTA stack's, by size; the five largest volumes
+  the token's date and what the duty `images` removed; every database of each
+  stack's `postgres`, live's and the OTA stack's, by size; the five largest volumes
   of the two stacks; live's rows of `run`, `run_event`, `item` and
   `app_event`, the age of the sync tick's beat, whether a hold on new passes
   is on and since when, how many organisations' erasure is overdue, how many
@@ -5411,9 +5411,9 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
    after the deploy, until it says `ALL OK`: its `visits` line waits for the
    box checks' first count since the deploy. It reads the deploy and the
    copy, the containers and their images, the settings the privacy policy
-   rests on, every file the site serves, the migrations, pg-boss, row security, the queues, the tick, the sign-in
-   service, the credentials and the keys, and the visits; then it cites the
-   Release in `deploys.log`.
+   rests on, every file the site serves, the migrations, pg-boss, row
+   security, the queues, the tick, the sign-in service, the credentials and
+   the keys, and the visits; then it cites the Release in `deploys.log`.
 8. **In a private browser window:** the sign-in page names the support
    address; signed in, *Support* shows the *Numbers* card, *Records* and
    *Organisations*; a *Test* on an account of each provider your organisation

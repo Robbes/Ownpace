@@ -1531,6 +1531,7 @@ reading a file drops off its entry by itself.
 
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
+- [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
 ### `deploy/compose/job-runner.sh`
 
@@ -8817,6 +8818,7 @@ Reads:
 - `deploy/compose/box-checks.sh`
 - `deploy/compose/env-read.sh`
 - `deploy/compose/exposure-check.sh`
+- `deploy/compose/image-prune.sh`
 - `deploy/compose/job-runner.sh`
 - `deploy/compose/managed.yml`
 - `deploy/compose/operator.sh`

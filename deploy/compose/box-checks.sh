@@ -37,10 +37,10 @@
 #                hours after the day its data had to go (privacy §9; workplans
 #                0085, 0142). The purge runs every hour; when it fails on one, or
 #                holds back because of a pass it could not be sure had ended, the
-#                worker's log says so and nothing else did. One mail for each
-#                organisation ("Erasure overdue"), with its id, and one more when
-#                none is left ("Erasures up to date"). By the purge's own
-#                condition.
+#                worker's log says so and nothing else did. Asked by the purge's
+#                own condition; each organisation is told once, by its id, in a
+#                mail ("Erasure overdue"), and one more says that none is left
+#                ("Erasures up to date").
 #   the jobs     whether live's job worker takes the jobs that are due
 #                (workplan 0142 T4, on pg-boss since alpha.18). A queue with a
 #                job due for ten minutes or more, none of whose jobs started in

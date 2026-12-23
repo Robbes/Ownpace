@@ -183,7 +183,7 @@ function stage(dotEnv = LIVE_ENV): Stage {
   for (const f of ['image-prune.sh', 'env-read.sh', 'stack-kind.sh', 'copy-before-update.sh']) copyFileSync(join(COMPOSE_DIR, f), join(compose, f));
   chmodSync(join(compose, 'image-prune.sh'), 0o755);
   writeFileSync(join(compose, 'site-visits.sh'), 'GOACCESS_IMAGE="localhost/goaccess:1.12"\n');
-  writeFileSync(join(checkout, 'deploy', 'selfhost', 'compose.yml'), 'services:\n  app:\n    image: ${SELFHOST_IMAGE:-ghcr.io/robbes/ownpace-selfhost:edge}\n');
+  writeFileSync(join(checkout, 'deploy', 'selfhost', 'compose.yml'), 'services:\n  app:\n    image: ${SELFHOST_IMAGE:-ghcr.io/example/ownpace-selfhost:edge}\n');
   writeFileSync(join(checkout, '.gitignore'), '.env\n');
   git(checkout, 'init', '-q');
   const commits: string[] = [];
@@ -367,7 +367,7 @@ describe('what stays', () => {
       { id: sha(n * 10 + 4), names: [`localhost/nginx:1.31-${n}bbbbbbbbbbb`] },
     ];
     const goaccess: Img = { id: sha(77), names: ['localhost/goaccess:1.12'] };
-    const appliance: Img = { id: sha(78), names: ['ghcr.io/robbes/ownpace-selfhost:edge'] };
+    const appliance: Img = { id: sha(78), names: ['ghcr.io/example/ownpace-selfhost:edge'] };
     const releases = [1, 2, 3, 4, 5].flatMap(of);
     s.images([...releases, goaccess, appliance]);
     // The fourth was tried twice, which is one release, not two; the second is long past.

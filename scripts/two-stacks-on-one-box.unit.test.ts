@@ -382,15 +382,26 @@ describe('the first half: nothing names a stack that the project does not', () =
     // the OTA stack's own. A listing is narrowed by a `--filter` built from the
     // project, or from a name derived from it. Comments are prose.
     //
-    // ONE SCRIPT ASKS THE WHOLE DAEMON ON PURPOSE: the exposure check (0132 T3
+    // TWO SCRIPTS ASK THE WHOLE DAEMON ON PURPOSE. The exposure check (0132 T3
     // (b)) covers both stacks, the site and the demo's Stalwart in one run. It
     // reads names and ports and prints no log, no environment and no address;
-    // `exposure-check.unit.test.ts` holds what it prints.
-    const wholeDaemon = new Set(['deploy/compose/exposure-check.sh']);
+    // `exposure-check.unit.test.ts` holds what it prints. And the images' prune
+    // (0143 T7): an image that any container on the machine has stays, whoever's
+    // it is, so it has to know them all. It reads each one's image and nothing
+    // else of it, which is held here.
+    const PRUNE = 'deploy/compose/image-prune.sh';
+    const wholeDaemon = new Set(['deploy/compose/exposure-check.sh', PRUNE]);
     expect(
       sources.filter((s) => wholeDaemon.has(s.file)).map((s) => s.file),
       'an exemption for a script that is not there exempts nothing, and hides the next one',
     ).toEqual([...wholeDaemon]);
+    expect(
+      linesOf(sources.find((s) => s.file === PRUNE)!)
+        .filter((l) => !/^\s*#/.test(l.line))
+        .flatMap((l) => l.line.match(/\bdocker (?:ps|container|inspect|logs|exec|top|cp)\b(?:[^"'|]|'[^']*')*/g) ?? [])
+        .map((call) => call.trim()),
+      'what the images’ prune asks of the containers on the machine',
+    ).toEqual(['docker ps --all --quiet --no-trunc 2>', "docker container inspect --format '{{.Image}}|{{.Config.Image}}'"]);
     // AND ONE READS BOTH STACKS ON PURPOSE, each by its own project: the box
     // checks (0142 T3) report every database's size in each stack's postgres
     // (and trigger-db until alpha.18), live's and the OTA stack's, because both fill one disk.
