@@ -17,9 +17,10 @@ and drive items, read 2026-12-23), not yet against a live account.
   was recorded under, so the pass finds the row and the Deletions queue asks the owner; nothing is
   written to or removed from the destination by itself. *Unknown* cards made before stay until
   somebody removes them.
-- **Mail and files** read their removals already. **Calendars** have no change feed in v1.0 and are
-  compared whole. **To Do** lists are read whole and keep no record of what was there, so a task
-  deleted in To Do is still not reported.
+- **Mail and files** read their removals already. **Calendars** are listed whole on every pass,
+  because v1.0's change feed covers a range of dates only, and an event the next whole listing
+  misses is reported. **To Do** lists are read whole too and keep no record of what was there, so a
+  task deleted in To Do is still not reported.
 - **The link** (`graph-delta.ts`): contacts, mail and files store the link a reading ended on. A 410,
   a 400, a 404, or a 4xx that names the token (`syncStateNotFound`, `resync…`) says it is no longer
   taken; every later pass asked with it again, and that folder or drive was never read again. It is
