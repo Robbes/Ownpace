@@ -488,7 +488,7 @@ describe('which images it scans', () => {
 
   it('keeps every name when a pin moves, so its SARIF category and its issue stay the same', async () => {
     const managedYml = REAL.read('deploy/compose/managed.yml')!;
-    // The status page: an image this stack still pulls by its tag (the pooler,
+    // The status page: an image this stack pulls from a registry (the pooler,
     // this case's example until 2026-11-13, is built here now, and Trigger.dev's
     // registry, until alpha.18, is gone).
     const registry = readImages(managedYml).find((i) => i.repo === 'ghcr.io/twin/gatus')!;
