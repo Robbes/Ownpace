@@ -24,8 +24,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { readFileSync, readdirSync, existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -116,6 +117,41 @@ describe('the index points at files that exist', () => {
       'apps/api/src/scripts/seed-managed.ts',
     ]) {
       expect(text, `nothing routes an editor of ${path}`).toContain(`### \`${path}\``);
+    }
+  });
+});
+
+describe('the index is a function of the tree, in the middle of a merge too', () => {
+  it('counts a file in conflict once, so an index made before the merge is committed is the one after it (2026-12-23)', () => {
+    // git lists an unmerged path once for the base and once for each side. Its
+    // name then read as three files' name, and the index left it out as one
+    // nobody could place. That index was committed with the merge, and CI was
+    // red on it.
+    const root = mkdtempSync(join(tmpdir(), 'lessons-merge-'));
+    const git = (...args: string[]) =>
+      spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', ...args], { cwd: root, encoding: 'utf8' });
+    const commit = (text: string) => {
+      writeFileSync(join(root, 'NOTES.md'), text);
+      git('add', '-A');
+      expect(git('commit', '-q', '-m', 'x').status).toBe(0);
+    };
+    try {
+      git('init', '-q', '-b', 'main');
+      commit('one\n');
+      git('checkout', '-q', '-b', 'side');
+      commit('two\n');
+      git('checkout', '-q', 'main');
+      commit('three\n');
+      expect(git('merge', 'side').status).toBe(1);
+      expect(git('ls-files').stdout.trim().split('\n')).toEqual(['NOTES.md', 'NOTES.md', 'NOTES.md']);
+      const out = execFileSync(
+        'node',
+        ['--input-type=module', '-e', `const g = await import(${JSON.stringify(GENERATOR)}); console.log(JSON.stringify([...g.repoIndex(${JSON.stringify(root)}).byBase]));`],
+        { cwd: REPO_ROOT, encoding: 'utf8' },
+      );
+      expect(JSON.parse(out)).toEqual([['NOTES.md', 'NOTES.md']]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
     }
   });
 });

@@ -1,8 +1,8 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's
- * decisions D3 (a) and D4 (a) of 2026-11-26).
+ * A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7, T8 and T10; the owner's
+ * decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
  *
  * Every door of the API is held to sign-in by the code that serves it and by
  * the guards that read that code. Nothing asked a RUNNING API whether an
@@ -45,10 +45,11 @@
  *     report missing, stopped early, or with an operation untested, too few
  *     operations, or the proof. ON A PULL REQUEST AND ON A DISPATCH, also an
  *     operation that `ignored_auth` or `not_a_server_error` flags (`BLOCKS`):
- *     a door that answered without a valid sign-in, or a server error. The
- *     scheduled run on `main` alone reports only, whatever it finds
- *     (`REPORTS_ONLY_ON`); the two conformance checks, a code this script
- *     does not know and the second identity fail nothing on any event.
+ *     a door that answered without a valid sign-in, or a server error; and a
+ *     leak the second identity reads (8, `OTHERS_BLOCKS`). The scheduled run
+ *     on `main` alone reports only, whatever it finds (`REPORTS_ONLY_ON`);
+ *     the two conformance checks, a code this script does not know and the
+ *     second identity's other verdicts fail nothing on any event.
  *     ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME. The job is
  *     `Schemathesis` on every event, and a required check is matched by its
  *     name, not by the event that ran it. As T8 was first written a dispatch
@@ -85,10 +86,12 @@
  *     serves whichever organisation the path names must be read as a leak and
  *     its kept door as a refusal, and the reading is RED when the leak is
  *     taken out of what it flagged. On the API every verdict is counted and no
- *     operation is named. It fails nothing on any event: 0178 §7 has it block
- *     with the two checks once quiet, §8 step 4 and D4 name the two only, and
- *     which holds is the owner's to say, so the script and docs/testing.md
- *     say that it is not built.
+ *     operation is named. A LEAK FAILS EVERY RUN BUT THE NIGHT'S since
+ *     2026-12-23, as 0178 §7 has it. Until then the job said a leak in a
+ *     warning and stayed green, so one organisation's data served to another
+ *     could be read before a merge and merged. The 26 scheduled runs on `main`
+ *     from 2026-11-27 to that day read none. What is asked does not come from
+ *     Schemathesis's seed, so the summary of a leak sends nobody to one.
  * 10. A TOKEN PROVED, AND A PERSON TO ASK ABOUT (2026-11-27). Each member's
  *     token is proved accepted at `/api/me` before it is used, so a token the
  *     API refused (an expired one, a secret that did not take) is a scan that
@@ -127,6 +130,7 @@ import {
   MIN_ASKS,
   MIN_OPERATIONS,
   OTHERS,
+  OTHERS_BLOCKS,
   OTHERS_WITHHELD,
   WITHHELD,
   flagged,
@@ -338,8 +342,10 @@ describe('the workflow: where it runs, and when (1, 2)', () => {
     expect(bullet).toContain('a green re-run is not a fix');
     // And the one event that reports only is named as the one.
     expect(bullet).toContain('A dispatch fails as a pull request does');
-    // The second identity: not built as 0178 §7 has it, and said so.
+    // The second identity: a leak blocks as 0178 §7 has it, and the text says so.
+    expect(bullet).toContain('A leak fails the job as the two checks do');
     expect(bullet).toContain('0178 §7');
+    expect(bullet).not.toContain('Report only, on every event');
   });
 
   it('reads Postgres and Node from the Dockerfiles that pin them, by tag and digest', () => {
@@ -500,21 +506,21 @@ describe('the report: what fails, and what it names (4, 5)', () => {
       expect(out.markdown, event).toContain('`ignored_auth` flags 1 operation');
       expect(out.markdown, event).toContain('`not_a_server_error` flags 2 operations');
       expect(out.markdown.indexOf(verdict), event).toBeLessThan(out.markdown.indexOf('### The proof'));
-      expect(out.markdown, event).toContain('## Schemathesis against the API (two checks fail this run)');
+      expect(out.markdown, event).toContain('## Schemathesis against the API (two checks and a leak fail this run)');
       // A dispatch is no pull request, and is not told it is one.
       expect(out.markdown.includes('This pull request is blocked'), event).toBe(event === 'pull_request');
     }
   });
 
-  it('fails no pull request and no dispatch for what the conformance checks, an unknown code or the second identity found, nor one whose scan flagged nothing', () => {
+  it('fails no pull request and no dispatch for what the conformance checks, an unknown code or a door the second identity found answering without a leak, nor one whose scan flagged nothing', () => {
     const conformance = reading(reportJson({}, [
       { code: 'ST103', operations: ['GET /api/b'] },
       { code: 'ST108', operations: ['GET /api/d'] },
       { code: 'ST999', operations: ['GET /api/e'] },
     ]));
     const others = apiOk([
-      { operation: 'GET /api/a-leaking-door/{tenantId}', via: 'path', status: 200, carries: true },
       { operation: 'PUT /api/an-answering-door/{tenantId}', via: 'path', status: 200, carries: false },
+      { operation: 'POST /api/a-body-first/{mappingId}', via: 'path', status: 400, carries: false },
     ]);
     for (const event of ['pull_request', 'workflow_dispatch']) {
       const out = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others, scan: conformance });
@@ -522,6 +528,7 @@ describe('the report: what fails, and what it names (4, 5)', () => {
       expect(out.lines.join('\n'), event).not.toContain('::error::');
       for (const verdict of VERDICTS_OF_A_FAILED_RUN) expect(out.markdown, event).not.toContain(verdict);
       expect(out.markdown, event).toContain('| `status_code_conformance` | 1 | Never |');
+      expect(out.markdown, event).toContain('| answered | 1 | 1 | Never |');
       const quiet = report({ image: SCHEMATHESIS, event, proof: proof(), othersProof: othersOk(), others: apiOk(), scan: reading(reportJson()) });
       expect(quiet.code, event).toBe(0);
       expect(quiet.markdown, event).toContain(`| \`ignored_auth\` | 0 | ${GATED} |`);
@@ -832,8 +839,9 @@ describe('the run, against a stubbed docker (1, 3, 4, 7)', () => {
 
 describe('the second identity: the first organisation’s ids with the second’s token (0178 T10, D7 (a))', () => {
   const proof = () => reading(FIXTURE_FLAGGED());
-  const withOthers = (othersProof: ReturnType<typeof readOthers>, others: ReturnType<typeof readOthers> = apiOk()) =>
-    report({ image: SCHEMATHESIS, proof: proof(), othersProof, others, scan: reading(reportJson()) });
+  const withOthers = (othersProof: ReturnType<typeof readOthers>, others: ReturnType<typeof readOthers> = apiOk(), event = '', scan: ReturnType<typeof readReport> = reading(reportJson())) =>
+    report({ image: SCHEMATHESIS, event, proof: proof(), othersProof, others, scan });
+  const LEAK = { operation: 'GET /api/a-leaking-door/{tenantId}', via: 'path', status: 200, carries: true };
 
   it('reads 401, 403 and 404 as a refusal, a 2xx or 3xx carrying the first organisation’s values as a leak, one without as answered, and the rest as other', () => {
     for (const s of [401, 403, 404]) expect(classify(s)).toBe('refused');
@@ -896,22 +904,77 @@ describe('the second identity: the first organisation’s ids with the second’
   it('counts every verdict on the API and names no operation, not asked ones included', () => {
     expect(OTHERS_WITHHELD).toEqual(['leak', 'answered', 'other', 'refused']);
     const out = withOthers(othersOk(), apiOk([
-      { operation: 'GET /api/a-leaking-door/{tenantId}', via: 'path', status: 200, carries: true },
+      LEAK,
       { operation: 'PUT /api/an-answering-door/{tenantId}', via: 'path', status: 200, carries: false },
       { operation: 'POST /api/a-body-first/{mappingId}', via: 'path', status: 400, carries: false },
-    ]));
+    ]), REPORTS_ONLY_ON);
     expect(out.code).toBe(0);
     for (const hidden of ['a-leaking-door', 'an-answering-door', 'a-body-first', '/api/x/{link}', '/api/r0/']) {
       expect(out.markdown).not.toContain(hidden);
       expect(out.lines.join('\n')).not.toContain(hidden);
     }
-    expect(out.markdown).toContain('| leak | 1 | 1 |');
-    expect(out.markdown).toContain('| answered | 1 | 1 |');
-    expect(out.markdown).toContain('| other | 1 | 1 |');
-    expect(out.markdown).toContain('| not asked | — | 1 |');
+    expect(out.markdown).toContain("| leak | 1 | 1 | Every run but the night's |");
+    expect(out.markdown).toContain('| answered | 1 | 1 | Never |');
+    expect(out.markdown).toContain('| other | 1 | 1 | Never |');
+    expect(out.markdown).toContain('| not asked | — | 1 | Never |');
+    expect(out.lines.filter((l) => l.startsWith('::error::'))).toEqual([]);
     expect(out.markdown).toContain('**No operation of the API is named here, under any verdict.**');
     // The fixture's doors are named: they are faults on purpose.
     expect(out.markdown).toContain('`GET /orgs/{tenantId}/things` must be read as a leak: it is');
+  });
+
+  it('fails a pull request, a dispatch and any other run but the night’s on a leak, and names no operation (2026-12-23)', () => {
+    // Until then a leak was a warning in a green job: another organisation's
+    // data served, found before the merge, and merged.
+    expect(OTHERS_BLOCKS).toEqual(['leak']);
+    for (const event of [...Object.keys(triggersOf(YML)), 'merge_group', '']) {
+      const out = withOthers(othersOk(), apiOk([LEAK, { ...LEAK, via: 'header' }]), event);
+      const night = event === REPORTS_ONLY_ON;
+      expect(out.code, event).toBe(night ? 0 : 1);
+      expect(out.lines.filter((l) => l.startsWith('::error::')), event).toEqual(night ? [] : [expect.stringContaining('second identity: 1 operation read as a leak')]);
+      expect(out.lines.filter((l) => l.startsWith('::warning::')), event).toEqual(night ? [expect.stringContaining('second identity: 1 operation read as a leak')] : []);
+      for (const text of [out.markdown, out.lines.join('\n')]) expect(text, event).not.toContain('a-leaking-door');
+      if (night) continue;
+      const verdict = event === 'pull_request' ? '**This pull request is blocked:**' : '**This run fails:**';
+      expect(out.markdown, event).toContain(`${verdict} the second identity reads 1 operation as a leak`);
+      expect(out.markdown.indexOf(verdict), event).toBeLessThan(out.markdown.indexOf('### The proof'));
+      // What is asked does not come from the seed, so the reader is not sent to one.
+      expect(out.markdown, event).toContain('It asks the same on every run');
+      expect(out.markdown, event).not.toContain('Only a run given that seed');
+      expect(out.markdown, event).toContain('docs/testing.md');
+      expect(out.markdown, event).toContain('SECURITY.md');
+      expect(out.markdown, event).not.toContain('The scan did not finish');
+    }
+  });
+
+  it('says a leak beside what Schemathesis flags, each with its own way to see it, and still says it when the scan after it did not finish', () => {
+    const both = withOthers(othersOk(), apiOk([LEAK]), 'pull_request', reading(reportJson({}, [{ code: 'ST401', operations: ['GET /api/a-door'] }])));
+    expect(both.code).toBe(1);
+    expect(both.lines.filter((l) => l.startsWith('::error::'))).toHaveLength(2);
+    expect(both.markdown).toContain('`ignored_auth` flags 1 operation');
+    expect(both.markdown).toContain('the second identity reads 1 operation as a leak');
+    expect(both.markdown).toContain('Only a run given that seed repeats this scan');
+    expect(both.markdown.match(/This pull request is blocked/g)).toHaveLength(1);
+    const stopped = withOthers(othersOk(), apiOk([LEAK]), 'pull_request', readReport(reportJson({ complete: false, stop_reason: 'interrupted' })));
+    expect(stopped.code).toBe(1);
+    expect(stopped.markdown).toContain('The scan did not finish');
+    expect(stopped.lines).toContainEqual(expect.stringMatching(/^::error::second identity: 1 operation read as a leak/));
+  });
+
+  it('fails a pull request’s whole run on a leak, passes the same reading at night, and removes the stack either way', async () => {
+    for (const [event, code] of [['pull_request', 1], ['workflow_dispatch', 1], [REPORTS_ONLY_ON, 0]] as const) {
+      const calls: string[][] = [];
+      const docker: Docker = (args) => {
+        calls.push(args);
+        const i = args.indexOf('--report-json-path');
+        if (i >= 0) writeFileSync(join(args.find((a) => a.endsWith(':/out'))!.slice(0, -5), args[i + 1]!.replace('/out/', '')), JSON.stringify(args[i + 1] === '/out/fixture.json' ? FIXTURE_FLAGGED() : reportJson()));
+        if (args.some((a) => a.endsWith('/another-organisations-ids.mjs'))) return said(args.some((a) => a.endsWith(OTHERS.description)) ? OTHERS_READ() : API_READ([LEAK]));
+        return { status: 0, stdout: '', stderr: '', error: undefined, signal: null };
+      };
+      const v = await run({ root: ROOT, docker, env: { SCHEMATHESIS_IMAGE: SCHEMATHESIS, GITHUB_EVENT_NAME: event }, wait: async () => {}, mask: () => {}, out: tempDir('st-leak-') });
+      expect(v.code, event).toBe(code);
+      expect(calls.at(-1), event).toEqual(['rm', '-f', ...Object.values(CONTAINERS)]);
+    }
   });
 
   it('reads each way the check can end short as one that did not finish', () => {

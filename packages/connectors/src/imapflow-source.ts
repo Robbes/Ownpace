@@ -393,6 +393,12 @@ export class ImapFlowSource implements SourceConnector {
    * The keyword cursor (`nextKeywordCursor`) is the mailbox's HIGHESTMODSEQ
    * as the listing opened it, under its UIDVALIDITY, so a renumbered mailbox
    * drops it; the content cursor is untouched. No QRESYNC.
+   *
+   * And every message below the cursor is still here, changed or not
+   * (`alsoHere`, by Message-ID): the full listing sees them all, and the sync
+   * loop asks it before it reads a message in the bin as deleted. Not one
+   * flagged `\Deleted`, which its owner deleted and some clients leave where it
+   * is. Not from a window's listing, which does not see the whole folder.
    */
   private async listSinceInternal(
     client: ImapFlow,
@@ -433,6 +439,7 @@ export class ImapFlowSource implements SourceConnector {
 
       const items: MailItem[] = [];
       const keywordChanges: MailItem[] = [];
+      const alsoHere: string[] = [];
       let maxUidNext = uidNext;
       let unkeyable = 0;
       // CONDSTORE (workplan 0171 §5.3): the MODSEQ the last pass compared up
@@ -462,8 +469,9 @@ export class ImapFlowSource implements SourceConnector {
           // wanted now (0171 §5.3). Unchanged since the keyword cursor, it is
           // not even compared. One with no Message-ID has no key to compare
           // under without reading its bytes, and is passed over.
-          if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           const knownId = messageIdFromEnvelopeValue(msg.envelope?.messageId);
+          if (knownId && !flaggedDeleted(msg)) alsoHere.push(knownId);
+          if (changedSince !== undefined && typeof msg.modseq === 'bigint' && msg.modseq <= changedSince) continue;
           if (knownId) keywordChanges.push(this.itemOf(msg, folder, knownId));
           continue;
         }
@@ -495,6 +503,7 @@ export class ImapFlowSource implements SourceConnector {
         },
         ...(unkeyable > 0 ? { unkeyable } : {}),
         ...(keywordChanges.length > 0 ? { keywordChanges } : {}),
+        ...(since === undefined ? { alsoHere } : {}),
         ...(highestModseq !== undefined
           ? { nextKeywordCursor: { value: encodeKeywordCursor(uidValidity, highestModseq) } }
           : {}),
@@ -874,13 +883,21 @@ export function imapRefusalDetail(error: unknown): string | undefined {
   return `The IMAP server refused: ${line}` + (command ? ` (in answer to: ${command})` : '');
 }
 
-/** The server's own NO or BAD line out of an imapflow refusal, without the command we sent. */
+/**
+ * The server's own NO or BAD line out of an imapflow refusal, without the command we sent.
+ *
+ * With its response code (RFC 5530), which imapflow keeps apart from the text
+ * and which is the word that says what the refusal is: `AUTHENTICATIONFAILED`,
+ * `OVERQUOTA`. It was left out until 2026-12-23, so an account whose password
+ * was changed was filed `unknown`.
+ */
 function refusalLine(error: Error): string | undefined {
-  const carrier = error as { responseStatus?: unknown; responseText?: unknown };
+  const carrier = error as { responseStatus?: unknown; responseText?: unknown; serverResponseCode?: unknown };
   const status = typeof carrier.responseStatus === 'string' ? carrier.responseStatus : undefined;
   const text = typeof carrier.responseText === 'string' ? carrier.responseText : undefined;
   if (!status && !text) return undefined;
-  return [status, text].filter(Boolean).join(' ');
+  const code = typeof carrier.serverResponseCode === 'string' ? `[${carrier.serverResponseCode}]` : undefined;
+  return [status, code, text].filter(Boolean).join(' ');
 }
 
 /**
@@ -981,6 +998,11 @@ export function isCertificateError(error: unknown): boolean {
     message.includes('unable to verify the first certificate') ||
     message.includes('certificate has expired')
   );
+}
+
+/** Flagged `\Deleted` (RFC 3501 §2.3.2; flags are compared without case): deleted, and not yet expunged. */
+function flaggedDeleted(msg: ListedMessage): boolean {
+  return [...(msg.flags ?? [])].some((flag) => flag.toLowerCase() === '\\deleted');
 }
 
 /** What the IMAP source's listing answers (`SourceConnector.listSince`). */

@@ -197,6 +197,11 @@ describe('only failures that cannot heal themselves', () => {
     // `SELF_HEALING_CATEGORIES` and this list did not change, which is the
     // complement holding the other way: a new category lands here unless it
     // is named there.
+    //
+    // AND ON 2026-12-23. `target_full` joined this list: a destination with no
+    // room left is as full on the next pass, until somebody makes room there
+    // or gets more. It read `quota_exceeded` until then, which clears by
+    // itself, so such a migration was tried again at its normal pace for ever.
     const needsAPerson = FAILURE_CATEGORIES.filter(
       (c: FailureCategory) => !SELF_HEALING_CATEGORIES.has(c),
     );
@@ -206,6 +211,7 @@ describe('only failures that cannot heal themselves', () => {
       'too_large',
       'internal_address',
       'source_refused',
+      'target_full',
       'target_refused',
       'format_refused',
       'unknown',

@@ -485,6 +485,11 @@ describe('a data type’s stage, where the page gives one (0154 T1)', () => {
     expect(line('email')).toContain('Failed');
   });
 
+  it('says Failed once where the stage says it too (2026-12-23)', () => {
+    render(<LiveProgress domains={[row()]} stages={{ email: 'failed' }} />);
+    expect(screen.getAllByText('Failed')).toHaveLength(1);
+  });
+
   it('says the pass’s state for a data type with no stage, and for all of them when none is given', () => {
     const domains = [row({ state: 'in_progress', itemsFailed: 0 }), row({ domain: 'contact', state: 'in_progress', itemsFailed: 0 })];
     const { unmount } = render(<LiveProgress domains={domains} stages={{ email: 'copying' }} />);

@@ -385,15 +385,16 @@ owner. The owner connection `operator.sh` composes is used only to read the hold
 
 ## Email notifications (workplan 0030)
 
-Four things send email on managed, all through the operator's own SMTP relay configured in
-`.env`, which `managed.yml` hands the API and the worker:
+These send email on managed, all through the operator's own SMTP relay configured in `.env`,
+which `managed.yml` hands the API and the worker:
 
 - **`managed-digest`** — a scheduled task, daily at **08:00 UTC**. It asks each active tenant
   whether today is its day (cadence is per tenant, chosen on the Tenants screen: daily, weekly
   on Monday, or off) and mails that tenant's **active owners and admins** a summary of what is
-  waiting: pending drift decisions, the deletions/moves/failures queues, and mappings sitting in
-  READY_FOR_CUTOVER. Counted from the same ledger calls the screens read, and read as that tenant,
-  under row security: only the list of active tenants is read across them.
+  waiting: pending drift decisions, the deletions/moves/failures queues, migrations with a data
+  type that failed and waits for somebody, and mappings sitting in READY_FOR_CUTOVER. Counted
+  from the same ledger calls the screens read, and read as that tenant, under row security: only
+  the list of active tenants is read across them.
 - **the rollback notice** — only when `run-rollback` is submitted with `notifyUsers: true`.
 - **the first-copy email** — once per person, from the pass that finishes the
   last first copy of their migrations: *everything has arrived*, naming the person and each data
@@ -403,6 +404,19 @@ Four things send email on managed, all through the operator's own SMTP relay con
   without SMTP, so switching SMTP on later sends nothing about earlier copies. The pass logs
   `[first-copy] <mapping>: sent`, or `not_yet`, `already`, `nobody`, `no_channel`,
   `no_recipients`. A migration with no person sends none.
+- **the mail about a migration that stopped** (2026-12-23) — from the pass that failed, when a
+  data type stopped for a cause that only a person can end. At once when a sign-in has ended, as
+  Google's does after about seven days while its app is in Google's test phase; at the third
+  pass in a row for another cause, such as an account that refuses. Never for one that ends by
+  itself: a rate limit, a daily allowance, the network, a fault of ours. To the tenant's
+  **active owners and admins**, in its language: the migration, the person, the provider, that
+  nothing is lost and nothing was changed in either account, and the page where it is put
+  right, with a link made from `WEB_URL`. **Once per streak**, read from the run rows, until the
+  data type gets through again; two data types on one account that ended are one mail. A pass
+  that failed logs `[needs-you] <mapping>: sent`, or `nothing_new`, `not_running`, `no_channel`,
+  `no_recipients`; a mail that did not go is tried again at the next failing pass. So you need
+  not tell a tester that Google asks again: the mail does, and *Reconnect* or a new grant link
+  starts the next pass at once.
 - **`managed-cadence-email`** — a scheduled task, daily at **07:30 UTC**.
   A migration with no schedule of its own (*Automatic*) looks every hour for 14 days after
   everything is in step, then every 6 hours, then once a day from day 30. Each morning this
@@ -633,7 +647,9 @@ holds the list to the workflows, both ways.
   `deploy-check.sh afternoon` runs it after every deploy (*runner's list*).
 - **See it work**: a job on the runner prints `job-started: … on the list.` in
   its log before its first step. A dispatch of `e2e-live-target.yml` on a
-  branch fails there instead, with `job-started: refused`.
+  branch fails there instead, with `job-started: refused`, while that lane is
+  armed (the repository variable `LIVE_TARGET_ARMED`). Unarmed, its job is
+  skipped and never reaches the runner.
 - **Take it out**: `./deploy/runner/install-job-hook.sh --remove`, then restart
   the runner.
 - **What it does not stop**: an E2E lane dispatched on a branch runs that
@@ -1020,7 +1036,33 @@ and people a tester invited who have not joined. Closed organisations, and remov
 suspended members, are not read. It reads only, over the owner connection, and writes nothing.
 
 Write Dutch first, then English. If live is lost, the command cannot run, and the support mailbox
-is the list (the next section).
+is the list (*If the machine is lost during the alpha*, below).
+
+## The support mailbox: what goes after 6 months
+
+Privacy §9 says when mail in `support@ownpace.eu` is deleted. Nothing does that
+by itself, and nothing here can read that mailbox to remind you, so do it **once
+a month**, from your own calendar.
+
+| Mail | Deleted |
+|---|---|
+| Support mail, problem reports and link reports, with your answers; the notice of a request for access you declined | 6 months after the question or the problem was resolved |
+| The copies of mail the service sent: sign-in codes, summaries, notices, the mail to people something was shared with | 6 months after what it was about was resolved; a mail that asks nothing of anybody, 6 months after it was sent |
+| The notice of a request for access you granted, your answer to it, and the copy of an invitation | 6 months after the end of the Alpha, and not before: together they are the list of testers (*Writing to the testers*) |
+
+1. **When a question is resolved, show it.** Resolved is when nobody has to do
+   anything any more. Move the thread to a folder of its own, *Resolved*: the
+   date of its last mail is the date you count from.
+2. **Each month, look for mail older than 6 months**, in every folder, *Sent*,
+   *Archive* and spam included. Delete a thread whole, once its last mail is
+   older than that. Leave a question that is still open, whatever its age, and
+   the third row's mail.
+3. **Empty the trash.** A mail in the trash is still in the mailbox. A mail
+   program on a computer or a phone of yours that keeps a copy has to lose it
+   too.
+4. **Six months after the end of the Alpha**, delete the third row's mail, once
+   the mails the Alpha conditions promise have gone out. The day the Alpha ends
+   is the day of the switch ([ending-the-alpha.md](./ending-the-alpha.md)).
 
 ## The service's own numbers
 
@@ -1754,6 +1796,7 @@ COPY (
            WHEN i.last_error_category = 'internal_address' THEN 'the account''s address is inside this service''s own network'
            WHEN i.last_error_category = 'fault_on_our_side' THEN 'something went wrong on our side'
            WHEN i.last_error_category = 'source_refused' THEN 'the old account would not hand it over'
+           WHEN i.last_error_category = 'target_full'    THEN 'the new account had no room left'
            WHEN i.last_error_category = 'target_refused' THEN 'the new account would not accept it'
            WHEN i.last_error_category = 'format_refused' THEN 'the new account does not accept this kind of file'
            WHEN i.last_error_category = 'network'        THEN 'a server could not be reached'
@@ -1811,6 +1854,7 @@ COPY (
            WHEN s.last_error_category = 'internal_address' THEN 'the account''s address is inside this service''s own network'
            WHEN s.last_error_category = 'fault_on_our_side' THEN 'something went wrong on our side'
            WHEN s.last_error_category = 'source_refused' THEN 'the old account would not hand it over'
+           WHEN s.last_error_category = 'target_full'    THEN 'the new account had no room left'
            WHEN s.last_error_category = 'target_refused' THEN 'the new account would not accept it'
            WHEN s.last_error_category = 'format_refused' THEN 'the new account does not accept this kind of file'
            WHEN s.last_error_category = 'network'        THEN 'a server could not be reached'
@@ -1947,11 +1991,300 @@ items from the last query of step 2), in the support mailbox's thread of the
 request, until `operator.sh export` records them in the audit log (0155 T2).
 Never the content: no item, name, address or reason.
 
-**What we hold about a person (privacy §10)** is more than the support log's
-rows: the request for access, the membership with its role and dates, the audit
-log's lines that name them, and invoice details. Workplan 0155 T4 builds that
-part. Until then, answer it by hand from those tables, with the organisation and
-the person's subject filtered in every query as above.
+### What we hold about a person, on request
+
+Privacy §10 promises a copy of what we hold about a person to anybody who asks
+for their own: a member, somebody who asked for access, somebody whose accounts
+are moved, and the people §4.6 names, who never had an account. The GDPR gives
+a month; aim at 7 days. Until the app makes it
+([workplan 0155](./workplans/0155-the-migration-records-handed-over.md) T4),
+you make it as below. Somebody who owns an organisation gets its migration
+records with it (*An export on request*, above).
+
+**1. Who it is.** The address the request comes from is the one you answer
+about, and the one you answer to. When it is not the address of their account,
+ask them to write from that one. Look the address up at the sign-in service
+first, in its console (`<issuer>/ui/console`, *Users*): the account's id is
+what most rows are kept under, also after a membership ended. Somebody who
+names an older address of theirs gets a second run, for that address. Then,
+in live's checkout:
+
+```bash
+cd ~/ownpace-live
+read -r -p 'Their address: ' ADDRESS
+read -r -p "Their account's id at the sign-in service (Enter for none): " SUBJECT
+E=~/.persistent/ownpace-live/exports
+D="$E/person-$(date -u +%FT%H%M%SZ)"
+(umask 077 && mkdir -p "$E" && mkdir "$D") && chmod 700 "$E" "$D"
+
+# Asked before every question, by the database's owner, in read-only
+# transactions, in UTC: who they are, by every id a row can name them with. Row
+# security is not in force there, so each question names the person. It stops
+# when the role would not pass row security, and when the address is not one.
+THEM=$(cat <<'SQL'
+SET default_transaction_read_only = on;
+SET TimeZone = 'UTC';
+SELECT lower(btrim(:'address')) AS address, set_config('about.address', lower(btrim(:'address')), false) AS same \gset
+DO $$
+BEGIN
+  IF NOT (SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname = current_user) THEN
+    RAISE EXCEPTION 'about: % does not pass row security, so every file would be empty', current_user;
+  END IF;
+  IF current_setting('about.address') !~ '^[^@[:space:]]+@[^@[:space:]]+$' THEN
+    RAISE EXCEPTION 'about: that is not an address';
+  END IF;
+END $$;
+-- Their account's id at the sign-in service, as given and as their memberships have it.
+SELECT coalesce(array_agg(DISTINCT id), '{}')::text AS subjects
+  FROM (SELECT user_id FROM public.tenant_member WHERE lower(btrim(email)) = :'address' AND user_id NOT LIKE 'pending:%'
+        UNION SELECT btrim(:'subject') WHERE btrim(:'subject') <> '') AS account (id) \gset
+-- Them, as somebody an organisation moves accounts for.
+SELECT coalesce(array_agg(id), '{}')::text AS people
+  FROM public.person WHERE lower(btrim(email)) = :'address' OR user_id = ANY (:'subjects') \gset
+-- The organisations they own.
+SELECT coalesce(array_agg(DISTINCT tenant_id), '{}')::text AS owned
+  FROM public.tenant_member WHERE role = 'owner' AND status = 'active' AND user_id = ANY (:'subjects') \gset
+-- Every id that is theirs in another row: the account's, a membership's, a request's, a person's, a link's.
+SELECT coalesce(array_agg(DISTINCT id), '{}')::text AS ids
+  FROM (SELECT unnest(:'subjects'::text[])
+        UNION SELECT id::text FROM public.tenant_member WHERE lower(btrim(email)) = :'address' OR user_id = ANY (:'subjects')
+        UNION SELECT id::text FROM public.access_request WHERE lower(btrim(email)) = :'address'
+        UNION SELECT unnest(ARRAY[id::text, 'person:' || id]) FROM public.person WHERE id = ANY (:'people')
+        UNION SELECT id::text FROM public.person_link WHERE person_id = ANY (:'people')) AS theirs (id) \gset
+-- The address inside a longer text, and not inside a longer address.
+SELECT '(?<![a-z0-9._%+-])' || regexp_replace(:'address', '([+*?.^$()\[\]{}|\\])', '\\\1', 'g')
+       || '(?![a-z0-9-]|\.[a-z0-9])' AS pattern \gset
+SQL
+)
+look() {
+  docker compose -f deploy/compose/managed.yml exec -T postgres sh -c \
+    'exec psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v address="$1" -v subject="$2"' \
+    sh "$ADDRESS" "$SUBJECT" <<<"$THEM"$'\n'"$(cat)"
+}
+# about <file>: the question on stdin, as $D/<file>.csv, in the form of the
+# export's files (a byte-order mark, and a ' before what a spreadsheet would
+# run). A file with nothing in it is taken away, and one that failed says so.
+about() {
+  local f="$D/$1.csv"
+  { printf '\357\273\277' && look <<<"COPY ($(cat)) TO STDOUT WITH (FORMAT csv, HEADER, FORCE_QUOTE *);"; } >"$f" ||
+    { rm -f "$f"; echo "$1: NOT READ, see above"; return 1; }
+  sed -i -E $'s/(^|,)"([=+@\t\r-])/\\1"\'\\2/g' "$f" && chmod 600 "$f"
+  if [ "$(wc -l <"$f")" -gt 1 ]; then echo "$1: written"; else rm -f "$f"; echo "$1: nothing"; fi
+}
+```
+
+**2. The files.** One for each kind of record, with the person's own fields
+only: never a credential, a link's or a code's fingerprint, or whose migration
+a line about them is in. Each question says *written*, *nothing* or *NOT READ*.
+Send nothing before every *NOT READ* is solved.
+
+```bash
+about access-requests <<'SQL'
+SELECT email, name, organisation, note, tier, locale AS language, state, created_at AS asked_at, decided_at, decision_note
+  FROM public.access_request WHERE lower(btrim(email)) = :'address'
+SQL
+about memberships <<'SQL'
+SELECT t.name AS organisation, m.email, m.display_name, m.phone, m.role, m.status, m.origin, m.invited_at, m.joined_at,
+       m.user_id AS sign_in_id
+  FROM public.tenant_member m JOIN public.tenant t ON t.id = m.tenant_id
+ WHERE lower(btrim(m.email)) = :'address' OR m.user_id = ANY (:'subjects')
+SQL
+about accepted-texts <<'SQL'
+SELECT document, version, language, accepted_at FROM public.legal_acceptance WHERE subject = ANY (:'subjects')
+SQL
+about recommendations <<'SQL'
+SELECT CASE WHEN g.giver_user_id = ANY (:'subjects') THEN 'you made it' ELSE 'your request used it' END AS which,
+       g.locale AS language, g.created_at, g.expires_at, g.redeemed_at AS used_at, g.revoked_at AS withdrawn_at
+  FROM public.gift g LEFT JOIN public.access_request r ON r.id = g.redeemed_request_id
+ WHERE g.giver_user_id = ANY (:'subjects') OR lower(btrim(r.email)) = :'address'
+SQL
+about recommendation-allowance <<'SQL'
+SELECT gifts AS recommendations, note, set_at FROM public.gift_allowance WHERE user_id = ANY (:'subjects')
+SQL
+
+# Somebody whose accounts are moved.
+about moved-person <<'SQL'
+SELECT display_name, email, voice, user_id AS sign_in_id, created_at, first_copy_announced_at
+  FROM public.person WHERE id = ANY (:'people')
+SQL
+about moved-accounts <<'SQL'
+SELECT src.primary_address AS from_account, tgt.primary_address AS to_account, m.status, p.added_at
+  FROM public.person_migration p
+  JOIN public.mailbox_mapping m ON m.id = p.mapping_id AND m.tenant_id = p.tenant_id
+  LEFT JOIN public.mailbox src ON src.id = m.source_mailbox_id AND src.tenant_id = m.tenant_id
+  LEFT JOIN public.mailbox tgt ON tgt.id = m.target_mailbox_id AND tgt.tenant_id = m.tenant_id
+ WHERE p.person_id = ANY (:'people')
+SQL
+about your-links <<'SQL'
+SELECT l.purpose, l.created_at, l.expires_at, l.used_at, l.revoked_at, t.refused AS wrong_tries, t.last_at AS last_try_at, t.locked_at
+  FROM public.person_link l LEFT JOIN public.person_link_try t ON t.link_id = l.id AND t.tenant_id = l.tenant_id
+ WHERE l.person_id = ANY (:'people')
+UNION ALL
+SELECT l.purpose, l.created_at, l.expires_at, l.used_at, l.revoked_at, NULL, NULL, NULL
+  FROM public.mapping_link l JOIN public.person_migration p ON p.mapping_id = l.mapping_id AND p.tenant_id = l.tenant_id
+ WHERE p.person_id = ANY (:'people')
+SQL
+about access-you-gave <<'SQL'
+SELECT c.kind, c.display_name AS account, c.status, g.granted_at
+  FROM public.person_granted_connection g JOIN public.connection c ON c.id = g.connection_id AND c.tenant_id = g.tenant_id
+ WHERE g.person_id = ANY (:'people')
+SQL
+about address-changes <<'SQL'
+SELECT a.old_address, a.new_address, a.state, a.created_at AS added_at, a.confirmed_at
+  FROM public.address_change a
+ WHERE :'address' IN (lower(btrim(a.old_address)), lower(btrim(a.new_address)))
+    OR EXISTS (SELECT 1 FROM public.address_change_person p
+                WHERE p.tenant_id = a.tenant_id AND p.old_key = a.old_key AND p.person_id = ANY (:'people'))
+SQL
+
+# An account with their address, whoever moves it, and what names them there.
+about connections <<'SQL'
+SELECT kind, role, display_name AS account, status, created_at,
+       encrypted_credentials IS NOT NULL OR coalesce(secret_ref, '') <> '' AS access_kept_encrypted
+  FROM public.connection WHERE display_name ~* :'pattern' OR config::text ~* :'pattern'
+SQL
+about accounts <<'SQL'
+SELECT primary_address, kind, status, quota_bytes, created_at FROM public.mailbox
+ WHERE lower(btrim(primary_address)) = :'address'
+SQL
+about shared-with-you <<'SQL'
+SELECT subject AS kind, on_label AS item, role, state, scanned_at AS found_at FROM public.share_grant
+ WHERE lower(btrim(grantee)) = :'address'
+SQL
+about distribution-lists <<'SQL'
+SELECT address AS list, created_at AS found_at FROM public.group_def
+ WHERE EXISTS (SELECT 1 FROM jsonb_array_elements_text(members) AS member WHERE lower(btrim(member)) = :'address')
+SQL
+
+# The Billing page of an organisation they own.
+about invoice-details <<'SQL'
+SELECT kind, name, address_line1, address_line2, postal_code, city, country_code, vat_number, invoice_email, created_at, updated_at
+  FROM public.billing_party WHERE tenant_id = ANY (:'owned')
+SQL
+about vat-checks <<'SQL'
+SELECT country_code, vat_number, valid, trader_name, trader_address, checked_at
+  FROM public.vat_consultation WHERE tenant_id = ANY (:'owned')
+SQL
+about contract-withdrawal <<'SQL'
+SELECT name, confirm_to, withdrawn_at, contract_since, tier_id AS tier, language, via
+  FROM public.contract_withdrawal WHERE withdrawn_by = ANY (:'subjects') OR lower(btrim(confirm_to)) = :'address'
+SQL
+about invoices <<'SQL'
+SELECT invoice_number, kind, invoice_date, period_start, period_end, total, currency, billed_to_name, status, paid_at
+  FROM public.invoice WHERE tenant_id = ANY (:'owned')
+SQL
+about payment-methods <<'SQL'
+SELECT type, brand, last_four, expiry_month, expiry_year, status, created_at
+  FROM public.payment_method WHERE tenant_id = ANY (:'owned')
+SQL
+
+# Where their id stands as who did something, and when.
+about what-you-did <<'SQL'
+SELECT 'agreed to a price' AS what, consented_at AS at FROM public.data_allowance WHERE consented_by = ANY (:'subjects')
+UNION ALL SELECT 'picked a tier', picked_at FROM public.tier_pick WHERE picked_by = ANY (:'subjects')
+UNION ALL SELECT 'closed the organisation', closed_at FROM public.tenant_closure WHERE closed_by = ANY (:'subjects')
+UNION ALL SELECT 'answered a question', resolved_at FROM public.decision WHERE resolved_by = ANY (:'subjects')
+UNION ALL SELECT 'settled a setup step', decided_at FROM public.setup_step WHERE decided_by = ANY (:'subjects')
+UNION ALL SELECT 'decided on something shared', decided_at FROM public.share_grant WHERE decided_by = ANY (:'subjects')
+UNION ALL SELECT 'moved a switch-over on', "timestamp" FROM public.cutover_event WHERE triggered_by = ANY (:'subjects')
+UNION ALL SELECT 'made a link for a person', created_at FROM public.person_link WHERE created_by = ANY (:'subjects')
+UNION ALL SELECT 'made a link for a migration', created_at FROM public.mapping_link WHERE created_by = ANY (:'subjects')
+UNION ALL SELECT 'added an address that changes', created_at FROM public.address_change WHERE set_by = ANY (:'ids')
+UNION ALL SELECT 'confirmed an address that changes', confirmed_at FROM public.address_change WHERE confirmed_by = ANY (:'ids')
+UNION ALL SELECT 'applied address changes to copies', address_changes_applied_at FROM public.mailbox_mapping WHERE address_changes_applied_by = ANY (:'subjects')
+UNION ALL SELECT 'withdrew a recommendation', revoked_at FROM public.gift WHERE revoked_by = ANY (:'subjects')
+ORDER BY at
+SQL
+
+# The audit log's lines by them or about them, with only the fields that name
+# them; and who of us looked at their organisation, or searched for them.
+about audit-log <<'SQL'
+SELECT a.at, a.action, a.entity, CASE WHEN a.actor = ANY (:'ids') THEN 'you' ELSE 'somebody else' END AS done_by, named.fields AS names_you_as
+  FROM public.audit_log a
+  LEFT JOIN LATERAL (
+    SELECT string_agg(d.key || ': ' || d.value, '; ' ORDER BY d.key) AS fields
+      FROM jsonb_each_text(CASE WHEN jsonb_typeof(a.detail) = 'object' THEN a.detail END) AS d
+     WHERE lower(btrim(d.value)) = :'address' OR d.value = ANY (:'ids')) AS named ON true
+ WHERE a.actor = ANY (:'ids') OR a.entity_id::text = ANY (:'ids') OR named.fields IS NOT NULL
+ ORDER BY a.at
+SQL
+about support-log <<'SQL'
+SELECT r.at, r.operator_user_id AS operator, r.view_name AS screen, r.query AS searched_for
+  FROM public.support_read r
+ WHERE r.tenant_id IN (SELECT tenant_id FROM public.tenant_member WHERE user_id = ANY (:'subjects'))
+    OR (r.tenant_id IS NULL AND r.view_name = 'people' AND r.query <> '' AND strpos(:'address', lower(r.query)) > 0)
+ ORDER BY r.at
+SQL
+```
+
+**3. What no file has.** The last question counts, for every table there is,
+the rows that name them by address or by one of their ids. It stays on your
+screen:
+
+```bash
+look <<'SQL'
+SELECT * FROM (
+  SELECT c.relname AS held_in, (xpath('/row/n/text()', query_to_xml(format(
+    'SELECT count(*) AS n FROM public.%I AS held WHERE held::text ~* %L OR EXISTS (SELECT 1 FROM unnest(%L::text[]) AS i WHERE strpos(held::text, i) > 0)',
+    c.relname, :'pattern', :'ids'), false, true, '')))[1]::text::int AS rows
+    FROM pg_class c WHERE c.relnamespace = 'public'::regnamespace AND c.relkind = 'r'
+) AS every_table WHERE rows > 0 ORDER BY held_in;
+SQL
+```
+
+A table a file above reads is answered by that file. One of these has no file,
+because its text is somebody else's, or ours:
+
+| Table | What names them there |
+| --- | --- |
+| `item` | One item of somebody's migration: a mail's subject, a contact, an event, a file's name or path, or the provider's words when it failed |
+| `run_event`, `migration_status`, `migration_discovery`, `verification_run`, `apply_receipt`, `cutover`, `cutover_state` | What a migration keeps beside its items: a line of its log, an error, a note |
+| `collection_mapping`, `scope_selection`, `cursor`, `sync_checkpoint`, `verification` | The name of a folder, a calendar or an address book |
+| `platform_operator`, `platform_pause`, `gift_rule`, `ceiling_override`, `grant_link_allowance`, `test_organisation`, `money_given_back` | An operator's own id, or a note of ours on an organisation |
+
+Tell them how many rows and of what kind. Do not send the text itself, and do
+not say whose migration it is in: that is somebody else's data (GDPR Art. 15(4)),
+and whether you can say more is yours to weigh each time.
+
+**The sign-in service** has a database of its own. For somebody with an account,
+send what their page in its console shows (name, address, user name, second
+steps) and its history: what happened to the account, and when. What an entry
+holds besides that stays out, since it can be a password's hash or a key:
+
+```bash
+if [ -n "$SUBJECT" ]; then
+  docker compose -f deploy/compose/managed.yml exec -T postgres sh -c \
+    'exec psql -X -q -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d zitadel -v subject="$1"' sh "$SUBJECT" >"$D/sign-in-history.csv" <<'SQL'
+SET default_transaction_read_only = on;
+SET TimeZone = 'UTC';
+COPY (SELECT created_at, event_type FROM eventstore.events2 WHERE aggregate_id = :'subject' ORDER BY created_at) TO STDOUT WITH (FORMAT csv, HEADER);
+SQL
+  chmod 600 "$D/sign-in-history.csv"
+fi
+```
+
+**Elsewhere, by hand:**
+
+- The support mailbox, searched for their address (*The support mailbox*, above).
+- Google's list of test users, for a Google address of theirs.
+- The books, once there are invoices.
+- The server logs (privacy §4.5), which hold an address now and then, in a
+  provider's error or the sign-in service's own lines. This counts the lines:
+  `docker compose -f deploy/compose/managed.yml logs 2>/dev/null | grep -icF -- "$ADDRESS"`.
+  An IP address in them says nothing about who it was, unless they give you
+  theirs and the hours they mean.
+- The copy before an update holds the rows the database had then, and is gone
+  within 7 days (privacy §9). Say so, and leave it shut.
+
+**4. Read it, send it, delete it.** Read every file before it goes: a name a
+customer gave them, or a note of ours, is theirs to have; anything about somebody
+else is not. Then pack it, send it, delete it and write it down as the export's
+steps 3 and 4 do, with the same `$D`, to the address of step 1 and in their
+language. In the mail, say what each file is, and that the privacy policy says
+why we hold it (§5), who else touches it (§7), how long we keep it (§9) and what
+else they may ask (§10). When a customer of ours gave us the data, say that it
+came from somebody who moves their accounts with us, without the name. When
+there is nothing, say so, and that the only thing we now hold is their request.
 
 ### 1. Close — stops the service now, schedules the erasure
 
@@ -2112,7 +2445,10 @@ window, the retention promise, what was purged per table, the Moneybird numbers
 of the invoice copies it deleted, and which invoices were kept.
 
 The record is written **at close**, not at purge, so a purge that never ran
-leaves `purged_at` NULL — the signal that something owed did not happen.
+leaves `purged_at` NULL — the signal that something owed did not happen. On
+live the box checks look for it every ten minutes: a closed organisation still
+there two hours after its day is a mail, *Erasure overdue*, with its id and
+where to look ([incident-runbook.md](./incident-runbook.md)).
 
 **An organisation the purge passes by.** The purge erases an organisation only
 when both halves say so: its status is `closed` and its closure row's day has
@@ -2287,6 +2623,15 @@ identical; only how you reach it differs:
 One unmigratable item does not stop its domain: the pass records it, steps over
 it and carries on. Failures are retried automatically for 5 attempts, then park
 and wait for a person.
+
+Two kinds of item stand here since 2026-12-23 that no queue showed before: a
+message without a Message-ID whose body could not be fetched, and an item the
+source's listing named and could not read (a contact or an event with no UID, a
+series whose exceptions the server refused, a file listed without its folder).
+Neither has a key of its own yet, so `{hash}` is one made from the source's own
+reference for it, and the row closes by itself once the item is read. What was
+passed over before that date is found when its folder is next listed whole, which
+a *retry* of any failure of the migration does.
 
 | Where | What it tells you |
 |---|---|
@@ -2566,7 +2911,11 @@ removed:
 1. **Positive evidence only.** `reported` or `trashed` — never `inferred`,
    however many passes an absence has repeated. Absence has innocent causes
    that all look identical, and acting on it is the one thing this feature
-   must never do.
+   must never do. And never for an item that is also on record in a second place
+   under the same key (an entry on *Moves* that has no *apply*): one mail in
+   *Inbox* and in *Sent* is one copy here, so binning the one says nothing of the
+   other. The queue does not list such an item, and a press on one from an older
+   page is refused as `not_confirmed` (2026-12-23).
 2. **This tool wrote it.** Only a `copied` or `updated` item is ours to
    remove. An `adopted` item was on the target before this migration ever ran,
    and hard rule 2 forbids touching it.
@@ -2691,13 +3040,17 @@ they fall back to the inferred path. A UID that is deleted and re-created moves 
 a new href, and its row keeps the old one — likewise a fall back to the weaker
 signal, not a wrong answer.
 
-The bin scan reports a message that exists in **both** the bin and a live folder,
-if the live copy was not listed on that pass — a cursor-limited listing shows only
-what changed. The same Message-ID in two folders is ordinary on plenty of servers,
-so this does happen. Nothing is removed either way, and it corrects itself: the
-next pass that lists that message for any reason clears the claim. The alternative
-was to require a complete listing of the whole mailbox before believing anything,
-which in production would mean the signal fired on the first pass and never again.
+A message in the bin can also be alive in a folder: the same Message-ID in two
+folders is ordinary on plenty of servers. The bin scan passes over one that is on
+record in a second folder (an entry on *Moves*) or that this pass saw alive, and
+over IMAP a pass sees every message a folder holds, new or not. A claim made
+before 2026-12-23, or since proved wrong, is taken back at the end of the next pass
+that lists a folder. One case is left, over Microsoft Graph and in a 90-day
+migration, whose listings name only what changed: a copy of a message, made and put
+in the bin between two passes, reads as the message itself binned. Nothing is
+removed without a press, and *keep* answers it. The alternative was to require a
+complete listing of the whole mailbox before believing anything, which over Graph
+would mean the signal fired on the first pass and never again.
 
 Scanning the mail bin depends on it being **out of scope**. If you set
 `excludeSpecialUse: []` so that Deleted Items is migrated as content, it stops
@@ -2771,9 +3124,12 @@ Two answers for every move, and a third that exists only for one kind:
 - **keep** (`POST /mappings/{id}/moves/{hash}/keep`) — the target's layout is
   fine; stop reporting this one. If you want the target to match, move the item
   yourself in the target system first, then keep.
-- **nothing** — a move that is undone on the source drops off the list by itself
-  on the next pass. Moving the same item somewhere *else* reopens it, because
-  agreeing to one arrangement is not agreeing to the next.
+- **nothing** — a move that is undone on the source drops off the list by itself,
+  on the next pass that can tell. An event or a contact put back under the address
+  it had before is listed there as one that never left, so its entry stays until its
+  other calendar or address book is listed whole; *keep* closes it before that.
+  Moving the same item somewhere *else* reopens it, because agreeing to one
+  arrangement is not agreeing to the next.
 - **apply** (`POST /mappings/{id}/moves/{hash}/apply`) — offered on a
   **relocation only**: a file whose move or rename changed its path-shaped
   natural key, so the same bytes are already on the target under the new one
@@ -2805,7 +3161,9 @@ pass that first sees the move has already copied the file to its new path — th
 target then holds both, and the old one is what `from` points at (and what
 **apply** removes, once you decide that). For **mail**, a
 message that genuinely lives in two folders looks exactly like one that moved;
-the pass cannot tell them apart, which is why it reports rather than acts.
+the pass cannot tell them apart, which is why it reports rather than acts. While
+the entry stands, open or kept, the message is not offered on *Deleted on the old
+system*, whatever happens to one of the two: the copy here is the only one of both.
 
 ## Finishing a migration — cutover and cleanup
 
@@ -3002,8 +3360,9 @@ steps for a tester's report. The items below are causes it points to.
   each), the tick starts the next one 15 minutes after the last one started, or at the tick after
   it ends, whatever the schedule says. The tick's summary line counts them as `firstCopies`. Once
   every data type has completed a pass the schedule applies again. Three things still hold a first
-  copy back: a pass still running (never two at once), the back-off after
-  failures (`failing-backoff.ts`), and the caps (`MAX_PASSES_IN_FLIGHT`,
+  copy back: a pass still running (never two at once), the back-off after passes in which nothing
+  got through (`failing-backoff.ts`; a pass that failed on one data type and copied another does
+  not count, since 2026-12-23), and the caps (`MAX_PASSES_IN_FLIGHT`,
   `MAX_PASSES_PER_ORGANISATION`). Failed items do not keep it going: the pass that parks them still
   completes. A data type waiting for a provider's daily download ceiling waits until its window
   resets, and one with a collection its source would not list follows the schedule
@@ -3044,6 +3403,11 @@ steps for a tester's report. The items below are causes it points to.
   words in the migration's own run history, where most failures are also written. A job's own
   lines go to the worker's output only: `docker compose -f deploy/compose/managed.yml logs -f
   worker`, gone with the worker's container.
+- **A pass failed once and was not tried again after a few seconds:** by design where a data type
+  met a sign-in the provider refused, a rate limit or a spent daily allowance (`auth_expired`,
+  `rate_limited`, `quota_exceeded`; since 2026-12-23). The answer is the same ten seconds later, and
+  a provider may lock an account that is asked too often. The tick starts the next pass in its
+  turn. Most other failures of a pass are tried three times, 5 and 10 seconds apart.
 ### Which services the managed gate actually speaks for
 
 `smoke-managed.sh` says `unhealthy: none`, and that sentence is narrower than

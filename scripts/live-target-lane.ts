@@ -6,9 +6,10 @@
  * `live-target-nightly.ts` is only plumbing.
  *
  * The lane's posture, in one line each:
- *   - UNCONFIGURED stands down loudly-but-green: red would train everybody
- *     to ignore the lane before it exists; silent green would claim a proof
- *     nobody ran.
+ *   - UNCONFIGURED is red, naming the settings (since 2026-12-23): the
+ *     workflow skips the lane until the repository variable LIVE_TARGET_ARMED
+ *     arms it, so a run that gets here was meant to try something. Until then
+ *     it stood down and ended green, a tick over a night nobody tried.
  *   - HALF-CONFIGURED is red, naming exactly the missing variables: a
  *     checker somebody started to set up and left is a mistake, not a choice.
  *   - Silence without a positive control is UNPROVEN, and says so: a check
@@ -247,9 +248,14 @@ export async function runLane(deps: LaneDeps): Promise<LaneVerdict> {
     if (deps.catchall.misconfigured) {
       return { ok: false, verdict: `live-target: RED — ${deps.catchall.reason}` };
     }
-    // Loudly-but-green: the lane exists, says exactly what would arm it, and
-    // blocks nothing until somebody does.
-    return { ok: true, verdict: 'live-target: STAND-DOWN — unconfigured, and says so' };
+    // An unarmed night is skipped by the workflow and never gets here, so
+    // somebody armed this one, and there is nothing to try it with.
+    return {
+      ok: false,
+      verdict:
+        `live-target: RED — the lane is armed (LIVE_TARGET_ARMED) and ${deps.catchall.reason}. ` +
+        'Configure it, or unset the variable.',
+    };
   }
 
   const failures: string[] = [];

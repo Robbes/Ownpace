@@ -19,6 +19,7 @@ import {
   type AddressChangesCounted,
   ADDRESS_DIGEST_OF_NO_CHANGE,
   classifyFailure,
+  isAlsoElsewhere,
   isFailureCategory,
   nameOnRow,
   exportAuditEvent,
@@ -1978,7 +1979,18 @@ export class PgLedger implements Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
     domain?: DiscoveryDomain,
+    options: { readonly everyClaim?: boolean } = {},
   ): Promise<ItemDeletion[]> {
+    // Whether the source's word on this row counts: an open claim on an item
+    // it also holds elsewhere does not (`isAlsoElsewhere`, which this says in
+    // SQL). A decided row keeps what it was decided on.
+    const counts = options.everyClaim
+      ? undefined
+      : or(
+          isNull(schemaPg.item.movedToCollection),
+          isNotNull(schemaPg.item.movedToNaturalKeyHash),
+          isNotNull(schemaPg.item.deletionAcknowledgedAt),
+        );
     const rows = await this.db
       .select({
         domain: schemaPg.item.domain,
@@ -1988,6 +2000,8 @@ export class PgLedger implements Ledger {
         deletionReportedAt: schemaPg.item.deletionReportedAt,
         deletionTrashedAt: schemaPg.item.deletionTrashedAt,
         deletionAcknowledgedAt: schemaPg.item.deletionAcknowledgedAt,
+        movedToCollection: schemaPg.item.movedToCollection,
+        movedToNaturalKeyHash: schemaPg.item.movedToNaturalKeyHash,
         // What a decided row did on the new system (0159 §6 item 6): set by
         // the two writes that remove a copy, and by nothing else.
         deletionAppliedAt: schemaPg.item.deletionAppliedAt,
@@ -2014,8 +2028,10 @@ export class PgLedger implements Ledger {
           // deletions we are most sure about.
           or(
             gt(schemaPg.item.absentPasses, 0),
-            isNotNull(schemaPg.item.deletionReportedAt),
-            isNotNull(schemaPg.item.deletionTrashedAt),
+            and(
+              or(isNotNull(schemaPg.item.deletionReportedAt), isNotNull(schemaPg.item.deletionTrashedAt)),
+              ...(counts ? [counts] : []),
+            ),
           ),
           ...(domain ? [eq(schemaPg.item.domain, domain)] : []),
         ),
@@ -2036,12 +2052,21 @@ export class PgLedger implements Ledger {
       );
 
     return rows.map((r) => {
-      const reportedAt = r.deletionReportedAt
+      // The same rule for a row listed on its absences: what does not count is
+      // not said either, or the queue would offer to act on it.
+      const said =
+        options.everyClaim === true ||
+        r.deletionAcknowledgedAt !== null ||
+        !isAlsoElsewhere({
+          movedToCollection: r.movedToCollection ?? undefined,
+          movedToNaturalKeyHash: r.movedToNaturalKeyHash ?? undefined,
+        });
+      const reportedAt = said && r.deletionReportedAt
         ? r.deletionReportedAt instanceof Date
           ? r.deletionReportedAt.toISOString()
           : String(r.deletionReportedAt)
         : undefined;
-      const trashedAt = r.deletionTrashedAt
+      const trashedAt = said && r.deletionTrashedAt
         ? r.deletionTrashedAt instanceof Date
           ? r.deletionTrashedAt.toISOString()
           : String(r.deletionTrashedAt)

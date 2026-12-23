@@ -14,7 +14,7 @@
  * | Kept in step     | *18,234 of ~19,000 · last pass 2 minutes ago* |
  * |                  | *210 of ~612 · 402 left as they are* (the last pass dropped for the budget) |
  * | Ready to switch  | *The check passed yesterday* |
- * | Paused           | *18,234 of ~19,000 · last pass 3 days ago* |
+ * | Failed, Paused   | *18,234 of ~19,000 · last pass 3 days ago* |
  * | Switching, Done  | *18,234 of ~19,000* |
  * | Not started      | nothing: the stage says it |
  *
@@ -87,6 +87,7 @@ export function lineStage(f: LineFacts): Stage | undefined {
     phase: row?.phase ?? f.migrationStatus,
     ...(row?.stopped ? { stopped: true } : {}),
     ...(row ? { domainState: row.state } : {}),
+    ...(row?.lastErrorCategory ? { lastErrorCategory: row.lastErrorCategory } : {}),
     completedOnce: Boolean(row?.lastSyncedAt),
     checkPassed: f.check.state === 'passed' && f.failuresWaiting !== undefined,
     unresolvedFailures: f.failuresWaiting ?? 0,
@@ -135,6 +136,7 @@ export function lineParts(stage: Stage | undefined, f: SentenceFacts, locale: Lo
       case 'done':
         return [count, left];
       case 'kept_in_step':
+      case 'failed':
       case 'paused':
         return [count, left, lastPass];
       case 'ready_to_switch':

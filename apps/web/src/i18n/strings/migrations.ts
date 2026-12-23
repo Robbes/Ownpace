@@ -234,6 +234,9 @@ export const en = {
     'Something went wrong on our side, not at any of your accounts. It carries on once it is put right.',
   'view.failure.sourceRefused':
     'Your old account would not release some items. Nothing was sent to your new account.',
+  // The one this reader can often act on alone: the account is theirs.
+  'view.failure.targetFull':
+    'Your new account is full: some items no longer fit. Make room there, or ask {who} for help.',
   'view.failure.targetRefused': 'Your new account would not accept some items.',
   'view.failure.formatRefused':
     'Your new account refuses some file types. {who} can change that.',
@@ -455,6 +458,13 @@ export const en = {
   // Failures page test caught it.
   'failure.sourceRefused':
     'Not migrated: the old account would not hand this over, so nothing was migrated to the new one \u2014 there is nothing to check there. Try again if that has changed, or leave these items behind.',
+  // The thirteenth category (2026-12-23): a destination with no room left. It
+  // read `quota_exceeded` when the server said so in the words of a quota, and
+  // promised to resume tomorrow on its own. It names no kind's storage, as the
+  // sentence below, and no button: it is drawn under one item and under a whole
+  // data type, and only an item has *Try again*.
+  'failure.targetFull':
+    'The destination is full: this no longer fits there. Make room there, or ask that provider for more. Then try again.',
   // The last clause was added on 2026-09-17, when two contacts were refused
   // with a bare `TypeError` five times over and the only readable account of
   // WHY was in the customer's own Nextcloud log. Nothing on this screen pointed
@@ -563,6 +573,9 @@ export const en = {
   'attention.readyForCutover': 'checked and ready to finish',
   // A grace period that ended while nobody chose (0128 D7, T5 slice 7c).
   'attention.graceEnded': 'grace period over and nobody chose, so no longer copying: {kinds}',
+  // A migration that stopped until somebody acts, as the digest says it, and
+  // with the word on the data type's own card (`confirm.state.failed`).
+  'attention.failing': 'failed, and does not go on without you: {kinds}',
   'attention.sharingOpen': 'rows open on the sharing checklist',
   'attention.sharingOpen.one': 'row open on the sharing checklist',
   'attention.couldNotRead': 'One queue could not be read, so these numbers may be low.',
@@ -736,6 +749,8 @@ export const nl: Record<keyof typeof en, string> = {
   'view.failure.faultOnOurSide': 'Er ging bij ons iets mis, niet bij uw accounts. Het gaat verder zodra het is hersteld.',
   'view.failure.sourceRefused':
     'Uw oude account gaf sommige items niet vrij. Deze gingen niet naar uw nieuwe account.',
+  'view.failure.targetFull':
+    'Uw nieuwe account is vol: sommige items passen er niet meer bij. Maak daar ruimte, of vraag {who} om hulp.',
   'view.failure.targetRefused': 'Uw nieuwe account kon sommige items niet in ontvangst nemen.',
   'view.failure.formatRefused':
     'Uw nieuwe account accepteert bepaalde bestandstypen niet. {who} kan dat aanpassen.',
@@ -877,6 +892,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Er ging bij ons iets mis, niet bij een van uw accounts, dus u hoeft niets te veranderen. Het gaat verder zodra wij het hebben hersteld; blijft het zo, stuur het dan naar ons met de referentie.',
   'failure.sourceRefused':
     'Niet gemigreerd: het oude account wilde dit niet laten lezen, dus er is niets naar het nieuwe gestuurd \u2014 daar valt niets te controleren. Probeer opnieuw als dat veranderd is, of laat deze items achter.',
+  'failure.targetFull':
+    'De bestemming is vol: dit past er niet meer bij. Maak daar ruimte, of vraag die aanbieder om meer ruimte. Probeer het daarna opnieuw.',
   'failure.targetRefused':
     'De bestemming weigerde dit te accepteren. Veelvoorkomende oorzaken: geen vrije ruimte meer, een grens aan de grootte van één geüpload bestand, een alleen-lezen map, of ontbrekende rechten op het doelaccount. Als de doelserver antwoord gaf met een interne fout, dan kan die terug worden gelezen in het logboek van de bestemming zelf, niet in het antwoord dat wij terugkregen.',
   'failure.formatRefused':
@@ -934,6 +951,7 @@ export const nl: Record<keyof typeof en, string> = {
   'attention.failures.one': 'item dat niet gemigreerd kon worden',
   'attention.readyForCutover': 'gecontroleerd en klaar om af te ronden',
   'attention.graceEnded': 'overgangsperiode voorbij en niets gekozen, migraties die uit staan: {kinds}',
+  'attention.failing': 'mislukt, en gaat niet verder zonder u: {kinds}',
   'attention.sharingOpen': 'regels open op de deel-checklist',
   'attention.sharingOpen.one': 'regel open op de deel-checklist',
   'attention.couldNotRead': 'Eén wachtrij kon niet gelezen worden; deze aantallen kunnen te laag zijn.',

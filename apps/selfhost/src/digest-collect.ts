@@ -59,6 +59,11 @@ export interface CollectDeps {
    * slice 7c). Optional: a caller that does not ask reports none.
    */
   graceEndedWithoutAChoice?(mapping: CollectMapping): Promise<readonly DiscoveryDomain[]>;
+  /**
+   * The data types whose last pass failed for a cause only a person can end
+   * (2026-12-23). Optional, as the one above.
+   */
+  failingUntilSomebodyActs?(mapping: CollectMapping): Promise<readonly DiscoveryDomain[]>;
   countPendingDecisions(tenantId: string): Promise<number>;
 }
 
@@ -103,6 +108,13 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
     const graceEnded = deps.graceEndedWithoutAChoice
       ? await guarded('the grace periods', () => deps.graceEndedWithoutAChoice!(mapping), [] as readonly DiscoveryDomain[])
       : [];
+    const failing = deps.failingUntilSomebodyActs
+      ? await guarded(
+          'what the last passes failed on',
+          () => deps.failingUntilSomebodyActs!(mapping),
+          [] as readonly DiscoveryDomain[],
+        )
+      : [];
 
     // Once per tenant. The FIRST reportable mapping of a tenant carries the
     // count; the rest report zero rather than repeating it.
@@ -126,6 +138,7 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
         autoApplied,
         sharingOpen,
         graceEnded,
+        failing,
         blindSpots,
       }),
     );

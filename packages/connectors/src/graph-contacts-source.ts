@@ -21,12 +21,13 @@
  */
 
 import { graphFailure } from './graph-refusal.ts';
-import type { ContactSource, ContactFolder, RawContact, SyncCursor, ContactPhone, ContactEmail, ContactAddress, ContactUrl, EmailType, UrlType, ContactPhoto } from '@openmig/shared';
+import type { ContactSource, ContactFolder, RawContact, SyncCursor, ContactPhone, ContactEmail, ContactAddress, ContactUrl, EmailType, UrlType, ContactPhoto, UnreadableItem } from '@openmig/shared';
 import type { TokenProvider } from '@openmig/shared';
 import type { GraphContactsSourceConfig, GraphContactFolder, GraphContact, GraphContactsDeltaCursor, VCardFieldMapping } from './graph-contacts-source.types.ts';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
+import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { graphItemVersion } from './graph-item-version.ts';
 import { rateLimitWaitMs } from './rate-limit-once.ts';
 import type { ThrottleLimiter } from '@openmig/shared';
@@ -158,6 +159,14 @@ export class GraphContactsSource implements ContactSource {
    * List contacts changed since cursor (or all if undefined).
    * Uses delta query for incremental synchronization.
    * Generates vCard 4.0 format from Graph contacts.
+   *
+   * A contact deleted at Microsoft comes back as its id and `@removed`, and is
+   * reported in `removed` by the `sourcePath` its copy was recorded under.
+   * Until 2026-12-23 `@removed` was not read here: that entry became a card
+   * named *Unknown*, and the deletion was never reported.
+   *
+   * A stored link Graph refuses is dropped, and the folder read from its
+   * beginning in this same call (`graph-delta.ts`).
    */
   async listSince(
     folder: ContactFolder,
@@ -166,9 +175,9 @@ export class GraphContactsSource implements ContactSource {
     items: ReadonlyArray<RawContact>;
     nextCursor: SyncCursor;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
+    removed?: ReadonlyArray<string>;
   }> {
-    // Cards this listing found and could not turn into a card to migrate.
-    let unreadable = 0;
     // Parse cursor to get delta link
     let deltaLink: string | undefined;
     
@@ -182,15 +191,34 @@ export class GraphContactsSource implements ContactSource {
       }
     }
 
-    const collection = this.collectionFor(folder.path);
-    
-    // Build the delta query URL
-    const baseUrl = collection.url;
     // Graph spells this `/delta`, not `/$delta` — the same endpoint
     // `graph-drive-source.ts` calls as `/drive/root/delta` in this repo.
-    const firstUrl = deltaLink ?? `${baseUrl}/delta`;
+    const whole = () => this.listFrom(`${this.collectionFor(folder.path).url}/delta`, folder);
+    if (!cursor) return whole();
+    const link = deltaLink;
+    const since = link ? await sinceTheLink('contacts', () => this.listFrom(link, folder)) : undefined;
+    // Undefined when Graph refused the cursor's link, or the cursor holds none.
+    return since ?? fromTheBeginning(await whole());
+  }
+
+  /** One reading of a folder, every page: from its beginning, or from the link the last one ended on. */
+  private async listFrom(
+    firstUrl: string,
+    folder: ContactFolder,
+  ): Promise<{
+    items: ReadonlyArray<RawContact>;
+    nextCursor: SyncCursor;
+    unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
+    removed?: ReadonlyArray<string>;
+  }> {
+    // Cards this listing found and could not turn into a card to migrate.
+    let unreadable = 0;
+    const unreadableItems: UnreadableItem[] = [];
+    const collection = this.collectionFor(folder.path);
 
     const contacts: GraphContact[] = [];
+    const removedIds = new Set<string>();
     let nextLink: string | undefined;
     let lastDeltaLink: string | undefined;
     let hops = 0;
@@ -222,11 +250,20 @@ export class GraphContactsSource implements ContactSource {
       });
 
       if (response.status !== 200) {
-        throw new Error(graphFailure('Failed to list contacts', response, CONTACTS_FACE));
+        throw deltaFailure('Failed to list contacts', response, CONTACTS_FACE);
       }
 
       const data = JSON.parse(response.body) as { value: GraphContact[]; '@odata.nextLink'?: string; '@odata.deltaLink'?: string };
-      contacts.push(...data.value);
+      // One contact can be in a reading more than once, so its last entry says
+      // whether it is still there.
+      for (const contact of data.value) {
+        if (contact['@removed']) {
+          if (contact.id) removedIds.add(contact.id);
+          continue;
+        }
+        removedIds.delete(contact.id);
+        contacts.push(contact);
+      }
       lastDeltaLink = data['@odata.deltaLink'];
       nextLink = data['@odata.nextLink'];
     } while (nextLink);
@@ -234,6 +271,7 @@ export class GraphContactsSource implements ContactSource {
     // Generate vCard 4.0 for each contact (metadata-only, no photo fetch)
     const items: RawContact[] = [];
     for (const contact of contacts) {
+      if (removedIds.has(contact.id)) continue;
       try {
         // Map to vCard 4.0 without photo (photo fetched lazily via fetch() method)
         const vcard = this.mapToVCard4(contact);
@@ -279,6 +317,7 @@ export class GraphContactsSource implements ContactSource {
         // gate, which then agree and report PASS. `unreadable` is how the
         // skip earns its silence — see `ports.ts`.
         unreadable += 1;
+        unreadableItems.push({ ref: `${collection.sourcePrefix}/${contact.id}`, name: contact.displayName, error });
         log.warn(`Failed to process contact ${contact.id}:`, error);
       }
     }
@@ -299,7 +338,15 @@ export class GraphContactsSource implements ContactSource {
 
     // Omitted rather than sent as 0, so "none failed" and "this listing
     // cannot report" read differently downstream.
-    return { items, nextCursor, ...(unreadable > 0 ? { unreadable } : {}) };
+    return {
+      items,
+      nextCursor,
+      ...(unreadable > 0 ? { unreadable } : {}),
+      ...(unreadable > 0 ? { unreadableItems } : {}),
+      ...(removedIds.size > 0
+        ? { removed: [...removedIds].map((id) => `${collection.sourcePrefix}/${id}`) }
+        : {}),
+    };
   }
 
   /**

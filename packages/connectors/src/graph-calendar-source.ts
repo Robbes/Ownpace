@@ -70,7 +70,7 @@
 
 import { createHash } from 'node:crypto';
 import { graphFailure } from './graph-refusal.ts';
-import type { CalendarSource, CalendarFolder, ListOptions, RawCalendarEvent, SyncCursor } from '@openmig/shared';
+import type { CalendarSource, CalendarFolder, ListOptions, RawCalendarEvent, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { TokenProvider } from '@openmig/shared';
 import type {
   GraphAttendee,
@@ -247,6 +247,7 @@ export class GraphCalendarSource implements CalendarSource {
     items: ReadonlyArray<RawCalendarEvent>;
     nextCursor: SyncCursor;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
   }> {
     const calendarId = calendarIdOf(folder);
@@ -295,6 +296,7 @@ export class GraphCalendarSource implements CalendarSource {
 
     // Events this listing found and could not turn into an event to migrate.
     let unreadable = 0;
+    const unreadableItems: UnreadableItem[] = [];
     const items: RawCalendarEvent[] = [];
     for (const event of toBuild) {
       try {
@@ -307,6 +309,7 @@ export class GraphCalendarSource implements CalendarSource {
         // gate, which then agree and report PASS. `unreadable` is how the
         // skip earns its silence — see `ports.ts`.
         unreadable += 1;
+        unreadableItems.push({ ref: eventPathOf(calendarId, event.id), name: event.subject, error });
         log.warn(`Graph calendar: could not read event ${event.id} in ${calendarName}:`, error);
       }
     }
@@ -328,6 +331,7 @@ export class GraphCalendarSource implements CalendarSource {
       nextCursor,
       ...(removed.length > 0 ? { removed } : {}),
       ...(unreadable > 0 ? { unreadable } : {}),
+      ...(unreadable > 0 ? { unreadableItems } : {}),
     };
   }
 

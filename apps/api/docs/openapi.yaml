@@ -2369,13 +2369,20 @@ paths:
         app password is, and refused when the sign-in reached another Cirrux
         workspace than the one recorded on the account; the page is the grant
         ending's. Otherwise:
+        The member who began the consent finishes it (2026-12-23): they are
+        signed in in this browser, read from the session cookie, and still a
+        member of that organisation, or nothing is exchanged. The other
+        providers' answers go to the window that asked and are stored by
+        whoever is signed in there; this one is stored here.
         The code is exchanged with the PKCE verifier, and the refresh token is
         STORED ON THE ACCOUNT, encrypted beside its app password, under the
         row's lock, with the audit line `connection.cirrux_drive_connected`.
         It is never handed to the page: it rotates on every refresh, and the
         server writes each successor back (ADR-0052). The account is then
-        measured again, and the page tells the opening window only that the
-        Drive is connected, as `ownpace-cirrux-drive`, with the account's id.
+        measured again, each running migration into it is asked for a pass at
+        once, as after a stored rotation, and the page tells the opening
+        window only that the Drive is connected, as `ownpace-cirrux-drive`,
+        with the account's id.
       security: []
       parameters:
         - { name: state, in: query, schema: { type: string } }
@@ -2394,13 +2401,21 @@ paths:
           content:
             text/html:
               schema: { type: string }
+        '403':
+          description: |
+            The member who began the consent is not signed in in this browser,
+            or is no member of that organisation any more; the code was not
+            exchanged and nothing was stored.
+          content:
+            text/html:
+              schema: { type: string }
         '409':
           description: The organisation was closed after the consent began; nothing was stored.
           content:
             text/html:
               schema: { type: string }
         '500':
-          description: Whether the organisation is closed could not be read, or storing the grant failed; nothing was kept.
+          description: Who is signed in, or whether the organisation is closed, could not be read, or storing the grant failed; nothing was kept.
           content:
             text/html:
               schema: { type: string }
@@ -2582,7 +2597,7 @@ paths:
                                   migration's connections.
                               category:
                                 type: string
-                                enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+                                enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
                               domains:
                                 type: array
                                 description: The domains this category stands on.
@@ -3076,6 +3091,11 @@ paths:
         answer keeps those parts as `said`, with the reference, so a screen can
         say them in its reader's language; the connection doors keep them the
         same way on the result and on each refused face they store.
+
+        Where the server refused the sign-in itself, `refusedLogin` is true
+        and, at a typed address, the sentence starts with *The server did not
+        accept these sign-in details. Check them and test again.*, before what
+        the server answered (2026-12-23).
       requestBody:
         required: true
         content:
@@ -3124,6 +3144,15 @@ paths:
                       status: { type: integer }
                       providerWords: { type: string }
                       reference: { type: string }
+                  refusedLogin:
+                    type: boolean
+                    enum: [true]
+                    description: |
+                      The server refused the sign-in itself: a 401 from a DAV
+                      or JMAP server, or a mail server's `NO` to it. Absent on
+                      every other failure, a server that is down or a wrong
+                      address among them. A refused face the connection doors
+                      store carries it too.
         '400':
           description: |
             The body named neither side's shapes. Or `archive_on_server` (workplan
@@ -4616,6 +4645,13 @@ paths:
         anything in the redirect — and in this one the refresh token is stored
         against the mapping and shown to nobody.
 
+        Once a grant is stored, by any of these sign-ins or by a password, a
+        migration it reaches that has never run starts by itself where its
+        person's move was ever started, and one that runs is asked for a pass
+        at once, behind *Sync now*'s own gates: it may have been failing on the
+        sign-in this grant renews. While an operator hold is open no pass
+        starts, and one that never ran starts once the hold is lifted.
+
         Beside the data scopes, the consent asks for `openid` and
         `https://www.googleapis.com/auth/userinfo.email`, and names the
         migration's account as Google's `login_hint`: the callback stores the
@@ -5557,6 +5593,11 @@ paths:
         reporting it; nothing is deleted on the target until a person applies
         it, and then only with evidence.
 
+        An item the source holds in a second place as well (an entry of
+        `/moves` without `toNaturalKeyHash`) is not among the open rows
+        (2026-12-23): one mail in two folders is one copy, and what happened
+        to one of the two says nothing of the other.
+
         Beside them, `earlierExports` (`waiting`, `kept`): copies an earlier
         export policy left on the target (workplan 0042 T8 (b)). The same
         Google document is copied under the name the current policy gives it,
@@ -5625,6 +5666,9 @@ paths:
         deletion evidence, and the bytes are ours — an item that was already on
         the target when we arrived (`adopted`) is refused as `not_ours`,
         because deleting what we never copied is not this product's business.
+        The item is not on record in a second place as well, whenever its
+        evidence was recorded (`not_confirmed`, 2026-12-23): the copy is the
+        only one of both.
         And the item's data type is not past its cutover: after it the old
         system no longer decides what exists, and the press is refused as
         `after_cutover` (2026-10-05), on the request and again by the job.
@@ -6374,6 +6418,11 @@ paths:
         account's `format_refused` is a name Cirrux will not store, and its
         files' `auth_expired` is renewed with Connect Cirrux Drive (workplan
         0160, T2b).
+
+        An item with no key of its own yet is here too (2026-12-23): a message
+        without a Message-ID whose body could not be fetched, and an item the
+        source listed and could not read. Its `naturalKeyHash` is made from the
+        source's reference for it, and its row closes once the item is read.
       responses:
         '200':
           description: The failure queue.
@@ -6955,6 +7004,13 @@ paths:
         chose (workplan 0128 D7): still in their cutover, no longer copying,
         and waiting on End or Keep copying on the Finish page. Absent when none.
 
+        `failing` names the data types whose last pass failed for a cause only
+        a person can end, while their passes still run: a sign-in that ended, a
+        destination that refuses. Not a rate limit, a spent daily allowance, a
+        network that did not reach or a fault of the service, which clear
+        without anybody. Such a migration has nothing in any queue, and is one
+        thing that waits. Its own page says why. Absent when none.
+
         A migration whose status is `done` is omitted entirely — a finished
         migration keeps its history and stops nagging. A queue that could not
         be READ is reported as a blind spot carrying the reason, never as zero.
@@ -7391,7 +7447,9 @@ paths:
                             never ran, and nothing of theirs was ever started,
                             so the owner reviews
                             and starts it once its count is in. `ran_before`:
-                            it ran, and lost its way in since.
+                            it ran, and lost its way in since. Once both of
+                            its sides have one again a pass of it starts,
+                            unless the owner paused it.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404':
           description: '`person_not_found`: this organisation has no such person.'
@@ -9829,7 +9887,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+            enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
         - name: reference
           in: query
           schema: { type: string, pattern: '^[0-9a-fA-F]{8}$' }
@@ -10473,9 +10531,11 @@ components:
           # the closure that threw rather than reading it out of the prose.
           # `policy_refused` made nine, `too_large` ten on 2026-09-27
           # (workplan 0143 T4), `internal_address` eleven on 2026-11-24
-          # (workplan 0136), and `fault_on_our_side` twelve on 2026-12-02
-          # (workplan 0182 T10); the assertion said so each time.
-          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+          # (workplan 0136), `fault_on_our_side` twelve on 2026-12-02
+          # (workplan 0182 T10), and `target_full` thirteen on 2026-12-23: a
+          # destination with no room left, which a day's limit is not. The
+          # assertion said so each time.
+          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
         failed_side:
           type: string
           nullable: true
@@ -11340,6 +11400,12 @@ components:
                     state: { type: string }
                     phase: { type: string }
                     stopped: { type: boolean, enum: [true] }
+                    lastErrorCategory:
+                      type: string
+                      description: |
+                        Why its last pass failed, only while `state` is `failed`: the category,
+                        never the provider's words. A line whose cause only a person can end is
+                        `failed`, not kept in step.
                     itemsSynced: { type: integer }
                     itemsFound: { type: integer }
                     itemsAdopted: { type: integer }
@@ -11510,7 +11576,7 @@ components:
         state: { type: string }
         stage:
           type: string
-          enum: [not_started, paused, copying, kept_in_step, ready_to_switch, switching, done]
+          enum: [not_started, failed, paused, copying, kept_in_step, ready_to_switch, switching, done]
           description: Absent for a phase the stage table does not place.
         itemsSynced: { type: integer }
         itemsFailed: { type: integer }
@@ -12191,7 +12257,7 @@ components:
         domain: { $ref: '#/components/schemas/Domain' }
         category:
           type: string
-          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_refused, format_refused, network, unknown]
+          enum: [auth_expired, rate_limited, quota_exceeded, policy_refused, too_large, internal_address, fault_on_our_side, source_refused, target_full, target_refused, format_refused, network, unknown]
           description: |
             The failure KIND, which is the product's own grouping vocabulary and
             the one the Failures screen prints per row. Matched exactly, and

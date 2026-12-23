@@ -55,6 +55,7 @@
  */
 
 import { parseRetryAfterMs, withFailureCategory, CIRRUX_TOKEN_ENDPOINT } from '@openmig/shared';
+import { RATE_LIMIT_LONGEST_WAIT_MS } from './rate-limit-once.ts';
 
 /** What one refresh produced, for the store to act on (ADR-0052, decision 5). */
 export type RotationOutcome<T> =
@@ -325,18 +326,33 @@ export class CirruxTokenProvider {
           : { kind: 'spent', error: lostAnswer(`the connection was lost after the request was sent (${describe(err)})`) };
       }
 
-      if (response.status === 429 && attempt < RATE_LIMIT_ATTEMPTS) {
+      // Zero, or no header at all, says nothing of how long to wait.
+      const header = response.status === 429 ? response.headers.get('retry-after') : null;
+      const asked = header ? parseRetryAfterMs(header) : 0;
+      if (response.status === 429 && attempt < RATE_LIMIT_ATTEMPTS && asked <= RATE_LIMIT_LONGEST_WAIT_MS) {
         // Cirrux refused before doing anything, and asked for a pause: the
-        // token is unspent, so the same one goes again after it.
-        const header = response.headers.get('retry-after');
+        // token is unspent, so the same one goes again after it. For a minute
+        // at most, as at the other providers (`rate-limit-once.ts`): the wait
+        // is taken inside the store's lock, and a longer one is left to the
+        // next pass, below. Until 2026-12-23 any ask was slept through.
         await response.text().catch(() => undefined);
-        await this.sleep(header ? parseRetryAfterMs(header) : 1000 * 2 ** attempt);
+        await this.sleep(asked > 0 ? asked : 1000 * 2 ** attempt);
         continue;
       }
 
       const text = await response.text().catch(() => '');
       const said = cirruxError(text);
 
+      if (response.status === 429 && asked > RATE_LIMIT_LONGEST_WAIT_MS) {
+        return {
+          kind: 'kept',
+          error: refusal(
+            'rate_limited',
+            `Cirrux's token endpoint asked this deployment to wait ${Math.ceil(asked / 60_000)} minutes (429), ` +
+              'longer than a pass waits. Nothing was spent; the next pass tries again.',
+          ),
+        };
+      }
       if (response.status === 429) {
         return {
           kind: 'kept',

@@ -203,6 +203,18 @@ describe("a person's page (0153 T5)", () => {
     expect(screen.getByRole('link', { name: '← Migrations' })).toHaveAttribute('href', '/mappings');
   });
 
+  it('leads to the migrations, not to the steps, when one of them failed until somebody acts (2026-12-23)', async () => {
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m-mail', { failing: ['email', 'calendar'] }), quiet('m-files', { movesWaiting: 1 })],
+    });
+    renderAt();
+    await answered();
+    expect(await screen.findByRole('link', { name: 'Needs you: 2 →' })).toHaveAttribute('href', '#migrations');
+    // The link's own end: the section with each migration's lines.
+    const section = document.getElementById('migrations');
+    expect(within(section!).getByText('Anna mail')).toBeInTheDocument();
+  });
+
   it("draws each migration's lines, with Details to its own page", async () => {
     renderAt();
     await answered();
@@ -788,6 +800,29 @@ describe('a person’s lines say where each data type is (0154 T1 (b))', () => {
   const row = (id: string) => document.querySelector(`[data-migration="${id}"]`) as HTMLElement;
   const line = (migrationId: string, domain: string) =>
     row(migrationId).querySelector(`[data-domain="${domain}"]`) as HTMLElement;
+
+  it('managed: Failed, for a data type whose sign-in ended, and for a cause this page does not know what the rest says (2026-12-23)', async () => {
+    // Through the page's own parse: `z.object` strips what it does not name, so
+    // a schema that forgot the category would leave a green *Kept in step*.
+    const failed = (mappingId: string, domain: string, lastErrorCategory: string) => ({
+      mappingId,
+      domains: [{ domain, state: 'failed', phase: 'active', lastErrorCategory, itemsSynced: 5, itemsFound: 9, bytesTransferred: 0, lastSyncedAt: ago(120_000) }],
+      check: { state: 'not_run' },
+    });
+    apiGet.mockResolvedValue({
+      data: { mappings: [failed('m-mail', 'email', 'auth_expired'), failed('m-files', 'file', 'a_cause_from_a_newer_server')] },
+    });
+
+    renderAt();
+    await answered();
+
+    await vi.waitFor(() => expect(line('m-mail', 'email').getAttribute('data-stage')).toBe('failed'));
+    expect(within(line('m-mail', 'email')).getByText('Failed')).toBeInTheDocument();
+    expect(line('m-files', 'file').getAttribute('data-stage')).toBe('kept_in_step');
+    // And the person: what holds them back is said first.
+    const heading = screen.getByRole('heading', { level: 1, name: 'Anna Jansen' }).parentElement!;
+    expect(within(heading).getByText('Failed')).toBeInTheDocument();
+  });
 
   it('managed: from the progress route, files by their bytes, and the person the least advanced', async () => {
     apiGet.mockImplementation(async (url: string) => {

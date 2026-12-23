@@ -19,7 +19,7 @@
 # update is proven, never past day 7 (the privacy policy's §9). That copy's
 # backstop is the second duty instead.
 #
-# This runs eight duties, from live's checkout (`~/ownpace-live`), once a day on
+# This runs ten duties, from live's checkout (`~/ownpace-live`), once a day on
 # a systemd timer (the units are in deploy/compose/systemd/, the install steps
 # in docs/managed-bring-up.md, "Live's daily duties"):
 #
@@ -84,12 +84,24 @@
 #                  WWW_LIVE not true it reads nothing and passes; while the
 #                  checkout's privacy text does not say visits are counted
 #                  (privacy 1.2, §4.5 and §5) it refuses, and the duty fails.
+#   settings       settings-check.sh (0139): the settings that sentences of the
+#                  privacy policy rest on (the stage, how many days a copy and a
+#                  pass's log lines are kept, the helpdesk), as live's api and
+#                  worker run with them, held to the policy in this checkout.
+#                  Read-only. One that does not agree, or cannot be read, fails
+#                  the duty, by its name; an address or a secret is never said.
+#   images         image-prune.sh --remove (0143 T7): Docker's images without a
+#                  name, old versions of the images deploy/ names, and build
+#                  cache, once nothing has used them for long enough. Never a
+#                  container, a volume, or an image the way back needs. On
+#                  unless live's .env says IMAGE_PRUNE=false. Last: it keeps no
+#                  promise, and can take the longest.
 #
 # EACH DUTY RUNS WHATEVER THE ONE BEFORE IT DID. The token goes first, so the
 # count asks with a token that is alive. A duty that fails, is missing from the
 # checkout, or runs past BOX_DUTY_TIMEOUT seconds (default 1200) is recorded,
 # and the next one starts. At the end the script names every duty that failed
-# and exits 1; all eight passing is exit 0.
+# and exits 1; all ten passing is exit 0.
 #
 # THE OWNER IS TOLD (workplan 0142 T3). A run that fails, by its exit or by the
 # unit's time limit, makes systemd start ownpace-tell-owner@<this unit>
@@ -100,7 +112,7 @@
 # this account's alone:
 #
 #   last-run    <epoch> <UTC time> passed|failed|interrupted <duties failed, or ->
-#   last-pass   the same line, written only when all eight passed
+#   last-pass   the same line, written only when all ten passed
 #
 # A record that cannot be written fails the run: box-checks.sh would call the
 # duties late a day later, and the owner is better told today. The journal has
@@ -306,7 +318,7 @@ run_duty() {
   return 0
 }
 
-say "${COMPOSE_PROJECT}: eight duties, each one run whatever the one before it did"
+say "${COMPOSE_PROJECT}: ten duties, each one run whatever the one before it did"
 
 run_duty token "live's provisioning token, its clock only" \
   "${SCRIPT_DIR}/setup-zitadel.sh" --token-only
@@ -324,16 +336,20 @@ run_duty searches "support-screen reads with no organisation, older than 12 mont
   "${SCRIPT_DIR}/support-read-prune.sh" --delete
 run_duty visits "the visits in the log of live's copy of the site, counted as totals by GoAccess, given no address (~/.persistent/${COMPOSE_PROJECT}/site-visits)" \
   "${SCRIPT_DIR}/site-visits.sh"
+run_duty settings "the settings behind the privacy policy's sentences, as live's api and worker run with them, read-only" \
+  "${SCRIPT_DIR}/settings-check.sh"
+run_duty images "Docker's images and build cache that nothing needs any more, removed; never a container, a volume or an image the way back needs" \
+  "${SCRIPT_DIR}/image-prune.sh" --remove
 
 if [ "${#FAILED[@]}" -gt 0 ]; then
   names="${FAILED[*]}"
   record_run failed "${names// /,}" ||
     fail_line "this run could not be recorded in ${RECORD_DIR} (above); the mail on a failed run will not name the duties"
-  fail_line "FAILED: ${names// /, } (${#FAILED[@]} of 8 duties). Each one's own words are above."
+  fail_line "FAILED: ${names// /, } (${#FAILED[@]} of 10 duties). Each one's own words are above."
   exit 1
 fi
 if ! record_run passed; then
-  fail_line "all 8 duties passed, but the run could not be recorded in ${RECORD_DIR} (above): box-checks.sh will call the duties late (workplan 0142 T3). Make that directory this account's again."
+  fail_line "all 10 duties passed, but the run could not be recorded in ${RECORD_DIR} (above): box-checks.sh will call the duties late (workplan 0142 T3). Make that directory this account's again."
   exit 1
 fi
-say "all 8 duties passed"
+say "all 10 duties passed"

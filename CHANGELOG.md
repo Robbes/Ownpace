@@ -43,6 +43,64 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
   read this way, and what is not.
 
+- **What runs on the machine is read before a merge** (0163 T13). A new check, `deploy-files`, has
+  Docker Compose read every compose file in `deploy/`, in each set it is used in, with settings
+  made on the spot, and fails on a variable that is not set. Until then CI asked Compose about the
+  appliance's file alone, and `managed.yml` was first read in the managed E2E or a bring-up. The
+  same check runs ShellCheck over every shell script and every workflow step, which nothing
+  linted, against a committed list of what it finds: a finding more fails, and so does one fewer.
+  CI only: nothing deployed changes.
+
+- **A migration that stops until somebody acts is told by mail, once** (0030 T2). On managed a
+  migration whose passes kept failing told nobody. While the service's Google app is in Google's
+  test phase a Google connection ends after about seven days, and every migration on it then
+  failed in silence, tried less and less often. The pass that fails now mails the organisation's
+  active owners and admins, in its language: at once when a sign-in has ended, and at the third
+  pass in a row for another cause that only a person can end. A rate limit, a daily allowance, the
+  network and a fault of ours send nothing. It is one mail until the data type gets through again.
+  It names the migration, the person and the provider, says that nothing is lost and nothing was
+  changed in either account, and links the page where the migration is put right. During the Alpha
+  it says that Google ends a connection after about seven days, and that this is normal. The worker
+  now needs `WEB_URL`, which `managed.yml` hands it, for the link.
+
+- **An erasure that is overdue mails the operator** (0142, 0085). An organisation that is closed is
+  erased on the day it was given, and a purge that failed on it, or held back from it, was a line
+  in the worker's log and nowhere else. The box checks now ask every ten minutes, by the purge's
+  own condition, which closed organisations are still there two hours after their day: each is told
+  once, in a mail, *Erasure overdue*, with its id and where to look, and *Erasures up to date*
+  follows when none is left. The incident runbook has a row for both.
+
+- **The daily summary says what was erased, whether a hold is on, and what erasure is overdue**
+  (0142). The organisations erased in the last 24 hours, because two steps by hand are due that
+  day, with the runbook's section; a hold on new passes that is on, and since when, because one
+  left on stops every migration and told nobody; and how many erasures are overdue. What it cannot
+  read is *not read*, never none.
+
+- **Docker's unused images and build cache are pruned once a day** (0143 T7). Every deploy, the
+  nightly gate and CI built and pulled new ones on the machine, and nothing removed what they
+  replaced. The new daily duty `images` removes images without a name, old versions of the images
+  `deploy/` names, and build cache, each once nothing has used it for 14 days. Never a
+  container, a volume, or an image that a container has or a rollback needs: those of the release
+  that runs, of the last three deployed and of the one the copy before an update holds stay. The
+  daily summary says what went and how much room there is. `IMAGE_PRUNE=false` in live's `.env`
+  switches it off.
+
+- **The settings behind the privacy policy are held to it** (0139). A mistyped `OWNPACE_STAGE`
+  would have ended the Alpha's rules without a word, and three more settings make a published
+  sentence true or not: `BACKUP_RETENTION_DAYS`, `LEDGER_RETENTION_DAYS` and `ZAMMAD_URL`. The new
+  daily duty `settings` compares what live's api and worker run with against the policy, in both
+  languages, and names the setting that does not agree, never its value. `deploy-check.sh after`
+  asks the same right after a deploy (0187).
+
+- **The queries that answer *what do you hold about me*** (privacy §10, 0155 T4). The operator
+  runbook said to answer by hand from four tables. It now has a query for each kind of record,
+  with the person's own fields only, a count over every table for what no query has, and what to
+  look at outside the database. A test runs them on the schema of today and fails when a table is
+  on no list.
+
+- **The support mailbox has its monthly step** (privacy §9). The policy says support mail goes 6
+  months after its question is resolved, and nothing said who deletes it or how.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -50,15 +108,17 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
 
-- **A pull request has its checks in about a third of the time** (0163 T12). CI ran its longest
-  suites one after the other: the integration tests waited for the unit tests, and the browser
-  tests for the linter, though neither read anything of what it waited for. They now start
-  together, the unit tests over eight runners where they had four, and the integration tests over
-  three for each architecture where they had one. CI only: nothing deployed changes.
+- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
+  after the other: the integration tests waited for the unit tests, and the browser tests for the
+  linter, though neither read anything of what it waited for. They now start together, the unit
+  tests over eight runners where they had four, and the integration tests over three for each
+  architecture where they had one, dealt over them by the seconds they take: the two longest had
+  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
+  nothing deployed changes.
 
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
-  still ran on the commit, which takes some 37 minutes after a merge, it refused, and the release
-  had to be dispatched again. While a run that has not ended is all that refuses, it now reads that
+  still ran on the commit, which then took some 37 minutes after a merge, it refused, and the
+  release had to be dispatched again. While a run that has not ended is all that refuses, it now reads that
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
@@ -108,6 +168,33 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
   a secret beside something a stranger chose, and its size, compressed, would give the secret away
   (BREACH).
+
+- **Checks that could not fail where they should do now** (0163 T13, 0178 T10, 0141 T13). A pull
+  request that changes any file but a workplan runs the unit tests: twelve files that tests read
+  were left out, `.gitleaks.toml` and `.dockerignore` among them, so a change to one of those alone
+  skipped its guard. The unit tests that read a workplan run on every change. A record of
+  another organisation that Schemathesis's second identity reads fails a pull request, where it
+  was a warning in a green job. zizmor reports on every pull request. And the nightly lane against
+  a target we do not host, which found nothing configured and ended green every night, is skipped
+  until the repository variable `LIVE_TARGET_ARMED` is `true`, and red when it is armed with
+  nothing configured. CI only: nothing deployed changes.
+
+- **The identity provider's and the status page's images are pinned by digest** (0119). They were
+  the last two pinned by a tag alone for no reason that stands, and a tag can be pushed again. Both
+  versions stay. The first deploy of live to this release recreates both containers and says
+  *one-way*, as it does for any change of the provider's image line.
+
+- **Connecting Cirrux Drive is finished by the person who started it** (0160, ADR-0052). The page
+  Cirrux sends the browser back to now asks who is signed in to Ownpace there, before anything is
+  exchanged, and stores the sign-in only for the member who pressed *Connect Cirrux Drive*. Anyone
+  else reads that nothing was stored, and what to do. A person's own link works as before.
+
+- **A data type that waits for somebody says so on every screen** (0153 T3, 0154 T1, 0030 T3). The
+  Migrations list went on saying *Kept in step*, in green, for a migration whose sign-in had ended,
+  and neither *Needs you* nor the digest counted it. Its stage is now *Failed* (*Mislukt*), and *On
+  hold* (*Ligt stil*) on the person's own page. The menu, *Needs you*, the person's card and the
+  digest count it as one thing that waits, name its data types, and link its page, which says what
+  to do. The appliance's digest does too.
 
 ### Fixed
 
@@ -211,6 +298,121 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - **The Dutch 404 page's way home is the Dutch home page** (`/nl/`). It led to `/nl`, which costs a
   redirect.
+
+- **The pooler's file no longer says that its pools fit PostgreSQL** (0138). It said they were
+  checked against each other, and nothing checked. Added up, the four pools and the services that
+  connect by themselves can open at least 123 connections where PostgreSQL has room for 97. No
+  number changes here: a test adds them up, and fails when the gap grows or when it closes and its
+  note stays.
+
+- **The bring-up's refusal of a loopback issuer prints all of its advice** (0163 T13). With
+  `ZITADEL_EXTERNALDOMAIN` set to `localhost`, `setup-zitadel.sh` stops and says what to do. Two
+  pieces of that text were run as commands and not printed, so it had two holes in it, under three
+  errors of bash's.
+
+- **The index of lessons is the same in the middle of a merge** (0163 T13). Regenerated while files
+  were still in conflict, as `AGENTS.md` asks, `docs/LESSONS.md` left those files out, and CI was
+  red on it after the merge was committed.
+
+- **A mail that is alive in another folder is not offered as deleted** (0164). One mail in *Inbox*
+  and in *Sent* is copied once. With the *Inbox* one in the bin, *Deleted on the old system* offered
+  that copy, the only one of both, and once it was deleted no pass made it again. An item on record
+  in a second place is not offered any more, in any data type, whether the bin or the old system
+  itself says it is gone. A claim an earlier version recorded is not listed, is refused when
+  pressed, and is taken back by the next pass. And a file renamed in Dropbox is not read as binned
+  while its new name has no copy here.
+
+- **A mail folder a pass could not list is said on managed too** (0055 T3 (e)). The worker's mail
+  pass left it out of its answer, so mail read as completed after a first copy that had missed a
+  folder, with nothing to say so. Mail now stays in progress, with *Not read on the last pass* and
+  the folder's name, as every other data type did, and as mail did on the appliance.
+
+- **A message without a Message-ID is read again after a fetch that failed.** Its folder's place
+  moved past it after one failure, so no later pass asked for it and nothing said it was missing.
+  It stands on *Failures* now, under its folder, is tried five times as any item is, and then waits
+  for a decision while the folder goes on.
+
+- **An item a listing could not read stands on *Failures*.** A contact or an event with no UID, a
+  repeating event whose changed occurrences Microsoft would not give, a file OneDrive or Dropbox
+  lists without its place: the listing left it out, and at most a log line said so. The pass records
+  it, by its name where there is one, tries it again with the next listings, and the Check counts it
+  as missing until it is copied or left behind. A copied file listed that way no longer counts as
+  missing on the old system. What an earlier version passed over is found when its folder, calendar
+  or address book is next read whole, which *Try again* on any item of the migration does.
+
+- **Contacts a server names without their cards are copied.** CardDAV lets a server name a contact
+  without sending it. The contact source passed those over and kept its place in the server's list:
+  a contact changed since kept its old copy, and an address book answered that way with one deleted
+  contact in it was never copied at all. It is read whole now whenever a server answers so, and once
+  for every address book whose place an earlier version kept.
+
+- **A contact deleted in Microsoft 365 is a deletion, not a card named *Unknown*** (0114). Microsoft
+  names a deleted contact by its id and `@removed`, which was not read: a contact made and deleted
+  between two passes arrived at the destination as *Unknown*, one whose addresses are rewritten had
+  its copy overwritten with that empty card, and no deletion was reported. It now goes to
+  *Deletions* for a person to decide, as a deleted message or file does, and nothing at the
+  destination changes by itself. A card named *Unknown* that is there already stays until somebody
+  removes it.
+
+- **A folder is read again when Microsoft no longer takes its change link** (0114). Contacts, mail
+  and files at Microsoft 365 are read from the link the last pass ended on. Once Microsoft refused
+  that link, as it does for one that has expired, every later pass asked with it again and the
+  folder or drive was never read again. It is now read from its beginning in the same pass: nothing
+  is copied twice, and nothing missing from that reading is taken as deleted. What was deleted in
+  the meantime is not reported.
+
+- **A full destination says that it is full** (0110). A mailbox or drive with no room left read as a
+  daily limit that *"resumes tomorrow on its own"*, or as a refusal with a list of causes, and was
+  retried at the normal pace. It has a category of its own, `target_full`: *"The destination is
+  full: this no longer fits there. Make room there, or ask that provider for more. Then try
+  again."*, in English and Dutch, and it slows down like anything else that needs a person. A
+  provider's limit for a day still resumes by itself. A `507` is no longer sent five times over.
+
+- **A mail server's refusal is read by its own code** (0110). Writing to a mailbox passed on only
+  *Command failed*, and reading one left out the code beside the words, so a full mailbox and a
+  changed password were both filed as not known. The password now asks to connect again.
+
+- **A Cirrux Drive sign-in is renewed without a long sleep** (0160, ADR-0052). Asked to wait before
+  renewing, a pass slept for as long as Cirrux named. It waits a minute at most; a longer wait is
+  left to the next pass, and the sign-in is kept.
+
+- **A refused password on your own Test says so** (0174). *Test* on *Accounts* and *Check the
+  sign-in* on *Start a migration* answered with a status code or a mail server's line, where a
+  person's link already said it plainly. They now start with *"The server did not accept these
+  sign-in details. Check them and test again."*, in English and Dutch, and what the server answered
+  follows as it came.
+
+- **Reconnect stores the connection it was given** (0140 T2 (b)). The Accounts page said *Consent
+  received — saving and testing this connection.* and saved nothing: the token was in the form, and
+  nothing was stored until *Check and replace* was pressed too. A consent that lands for a
+  *Reconnect* is now stored and tested at once, for Google, Microsoft and Dropbox, and the
+  migrations on the account carry on. When that fails the page says so, and the form stays to try
+  again. A consent for a new account keeps its form.
+
+- **A new grant link restarts the migration at once** (0153 T5 (b)). A person who connected again
+  through a new link had their grant stored, and a migration that had stopped waited for its next
+  pass, up to a day. Each running migration the grant reaches is now asked for a pass at once, as
+  after a *Reconnect* on the Accounts page, and so is each running migration into an account whose
+  Cirrux Drive its owner connects again. And a grant that lands while new passes are held, for an
+  update, no longer leaves its migration unstarted for good: it starts once the hold is over.
+
+- **One data type that keeps failing no longer slows the whole migration** (0143 T5). After three,
+  six and twelve failed passes a migration is tried once an hour, every four hours and once a day,
+  and a pass in which one data type failed counted, though another copied. So a calendar the
+  destination refused held the mail to one pass a day. Only a pass in which nothing got through
+  counts now. The run still says that it failed, and on what.
+
+- **A sign-in the provider refused is not tried again within seconds** (0143 T5). A pass that ended
+  on a refused sign-in, a rate limit or a spent daily allowance was run again after 5 and 10
+  seconds, three tries in a row at a provider that may lock an account for it. It now fails once,
+  and waits for its next turn.
+
+- **The step that stops one organisation stops all of it** (0143 T2d). The incident runbook's SQL
+  named the migrations that are `active` or `continuous`. The sync tick also starts passes for one
+  in its grace period after the switch-over, for one past it that keeps a data type copying, and
+  for a draft once the person it is for gives access, so those went on in the incident the step
+  was meant to end. It now lists, stops and brings back every one, and takes the grant links with
+  it. A test runs the runbook's own statements against the tick's own query.
 
 ### Security
 

@@ -9,6 +9,8 @@
  *
  * - a migration's failures, deletions and moves waiting, and each data type
  *   whose grace period ended while nobody chose;
+ * - a migration that failed until somebody acts (2026-12-23), as one thing: a
+ *   sign-in that ended stops every data type, and is one button to press;
  * - the organisation's own decisions about a new mailbox, which belong to no
  *   migration. The read hangs them on the first migration that reports, or
  *   on the organisation's line when none does, so no card claims them and
@@ -27,7 +29,21 @@ export function waitingOn(a: MappingAttention | undefined, attentionRead: boolea
   if (!attentionRead) return undefined;
   if (!a) return 0;
   if ((a.blindSpots?.length ?? 0) > 0) return undefined;
-  return a.failuresWaiting + a.deletionsWaiting + a.movesWaiting + (a.graceEnded?.length ?? 0);
+  return (
+    a.failuresWaiting + a.deletionsWaiting + a.movesWaiting + (a.graceEnded?.length ?? 0) + (hasStopped(a) ? 1 : 0)
+  );
+}
+
+/** Whether a data type of it failed until somebody acts (`failing`, by the server's own rule). */
+const hasStopped = (a: MappingAttention | undefined): boolean => (a?.failing?.length ?? 0) > 0;
+
+/**
+ * Where on a person's page what waits on them is said: beside their migrations
+ * when one has stopped, since the steps before switching say nothing of that;
+ * else the steps, which say the rest.
+ */
+export function whereItWaits(attention: ReadonlyArray<MappingAttention | undefined>): '#migrations' | '#before-you-switch' {
+  return attention.some(hasStopped) ? '#migrations' : '#before-you-switch';
 }
 
 /** Everything waiting on the organisation, for the menu. Undefined when any of it could not be counted. */

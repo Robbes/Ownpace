@@ -279,6 +279,14 @@ a person (`markNeedsDecision`) rather than trying four more times: a limit answe
 every pass. `classifyFailure` reads `status 413` and its three reason phrases as `target_refused`
 for every other writer.
 
+**Rule**: a `507 Insufficient Storage` is a destination with no room left (since 2026-12-23). The
+calendar and contact writers state `target_full`, `classifyFailure` reads it as that for every
+other writer at the destination, and it is answered once: RFC 4918 §11.5 says the request *"MUST
+NOT be repeated until it is requested by a separate user action"*, and the writers sent it five
+times. The screens say the destination is full and what to do about it. The item is asked again on
+later passes, as any refused item is, so a destination with room again takes it. A provider's limit
+for a day keeps `quota_exceeded`, which resumes by itself.
+
 Not done: resuming a partial upload across passes (each attempt starts from the first piece), and
 stopping mid-file at the pass deadline (it is checked between items).
 
@@ -327,8 +335,10 @@ imported *history* is quiet there by its own design; future events are not.
 
 ## Reliability
 
-`CalDAVTargetWriter`, `CarddavTargetWriter` and `WebDAVTargetWriter` retry a write up to 3 times
-with a linear backoff (250 ms × attempt) when the server returns **5xx**.
+`CalDAVTargetWriter`, `CarddavTargetWriter` and `WebDAVTargetWriter` retry a write through
+`dav-retry.ts`: up to five attempts, each wait twice the last with some jitter, when the server
+returns **5xx**, 423 or 429. Two 5xx are final at the first answer: 501, which says the server does
+not do this, and 507, which says it is full (above).
 
 This exists for a specific, observed reason rather than as general resilience: Nextcloud defaults
 to **SQLite**, a single-writer database that genuinely returns
@@ -336,7 +346,7 @@ to **SQLite**, a single-writer database that genuinely returns
 same account concurrently (confirmed live during 0011 T7). The lock is transient, so a short
 backoff is the proportionate fix — cheaper than requiring every demo deployment to run Postgres.
 
-Anything that is not a 5xx, and anything still failing after the retries, is **surfaced verbatim**
+Anything else, and anything still failing after the retries, is **surfaced verbatim**
 and counted in `failed` — never swallowed into an empty result (hard rule 9).
 
 ## Testing
@@ -392,6 +402,22 @@ answer *"everything that matches"*, and every server must support them.
 > just named is as likely a fault of the multiget, and a member taken as gone
 > while it is there is never copied. If it did go, the listing does not name it,
 > and the next reading reports its removal.
+>
+> `CardDAVSource` had no such reading until 2026-12-23. It passed over a card
+> named without its data and kept the token of the same answer, so the card was
+> never copied; a first reading that named every card that way, and one removed
+> card beside them, copied nothing, then or later. It lists the address book
+> whole with `addressbook-query` instead, keeping the removals and the token, for
+> the reason above. A token stored before that is still sent, and the address book
+> listed whole beside it, once. Google's address books were seen to send their
+> cards, and no token, so this was not theirs; which servers do it is not known.
+
+> **Rule.** An object the source cannot read is handed over, never left out
+> (2026-12-23). One with no UID, one whose reading breaks, and one that even the
+> whole listing names without its data go back as `unreadableItems`: the href, the
+> name where there is one, and why. The sync loop records each as a failure of
+> that item. An object of another component is not one of them: its own data type
+> reads it.
 
 > **Rule.** A truncated answer is followed to its end (RFC 6578 §3.6). A 507 for
 > the collection means a page, and only the last page's token stands for the
@@ -514,6 +540,7 @@ way out.
 | A folder of Google Docs stops a whole pass | A policy refusal counted as a broken world; a decision-class failure must be parked, not counted toward the tripwire (`isDecisionError`) |
 | A failed `PUT` in the ledger reads `status 500: <?xml version="1.0"` and nothing more | Nothing truncated it. Sabre's error document opens with over a hundred characters of XML declaration and namespace declarations, so any view with a width spends its budget before the first word of the reason. Since 2026-09-13 `davRefusalBody` unwraps it to `exception — message`; rows written before that date still carry the envelope, so read those with `SELECT last_error FROM item WHERE …` rather than through a table cell |
 | The Nextcloud target answers nothing at all — `Empty reply from server`, no status code | PHP segfaulted on the request. `docker compose -f deploy/compose/managed.yml logs nextcloud` shows `AH00051 … Segmentation fault`; nothing reaches `nextcloud.log`, because a crashed child never writes its access line. Since 2026-09-13 `deploy/compose/nextcloud-php.ini` disables the tracing JIT that caused it — see *When it goes wrong* in `docs/managed-bring-up.md` for the bisection |
+| *Failures* says an item *has no UID*, or that the server *did not send its contents* | The object on the source is not one CalDAV or CardDAV allows, or the server names it and withholds it. Open it in the old account and save it again there, or leave it behind. The next pass that can read it copies it and closes the failure |
 | A domain reports `completed` with 0 created and 0 skipped, for ever | A cursor was stored past a first read that saw nothing — check `SELECT folder_path, cursor_value FROM cursor WHERE mapping_id = …`; deleting those rows makes the next pass re-read from the beginning |
 
 ## References

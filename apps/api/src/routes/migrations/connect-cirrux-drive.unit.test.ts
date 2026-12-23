@@ -17,6 +17,11 @@
  *   password, with its audit line; the page carries no token; the account is
  *   measured again with the consent's own access token, so no refresh is spent
  *   and Cirrux Drive reads as connected at once.
+ * - **It finishes for the person who began it** (2026-12-23): signed in, in the
+ *   browser Cirrux sends back, and still a member. Anybody else, or nobody,
+ *   and the code is not exchanged.
+ * - **The files go on at once** (2026-12-23): each running migration into the
+ *   account is asked for a pass, as after a Reconnect, and a paused one is not.
  * - **Nothing is stored** for another issuer, Cirrux's own refusal, a state
  *   begun elsewhere, or an organisation closed since the consent began (asked
  *   before the code is exchanged).
@@ -30,12 +35,14 @@ process.env.SECRET_ENCRYPTION_KEY ??=
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
 import helmet from 'helmet';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import { CIRRUX_DRIVE_GRANT_KEY, CIRRUX_DRIVE_SCOPES, CIRRUX_DRIVE_WORKSPACE_KEY } from '@openmig/shared';
 import { FakeCirrux } from '../../../../../packages/connectors/src/__testing__/cirrux-fake.ts';
+import { SESSION_COOKIE } from '../../session-cookie.ts';
 
 // UUID family 0160cd00-…, unused elsewhere in the repo.
 const P = '0160cd00-e29b-41d4-a716-4466554400';
@@ -60,13 +67,17 @@ vi.mock('../../middleware/auth.ts', async (importOriginal) => {
   };
 });
 
-vi.hoisted(() => {
+const { enqueued } = vi.hoisted(() => {
   // The API refuses to make its producer without a jobs URL (__testing__/a-queue-stand-in.ts).
   process.env.JOBS_DATABASE_URL ??= 'postgres://ownpace_jobs@jobs.stand-in.invalid:6432/none';
+  return { enqueued: [] as Array<{ taskId: string; mappingId: unknown }> };
 });
 vi.mock('@openmig/scheduler/pg-boss', async (importOriginal) => {
   const { aQueueStandIn, aRunId } = await import('../../__testing__/a-queue-stand-in.ts');
-  return aQueueStandIn(await importOriginal(), () => aRunId(1));
+  return aQueueStandIn(await importOriginal(), (taskId: string, payload: Record<string, unknown>) => {
+    enqueued.push({ taskId, mappingId: payload.mappingId });
+    return aRunId(1);
+  });
 });
 
 // The app password's own faces reach IMAP and DAV servers, which are not this
@@ -105,6 +116,7 @@ vi.mock('@openmig/orchestration/account-qualification', async (importOriginal) =
 
 const { default: migrationRoutes } = await import('./index.ts');
 const { default: connectionRoutes } = await import('../connections.ts');
+const { __setMembershipLookupForTests } = await import('../../middleware/auth.ts');
 
 const app = express();
 app.use(helmet());
@@ -158,8 +170,20 @@ async function consented(cirrux: FakeCirrux): Promise<{ state: string; code: str
   return { state: url.searchParams.get('state')!, code, url };
 }
 
-const callback = (query: Record<string, string>) =>
-  request(app).get(`/api/migrations/cirrux/callback?${new URLSearchParams(query).toString()}`);
+const SIGN_IN_SECRET = 'a-secret-for-this-file-only';
+
+/** The cookie the app's browser sends (`session-cookie.ts`), for whoever is signed in there. */
+const signedInAs = (sub: string, expiresIn = 3600): string =>
+  `${SESSION_COOKIE}=${jwt.sign({ sub, email: `${sub}@example.org` }, SIGN_IN_SECRET, { algorithm: 'HS256', expiresIn })}`;
+
+/** Cirrux sending the browser back: anna's, who began every consent here, unless another is named. */
+const callback = (query: Record<string, string>, cookie: string | null = signedInAs('anna')) => {
+  const back = request(app)
+    .get(`/api/migrations/cirrux/callback?${new URLSearchParams(query).toString()}`)
+    // As a browser says it of a redirect from Cirrux's page.
+    .set('Sec-Fetch-Site', 'cross-site');
+  return cookie === null ? back : back.set('Cookie', cookie);
+};
 
 beforeAll(async () => {
   driver = pgliteDriver({ role: 'app_user' });
@@ -169,12 +193,21 @@ beforeAll(async () => {
 }, 120_000);
 
 let cirrux: FakeCirrux;
+/** Who is an active member of TENANT. */
+let members: Set<string>;
 
 beforeEach(async () => {
+  delete process.env.JWT_ISSUER;
+  process.env.JWT_SECRET = SIGN_IN_SECRET;
+  members = new Set(['anna', 'bea']);
+  __setMembershipLookupForTests(async (tenantId, userId) =>
+    tenantId === TENANT && members.has(userId) ? { role: 'owner' } : null,
+  );
   process.env.API_URL = 'https://app.example.test';
   process.env.WEB_URL = 'https://app.example.test';
   process.env.CIRRUX_OAUTH_CLIENT_ID = 'the-deployment-client';
   measured.length = 0;
+  enqueued.length = 0;
   cirrux = new FakeCirrux({ refreshToken: 'none-yet' });
   cirrux.liveRefresh = undefined;
   vi.stubGlobal('fetch', cirrux.fetch);
@@ -193,6 +226,8 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  __setMembershipLookupForTests(null);
+  delete process.env.JWT_SECRET;
   delete process.env.CIRRUX_OAUTH_CLIENT_ID;
 });
 
@@ -301,6 +336,51 @@ describe('the callback', () => {
     expect(cirrux.signedOut).toBe(false);
   });
 
+  it.each([
+    ['nobody signed in', () => null],
+    ['another member of the same organisation', () => signedInAs('bea')],
+    ['the one who began it, whose sign-in has ended', () => signedInAs('anna', -60)],
+    ['a sign-in this service did not make', () => `${SESSION_COOKIE}=not.a.token`],
+  ])('back in a browser with %s: refused before the code is exchanged, nothing stored', async (_who, cookie) => {
+    const { state, code } = await consented(cirrux);
+    const res = await callback({ state, code, iss: 'https://api.cirrux.co' }, cookie());
+    expect(res.status).toBe(403);
+    expect(res.text).toContain('is not signed in to Ownpace in this browser');
+    expect(cirrux.exchangedCodes).toEqual([]);
+    expect(await storedCreds()).toEqual(APP_PASSWORD);
+    expect(await auditLines()).toEqual([]);
+    expect(measured).toEqual([]);
+  });
+
+  it('whoever began it and is no member any more is refused the same way', async () => {
+    const { state, code } = await consented(cirrux);
+    members.delete('anna');
+    const res = await callback({ state, code });
+    expect(res.status).toBe(403);
+    expect(cirrux.exchangedCodes).toEqual([]);
+    expect(await storedCreds()).toEqual(APP_PASSWORD);
+  });
+
+  it('says it in the language the consent began in', async () => {
+    const begun = await authorize({ connectionId: CIRRUX, locale: 'nl' });
+    const state = new URL(begun.body.url).searchParams.get('state')!;
+    const res = await callback({ state, code: 'whatever' }, null);
+    expect(res.status).toBe(403);
+    expect(res.text).toContain('die in deze browser niet bij Ownpace is aangemeld');
+  });
+
+  it('a membership that could not be read stores nothing, and is ours to say', async () => {
+    const { state, code } = await consented(cirrux);
+    __setMembershipLookupForTests(async () => {
+      throw new Error('the database did not answer');
+    });
+    const res = await callback({ state, code });
+    expect(res.status).toBe(500);
+    expect(res.text).toContain('something on our side went wrong');
+    expect(cirrux.exchangedCodes).toEqual([]);
+    expect(await storedCreds()).toEqual(APP_PASSWORD);
+  });
+
   it('another issuer is refused before the code is exchanged; nothing stored', async () => {
     const { state, code } = await consented(cirrux);
     const res = await callback({ state, code, iss: 'https://login.example.invalid' });
@@ -371,6 +451,64 @@ describe('the callback', () => {
     expect(res.status).toBe(400);
     expect(res.text).toContain('is not on your Accounts page any more');
     expect(await auditLines()).toEqual([]);
+  });
+});
+
+describe('the migrations into the account, once its Drive is connected (2026-12-23)', () => {
+  /** Into the Cirrux account: one that runs, and one its owner paused. */
+  const RUNS = `${P}31`;
+  const PAUSED = `${P}32`;
+  /** Running too, into another account. */
+  const ELSEWHERE = `${P}33`;
+
+  /** Where all three copy from. */
+  const SOURCE = `${P}14`;
+
+  beforeEach(async () => {
+    await sql(
+      `INSERT INTO connection (id, tenant_id, role, kind, display_name, config, status, secret_ref)
+       VALUES ($1, $2, 'source', 'dropbox', 'Dropbox', '{}'::jsonb, 'connected', $3)`,
+      [SOURCE, TENANT, sealed({ refreshToken: 'dbx-refresh' })],
+    );
+    for (const [i, [id, connection, status]] of [
+      [RUNS, CIRRUX, 'active'],
+      [PAUSED, CIRRUX, 'paused'],
+      [ELSEWHERE, NEXTCLOUD, 'active'],
+    ].entries()) {
+      const from = `${P}4${i}`;
+      const to = `${P}5${i}`;
+      await sql(
+        `INSERT INTO mailbox (id, tenant_id, connection_id, kind, primary_address)
+         VALUES ($1, $3, $4, 'user', $6), ($2, $3, $5, 'user', $6)`,
+        [from, to, TENANT, SOURCE, connection, `anna-${i}@example.com`],
+      );
+      await sql(
+        `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, target_mailbox_id, status)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [id, TENANT, from, to, status],
+      );
+      await sql(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'file', true)`, [
+        TENANT,
+        id,
+      ]);
+    }
+  });
+  afterEach(async () => {
+    // Its mailboxes and migrations go with it.
+    await sql('DELETE FROM connection WHERE id = $1', [SOURCE]);
+  });
+
+  it('asks for a pass of the one that runs, and of no other', async () => {
+    const { state, code } = await consented(cirrux);
+    expect(enqueued, 'the consent alone, before anything is stored, asked for a pass').toEqual([]);
+    expect((await callback({ state, code })).status).toBe(200);
+    expect(enqueued).toEqual([{ taskId: 'run-delta-sync', mappingId: RUNS }]);
+  });
+
+  it('asks for none when nothing was stored', async () => {
+    const { state } = await consented(cirrux);
+    expect((await callback({ state, code: 'a-code-cirrux-never-gave' })).status).toBe(400);
+    expect(enqueued).toEqual([]);
   });
 });
 

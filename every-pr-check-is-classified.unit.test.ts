@@ -100,6 +100,24 @@ const REQUIRED_OUTSIDE_CI = new Set([
 ]);
 
 /**
+ * Reported on every pull request and failing on a finding, so the ruleset
+ * could require it, and nobody has decided that it should: the owner's to
+ * say. Each with what it is and since when it could be. Decided, a name moves
+ * to REQUIRED_OUTSIDE_CI, with the ruleset, docs/testing.md and ci.yml's
+ * SCOPE comment.
+ */
+const COULD_BE_REQUIRED = new Map([
+  // zizmor.yml (workplan 0119, 2026-11-20): zizmor over the workflows, where
+  // any finding fails the job. Until 2026-12-23 its pull_request trigger had a
+  // `paths:` filter (.github/** and action files), so it was in NOT_REQUIRABLE.
+  [
+    'zizmor',
+    'zizmor.yml has no filter on its pull_request trigger since 2026-12-23, so it is reported on every pull ' +
+      'request, in under half a minute, and any finding in a workflow, an action file or dependabot.yml fails it.',
+  ],
+]);
+
+/**
  * Must NOT be required, each with the reason.
  *
  * These do not fail — they go UNREPORTED on some pull requests, which is worse.
@@ -131,15 +149,6 @@ const NOT_REQUIRABLE = new Map([
     'nextcloud-second-major.yml carries a `paths:` filter on its pull_request trigger (the leg ' +
       'itself, the integration setup, the suite finder), so on any other PR it is never reported; ' +
       'a red run is a finding about the other major, for the owner, not a merge gate.',
-  ],
-  // zizmor.yml (workplan 0119, 2026-11-20): zizmor over the workflows (1.33.1
-  // since 2026-11-23), blocking, on a pull request that touches .github/ or an
-  // action file.
-  [
-    'zizmor',
-    'zizmor.yml carries a `paths:` filter on its pull_request trigger (.github/** and action files), ' +
-      'so on a PR touching none of them the workflow never runs and the context is never reported. ' +
-      'A PR that changes a workflow does run it, and any finding fails it.',
   ],
   // script-images.yml (#1675): builds an image a script builds for itself, on a
   // pull request that changes its directory, and on no other.
@@ -344,16 +353,17 @@ describe('every check a pull request can produce is classified', () => {
     // aggregates them and the sibling test proves it. These are the ones no
     // aggregate can reach.
     const unclassified = fromElsewhere.filter(
-      (p) => !REQUIRED_OUTSIDE_CI.has(p.checkName) && !NOT_REQUIRABLE.has(p.checkName),
+      (p) => !REQUIRED_OUTSIDE_CI.has(p.checkName) && !COULD_BE_REQUIRED.has(p.checkName) && !NOT_REQUIRABLE.has(p.checkName),
     );
 
     expect(
       unclassified.map((p) => `${p.checkName} (${p.workflow})`),
-      'these checks report on pull requests but are in neither list, so nobody has ' +
+      'these checks report on pull requests but are in none of the three lists, so nobody has ' +
         'decided whether a failure should block a merge:\n' +
         unclassified.map((p) => `  - ${p.checkName}  from ${p.workflow}`).join('\n') +
         '\nAdd each to REQUIRED_OUTSIDE_CI (and to the ruleset\'s required checks, and to the ' +
-        'required-checks list in docs/testing.md) or to NOT_REQUIRABLE with a reason.',
+        'required-checks list in docs/testing.md), to COULD_BE_REQUIRED when that is the owner\'s to say, ' +
+        'or to NOT_REQUIRABLE with a reason.',
     ).toEqual([]);
   });
 
@@ -384,11 +394,24 @@ describe('every check a pull request can produce is classified', () => {
     ).toEqual([]);
   });
 
-  it('documents a reason for every check it refuses to require', () => {
+  it('documents a reason for every check it refuses to require, and for every one it leaves to the owner', () => {
     // A bare "do not require this" is a note. The reason is what stops the next
     // person re-adding it, so an empty one is treated as an omission.
-    for (const [name, reason] of NOT_REQUIRABLE) {
-      expect(reason.length, `NOT_REQUIRABLE['${name}'] has no reason`).toBeGreaterThan(40);
+    for (const [list, reasons] of Object.entries({ NOT_REQUIRABLE, COULD_BE_REQUIRED })) {
+      for (const [name, reason] of reasons) {
+        expect(reason.length, `${list}['${name}'] has no reason`).toBeGreaterThan(40);
+      }
+    }
+  });
+
+  it('says a check could be required only when every pull request sees it, and holds it in no other list', () => {
+    // The owner reads this list to decide. A name in it that a filter can
+    // silence would hang the first pull request the filter leaves out.
+    for (const name of COULD_BE_REQUIRED.keys()) {
+      const makers = fromElsewhere.filter((p) => p.checkName === name);
+      expect(makers.length, `no workflow outside ci.yml reports ${name} on a pull request`).toBeGreaterThan(0);
+      expect(makers.filter((p) => p.pathsFiltered).map((p) => p.workflow), `${name} can go unreported`).toEqual([]);
+      expect(REQUIRED_OUTSIDE_CI.has(name) || NOT_REQUIRABLE.has(name), `${name} is in two lists`).toBe(false);
     }
   });
 

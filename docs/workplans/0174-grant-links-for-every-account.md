@@ -2,7 +2,21 @@
 
 > **In one line:** alpha.21's grant links for every account a person can grant, sources and destinations: Dropbox and Cirrux Drive on the sign-in seam, and a page where the person types their own password for Apple and every password kind, tested before it is stored.
 
-## Status — 2026-11-26 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a member's own Test says a refused sign-in plainly, as the link's page does.** Built,
+in review as a draft pull request. The probe has marked the one case since T3 (`refusedLogin`), and
+only §5.4's route read it: a member who mistyped the same password on the Accounts page or in *Start
+a migration* read *"The server answered 401: …"* or *"The mail server answered: NO
+[AUTHENTICATIONFAILED] …"*. Now *"The server did not accept these sign-in details. Check them and
+test again."* / *"De server accepteerde deze inloggegevens niet. Controleer ze en test opnieuw."*
+comes first, in the reader's language, and what the server answered follows as it came
+(`REFUSED_LOGIN`, `@openmig/shared`; `loginWasRefused` moved beside it). It says *sign-in details*
+and not *password*, because a token is refused with the same mark. A data type refused at a typed
+address carries the mark too, for a mailbox with a login of its own beside a calendar that
+connected. JMAP's *It is reachable and refused the credentials* gave way to it. Not said where a
+better sentence of ours stands: Apple's, and a provider's own service. The link's page and its tries
+(D4) are unchanged.
 
 **2026-11-26: the owner's decisions of 2026-11-26, four changes to the pages a family member sees,
 built as a draft pull request** (`claude/ownpace-public-readiness-y7orc6-a21-family-words`). E2E

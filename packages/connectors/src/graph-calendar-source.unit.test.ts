@@ -305,6 +305,10 @@ describe('the listing', () => {
     const { source } = sourceOn(calendars);
     const result = await source.listSince({ path: '/calendars/cal-main', name: 'Calendar' });
     expect(result.unreadable).toBe(1);
+    // By name, under the path its row would record (2026-12-23), for the pass to record.
+    expect(result.unreadableItems).toEqual([
+      { ref: '/calendars/cal-main/events/AAMk-wed', name: WEDNESDAY.subject, error: expect.any(Error) },
+    ]);
     expect(result.items.map((i) => i.item.uid)).not.toContain(WEDNESDAY.iCalUId);
     expect(result.items).toHaveLength(4);
   });

@@ -71,7 +71,8 @@ cannot be opened, so it is neither counted nor scanned nor created on the target
 Detected & reported, never auto-acted: 🔁 a message moved between folders (stable key —
 there is no old copy to remove, so `keep` is the only action); 🔁 a message the owner
 binned on the source (positive `trashed` evidence; `apply` may remove the target's copy
-behind ADR-0024's gates, per item, per decision).
+behind ADR-0024's gates, per item, per decision). Not one that is in a second folder as well,
+which is copied once: that copy is the only one of both (2026-12-23).
 
 Not (yet) migrated:
 - 🚫 **Server-side rules/filters (sieve), signatures, auto-reply/out-of-office, delegation
@@ -105,17 +106,18 @@ not told apart yet: that, and files to Suite, wait for a measured run on a real 
 (0175 T0, T4). A personal mailbox's files face is a reasoned no.
 
 Also a target: **Cirrux** (`cirrux`, workplan 0160) — Soverin's account shape for a second
-provider: calendars and task lists (Cirrux's per-mailbox Reminders list included) over the one
-DAV host Cirrux publishes for its Calendar, Contacts and Reminders, `api.cirrux.co`, with the
-DAV base URL left empty because Cirrux publishes no path. ⏳ built, not yet run against a live
-Cirrux mailbox (0160 T2): that discovery from the host's root finds the calendar home is what
-the first Test measures. Since 2026-11-20 (ADR-0043) its events and tasks keep their guests and
-organiser again, each marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud, on Cirrux's word that its
-server, which mailed the guests of what was written on 2026-11-19, keeps to the marker now. The
-owner's test on the test environment, on 2026-11-20, saw no mail at a first write, a change or a
-guest taken off; a removal was not reached, because Google's calendars reported no deletions
-then (0160 §4, steps 10 and 11). They do since workplan 0164 T2, which has not yet run on the test
-environment.
+provider: calendars and task lists (Cirrux's per-mailbox Reminders list included) over the one DAV
+host Cirrux publishes for its Calendar, Contacts and Reminders, `api.cirrux.co`, with the DAV base
+URL left empty because Cirrux publishes no path: the calendar home is found from the host's root.
+✅ calendars run against a live Cirrux mailbox on the test environment on 2026-11-19 and 2026-11-20
+(0160 T2): calendars made there, 6,211 events written, and a later pass writing none of them
+again; ⏳ its task lists have had no turn there yet. Since 2026-11-20 (ADR-0043) its events and
+tasks keep their guests and organiser again, each marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud,
+on Cirrux's word that its server, which mailed the guests of what was written on 2026-11-19, keeps
+to the marker now. The owner's test on the test environment, on 2026-11-20, saw no mail at a first
+write, a change or a guest taken off; a removal was not reached, because Google's calendars
+reported no deletions then (0160 §4, steps 10 and 11). They do since workplan 0164 T2, which has
+not yet run on the test environment.
 
 Also a target: **Infomaniak** (`infomaniak`, workplan 0161) — Soverin's account shape again:
 calendars and task lists over `sync.infomaniak.com`, the one server Infomaniak names for them,
@@ -223,8 +225,10 @@ because the API has none. A task deleted in Google goes to the Deletions queue.
 | **Target** | ✅ CardDAV | — | 🚫 never a target |
 
 Also a target: **JMAP** (workplan 0031 T2), **Soverin** (`soverin`), **Nextcloud**
-(`nextcloud`), **Cirrux** (`cirrux`, ⏳ workplan 0160) and **Infomaniak** (`infomaniak`, ⏳
+(`nextcloud`), **Cirrux** (`cirrux`, ✅ workplan 0160) and **Infomaniak** (`infomaniak`, ⏳
 workplan 0161) — the account kinds' contact face, riding the same CardDAV writer (see Calendars).
+Cirrux's ran against a live mailbox on the test environment on 2026-11-19 (0160 T2): 1,244
+contacts arrived in the mailbox's own address book, and the next pass skipped every one.
 
 Also a source: **Apple** (`apple`, workplan 0115) — the contact face of the iCloud account,
 at `contacts.icloud.com`. Worth stating separately because it is a **different host** to the
@@ -234,8 +238,10 @@ root the way Soverin's are.
 
 What migrates: contacts as **vCards** (photos ride inside), with the same
 update/conflict/adoption behaviour as calendars, incremental sync, and `reported` deletion
-evidence with the owner-decided `apply`. From Microsoft 365, a copy made before 2026-09-23
-picks up the update path as under Calendars.
+evidence with the owner-decided `apply`. From Microsoft 365 too since 2026-12-23: a contact
+deleted there is named by the change feed and goes to the Deletions queue, where before it arrived
+as a card named *Unknown*. From Microsoft 365, a copy made before 2026-09-23 picks up the update
+path as under Calendars.
 
 Not (yet) migrated:
 - 🚫 **Distribution lists / contact groups as mappings** — same refusal and reason as
@@ -466,6 +472,12 @@ These hold across all object types, and are features rather than gaps:
   adopt or fail (`onCollision`, no `overwrite` without an ADR), and the ONLY destructive
   operation is `apply` on an individually evidenced deletion or relocation, behind its
   gates, attributed — to a person, or to `system:auto-apply` where a mapping opted in.
+- **An item a pass meets and cannot copy stands on *Failures***, by itself, and the Check counts
+  it as missing until it is copied or left behind: one the destination refuses, one the source
+  will not hand over, and since 2026-12-23 one a source lists and cannot read (a contact or an
+  event with no UID, a file without its folder) and a message without a Message-ID whose body
+  cannot be fetched. Mail read over Microsoft Graph is the exception: a message with no id is
+  counted on the confirm screen as not migrated, and only logged after that.
 - **Accounts, passwords and server settings do not migrate.** Mappings copy data between
   accounts that already exist; provisioning is out of scope on purpose.
 - **Both editions behave identically** (hard rule 5): every source and target above works
@@ -486,7 +498,8 @@ These hold across all object types, and are features rather than gaps:
 | Dropbox against a real account | ⏳ built, unproven | workplan 0055 T3(a) |
 | Dropbox native formats: a Paper doc, or any file Dropbox hands over only as an export | ⏳ a Paper doc is exported as Markdown or HTML once the migration names a format: the appliance's mapping file takes it, and *Start a migration* asks for it on *What moves?* with Markdown suggested, the migration's page changes it, and the confirm screen counts the Paper docs left behind before Start; unset, a Paper doc is refused by name and parked on first sight, and every other such file always is | workplan 0150 T3, T4 |
 | Box against a real account | ⏳ built, unproven | workplan 0056 T3(a) |
-| Cirrux Drive as a files target against a live Cirrux client (the consent, the rotating refresh written back, an upload, a replace under `base_ctag`, a trash) | ⏳ built against a fake; waits for the client Cirrux registers | workplan 0160 T2b; ADR-0052 |
+| Cirrux Drive refusing a replace because its copy changed there (`409 version_conflict` under `base_ctag`) | ⏳ built against a fake; everything else of the Drive ran against a live client on 2026-11-24 (Files, above), and Cirrux's web app cannot provoke this one | workplan 0160 T2b; ADR-0052 |
+| Cirrux as a destination for mail and for tasks, against a live Cirrux mailbox | ⏳ built; contacts and calendars had their turn on 2026-11-19 and 2026-11-20, mail and tasks none yet | workplan 0160 T2, §4 step 8 |
 | Cirrux's calendar server and `SCHEDULE-AGENT=CLIENT` at a removal: whether removing a copy whose guests are marked mails any of them | ⏳ guests are written, marked, as at Nextcloud (ADR-0043, 2026-11-20); the owner's test on 2026-11-20 saw no mail at a first write, a change or a guest taken off, and could not reach a removal, because Google's calendars reported no deletions then; they do since workplan 0164 T2, not yet run on the test environment | workplan 0160 §4, steps 10 and 11 |
 | Infomaniak against a real account: the sync login and the mailbox's login each reaching its faces, one small pass, and whether its SabreDAV mails the guests of an event written into it | ⏳ built, unproven; guests are written, marked `SCHEDULE-AGENT=CLIENT`, as at Nextcloud (ADR-0043, 2026-11-20), and that pass watches whether any is emailed | workplan 0161 T2 |
 | Whole-tenant Google migration (domain-wide delegation, opt-in) | ⏳ built, awaiting first contact with a real Workspace | ADR-0033; workplan 0053 |

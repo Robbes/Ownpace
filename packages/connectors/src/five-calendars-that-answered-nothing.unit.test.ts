@@ -459,7 +459,9 @@ describe('the CardDAV sibling holds the same line', () => {
 
     const result = await source.listSince(
       { path: '/carddav/v1/lists/default/' },
-      { value: 'sync-token:https://example/tok/6' },
+      // As the source stores one now. One in the older form is asked about once
+      // more (`a-dav-item-left-out-in-silence`).
+      { value: 'sync-token/2:https://example/tok/6' },
     );
 
     expect(result.items).toHaveLength(0);

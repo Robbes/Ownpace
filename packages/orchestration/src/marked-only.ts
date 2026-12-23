@@ -37,7 +37,10 @@
  * skips a key the ledger never copied (`resolveReportedRemovals`, `if (!row)
  * continue;`). Mail's `unkeyable` is counted again over what is kept, since it
  * promises a copy; a count of what the source could not list or read
- * (`unlisted`, `unreadable`) names no title and is carried as it was.
+ * (`unlisted`, `unreadable`) names no title and is carried as it was. What it
+ * could not read by NAME (`unreadableItems`) is recorded by the pass, so only
+ * one whose name carries the marker is handed on, and one with no name is not:
+ * nothing about an item of the account that is not the test's is written.
  *
  * `markedOnly` on the wrapper is how the loop knows (`SourceConnector.
  * markedOnly`): it then makes a collection at its first marked item rather
@@ -94,6 +97,7 @@ import type {
   SourceConnector,
   SyncCursor,
   TrashListing,
+  UnreadableItem,
 } from '@openmig/shared';
 
 // ---------------------------------------------------------------------------
@@ -308,6 +312,15 @@ function byMarker<T>(
   return unmarked.length > 0 ? { items, unmarked } : { items };
 }
 
+/** What a listing could not read, where its name carries the marker. */
+function markedUnreadable(
+  unreadable: ReadonlyArray<UnreadableItem> | undefined,
+  marker: string,
+): { unreadableItems?: ReadonlyArray<UnreadableItem> } {
+  const kept = (unreadable ?? []).filter((item) => carriesMarker(item.name, marker));
+  return kept.length > 0 ? { unreadableItems: kept } : {};
+}
+
 // ---------------------------------------------------------------------------
 // The four wrappers
 // ---------------------------------------------------------------------------
@@ -389,8 +402,12 @@ export class MarkedOnlyCalendar implements CalendarSource {
     // selects from whatever the inner source lists.
     const listed = await this.inner.listSince(folder, cursor, options);
     const titles = calendarTitles(listed.items);
-    const { items: _all, unmarked, ...rest } = listed;
-    return { ...rest, ...byMarker(listed.items, (_item, n) => carriesMarker(titles[n], this.marker), unmarked) };
+    const { items: _all, unmarked, unreadableItems, ...rest } = listed;
+    return {
+      ...rest,
+      ...markedUnreadable(unreadableItems, this.marker),
+      ...byMarker(listed.items, (_item, n) => carriesMarker(titles[n], this.marker), unmarked),
+    };
   }
 }
 
@@ -416,8 +433,12 @@ export class MarkedOnlyContacts implements ContactSource {
 
   async listSince(folder: ContactFolder, cursor?: SyncCursor): ReturnType<ContactSource['listSince']> {
     const listed = await this.inner.listSince(folder, cursor);
-    const { items: _all, unmarked, ...rest } = listed;
-    return { ...rest, ...byMarker(listed.items, (item) => carriesMarker(contactTitle(item), this.marker), unmarked) };
+    const { items: _all, unmarked, unreadableItems, ...rest } = listed;
+    return {
+      ...rest,
+      ...markedUnreadable(unreadableItems, this.marker),
+      ...byMarker(listed.items, (item) => carriesMarker(contactTitle(item), this.marker), unmarked),
+    };
   }
 }
 
@@ -465,9 +486,10 @@ export class MarkedOnlyFiles implements FileSource {
     // The window's `since` passes through (workplan 0170 §3.5): the marker
     // selects from whatever the inner source lists.
     const listed = await this.inner.listSince(folder, cursor, options);
-    const { items: _all, unmarked, ...rest } = listed;
+    const { items: _all, unmarked, unreadableItems, ...rest } = listed;
     return {
       ...rest,
+      ...markedUnreadable(unreadableItems, this.marker),
       ...byMarker(listed.items, (raw: RawFileItem) => carriesMarker(fileTitle(raw.item), this.marker), unmarked),
     };
   }

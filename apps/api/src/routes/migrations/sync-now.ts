@@ -5,7 +5,9 @@
  * and the machine's press for live's pass check (`scripts/live-pass.ts`;
  * workplan 0132 T9). A stored rotation presses it too, for each migration
  * that was failing on the connection it repaired (`carryOnAfterRotation` in
- * `routes/connections.ts`, 2026-11-15), and answers each refusal as data.
+ * `routes/connections.ts`, 2026-11-15), and answers each refusal as data. So
+ * does a stored grant, for each running migration it reaches
+ * (`start-when-granted.ts`, 2026-12-23), and logs the refusal.
  *
  * Moved unchanged from the route, so a pass the machine starts is started
  * exactly as the button starts one: the migration read under row security, a
@@ -20,6 +22,7 @@
 import type { Pool } from 'pg';
 import { and, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
+import type { LedgerDriver } from '@openmig/ledger';
 import { grantWithdrawnRefusal } from '@openmig/shared';
 import { withTenantDb } from '../../middleware/auth.ts';
 import { refusedAsClosed } from '../../closed-organisation.ts';
@@ -48,7 +51,7 @@ export async function pressSyncNow(
   tenantId: string,
   mappingId: string,
   body: SyncNowBody,
-  pool: Pool,
+  pool: Pool | LedgerDriver,
 ): Promise<{ readonly run: Awaited<ReturnType<Enqueue>>; readonly taskId: 'run-delta-sync' } | null> {
   // Verify mapping exists and belongs to tenant (RLS enforced via withTenantDb)
   const mappings = await withTenantDb(tenantId, pool, async (db) => {

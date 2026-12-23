@@ -170,3 +170,9 @@ pins what the key ignores, what still tells two messages apart, and the old byte
 - **2026-10-03, later** — The old key is asked of the target too, so an empty ledger still never
   duplicates a copy made before the switch, and a message found under it is recorded and written
   under it. Found in review of the build; nothing was decided. Record: the same amendment.
+- **2026-12-23** — Nothing was decided. A failure before the key is settled, the body not fetched or
+  the old key not answered for, left no row, so nothing held the folder's cursor and the message was
+  not read again once that had moved past it. It is recorded now under the source's own reference for
+  the message (`keylessItemHash`, `packages/shared/src/hash.ts`), which is never a natural key and
+  under which nothing is written: tried on the next passes, five times at most, then on *Failures*,
+  and closed once the message is read (`a-message-nothing-could-name.unit.test.ts`).

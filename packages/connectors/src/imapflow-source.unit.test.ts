@@ -519,6 +519,38 @@ describe('the known messages’ keywords (workplan 0171 §5.3)', () => {
     expect(listed.items.map((i) => i.sourceRef)).toEqual(['INBOX:9']);
   });
 
+  /**
+   * WHAT IS STILL HERE (2026-12-23). The full listing sees every message in the
+   * folder, and dropped the ones below the cursor that had not changed. So the
+   * sync loop read a mail in the bin as deleted while the same mail stood in
+   * this folder, and never heard that it did.
+   */
+  it('names every message below the cursor as still here, changed or not, but one flagged as deleted', async () => {
+    boxState = { ...boxState, highestModseq: 130n };
+    messages.push({
+      uid: 6,
+      flags: new Set(['\\Seen', '\\DELETED']),
+      envelope: { messageId: '<d@dev.local>' },
+      size: 1,
+      internalDate: new Date(0),
+      modseq: 60n,
+    });
+    const listed = await source().listSince(INBOX, { value: '42:9' }, { keywordCursor: { value: 'kw:42:100' } });
+    // Unchanged (a), changed (b), and the new one is handed over, not named.
+    expect(listed.alsoHere).toEqual(['<a@dev.local>', '<b@dev.local>']);
+    expect(listed.items.map((i) => i.messageId)).toEqual(['<c@dev.local>']);
+    expect(calls.filter((c) => c.startsWith('fetchAll')), 'from the one listing fetch').toHaveLength(1);
+  });
+
+  it('says so of an empty folder and of a first listing, and says nothing from a window', async () => {
+    expect((await source().listSince(INBOX)).alsoHere).toEqual([]);
+    const windowed = await source().listSince(INBOX, { value: '42:9' }, { since: new Date('1969-12-01T00:00:00Z') });
+    expect(windowed.alsoHere, 'a window does not see the whole folder').toBeUndefined();
+    messages = [];
+    boxState = { ...boxState, exists: 0 };
+    expect((await source().listSince(INBOX, { value: '42:9' })).alsoHere).toEqual([]);
+  });
+
   it('passes over a known message with no Message-ID: it has no key to compare under', async () => {
     messages = [{ uid: 4, flags: new Set(['\\Seen']), envelope: {}, size: 1, internalDate: new Date(0) }];
     const listed = await source().listSince(INBOX, { value: '42:9' });

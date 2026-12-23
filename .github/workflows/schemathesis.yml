@@ -1,7 +1,7 @@
 # Schemathesis against the API, on a stack this job composes itself: TWO OF
-# ITS CHECKS FAIL A PULL REQUEST AND A DISPATCH, and the night's run on main
-# reports only (workplan 0178 T7 and T8; the owner's decisions D3 (a) and
-# D4 (a) of 2026-11-26).
+# ITS CHECKS, AND A LEAK THE SECOND IDENTITY READS, FAIL A PULL REQUEST AND A
+# DISPATCH, and the night's run on main reports only (workplan 0178 T7, T8 and
+# T10; the owner's decisions D3 (a), D4 (a) and D7 (a) of 2026-11-26).
 #
 # scripts/schemathesis-report.mjs does the work and its header says it in
 # full. In short: the API from this checkout, with Postgres, both migration
@@ -25,6 +25,10 @@
 # second organisation's owner's token, and each must refuse. Its own proof
 # comes first, against the fixture's another-organisation.yaml: a door that
 # serves whichever organisation it is asked for must be read as a leak.
+# A LEAK, an answer that carries the first organisation's data, fails the job
+# where the two checks below do (0178 §7, since 2026-12-23: the 26 scheduled
+# runs from 2026-11-27 to then read none). Until then it was a warning in a
+# green job.
 #
 # WHAT FAILS IT. On every event, a scan that did not finish
 # (security-scan.yml's rule). ON A PULL REQUEST AND ON A DISPATCH, also an
@@ -32,9 +36,10 @@
 # description secures that answered without a valid sign-in, or a server
 # error (0178 §8 step 4, T8, since 2026-12-19). D4 asked for 14 quiet nights
 # on main before that, and the nineteen scheduled runs from 2026-11-29 to
-# 2026-12-18 flagged no operation under either. The scheduled run on main
-# alone reports only, whatever it finds, and the two conformance checks and
-# the second identity fail nothing on any event. The script reads the event
+# 2026-12-18 flagged no operation under either. And a leak the second identity
+# reads. The scheduled run on main alone reports only, whatever it finds, and
+# the two conformance checks and the second identity's other verdicts fail
+# nothing on any event. The script reads the event
 # from the runner (GITHUB_EVENT_NAME), so no step here names one.
 #
 # ONE READING, ONE VERDICT UNDER THE ONE CHECK NAME. The job below is named

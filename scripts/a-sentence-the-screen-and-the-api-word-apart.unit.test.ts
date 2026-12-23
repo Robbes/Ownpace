@@ -17,7 +17,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { log, type WhatHappened } from '@openmig/shared';
 import type { AccountQualification, QualifiedDomain } from '@openmig/orchestration/account-qualification';
 import { probeAnswers } from '../apps/api/src/probe-answer.ts';
-import { qualificationEvidence, saidText } from '../apps/web/src/i18n/probe-text.ts';
+import { probeText, qualificationEvidence, saidText } from '../apps/web/src/i18n/probe-text.ts';
 import { STRINGS, type StringKey } from '../apps/web/src/i18n/strings.ts';
 
 /** The screen's `t` under `en`, with the app's interpolation. */
@@ -70,5 +70,34 @@ describe('a refused face: the API’s detail is the screen’s English line', ()
     const answered = probeAnswers('testing a connection').qualification(measured);
     expect(answered.domains.calendar.said?.reference).toMatch(/^[0-9a-f]{8}$/);
     expect(qualificationEvidence(en, answered)).toContain(`Calendar: ${answered.domains.calendar.detail}`);
+  });
+});
+
+describe('a sign-in the server turned down: both say it plainly first, in the same words (2026-12-23)', () => {
+  const refusals = HAPPENINGS.filter(([, said]) => said.kind === 'answered');
+
+  it.each(refusals)('%s', (_what, said) => {
+    const answers = probeAnswers('testing a connection');
+    const result = answers.result({
+      ok: false,
+      reason: 'the full text, which only the log keeps',
+      outcome: { code: 'providerRefused' },
+      refusedLogin: true,
+      said,
+    });
+    if (result.ok) throw new Error('a refusal answered as a pass');
+    expect(probeText(en, result.outcome, result.reason, 'en', result.said, result.plain, result.refusedLogin)).toBe(
+      result.reason,
+    );
+    expect(result.reason, 'the plain sentence went missing on both sides at once').not.toBe(
+      saidText(en, result.said),
+    );
+
+    const face: QualifiedDomain = { answer: 'unknown', reason: 'refused', detail: 'the full text', refusedLogin: true, said };
+    const unasked: QualifiedDomain = { answer: 'unknown', reason: 'notAskable', detail: 'Not asked.' };
+    const measured = answers.qualification({
+      domains: { mail: unasked, calendar: face, contact: unasked, file: unasked, task: unasked },
+    });
+    expect(qualificationEvidence(en, measured)).toContain(`Calendar: ${measured.domains.calendar.detail}`);
   });
 });

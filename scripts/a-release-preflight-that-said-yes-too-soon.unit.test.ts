@@ -82,7 +82,7 @@
  * ## The wait for C's own runs (2026-12-23)
  *
  * Release #88, dispatched nine minutes after alpha.41's fold merged, refused one thing: C's CI run
- * was still running, as it is for 37 minutes after a merge. The owner had to come back and dispatch
+ * was still running, as it was for 37 minutes after a merge then. The owner had to come back and dispatch
  * it again, and said yes to a preflight that waits (*"Release preflight waiting for C's checks:
  * yes"*). It waits only where a wait can help: while every refusal is of a run of C that has not
  * ended, the checks those runs hold are read again every minute, 75 minutes at most. Anything else

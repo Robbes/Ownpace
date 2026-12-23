@@ -7,10 +7,10 @@
  * The detector of `scripts/a-machine-called-by-its-product-name.unit.test.ts`,
  * which tells the story, the rules and what this cannot see. It lives here, in
  * plain `.mjs` with nothing but Node's own modules, because `docs-hygiene` in
- * `.github/workflows/ci.yml` runs it on every change and installs nothing: most
- * of the text it reads is workplans and runbooks, and `detect-changes` skips
- * `unit-tests` for a change to the workplans alone. `conflict-markers.mjs` runs
- * there for the same reason.
+ * `.github/workflows/ci.yml` runs it on every change, before it installs
+ * anything: most of the text it reads is workplans and runbooks, and
+ * `detect-changes` skips `unit-tests` for a change to the workplans alone.
+ * `conflict-markers.mjs` runs there for the same reason.
  *
  * Usage, from any directory (it finds the repository by its own location):
  *

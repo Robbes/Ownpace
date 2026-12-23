@@ -4,6 +4,12 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: `after` also holds the settings to the privacy policy.** Not merged. `after` has a
+21st check, `settings`: `settings-check.sh` (0139), which compares what the api and the worker run
+with against the policy of the tag. `STOP settings: not as published: OWNPACE_STAGE (api)` names the
+setting and its container, and -v says why, never its value. The same script is a daily duty. The
+guard runs the real one, on the repository's own policy, and gains a case (48 cases).
+
 **2026-12-23: `before` knows a kept copy's last day.** On that day the daily duties fail on `copies`
 to say so, and the take refuses every update. `before` said *"the last run failed: copies"* and
 *"prove its update or roll back"*, and never that waiting, and one run of the duties, is all it
@@ -128,6 +134,7 @@ STOP for every check that needed it, never an ok.
 | before | dry run | `deploy-live.sh --dry-run <tag>` passes; one-way or reversible, and the images it would build first, said. |
 | after | deploy, checkout | deploys.log's last line the tag's `took`; the checkout clean at its commit. |
 | after | api and worker, worker size, images, site | `OPENMIG_COMMIT` the tag's, the jobs on the runner job-runner.sh reads, both healthy; the worker at its size; the database, the pooler and the sign-in service on the images the tag's `managed.yml` names; the site on the image its `www.yml` names, healthy, started in this deploy's hold, no process as root. |
+| after | settings | `settings-check.sh`: `OWNPACE_STAGE`, `BACKUP_RETENTION_DAYS`, `LEDGER_RETENTION_DAYS` and `ZAMMAD_URL`, as the api's and the worker's containers have them, agree with the checkout's privacy policy in both languages. |
 | after | site pages | Every file of `site/dist` served on loopback byte for byte; every page stamped `v<version> · <commit>`; the home page sent the strict policy `www-nginx.conf` states. |
 | after | migrations, pg-boss, row security | Each chain ending at the tag's last file; every file the tag adds over the release before applied after the hold began; pg-boss's schema the tag's; every table the tag's migrations FORCE row security on forced. |
 | after | jobs, tick, schema refusals | `operator.sh jobs`: every queue made; no run failed since the hold that covered the deploy began (pg-boss's own counter keeps a week of failures); the tick's beat within five minutes (`TICK_LATE_AFTER_MS`); no `pg-boss schema version` refusal in the worker's and the api's logs since the hold began. |

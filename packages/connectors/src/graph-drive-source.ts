@@ -18,10 +18,11 @@
  */
 
 import { graphFailure } from './graph-refusal.ts';
-import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, ThrottleLimiter, FileItem } from '@openmig/shared';
+import type { FileSource, FileFolder, ListOptions, RawFileItem, SyncCursor, ThrottleLimiter, FileItem, UnreadableItem } from '@openmig/shared';
 import type { GraphDriveSourceConfig, GraphDriveItem, GraphDriveDeltaResponse, GraphDriveDeltaCursor, ParsedPath, NormalizePathOptions } from './graph-drive-source.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
+import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { splitByWindow } from './file-window.ts';
 import { RATE_LIMIT_BASE_BACKOFF_MS, RATE_LIMIT_TOTAL_BUDGET_MS } from './http-rate-limit.ts';
 import type { HttpClient as _HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
@@ -71,6 +72,13 @@ const FOLDER_DELTA_CURSOR = 'graph-drive-delta:';
  */
 const WINDOW_CURSOR = 'graph-drive-window:';
 
+/** A file `placementOf` could give no folder, for the pass to record. */
+const unplacedFile = (item: GraphDriveItem): UnreadableItem => ({
+  ref: item.id,
+  name: item.name,
+  error: new Error('OneDrive listed this file without its name or without the folder it is in, so it was not copied.'),
+});
+
 export class GraphDriveSource implements FileSource {
   private readonly config: GraphDriveSourceConfig;
   private readonly baseUrl: string;
@@ -115,9 +123,10 @@ export class GraphDriveSource implements FileSource {
   /**
    * The drive's change feed, read once per link this pass. On a later pass
    * every folder's cursor holds the same link, so the first folder to ask
-   * reads it and every other folder is answered from that one read.
+   * reads it and every other folder is answered from that one read. Undefined
+   * where Graph refused the link (`sinceTheLink`): asked once, and said once.
    */
-  private changeReads = new Map<string, Promise<DeltaRead>>();
+  private changeReads = new Map<string, Promise<DeltaRead | undefined>>();
 
   constructor(
     config: GraphDriveSourceConfig,
@@ -321,7 +330,7 @@ export class GraphDriveSource implements FileSource {
         headers: { Accept: 'application/json' },
       });
       if (response.status !== 200) {
-        throw new Error(graphFailure(failure, response, FILES_FACE));
+        throw deltaFailure(failure, response, FILES_FACE);
       }
       const data = JSON.parse(response.body) as GraphDriveDeltaResponse;
       for (const item of data.value) {
@@ -480,6 +489,9 @@ export class GraphDriveSource implements FileSource {
    *     its next cursor moves to the drive's feed, so an old cursor is used
    *     once and then retired.
    *
+   * A link Graph refuses is dropped, and the folder answered as with no cursor:
+   * by 1, or by its own delta from the beginning (`graph-delta.ts`).
+   *
    * Whichever way, a folder keeps only its DIRECT children (`placementOf`):
    * a delta is a whole subtree, and `listFolders` returns every folder.
    *
@@ -503,6 +515,7 @@ export class GraphDriveSource implements FileSource {
     nextCursor: SyncCursor;
     removed?: ReadonlyArray<string>;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     listedElsewhere?: number;
     unmarked?: ReadonlyArray<RawFileItem>;
   }> {
@@ -531,13 +544,17 @@ export class GraphDriveSource implements FileSource {
     nextCursor: SyncCursor;
     removed?: ReadonlyArray<string>;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     listedElsewhere?: number;
   }> {
     const isRoot = folder.path === '/' || folder.path === '';
     // The directory this listing answers for, in the form `placementOf` compares.
     const here = isRoot ? '' : folder.path;
-    // An unreadable cursor reads as none: a full listing, as it always did.
+    // An unreadable cursor reads as none: a full listing, as it always did. So
+    // does one whose link Graph refused (`graph-delta.ts`).
+    const whole = async () => fromTheBeginning(await this.listOwnFiles(folder, undefined));
     const resumed = cursor ? this.resumePointOf(cursor) : undefined;
+    if (cursor && !resumed) return whole();
 
     if (resumed === undefined && this.driveRead !== undefined) {
       return this.fromSnapshot(folder, here, isRoot, this.driveRead);
@@ -546,10 +563,11 @@ export class GraphDriveSource implements FileSource {
     if (resumed?.scope === 'drive') {
       let read = this.changeReads.get(resumed.deltaLink);
       if (read === undefined) {
-        read = this.readDelta(resumed.deltaLink, 'Failed to list drive changes');
+        read = sinceTheLink('files', () => this.readDelta(resumed.deltaLink, 'Failed to list drive changes'));
         this.changeReads.set(resumed.deltaLink, read);
       }
       const changes = await read;
+      if (changes === undefined) return whole();
       // Every folder is answered from this same read, so only the root reports
       // what it says was deleted: each removal once, not once per folder.
       return this.fromChanges(here, isRoot, changes, isRoot, this.feedCursor(folder, changes.deltaLink));
@@ -569,7 +587,10 @@ export class GraphDriveSource implements FileSource {
           .split('/')
           .map(encodeURIComponent)
           .join('/')}:/delta`;
-    const changes = await this.readDelta(resumed?.deltaLink || baseUrl, 'Failed to list drive changes');
+    const changes = resumed
+      ? await sinceTheLink('files', () => this.readDelta(resumed.deltaLink, 'Failed to list drive changes'))
+      : await this.readDelta(baseUrl, 'Failed to list drive changes');
+    if (changes === undefined) return whole();
     const nextCursor =
       this.driveRead !== undefined
         ? this.feedCursor(folder, this.driveRead.deltaLink)
@@ -587,6 +608,7 @@ export class GraphDriveSource implements FileSource {
     items: ReadonlyArray<RawFileItem>;
     nextCursor: SyncCursor;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     listedElsewhere?: number;
   } {
     const id = snapshot.folderIdByPath.get(here);
@@ -596,6 +618,7 @@ export class GraphDriveSource implements FileSource {
     const unplaced = isRoot ? snapshot.unplaced : [];
     for (const item of unplaced) this.warnUnplaced(item);
     const unreadable = built.unreadable + unplaced.length;
+    const unreadableItems = [...built.unreadableItems, ...unplaced.map(unplacedFile)];
     // The read returned these too, for other folders. Said so the sync loop
     // does not take a folder holding only subfolders for one that answered
     // nothing, and withhold its cursor.
@@ -604,6 +627,7 @@ export class GraphDriveSource implements FileSource {
       items: built.items,
       nextCursor: this.feedCursor(folder, snapshot.deltaLink),
       ...(unreadable > 0 ? { unreadable } : {}),
+      ...(unreadable > 0 ? { unreadableItems } : {}),
       ...(listedElsewhere > 0 ? { listedElsewhere } : {}),
     };
   }
@@ -620,6 +644,7 @@ export class GraphDriveSource implements FileSource {
     nextCursor: SyncCursor;
     removed?: ReadonlyArray<string>;
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     listedElsewhere?: number;
   } {
     /**
@@ -662,7 +687,7 @@ export class GraphDriveSource implements FileSource {
     // `placementOf`. Reported so the sync loop can tell a folder holding only
     // subfolders from one that answered nothing.
     let listedElsewhere = 0;
-    let unplaced = 0;
+    const unplaced: GraphDriveItem[] = [];
     const mine: Array<{ item: GraphDriveItem; dir: string }> = [];
     for (const item of files) {
       const placement = this.placementOf(item, here, foldersInThisRead);
@@ -679,7 +704,7 @@ export class GraphDriveSource implements FileSource {
         // file once per folder above it — the fault `placementOf` exists to
         // remove.
         if (isRoot) {
-          unplaced += 1;
+          unplaced.push(item);
           this.warnUnplaced(item);
         } else {
           listedElsewhere += 1;
@@ -689,7 +714,8 @@ export class GraphDriveSource implements FileSource {
       mine.push({ item, dir: placement.dir });
     }
     const built = this.toRawFileItems(mine);
-    const unreadable = built.unreadable + unplaced;
+    const unreadable = built.unreadable + unplaced.length;
+    const unreadableItems = [...built.unreadableItems, ...unplaced.map(unplacedFile)];
 
     // Omitted rather than sent as `[]` when Graph reported nothing, so "the
     // service reported no deletions" and "this poll cannot report deletions" are
@@ -701,6 +727,7 @@ export class GraphDriveSource implements FileSource {
       // Omitted rather than sent as 0, so "none failed" and "this listing
       // cannot report" read differently downstream.
       ...(unreadable > 0 ? { unreadable } : {}),
+      ...(unreadable > 0 ? { unreadableItems } : {}),
       ...(listedElsewhere > 0 ? { listedElsewhere } : {}),
     };
   }
@@ -709,9 +736,11 @@ export class GraphDriveSource implements FileSource {
   private toRawFileItems(placed: ReadonlyArray<{ item: GraphDriveItem; dir: string }>): {
     items: RawFileItem[];
     unreadable: number;
+    unreadableItems: UnreadableItem[];
   } {
     const items: RawFileItem[] = [];
     let unreadable = 0;
+    const unreadableItems: UnreadableItem[] = [];
     for (const { item, dir } of placed) {
       try {
         // The natural key: the folder it lives in, and its own name.
@@ -752,10 +781,11 @@ export class GraphDriveSource implements FileSource {
         // gate, which then agree and report PASS. `unreadable` is how the
         // skip earns its silence — see `ports.ts`.
         unreadable += 1;
+        unreadableItems.push({ ref: item.id, name: item.name, error });
         log.warn(`Failed to process file ${item.id}:`, error);
       }
     }
-    return { items, unreadable };
+    return { items, unreadable, unreadableItems };
   }
 
   private warnUnplaced(item: GraphDriveItem): void {

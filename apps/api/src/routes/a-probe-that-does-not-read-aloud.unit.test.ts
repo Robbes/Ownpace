@@ -41,7 +41,7 @@ import request from 'supertest';
 import http from 'node:http';
 import net from 'node:net';
 import type { AddressInfo } from 'node:net';
-import { log } from '@openmig/shared';
+import { log, REFUSED_LOGIN } from '@openmig/shared';
 import { refuseInternalAddresses } from '@openmig/shared/reachable-host';
 import { SecretStore } from '@openmig/core/secret-store';
 
@@ -385,6 +385,35 @@ describe('an error document of a kind we know keeps its words', () => {
   });
 });
 
+describe('a DAV server that turns the user name and password down', () => {
+  // A 401 read as *"The server answered 401: …"*, a status code for a password
+  // the tester had mistyped (2026-12-23). Said plainly first, at every door
+  // that answers the tester, and on each data type; the server's words follow.
+  it('every door says so before the status, and keeps the server’s words after it', async () => {
+    answer = {
+      status: 401,
+      type: 'application/xml',
+      body:
+        '<?xml version="1.0" encoding="utf-8"?><d:error xmlns:d="DAV:" xmlns:s="http://sabredav.org/ns">' +
+        '<s:exception>Sabre\\DAV\\Exception\\NotAuthenticated</s:exception>' +
+        '<s:message>Username or password was incorrect</s:message></d:error>',
+    };
+    const words = 'The server answered 401: Sabre\\DAV\\Exception\\NotAuthenticated — Username or password was incorrect. Reference ';
+    const doors = (await everyDoor()).filter((door) => door.reason !== undefined);
+    expect(doors).toHaveLength(4);
+    for (const door of doors) {
+      expect(door.reason, door.door).toContain(`${REFUSED_LOGIN.en} ${words}`);
+      expect(door.reason?.startsWith(REFUSED_LOGIN.en), door.door).toBe(true);
+    }
+    const faces = await facesOfAnAdd();
+    for (const name of ['calendar', 'task', 'contact', 'file'] as const) {
+      expect(faces[name]?.detail, name).toContain(
+        `Unmeasured — the server did not accept these sign-in details. Check them and test again. ${words}`,
+      );
+    }
+  });
+});
+
 describe('where nothing answers', () => {
   it("says so, with the outcome 'unreachable', and not the address", async () => {
     const closedPort = await aPortNothingAnswers();
@@ -410,14 +439,21 @@ describe('an IMAP host', () => {
     targetConfig: { host: '127.0.0.1', port, useSsl: false, ...CREDS },
   });
 
-  it("a refused login: the server's NO line is its words, its response code with them", async () => {
+  // A refused login is said plainly first since 2026-12-23: a member read a
+  // status code or a mail server's line for a password they had mistyped.
+  const PLAINLY = REFUSED_LOGIN.en.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  it("a refused login: ours, then the server's NO line as its words, its response code with them", async () => {
     const res = await request(app)
       .post('/api/migrations/test-connection')
       .send(imapTarget((imapRefusing.address() as AddressInfo).port));
     expect(res.body.ok).toBe(false);
     expect(res.body.reason).toMatch(
-      /^The mail server answered: NO \[AUTHENTICATIONFAILED\] Invalid credentials \(Failure\)\. Reference [0-9a-f]{8}\.$/,
+      new RegExp(
+        `^${PLAINLY} The mail server answered: NO \\[AUTHENTICATIONFAILED\\] Invalid credentials \\(Failure\\)\\. Reference [0-9a-f]{8}\\.$`,
+      ),
     );
+    expect(res.body.refusedLogin).toBe(true);
     expect(JSON.stringify(res.body)).not.toContain('127.0.0.1');
   });
 
@@ -435,7 +471,9 @@ describe('an IMAP host', () => {
         },
       });
     expect(res.body.ok).toBe(false);
-    expect(res.body.reason).toMatch(/^The mail server answered: NO \[AUTHENTICATIONFAILED\] Invalid credentials/);
+    expect(res.body.reason).toMatch(
+      new RegExp(`^${PLAINLY} The mail server answered: NO \\[AUTHENTICATIONFAILED\\] Invalid credentials`),
+    );
     expect(JSON.stringify(res.body)).not.toContain('127.0.0.1');
   });
 

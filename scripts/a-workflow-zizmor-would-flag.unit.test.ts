@@ -49,8 +49,9 @@
  * `.github/workflows/zizmor.yml` runs zizmor 1.33.1 since 2026-11-23 (1.32.0
  * from 2026-11-21, and until then 1.30.1, the version the outside check
  * runs), by tag and index digest (`ZIZMOR`, below, the reference read on
- * 2026-11-23), on every pull request and push to main that touches `.github/`
- * or an action file, offline
+ * 2026-11-23), on every pull request (since 2026-12-23; until then only one
+ * that touches `.github/` or an action file, so a ruleset could not require
+ * it) and on a push to main that touches either, offline
  * (`--offline`, `--network none`, no token), with `--config .github/zizmor.yml`
  * and `--no-ignores`, so nothing in the tree can turn a rule or a location off.
  * Its first run found 24 findings already on main (template injection,
@@ -263,13 +264,14 @@ export function skippedOnATag(path: string, workflow: Workflow): ReadonlyArray<s
 export function jobProblems(text: string): string[] {
   const out: string[] = [];
   const workflow = parseYaml(text) as Workflow;
-  const on = (workflow.on ?? {}) as Record<string, { paths?: unknown; branches?: unknown } | null>;
-  for (const event of ['pull_request', 'push'] as const) {
-    const body = on[event];
-    if (!body) out.push(`it does not run on ${event}`);
-    else if (!Array.isArray(body.paths) || !body.paths.includes('.github/**')) out.push(`its ${event} does not run on a change under .github/`);
-  }
-  if (on['pull_request'] && 'branches' in (on['pull_request'] ?? {})) out.push('its pull_request filters by branch (every-pr-gets-checked)');
+  const on = (workflow.on ?? {}) as Record<string, { paths?: unknown } | null>;
+  // A bare `pull_request:` parses to null: no `paths:`, `types:` or `branches:`
+  // that could leave a pull request without this check.
+  if (!('pull_request' in on)) out.push('it does not run on pull_request');
+  else if (on['pull_request'] !== null) out.push(`its pull_request is filtered (${Object.keys(on['pull_request'] ?? {}).join(', ')}), so some pull requests never see its check`);
+  const push = on['push'];
+  if (!push) out.push('it does not run on push');
+  else if (!Array.isArray(push.paths) || !push.paths.includes('.github/**')) out.push('its push does not run on a change under .github/');
   if (JSON.stringify(workflow.permissions) !== JSON.stringify({ contents: 'read' })) out.push(`its permissions are ${JSON.stringify(workflow.permissions)}, not contents: read`);
   const jobs = Object.keys(workflow.jobs ?? {});
   if (jobs.length !== 1 || jobs[0] !== JOB) out.push(`it has the jobs ${jobs.join(', ') || '(none)'}, not the one ${JOB}`);
@@ -508,7 +510,17 @@ describe('zizmor in CI, blocking (2026-11-20)', () => {
     expect(mutate('    timeout-minutes: 10\n', "    timeout-minutes: 10\n    if: github.event_name != 'pull_request'\n")).toMatch(/the job has an if:/);
     expect(mutate('    env:\n      # zizmor', '    env:\n      GH_TOKEN: ${{ github.token }}\n      # zizmor')).toMatch(/hands zizmor a token/);
     expect(mutate('runs-on: ubuntu-24.04', 'runs-on: self-hosted')).toMatch(/not a GitHub-hosted ubuntu runner/);
-    expect(mutate("      - '.github/**'\n", '')).toMatch(/does not run on a change under \.github\//);
+    expect(mutate("      - '.github/**'\n", '')).toMatch(/its push does not run on a change under \.github\//);
+  });
+
+  it('reports on every pull request, so its check could be required, and refuses each filter that would leave one without it (2026-12-23)', () => {
+    expect((parseYaml(text) as { on: Record<string, unknown> }).on['pull_request']).toBeNull();
+    for (const [key, value] of [['paths', "['.github/**']"], ['paths-ignore', "['docs/**']"], ['types', '[opened]'], ['branches', '[main]']] as const) {
+      const next = text.replace(/^ {2}pull_request:\n/m, `  pull_request:\n    ${key}: ${value}\n`);
+      expect(next, key).not.toBe(text);
+      expect(jobProblems(next).join('\n'), key).toContain(`its pull_request is filtered (${key})`);
+    }
+    expect(jobProblems(text.replace(/^ {2}pull_request:\n/m, '')).join('\n')).toMatch(/it does not run on pull_request/);
   });
 
   it('tells the secrets report from the audit by its name, and refuses a second audit, a second report and the report renamed', () => {

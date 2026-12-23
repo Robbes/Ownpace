@@ -23,6 +23,9 @@ const emptyLedger = {
   find: async () => undefined,
   recordIfAbsent: async () => undefined,
   placedItems: async () => [],
+  // Asked at the end of a pass, to take back a claim of deletion that is wrong.
+  listDeletions: async () => [],
+  listFailures: async () => [],
 } as unknown as Ledger;
 
 /** A pass over one folder and one item, with the two closures under test swappable. */

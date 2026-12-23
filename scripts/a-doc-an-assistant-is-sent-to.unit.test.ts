@@ -281,16 +281,17 @@ describe('3. a document renamed, removed or retitled fails the check, naming it'
 
 describe('4. where it runs: on every change, docs-only ones included', () => {
   it("is a step of docs-hygiene, which nothing skips, and the check imports Node's own modules and the site's list", () => {
-    // `unit-tests` does not run on a change to a workplan or the architecture
-    // document alone, and three of the documents are those.
+    // `unit-tests` does not run on a change to a workplan alone, and two of
+    // the documents are workplans.
     const ci = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
     const job = ci.slice(ci.indexOf('\n  docs-hygiene:'), ci.indexOf('\n  fixture-uuid-check:'));
     expect(job).toContain('run: node scripts/llms-docs.mjs --check');
     expect(job, 'docs-hygiene runs on every change; a `needs` or `if` would let one skip it').not.toMatch(
       /^ {4}(?:needs|if):/m,
     );
-    // That job installs nothing, so an import from a package would fail there
-    // and only there. Followed through the site modules the check loads.
+    // The step runs before that job installs anything, so an import from a
+    // package would fail there and only there. Followed through the site
+    // modules the check loads.
     const importsOf = (file: string) =>
       [...readFileSync(file, 'utf8').matchAll(/^import\b[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1]!);
     const seen = new Set<string>();

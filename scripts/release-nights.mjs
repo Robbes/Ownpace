@@ -23,7 +23,8 @@
  *   scheduled appliance run on C after them resets the count too.
  *
  * The live-target lane (`e2e-live-target.yml`) joins the rule when 0141 T13
- * arms it; it is the commented line in COUNTED.
+ * arms it; it is the commented line in COUNTED. An unarmed night of it ends
+ * `skipped`, which counts here as no run does that tried nothing.
  *
  * THE OWNER'S WAIVER (the owner, 2026-10-30, for alpha.3: "I approve alpha.3
  * tag now, we skip the waiting days. No one is in the alpha yet."). The
@@ -94,6 +95,9 @@ export function pickCommit(managedRuns, now = new Date()) {
 /** Why one run does not count, or null when it does. */
 function runProblem(run, name, commit, attempts) {
   if (run.status !== 'completed') return `${name} #${run.run_number} is ${run.status}: a night counts once it has finished`;
+  if (run.conclusion === 'skipped') {
+    return `${name} #${run.run_number} ended skipped: it tried nothing, so it is not a night`;
+  }
   if (run.conclusion !== 'success') {
     return `${name} #${run.run_number} ended ${run.conclusion}: a failed or cancelled scheduled run resets the count`;
   }

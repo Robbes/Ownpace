@@ -7,8 +7,9 @@
 # which calls a cache-aware step a risk in any workflow a tag push, a release
 # or a release branch starts, and setup-node caches by default since v5
 # (`package-manager-cache`). Nothing here ran zizmor, so nothing said so
-# before merge. This job runs the same zizmor on every pull request and push
-# that touches a workflow, so a change it would flag fails before it lands.
+# before merge. This job runs the same zizmor on every pull request, and on a
+# push to main that touches a workflow, so a change it would flag fails before
+# it lands.
 #
 # BLOCKING. Its first run, on the branch that added it, found 24 findings
 # already on main; that branch fixed each, and its second run found none. So
@@ -19,9 +20,16 @@
 # or a location off; and it runs with --no-ignores, so no ignore comment in a
 # workflow can either. A finding is fixed in the workflow, or the pull request
 # says why it cannot be.
-# It is not in ci.yml and not a required check (its `paths:` would leave a
-# pull request that touches no workflow waiting for it forever, the shape
-# every-pr-check-is-classified.unit.test.ts describes for images.yml).
+#
+# ON EVERY PULL REQUEST, WITH NO `paths:` (2026-12-23). Until then the trigger
+# named `.github/**` and the action files, so a ruleset could not require its
+# check: a pull request that touches neither would have waited for it forever,
+# the shape every-pr-check-is-classified.unit.test.ts describes for images.yml.
+# So a finding failed this job and a merge could pass it by. It reads the whole
+# checkout in about seventeen seconds, whatever the change. `zizmor`, the job's
+# name, can be required now, and whether it is stays the owner's step in the
+# repository ruleset (docs/testing.md's required checks): keep the name, and
+# give the trigger no filter.
 #
 # AND ONE REPORT THAT DOES NOT BLOCK (workplan 0163 T1, the owner's D2 of
 # 2026-11-20). The same outside check found nine secrets read by jobs that
@@ -69,11 +77,9 @@
 name: Workflow audit
 
 on:
+  # No `branches:` filter (ci.yml's trigger block says why), and no `paths:`
+  # (ON EVERY PULL REQUEST, above).
   pull_request:
-    paths:
-      - '.github/**'
-      - '**/action.yml'
-      - '**/action.yaml'
   push:
     branches: [main]
     paths:

@@ -8,7 +8,7 @@
  *
  * Run by `.github/workflows/e2e-live-target.yml` (the machine's runner, via
  * tsx), configured entirely from the environment — see the lane module for
- * the exact variables and the stand-down/misconfigured discipline.
+ * the exact variables, and for what is red when one is missing.
  */
 
 import nodemailer from 'nodemailer';

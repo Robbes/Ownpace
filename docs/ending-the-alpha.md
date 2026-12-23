@@ -30,6 +30,7 @@ reading the stage fails that guard until it has a line here.
 | The API's start doors: `apps/api/src/routes/migrations/path-lifecycle-wiring.ts` | the same `holdsAtCeiling` | Nothing is refused for running too many at the same time. | A start that takes slots past the agreed tier's paths is refused, 409 `paths_need_a_yes`, and *Start* asks first with both ways on (ADR-0014, 2026-10-04). |
 | The API's pace: `apps/api/src/routes/migrations/free-pace.ts` | the same `holdsAtCeiling` | No door is held to a pace, on any tier, and *How often to look for changes* offers every cadence. | On Free: *Sync now* within a day of the migration's last pass is refused, 409 `free_pace`, with when the next pass starts, and the final pass *Finish* asks for never is (workplan 0157 T2). A schedule faster than a day is refused, 409 `free_pace_schedule`. *Start* on a paused migration that ran inside the day waits for the pace. The page offers *Automatic* and *Daily*, and says why (T4). |
 | The first-copy email: `apps/worker/src/jobs/the-first-copy-email.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it | Says that everything has arrived and is kept in step, and nothing of a pace. | On Free it adds that keeping in step is one pass a day, and that a higher tier looks as often as every 15 minutes (workplan 0157 T5). |
+| The mail about a migration that stopped: `apps/worker/src/jobs/the-needs-you-email.ts` | the same `holdsAtCeiling`, in the **jobs' environment** | Where a Google sign-in ended, it adds that Google ends a connection after about seven days, and that this is normal. | It leaves that sentence out. The connections still end for as long as the service's app is in Google's test phase. |
 | The slower-cadence email: `apps/worker/src/jobs/the-slower-cadence-email.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it | Each slower step of a migration on *Automatic* is said by the morning mail, on every tier: every 6 hours after 14 days in step, once a day after 30 (workplan 0157 T7). | On Free nothing is said, and a step said before is no longer in force: a migration there runs one pass a day whatever its cadence. A paid tier as during the alpha. |
 | The sync tick: `apps/worker/src/jobs/managed-sync-tick.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it | Every tier runs at a paid tier's pace: the first copy back to back, then the migration's schedule. | A migration on Free runs one pass a day, 24 hours after its last pass started, its first copy included, and a Free organisation's files-only migrations take its later turns (workplan 0157 T2, T3). |
 | The month's invoices: `apps/worker/src/jobs/managed-month-invoices.ts` | `holdsAtCeiling(process.env.OWNPACE_STAGE)`, in the **jobs' environment**, as the sync tasks read it, beside `OWNPACE_BILLING_FROM` | Nobody is invoiced, whatever `OWNPACE_BILLING_FROM` says. The hourly run says so and reads nothing about any organisation. | From the month `OWNPACE_BILLING_FROM` names, and never while it is empty: each organisation's month is invoiced in advance, on its first day at the tier it starts on, and after a move up for the difference (workplan 0111, slice 4). Free is never invoiced. |
@@ -41,6 +42,7 @@ reading the stage fails that guard until it has a line here.
 | Compose: `deploy/compose/managed.yml` | `${OWNPACE_STAGE:-}` from live's `.env` | Handed to the api's environment, to the worker's (`worker.environment`, with `OWNPACE_BILLING_FROM` and the `MONEYBIRD_*` keys), and, as `VITE_OWNPACE_STAGE`, to the web image's build. | The same, empty. The api and the worker take it when their containers are recreated, and the bring-up recreates the worker whenever it replaces the api's container; the web only when its image is rebuilt. |
 | The env check: `deploy/compose/ensure-env-secrets.sh` | `env_value` from the stack's `.env`, as the bring-up's env phase and the gate's Fill step run it | A blank `BACKUP_RETENTION_DAYS` is written as `0` off live, where no copy is kept, so the API can start; on live it writes nothing and names 7 (workplan 0134). | Nothing: the API only warns about a blank line, and a value written during the alpha stays. |
 | The live deploy: `deploy/compose/deploy-live.sh` | `env_value` from live's `.env` (`SITE_STAGE`); and, for its refusal, as Compose hands it to the api, trimmed and in any case | Hands `alpha` to the site build, and refuses a `.env` that sets `MOLLIE_API_KEY` (workplan 0131 §3 T3). | Hands it an empty stage, and takes Mollie's key. Its refusal of a host in `OWNPACE_REACHABLE_HOSTS` holds after the alpha too (workplan 0136 T2). |
+| The settings check: `deploy/compose/settings-check.sh`, daily (the duty `settings`) and in `deploy-check.sh after` | what live's running api and worker were started with | Passes while both hold `alpha` and the privacy policy in the checkout says *During the Alpha we make no backups*. | Passes while both are empty and the policy no longer says it, in either language. So the policy's new text goes out in the release that ends the alpha: with one changed and not the other, the check fails every day until they agree. |
 | The OTA site: `deploy/compose/www.yml` | the OTA stack's `.env` | `alpha`, as live's: the tester guide and the line, as on live's site. | Emptied on the OTA stack first, as the rehearsal. |
 
 ## Before: what must be true first
@@ -294,6 +296,9 @@ Before lifting the hold:
    docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$(docker compose -f deploy/compose/managed.yml ps -q worker)" | grep '^OWNPACE_STAGE='   # OWNPACE_STAGE=
    ```
 
+   `./deploy/compose/settings-check.sh` asks the same of both, and whether the privacy policy this
+   release publishes agrees: `ok: OWNPACE_STAGE` twice.
+
 2. **The api asks nobody to accept the texts.** Its start log has neither
    `[api] asking every member to accept` nor `[api] OWNPACE_STAGE=alpha`:
 
@@ -346,6 +351,13 @@ After lifting the hold, once passes have copied new items:
    hour, logs `[month-invoices] { invoicing: true, month: '…', … }`, and not `nobody is invoiced`.
    An organisation on a paid tier has a draft for the month under
    `ownpace-{organisation}-m-{YYYY-MM}-{tier}`; one on Free has none.
+
+Six months later:
+
+9. **The testers' list in the support mailbox goes.** Privacy §9 keeps the notices of the requests
+   you granted, your answers and the copies of invitations until 6 months after the end of the
+   Alpha. Put that day in your calendar on the day of the switch; how is in the
+   [operator runbook](./operator-runbook.md), *The support mailbox: what goes after 6 months*.
 
 ## If a check fails
 

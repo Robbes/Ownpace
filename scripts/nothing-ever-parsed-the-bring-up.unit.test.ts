@@ -10,8 +10,9 @@
  * them ever hands the file to a shell.
  *
  * So a syntax error in any of them was invisible to CI. `lint` is ESLint and
- * does not look at `.sh`; there is no shellcheck; the `bash` that the sibling
- * tests spawn is always given a `-c` string or one small library, never the
+ * does not look at `.sh`; nothing ran ShellCheck until 2026-12-23
+ * (`a-script-nothing-linted`); the `bash` that the sibling tests spawn is
+ * always given a `-c` string or one small library, never the
  * script under test. The first thing that would notice is the nightly
  * E2E (managed) at 05:30, or the operator's own bring-up — a five-hour
  * feedback loop for a one-second question.

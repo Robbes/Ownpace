@@ -753,7 +753,16 @@ services:
     # bytes smaller (linux/amd64) and 422 bytes larger (linux/arm64) than
     # v4.23.0's. On ghcr.io by 17:05 UTC that day: its floor ends by 2026-12-25
     # at 17:05 UTC at the latest.
-    image: ghcr.io/zitadel/zitadel:v4.23.2
+    # BY ITS INDEX DIGEST TOO SINCE 2026-12-23, by its tag alone until then. A
+    # tag can be pushed again, each stack keeps the copy it pulled first, and
+    # the image scan reads the tag as the registry serves it that day. v4.23.2's
+    # is `4faf6b9c7825…`, read on ghcr.io on 2026-12-23 as the
+    # Docker-Content-Digest of the tag's manifest, whose body hashes to it:
+    # linux/amd64 (`c174ba6b…`) and linux/arm64 (`3a3e234c…`) beside two
+    # attestation manifests. Whoever moves the tag moves the digest with it: the
+    # pin watch (scripts/idp-pin-watch.mjs) opens an issue when a newer release
+    # is out, which says so.
+    image: ghcr.io/zitadel/zitadel:v4.23.2@sha256:4faf6b9c782592d2292f608baa730b9f93d24bba0104d0eb77475e7f6be95323
     container_name: ${COMPOSE_PROJECT_NAME}-idp
     restart: unless-stopped
     logging: *logging
@@ -1476,6 +1485,10 @@ services:
       NOTIFY_FROM: ${NOTIFY_FROM:-}
       NOTIFY_TO: ${NOTIFY_TO:-}
       NOTIFY_LOCALE: ${NOTIFY_LOCALE:-}
+      # Where the mail about a migration that stopped sends its reader
+      # (2026-12-23): the api's address, without its localhost default. Empty,
+      # the mail names the page and carries no link.
+      WEB_URL: ${WEB_URL:-}
       LEDGER_RETENTION_DAYS: ${LEDGER_RETENTION_DAYS:-}
       LEDGER_RUN_RETENTION_DAYS: ${LEDGER_RUN_RETENTION_DAYS:-}
       LARGEST_FILE_MB: ${LARGEST_FILE_MB:-}
@@ -1597,7 +1610,13 @@ services:
   # in git and reviewed — read the header of that file for what this page can and
   # cannot tell you, and why it lives here rather than on its own machine.
   gatus:
-    image: ghcr.io/twin/gatus:v5.38.0
+    # v5.38.0 by its tag and, since 2026-12-23, its index digest,
+    # `085ed63da963…`, read on ghcr.io on 2026-12-23 as the
+    # Docker-Content-Digest of the tag's manifest, whose body hashes to it:
+    # linux/amd64 (`20f9ae49…`), linux/arm64 (`80e30990…`) and linux/arm/v7
+    # beside three attestation manifests. Whoever moves the tag moves the digest
+    # with it: the pin watch lists a newer release in its summary issue.
+    image: ghcr.io/twin/gatus:v5.38.0@sha256:085ed63da963728965d00a3c78aa6167e3bf135218485b893201758e079e8415
     container_name: ${COMPOSE_PROJECT_NAME}-status
     restart: unless-stopped
     logging: *logging

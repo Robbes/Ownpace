@@ -90,8 +90,8 @@ Choose one of the two for each kind of data. Both write into the same mailbox, c
 
 What Cirrux itself answers, this service shows word for word, in the server's language; usually that is English.
 
-- **`PROPFIND failed with status 401`** for calendars or contacts: Cirrux refuses the email address or the password for that part. Check both, and check that the password is an app password: the password you sign in to Cirrux with is refused.
-- A refusal from the mail server, for example with `AUTHENTICATIONFAILED`: the password does not work for mail. App passwords belong to one mailbox, so check that this one was made on this mailbox's **Passwords** tab.
+- **The server did not accept these sign-in details**, for calendars or contacts: Cirrux refuses the email address or the password for that part. Check both, and check that the password is an app password: the password you sign in to Cirrux with is refused.
+- The same after **Email**, for example with `AUTHENTICATIONFAILED`: the password does not work for mail. App passwords belong to one mailbox, so check that this one was made on this mailbox's **Passwords** tab.
 - No calendars or address books found, where the mailbox has them: Cirrux publishes the server and not the path under it. Ask Cirrux's support, at help@cirrux.co, for the address of your mailbox's calendars and address books, and put it in **DAV base URL**.
 - **Email** followed by **This account stores no mail server address, so mail was not measured**: the account was saved without a **Mail server**. If mail moves, see the next point.
 - An account saved without a **Mail server** carries no mail. A migration with **Email** ticked is still made on it, and its mail fails when it runs, with **This cirrux connection stores no mail server, so its mail face cannot be built**. Delete that migration under **Migrations**, then the account under **Accounts**, and start again with the **Mail server** filled in. Calendars, contacts and tasks need no mail server, so a migration without **Email** can stay on that account.

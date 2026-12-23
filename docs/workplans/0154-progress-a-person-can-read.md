@@ -12,6 +12,25 @@ the later of that and the last item recorded now, from the read that counts the 
 its turn for a pass, which the lines and the migration's page show as *Waiting its turn: the next
 pass starts by itself as soon as there is room.* (0143 T1).
 
+**2026-12-23: a data type that waits for somebody is *Failed*, no longer *Kept in step* (T1).** The
+stage was read from the lifecycle and the first copy, never from the last pass. So a migration whose
+sign-in had ended stood in the Migrations list as *Kept in step*, in green, while nothing was.
+
+- **The rule** (`stageOf`): a data type that runs, whose last pass failed for a cause only a person
+  can end (`onlyAPersonEnds`), is *Failed* / *Mislukt*, in red. The word is the one its row on the
+  migration's page already says of a failed pass. A cause that ends by itself changes nothing.
+- **It holds a line back furthest after *Not started*** (`STAGES`), so a person's card and a
+  migration's name say it when one data type stops, and the page's row says it once, not twice.
+- **The person's own page says *On hold* / *Ligt stil*** for it, the word it had for a data type
+  that does not go on: nothing there is theirs to put right.
+- **What the read carries:** `lastErrorCategory` beside a data type's state, only while that state is
+  `failed`. Never the provider's words (ADR-0035 decision 5).
+- **Known limits.** While a pass tries again, the line says *Kept in step* until that pass fails too;
+  and a card whose progress could not be read says what it said before.
+- **Proved by** `a-stage-for-every-state`, `a-line-for-each-data-type` and
+  `a-progress-link-that-says-where-and-how-long` (shared), and `stage-line`, `MigrationLines`,
+  `LiveProgress` and `Person` (web).
+
 **2026-10-04, night: T1 is built on each migration's page, which now says what a person's card
 says.** Beside the migration's name is its stage in words, the least advanced of its data types,
 where the lifecycle word stood (*Active*, *Continuous*). Each row of the live strip says its data
@@ -544,6 +563,7 @@ owner's.
 | *Not started* / *Nog niet gestart* | created, before Start (paused, never run) |
 | *Copying* / *Wordt gekopieerd* | the first complete pass has not finished |
 | *Kept in step* / *Wordt bijgehouden* | a first complete pass has finished, and passes continue |
+| *Failed* / *Mislukt* | the last pass failed for a cause that only a person can end; *On hold* / *Ligt stil* on the person's own page (2026-12-23) |
 | *Paused* / *Gepauzeerd* | paused after starting |
 | *Ready to switch* / *Klaar om over te stappen* | the check passed and nothing blocks Finish |
 | *Switching* / *Bezig met overstappen* | in cutover, in the grace period (0128) |

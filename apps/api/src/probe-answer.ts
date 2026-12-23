@@ -33,6 +33,12 @@
  * parts ends with it. One request, one reference, however many of its answers
  * were said this way.
  *
+ * A SIGN-IN THE SERVER TURNED DOWN IS SAID PLAINLY FIRST (2026-12-23): the
+ * probe marks it (`refusedLogin`), and `REFUSED_LOGIN` comes before the
+ * sentence from the parts, on the result and on a data type. Alone, the parts
+ * are a status code or a mail server's line to somebody who mistyped a
+ * password.
+ *
  * THE PARTS STAY ON THE ANSWER, with the reference: on the probe's result and
  * on each face, in the record the connection doors store. The English sentence
  * is said from them, and so a screen can say them in its reader's language
@@ -49,6 +55,7 @@ import {
   log,
   newAppEvent,
   recordAppEvent,
+  REFUSED_LOGIN,
   type ProbeOutcome,
   type WhatHappened,
   type WhatHappenedAnswer,
@@ -95,6 +102,11 @@ export function whatHappenedSentence(said: WhatHappened): string {
     case 'unknown':
       return 'The test failed, and what came back is not shown here. Check the address and the port.';
   }
+}
+
+/** That sentence, after the plain one where what the server refused was the sign-in. */
+function sentenceFor(said: WhatHappened, refusedLogin: true | undefined): string {
+  return refusedLogin ? `${REFUSED_LOGIN.en} ${whatHappenedSentence(said)}` : whatHappenedSentence(said);
 }
 
 /**
@@ -155,7 +167,7 @@ export function probeAnswers(doing: string, tenantId?: string): ProbeAnswers {
     const { said, ...rest } = domain;
     if (said === undefined) return rest;
     const ref = keep(domain.detail);
-    const sentence = whatHappenedSentence(said);
+    const sentence = sentenceFor(said, rest.refusedLogin);
     return {
       ...rest,
       detail: `Unmeasured — ${sentence.charAt(0).toLowerCase()}${sentence.slice(1)} Reference ${ref}.`,
@@ -171,7 +183,7 @@ export function probeAnswers(doing: string, tenantId?: string): ProbeAnswers {
       const ref = keep(result.reason);
       return {
         ...rest,
-        reason: `${whatHappenedSentence(said)} Reference ${ref}.`,
+        reason: `${sentenceFor(said, rest.refusedLogin)} Reference ${ref}.`,
         outcome: outcomeFor(said) ?? rest.outcome,
         said: answered(said, ref),
       };

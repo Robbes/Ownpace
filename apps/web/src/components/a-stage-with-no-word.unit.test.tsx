@@ -17,9 +17,10 @@ import { LocaleProvider } from '../i18n/index.tsx';
 import StateChip, { STATE_TABLE } from './StateChip.tsx';
 
 const WORDS = {
-  en: ['Not started', 'Paused', 'Copying', 'Kept in step', 'Ready to switch', 'Switching', 'Done'],
+  en: ['Not started', 'Failed', 'Paused', 'Copying', 'Kept in step', 'Ready to switch', 'Switching', 'Done'],
   nl: [
     'Nog niet gestart',
+    'Mislukt',
     'Gepauzeerd',
     'Wordt gemigreerd',
     'Wordt bijgehouden',

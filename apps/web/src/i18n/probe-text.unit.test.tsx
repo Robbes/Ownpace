@@ -65,8 +65,9 @@ describe('probeText — what we authored', () => {
     const status: ProbeOutcome = { code: 'targetStatus', url: 'https://mail.acme.test', status: 401 };
     expect(probeText(en, status, '')).toContain('The server at https://mail.acme.test answered 401.');
     expect(probeText(nl, status, '')).toContain('De server op https://mail.acme.test antwoordde 401.');
-    // 401 gets the sentence that says the server is fine and the login is not.
-    expect(probeText(nl, status, '')).toContain('weigerde de inloggegevens');
+    // 401 gets the sentence that says it is the sign-in, before the status
+    // (`a-refused-password-read-as-a-status-code.unit.test.ts`).
+    expect(probeText(nl, status, '', 'nl')).toContain('accepteerde deze inloggegevens niet');
   });
 });
 

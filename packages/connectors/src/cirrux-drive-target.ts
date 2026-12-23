@@ -695,7 +695,7 @@ export class CirruxDriveTarget implements FileTargetWriter, TargetRemover, Targe
 
   private poolFull(naturalKey: string, sizeBytes: number, cause?: unknown): Error {
     return withFailureCategory(
-      'target_refused',
+      'target_full',
       markNeedsDecision(
         new Error(
           `${naturalKey} is ${sizeText(sizeBytes)}, and the Cirrux workspace's storage has no room for it: ` +

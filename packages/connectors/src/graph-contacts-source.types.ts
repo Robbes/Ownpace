@@ -103,6 +103,8 @@ export interface GraphContact {
   /** The same validator as a weak ETag. */
   readonly '@odata.etag'?: string;
   readonly lastModifiedDateTime?: string;
+  /** Set on a delta entry for a contact that is gone, which carries its id and nothing else. */
+  readonly '@removed'?: { readonly reason?: string };
   /** OData next link for pagination */
   readonly '@odata.nextLink'?: string;
   /** OData delta link for incremental sync */

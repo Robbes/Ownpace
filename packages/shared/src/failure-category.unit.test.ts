@@ -95,9 +95,11 @@ describe('the target refused the write', () => {
     expect(classifyFailure('PUT /remote.php/dav/ failed: 403 Forbidden')).toBe('target_refused');
   });
 
-  it('recognises a full mailbox and insufficient storage', () => {
-    expect(classifyFailure('APPEND failed: mailbox full')).toBe('target_refused');
-    expect(classifyFailure('507 Insufficient Storage')).toBe('target_refused');
+  it('is not a full mailbox or insufficient storage, which has a remedy of its own', () => {
+    // `target_refused` until 2026-12-23, whose sentence offers no room as one
+    // cause of four. `a-destination-that-is-full` holds the rest of it.
+    expect(classifyFailure('APPEND failed: mailbox full')).toBe('target_full');
+    expect(classifyFailure('507 Insufficient Storage')).toBe('target_full');
   });
 
   it('does NOT swallow an auth failure, being the broadest matcher', () => {
@@ -207,7 +209,7 @@ describe('unknown is an answer, not a gap', () => {
 });
 
 describe('the vocabulary itself', () => {
-  it('is exactly the eleven the owner accepted', () => {
+  it('is exactly these thirteen', () => {
     // Adding one is a product decision, not a refactor: the test the owner set
     // was "does it change what you do next". This pin is how that stays true —
     // it went red when the two refusals below were added, which is the point.
@@ -253,10 +255,18 @@ describe('the vocabulary itself', () => {
     //                      fault of ours. No account is in question, and it
     //                      carries on once we have put it right.
     //
+    // The twelve became thirteen on 2026-12-23, when a destination with no
+    // room left read `quota_exceeded` and said "It resumes tomorrow on its
+    // own". Its name and its sentences are a builder's, for the owner to read:
+    //
+    //   target_full  the destination has no room for it. Somebody makes room
+    //                there or gets more, where a day's limit asks nothing.
+    //
     // ORDER IS PART OF THE PIN. The refusals sit together and in the order a
     // reader meets them, which is the order the item travels: did we even ask
-    // for it, did the source hand it over, did the destination take it, did the
-    // destination take this KIND of it.
+    // for it, did the source hand it over, did the destination have room for
+    // it, did the destination take it, did the destination take this KIND of
+    // it.
     expect([...FAILURE_CATEGORIES]).toEqual([
       'auth_expired',
       'rate_limited',
@@ -266,6 +276,7 @@ describe('the vocabulary itself', () => {
       'internal_address',
       'fault_on_our_side',
       'source_refused',
+      'target_full',
       'target_refused',
       'format_refused',
       'network',
@@ -306,6 +317,7 @@ describe('the vocabulary itself', () => {
           ['403 Forbidden', 'target'],
           ['403 Forbidden', 'source'],
           ['415 unsupported media type', 'target'],
+          ['507 Insufficient Storage', 'target'],
           ['ECONNREFUSED', undefined],
         ] as ReadonlyArray<readonly [string, FailureSide | undefined]>
       )

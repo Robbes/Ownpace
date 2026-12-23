@@ -359,6 +359,7 @@ describe('what does not go, and says why, before a byte is read', () => {
     // This pass's own upload counts against what was read: 40 bytes are left.
     const failure = await target.upsertFile('', raw('next.txt', new Uint8Array(60))).catch((e: unknown) => e);
     expect(String(failure)).toMatch(/has no room for it/);
+    expect(statedFailureCategoryOf(failure)).toBe('target_full');
     expect(isDecisionError(failure)).toBe(true);
     expect(cirrux.requests.filter((r) => r.path === '/workspace/storage')).toHaveLength(1);
     expect(cirrux.fileAt('next.txt')).toBeUndefined();
@@ -368,7 +369,12 @@ describe('what does not go, and says why, before a byte is read', () => {
     const { cirrux, target } = setup();
     await target.upsertFile('', raw('first.txt', bytes('x')));
     cirrux.usedBytes = cirrux.poolBytes; // filled by something else since
-    await expect(target.upsertFile('', raw('second.txt', bytes('y')))).rejects.toThrow(/has no room for it/);
+    const failure = await target.upsertFile('', raw('second.txt', bytes('y'))).catch((e: unknown) => e);
+    expect(String(failure)).toMatch(/has no room for it/);
+    expect(statedFailureCategoryOf(failure)).toBe('target_full');
+    // And by the API's own word, for whatever call hears it (2026-12-23; it
+    // was a day's limit until then, which resumes by itself).
+    expect(statedFailureCategoryOf((failure as Error).cause)).toBe('target_full');
   });
 });
 

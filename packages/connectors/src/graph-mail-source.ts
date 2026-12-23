@@ -46,6 +46,7 @@ import type { GraphMailFolder, GraphMessage, GraphPage } from './graph-mail-sour
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import { graphScopePrefix } from './graph-scope.ts';
 import { linkOnOrigin } from './graph-link.ts';
+import { deltaFailure, fromTheBeginning, sinceTheLink } from './graph-delta.ts';
 import { flooredFetch } from '@openmig/shared/tls-floor';
 
 /** The tick and the delegated scope this face needs — named in a refusal's way forward (0114 T6). */
@@ -215,7 +216,8 @@ export class GraphMailSource implements SourceConnector {
    * Delta listing for one folder. First call (no cursor) starts a fresh delta
    * query; subsequent calls resume from the persisted deltaLink. Pages are
    * followed to the end so the returned cursor always advances past
-   * everything reported.
+   * everything reported. A deltaLink Graph refuses is dropped, and the folder
+   * read from its beginning in this same call (`graph-delta.ts`).
    *
    * **`options.since` is not sent to Graph (workplan 0170 §4.1, §11 question
    * 1).** Messages delta accepts `$filter=receivedDateTime ge {value}`, but
@@ -239,6 +241,27 @@ export class GraphMailSource implements SourceConnector {
     unlisted?: number;
     removed?: ReadonlyArray<string>;
   }> {
+    const whole = async () => {
+      const folderId = await this.resolveFolderId(folder.path);
+      return this.listFrom(`${this.scope}/mailFolders/${folderId}/messages/delta?$select=${DELTA_SELECT}`, folder);
+    };
+    if (!cursor) return whole();
+    const link = cursor.value.startsWith(CURSOR_PREFIX) ? cursor.value.slice(CURSOR_PREFIX.length) : '';
+    const since = link ? await sinceTheLink('mail', () => this.listFrom(link, folder)) : undefined;
+    // Undefined when Graph refused the cursor's link, or the cursor holds none.
+    return since ?? fromTheBeginning(await whole());
+  }
+
+  /** One reading of a folder, every page: from its beginning, or from the link the last one ended on. */
+  private async listFrom(
+    firstUrl: string,
+    folder: MailFolder,
+  ): Promise<{
+    items: ReadonlyArray<MailItem>;
+    nextCursor: SyncCursor;
+    unlisted?: number;
+    removed?: ReadonlyArray<string>;
+  }> {
     const items: MailItem[] = [];
     let unlisted = 0;
     /**
@@ -251,14 +274,7 @@ export class GraphMailSource implements SourceConnector {
      */
     const removed: string[] = [];
 
-    let next: string | undefined;
-    if (cursor?.value.startsWith(CURSOR_PREFIX)) {
-      next = cursor.value.slice(CURSOR_PREFIX.length);
-    } else {
-      const folderId = await this.resolveFolderId(folder.path);
-      next = `${this.scope}/mailFolders/${folderId}/messages/delta?$select=${DELTA_SELECT}`;
-    }
-
+    let next: string | undefined = firstUrl;
     let deltaLink: string | undefined;
     while (next) {
       const res = await this.request({
@@ -269,7 +285,7 @@ export class GraphMailSource implements SourceConnector {
         headers: { Accept: 'application/json' },
       });
       if (res.status !== 200) {
-        throw new Error(graphFailure(`Graph mail: delta listing for "${folder.path}" failed`, res, MAIL_FACE));
+        throw deltaFailure(`Graph mail: delta listing for "${folder.path}" failed`, res, MAIL_FACE);
       }
       const page = JSON.parse(res.body) as GraphPage<GraphMessage>;
       for (const m of page.value) {

@@ -52,6 +52,12 @@ describe('isTransientDavStatus', () => {
     // The 5xx on either side of it are still "come back".
     for (const s of [500, 502, 503, 504]) expect(isTransientDavStatus(s)).toBe(true);
   });
+
+  it('treats 507 as final: a destination with no room left is not "busy"', () => {
+    // RFC 4918 §11.5: "the request MUST NOT be repeated until it is requested
+    // by a separate user action". A full account was sent each file five times.
+    expect(isTransientDavStatus(507)).toBe(false);
+  });
 });
 
 describe('requestWithDavRetry', () => {

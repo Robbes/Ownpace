@@ -38,8 +38,11 @@ describe('the managed pass asks only when it finished a first copy', () => {
     expect(pass).toMatch(/await closeRun\('succeeded', 0\);\s*await sayTheFirstCopy\(\);/);
     // A failed one too, once every data type has had its turn and the run is
     // closed: once for the pass, never once per data type that failed (0143 T5,
-    // 2026-11-19, when a failure stopped ending the pass).
-    expect(pass).toMatch(/await closeRun\('failed', failures\.length\);\s*await sayTheFirstCopy\(\);\s*throw planeErrorForEach\(/);
+    // 2026-11-19, when a failure stopped ending the pass). Then what stopped
+    // until somebody acts (2026-12-23), before the pass throws.
+    expect(pass).toMatch(
+      /await closeRun\('failed', failures\.length\);\s*await sayTheFirstCopy\(\);\s*await sayWhatNeedsAPerson\(\);\s*throw planeErrorForEach\(/,
+    );
     expect(pass.match(/await sayTheFirstCopy\(\);/g) ?? []).toHaveLength(2);
     const asking = pass.slice(pass.indexOf('const sayTheFirstCopy'), pass.indexOf('for (const domain of domains) {'));
     expect(asking).toMatch(/if \(!finishedAFirstCopy\) return;/);

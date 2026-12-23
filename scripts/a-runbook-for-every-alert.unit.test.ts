@@ -17,7 +17,9 @@
  *   table: an `active` migration to `paused`, a `continuous` one to `cutover`,
  *   never a `continuous` one to `paused`. The moves are asked of
  *   `updateTransition` itself, so a change to the table fails here before the
- *   runbook tells somebody to do something the product refuses;
+ *   runbook tells somebody to do something the product refuses. That the step
+ *   stops every migration the tick would start is run on a database by
+ *   `apps/worker/src/jobs/one-organisation-stopped-by-hand.unit.test.ts`;
  * - **0139 T8's breach procedure**, linked wherever a tester's data may have
  *   leaked, once that page exists;
  * - **0142 T3's mail from the machine itself**: every message `box-checks.sh`
@@ -127,8 +129,8 @@ describe('every alert has a row', () => {
 
 describe("0143 T2d's step for stopping one organisation", () => {
   it('moves by the lifecycle table, and the table still allows those moves', () => {
-    expect(RUNBOOK).toMatch(/SET status = 'paused'\s+WHERE id = '<id>' AND status = 'active'/);
-    expect(RUNBOOK).toMatch(/SET status = 'cutover' WHERE id = '<id>' AND status = 'continuous'/);
+    expect(RUNBOOK).toMatch(/SET status = 'paused' WHERE tenant_id = '<organisation id>' AND status = 'active'/);
+    expect(RUNBOOK).toMatch(/SET status = 'cutover' WHERE tenant_id = '<organisation id>' AND status = 'continuous'/);
     expect(updateTransition('active', 'paused')).toMatchObject({ apply: true });
     expect(updateTransition('continuous', 'cutover')).toMatchObject({ apply: true });
   });
@@ -140,7 +142,8 @@ describe("0143 T2d's step for stopping one organisation", () => {
   });
 
   it('writes down what it moved, so each can be put back', () => {
-    expect(RUNBOOK).toMatch(/SELECT id, status FROM mailbox_mapping/);
+    expect(RUNBOOK).toMatch(/SELECT m\.id, m\.status,/);
+    expect(RUNBOOK).toMatch(/write the list down/);
   });
 });
 

@@ -53,7 +53,7 @@ If the account belongs to a colleague, a family member or a client, you do not n
 
 What a mail server itself answers, this service shows word for word, in the server's language; usually that is English.
 
-- **The password is refused**, for example with `AUTHENTICATIONFAILED` or a line with `LOGIN failed`. Check the user name. With two-factor authentication on, most providers want an app-specific password instead of the account password.
+- **The server did not accept these sign-in details**, for example with `AUTHENTICATIONFAILED` or a line with `LOGIN failed`. Check the user name and the password. With two-factor authentication on, most providers want an app-specific password instead of the account password.
 - **The server cannot be reached**, or refuses the connection. Check **Host** and **Port** against what your provider gives for IMAP with SSL.
 - **No answer within 20 seconds.** The test says so.
 - **A failed test starts afresh.** **Try again** takes away the account the failed test saved and opens the form again with what you typed, so a corrected **Host**, **Port** or **Username** is tested as typed. On the **Accounts** page, delete the account that failed and add it again.

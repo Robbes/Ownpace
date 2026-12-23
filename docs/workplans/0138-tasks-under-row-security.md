@@ -2,7 +2,18 @@
 
 > **In one line:** Trigger.dev tasks reading tenant data as `app_user` under row security instead of the superuser owner via `DATABASE_URL`, owner reach kept to cross-tenant jobs, `DIRECT_DATABASE_URL` dropped from `set-task-env.sh`, a pool guard, docs corrected.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: what the pools can open is added up, and it is more than Postgres takes.**
+`pgbouncer.ini` said that its pools were checked against Postgres's `max_connections`. Nothing
+checked, and the jobs' role (ADR-0054) had joined as a fourth. At their ceilings the four pools
+open 120, and every service together at least 123, where Postgres has room for 97: its default of
+100, less 3 for a superuser. Past that, Postgres refuses every new connection, the identity
+provider's among them. The busiest tick measured had 24 open at once, so no run is known to have
+come near it. No number is changed. `scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts`
+adds it up from `managed.yml` and `pgbouncer.ini`, fails when the gap grows, and fails when it
+closes and its note stays. **The owner's to say:** a cap over the roles together
+(`max_db_connections` in `pgbouncer.ini`) or a higher `max_connections` in `managed.yml`.
 
 **2026-12-18, index pass (0147 T3): T0's answer is carried out.** Docs only. T0 still read
 *Decided*: (a), T1 to T4 built before the first invitation. All four are merged: T1 in #1302 and
@@ -363,7 +374,7 @@ uploads neither. What changed:
   grow. Written in `pgbouncer.ini`. Not measured through a real PgBouncer, and Postgres's
   `max_connections` (the image's 100) was not measured against three pairs either: at their
   ceilings, 3 × 30 plus the direct connections is near it; in practice the owner's pair now serves
-  no task. On the OTA stack the direct connections include the demo Nextcloud's since 2026-09-29,
+  no task. *(2026-12-23: four pairs since ADR-0054, 120 where 97 are free; Status.)* On the OTA stack the direct connections include the demo Nextcloud's since 2026-09-29,
   when the owner moved its database into this Postgres (a `nextcloud` role and database, made by
   hand, which nothing here creates, changes or drops).
 - **The smoke** gains a section before its verdict: the role is what the migration made it, and

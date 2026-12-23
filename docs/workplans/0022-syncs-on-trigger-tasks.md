@@ -4,6 +4,11 @@
 
 ## Status — 2026-08-01: ✅ ALL TASKS CLOSED (update this block at the end of every session)
 
+**2026-12-23: what ends the failing ladder's count (T2).** T2's row says that one successful pass
+puts a failing migration back on its cadence. So does a pass in which one data type got through,
+though another failed: its run row still says `failed`, and the ladder reads beside it what got
+through (0143's Status, the same day).
+
 **2026-12-18, index pass (0147 T3):** T2's row says `run-delta-sync`'s queue makes *"tick/manual
 races serialize instead of overlapping"*. Until 2026-09-24 that held for the tick and for `/start`,
 which set `concurrencyKey: mappingId`, and not for the manual sync, whose run landed on the base

@@ -362,6 +362,20 @@ describe('Migrations — one card per person (0153 T3)', () => {
     expect(await screen.findByRole('link', { name: 'Needs you: 2 →' })).toBeInTheDocument();
   });
 
+  it('counts a migration that failed until somebody acts as one, and leads to where it stands (2026-12-23)', async () => {
+    // The steps before switching say nothing of it: the migration's own line does.
+    listMock.mockResolvedValue([MAIL, FILES]);
+    peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });
+    attentionMock.mockResolvedValue({
+      mappings: [quiet('m-mail', { failing: ['email', 'calendar'] }), quiet('m-files', { movesWaiting: 1 })],
+    });
+
+    renderMappings();
+
+    const count = await screen.findByRole('link', { name: 'Needs you: 2 →' });
+    expect(count).toHaveAttribute('href', '/people/p-anna#migrations');
+  });
+
   it('says it could not count, never zero, when what needs the person cannot be read', async () => {
     listMock.mockResolvedValue([MAIL, FILES]);
     peopleMock.mockResolvedValue({ people: [ANNA], unassigned: [] });

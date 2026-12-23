@@ -480,17 +480,33 @@ What they teach, for any test against a database or a clock:
 
 ## CI mapping (.github/workflows)
 - `ci.yml` — `detect-changes -> migration-lint + lint + unit-tests + ui-tests + integration-tests`,
-  each beside the others, with `docs-hygiene` and `fixture-uuid-check` waiting for nothing. Until
-  2026-12-23 `ui-tests` waited for `lint` and `integration-tests` for `unit-tests`, though neither
-  read anything of what it waited for, and a pull request took about 24 minutes to its verdict.
+  each beside the others, with `docs-hygiene`, `fixture-uuid-check` and `deploy-files` waiting for
+  nothing. Until 2026-12-23 `ui-tests` waited for `lint` and `integration-tests` for `unit-tests`,
+  though neither read anything of what it waited for, and a pull request took about 24 minutes to
+  its verdict.
   On a pull request two suites are split over hosted runners: `unit-tests` over eight (`vitest
   --shard=N/8`; four until that day), and `integration-tests` over three for each of its two
-  architectures, each runner with containers of its own. On a push each is one run, on arm64 like
-  every push job (GitHub's `ubuntu-24.04-arm` during the alpha, the self-hosted runner otherwise;
-  see Runners below), under the names a release reads. `scripts/a-shard-nobody-ran.unit.test.ts`
-  runs the steps and holds that a split suite is run whole;
+  architectures, each runner with containers of its own, and the files dealt over the three by the
+  seconds they take (`vitest.shards.ts`; *How long a pull request waits*, below). On a push each is
+  one run, on arm64 like every push job (GitHub's `ubuntu-24.04-arm` during the alpha, the
+  self-hosted runner otherwise; see Runners below), under the names a release reads.
+  `scripts/a-shard-nobody-ran.unit.test.ts` runs the steps and holds that a split suite is run
+  whole;
+  **`detect-changes`** says whether the change needs the tests at all: every file git tracks does,
+  but the workplans (since 2026-12-23; until then a list of paths that had missed twelve files
+  unit tests read). `scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts` holds the filter to
+  the tree, and `vitest.unit-reads.ts`, a setup file of both unit projects, fails a unit test that
+  opens a file the filter leaves out;
   docs-hygiene enforces the root `.md` allowlist and
-  that the canonical docs exist; **`fixture-uuid-check`** enforces unique test-fixture UUIDs
+  that the canonical docs exist, and runs, on every change, the unit tests that do read a
+  workplan (`scripts/readers-of-what-ci-skips.mjs`); **`deploy-files`** reads what runs on the
+  machine, on GitHub's runner on every change, with nothing installed: Docker Compose reads every
+  compose file in `deploy/`, in each set it is used in, with settings made on the spot, and fails
+  on a variable that is not set (`scripts/compose-files.mjs`; a new compose file has to be named
+  there), and ShellCheck reads every shell script and every `run:` block bash runs, against
+  `scripts/shellcheck-known.json`, a list of what it finds by file and rule, with a reason for
+  each rule. A finding more fails, and one fewer too: fix the line, or change the list's count to
+  the one the job prints (`scripts/shellcheck-report.mjs`); **`fixture-uuid-check`** enforces unique test-fixture UUIDs
   across the tree (the remediation from `docs/test-fixture-uuid-collision-audit.md` — a colliding
   tenant or mapping UUID pasted into a new test fails CI by name rather than causing cross-test
   bleed); **`migration-lint`** replays BOTH migration chains —
@@ -693,7 +709,11 @@ What they teach, for any test against a database or a clock:
   break-glass, with the acceptance written in the deploy log.
 - `e2e-live-target.yml` — nightly (04:30 UTC) and on dispatch, on the machine: the soft lane against
   a target we do not host. Red means investigate; it never runs on a pull request, so it blocks
-  nothing.
+  nothing. It runs only when the repository variable `LIVE_TARGET_ARMED` is `true`. Unarmed, its job
+  is skipped and the run ends *skipped*, never green (until 2026-12-23 it found nothing configured,
+  said so in its log and ended green); armed with nothing configured, it is red. Step H of
+  `docs/soverin-supervised-run.md` arms it. Held by
+  `scripts/a-lane-that-stood-down-is-not-green.unit.test.ts`.
 - `clock-watch.yml` — daily (06:41 UTC) and on dispatch, on a GitHub-hosted runner: the clocks
   nothing else warns about. It reads the certificates `app.`, `id.` and `status.ownpace.eu`
   serve; `www.ownpace.eu`'s and its `security.txt` `Expires` once the repository variable
@@ -856,7 +876,8 @@ What they teach, for any test against a database or a clock:
   `scripts/a-flow-across-files-nothing-followed.unit.test.ts`.
 - `schemathesis.yml` — **Schemathesis against the API: on every pull request and on dispatch,
   where an operation either of two checks flags fails the job; nightly on `main`, report only**
-  (workplan 0178 T7 and T8, the owner's decisions D3 (a) and D4 (a) of 2026-11-26). The two are
+  (workplan 0178 T7 and T8, the owner's decisions D3 (a) and D4 (a) of 2026-11-26). A leak the
+  second identity reads (below) fails it on the same runs. The two are
   `ignored_auth`, an operation the description secures that answered without a valid sign-in, and
   `not_a_server_error`, an operation that answered with a server error. They block on a pull
   request since 2026-12-19: D4 asked for 14 quiet nights on `main` first, and the nineteen scheduled
@@ -865,7 +886,7 @@ What they teach, for any test against a database or a clock:
   reading has one verdict under the one check name: the job is `Schemathesis` on every event, a
   required check is matched by its name, and a dispatch on a pull request's branch reports on that
   pull request's own commit, where a green one would lie over the pull request's red one. The two
-  conformance checks and the second identity fail nothing on any event. Its job's name,
+  conformance checks and the second identity's other verdicts fail nothing on any event. Its job's name,
   `Schemathesis`, is to be a required check
   (below), so its `pull_request` trigger has no `paths:` filter, and a docs-only pull request runs
   it too; what the scan reads is not one directory either, since it runs the API from the
@@ -920,10 +941,13 @@ What they teach, for any test against a database or a clock:
   on a body checked first, a 409, a 429) is neither. An operation with a path parameter the seed
   makes no id for is not asked, and is listed as such. Its proof runs first, against the fixture's
   `another-organisation.yaml`: a door that serves whichever organisation the path names must be
-  read as a leak, and one that refuses as a refusal. Report only, on every event: workplan 0178 §7
-  has it block with the two checks once quiet, its §8 step 4 and D4 name the two only, and T8 was
-  built as those say, so a leak read on a pull request is a warning in a green job until the owner
-  says which holds. Every verdict is counted and no operation of the API is named in the summary.
+  read as a leak, and one that refuses as a refusal. **A leak fails the job as the two checks do**,
+  on a pull request and on a dispatch, since 2026-12-23 (workplan 0178 §7: once quiet, and the 26
+  scheduled runs on `main` from 2026-11-27 to that day read none; until then it was a warning in a
+  green job). At night on `main` it is a warning. What it asks comes from the description and the
+  seeded rows, not from the seed, so a re-run asks the same, and to see which door it was, run
+  `scripts/another-organisations-ids.mjs` on the stack of your own described above. Every verdict is
+  counted and no operation of the API is named in the summary.
   Held by `scripts/a-scan-that-tried-the-running-api.unit.test.ts`, which runs the report against
   a stubbed docker; its pin is the pin watch's row `schemathesis/schemathesis`.
 - `migration-locks.yml` — on a pull request and a push to `main` that touch either migration chain,
@@ -938,8 +962,9 @@ What they teach, for any test against a database or a clock:
   and warned about. Held by `scripts/a-lock-a-migration-takes.unit.test.ts`, which runs the report
   against a stand-in squawk, and `scripts/a-pin-that-knows-it-is-behind.unit.test.ts`, which runs
   the install step.
-- `zizmor.yml` — on a pull request and a push to `main` that touch `.github/` or an action file,
-  and on dispatch, on a GitHub-hosted runner, never a required check: zizmor 1.33.1 since
+- `zizmor.yml` — on every pull request (since 2026-12-23; until then only one that touches
+  `.github/` or an action file), on a push to `main` that touches either and on dispatch, on a
+  GitHub-hosted runner, a check that could be required and is not (below): zizmor 1.33.1 since
   2026-11-23 (1.32.0 from 2026-11-21), each moved to on purpose, where the outside check of GEN-26
   runs 1.30.1, by the tag and index digest `ZIZMOR_IMAGE` names, over the whole checkout (every
   workflow, any action file, `dependabot.yml`), offline (`--offline`, no network, no token) and
@@ -1023,18 +1048,21 @@ Do **not** require `integration-tests (ubuntu-24.04, 1)` or another of its legs,
 `build (api|web|selfhost|worker, amd64|arm64)`, `publish (api|web|selfhost|worker)`,
 `build (postgres, amd64|arm64)`, `build (pgbouncer, amd64|arm64)` or
 `build (nginx, amd64|arm64)` from `images.yml`, nor `DAV suites on the second Nextcloud major` from `nextcloud-second-major.yml`,
-nor `Build (deploy/compose/goaccess)` from `script-images.yml`, nor `zizmor` from `zizmor.yml`.
+nor `Build (deploy/compose/goaccess)` from `script-images.yml`.
 None is reported at all on some
 pull requests —
 a skipped matrix job reports once under its `name:` as the file writes it, `${{ … }}` and all,
-and the other four workflows have a `paths:` filter — so a docs-only PR blocks forever on "Expected — waiting
+and the other three workflows have a `paths:` filter — so a docs-only PR blocks forever on "Expected — waiting
 for status to be reported", with nothing queued in Actions to explain it. Full rationale is the
 `SCOPE:` comment above `ci-complete` in `ci.yml`. `Semgrep` from `semgrep.yml`, `hadolint`
 from `hadolint.yml` and `Schemathesis` from `schemathesis.yml` are to be required, by the same rule
 turned round: each reports on every pull request, with no `paths:` filter, and fails on a finding
 (since workplan 0163 T5 for one of Semgrep's rules, since alpha.31 for a hadolint finding that is
 not known, since workplan 0178 T8 for an operation either of Schemathesis's two blocking checks
-flags).
+flags, and since 2026-12-23 for a leak its second identity reads). `zizmor` from `zizmor.yml` could
+be required as well: since 2026-12-23 it has no `paths:` filter either, so it reports on every pull
+request, in about seventeen seconds, and any finding fails it. Nobody has decided that it is; that
+is the owner's step in the same ruleset.
 
 **Every job says when to give up.** Each job of each workflow names a `timeout-minutes`, a whole
 number in the file, and none names more than 90, except `release.yml`'s `publish-images`, which
@@ -1085,6 +1113,38 @@ The `integration-tests` job,
 `e2e.yml` and `e2e-managed.yml` install `stalwart-cli` as a host binary for their provisioning
 phases, by one step word for word: a named release (v1.0.14), each architecture's archive checked
 by its SHA-256 before anything is unpacked, and the version the binary prints.
+
+**How long a pull request waits (read on 2026-12-23).** For `ci-complete`: the other required
+workflows end within two and a half minutes, in the median of the last twelve passing runs of each.
+
+| What was read | What it took |
+|---|---|
+| CI, ten pull requests while the suites still waited for each other | 23m43s in the median, 20m54s to 24m53s |
+| CI, the first three after the suites started together | 10m24s, 11m42s and 11m57s |
+| The longest path of those three | `detect-changes`, 20 s; then the first of three integration shards, 9 to 11 minutes where the other two took 3 to 4 |
+| The three integration shards with their files dealt by the seconds they take (1, below) | 5 to 6½ minutes each |
+| The longest test files | integration: 260 s and 180 s, both in that first shard, of some 630 s for all 127; unit: 279 s, 155 s, 139 s and 129 s |
+| Setting up, in every job that installs | 25 to 30 s: checkout 3 to 8, pnpm 5 to 7, Node 5, the store 3, `pnpm install` 5 to 8 |
+| Pulling and starting the containers, on every integration runner | 45 to 75 s |
+| *Upload coverage* and *Upload reports*, on each of the 14 runners | 14 to 34 s, nearly all of it a search of the whole tree for `**/coverage/` and `**/reports/`; the second found nothing on any of them |
+| Jobs of one push to a pull request | 32 and 43, in 84 and 91 minutes of runner time; at most 20 of this repository's jobs ran at once |
+
+What helps most, in this order:
+
+1. **The integration tests, dealt by the seconds they take** (`vitest.shards.ts`, done that day).
+   vitest deals files by the hash of their paths, as many to each shard, and had put the two longest
+   into one. No runner was added.
+2. **The longest unit test, cut in two.** `scripts/a-deploy-from-a-named-tag.unit.test.ts` takes
+   279 of the seconds of its shard by itself, so no split of the files goes below it.
+3. **The two upload steps, by a folder's name.** `coverage/` is where vitest writes, and nothing
+   writes a `reports/`. That is 15 to 30 s off every runner of the two suites.
+
+More shards are not free. GitHub runs at most 20 jobs of this repository at once, and one push
+starts more than that. Of 2,270 jobs on GitHub's runners from 22 to 23 December, one that was
+created while 20 others ran waited 47 s in the median and up to 105; on an idle repository, 3 s.
+With the suites over 14 runners it can be minutes: on a pull request pushed that evening while
+others and `main` ran too, eight of the 14 waited about three to five. A runner more also pulls
+and starts its own containers, or installs, before its first test.
 
 **The second Nextcloud major.** The integration tier, the dev stack and the demo run Nextcloud
 35, and the leg runs 34, which a customer who has not upgraded still runs.

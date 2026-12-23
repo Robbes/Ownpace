@@ -595,7 +595,7 @@ keys_ending() {
 # for live, by its key.
 check_settings() {
   local -n _p="$1"
-  local key value ota_env profile default_profile smtp line
+  local key value ota_env smtp line
   ota_env="$(persisted_dir "$OTA_PROJECT")/.env"
 
   # First, a line every check below would miss: env_value reads the key at the

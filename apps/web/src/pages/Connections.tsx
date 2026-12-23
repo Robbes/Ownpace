@@ -81,6 +81,9 @@ import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx
  *  - `too_large` is this service's own limit (0143 T4): a file larger than a
  *    pass may carry, refused before a byte was read. Neither account is in
  *    question there either.
+ *  - `target_full` is a destination with no room left (2026-12-23). It signs in
+ *    as it should, so a Test would say nothing the sentence does not: make room
+ *    there, or ask that provider for more.
  *  - `fault_on_our_side` is a fault of ours (0182 T10): our own database
  *    failed, and the remedy says so and offers *Send it to us*. No account is
  *    in question, so testing one would be the wrong errand.
@@ -315,8 +318,24 @@ const Row: React.FC<{
       setResult({ ok: false, reason: refusalText(err) });
     } finally {
       setTesting(false);
+      rotateConsent.settled();
     }
   };
+
+  // A CONSENT THAT LANDS IS STORED AND TESTED AT ONCE (2026-12-23), as the
+  // account form's is (`AccountForm`): the person has just given the access,
+  // and the line under the button says that it is being saved. It said so
+  // before anything was: the token went into its box, behind a fold, and the
+  // connection stayed dead until a second button was found. When the test
+  // refuses it, or it could not be stored, the panel stays open as it did, with
+  // the token in its box and that button.
+  const rotateRef = React.useRef(rotate);
+  rotateRef.current = rotate;
+  React.useEffect(() => {
+    // Only the landing counts, not what is typed after it. The values of this
+    // render carry the token the hook has just handed over (`onToken`).
+    if (rotateConsent.landed > 0) void rotateRef.current();
+  }, [rotateConsent.landed]);
 
   const test = async () => {
     setTesting(true);
@@ -640,7 +659,10 @@ const Row: React.FC<{
       )}
 
       {result && (
+        // Heard as well as seen (0145 T4): a landed consent is stored with no
+        // press of its own, so nothing else says how that went.
         <p
+          role={result.ok ? 'status' : 'alert'}
           className={`mt-3 text-sm ${result.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'} border rounded p-2`}
         >
           {/* Verbatim, both ways: the provider's sentence is the whole value. */}
@@ -651,6 +673,7 @@ const Row: React.FC<{
             locale,
             result.said,
             result.plain,
+            result.refusedLogin,
           )}
           {!result.ok && <GuideLink handle={result.guide} />}
           {result.qualification && (

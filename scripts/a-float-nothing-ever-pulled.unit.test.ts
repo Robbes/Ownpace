@@ -32,6 +32,10 @@
  *    or `deploy/compose/www.yml` floats within its line, by the image scan's
  *    own test (`isFloating` in `scripts/image-scan.mjs`: no digest and fewer
  *    than three numbers), unless it is named below with its reason;
+ *  - and every one a registry serves carries its index digest, however exact
+ *    its tag, but the float named below (2026-12-23). The identity provider
+ *    and the status page were the last by tag alone: exact tags, which this
+ *    file's first rule passes, and a tag can be pushed again;
  *  - every FROM of an outside image in `apps/*\/Dockerfile` carries a digest,
  *    which `.github/dependabot.yml` says they all do, and the web image's
  *    nginx did not; and since 2026-11-19 in every Dockerfile the repository
@@ -116,6 +120,33 @@ describe('no image line of the deploy/compose stacks floats within its line', ()
         'nothing pulls it again. Pin it by its exact version and index digest, or name it in NAMED_FLOATS with its reason.',
     ).toEqual(Object.keys(NAMED_FLOATS).sort());
     for (const [repo, reason] of Object.entries(NAMED_FLOATS)) expect(reason.length, `${repo} gives no reason`).toBeGreaterThan(60);
+  });
+
+  it('every image a registry serves carries its index digest, however exact its tag, but the named float (2026-12-23)', () => {
+    // `v4.23.2` and `v5.38.0` are exact and still names a registry can point at
+    // another build: `registry:3.1.2` was rebuilt under its tag on 2026-11-05.
+    // The identity provider and the status page were the last two by tag alone.
+    const bare = lines.filter((l) => !(l.repo in NAMED_FLOATS) && !DIGEST.test(l.digest)).map((l) => `${l.file}:${l.line} ${l.ref}`);
+    expect(
+      bare,
+      'A tag can be pushed again. The stack keeps the copy it pulled first, and the image scan reads the tag as its registry ' +
+        'serves it that day, so the two can be different builds under one name. Pin it by its tag and its index digest.',
+    ).toEqual([]);
+  });
+
+  it('the identity provider and the status page say which digest they carry, when it was read, and for which platforms', () => {
+    const text = read('deploy/compose/managed.yml').split('\n');
+    for (const repo of ['ghcr.io/zitadel/zitadel', 'ghcr.io/twin/gatus']) {
+      const line = lines.find((l) => l.repo === repo)!;
+      expect(line, `managed.yml has no ${repo} image line`).toBeDefined();
+      let from = line.line - 2;
+      while (/^\s*#/.test(text[from] ?? '')) from -= 1;
+      const comment = text.slice(from + 1, line.line - 1).map((l) => l.replace(/^\s*#\s?/, '')).join(' ');
+      expect(comment, `${repo}: the comment above it does not name the digest it carries`).toContain(`${line.digest.slice('sha256:'.length, 'sha256:'.length + 12)}…`);
+      expect(comment, `${repo}: the comment does not name the release it carries`).toContain(line.tag);
+      for (const platform of ['linux/amd64', 'linux/arm64']) expect(comment, `${repo}: the comment does not say its index holds ${platform}`).toContain(platform);
+      expect(comment, `${repo}: the comment does not say the day the digest was read`).toMatch(/read on ghcr\.io on \d{4}-\d{2}-\d{2}/);
+    }
   });
 
   it("managed.yml's postgres lines end at the reference, which stand-up-live.sh reads to the end of the line", () => {

@@ -11,12 +11,22 @@
  * | stage             | when |
  * |-------------------|------|
  * | `not_started`     | created, before Start: a `ready` path, or `paused` and never run |
+ * | `failed`          | running, and its last pass failed for a cause only a person can end (`onlyAPersonEnds`) |
  * | `paused`          | held after it started: `paused`, a data type its owner stopped, or one switched off with its copies kept |
  * | `copying`         | running, and its first complete pass has not finished |
  * | `kept_in_step`    | running, a first complete pass has finished, and passes continue; also the continuous lane after the switch |
  * | `ready_to_switch` | running, the check passed, and nothing blocks Finish (`finishTransition`, the same decision the Finish button takes) |
  * | `switching`       | in cutover, 0128's grace period |
  * | `done`            | finished |
+ *
+ * FAILED IS THE WORD ON ITS OWN CARD (2026-12-23). A data type whose sign-in had
+ * ended was a green *Kept in step* on the Migrations list, or *Copying* where
+ * its first copy had not finished, while every pass over it failed and none
+ * would do better until somebody acted. The card on the migration's own page
+ * says *Failed* beside it, and why; the list says that word too, before
+ * anything else a running data type may be. Only of its LAST pass, and only for
+ * such a cause: a rate limit or a network that did not reach is tried again at
+ * its own pace, and *Kept in step* stays true of it.
  *
  * THE PHASE IS A DATA TYPE'S (0128 T5). It is `path-phase.ts`'s word, which is
  * the migration's own status until a data type has a phase of its own. So one
@@ -31,13 +41,16 @@
  * a person's page with no word on it.
  */
 
+import type { FailureCategory } from './failure-category.ts';
 import { finishTransition } from './lifecycle.ts';
+import { onlyAPersonEnds } from './needs-a-person.ts';
 import type { MappingLifecycle } from './operating-contract.ts';
 import type { DomainState } from './ports.ts';
 
 /** The stages, least advanced first: the order `leastAdvancedStage` reads. */
 export const STAGES = [
   'not_started',
+  'failed',
   'paused',
   'copying',
   'kept_in_step',
@@ -61,6 +74,8 @@ export interface StageFacts {
   readonly stopped?: boolean;
   /** Its pass state (`DomainStatusReport.state`). Absent before a pass has touched it. */
   readonly domainState?: DomainState;
+  /** Why a pass over it failed (`DomainStatusReport.lastErrorCategory`): the last one's only while its state is `failed`. */
+  readonly lastErrorCategory?: FailureCategory;
   /** Whether a pass over it has completed once (`DomainStatusReport.lastSyncedAt` is set). */
   readonly completedOnce: boolean;
   /** Whether the migration's check passed. Absent means it has not run. */
@@ -77,6 +92,11 @@ function neverRan(facts: StageFacts): boolean {
 /** Switched off by its owner, or as a data type, with its copies kept. */
 function heldBack(facts: StageFacts): boolean {
   return facts.stopped === true || facts.domainState === 'stopped';
+}
+
+/** Its last pass failed, and no pass will do better until somebody acts. */
+function waitsForAPerson(facts: StageFacts): boolean {
+  return facts.domainState === 'failed' && facts.lastErrorCategory !== undefined && onlyAPersonEnds(facts.lastErrorCategory);
 }
 
 /**
@@ -100,9 +120,11 @@ export function stageOf(facts: StageFacts): Stage | undefined {
     case 'paused':
       return neverRan(facts) ? 'not_started' : 'paused';
     case 'continuous':
-      return heldBack(facts) ? 'paused' : 'kept_in_step';
+      if (heldBack(facts)) return 'paused';
+      return waitsForAPerson(facts) ? 'failed' : 'kept_in_step';
     case 'active': {
       if (heldBack(facts)) return 'paused';
+      if (waitsForAPerson(facts)) return 'failed';
       if (!facts.completedOnce) return 'copying';
       if (facts.checkPassed !== true) return 'kept_in_step';
       const finish = finishTransition('active', facts.unresolvedFailures ?? 0);

@@ -575,7 +575,8 @@ export const NODE_RELEASE_KEYS_FILE = 'scripts/package-appliance.mjs';
 export const NODE_RELEASE_KEYS_NOTE =
   "read what that commit changed, then take its gpg-only-active-keys/pubring.kbx into scripts/node-release/release-keys.kbx and move NODE_RELEASE_KEYS' commit and blob with it (docs/windows-appliance-runbook.md); a-runtime-only-its-own-host-vouched-for then checks the committed SHASUMS256.txt with it";
 
-const IMAGE_LINE = /^\s*image:\s*ghcr\.io\/zitadel\/zitadel:(\S+)\s*$/gm;
+/** The identity provider's image line: its tag, and the index digest beside it (since 2026-12-23), which is not compared. */
+const IMAGE_LINE = /^\s*image:\s*ghcr\.io\/zitadel\/zitadel:([^\s@]+)(?:@sha256:[0-9a-f]{64})?\s*$/gm;
 const RELEASE = /^v(\d+)\.(\d+)\.(\d+)$/;
 
 /** A release tag's three numbers, or null for anything else (a pre-release, a name). */
@@ -646,7 +647,7 @@ export function issueBody({ pin, newest }) {
     `Read the notes of every release after ${pin}, up to https://github.com/zitadel/zitadel/releases/tag/${newest}. A release that fixes a security issue in something this stack uses is applied within ${WINDOW_DAYS} days (workplan 0135 T7), by the route 0119 §3 item 2 sets:`,
     '',
     "1. Dump the OTA instance's `zitadel` database by hand first: `./deploy/compose/dump-idp.sh` in its checkout, which reads the dump back and writes the way back beside it. The gate's restore drill (`dump-idp.sh --drill`, since alpha.18) proves such a dump restores, but removes its own dump when the drill ends: the dump by hand is the way back.",
-    '2. Its own pull request moves the pin, with the notes read.',
+    '2. Its own pull request moves the pin, its tag and its index digest together, with the notes read.',
     "3. E2E (managed) on that branch applies it to the OTA instance, whose schema then moves one way.",
     '4. Live takes it from a release tag.',
     `5. ${DUMP_GOES} The dump holds the provider's accounts. On live, the copy before the update holds its dump, and the copy's own rules delete it.`,
