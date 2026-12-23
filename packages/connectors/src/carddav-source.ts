@@ -15,9 +15,9 @@
  * vCard UIDs are case-sensitive per RFC 6350. This must be preserved exactly.
  */
 
-import type { ContactSource, ContactFolder, RawContact, SyncCursor } from '@openmig/shared';
+import type { ContactSource, ContactFolder, RawContact, SyncCursor, UnreadableItem } from '@openmig/shared';
 import type { CardDAVSourceConfig, CardDAVSyncToken, CardDAVContactObject, CardDAVHomeSet as _CardDAVHomeSet, CardDAVCollection as _CardDAVCollection } from './carddav-source.types.ts';
-import { carddavMatchAllFilter, davRefusalBody, elementsIn, log, namesPrefixedElement, davElement, firstMatchOf, textsOf } from '@openmig/shared';
+import { carddavMatchAllFilter, davRefusalBody, elementsIn, log, namesPrefixedElement, davElement, firstMatchOf, textsOf, withoutTrailing } from '@openmig/shared';
 import { tenantFetch } from '@openmig/shared/reachable-host';
 import type { HttpClient, HttpRequestOptions, HttpResponse } from './dav-http.types.ts';
 import {
@@ -27,11 +27,21 @@ import {
   isSendableAsText,
 } from './dav-http.types.ts';
 import { parseRemovedHrefs } from './dav-removals.ts';
+import { hasNoUid, isCollectionResource, listedWithoutItsData, responseLevelStatus } from './caldav-source.ts';
 import { asksToSlowDown, rateLimitWaitMs } from './rate-limit-once.ts';
 import { RemoteRefusal, davRefusalParts } from '@openmig/shared';
 
 /** The prefix a reply's elements are read by, as the patterns before them named it: `<p:name…>`, `p` letters. */
 const LETTERS_PREFIX = /^[A-Za-z]+:/;
+
+/**
+ * What a stored sync token is written after. The second is what it was until
+ * 2026-12-23, when a card named without its data was passed over and the token
+ * was stored all the same: see `syncCollection` for the one whole listing such
+ * a token costs. A version that does not know a prefix reads from the start.
+ */
+const TOKEN = 'sync-token/2:';
+const TOKEN_FROM_BEFORE = 'sync-token:';
 
 /**
  * CardDAV source connector implementation.
@@ -78,6 +88,8 @@ export class CarddavSource implements ContactSource {
   ): Promise<{
     items: ReadonlyArray<RawContact>;
     nextCursor: SyncCursor;
+    unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
   }> {
     if (!this.addressBookHomeSet) {
@@ -96,8 +108,12 @@ export class CarddavSource implements ContactSource {
 
     // Parse the response and extract contacts
     const items: RawContact[] = [];
+    // And what could not be read (2026-12-23): a card with no UID, one whose
+    // reading broke, and one even the listing of the whole address book named
+    // without its data. Until then all three were left out without a word.
+    const unreadableItems: UnreadableItem[] = result.unread.map((ref) => ({ ref, error: listedWithoutItsData() }));
     for (const obj of result.objects) {
-      const contact = this.parseContactObject(obj);
+      const contact = this.parseContactObject(obj, unreadableItems);
       if (contact) {
         items.push(contact);
       }
@@ -116,6 +132,7 @@ export class CarddavSource implements ContactSource {
     return {
       items,
       nextCursor,
+      ...(unreadableItems.length > 0 ? { unreadable: unreadableItems.length, unreadableItems } : {}),
       ...(result.removed.length > 0 ? { removed: result.removed } : {}),
     };
   }
@@ -305,6 +322,8 @@ export class CarddavSource implements ContactSource {
     syncToken?: string;
     ctag?: string;
     removed: string[];
+    /** Cards named without their data, by the last listing that could have given it. */
+    unread: string[];
   }> {
     // A CTAG CURSOR IS NOT DECODED INTO ANYTHING, and that is the whole point.
     //
@@ -318,10 +337,14 @@ export class CarddavSource implements ContactSource {
     // cursor we hold decides what we SEND as the token. It must never decide
     // which fields we ask for.
     let syncToken: string | undefined;
+    // Stored by a reader that passed over cards named without their data: what
+    // it stands for may never have been copied (`TOKEN_FROM_BEFORE`).
+    let mayHaveMissedCards = false;
     if (cursor) {
       try {
         const decoded = this.decodeSyncToken(cursor);
         if (decoded.isSyncToken) syncToken = decoded.token;
+        mayHaveMissedCards = cursor.value.startsWith(TOKEN_FROM_BEFORE);
       } catch {
         // Invalid cursor, do full sync
       }
@@ -367,7 +390,32 @@ export class CarddavSource implements ContactSource {
        * CalDAV sibling for what that cost on a live calendar.
        */
       const answeredNothing = parsed.objects.length === 0 && parsed.removed.length === 0;
-      if (!(answeredNothing && syncToken === undefined)) return parsed;
+      if (!(answeredNothing && syncToken === undefined)) {
+        const unread = this.cardsAmong(parsed.unread, collectionPath);
+        if (unread.length === 0 && !mayHaveMissedCards) return { ...parsed, unread };
+        /**
+         * CARDS NAMED WITHOUT THEIR DATA (2026-12-23). RFC 6578 lets an answer
+         * name a changed member by its href alone, as Google's calendars do
+         * (workplan 0164 T1). Here they were passed over, and the token in the
+         * same answer retired them: a card changed since kept its old copy, and
+         * a first reading that also named a removal copied no card at all, then
+         * or later, with nothing said.
+         *
+         * So the address book is listed whole, and the removals and the token
+         * are kept, as `CalDAVSource.withEveryMemberRead` does for a calendar
+         * and for its reason: a listing taken after the token is complete for
+         * everything the token stands for. Once more for a token stored before
+         * this, whatever the answer to it: no later answer names those cards.
+         */
+        log.warn(
+          (unread.length > 0
+            ? `[carddav] a sync-collection answer named ${unread.length} card(s) without their data, so `
+            : '[carddav] this sync token was stored by a version that passed over cards named without their data, so ') +
+            `this pass lists the address book whole with addressbook-query (RFC 6352 §8.6), and keeps the ` +
+            `${parsed.removed.length} removal(s) the server reported and its sync token.`,
+        );
+        return { ...parsed, ...(await this.addressbookQueryAll(collectionPath)) };
+      }
       log.warn(
         `[carddav] '${collectionPath}': a sync-collection read that sent no sync token came back with ` +
           `no cards and no removals. That is a claim the whole address book is empty, which ` +
@@ -386,13 +434,13 @@ export class CarddavSource implements ContactSource {
     // everything), but correctness still holds: ADR-0020 treats cursors as
     // non-authoritative — a lost/absent cursor just forces a full, still-idempotent
     // re-scan via the ledger's natural-key fast-path.
-    const { objects } = await this.addressbookQueryAll(collectionPath);
+    const { objects, unread } = await this.addressbookQueryAll(collectionPath);
     // No removal reports from this path, and `[]` here says exactly that.
     // addressbook-query answers "everything that matches", so a deleted card is
     // simply not in the response — the absence-counting path, not this one. A
     // collection on this fallback therefore never produces a REPORTED deletion,
     // which is the honest answer: the server never told us anything was gone.
-    return { objects, syncToken: undefined, ctag: undefined, removed: [] };
+    return { objects, unread, syncToken: undefined, ctag: undefined, removed: [] };
   }
 
   /**
@@ -406,7 +454,9 @@ export class CarddavSource implements ContactSource {
    * §10.3's content model is `(..., filter, limit?)`: no question mark. See
    * `carddavMatchAllFilter` for why the fix is not literally an empty filter.
    */
-  private async addressbookQueryAll(collectionPath: string): Promise<{ objects: CardDAVContactObject[] }> {
+  private async addressbookQueryAll(
+    collectionPath: string,
+  ): Promise<{ objects: CardDAVContactObject[]; unread: string[] }> {
     const query = `<?xml version="1.0" encoding="utf-8"?>
       <A:addressbook-query xmlns:D="DAV:" xmlns:A="urn:ietf:params:xml:ns:carddav">
         <D:prop>
@@ -434,8 +484,14 @@ export class CarddavSource implements ContactSource {
       );
     }
 
-    const { objects } = this.parseSyncCollectionResponse(response.body);
-    return { objects };
+    const { objects, unread } = this.parseSyncCollectionResponse(response.body);
+    return { objects, unread: this.cardsAmong(unread, collectionPath) };
+  }
+
+  /** These hrefs, without the address book's own, which a server may list among its members. */
+  private cardsAmong(hrefs: readonly string[], collectionPath: string): string[] {
+    const itself = withoutTrailing(davPathOf(collectionPath), '/');
+    return hrefs.filter((href) => withoutTrailing(davPathOf(href), '/') !== itself);
   }
 
   /**
@@ -615,8 +671,11 @@ export class CarddavSource implements ContactSource {
     ctag?: string;
     /** Hrefs the server reported as gone (RFC 6578). See `dav-removals.ts`. */
     removed: string[];
+    /** Hrefs of members named WITHOUT their data: there, and not read. */
+    unread: string[];
   } {
     const objects: CardDAVContactObject[] = [];
+    const unread: string[] = [];
     let syncToken: string | undefined;
     let ctag: string | undefined;
 
@@ -659,27 +718,33 @@ export class CarddavSource implements ContactSource {
           syncToken,
           ...(etag ? { etag } : {}),
         });
+        continue;
       }
+
+      // No data. Its own status says what it is, as `CalDAVSource` reads one:
+      // none, or a 2xx, is a member that is there. A 404 is a removal, reported
+      // below, and anything else is about the whole answer.
+      const own = responseLevelStatus(responseContent);
+      if ((own === undefined || (own >= 200 && own < 300)) && !isCollectionResource(responseContent)) unread.push(href);
     }
 
     // RFC 6578 removal reports. Both sources have been issuing a
     // `sync-collection` REPORT and dropping these on the floor, which meant the
     // strongest deletion signal available anywhere in the product arrived on
     // every incremental pass and was discarded.
-    return { objects, syncToken, ctag, removed: parseRemovedHrefs(body) };
+    return { objects, syncToken, ctag, removed: parseRemovedHrefs(body), unread };
   }
 
   /**
    * Parse a contact object and extract contact data.
    * IMPORTANT: UID is case-sensitive per RFC 6350 - do NOT normalize!
+   * One that could not be read is put on `unreadable`, and answers null.
    */
-  private parseContactObject(obj: CardDAVContactObject): RawContact | null {
+  private parseContactObject(obj: CardDAVContactObject, unreadable: UnreadableItem[]): RawContact | null {
     try {
       // Extract UID from vCard data (case-sensitive!)
       const uid = this.extractUidFromVcard(obj.vcard);
-      if (!uid) {
-        return null;
-      }
+      if (!uid) throw hasNoUid();
 
       // Extract FN (full name)
       const name = this.extractFN(obj.vcard);
@@ -711,7 +776,8 @@ export class CarddavSource implements ContactSource {
       };
 
       return contact;
-    } catch {
+    } catch (error) {
+      unreadable.push({ ref: obj.href, name: this.extractFN(obj.vcard), error });
       return null;
     }
   }
@@ -1010,7 +1076,7 @@ export class CarddavSource implements ContactSource {
    * Encode sync token for cursor storage.
    */
   private encodeSyncToken(token: string): string {
-    return `sync-token:${token}`;
+    return `${TOKEN}${token}`;
   }
 
   /**
@@ -1026,12 +1092,8 @@ export class CarddavSource implements ContactSource {
   private decodeSyncToken(cursor: SyncCursor): CardDAVSyncToken {
     const value = cursor.value;
     
-    if (value.startsWith('sync-token:')) {
-      return {
-        token: value.slice('sync-token:'.length),
-        isSyncToken: true,
-        collectionPath: '',
-      };
+    for (const prefix of [TOKEN, TOKEN_FROM_BEFORE]) {
+      if (value.startsWith(prefix)) return { token: value.slice(prefix.length), isSyncToken: true, collectionPath: '' };
     }
 
     if (value.startsWith('ctag:')) {

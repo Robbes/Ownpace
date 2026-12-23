@@ -111,8 +111,19 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     },
     // A window's `since` reaches the source only when there is one, so every
     // other pass asks exactly what it always asked (workplan 0170 §3.5).
-    listSince: (folder, cursor, options) =>
-      options ? source.listSince(folder, cursor, options) : source.listSince(folder, cursor),
+    //
+    // And the messages it saw and did not hand over, by the key each has in the
+    // ledger, so the loop can tell a message that is still there from one that
+    // is gone (`alsoHere`).
+    listSince: async (folder, cursor, options) => {
+      const { alsoHere, ...listed } = await (options
+        ? source.listSince(folder, cursor, options)
+        : source.listSince(folder, cursor));
+      return {
+        ...listed,
+        ...(alsoHere ? { alsoHere: alsoHere.filter(isUsableMessageId).map(naturalKeyHash) } : {}),
+      };
+    },
     // KEPT IN STEP (workplan 0171 §5.3). A message's version is its keywords,
     // `kw:` and the sorted keywords, recorded in the row's `source_version`
     // when it is written; a known message whose keywords changed at the source
@@ -267,12 +278,19 @@ export const runShadowPass: RunShadowPass = async (deps) => {
     // The Message-ID a person would search their old mailbox for. Through the
     // SAME `ensureMessageId` the key uses when the listing had none, so the two
     // describe one message rather than two.
+    //
+    // Until a message without one is read, the folder and the server's own
+    // number for it, and when it was received: what a failure to read it is
+    // recorded with (2026-12-23). The date tells it from the message a
+    // renumbered mailbox can put under the same number. Not its Subject, which
+    // the listing may have: one is kept once the message has been fetched, as
+    // the privacy notice says (§4.2).
     naturalKeyText: (item, raw) =>
       raw !== undefined
         ? normalizeMessageId(ensureMessageId((raw as RawMessage).rfc822).messageId)
         : isUsableMessageId((item as MailItem).messageId)
           ? normalizeMessageId((item as MailItem).messageId)
-          : undefined,
+          : `${(item as MailItem).sourceRef} ${(item as MailItem).receivedAt}`,
     // The SUBJECT, which is what a person recognises the message by — and the
     // only name mail has. Only from `raw`: the listing carries a Message-ID, a
     // folder and a size, and nothing a human would read. A message not yet

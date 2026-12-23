@@ -39,6 +39,7 @@ import type {
   SyncCursor,
   TokenProvider,
   TrashListing,
+  UnreadableItem,
 } from '@openmig/shared';
 import { DROPBOX_PAPER_POLICIES, fileVersion, log, markNeedsDecision, withFailureCategory, withoutTrailing } from '@openmig/shared';
 import { fetchWithRateLimitRetry } from './http-rate-limit.ts';
@@ -502,13 +503,29 @@ export class DropboxFileSource implements FileSource {
     folder: FileFolder,
     _cursor?: SyncCursor,
     options?: ListOptions,
-  ): Promise<{ items: ReadonlyArray<RawFileItem>; nextCursor: SyncCursor; unmarked?: ReadonlyArray<RawFileItem> }> {
+  ): Promise<{
+    items: ReadonlyArray<RawFileItem>;
+    nextCursor: SyncCursor;
+    unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
+    unmarked?: ReadonlyArray<RawFileItem>;
+  }> {
     const apiPath = folder.path === '' ? this.rootPath : `${this.rootPath}/${folder.path}`;
     const listed: RawFileItem[] = [];
+    // A file without a path has no key, and one without an id cannot be asked
+    // for: handed over for the pass to record (2026-12-23), not left out.
+    const unreadableItems: UnreadableItem[] = [];
     for (const entry of await this.listAll(apiPath)) {
       if (entry['.tag'] !== 'file') continue;
       const item = this.toFileItem(entry);
       if (item) listed.push({ item });
+      else {
+        unreadableItems.push({
+          ref: entry.id ?? entry.path_display ?? entry.name,
+          name: entry.name,
+          error: new Error('Dropbox listed this file without its path or its id, so it was not copied.'),
+        });
+      }
     }
     // For `listKeys`, asked immediately after for the same folder — same
     // listing, so the two cannot disagree about what is there. Never under a
@@ -517,6 +534,7 @@ export class DropboxFileSource implements FileSource {
       options?.since === undefined ? { path: folder.path, keys: listed.map((i) => i.item.path) } : undefined;
     return {
       ...splitByWindow(listed, options?.since),
+      ...(unreadableItems.length > 0 ? { unreadable: unreadableItems.length, unreadableItems } : {}),
       // Deliberately not a delta token (see the module comment).
       nextCursor: { value: `full-listing:${folder.path}` },
     };

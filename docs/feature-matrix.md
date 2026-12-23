@@ -71,7 +71,8 @@ cannot be opened, so it is neither counted nor scanned nor created on the target
 Detected & reported, never auto-acted: 🔁 a message moved between folders (stable key —
 there is no old copy to remove, so `keep` is the only action); 🔁 a message the owner
 binned on the source (positive `trashed` evidence; `apply` may remove the target's copy
-behind ADR-0024's gates, per item, per decision).
+behind ADR-0024's gates, per item, per decision). Not one that is in a second folder as well,
+which is copied once: that copy is the only one of both (2026-12-23).
 
 Not (yet) migrated:
 - 🚫 **Server-side rules/filters (sieve), signatures, auto-reply/out-of-office, delegation
@@ -463,6 +464,12 @@ These hold across all object types, and are features rather than gaps:
   adopt or fail (`onCollision`, no `overwrite` without an ADR), and the ONLY destructive
   operation is `apply` on an individually evidenced deletion or relocation, behind its
   gates, attributed — to a person, or to `system:auto-apply` where a mapping opted in.
+- **An item a pass meets and cannot copy stands on *Failures***, by itself, and the Check counts
+  it as missing until it is copied or left behind: one the destination refuses, one the source
+  will not hand over, and since 2026-12-23 one a source lists and cannot read (a contact or an
+  event with no UID, a file without its folder) and a message without a Message-ID whose body
+  cannot be fetched. Mail read over Microsoft Graph is the exception: a message with no id is
+  counted on the confirm screen as not migrated, and only logged after that.
 - **Accounts, passwords and server settings do not migrate.** Mappings copy data between
   accounts that already exist; provisioning is out of scope on purpose.
 - **Both editions behave identically** (hard rule 5): every source and target above works

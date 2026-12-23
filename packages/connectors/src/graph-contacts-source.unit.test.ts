@@ -573,6 +573,10 @@ it('follows nextLink to the SECOND page instead of re-requesting the first', asy
 
       expect(result.items).toHaveLength(1);
       expect(result.unreadable).toBe(1);
+      // By name, under the path its row would record (2026-12-23), for the pass to record.
+      expect(result.unreadableItems).toEqual([
+        { ref: '/contactFolders/contact-001/contacts/contact-broken', name: 'Malformed Payload', error: expect.any(Error) },
+      ]);
     });
 
     it('an address book of nothing but unreadable cards is not an empty one', async () => {

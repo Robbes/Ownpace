@@ -33,6 +33,7 @@ import {
   MAX_ITEM_ATTEMPTS,
   DELETION_CONFIRMATIONS,
   classifyFailure,
+  isAlsoElsewhere,
   nameOnRow,
   type FailureSide,
   type FailureCategory,
@@ -145,6 +146,21 @@ export class MemorySource implements SourceConnector {
     return true;
   }
 
+  /** Messages a client flagged `\Deleted` and did not expunge, by sourceRef. */
+  private readonly flaggedDeleted = new Set<string>();
+
+  /**
+   * What an IMAP client that does not expunge does when the owner deletes a
+   * message: it flags it `\Deleted` where it is, and leaves it there. Returns
+   * false when the message is not in `folderPath`.
+   */
+  flagDeleted(messageId: string, folderPath: string): boolean {
+    const item = (this.byFolder.get(folderPath) ?? []).find((i) => i.messageId === messageId);
+    if (!item) return false;
+    this.flaggedDeleted.add(item.sourceRef);
+    return true;
+  }
+
   /** Refs queued for the next listSince's removal report, per folder. */
   private readonly pendingRemovals = new Map<string, string[]>();
 
@@ -193,6 +209,7 @@ export class MemorySource implements SourceConnector {
     nextCursor: SyncCursor;
     removed?: ReadonlyArray<string>;
     keywordChanges?: ReadonlyArray<MailItem>;
+    alsoHere?: ReadonlyArray<string>;
   }> {
     const all = this.byFolder.get(folder.path) ?? [];
     // Cursor = "items already seen" offset; malformed/absent -> full scan (non-authoritative, ADR-0020).
@@ -204,11 +221,14 @@ export class MemorySource implements SourceConnector {
     // The messages already listed, with their keywords now, as the IMAP
     // source returns them (0171 §5.3): to compare, never to copy.
     const known = all.slice(0, start);
+    // And, as the IMAP source answers it, which of them are still here.
+    const alsoHere = known.filter((i) => !this.flaggedDeleted.has(i.sourceRef)).map((i) => i.messageId);
     return Promise.resolve({
       items: all.slice(start),
       nextCursor: { value: String(all.length) },
       ...(removed && removed.length > 0 ? { removed } : {}),
       ...(known.length > 0 ? { keywordChanges: known } : {}),
+      alsoHere,
     });
   }
 
@@ -1346,15 +1366,20 @@ export class MemoryLedger implements Ledger {
     return Promise.resolve();
   }
 
+  /** Mirrors `PgLedger.listDeletions`, an open claim on an item also held elsewhere included. */
   listDeletions(
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
     domain?: LedgerRecord['itemType'],
+    options: { readonly everyClaim?: boolean } = {},
   ): Promise<ItemDeletion[]> {
     const out: ItemDeletion[] = [];
-    for (const r of this.rows.values()) {
-      if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
-      if (domain && r.itemType !== domain) continue;
+    for (const row of this.rows.values()) {
+      if (row.tenantId !== tenantId || row.mappingId !== mappingId) continue;
+      if (domain && row.itemType !== domain) continue;
+      // What counts for nothing is not said (`isAlsoElsewhere`), as in Postgres.
+      const counts = options.everyClaim || row.deletionAcknowledgedAt !== undefined || !isAlsoElsewhere(row);
+      const r = counts ? row : { ...row, deletionReportedAt: undefined, deletionTrashedAt: undefined };
       // ANY kind of evidence, as in Postgres. A reported or trashed deletion
       // normally has a count of zero, so a count-only filter would hide exactly
       // the entries we are most sure about.

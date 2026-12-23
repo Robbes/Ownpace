@@ -21,8 +21,9 @@ import type {
   CalendarEventType,
   SyncCursor,
   RawCalendarEvent,
+  UnreadableItem,
 } from '@openmig/shared';
-import { CALENDAR_COMPONENTS, COMPONENT_ITEM_TYPES, collectionCarries, componentOfIcalendar, davRefusalParts, RemoteRefusal, withoutTrailing, davElement, firstMatchOf, textsOf, withoutElements, firstPlainTextOf, firstTextOf } from '@openmig/shared';
+import { CALENDAR_COMPONENTS, COMPONENT_ITEM_TYPES, collectionCarries, componentOfIcalendar, davRefusalParts, RemoteRefusal, withoutTrailing, davElement, firstMatchOf, textsOf, withoutElements, firstPlainTextOf, firstTextOf, withFailureCategory } from '@openmig/shared';
 import type { CalDAVSourceConfig, CalDAVSyncToken, CalDAVCalendarObject } from './caldav-source.types.ts';
 import {
   caldavComponentFilter,
@@ -129,7 +130,7 @@ const STATUS = davElement('status', WORD_PREFIX);
 const RESOURCETYPE = davElement('resourcetype', WORD_PREFIX);
 
 /** A `<response>`'s own status, with its propstats taken out: about the resource, not a property. */
-function responseLevelStatus(responseXml: string): number | undefined {
+export function responseLevelStatus(responseXml: string): number | undefined {
   // A tag at a time (`davElement`), as `<p:propstat[^>]*>…` and `<p:status[^>]*>…` read it.
   const own = withoutElements(responseXml, PROPSTAT.opens, PROPSTAT.closes);
   const text = firstPlainTextOf(own, STATUS);
@@ -138,10 +139,21 @@ function responseLevelStatus(responseXml: string): number | undefined {
 }
 
 /** Whether a `<response>`'s resourcetype names a collection (RFC 4918 §15.9): not a calendar object. */
-function isCollectionResource(responseXml: string): boolean {
+export function isCollectionResource(responseXml: string): boolean {
   const type = firstTextOf(responseXml, RESOURCETYPE) ?? '';
   return /<(?:[A-Za-z][\w-]*:)?collection\b/i.test(type);
 }
+
+/** Why a member a server lists without its data was not copied, for both DAV sources. */
+export const listedWithoutItsData = (): Error =>
+  withFailureCategory(
+    'source_refused',
+    new Error('The server listed this item and did not send its contents, so it was not copied.'),
+  );
+
+/** Why an object with no UID was not copied: nothing else tells it from another (hard rule 1). */
+export const hasNoUid = (): Error =>
+  new Error('This item has no UID, which every calendar item and contact needs, so it was not copied.');
 
 /** The prefix a reply's elements are read by, as the patterns before them named it: `<p:name…>`, `p` letters. */
 const LETTERS_PREFIX = /^[A-Za-z]+:/;
@@ -198,6 +210,8 @@ export class CalDAVSource implements CalendarSource {
   ): Promise<{
     items: ReadonlyArray<RawCalendarEvent>;
     nextCursor: SyncCursor;
+    unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     removed?: ReadonlyArray<string>;
   }> {
     if (!this.calendarHomeSet) {
@@ -213,31 +227,17 @@ export class CalDAVSource implements CalendarSource {
 
     // A WINDOW (workplan 0170 §4.3): events only, never tasks.
     if (options?.since !== undefined && this.component === 'VEVENT') {
-      const objects = await this.windowListing(collectionPath, options.since);
-      const items: RawCalendarEvent[] = [];
-      for (const obj of objects) {
-        const event = this.parseCalendarObject(obj);
-        if (event) items.push(event);
-      }
+      const { objects, unread } = await this.windowListing(collectionPath, options.since);
       // No cursor, whatever cursor came in: `calendar-query` gives no token,
       // and an empty cursor claims nothing, so a pass that stores it, as a
       // window's or by mistake as a content cursor, still reads every older
       // event when it reads with no window. No removals: a listing of a
       // window names none (§6).
-      return { items, nextCursor: { value: '' } };
+      return { ...this.readObjects(objects, unread), nextCursor: { value: '' } };
     }
 
     // Perform sync-collection REPORT
     const result = await this.syncCollection(collectionPath, cursor);
-
-    // Parse the response and extract calendar events
-    const items: RawCalendarEvent[] = [];
-    for (const obj of result.objects) {
-      const event = this.parseCalendarObject(obj);
-      if (event) {
-        items.push(event);
-      }
-    }
 
     // Create next cursor from sync token
     const nextCursor: SyncCursor = {
@@ -292,13 +292,32 @@ export class CalDAVSource implements CalendarSource {
     // The same rule held already for a server that sends its data: a 404 in
     // any answer has been carried up since `parseRemovedHrefs`, token or none.
     return {
-      items,
+      ...this.readObjects(result.objects, result.unread),
       nextCursor,
       ...(result.removed.length > 0 ? { removed: result.removed } : {}),
     };
   }
 
   // Private helper methods
+
+  /**
+   * What a reading holds for this source, and what it holds that could not be
+   * read (2026-12-23): an object with no UID, one whose reading broke, and a
+   * member even the listing of the whole calendar gave without its data. Until
+   * then all three were left out without a word.
+   */
+  private readObjects(
+    objects: readonly CalDAVCalendarObject[],
+    unread: readonly string[] = [],
+  ): { items: RawCalendarEvent[]; unreadable?: number; unreadableItems?: UnreadableItem[] } {
+    const items: RawCalendarEvent[] = [];
+    const unreadableItems: UnreadableItem[] = unread.map((ref) => ({ ref, error: listedWithoutItsData() }));
+    for (const obj of objects) {
+      const event = this.parseCalendarObject(obj, unreadableItems);
+      if (event) items.push(event);
+    }
+    return { items, ...(unreadableItems.length > 0 ? { unreadable: unreadableItems.length, unreadableItems } : {}) };
+  }
 
   /**
    * Discover the calendar home set using RFC 6764 well-known URIs.
@@ -484,6 +503,8 @@ export class CalDAVSource implements CalendarSource {
     syncToken?: string;
     ctag?: string;
     removed: string[];
+    /** Members even a listing of the whole calendar gave without their data. */
+    unread?: string[];
   }> {
     // Build sync-collection REPORT
     let syncToken: string | undefined;
@@ -602,9 +623,8 @@ export class CalDAVSource implements CalendarSource {
           `${reading.removed.length} removal(s) the pages reported` +
           `${reading.syncToken !== undefined ? ' and a sync token to read on from' : ''}.`,
       );
-      const { objects } = await this.calendarQueryAll(collectionPath);
       return {
-        objects,
+        ...(await this.calendarQueryAll(collectionPath)),
         ...(reading.syncToken !== undefined ? { syncToken: reading.syncToken } : {}),
         removed: reading.removed,
       };
@@ -641,8 +661,8 @@ export class CalDAVSource implements CalendarSource {
       );
     }
 
-    const { objects } = await this.calendarQueryAll(collectionPath);
-    if (objects.length === 0) {
+    const { objects, unread } = await this.calendarQueryAll(collectionPath);
+    if (objects.length === 0 && unread.length === 0) {
       log.warn(
         `[caldav] the calendar-query listing found nothing either, so this ` +
           `collection really is empty for ${this.component}.`,
@@ -669,7 +689,7 @@ export class CalDAVSource implements CalendarSource {
     // still remembers; a recorded move is not reported from one
     // (`resolveReportedRemovals`, refusal 5). A token the server refused as a
     // token was dropped above, and a read that sent none has none to keep.
-    return { objects, ...(kept !== undefined ? { syncToken: kept } : {}), removed: [] };
+    return { objects, unread, ...(kept !== undefined ? { syncToken: kept } : {}), removed: [] };
   }
 
   /**
@@ -810,7 +830,13 @@ export class CalDAVSource implements CalendarSource {
     collectionPath: string,
     reading: Extract<SyncReading, { kind: 'answered' }>,
     toRead: readonly string[],
-  ): Promise<{ objects: CalDAVCalendarObject[]; syncToken?: string; ctag?: string; removed: string[] }> {
+  ): Promise<{
+    objects: CalDAVCalendarObject[];
+    unread?: string[];
+    syncToken?: string;
+    ctag?: string;
+    removed: string[];
+  }> {
     const kept = {
       ...(reading.syncToken !== undefined ? { syncToken: reading.syncToken } : {}),
       ...(reading.ctag !== undefined ? { ctag: reading.ctag } : {}),
@@ -833,8 +859,7 @@ export class CalDAVSource implements CalendarSource {
         `calendar-query (RFC 4791 §7.8), as it did before, and keeps the ${reading.removed.length} ` +
         `removal(s) the server reported and its sync token.`,
     );
-    const { objects } = await this.calendarQueryAll(collectionPath);
-    return { objects, ...kept };
+    return { ...(await this.calendarQueryAll(collectionPath)), ...kept };
   }
 
   /**
@@ -844,7 +869,7 @@ export class CalDAVSource implements CalendarSource {
    */
   private membersToRead(
     collectionPath: string,
-    reading: Extract<SyncReading, { kind: 'answered' }>,
+    reading: Pick<Extract<SyncReading, { kind: 'answered' }>, 'objects' | 'toRead'>,
   ): string[] {
     const withData = new Set(reading.objects.map((o) => this.sameResource(o.href)));
     const itself = withoutTrailing(this.sameResource(collectionPath), '/');
@@ -987,10 +1012,13 @@ export class CalDAVSource implements CalendarSource {
    * The whole body is asked for, not a partial retrieval: this is the read the
    * sync loop copies FROM, so it needs the events themselves, where the target
    * writer's sibling query is only enumerating and asks for UIDs alone.
+   *
+   * `unread` are the objects the answer names without their data. There is no
+   * other way to ask for them, so they are handed on as not read (`readObjects`).
    */
   private async calendarQueryAll(
     collectionPath: string,
-  ): Promise<{ objects: CalDAVCalendarObject[] }> {
+  ): Promise<{ objects: CalDAVCalendarObject[]; unread: string[] }> {
     const response = await this.calendarQuery(collectionPath, caldavComponentFilter(this.component, 'C'));
 
     if (response.status !== 207) {
@@ -1000,8 +1028,8 @@ export class CalDAVSource implements CalendarSource {
       );
     }
 
-    const { objects } = this.parseSyncCollectionResponse(response.body);
-    return { objects };
+    const answer = this.parseSyncCollectionResponse(response.body);
+    return { objects: answer.objects, unread: this.membersToRead(collectionPath, answer) };
   }
 
   /** One `calendar-query` REPORT with a filter, its answer as it came. */
@@ -1047,7 +1075,10 @@ export class CalDAVSource implements CalendarSource {
    * when a server refuses any of the three, the calendar is listed whole, and
    * the loop decides every event.
    */
-  private async windowListing(collectionPath: string, since: Date): Promise<CalDAVCalendarObject[]> {
+  private async windowListing(
+    collectionPath: string,
+    since: Date,
+  ): Promise<{ objects: CalDAVCalendarObject[]; unread: string[] }> {
     const from = new Date(since.getTime() - 86_400_000);
     const filters = [
       caldavTimeRangeFilter(this.component, 'C', from),
@@ -1055,6 +1086,7 @@ export class CalDAVSource implements CalendarSource {
       caldavPropertyFilter(this.component, 'C', 'RDATE'),
     ];
     const byHref = new Map<string, CalDAVCalendarObject>();
+    const toRead: string[] = [];
     for (const filter of filters) {
       const response = await this.calendarQuery(collectionPath, filter);
       if (response.status !== 207) {
@@ -1063,13 +1095,16 @@ export class CalDAVSource implements CalendarSource {
             'so this pass lists the calendar whole and the window is decided event by event. ' +
             davRefusalBody(response.body),
         );
-        return (await this.calendarQueryAll(collectionPath)).objects;
+        return this.calendarQueryAll(collectionPath);
       }
-      for (const obj of this.parseSyncCollectionResponse(response.body).objects) {
+      const answer = this.parseSyncCollectionResponse(response.body);
+      for (const obj of answer.objects) {
         if (!byHref.has(obj.href)) byHref.set(obj.href, obj);
       }
+      toRead.push(...answer.toRead);
     }
-    return [...byHref.values()];
+    const objects = [...byHref.values()];
+    return { objects, unread: this.membersToRead(collectionPath, { objects, toRead }) };
   }
 
   /**
@@ -1436,16 +1471,15 @@ export class CalDAVSource implements CalendarSource {
   }
 
   /**
-   * Parse a calendar object and extract event data.
+   * Parse a calendar object and extract event data. One that is this source's to
+   * carry and could not be read is put on `unreadable`; null for that one and
+   * for one that is not.
    */
-  private parseCalendarObject(obj: CalDAVCalendarObject): RawCalendarEvent | null {
+  private parseCalendarObject(
+    obj: CalDAVCalendarObject,
+    unreadable: UnreadableItem[] = [],
+  ): RawCalendarEvent | null {
     try {
-      // Extract UID from iCalendar data
-      const uid = this.extractUidFromIcalendar(obj.icalendar);
-      if (!uid) {
-        return null;
-      }
-
       // NOT MINE TO CARRY (workplan 0113). `sync-collection` is
       // component-agnostic, so a MIXED collection — Nextcloud's default
       // calendar declares VEVENT,VTODO — hands this parser its tasks along
@@ -1458,6 +1492,10 @@ export class CalDAVSource implements CalendarSource {
       if (component !== this.component) {
         return null;
       }
+
+      // Extract UID from iCalendar data
+      const uid = this.extractUidFromIcalendar(obj.icalendar);
+      if (!uid) throw hasNoUid();
 
       // Create the calendar event
       const event: RawCalendarEvent = {
@@ -1490,7 +1528,8 @@ export class CalDAVSource implements CalendarSource {
       };
 
       return event;
-    } catch {
+    } catch (error) {
+      unreadable.push({ ref: obj.href, name: this.extractSummary(obj.icalendar), error });
       return null;
     }
   }

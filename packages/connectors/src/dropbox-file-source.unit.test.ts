@@ -121,6 +121,28 @@ describe('the natural key', () => {
   });
 });
 
+describe('a file listed without its path or its id', () => {
+  it('is handed over for the pass to record, not left out', async () => {
+    // Without a path it has no key, and without an id nothing can fetch it.
+    const { transport } = fakeDropbox({
+      '': [
+        {
+          entries: [FILE('/a.txt'), FILE('/b.txt', { path_display: undefined }), FILE('/c.txt', { id: undefined })],
+          cursor: 'c',
+          has_more: false,
+        },
+      ],
+    });
+    const listed = await new DropboxFileSource(transport, { apiBaseUrl: API, contentBaseUrl: CONTENT }).listSince({ path: '' });
+    expect(listed.items.map((i) => i.item.path)).toEqual(['a.txt']);
+    expect(listed.unreadable).toBe(2);
+    expect(listed.unreadableItems).toEqual([
+      { ref: 'id:/b.txt', name: 'b.txt', error: expect.any(Error) },
+      { ref: '/c.txt', name: 'c.txt', error: expect.any(Error) },
+    ]);
+  });
+});
+
 describe('the version an edit is detected by', () => {
   it('is Dropbox\'s content hash, and the server\'s last change only without one', async () => {
     // Absent until 2026-09-22 — while the header above already promised that

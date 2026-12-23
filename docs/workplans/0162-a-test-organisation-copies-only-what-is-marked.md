@@ -2,7 +2,17 @@
 
 > **In one line:** Testing on live with a real account: an organisation the operator marks as a test copies only the items whose title carries its marker, such as `[Ownpace-test]`, filtered where the source is first listed, and its migrations can never be finished or switched over.
 
-## Status — 2026-11-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: two things this plan left, changed for every migration** (0164's entry of the same
+day has the branch).
+- **A Dropbox rename.** T1 found, and left, that without a marker a renamed file's tombstone is
+  read as the bin. The handles of the listed files are now gathered for every file pass, and the
+  bin passes over a row whose file is listed under another name that has no copy here yet: its old
+  copy is the only one. Once the new name has its copy, the old one is offered as before.
+- **What a source lists and cannot read** (`unreadableItems`, `ports.ts`) is recorded on *Failures*.
+  Under a marker only an item whose name carries it is handed on (`markedUnreadable`,
+  `marked-only.ts`), so nothing about another item of the account is written.
 
 **2026-11-22, recorded: ledger migration 0070 and managed migration 0062 on live, and the *Test
 organisation* section on its Support page (T1, T2, T3; T4 open).** Live's deploy of

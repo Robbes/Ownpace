@@ -5551,6 +5551,11 @@ paths:
         reporting it; nothing is deleted on the target until a person applies
         it, and then only with evidence.
 
+        An item the source holds in a second place as well (an entry of
+        `/moves` without `toNaturalKeyHash`) is not among the open rows
+        (2026-12-23): one mail in two folders is one copy, and what happened
+        to one of the two says nothing of the other.
+
         Beside them, `earlierExports` (`waiting`, `kept`): copies an earlier
         export policy left on the target (workplan 0042 T8 (b)). The same
         Google document is copied under the name the current policy gives it,
@@ -5619,6 +5624,9 @@ paths:
         deletion evidence, and the bytes are ours — an item that was already on
         the target when we arrived (`adopted`) is refused as `not_ours`,
         because deleting what we never copied is not this product's business.
+        The item is not on record in a second place as well, whenever its
+        evidence was recorded (`not_confirmed`, 2026-12-23): the copy is the
+        only one of both.
         And the item's data type is not past its cutover: after it the old
         system no longer decides what exists, and the press is refused as
         `after_cutover` (2026-10-05), on the request and again by the job.
@@ -6368,6 +6376,11 @@ paths:
         account's `format_refused` is a name Cirrux will not store, and its
         files' `auth_expired` is renewed with Connect Cirrux Drive (workplan
         0160, T2b).
+
+        An item with no key of its own yet is here too (2026-12-23): a message
+        without a Message-ID whose body could not be fetched, and an item the
+        source listed and could not read. Its `naturalKeyHash` is made from the
+        source's reference for it, and its row closes once the item is read.
       responses:
         '200':
           description: The failure queue.

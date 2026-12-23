@@ -127,6 +127,23 @@ export function naturalKeyForFile(file: FileItem): string {
   return fileNaturalKeyHash(file.path);
 }
 
+/**
+ * What a failure is recorded under while its item has no key (2026-12-23): the
+ * source's own reference for it, `INBOX:42` or an href.
+ *
+ * Not a natural key, and nothing is ever copied under it: a reference can
+ * change while the item does not (a mailbox renumbered), which is why no item
+ * is keyed by one (hard rule 1). It names a FAILURE, so that one can be tried
+ * again, counted, and put to its owner like any other. Closed once the item is
+ * read and has its own key (`Ledger.supersedeFormerNames`).
+ *
+ * The domain is in it because the ledger's keys are unique per migration, not
+ * per data type, and two of them can use the same reference.
+ */
+export function keylessItemHash(domain: string, sourceRef: string): string {
+  return sha256Hex(`keyless:${domain}:${sourceRef}`);
+}
+
 // ===================== The same key, in plain text =====================
 //
 // Every hash above is `sha256Hex('<prefix>:<something>')`, and that

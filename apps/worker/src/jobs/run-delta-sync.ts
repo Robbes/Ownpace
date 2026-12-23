@@ -762,6 +762,10 @@ export const runDeltaSyncRun = leavesAReference(
                   ? { firstCopyBytes: pass.firstCopyBytes }
                   : {}),
                 ...(pass.heldAtCeiling ? { heldAtCeiling: pass.heldAtCeiling } : {}),
+                // The folders it could not list (0055 T3 (e)): read below, before
+                // mail is called done. Left out here until 2026-12-23, so a
+                // mailbox with a folder nobody could read was marked completed.
+                ...(pass.unreadCollections ? { unreadCollections: pass.unreadCollections } : {}),
               };
             } finally {
               await deps.close();

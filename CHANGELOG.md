@@ -208,6 +208,38 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   were still in conflict, as `AGENTS.md` asks, `docs/LESSONS.md` left those files out, and CI was
   red on it after the merge was committed.
 
+- **A mail that is alive in another folder is not offered as deleted** (0164). One mail in *Inbox*
+  and in *Sent* is copied once. With the *Inbox* one in the bin, *Deleted on the old system* offered
+  that copy, the only one of both, and once it was deleted no pass made it again. An item on record
+  in a second place is not offered any more, in any data type, whether the bin or the old system
+  itself says it is gone. A claim an earlier version recorded is not listed, is refused when
+  pressed, and is taken back by the next pass. And a file renamed in Dropbox is not read as binned
+  while its new name has no copy here.
+
+- **A mail folder a pass could not list is said on managed too** (0055 T3 (e)). The worker's mail
+  pass left it out of its answer, so mail read as completed after a first copy that had missed a
+  folder, with nothing to say so. Mail now stays in progress, with *Not read on the last pass* and
+  the folder's name, as every other data type did, and as mail did on the appliance.
+
+- **A message without a Message-ID is read again after a fetch that failed.** Its folder's place
+  moved past it after one failure, so no later pass asked for it and nothing said it was missing.
+  It stands on *Failures* now, under its folder, is tried five times as any item is, and then waits
+  for a decision while the folder goes on.
+
+- **An item a listing could not read stands on *Failures*.** A contact or an event with no UID, a
+  repeating event whose changed occurrences Microsoft would not give, a file OneDrive or Dropbox
+  lists without its place: the listing left it out, and at most a log line said so. The pass records
+  it, by its name where there is one, tries it again with the next listings, and the Check counts it
+  as missing until it is copied or left behind. A copied file listed that way no longer counts as
+  missing on the old system. What an earlier version passed over is found when its folder, calendar
+  or address book is next read whole, which *Try again* on any item of the migration does.
+
+- **Contacts a server names without their cards are copied.** CardDAV lets a server name a contact
+  without sending it. The contact source passed those over and kept its place in the server's list:
+  a contact changed since kept its old copy, and an address book answered that way with one deleted
+  contact in it was never copied at all. It is read whole now whenever a server answers so, and once
+  for every address book whose place an earlier version kept.
+
 ### Security
 
 - **The public site says HTTPS only** (workplan 0158 D12). It sent no `Strict-Transport-Security`.
