@@ -116,7 +116,11 @@ describe('authenticate and authenticateSubject: no token, or one that is not our
       const got = await through(door, req);
       expect(got.passed).toBe(false);
       expect(got.status).toBe(401);
-      expect(got.body).toEqual({ error: 'not_signed_in', message: 'Missing or invalid Authorization header' });
+      expect(got.body).toEqual({
+        error: 'not_signed_in',
+        message: 'You are not signed in. Please sign in again. If you see this again, allow cookies for this site.',
+        messageNl: 'U bent niet aangemeld. Meld u opnieuw aan. Ziet u dit weer, sta dan cookies toe voor deze site.',
+      });
     }
   });
 

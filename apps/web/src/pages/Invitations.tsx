@@ -43,7 +43,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Mail, Check, X } from 'lucide-react';
-import { answerInvitation, fetchMe, type Invitation } from '../services/session.ts';
+import { answerInvitation, fetchMeSignedIn, type Invitation } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
 import { pageToReturnTo } from '../services/sign-in-ended.ts';
@@ -94,11 +94,12 @@ const Invitations: React.FC = () => {
     if (!signedIn) return;
     void (async () => {
       try {
-        const me = await fetchMe();
+        const me = await fetchMeSignedIn();
         setWaiting(me.invitations ?? []);
       } catch (err) {
+        // And not an empty list beside it: a list that was not read says
+        // nothing about what waits.
         setError(serverMessage(err));
-        setWaiting([]);
       }
     })();
   }, [signedIn]);
@@ -112,7 +113,7 @@ const Invitations: React.FC = () => {
       // Re-read rather than patch the list locally: accepting changes what this
       // subject may do, and the server is the only thing that knows what it
       // became. A client that guessed would be right until it was not.
-      const me = await fetchMe();
+      const me = await fetchMeSignedIn();
       // The name from the address, as the two sign-in doors derive it
       // (`Login.tsx`, `AuthCallback.tsx`): the sidebar showed the whole
       // address twice until the next sign-in.

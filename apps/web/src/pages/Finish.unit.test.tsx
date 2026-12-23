@@ -812,7 +812,7 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
       new PathEndingRefusedError({
         error: 'end_refused',
         refused: 'not_running',
-        message: "email is ended or kept once its migration has started, and this one is 'paused'.",
+        message: 'email is ended or kept once it has started, and it is paused now or has not started yet.',
       }),
     );
     renderScreen();
@@ -821,7 +821,7 @@ describe('force is offered only when the refusal explained it (0038 T1)', () => 
     fireEvent.click(screen.getByRole('button', { name: END_MAIL }));
     confirmEnd();
 
-    expect(await screen.findByText(/once its migration has started/)).toBeInTheDocument();
+    expect(await screen.findByText(/once it has started/)).toBeInTheDocument();
     expect(screen.queryByText(/anyway, leaving them behind/)).not.toBeInTheDocument();
   });
 });

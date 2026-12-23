@@ -37,6 +37,7 @@ const { fetchMeMock, answerMock, endSessionMock, leaveMock } = vi.hoisted(() => 
 
 vi.mock('../services/session.ts', () => ({
   fetchMe: fetchMeMock,
+  fetchMeSignedIn: fetchMeMock,
   answerInvitation: answerMock,
   endSession: endSessionMock,
   signOutAddress: () => '/api/session/end',
@@ -203,6 +204,31 @@ describe('joining', () => {
       email: 'marieke@jansen-partners.nl',
       name: 'marieke',
     });
+  });
+});
+
+describe('a list that could not be read', () => {
+  it.each([
+    ['en', 'We are at capacity.', 'Nothing is waiting for you.'],
+    ['nl', 'Wij zitten vol.', 'Er wacht niets op u.'],
+  ] as const)('says why, in %s, and does not say that nothing waits', async (locale, why, nothing) => {
+    signedIn(0);
+    const refusal = Object.assign(new Error('Request failed with status code 429'), {
+      isAxiosError: true,
+      response: { status: 429, data: { error: 'too_many', message: 'We are at capacity.', messageNl: 'Wij zitten vol.' } },
+    });
+    fetchMeMock.mockRejectedValue(refusal);
+    renderPage(locale);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(why);
+    expect(document.body.textContent).not.toContain(nothing);
+  });
+
+  it('and says that nothing waits when the list was read, and is empty', async () => {
+    signedIn(1);
+    fetchMeMock.mockResolvedValue(me({ invitations: [] }));
+    renderPage('nl');
+    expect(await screen.findByText('Er wacht niets op u.')).toBeInTheDocument();
   });
 });
 

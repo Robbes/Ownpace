@@ -239,6 +239,8 @@ describe('a refusal in words', () => {
       expect(nl, refusal.refused).not.toBe(en);
       if (refusal.refused !== 'not_found') expect(nl, refusal.refused).toMatch(/contacten/i);
       expect(nl, refusal.refused).not.toMatch(/\bcontact\b|item\(s\)/);
+      // And no state by its code: `paused` is no word on the screen.
+      if ('status' in refusal) for (const said of [en, nl]) expect(said).not.toContain(`'${refusal.status}'`);
     }
     expect(pathEndingRefusalReason({ refused: 'unresolved_failures', count: 1 }, 'file').nl).toMatch(
       /^1 item \(bestanden\) kon niet worden gemigreerd en wacht op uw beslissing\./,

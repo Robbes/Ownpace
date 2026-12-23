@@ -283,7 +283,7 @@ describe('the wiring around the gate', () => {
       expect(next, scheme).not.toHaveBeenCalled();
       expect(res.status, scheme).toHaveBeenCalledWith(401);
       expect((res as { body?: { message?: string } }).body?.message, scheme).toMatch(
-        /Missing or invalid Authorization header/,
+        /You are not signed in/,
       );
     }
   });

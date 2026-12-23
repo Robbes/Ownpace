@@ -1623,7 +1623,9 @@ Ask which one they keep. How the other ends depends on who else is in it:
 - **They are alone in it.** Close it with a window of `0`, as *Tenant offboarding* below says,
   once they have confirmed that it may go. This erases what the organisation holds here: its
   migrations, its connections and its reports. Nothing at their providers is touched. The hourly
-  purge, at :23, ends the membership with it; until then they are still in two.
+  purge, at :23, ends the membership with it; until then they are still in two. **One they closed
+  themselves, with days left to reopen it, counts until its purge too**, and a second close is
+  refused: reopen it first, then close it with `0`.
 - **They are its only owner, and others are in it.** Nothing here ends that one. Leave it as it
   is, and end the other.
 
@@ -2598,7 +2600,9 @@ to take a member's Google address, and that of everybody they helped, off
 Google's list of test users when their data is erased (privacy §6 and §9, Alpha
 conditions §10). The list is on the consent screen of live's Google project,
 and you keep the note of which address you entered for whom (workplan 0140 T0).
-Take this organisation's off. `./deploy/compose/idp-strays.sh --subject <sub>`,
+Take this organisation's off, but not one that the statement below still names
+after the purge: somebody who belongs to another organisation still needs it.
+`./deploy/compose/idp-strays.sh --subject <sub>`,
 without `--remove`, still says the address somebody signed in with. To find any
 you have no note of, ask after the purge which addresses the service still
 knows, as the database's owner:

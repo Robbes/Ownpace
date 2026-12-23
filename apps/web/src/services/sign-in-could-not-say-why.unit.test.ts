@@ -47,7 +47,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { AxiosRequestConfig } from 'axios';
 import apiClient, { signInClient } from './api.ts';
-import { fetchMe } from './session.ts';
+import { fetchMe, fetchMeSignedIn } from './session.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 
 /**
@@ -145,6 +145,15 @@ describe('a sign-in that fails can say why', () => {
 
     expect(seen[0]?.headers?.Authorization).toBeUndefined();
     expect(seen[1]?.headers?.Authorization).toBe('Bearer the-one-the-caller-meant');
+  });
+
+  it('bounces one on the invitations page too, which asks who is signed in for itself (2026-12-23)', async () => {
+    locationStub().pathname = '/invitations';
+    respondWith(401, { error: 'not_signed_in', message: 'You are not signed in.' });
+
+    await expect(fetchMeSignedIn()).rejects.toThrow();
+
+    expect(locationStub().href).toBe('/login');
   });
 
   it('STILL bounces a dead session on an ordinary screen', async () => {

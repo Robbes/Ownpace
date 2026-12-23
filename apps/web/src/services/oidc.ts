@@ -193,6 +193,20 @@ export interface SignInOptions {
 }
 
 /**
+ * The tab's own storage, for the two values below. A browser told to keep
+ * nothing for this site throws at the first touch, with a sentence of its own
+ * in its own language, and no sign-in can be completed there: the API's cookie
+ * is refused with it. So the page says what to allow (2026-12-23).
+ */
+function inTheTab<T>(touch: (storage: Storage) => T): T {
+  try {
+    return touch(sessionStorage);
+  } catch {
+    throw new Error(tActive('login.oidc.nothingKept'));
+  }
+}
+
+/**
  * Begin sign-in: mint a verifier, remember it, and leave for the issuer.
  *
  * The verifier and state live in `sessionStorage`, not `localStorage`, and that
@@ -215,8 +229,10 @@ export async function beginSignIn(
   const { authorization_endpoint } = await discover(config.issuer);
   const verifier = randomString();
   const state = randomString(16);
-  sessionStorage.setItem(VERIFIER_KEY, verifier);
-  sessionStorage.setItem(STATE_KEY, state);
+  inTheTab((tab) => {
+    tab.setItem(VERIFIER_KEY, verifier);
+    tab.setItem(STATE_KEY, state);
+  });
 
   const params = new URLSearchParams({
     client_id: config.clientId,
@@ -310,10 +326,12 @@ export async function completeSignIn(
   if (!config) throw new Error(tActive('login.providerNotBuilt'));
 
   const params = new URLSearchParams(search);
-  const verifier = sessionStorage.getItem(VERIFIER_KEY);
-  const expectedState = sessionStorage.getItem(STATE_KEY);
-  sessionStorage.removeItem(VERIFIER_KEY);
-  sessionStorage.removeItem(STATE_KEY);
+  const { verifier, expectedState } = inTheTab((tab) => {
+    const kept = { verifier: tab.getItem(VERIFIER_KEY), expectedState: tab.getItem(STATE_KEY) };
+    tab.removeItem(VERIFIER_KEY);
+    tab.removeItem(STATE_KEY);
+    return kept;
+  });
 
   // The issuer's own refusal, passed through rather than paraphrased: it says
   // things like `access_denied` that a person can act on.

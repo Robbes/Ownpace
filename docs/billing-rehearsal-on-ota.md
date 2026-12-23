@@ -26,9 +26,9 @@ it back.
 - **Mail is caught:** on the OTA stack every mail lands in Mailpit (*Mail: caught, not delivered* in
   [managed-bring-up.md](./managed-bring-up.md)), and `NOTIFY_TO` is set. The order confirmations and the
   operator's mails are part of what you check, there.
-- **Two organisations of your own on the stack**, each with you as owner: *Walk A*, which will order
-  month by month and then a year, and *Walk B*, which buys a year straight from Free. Neither may be a
-  tester's.
+- **Two organisations of your own on the stack**, each with a sign-in account of its own as owner,
+  since an account belongs to one organisation: *Walk A*, which will order month by month and then a
+  year, and *Walk B*, which buys a year straight from Free. Neither may be a tester's.
 
 Write down the time you start: every step below says which hourly task it waits for. The month task
 runs at **:23** past the hour, the push at **:41**.

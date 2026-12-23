@@ -23,7 +23,9 @@ would write it:
 
 The first two answer 409 `already_in_an_organisation`, *Join* in both languages with what to do.
 Somebody in two from before reads on those screens what is so and what to do, in their language.
-How one of the two ends is in the operator runbook, *Somebody in two organisations*.
+How one of the two ends is in the operator runbook, *Somebody in two organisations*. A closed
+organisation counts until its purge, since a reopen gives it back: *Join* says so, and the runbook
+says how to close one again at once.
 `one-organisation-per-account.integration.test.ts` holds each door on a real database, and the
 managed smoke asks the running API for a second grant and counts the organisations.
 
@@ -33,8 +35,12 @@ transport's own words for a refusal, *Request failed with status code 429*, and 
 of a fault. They say the API's sentence in the reader's language now, as the other screens do
 (`serverMessage`), and what goes wrong with the sign-in service has sentences of ours, in both. The
 screen that says *Your account is not part of an organisation yet* has *Sign out*, as every
-signed-in screen has. `scripts/a-caught-error-shown-as-it-is.unit.test.ts` finds the next page or
-component that shows a caught error as it is.
+signed-in screen has. *Invitations* asked who is signed in as the sign-in's own pages do, so a
+sign-in that had ended left somebody there, under *Nothing is waiting for you*; it goes to the
+sign-in page now, and a list that could not be read is not called empty. A browser that keeps
+nothing for this site is told what to allow, where it showed that browser's own English.
+`scripts/a-caught-error-shown-as-it-is.unit.test.ts` finds the next page or component that shows a
+caught error as it is.
 
 **2026-12-18, index pass (0147 T3):** T2's row says `access-requests.integration.test.ts` has *5
 cases, **not run***. That was true where the row was written, with no container runtime. CI's

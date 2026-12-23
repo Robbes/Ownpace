@@ -533,8 +533,8 @@ D6 asks for it at the door, so this is what the door has to do.
   (`apps/api/src/routes/access-requests.ts:574-608`). The owner's row is an invitation, bound
   to the request's address. The person becomes the owner on their first sign-in with an
   address that the sign-in service has verified (`:494-501`).
-- **An address that already owns an organisation** gets no second one, unless the operator
-  asks for it (`:555-569`).
+- **An address that already owns an organisation** gets no second one (`:555-569`; until
+  2026-12-23 the operator could ask for it).
 - **The yes mail goes out after the commit** (`:660-665`).
 - **Who decided may be left empty** (`decided_by`, `packages/managed/src/schema-managed.ts:370`),
   and the invitation's origin is *requested* (`:290`).

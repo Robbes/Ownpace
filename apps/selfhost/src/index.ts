@@ -122,7 +122,7 @@ import { serveUi, UI_MOUNT } from './static-ui.ts';
 import { setBrowserHeaders } from './what-a-browser-may-do.ts';
 import { landingPath, type LandingFacts } from './landing.ts';
 import { createVerifyRunner } from './verify-run.ts';
-import { fullStop, sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
+import { sentenceThenHint, writeFault, writeRefusal } from './write-refusal.ts';
 import { applianceOpener } from '@openmig/orchestration';
 import {
   destinationOpenersFromConfig,
@@ -4090,9 +4090,9 @@ export async function start(options: SelfhostOptions = {}): Promise<SelfhostHand
         const status = await mappingStatus(m);
         const transition = startTransition(status);
         if ('conflict' in transition) {
-          // Past the cutover: the API's code for the same refusal, and the
-          // sentence that was `error` (0182 T4).
-          return writeRefusal(res, 409, { error: 'after_cutover', message: fullStop(transition.conflict) });
+          // Past the cutover: the API's code and sentence for the same
+          // refusal (0182 T4).
+          return writeRefusal(res, 409, { error: 'after_cutover', ...messagePair(transition.conflict) });
         }
         if (transition.activate) {
           // Through the ledger's own door (0128 T5, slice 2a): the status, its

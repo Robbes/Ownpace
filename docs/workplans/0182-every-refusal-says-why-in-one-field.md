@@ -17,6 +17,10 @@ left it; these answers had no `messageNl`, or a screen did not read it.
   *Delete it here too* says the dictionary's Dutch for its code, as a run's list of the same rows
   does (`refusedDeletionWords`), and the English as served. A fault on our side is said as
   `answer.fault` there and on the link pages too, with its reference.
+- **And both halves say the same.** The English of *Start* after the switch and of *End* and *Keep
+  copying* on what does not run named the state by its code, and *Sync now* named a route. *Start*
+  has one sentence for both editions (`AN_ENDED_MIGRATION_IS_NOT_STARTED`), and a request nobody
+  signed in no longer speaks of a header.
 - **Still without a Dutch half, among others:** a data type that cannot be stopped or resumed, a
   change to a migration that is refused (`revision_refused`, `lifecycle_refused`,
   `cutover_refused`), a refused removal on *Moves*, and a migration that is not there. What an

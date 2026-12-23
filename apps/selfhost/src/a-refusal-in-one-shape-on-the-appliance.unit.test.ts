@@ -23,7 +23,12 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DELETION_CONFIRMATIONS, DISCOVERY_DOMAINS, FAILURE_CATEGORIES } from '@openmig/shared';
+import {
+  AN_ENDED_MIGRATION_IS_NOT_STARTED,
+  DELETION_CONFIRMATIONS,
+  DISCOVERY_DOMAINS,
+  FAILURE_CATEGORIES,
+} from '@openmig/shared';
 import { start, type SelfhostHandle } from './index.ts';
 
 const TENANT = '00000000-0000-4000-8000-000000001824';
@@ -280,6 +285,10 @@ describe('a refusal on the appliance, in the one shape (0182 T4)', () => {
 
     const again = await ask('POST', `/mappings/${MAPPING}/start`);
     expect(again.status).toBe(409);
-    expect(again.json).toEqual({ error: 'after_cutover', message: "Cannot start a mapping in 'done' state." });
+    expect(again.json).toEqual({
+      error: 'after_cutover',
+      message: AN_ENDED_MIGRATION_IS_NOT_STARTED.en,
+      messageNl: AN_ENDED_MIGRATION_IS_NOT_STARTED.nl,
+    });
   });
 });

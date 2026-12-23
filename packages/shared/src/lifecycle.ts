@@ -88,6 +88,16 @@ export const A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED: Bilingual = {
 };
 
 /**
+ * *Start* on a migration that ended, switched over or is doing so, on both
+ * editions. One sentence for the three states, and no state's code in it: a
+ * person reads it (2026-12-23; the English named the code until then).
+ */
+export const AN_ENDED_MIGRATION_IS_NOT_STARTED: Bilingual = {
+  en: 'This migration has ended or switched over, or is switching over now, so it cannot be started again.',
+  nl: 'Deze migratie is beëindigd of overgestapt, of is nu aan het overstappen, en kan dus niet opnieuw worden gestart.',
+};
+
+/**
  * After cutover, the source is no longer the authority on what exists.
  *
  * Workplan 0117 **D4**, owner 2026-09-09: *"indeed, after cutover the source is
@@ -696,12 +706,12 @@ export function updateTransition(
   return { apply: true, from, to };
 }
 
-export type StartTransition = { readonly activate: boolean } | { readonly conflict: string };
+export type StartTransition = { readonly activate: boolean } | { readonly conflict: Bilingual };
 
 /** Decide what "Start migration" does for a mapping currently in `status`. */
 export function startTransition(status: string): StartTransition {
   if (isAfterCutover(status)) {
-    return { conflict: `Cannot start a mapping in '${status}' state` };
+    return { conflict: AN_ENDED_MIGRATION_IS_NOT_STARTED };
   }
   // Activate only if not already active (idempotent second click).
   return { activate: status !== 'active' };

@@ -33,6 +33,7 @@ const { fetchMeMock, answerMock, leaveMock, completeMock, listMock, peopleMock }
 
 vi.mock('../services/session.ts', () => ({
   fetchMe: fetchMeMock,
+  fetchMeSignedIn: fetchMeMock,
   answerInvitation: answerMock,
   startSession: vi.fn(async () => undefined),
   endSession: vi.fn(async () => undefined),
@@ -60,9 +61,11 @@ const LANGUAGES: Locale[] = ['en', 'nl'];
 const IN_ONE_ALREADY = {
   en:
     'Your account already belongs to an organisation, and for now an account can belong to only one. ' +
+    'One that you closed counts until its data is deleted. ' +
     'Nothing was changed. Please contact us if you want to belong to this one instead.',
   nl:
     'Uw account hoort al bij een organisatie, en voorlopig kan een account maar bij één organisatie horen. ' +
+    'Een organisatie die u hebt gesloten, telt mee tot de gegevens ervan zijn verwijderd. ' +
     'Er is niets gewijzigd. Neem contact met ons op als u in plaats daarvan bij deze organisatie wilt horen.',
 };
 const IN_MORE_THAN_ONE = {

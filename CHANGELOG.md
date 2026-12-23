@@ -244,7 +244,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   access* on a request, the first sign-in after a grant and the statement `operator.sh` prints each
   refuse it before anything is written, as a recommendation's code did already. The first two answer
   409 `already_in_an_organisation`, and the invitation page says why and what to do, in English and
-  Dutch. *Create a second organisation* is gone from the access queue, and
+  Dutch: an organisation somebody closed counts until its data is deleted. *Create a second
+  organisation* is gone from the access queue, and
   `alsoCreateSecondOrganisation` does nothing. Somebody in two from before reads on those screens
   what is so and what to do, in their language. **For the operator:** how one of the two ends is in
   the runbook, *Somebody in two organisations*.
@@ -446,21 +447,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   most. The first request after that sent the browser to the sign-in page without a word, and
   whoever signed in again was on the list of migrations, wherever they had been. The sign-in page
   now says that the sign-in has ended, and signing in leads back to the page they were on: only for
-  the same person, in the same tab, and only to a page of this app.
+  the same person, in the same tab, and only to a page of this app. *Invitations* goes there too: it
+  told somebody whose sign-in had ended that nothing was waiting for them.
 
 - **The first screens say why, in the reader's language** (0093). *Request access*, sign-in, the
   page after it and *Invitations* showed the transport's own words for a refusal, *Request failed
   with status code 429*, and lost the reference of a fault on our side. They say the API's sentence
-  now, and what goes wrong with the sign-in service has sentences of ours, in both languages. The
-  screen for an account in no organisation has *Sign out*. A guard finds the next page or component
-  that shows a caught error as it is.
+  now, and what goes wrong with the sign-in service has sentences of ours, in both languages, a
+  browser that keeps nothing for this site among them. The screen for an account in no organisation
+  has *Sign out*. A guard finds the next page or component that shows a caught error as it is.
 
 - **Refusals that a Dutch reader met in English are in Dutch** (0182). *Start* after the switch,
   after a withdrawal and while a permission or a password is missing; *Sync now* on a paused
   migration and after a withdrawal; *End* and *Keep copying*, the refusal over open failures among
   them; the default sentence of a hold; and a refused *Delete it here too*. Five places that did
   get the Dutch and showed the English beside it read it now. A fault on our side is in Dutch on the
-  link pages and in the queues too, with its reference.
+  link pages and in the queues too, with its reference. The English of *Start*, *Sync now*, *End* and
+  *Keep copying* named a state by its code, or a route; it says what the Dutch says now.
 
 - **The Alpha guide says what Google's *Access blocked* means** (0144 T1), in the section the app
   links above the first Google sign-in: most likely the address is not on Google's list of test
