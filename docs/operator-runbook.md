@@ -2287,6 +2287,15 @@ One unmigratable item does not stop its domain: the pass records it, steps over
 it and carries on. Failures are retried automatically for 5 attempts, then park
 and wait for a person.
 
+Two kinds of item stand here since 2026-12-23 that no queue showed before: a
+message without a Message-ID whose body could not be fetched, and an item the
+source's listing named and could not read (a contact or an event with no UID, a
+series whose exceptions the server refused, a file listed without its folder).
+Neither has a key of its own yet, so `{hash}` is one made from the source's own
+reference for it, and the row closes by itself once the item is read. What was
+passed over before that date is found when its folder is next listed whole, which
+a *retry* of any failure of the migration does.
+
 | Where | What it tells you |
 |---|---|
 | `GET /status` | `itemsRetrying` and `itemsNeedingDecision` per domain |
@@ -2565,7 +2574,11 @@ removed:
 1. **Positive evidence only.** `reported` or `trashed` — never `inferred`,
    however many passes an absence has repeated. Absence has innocent causes
    that all look identical, and acting on it is the one thing this feature
-   must never do.
+   must never do. And never for an item that is also on record in a second place
+   under the same key (an entry on *Moves* that has no *apply*): one mail in
+   *Inbox* and in *Sent* is one copy here, so binning the one says nothing of the
+   other. The queue does not list such an item, and a press on one from an older
+   page is refused as `not_confirmed` (2026-12-23).
 2. **This tool wrote it.** Only a `copied` or `updated` item is ours to
    remove. An `adopted` item was on the target before this migration ever ran,
    and hard rule 2 forbids touching it.
@@ -2690,13 +2703,17 @@ they fall back to the inferred path. A UID that is deleted and re-created moves 
 a new href, and its row keeps the old one — likewise a fall back to the weaker
 signal, not a wrong answer.
 
-The bin scan reports a message that exists in **both** the bin and a live folder,
-if the live copy was not listed on that pass — a cursor-limited listing shows only
-what changed. The same Message-ID in two folders is ordinary on plenty of servers,
-so this does happen. Nothing is removed either way, and it corrects itself: the
-next pass that lists that message for any reason clears the claim. The alternative
-was to require a complete listing of the whole mailbox before believing anything,
-which in production would mean the signal fired on the first pass and never again.
+A message in the bin can also be alive in a folder: the same Message-ID in two
+folders is ordinary on plenty of servers. The bin scan passes over one that is on
+record in a second folder (an entry on *Moves*) or that this pass saw alive, and
+over IMAP a pass sees every message a folder holds, new or not. A claim made
+before 2026-12-23, or since proved wrong, is taken back at the end of the next pass
+that lists a folder. One case is left, over Microsoft Graph and in a 90-day
+migration, whose listings name only what changed: a copy of a message, made and put
+in the bin between two passes, reads as the message itself binned. Nothing is
+removed without a press, and *keep* answers it. The alternative was to require a
+complete listing of the whole mailbox before believing anything, which over Graph
+would mean the signal fired on the first pass and never again.
 
 Scanning the mail bin depends on it being **out of scope**. If you set
 `excludeSpecialUse: []` so that Deleted Items is migrated as content, it stops
@@ -2770,9 +2787,12 @@ Two answers for every move, and a third that exists only for one kind:
 - **keep** (`POST /mappings/{id}/moves/{hash}/keep`) — the target's layout is
   fine; stop reporting this one. If you want the target to match, move the item
   yourself in the target system first, then keep.
-- **nothing** — a move that is undone on the source drops off the list by itself
-  on the next pass. Moving the same item somewhere *else* reopens it, because
-  agreeing to one arrangement is not agreeing to the next.
+- **nothing** — a move that is undone on the source drops off the list by itself,
+  on the next pass that can tell. An event or a contact put back under the address
+  it had before is listed there as one that never left, so its entry stays until its
+  other calendar or address book is listed whole; *keep* closes it before that.
+  Moving the same item somewhere *else* reopens it, because agreeing to one
+  arrangement is not agreeing to the next.
 - **apply** (`POST /mappings/{id}/moves/{hash}/apply`) — offered on a
   **relocation only**: a file whose move or rename changed its path-shaped
   natural key, so the same bytes are already on the target under the new one
@@ -2804,7 +2824,9 @@ pass that first sees the move has already copied the file to its new path — th
 target then holds both, and the old one is what `from` points at (and what
 **apply** removes, once you decide that). For **mail**, a
 message that genuinely lives in two folders looks exactly like one that moved;
-the pass cannot tell them apart, which is why it reports rather than acts.
+the pass cannot tell them apart, which is why it reports rather than acts. While
+the entry stands, open or kept, the message is not offered on *Deleted on the old
+system*, whatever happens to one of the two: the copy here is the only one of both.
 
 ## Finishing a migration — cutover and cleanup
 

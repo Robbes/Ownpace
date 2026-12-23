@@ -27,6 +27,9 @@ const emptyLedger = {
   // file-domain scan to look for moves, and a stub without it fails the pass
   // with a TypeError that reads like a source error.
   placedItems: async () => [],
+  // And it claims no deletion, which the end of a pass reads back.
+  listDeletions: async () => [],
+  listFailures: async () => [],
 } as unknown as Ledger;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));

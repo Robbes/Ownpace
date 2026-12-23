@@ -88,6 +88,23 @@ export interface ListOptions {
   readonly keywordCursor?: SyncCursor;
 }
 
+/**
+ * An item a listing FOUND and could not turn into one to copy (2026-12-23):
+ * what the pass records its failure with. See `CalendarSource.listSince`.
+ */
+export interface UnreadableItem {
+  /**
+   * The source's own reference for it: the text the item's row would carry as
+   * its `sourceRef`. Its failure is recorded under this (`keylessItemHash`), and
+   * closed by it once a listing can read the item.
+   */
+  readonly ref: string;
+  /** What its owner calls it, where the listing could still read that. */
+  readonly name?: string | undefined;
+  /** Why it could not be read: what was thrown, or an error with the source's own sentence. */
+  readonly error: unknown;
+}
+
 /** A source mailbox the engine reads from. READ-ONLY. */
 export interface SourceConnector {
   /** Enumerate folders with special-use detection (RFC 6154). */
@@ -181,6 +198,21 @@ export interface SourceConnector {
      */
     keywordChanges?: ReadonlyArray<MailItem>;
     /**
+     * The Message-IDs of the messages this folder still holds that `items`
+     * leaves out, because an earlier pass listed them (below the cursor),
+     * changed since or not. Asked one thing: whether a message that is also in
+     * the bin, or that the source reported removed from another folder, is
+     * alive somewhere. Never copied, and never counted.
+     *
+     * The IMAP source fills it: its listing fetches the whole folder on every
+     * pass, and until 2026-12-23 it dropped what it saw below the cursor, so a
+     * claim that a live message was deleted was never taken back. A message
+     * flagged `\Deleted` is left out: its owner deleted it, whatever the client
+     * still shows. Absent from a listing that did not see the whole folder
+     * (Graph's delta, a window's), which is "not known", never "not here".
+     */
+    alsoHere?: ReadonlyArray<string>;
+    /**
      * The keyword cursor to keep once every change in `keywordChanges` is
      * settled: the mailbox's HIGHESTMODSEQ as the listing found it, with its
      * UIDVALIDITY. Only from a source with CONDSTORE.
@@ -255,8 +287,8 @@ export interface CalendarSource {
      *
      * NOT the same thing as mail's `unkeyable`, and the difference is the
      * whole point: an unkeyable message is still migrated, under a key the
-     * sync generates. An unreadable item is LOST. Counting them in one field
-     * would let discovery report a lost item as a carried one.
+     * sync generates. An unreadable item is NOT COPIED. Counting them in one
+     * field would let discovery report a lost item as a carried one.
      *
      * The mail connector settled the rule this exists to keep (see
      * `SourceConnector.listSince`): *"Skipping is honest exactly when the same
@@ -273,6 +305,15 @@ export interface CalendarSource {
      * legitimate, not a blind spot being hidden.
      */
     unreadable?: number;
+    /**
+     * The same items, each by the source's own reference for it, as many as
+     * `unreadable` says. The pass records each as a failure of that item
+     * (2026-12-23): on Failures by its name, tried again with the next listings
+     * up to the limit every item has, and counted by the Check. Until then no
+     * pass looked at the count, so what a listing left out was missing from the
+     * copy with nothing to say so.
+     */
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /**
      * Source hrefs the server reported as REMOVED on this poll (RFC 6578).
      *
@@ -323,8 +364,8 @@ export interface ContactSource {
      *
      * NOT the same thing as mail's `unkeyable`, and the difference is the
      * whole point: an unkeyable message is still migrated, under a key the
-     * sync generates. An unreadable item is LOST. Counting them in one field
-     * would let discovery report a lost item as a carried one.
+     * sync generates. An unreadable item is NOT COPIED. Counting them in one
+     * field would let discovery report a lost item as a carried one.
      *
      * The mail connector settled the rule this exists to keep (see
      * `SourceConnector.listSince`): *"Skipping is honest exactly when the same
@@ -341,6 +382,8 @@ export interface ContactSource {
      * legitimate, not a blind spot being hidden.
      */
     unreadable?: number;
+    /** The same items, each by its reference. See `CalendarSource.listSince`. */
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /** Hrefs the server reported as removed. See `CalendarSource.listSince`. */
     removed?: ReadonlyArray<string>;
     /** Items the marker set aside. See `SourceConnector.listSince`. */
@@ -414,8 +457,8 @@ export interface FileSource {
      *
      * NOT the same thing as mail's `unkeyable`, and the difference is the
      * whole point: an unkeyable message is still migrated, under a key the
-     * sync generates. An unreadable item is LOST. Counting them in one field
-     * would let discovery report a lost item as a carried one.
+     * sync generates. An unreadable item is NOT COPIED. Counting them in one
+     * field would let discovery report a lost item as a carried one.
      *
      * The mail connector settled the rule this exists to keep (see
      * `SourceConnector.listSince`): *"Skipping is honest exactly when the same
@@ -432,6 +475,8 @@ export interface FileSource {
      * legitimate, not a blind spot being hidden.
      */
     unreadable?: number;
+    /** The same items, each by its reference. See `CalendarSource.listSince`. */
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     /**
      * Source refs the service REPORTED as deleted on this poll.
      *
@@ -2076,6 +2121,9 @@ export interface Ledger {
    * row that says it belongs to a different object is left alone. Anything that
    * reached the target is never touched here. Returns each superseded row with
    * the key that took over from it.
+   *
+   * Also how a failure recorded before its item had a key is closed once it has
+   * one (`keylessItemHash`, 2026-12-23): that hash is the former name.
    */
   supersedeFormerNames(
     tenantId: TenantId,
@@ -2203,11 +2251,22 @@ export interface Ledger {
     domain: DiscoveryDomain,
     naturalKeyHash: string,
   ): Promise<void>;
-  /** Items the source has stopped showing — confirmed ones first. */
+  /**
+   * Items the source has stopped showing — confirmed ones first.
+   *
+   * An open claim on an item the source also holds elsewhere counts for
+   * nothing (`isAlsoElsewhere`): it is no evidence, so a row that has nothing
+   * else is not listed. Every reader asks here (the queue, the digests, the
+   * mass-deletion breaker), so a claim made before that rule stops counting
+   * everywhere at once, without waiting for a pass.
+   *
+   * `everyClaim` lists those too. For the pass, which takes them back.
+   */
   listDeletions(
     tenantId: TenantId,
     mappingId: MappingId,
     domain?: DiscoveryDomain,
+    options?: { readonly everyClaim?: boolean },
   ): Promise<ItemDeletion[]>;
   /**
    * The copies on the target that an earlier export policy left, still ours
@@ -2297,6 +2356,30 @@ export type FailureAction = 'retry' | 'accept';
  * answer.
  */
 export const MAX_ITEM_ATTEMPTS = 5;
+
+/**
+ * Does the old system also hold this item somewhere other than where its copy
+ * was made from? A pass listed it in a second collection under the same key and
+ * wrote that on its row (`recordMove`): a mail in *Inbox* and in *Sent*, an
+ * event in two calendars.
+ *
+ * WHILE THAT IS ON RECORD, NOTHING SAYS THE ITEM IS GONE (2026-12-23). A bin,
+ * or a removal the source reports, is about one place, and the row knows only
+ * the first: its folder, its handle. The item may be alive in the second, whose
+ * listing names it no more once it is behind the cursor. So no deletion is
+ * claimed for such a row, a claim made before counts for nothing, and no press
+ * removes its copy, which is the only one there is and which no later pass
+ * makes again. Refusal 5 of `resolveReportedRemovals` (workplan 0164 T2), read
+ * wherever a claim is made, shown or acted on.
+ *
+ * Not a file that was renamed (`movedToNaturalKeyHash`): a file's key is its
+ * path, so its new name has a row, and a copy, of its own.
+ */
+export function isAlsoElsewhere(
+  row: Pick<LedgerRecord, 'movedToCollection' | 'movedToNaturalKeyHash'>,
+): boolean {
+  return row.movedToCollection !== undefined && row.movedToNaturalKeyHash === undefined;
+}
 
 /**
  * Does this ledger status mean the item IS on the target?

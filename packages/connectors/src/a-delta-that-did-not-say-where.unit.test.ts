@@ -37,7 +37,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { GraphDriveSource } from './graph-drive-source.ts';
-import type { OAuth2Token, TokenProvider } from '@openmig/shared';
+import type { OAuth2Token, TokenProvider, UnreadableItem } from '@openmig/shared';
 import { setLogLevel, resetLogLevel } from '@openmig/shared';
 
 const GRAPH = 'https://graph.microsoft.com/v1.0/me';
@@ -153,6 +153,7 @@ async function listEveryFolder(source: GraphDriveSource) {
     paths: string[];
     sizes: number[];
     unreadable?: number;
+    unreadableItems?: ReadonlyArray<UnreadableItem>;
     listedElsewhere?: number;
   }> = [];
   for (const folder of await source.listFolders()) {
@@ -162,6 +163,7 @@ async function listEveryFolder(source: GraphDriveSource) {
       paths: listing.items.map((i) => i.item.path),
       sizes: listing.items.map((i) => i.item.size),
       ...(listing.unreadable !== undefined ? { unreadable: listing.unreadable } : {}),
+      ...(listing.unreadableItems !== undefined ? { unreadableItems: listing.unreadableItems } : {}),
       ...(listing.listedElsewhere !== undefined ? { listedElsewhere: listing.listedElsewhere } : {}),
     });
   }
@@ -280,6 +282,9 @@ describe('a file the walk cannot place yet', () => {
 
     expect(at['']!.unreadable).toBe(1);
     expect(at['/Photos']!.unreadable).toBeUndefined();
+    // By name, under the id its row would record (2026-12-23), for the pass to record.
+    expect(at['']!.unreadableItems).toEqual([{ ref: 'f-stray', name: 'stray.txt', error: expect.any(Error) }]);
+    expect(at['/Photos']!.unreadableItems).toBeUndefined();
     // Still evidence the read returned something for others: the drive's
     // other three files, and the stray.
     expect(at['/Photos']!.listedElsewhere).toBe(4);

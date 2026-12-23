@@ -52,6 +52,9 @@ const emptyLedger = {
   // stub missing a method the loop uses fails the whole pass with a TypeError
   // that reads like the item's own error.
   placedItems: async () => [],
+  // And it claims no deletion, which the end of a pass reads back.
+  listDeletions: async () => [],
+  listFailures: async () => [],
   recordFailure: async (r: unknown, error: string) => ({
     ...(r as Record<string, unknown>),
     attemptCount: 1,
