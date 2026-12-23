@@ -2,7 +2,32 @@
 
 > **In one line:** A deployment-carried Entra client and consent button for Microsoft 365: the `microsoft` provider account kind, read-only delegated Graph scopes for mail, calendar, contacts, OneDrive and To Do, Graph refusals, the Test probe, the managed smoke.
 
-## Status — 2026-09-06 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a deletion at Microsoft is read as one, and a change link Microsoft no longer takes
+starts that folder again.** Built, in review as a draft pull request, for both editions, since the
+appliance reads through the same classes. Against Microsoft's documented wire shape
+(`https://learn.microsoft.com/en-us/graph/delta-query-overview` and the pages for contacts, messages
+and drive items, read 2026-12-23), not yet against a live account.
+
+- **Contacts.** Graph names a deleted contact by its id and `@removed`. `graph-contacts-source.ts`
+  never read it, so the entry became a card named *Unknown*: written as a new contact when the
+  contact was made and deleted between two passes, or over the copy when an address table rewrites
+  one, and the deletion was reported nowhere. It is no card now. It is reported by the path its copy
+  was recorded under, so the pass finds the row and the Deletions queue asks the owner; nothing is
+  written to or removed from the destination by itself. *Unknown* cards made before stay until
+  somebody removes them.
+- **Mail and files** read their removals already. **Calendars** are listed whole on every pass,
+  because v1.0's change feed covers a range of dates only, and an event the next whole listing
+  misses is reported. **To Do** lists are read whole too and keep no record of what was there, so a
+  task deleted in To Do is still not reported.
+- **The link** (`graph-delta.ts`): contacts, mail and files store the link a reading ended on. A 410,
+  a 400, a 404, or a 4xx that names the token (`syncStateNotFound`, `resync…`) says it is no longer
+  taken; every later pass asked with it again, and that folder or drive was never read again. It is
+  dropped now, and the collection read from its beginning in the same pass, once, as a calendar
+  server's refused sync token is. What was copied is not copied twice, what is missing from that
+  reading is not taken as deleted, and what was deleted while the link was dead is not reported: the
+  log says so. A refusal of the account, a limit or an outage keeps the link.
 
 **The third live Test was GREEN, and read one thing wrong (2026-09-06, 21:00).** After #832 the
 owner's Test answered "Connected. 3 calendars visible. Can carry: Email ✓ 8 folders · Calendar ✓

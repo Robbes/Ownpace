@@ -52,8 +52,8 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 
 Wat Nextcloud zelf antwoordt, toont deze dienst woordelijk, in de taal van de server; meestal is dat Engels.
 
-- **`PROPFIND failed with status 401`**: Nextcloud weigert de gebruikersnaam of het wachtwoord. Controleer beide. Is het app-wachtwoord ingetrokken, maak dan een nieuw.
-- **`PROPFIND failed with status`** met een ander getal: het adres leidt niet naar de DAV-root van uw Nextcloud. Controleer of **DAV-basis-URL** eindigt op `/remote.php/dav`.
+- **De server accepteerde deze inloggegevens niet.** Nextcloud weigert de gebruikersnaam of het wachtwoord. Controleer beide. Is het app-wachtwoord ingetrokken, maak dan een nieuw.
+- **De server antwoordde** met een getal, zoals 404: het adres leidt niet naar de DAV-root van uw Nextcloud. Controleer of **DAV-basis-URL** eindigt op `/remote.php/dav`.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
 - **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterd adres getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe.
 

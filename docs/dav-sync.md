@@ -279,6 +279,14 @@ a person (`markNeedsDecision`) rather than trying four more times: a limit answe
 every pass. `classifyFailure` reads `status 413` and its three reason phrases as `target_refused`
 for every other writer.
 
+**Rule**: a `507 Insufficient Storage` is a destination with no room left (since 2026-12-23). The
+calendar and contact writers state `target_full`, `classifyFailure` reads it as that for every
+other writer at the destination, and it is answered once: RFC 4918 §11.5 says the request *"MUST
+NOT be repeated until it is requested by a separate user action"*, and the writers sent it five
+times. The screens say the destination is full and what to do about it. The item is asked again on
+later passes, as any refused item is, so a destination with room again takes it. A provider's limit
+for a day keeps `quota_exceeded`, which resumes by itself.
+
 Not done: resuming a partial upload across passes (each attempt starts from the first piece), and
 stopping mid-file at the pass deadline (it is checked between items).
 
@@ -327,8 +335,10 @@ imported *history* is quiet there by its own design; future events are not.
 
 ## Reliability
 
-`CalDAVTargetWriter`, `CarddavTargetWriter` and `WebDAVTargetWriter` retry a write up to 3 times
-with a linear backoff (250 ms × attempt) when the server returns **5xx**.
+`CalDAVTargetWriter`, `CarddavTargetWriter` and `WebDAVTargetWriter` retry a write through
+`dav-retry.ts`: up to five attempts, each wait twice the last with some jitter, when the server
+returns **5xx**, 423 or 429. Two 5xx are final at the first answer: 501, which says the server does
+not do this, and 507, which says it is full (above).
 
 This exists for a specific, observed reason rather than as general resilience: Nextcloud defaults
 to **SQLite**, a single-writer database that genuinely returns
@@ -336,7 +346,7 @@ to **SQLite**, a single-writer database that genuinely returns
 same account concurrently (confirmed live during 0011 T7). The lock is transient, so a short
 backoff is the proportionate fix — cheaper than requiring every demo deployment to run Postgres.
 
-Anything that is not a 5xx, and anything still failing after the retries, is **surfaced verbatim**
+Anything else, and anything still failing after the retries, is **surfaced verbatim**
 and counted in `failed` — never swallowed into an empty result (hard rule 9).
 
 ## Testing

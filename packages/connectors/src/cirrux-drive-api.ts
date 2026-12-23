@@ -449,7 +449,7 @@ export class CirruxDriveApi {
 function categoryOf(status: number, code: string | undefined): Parameters<typeof withFailureCategory>[0] {
   if (status === 401) return 'auth_expired';
   if (status === 429) return 'rate_limited';
-  if (code === 'storage_limit_exceeded') return 'quota_exceeded';
+  if (code === 'storage_limit_exceeded') return 'target_full';
   if (status === 413 || code === 'file_too_large') return 'too_large';
   if (status >= 500) return 'network';
   return 'target_refused';

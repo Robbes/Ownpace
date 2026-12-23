@@ -38,7 +38,7 @@ Is het account van een collega, een familielid of een klant, dan hebt u diens wa
 
 ## Als de test iets meldt {#when-test-says}
 
-- **De server op … antwoordde 401. Is bereikbaar en weigerde de inloggegevens.** De gebruikersnaam of het wachtwoord klopt niet. Controleer beide, of maak een nieuw app-wachtwoord.
+- **De server accepteerde deze inloggegevens niet. Controleer ze en test opnieuw. De server op … antwoordde 401.** De gebruikersnaam of het wachtwoord klopt niet. Controleer beide, of maak een nieuw app-wachtwoord.
 - **De server op … antwoordde** met een ander getal, gevolgd door **Controleer de host en poort van het doel.** Op dat adres antwoordt geen JMAP-server. Controleer **Host** en **Poort**.
 - **Geen antwoord binnen 20 seconden.** De test zegt dat.
 - **Een mislukte test begint opnieuw.** **Opnieuw proberen** haalt het account weg dat de mislukte test bewaarde en opent het formulier weer met wat u typte, zodat een verbeterde **Host** of **Poort** getest wordt zoals getypt. Verwijder op de pagina **Accounts** het account dat mislukte, en voeg het opnieuw toe.

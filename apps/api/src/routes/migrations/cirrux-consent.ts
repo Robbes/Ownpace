@@ -115,6 +115,10 @@ export const CIRRUX_CONSENT_FOR_THE_OWNER = {
     en: `The answer that came back was not from Cirrux, so nothing was stored. Press Connect Cirrux Drive again. ${ON_OUR_SIDE.en}`,
     nl: `Het antwoord dat terugkwam was niet van Cirrux, dus er is niets opgeslagen. Druk opnieuw op Cirrux Drive verbinden. ${ON_OUR_SIDE.nl}`,
   },
+  startedByAnother: {
+    en: 'This sign-in was started by somebody who is not signed in to Ownpace in this browser, so nothing was stored. Sign in to Ownpace here, and press Connect Cirrux Drive again.',
+    nl: 'Deze aanmelding is begonnen door iemand die in deze browser niet bij Ownpace is aangemeld, dus er is niets opgeslagen. Meld u hier aan bij Ownpace en druk opnieuw op Cirrux Drive verbinden.',
+  },
   noAccount: {
     en: 'The Cirrux account this sign-in was for is not on your Accounts page any more, so nothing was stored.',
     nl: 'Het Cirrux-account waarvoor deze aanmelding was, staat niet meer op uw pagina Accounts, dus er is niets opgeslagen.',

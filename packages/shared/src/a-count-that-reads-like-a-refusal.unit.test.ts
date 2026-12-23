@@ -15,7 +15,8 @@
  * Those numbers now count only as a status, in the words this codebase writes
  * one with (`with status 412`, `HTTP 412`, `answered 403`, `Drive API 403
  * for`, `(403):`, `(MKCOL 403);`), or by their reason phrase (`412
- * Precondition Failed`).
+ * Precondition Failed`). A 507 is read the same way, and since 2026-12-23 as a
+ * destination that is full (`target_full`).
  */
 
 import { describe, it, expect } from 'vitest';
@@ -43,11 +44,20 @@ describe('a status still is, in every way this codebase writes one', () => {
     ['"answered"', 'OCS answered 403: the share could not be made'],
     ["an API's own word", 'Box API 409 for https://api.box.com/2.0/folders/0/items: item_name_in_use'],
     ['in parentheses, before a colon', 'Dropbox refused the export of "notes.paper" as markdown (409): too_large'],
-    ['beside the method that was refused', '[carddav] no address book can be made for Friends (MKCOL 507); left for later'],
+    ['beside the method that was refused', '[carddav] no address book can be made for Friends (MKCOL 409); left for later'],
     ["422's reason phrase", '422 Unprocessable Content'],
-    ["507's reason phrase", '507 Insufficient Storage'],
   ])('%s', (_what, message) => {
     expect(classifyFailure(message)).toBe('target_refused');
+    expect(classifyFailure(message, 'source')).toBe('source_refused');
+  });
+
+  it.each([
+    ['"with status"', 'PUT failed for /Photos/a.jpg with status 507: '],
+    ['"HTTP"', 'JMAP Email/import failed: HTTP 507 - about:blank'],
+    ['beside the method that was refused', '[carddav] no address book can be made for Friends (MKCOL 507); left for later'],
+    ['its reason phrase', '507 Insufficient Storage'],
+  ])('a 507 as a destination that is full: %s', (_what, message) => {
+    expect(classifyFailure(message)).toBe('target_full');
     expect(classifyFailure(message, 'source')).toBe('source_refused');
   });
 });

@@ -1465,7 +1465,8 @@ export class CalDAVTargetWriter implements CalendarTargetWriter, TargetReindexer
       // write that worked) the collection is asked what it accepts, and the
       // sentence says which component was written and which the target takes.
       throw withFailureCategory(
-        'target_refused',
+        // No room left there (507) is not a refusal: its way out is to make some.
+        response.status === 507 ? 'target_full' : 'target_refused',
         // The write did not happen and the destination is where to look. Stated
         // rather than left to the regex, because this throw site has already
         // branched on why — see stated-failure-category.ts. The 400 that

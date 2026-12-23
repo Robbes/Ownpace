@@ -2,7 +2,32 @@
 
 > **In one line:** Cirrux, a Dutch workspace hosted in Frankfurt, as a place to migrate into: mail, calendars, contacts and tasks over the IMAP and DAV servers it publishes, and files into its Drive through its own OAuth API, a sign-in a person adds to the account.
 
-## Status — 2026-11-25 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: how long a refresh waits, who finishes a sign-in, and a full pool.** Built, in
+review as a draft pull request; nothing of it has run against Cirrux yet.
+
+1. **A refresh waits a minute at most.** `cirrux-token-provider.ts` slept for as long as a `429`'s
+   `Retry-After` named, inside the row's lock, so a pass could sleep for as long as the other side
+   said. A minute or less is waited out as before, the cap `rate-limit-once.ts` gives Google's and
+   Microsoft's; a longer ask keeps the token, frees the row and fails the files as `rate_limited`,
+   saying how many minutes were asked for, and the next pass tries again. A `Retry-After` of zero
+   gets the short growing pause an absent one gets. `two-refreshes-one-token` slept an hour, by a
+   fake clock, before.
+2. **The sign-in is finished by the member who began it.** The callback stores the grant itself, so
+   it now asks who is signed in in the browser Cirrux sent back (`signedInMember` in
+   `middleware/auth.ts`, from the session cookie of 0158 T2), before the code is exchanged: the
+   member who pressed the button, still in that organisation, or nothing is stored and the page says
+   so in the language the press was in (`startedByAnother`). Google, Microsoft and Dropbox hand
+   their answer to the window that asked, where whoever is signed in stores it. A person's link
+   signs nobody in and stays bound as 0174 §4.4 says. The cookie is `SameSite=Lax` and arrives on
+   the way back from another site, seen in Chromium with a page and a form on another origin.
+   `API_URL` has to be the app's own address, which it is by the bring-up.
+3. **A full pool is `target_full`** (0110), not a refusal: *The destination is full…*, where the
+   list of causes of `target_refused` stood.
+
+Also corrected here: the feature matrix still said no Cirrux mailbox had been reached. Contacts and
+calendars ran on 2026-11-19 and 2026-11-20 (T2, below), and are ✅ there (T4); mail and tasks wait.
 
 **2026-11-25: Cirrux's own API, read for whether one sign-in could carry mail, calendars,
 contacts and tasks too.** The owner asked whether the OAuth sign-in Cirrux Drive uses (PKCE, T4)
@@ -304,7 +329,7 @@ discovery from the host's root finds the calendars is the first thing T2 measure
 | T1 The `cirrux` destination | builder | 🔨 **Built 2026-11-19** | §3. Every host and port from `https://cirrux.co/help/setup` and `https://cirrux.co/help/calendar`; the DAV base URL left empty because no path is published. |
 | T2 The first live Test and migration | owner | 🔨 **Started 2026-11-19**: contacts failed with a 501, calendars with a 404, then each event with a 404, each corrected in T3; then Cirrux emailed the guests of the events written, and the migration is paused; tasks and mail have had no turn yet | §4: a Cirrux mailbox, an app password, the Test, then one small migration with each data type, and four things to look at. Step 8 is still to run. Steps 10 and 11, the guests test on the test environment, come first (2026-11-20): §5's sixth correction merges only on their answer. |
 | T3 What T2 corrects | builder | 🔨 **Five corrections 2026-11-19**: contacts go into the mailbox's own address book; calendars and task lists are made where the server keeps them; a new one is read back where the server put it; nothing written to Cirrux names a guest or an organiser; an event there that already lists a guest is neither rewritten nor deleted. **A sixth 2026-11-20**: the guests are written again, marked, as at Nextcloud, once §4's step 11 sends no mail | §5. A DAV base URL, if discovery from the root finds nothing; a label behaviour the guide states. |
-| T4 The proof written down | builder | 🔨 **Files recorded 2026-11-24** (T2b); the other faces wait on T2 | The feature matrix's ⏳ for `cirrux` becomes ✅ per face that T2 ran, with its counts, as the matrix's *Live proofs* rule asks. |
+| T4 The proof written down | builder | 🔨 **Files recorded 2026-11-24** (T2b), **contacts and calendars 2026-12-23**; mail and tasks wait on T2 | The feature matrix's ⏳ for `cirrux` becomes ✅ per face that T2 ran, with its counts, as the matrix's *Live proofs* rule asks. |
 | T2b The first live Drive test | owner | ✅ **Run 2026-11-24** on the test environment | §6b, and Status of 2026-11-24: connect, two refreshes, a files migration (a simple and a chunked upload, a capitals clash and a file over 2 GiB refused), a replace, an approved removal to the trash, a refresh after nineteen minutes, a disconnect and a reconnect. Not observed: `409 version_conflict`, and the account's deletion receipt. |
 | T5 Files into Cirrux Drive | builder, owner | 🔨 **Built 2026-11-19, to 2 GiB** | §6; ADR-0052. The consent door, the rotating write-back one refresh at a time, the face and its Test, the writer (simple upload to 100 MB; the chunked upload to 2 GiB and every replace in Cirrux's `CXDRV2` format, streamed; `base_ctag`; the trash for approved removals), the Accounts page's button. |
 | T7 Disconnect Cirrux Drive | builder | 🔨 **Built 2026-11-19** | §6, *Disconnect Cirrux Drive*; ADR-0052 amended. The grant alone removed under the row's lock, the record's file face and the audit line in the same transaction, the access tokens dropped (at once in the API, within a minute in a pass), a pass's files refused under `auth_expired`. Nothing asked of Cirrux, which publishes no revocation. |
@@ -631,8 +656,9 @@ One public client per deployment, `CIRRUX_OAUTH_CLIENT_ID`, read by the API and 
   `cirrux-consent.ts`). `POST /api/migrations/cirrux/authorize` names a Cirrux destination of the
   organisation, refuses a deployment with no client (`no_cirrux_client`), a closed organisation
   and a person who has not accepted the texts, and begins a signed, single-use, ten-minute state
-  holding the PKCE verifier. `GET /callback` refuses another issuer and an organisation closed
-  since, exchanges the code, stores the refresh token on the account under the row's lock with
+  holding the PKCE verifier. `GET /callback` refuses another issuer, a browser in which the member
+  who pressed the button is not signed in (since 2026-12-23), and an organisation closed since,
+  exchanges the code, stores the refresh token on the account under the row's lock with
   the audit line `connection.cirrux_drive_connected`, measures the account again with the
   consent's own access token (so no refresh is spent), and tells the opening window only that the
   Drive is connected. The token never reaches a browser.
@@ -640,7 +666,8 @@ One public client per deployment, `CIRRUX_OAUTH_CLIENT_ID`, read by the API and 
   in the account's encrypted record, beside the app password; the rotation under `SELECT … FOR
   UPDATE`; a new app password for the same mailbox keeps it, another mailbox's does not.
 - **The tokens** (`packages/connectors/src/cirrux-token-provider.ts`): an access token in memory,
-  single-flight in a process, each outcome sorted rotated, spent or kept.
+  single-flight in a process, each outcome sorted rotated, spent or kept. A `429` is waited out for
+  a minute at most, and a longer ask is left to the next pass (since 2026-12-23).
 - **Disconnect Cirrux Drive** (T7; `POST /api/migrations/cirrux/disconnect`,
   `removeCirruxDriveGrant`). Authenticated and scoped to the organisation as the consent door is;
   only on a `cirrux` destination of it (`not_a_cirrux_account` otherwise). Under the row's lock,
@@ -671,7 +698,8 @@ One public client per deployment, `CIRRUX_OAUTH_CLIENT_ID`, read by the API and 
   collision; a replace only when the source changed, always under a `base_ctag` (the one written,
   or for an adopted copy the one just read), through the chunked flow in `CXDRV2`, aborted on any
   failure; `content_modified_at` kept; an approved removal moved to the trash, only while the
-  `ctag` is ours; the pool checked before the first upload of a pass; `429` waited out for its
+  `ctag` is ours; the pool checked before the first upload of a pass, and a full one filed as
+  `target_full` (since 2026-12-23; `target_refused` before); `429` waited out for its
   `Retry-After`. A file over 100 MB goes through the chunked upload (below); one over 2 GiB is
   refused before a byte is read, as not moved, with the reason.
 - **The screens**: *Connect Cirrux Drive* on a Cirrux account's row, only with the deployment's

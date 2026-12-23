@@ -1395,6 +1395,34 @@ export async function authenticateSubject(
 }
 
 /**
+ * Who is signed in, in a browser a provider has just sent back to a consent's
+ * callback: the subject of the session cookie's token while they are an active
+ * member of `tenantId`, and null for anybody else, or nobody.
+ *
+ * For a callback alone, which nobody signs in to reach and which compares the
+ * answer with whoever began the consent. Such a request comes from another site
+ * by its nature, so `crossSiteRefusal` is not asked: the state it carries, signed,
+ * single-use and begun behind `authenticate`, is what shows it is awaited.
+ *
+ * A token that does not verify is nobody signed in, and the log says why. A
+ * membership that could not be read throws: not read is not known (hard rule 9).
+ */
+export async function signedInMember(req: Request, tenantId: string): Promise<string | null> {
+  const token = sessionCookieOf(req);
+  if (token === undefined) return null;
+  let subject: string;
+  try {
+    subject = (await verifyToken(token)).sub;
+  } catch (error) {
+    log.warn(`[auth] a consent came back with a sign-in that does not verify: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+  // As `authenticate` does: development reads unverified tokens and has no gate.
+  if (selectAuthMode(process.env.JWT_ISSUER, process.env.JWT_SECRET) === 'dev') return subject;
+  return (await membershipLookup(tenantId, subject)) ? subject : null;
+}
+
+/**
  * Authenticate a MIGRATOR'S LINK, which grants nothing (workplan 0108 T2).
  *
  * `authenticateSubject` above is the precedent: a second, narrower middleware

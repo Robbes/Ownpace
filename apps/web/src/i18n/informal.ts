@@ -62,6 +62,8 @@ export const NL_JE: Readonly<Partial<Record<StringKey, string>>> = {
     'Deze dienst maakt geen verbinding met het adres dat voor een van je accounts is opgegeven. {who} kan het aanpassen.',
   'view.failure.faultOnOurSide': 'Er ging bij ons iets mis, niet bij je accounts. Het gaat verder zodra het is hersteld.',
   'view.failure.sourceRefused': 'Je oude account gaf sommige items niet vrij. Deze gingen niet naar je nieuwe account.',
+  'view.failure.targetFull':
+    'Je nieuwe account is vol: sommige items passen er niet meer bij. Maak daar ruimte, of vraag {who} om hulp.',
   'view.failure.targetRefused': 'Je nieuwe account kon sommige items niet in ontvangst nemen.',
   'view.failure.formatRefused': 'Je nieuwe account accepteert bepaalde bestandstypen niet. {who} kan dat aanpassen.',
   'view.failure.side.source': 'Het ging om je oude account.',

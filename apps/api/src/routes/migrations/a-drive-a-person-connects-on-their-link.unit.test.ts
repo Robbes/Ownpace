@@ -32,12 +32,14 @@ process.env.SECRET_ENCRYPTION_KEY ??= '0123456789abcdef0123456789abcdef012345678
 
 import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
+import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { expiryFromDays, pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { issuePersonLink, runManagedMigrations } from '@openmig/managed';
 import { SecretStore } from '@openmig/core/secret-store';
 import { CIRRUX_DRIVE_GRANT_KEY, CIRRUX_DRIVE_WORKSPACE_KEY, CONSENT_HOSTS } from '@openmig/shared';
 import { FakeCirrux } from '../../../../../packages/connectors/src/__testing__/cirrux-fake.ts';
+import { SESSION_COOKIE } from '../../session-cookie.ts';
 
 // UUID family 0174f500-…, unused elsewhere in the repo.
 const U = (n: string) => `0174f500-e29b-41d4-a716-4466554400${n}`;
@@ -88,6 +90,7 @@ const { storePersonPassword } = await import('./person-grant-ending.ts');
 const { default: migrationRoutes } = await import('./index.ts');
 const { default: connectionRoutes } = await import('../connections.ts');
 const { default: peopleRoutes } = await import('../people.ts');
+const { __setMembershipLookupForTests } = await import('../../middleware/auth.ts');
 
 const app = express();
 app.use(express.json());
@@ -333,10 +336,22 @@ describe('the ending', () => {
       challenge: url.searchParams.get('code_challenge')!,
       redirectUri: url.searchParams.get('redirect_uri')!,
     });
-    const ended = await request(app).get(
-      `/api/migrations/cirrux/callback?${new URLSearchParams({ state: url.searchParams.get('state')!, code })}`,
-    );
-    expect(ended.status).toBe(409);
+    // The owner's own consent, unlike one on a link, ends for the owner signed
+    // in in that browser (`connect-cirrux-drive.unit.test.ts`).
+    const secret = 'a-secret-for-this-file-only';
+    process.env.JWT_SECRET = secret;
+    __setMembershipLookupForTests(async () => ({ role: 'owner' }));
+    try {
+      const signedIn = jwt.sign({ sub: 'pat', email: 'owner@example.org' }, secret, { algorithm: 'HS256', expiresIn: 3600 });
+      const ended = await request(app)
+        .get(`/api/migrations/cirrux/callback?${new URLSearchParams({ state: url.searchParams.get('state')!, code })}`)
+        .set('Cookie', `${SESSION_COOKIE}=${signedIn}`);
+      expect(ended.status).toBe(409);
+      expect(ended.text).toContain('another Cirrux workspace');
+    } finally {
+      delete process.env.JWT_SECRET;
+      __setMembershipLookupForTests(null);
+    }
     expect((await storedCreds(OWNERS_CIRRUX))[CIRRUX_DRIVE_GRANT_KEY]).toBeUndefined();
   });
 });
