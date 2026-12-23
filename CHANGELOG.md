@@ -35,6 +35,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   before, the runbook has one statement that first shows what it would change (*The language of an
   organisation from before 2026-12-23*).
 
+- **The invitation mail's link opens registration with the address filled in** (0095 T6), as the
+  mail that says access is granted does. It linked the bare sign-in page, where somebody without an
+  account was offered only *Request access*, for an organisation of their own. Its sentence *There
+  is no link or code in this email* went.
+
 ### Fixed
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow

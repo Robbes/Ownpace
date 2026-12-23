@@ -1,7 +1,9 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 /**
  * The grant mail's link, which opens registration with the address filled in
- * (workplan 0095 T6; the owner, 2026-10-29).
+ * (workplan 0095 T6; the owner, 2026-10-29). The invitation's too since
+ * 2026-12-23: whoever is invited needs an account as much, and the sign-in
+ * page without an address offers them *Request access*, which is not theirs.
  *
  * ## Why
  *
