@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: v4.23.2 is on the OTA instance and on `main` (#2375), before the day's
+scheduled run.** The order changed from the entry below. The owner asked that morning:
+*"Can we do it now?"*. On the four days before, the scheduled E2E (managed) had started between
+09:29 and 10:58 UTC, so the move could run and merge before it, and no run on v4.20.6 would follow
+v4.23.2 on the OTA instance. Times are UTC:
+- 08:52:04: the owner's dump of the OTA instance's identity provider (`dump-idp.sh`), on v4.20.6:
+  the set `20261223T085204Z`, 701 entries read back.
+- 08:52 to 08:59: E2E (managed) #722, run 51291247279, on the branch at `cce6fffe`, applied v4.23.2
+  on the OTA instance, and passed.
+- Then the owner's hand check there, one sign-in through login v1 and one forgot-password mail
+  opened from the mail catcher, its link opening the page to set a new password: *"ok"*.
+- 09:47: #2375 merged as `07ec0aa9`. No E2E (managed) ran between #722 and the merge.
+
+`main`'s first scheduled E2E (managed) on v4.23.2, #724 (run 51311266626, on `475ef610`, the
+alpha.40 fold), was green from 10:37:15 to 10:43:46, so the dump set could go. Live takes
+v4.23.2 with alpha.40 (folded as #2471, C `475ef610`), whose deploy's copy holds the identity
+provider's database, the way back there (0132).
+
 **2026-12-23: v4.23.2's count is in, and its three-day floor is waived: the move runs today
 (#2375).** The owner counted `zstd.(*Decoder)` and `huff0.ReadTable` in v4.23.2's binary
 (`/app/zitadel`, in the image whose index is `sha256:4faf6b9c…`): 0 and 0. So CVE-2026-116591's

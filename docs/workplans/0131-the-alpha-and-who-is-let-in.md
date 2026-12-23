@@ -2,7 +2,12 @@
 
 > **In one line:** Umbrella for the managed alpha: its decisions (free, invite-only, Dutch, no backups), an alpha note on pages and grant mail, experimental labels on `SOURCE_CARDS`, Billing wording, end-of-alpha fate, go/no-go list for 0132 to 0150 and 0152 to 0154.
 
-## Status — 2026-12-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: 0137's open question 4 is answered and merged, for alpha.40 (records).** Docs only.
+The owner answered it on 2026-12-23, *"3: yes"*, and invitations and role changes are recorded in
+the audit log since #2467 (`8c6befd3`), folded into alpha.40 (#2471). Live has them from alpha.40's
+deploy (0132). Every other row the entry of 2026-12-22 lists as the owner's is still open.
 
 **2026-12-22: the alpha is launched, and T5's rows read forward (records).** Docs only. The
 owner, 2026-12-21: *"We launch Tuesday morning."* Live runs `v0.2.0-alpha.37` since that morning's

@@ -4,6 +4,18 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: alpha.40 is tagged and published (T2).** The Release tagged alpha.40 on 2026-12-23 at
+11:07 UTC, at C (`475ef610`, the fold, #2471), in Release run 51316379731, after a run in
+`preflight` mode, 51316089360, and the owner's approval; its own preflight refused nothing. Its tag
+message names *Proved by: CI run #7521, Security Scan run #7798 on main, its image scan, Security
+Scan run #7799, windows-payload run #135* and the gate scan, run 51316815775, and carries the
+owner's waiver line. At C, before the dispatch: E2E (managed) #723 and the scheduled #724, the
+first scheduled run on Zitadel v4.23.2, E2E (self-hosted) #799 on PostgreSQL and #800 on PGlite,
+and the image scan of C, run #7799, begun after C's Images run (#3701) published `:edge`. The
+release is published as a prerelease with its ten assets, and its verify passed at
+11:13 UTC. Its deploy is one-way, so live takes it from 2026-12-25 at 18:12 UTC, skipping
+alpha.38 and alpha.39 (0132).
+
 **2026-12-23: alpha.40 folded (T2), its nights waived in the owner's standing words (T4).**
 `[Unreleased]` is folded into `0.2.0-alpha.40`, dated 2026-12-23, and `package.json`, the API
 description's `info.version` and `scripts/release-line.json` name it. It carries the sign-in in a

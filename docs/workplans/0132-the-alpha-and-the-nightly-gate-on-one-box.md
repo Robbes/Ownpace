@@ -2,7 +2,27 @@
 
 > **In one line:** `ownpace-live`, a second compose stack at the production names beside the OTA `ownpace-managed` stack and nightly gate: project-derived container and network names, own `.env`, database passwords, Trigger.dev plane and Zitadel, loopback ports, tag deploys.
 
-## Status — 2026-12-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: live takes alpha.40 from 2026-12-25 at 18:12, and skips alpha.38 and alpha.39
+(T6).** Docs only; times are UTC. alpha.40, folded on 2026-12-23 (#2471), is one-way over alpha.37
+by ledger 0077 and managed 0074, which came with alpha.39, and by the identity provider's pin,
+Zitadel v4.20.6 to v4.23.2 (#2375). So its deploy waits for 2026-12-25 at 18:12, as the entry of
+2026-12-22 below says for alpha.39: before 2026-12-24 at 18:12 a take would keep the copy before
+alpha.33 as the way back, and from then until 2026-12-25 at 18:12 a take refuses. From then the
+take deletes that copy and takes its own, which holds the identity provider's database
+(`dump-idp.sh --dir`), the way back from v4.23.2.
+- **The first deploy that runs `deploy-check.sh`** (0187): `before` from the tag's copy in git's
+  objects, since alpha.37's checkout has none, and `after` and `afternoon` from the checkout at the
+  tag (the bring-up's *A deploy, step by step*).
+- **No `.env` change.** The identity provider reads the same `ZITADEL_MASTERKEY` from its
+  environment since alpha.39 (#2461), and the demo Nextcloud's admin password is the demo's, which
+  live does not run. None of the three images built on the machine moved since alpha.37.
+- **The runner's own list (0006 §AF)**, installed in the same window: with the runner stopped,
+  `install-job-hook.sh` from the checkout at the tag, its `--check`, and `chmod 700 ~/.persistent`;
+  the runner's start after the deploy takes the hook. A dispatch of `e2e-live-target.yml` on a
+  branch then shows it refusing.
+- **Live's key rotation (0186 T8)** follows this deploy (the owner, 2026-12-23: *"4: yes, after"*).
 
 **2026-12-22, morning: live runs `v0.2.0-alpha.37`, one-way over alpha.33 by managed 0073 and
 pg-boss's job schema, with the copy of alpha.30's databases as its way back (T6).** The owner
