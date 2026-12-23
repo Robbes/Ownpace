@@ -85,6 +85,15 @@ one line per check, `pass` or `refuse`, every reason at once):
   night is missing, and the four scheduled E2E (self-hosted) runs of those
   nights ran C and are green on every attempt. Unless the owner waives them
   (§2, *When the owner waives the nights*): their refusals are then notes.
+- **It waits for C's own runs** (since 2026-12-23, the owner's yes): while CI, Security Scan, the
+  image scan or the Windows run on C has not ended, and nothing else refuses, the check step reads
+  that run again every minute until it ends, for 75 minutes at most, and its log says what it waits
+  for. So Release can be dispatched as soon as the Windows run and the image scan of C have been,
+  while CI still runs. It never waits for what a wait cannot change: a changelog not folded, a run
+  that is red or was never started, a CI job that has already failed, a scan that began before C's
+  images were published and nights that do not hold are refused at once. A run that ends red ends
+  the wait. After 75 minutes the run is refused as still running. A note, `waited`, says how long it
+  waited and for what, or why it did not.
 - **Upgrade gates against the PREVIOUS release**, read rather than eyeballed
   (`scripts/release-upgrade-gates.mjs`): each chain's upgrade test runs with
   `UPGRADE_FROM_REF` set to the release before (without it each starts from
@@ -184,7 +193,8 @@ one line per check, `pass` or `refuse`, every reason at once):
    (`v<X.Y.Z>`), `mode=preflight`. It writes nothing. Its summary lists
    every refusal.
 2. **After the fold and two green nights on it:** the same, `mode=release`,
-   `commit` empty. The preflight runs again, and the run waits at the
+   `commit` empty. The preflight runs again, waiting for a run of C that has
+   not ended (§1), and the run then waits at the
    **approve** job until you approve it in the `release` environment. That
    click is the say-so, recorded with your name and the time. It is a record
    and a guard against accidents, not a boundary: anyone with write access

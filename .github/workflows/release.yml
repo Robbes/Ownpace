@@ -13,7 +13,9 @@
 # runs on the self-hosted machine, never names or touches the live stack, and
 # never builds, pushes or signs anything itself:
 #
-#   preflight     reads the record and the candidate commit C; writes nothing
+#   preflight     reads the record and the candidate commit C; writes nothing.
+#                 When a run of C that has not ended is all that refuses, it
+#                 waits for it, 75 minutes at most (since 2026-12-23)
 #   approve       the owner's recorded say-so: the `release` environment
 #   gate-scan     Security Scan on exactly C, minutes before the tag, and
 #                 only on a C the preflight found on main's first-parent
@@ -122,7 +124,9 @@ jobs:
     name: preflight
     if: inputs.mode != 'rehearse-tag'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    # The check step waits for C's own runs, 75 minutes at most (`WAIT` in
+    # scripts/release-preflight.mjs); everything else in this job takes a few.
+    timeout-minutes: 90
     permissions:
       contents: read
       # The runs of C it reads, and since 2026-12-02 the artifact the image
@@ -192,7 +196,9 @@ jobs:
       # main at C, begun after C's Images run published :edge, leaves no
       # critical or high finding with a fixed version in an image C ships
       # that C's scripts/image-scan-accepted.json does not accept to today
-      # (`image-scan-clear`; unpacked with the runner's unzip).
+      # (`image-scan-clear`; unpacked with the runner's unzip). While a run of
+      # C that has not ended is all that refuses, the step reads it again every
+      # minute until it ends (since 2026-12-23, the owner's yes).
       - name: What the candidate says, and what the record says about it
         id: check
         if: steps.resolve.outputs.candidate == 'true' && inputs.mode != 'verify'
