@@ -17,7 +17,9 @@
  * (`storeCirruxDriveGrant`), beside the app password: it rotates on every
  * refresh and is the account's, so it is never handed to the page. It then
  * measures the account again, so the Accounts page and *Where does it go?* see
- * the Drive connected, and tells the opening window only that.
+ * the Drive connected, asks for a pass of each running migration into it, as a
+ * Reconnect does (`carryOnIntoAccount`, 2026-12-23), and tells the opening
+ * window only that the Drive is connected.
  *
  * `POST /cirrux/disconnect` is authenticated, and ends what the callback
  * stored (workplan 0160): it removes the Drive grant from the account's
@@ -61,7 +63,7 @@ import { consentFlows as flows } from './consent-flows.ts';
 import { grantResultPage } from './google-consent.ts';
 import { decideCirruxLinkEnding, storePersonDriveGrant } from './cirrux-link-ending.ts';
 import { GRANT_ACTOR } from './grant-ending.ts';
-import { startWhenGranted } from './start-when-granted.ts';
+import { carryOnIntoAccount, startWhenGranted } from './start-when-granted.ts';
 import { GRANT_PROVIDERS } from '../grant-providers.ts';
 import {
   ANOTHER_CIRRUX_WORKSPACE,
@@ -340,6 +342,7 @@ router.get('/cirrux/callback', async (req: Request, res: Response) => {
         `(${err instanceof Error ? err.message : String(err)}); the next Test measures it`,
     );
   }
+  await carryOnIntoAccount(pool(), { tenantId, connectionId });
   const origin = webOrigin();
   page(
     200,
