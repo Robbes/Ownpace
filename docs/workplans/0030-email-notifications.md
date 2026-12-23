@@ -24,11 +24,11 @@ days, so this was the ordinary case.
   runner's quick retries of one pass count once. One account that ended is one mail, however many
   data types read it. A mail that could not go marks its row (`notTold`), and the next failing pass
   sends it. No table and no migration.
-- **What it says:** the migration and whose, the account that stopped, that nothing is lost and
-  nothing was changed in either account, that it carries on after the button the account's row
-  shows, or after a new grant link where the person connected the account themselves, and a link to
-  that page. During the Alpha, for a Google sign-in, one sentence more: Google ends a connection
-  after about seven days, and that is normal.
+- **What it says:** the migration and whose, the provider that stopped (never the address), that
+  nothing is lost and nothing was changed in either account, that it carries on after the button
+  the account's row shows, or after a new grant link where the person connected the account
+  themselves, and a link to that page. During the Alpha, for a Google sign-in, one sentence more:
+  Google ends a connection after about seven days, and that is normal.
 - **The digest names it:** a data type whose last pass failed for such a cause, while its passes
   still run, on both editions (`readFailingUntilSomebodyActs` in `@openmig/ledger`,
   `failingUntilSomebodyActs` in shared). It is one line per migration, and one thing in the count,

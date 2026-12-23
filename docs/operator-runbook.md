@@ -409,7 +409,7 @@ which `managed.yml` hands the API and the worker:
   Google's does after about seven days while its app is in Google's test phase; at the third
   pass in a row for another cause, such as an account that refuses. Never for one that ends by
   itself: a rate limit, a daily allowance, the network, a fault of ours. To the tenant's
-  **active owners and admins**, in its language: the migration, the person, the account, that
+  **active owners and admins**, in its language: the migration, the person, the provider, that
   nothing is lost and nothing was changed in either account, and the page where it is put
   right, with a link made from `WEB_URL`. **Once per streak**, read from the run rows, until the
   data type gets through again; two data types on one account that ended are one mail. A pass

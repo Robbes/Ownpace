@@ -33,7 +33,13 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import { SecretStore } from '@openmig/core/secret-store';
 import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import type { FailureCategory, FailureSide, NotificationLocale, NotificationMessage } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS,
+  type FailureCategory,
+  type FailureSide,
+  type NotificationLocale,
+  type NotificationMessage,
+} from '@openmig/shared';
 import { sayItNeedsYou, whatIsNewlyStopped, type PassRow } from './the-needs-you-email.ts';
 
 // UUID family 0030b2a0-…, unused elsewhere in the repo.
@@ -164,7 +170,7 @@ beforeAll(async () => {
        VALUES ($1,$2,$3,$4,'active',$5)`,
       [id, TENANT, source, target, name],
     );
-    for (const domain of ['email', 'calendar', 'contact', 'file']) {
+    for (const domain of DISCOVERY_DOMAINS) {
       await q(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1,$2,$3,true)`, [
         TENANT,
         id,

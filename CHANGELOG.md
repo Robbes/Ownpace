@@ -23,7 +23,7 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   active owners and admins, in its language: at once when a sign-in has ended, and at the third
   pass in a row for another cause that only a person can end. A rate limit, a daily allowance, the
   network and a fault of ours send nothing. It is one mail until the data type gets through again.
-  It names the migration, the person and the account, says that nothing is lost and nothing was
+  It names the migration, the person and the provider, says that nothing is lost and nothing was
   changed in either account, and links the page where the migration is put right. During the Alpha
   it says that Google ends a connection after about seven days, and that this is normal. The worker
   now needs `WEB_URL`, which `managed.yml` hands it, for the link.
