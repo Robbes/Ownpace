@@ -56,7 +56,7 @@ import { SendItToUs } from '../components/SendItToUs.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { serverMessage } from '../services/api.ts';
 import { Hint } from '../components/Hint.tsx';
-import { ProviderConsentPanel, useProviderConsent } from '../components/ProviderConsent.tsx';
+import { ProviderConsentPanel, useProviderConsent, withoutToken } from '../components/ProviderConsent.tsx';
 import { AccountForm, usePlaceholderFor, useRefusalText } from '../components/AccountForm.tsx';
 import { CirruxDrivePanel, isCirruxAccount } from '../components/CirruxDrive.tsx';
 
@@ -236,6 +236,7 @@ const Row: React.FC<{
     // Compared with this account's own address, not with what the box says.
     connectionId: connection.id,
     onToken: (filled) => setNewValues((v) => ({ ...v, ...filled })),
+    onForget: (token) => setNewValues(withoutToken(token)),
     refusalText,
     // An account's face ticks start from what it already carries
     // (`carriedFaces`), and opening or closing the panel puts them back there.

@@ -143,13 +143,13 @@ const theStatus = (text: string): HTMLElement => {
 const aStatus = (text: string): HTMLElement | undefined =>
   screen.queryAllByRole('status').find((el) => el.textContent?.includes(text));
 
-/** The popup's answer, over the same postMessage every door listens for. */
-const consentLands = async () => {
+/** The popup's answer, over the same postMessage every door listens for: *Reconnect*'s names its account. */
+const consentLands = async (connectionId?: string) => {
   await act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: 'ownpace-google-consent', refreshToken: '1//landed', same: true },
+        data: { type: 'ownpace-google-consent', ...(connectionId ? { connectionId } : {}), refreshToken: '1//landed', same: true },
       }),
     );
   });
@@ -325,7 +325,7 @@ describe('an error that is announced (0145 T4)', () => {
         await screen.findByText(REFUSED);
         theAlert(REFUSED);
         const received = words(locale, 'account.consent.received');
-        await consentLands();
+        await consentLands(gmailRow.id);
         await screen.findByText(received);
         theStatus(received);
         expect(screen.queryByRole('alert'), 'good news announced as an alert').toBeNull();

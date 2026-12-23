@@ -59,6 +59,7 @@ import {
   providerReported,
   rawIpCallbackRefusal,
   unreachableCallbackRefusal,
+  type ForThePage,
 } from './google-consent.ts';
 import { consentFlows as flows } from './consent-flows.ts';
 import {
@@ -192,7 +193,7 @@ router.get('/microsoft/callback', async (req: Request, res: Response) => {
   // state says which; a state nobody is waiting for says nothing, so the
   // browser's own language until then (the owner, 2026-10-16).
   let locale = browserLocale(req);
-  const refuse = (status: number, reason: Bilingual | string, toThePage?: Bilingual) =>
+  const refuse = (status: number, reason: Bilingual | string, toThePage?: ForThePage) =>
     page(
       status,
       consentResultPage({
@@ -304,7 +305,7 @@ router.get('/microsoft/callback', async (req: Request, res: Response) => {
     webOrigin: webOrigin(),
     locale,
   });
-  if (!ending.ok) return refuse(403, ending.said, ending.said);
+  if (!ending.ok) return refuse(403, ending.said, ending.toThePage);
   page(200, ending.html);
 });
 

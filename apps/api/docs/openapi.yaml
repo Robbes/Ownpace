@@ -2239,14 +2239,16 @@ paths:
         **The scopes come from `domains`.** Exactly the faces asked for, so the
         consent screen and the ticks cannot disagree; an empty set is refused
         rather than defaulted. `offline_access` is a SCOPE here rather than a
-        parameter — without it Microsoft mints no refresh token — and
-        `prompt=select_account` is pinned so a person already signed in to the
-        wrong account cannot grant it silently. Every scope is read-only. The
-        secret never appears in the URL.
+        parameter: without it Microsoft mints no refresh token. Every scope is
+        read-only. The secret never appears in the URL.
 
         **Whose sign-in it is for** (workplan 0108 T8 (e)): `account`, and
         `connectionId` for a *Reconnect*, as at Google's. Microsoft is asked to
-        offer it first (`login_hint`), and the callback compares.
+        offer it first (`login_hint`), and the callback compares. Where the
+        account named is no address, Microsoft asks which account
+        (`prompt=select_account`), so that a person already signed in to
+        another one does not grant it without a word. Never both: its
+        documentation says they cannot be used together.
       requestBody:
         required: true
         content:
@@ -4733,8 +4735,9 @@ paths:
       description: |
         For a Microsoft account (workplan 0171 §3.3) the same, at Microsoft:
         the deployment's Entra application or the connection's own whole pair,
-        the named account as `login_hint`, `domain_hint` by its domain, and
-        beside the data scopes `openid email profile User.Read`. The ending,
+        the named account as `login_hint` and `domain_hint` by its domain,
+        without a `prompt`, and beside the data scopes
+        `openid email profile User.Read`. The ending,
         at `/api/migrations/microsoft/callback`, checks the ID token's issuer
         and audience and reads `/me`, and stores the token only when the named
         account is the sign-in name, the primary address or a proxy address.

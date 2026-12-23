@@ -270,7 +270,7 @@ describe('a folded box still works', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: window.location.origin,
-          data: { type: 'ownpace-google-consent', refreshToken: '1//landed', same: true },
+          data: { type: 'ownpace-google-consent', connectionId: 'c1', refreshToken: '1//landed', same: true },
         }),
       );
     });

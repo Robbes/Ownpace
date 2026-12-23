@@ -81,9 +81,17 @@ import LegalLinks from './LegalLinks.tsx';
  * stored at once, it would store one person's sign-in on every account of that
  * provider. A consent's window is one per provider (`consentWindowName`), so
  * its answer is the last door's that sent it anywhere: by its button, or by the
- * link it offered where the browser opened no window.
+ * link it offered where the browser opened no window. That link can open a
+ * second window, so an answer also names the saved account it was begun for,
+ * and a door takes no other's (`ConsentAnswer.connectionId`).
  */
 const askedBy = new Map<string, object>();
+
+/** What a form holds, without this token where it still holds it: one typed over it is the person's own. */
+export const withoutToken =
+  (refreshToken: string) =>
+  (values: Record<string, string>): Record<string, string> =>
+    values.refreshToken === refreshToken ? { ...values, refreshToken: '' } : values;
 
 /** A consent address no window was opened for, and when it was pressed for. */
 export interface UnopenedConsent {
@@ -105,6 +113,8 @@ export interface SignInToCheck {
  */
 interface ConsentAnswer {
   readonly type?: string;
+  /** *Reconnect*: the saved account the window was for. Absent for a new one. */
+  readonly connectionId?: string;
   readonly refreshToken?: string;
   readonly same?: boolean;
   readonly signedInAs?: string | null;
@@ -198,6 +208,11 @@ export function useProviderConsent(opts: {
    * was compared, or holds no address and the provider says whose it is.
    */
   readonly onToken: (filled: { readonly refreshToken: string; readonly username?: string }) => void;
+  /**
+   * Take this token out of the form again (`withoutToken`): it is a sign-in the
+   * person was asked about (`toCheck`) and did not say yes to.
+   */
+  readonly onForget: (refreshToken: string) => void;
   /** Turn an error into the sentence this form shows. */
   readonly refusalText: (err: unknown) => string;
   /**
@@ -219,7 +234,7 @@ export function useProviderConsent(opts: {
    */
   readonly initialDomains?: (served: ReadonlyArray<DiscoveryDomain>) => ReadonlyArray<DiscoveryDomain>;
 }): ProviderConsent {
-  const { role, type, fields, values, connectionId, onToken, refusalText, fixedDomains, initialDomains } = opts;
+  const { role, type, fields, values, connectionId, onToken, onForget, refusalText, fixedDomains, initialDomains } = opts;
   const { t, locale } = useLocale();
 
   const provider = role === 'source' ? fields.find((f) => f.key === 'refreshToken')?.consent : undefined;
@@ -306,8 +321,26 @@ export function useProviderConsent(opts: {
   const door = React.useRef({}).current;
   const providerRef = React.useRef(provider);
   providerRef.current = provider;
+  const connectionRef = React.useRef(connectionId);
+  connectionRef.current = connectionId;
   const onTokenRef = React.useRef(onToken);
   onTokenRef.current = onToken;
+  const onForgetRef = React.useRef(onForget);
+  onForgetRef.current = onForget;
+
+  // A SIGN-IN NOBODY SAID YES TO DOES NOT OUTLIVE ITS QUESTION. While the page
+  // asks whose it is, it is in its box, because the door's button stores what
+  // the boxes hold. Once Connect is pressed again, or the panel or the form is
+  // closed, that button is still there or comes back, and nothing on the screen
+  // says any more what it would store.
+  const unanswered = React.useRef<string | null>(null);
+  const forget = React.useRef(() => {
+    const token = unanswered.current;
+    unanswered.current = null;
+    if (token !== null) onForgetRef.current(token);
+  }).current;
+  React.useEffect(() => forget, [forget]);
+
   const typedRef = React.useRef('');
   typedRef.current = (values.username ?? '').trim();
   React.useEffect(() => {
@@ -319,7 +352,7 @@ export function useProviderConsent(opts: {
       if (!data || data.type !== `ownpace-${p}-consent`) return;
       const { refused, refreshToken } = data;
       if (!refused && (typeof refreshToken !== 'string' || refreshToken.length === 0)) return;
-      if (askedBy.get(p) !== door) return;
+      if (askedBy.get(p) !== door || data.connectionId !== connectionRef.current) return;
       askedBy.delete(p);
       if (refused) {
         setNote(locale === 'nl' ? refused.messageNl : refused.message);
@@ -332,13 +365,14 @@ export function useProviderConsent(opts: {
       // name in the box gives way to the address the provider says it is.
       const username = same ? data.named : !isAddress(typed) && isAddress(signedInAs ?? '') ? signedInAs : null;
       onTokenRef.current({ refreshToken: refreshToken!, ...(username ? { username } : {}) });
+      unanswered.current = same ? null : refreshToken!;
       setNote(same ? 'received' : null);
       setToCheck(same ? null : { signedInAs, named: data.named ?? typed });
       setLanded((n) => n + 1);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [door, locale]);
+  }, [door, forget, locale]);
 
   const followed = () => {
     if (provider !== undefined) askedBy.set(provider, door);
@@ -348,6 +382,7 @@ export function useProviderConsent(opts: {
     setNote(null);
     setUnopened(null);
     setToCheck(null);
+    forget();
     followed();
     let consentWindow: ConsentWindow | null = null;
     try {
@@ -430,7 +465,10 @@ export function useProviderConsent(opts: {
   };
 
   const settled = () => setNote((n) => (n === 'received' ? null : n));
-  const checked = () => setToCheck(null);
+  const checked = () => {
+    unanswered.current = null;
+    setToCheck(null);
+  };
 
   const reset = () => {
     if (provider !== undefined && askedBy.get(provider) === door) askedBy.delete(provider);
@@ -439,6 +477,7 @@ export function useProviderConsent(opts: {
     setRedirect(null);
     setUnopened(null);
     setToCheck(null);
+    forget();
   };
 
   const words = (suffix: ConsentWord) => t(`account.${provider ?? 'google'}.${suffix}` as StringKey);

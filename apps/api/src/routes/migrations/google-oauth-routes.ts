@@ -45,6 +45,7 @@ import {
   recordedPermission,
   unreachableCallbackRefusal,
   type ExchangeRefusalCode,
+  type ForThePage,
   type GoogleConsentSourceType,
 } from './google-consent.ts';
 // The SHARED store: this file holds the owner's beginning and the one ending,
@@ -309,7 +310,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
     status: number,
     reason: Bilingual | string,
     linkAfter?: 'works' | 'unused',
-    toThePage?: Bilingual,
+    toThePage?: ForThePage,
   ) => {
     const said = typeof reason === 'string' ? reason : inLocale(reason, locale, register);
     page(
@@ -371,7 +372,7 @@ router.get('/google/callback', async (req: Request, res: Response) => {
       webOrigin: webOrigin(),
       locale,
     });
-    if (!ending.ok) return refuse(403, ending.said, undefined, ending.said);
+    if (!ending.ok) return refuse(403, ending.said, undefined, ending.toThePage);
     return page(200, ending.html);
   }
 

@@ -100,7 +100,7 @@ import {
   targetConnectionConfig,
 } from './migrations/index.ts';
 import { pressSyncNow } from './migrations/sync-now.ts';
-import { savedAccount } from './migrations/own-sign-in.ts';
+import { accountNamed, savedAccount } from './migrations/own-sign-in.ts';
 import { addressToKeep, anothersSignIn, askWhoseSignIn, signInField } from './whose-sign-in.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
@@ -759,7 +759,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
       // AND WHOSE SIGN-IN IT IS (2026-12-23, `whose-sign-in.ts`): one pasted
       // here never met the window that compares it.
       role === 'source'
-        ? askWhoseSignIn(kind, creds, { named: values.username?.trim() || null, from: 'form' })
+        ? askWhoseSignIn(kind, creds, { named: accountNamed(values.username), from: 'form' })
         : undefined,
     ]);
     const anothers = anothersSignIn(whose);
@@ -916,7 +916,7 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
       // And whose sign-in it is (2026-12-23, `whose-sign-in.ts`): said, and
       // nothing taken away. A person's own was compared by their grant link.
       row.role === 'source' && throughPerson === null
-        ? askWhoseSignIn(row.kind, creds, savedAccount(row, ''))
+        ? askWhoseSignIn(row.kind, creds, savedAccount(row, null))
         : undefined,
     ]);
     const result = answers.result(probed);
@@ -1507,7 +1507,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     const answers = probeAnswers('replacing credentials', tenantId);
     // WHOSE SIGN-IN IT IS (2026-12-23, `whose-sign-in.ts`), against the saved
     // account's own address: the box in the panel is no way around it.
-    const own = savedAccount(row, values.username ?? '');
+    const own = savedAccount(row, values.username);
     const [probed, whose] = await Promise.all([
       row.role === 'target'
         ? probeTargetConnection(
@@ -1550,7 +1550,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // carried across for the same mailbox. It is read under the row's lock, in
     // this transaction, so a refresh in flight cannot store a successor that
     // this would then overwrite with the token it retired (ADR-0052).
-    const address = row.role === 'source' ? addressToKeep(row.kind, own) : undefined;
+    const address = addressToKeep(whose);
     const stored = await withTenantDb(tenantId, pool(), async (db) => {
       const record =
         row.role === 'target' && row.kind === 'cirrux'

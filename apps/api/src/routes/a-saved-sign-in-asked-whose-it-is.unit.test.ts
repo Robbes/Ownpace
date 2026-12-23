@@ -19,7 +19,8 @@
  *    and leave everything as it was;
  *  - where nobody can say whose it is, they do what they did before;
  *  - every kind keeps the address it was saved under, and an account saved
- *    without one takes the one typed at its next *Reconnect*;
+ *    without one takes the one typed at its next *Reconnect*, once the provider
+ *    has said that this is who signed in;
  *  - an account saved by its address alone, for a link, names the account its
  *    link asks for, whichever provider;
  *  - a *Test* says when the sign-in is not the account's it is saved as, and
@@ -255,6 +256,13 @@ describe.each(KINDS)('a sign-in pasted for a new %s account', (card, _kind, door
     const listed = await request(app).get('/api/connections');
     expect(listed.body.connections[0].knownValues.username.trim()).toBe(NAMED);
   });
+
+  it('is not called another account’s for a character nobody can see in the address', async () => {
+    belongsTo[door](NAMED);
+    const res = await add(card, { username: `\u202a${NAMED}\u202c`, ...CLIENT, refreshToken: NEW });
+    expect(res.status, JSON.stringify(res.body)).toBe(201);
+    expect(res.body.signIn).toBeUndefined();
+  });
 });
 
 describe.each(['google', 'microsoft', 'dropbox'] as const)('when %s cannot say whose it is', (door) => {
@@ -390,6 +398,19 @@ describe.each([
     expect(res.status).toBe(409);
     expect(res.body.message).toContain('fill that in as the username');
     expect(await signInOn(id)).toBe(OLD);
+    expect((await rowOf(id)).config).toEqual(config);
+  });
+
+  it.each([
+    ['the provider does not say who signed in', null],
+    ['it says a phone number', '+31201234567'],
+  ])('is not refused when %s, and keeps no address nobody compared', async (_when, says) => {
+    // A mistyped one would turn the account’s own owner away from then on.
+    const id = await saved(kind, config);
+    belongsTo[door](says);
+    const res = await replace(id, { username: 'ana@example.org', ...CLIENT, refreshToken: NEW });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(await signInOn(id)).toBe(NEW);
     expect((await rowOf(id)).config).toEqual(config);
   });
 

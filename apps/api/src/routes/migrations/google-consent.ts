@@ -813,6 +813,17 @@ export function browserLocale(req: {
   return req.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en';
 }
 
+/** A refusal the page behind the window says too. */
+export interface ForThePage {
+  readonly said: Bilingual;
+  /**
+   * The saved account the window was for (*Reconnect*); absent for a new one.
+   * A window is one per provider and the page can have several accounts of it
+   * open, so an answer that did not say could be taken by the wrong one.
+   */
+  readonly connectionId?: string | undefined;
+}
+
 /**
  * The page the callback renders. On success it hands the token to the
  * window that opened the popup — via postMessage to the WEB origin and
@@ -841,12 +852,14 @@ export function consentResultPage(p: {
         readonly refreshToken: string;
         readonly grantedScopes: ReadonlyArray<string>;
         readonly signIn?: OwnSignIn;
+        /** As a refusal's (`ForThePage`). */
+        readonly connectionId?: string | undefined;
       }
     | {
         readonly ok: false;
         readonly reason: string;
         /** The refusal for the page behind the window, which says it too. */
-        readonly toThePage?: Bilingual | undefined;
+        readonly toThePage?: ForThePage | undefined;
       };
   /** Whose consent — decides the message type the wizard listens for. Google unless said. */
   provider?: 'google' | 'dropbox' | 'microsoft';
@@ -865,7 +878,7 @@ export function consentResultPage(p: {
         `<p>${words.closeAndRetry}</p></main>` +
         (told && p.webOrigin
           ? '<script>' +
-            `const payload = JSON.parse(${jsString({ type, refused: { message: told.en, messageNl: told.nl } })});` +
+            `const payload = JSON.parse(${jsString({ type, connectionId: told.connectionId, refused: { message: told.said.en, messageNl: told.said.nl } })});` +
             `const target = JSON.parse(${jsString(p.webOrigin)});` +
             'if (window.opener) { window.opener.postMessage(payload, target); }' +
             '</script>'
@@ -876,6 +889,7 @@ export function consentResultPage(p: {
   const { signIn } = p.outcome;
   const payload = {
     type,
+    connectionId: p.outcome.connectionId,
     refreshToken: p.outcome.refreshToken,
     grantedScopes: p.outcome.grantedScopes,
     same: signIn?.verdict === 'same',

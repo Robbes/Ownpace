@@ -24,7 +24,8 @@
  *  - Test on such a row while it waits probes nothing and says so;
  *  - Test once a migration holds the sign-in measures with THAT sign-in,
  *    merged over the row's as a pass merges it, records that it did, and
- *    answers nothing of the token.
+ *    answers nothing of the token. It does not ask whose it is: their own link
+ *    compared it when they gave it (0108 T8).
  *
  * UUID family 01740021-…, unused elsewhere. Addresses under `.invalid`; the
  * token is a placeholder.
@@ -247,7 +248,11 @@ describe('Test on a sign-in account saved for a person (0174 §8.2)', () => {
   it('once a migration holds the sign-in: measures with it, merged as a pass merges it, and answers nothing of it', async () => {
     await personsMigration('1', GOOGLE_ROW, null);
     await personsMigration('2', GOOGLE_ROW, { refreshToken: PERSONS_TOKEN }, { user: 'their@example.invalid' });
+    const outside = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('nothing is asked'));
     const res = await test(GOOGLE_ROW);
+    expect(outside).not.toHaveBeenCalled();
+    outside.mockRestore();
+    expect(res.body).not.toHaveProperty('signIn');
     expect(res.status).toBe(200);
     expect(res.body.ok).toBe(true);
     expect(JSON.stringify(res.body)).not.toContain(PERSONS_TOKEN);

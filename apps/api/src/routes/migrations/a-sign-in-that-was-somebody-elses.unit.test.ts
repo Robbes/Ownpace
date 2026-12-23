@@ -25,7 +25,10 @@
  *  - *Reconnect* is compared with the saved account's own address, whatever
  *    the panel's box says, and an account saved without one with what the box
  *    says;
- *  - the provider is told the named account first, where it can be;
+ *  - the provider is told the named account first, where it can be, and
+ *    Microsoft is asked to let the person choose only where it cannot;
+ *  - an answer says which saved account it was for, so a page with two of them
+ *    open does not take one's for the other's;
  *  - the browser's address decides none of it.
  *
  * What this cannot prove: what a real Google, Microsoft or Dropbox answers.
@@ -338,7 +341,18 @@ describe.each(PROVIDERS)('Connect with $name, for a new account', (p) => {
         }),
       },
     ]);
+    // For no saved account: this one is new.
+    expect(ending.posted[0]!.message).not.toHaveProperty('connectionId');
     expect(ending.closed).toBe(true);
+  });
+
+  it('is not fooled by a character nobody can see, which a pasted address can carry', async () => {
+    p.signsIn('anna@example.org');
+    // A zero-width space, a word joiner and a direction mark.
+    const ending = await signIn(p, { account: 'Anna\u200b@example\u2060.org\u200e' });
+    expect(ending.status).toBe(200);
+    // And it is saved under the address without them.
+    expect(ending.posted[0]!.message).toMatchObject({ same: true, named: NAMED });
   });
 
   it('hands nothing back when another account signed in, and says which, in the window and to the page', async () => {
@@ -352,6 +366,8 @@ describe.each(PROVIDERS)('Connect with $name, for a new account', (p) => {
     expect(ending.says).toContain(NAMED);
     expect(ending.says).toContain(`Press Connect with ${p.name} again and sign in as ${NAMED}`);
     expect(ending.says).toContain('Nothing was saved');
+    // Dropbox cannot be told whom to offer, and would offer the same one again.
+    expect(ending.says.includes(`Sign out of ${p.name} in this browser first.`)).toBe(p === DROPBOX);
     // It stays open, so it can be read.
     expect(ending.closed).toBe(false);
 
@@ -367,6 +383,8 @@ describe.each(PROVIDERS)('Connect with $name, for a new account', (p) => {
       expect(half).toContain(NAMED);
     }
     expect(refused.messageNl).toContain(`Verbinden met ${p.name}`);
+    expect(refused.messageNl.includes(`Meld u in deze browser eerst af bij ${p.name}.`)).toBe(p === DROPBOX);
+    expect(message).not.toHaveProperty('connectionId');
 
     // The log says that it happened, and names nobody.
     expect(warned.join('\n')).toMatch(/another account/);
@@ -427,6 +445,15 @@ describe.each(PROVIDERS)('Reconnect at $name, on a saved account', (p) => {
     p.signsIn('anna@example.org');
     const ending = await signIn(p, { connectionId, account: NAMED });
     expect(ending.posted[0]!.message).toMatchObject({ refreshToken: REFRESH, same: true, named: NAMED });
+  });
+
+  it('says which saved account it was for, and so does its refusal', async () => {
+    p.signsIn('anna@example.org');
+    expect((await signIn(p, { connectionId, account: NAMED })).posted[0]!.message).toMatchObject({ connectionId });
+    p.signsIn(SELF);
+    const refusal = (await signIn(p, { connectionId, account: NAMED })).posted[0]!.message;
+    expect(refusal).toMatchObject({ connectionId });
+    expect(refusal).toHaveProperty('refused');
   });
 
   it('compares with the saved address, whatever the panel’s box says', async () => {
@@ -559,6 +586,17 @@ describe('the provider is asked for the named account first', () => {
     // A personal account may have any address, so a guess at the kind could
     // send its owner to the sign-in page of an organisation.
     expect((await asked(MICROSOFT, { account: NAMED })).has('domain_hint')).toBe(false);
+  });
+
+  it('Microsoft is asked to let the person choose only where no address is named: it takes one of the two', async () => {
+    for (const body of [{ account: NAMED }, { connectionId: SAVED.microsoft[0], account: 'the family' }]) {
+      expect((await asked(MICROSOFT, body)).has('prompt')).toBe(false);
+    }
+    for (const body of [{ account: 'the family' }, { connectionId: BY_NAME, account: NAMED }]) {
+      const params = await asked(MICROSOFT, body);
+      expect(params.get('prompt')).toBe('select_account');
+      expect(params.has('login_hint')).toBe(false);
+    }
   });
 
   it('Google is asked who signed in, beside the data and nothing more', async () => {

@@ -23,7 +23,6 @@
 import { credentialsForProbe } from '@openmig/orchestration/probe-connection';
 import {
   MICROSOFT_IDENTITY_SCOPES,
-  isAddress,
   messagePair,
   microsoftTenant,
   microsoftTokenEndpoint,
@@ -151,9 +150,11 @@ export function signInField(
 
 /**
  * The address an account saved without one keeps from its next replacement on,
- * so the one after that is compared: what was typed, where it is an address.
+ * so the one after that is compared: what was typed, once the provider has said
+ * that this is who signed in. One that nobody compared may be mistyped, and
+ * would turn the account's own owner away from then on.
  */
-export function addressToKeep(kind: string, own: OwnAccount): string | undefined {
-  if (own.from !== 'unnamed' || own.named === null || !isAddress(own.named)) return undefined;
-  return grantProviderOfKind(kind) === null ? undefined : own.named;
+export function addressToKeep(asked: AskedSignIn | undefined): string | undefined {
+  if (asked?.own.from !== 'unnamed' || asked.signIn.verdict === 'another') return undefined;
+  return asked.signIn.isNamed ? (asked.signIn.named ?? undefined) : undefined;
 }
