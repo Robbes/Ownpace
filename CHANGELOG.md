@@ -36,6 +36,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
   read this way, and what is not.
 
+- **The managed gate signs in by the cookie, as a browser does** (0158 T2, 0179 T9). Since alpha.40
+  a browser signs in by a cookie no script can read. The nightly gate went on signing every request
+  by header, which the API reads first, so a stack on which nobody could sign in with a browser
+  would have passed. It now hands the token over through the web's own address, checks the cookie's
+  attributes, reads and changes something with the cookie alone, has another site's change refused,
+  and signs out, after which the next read is a 401.
+
+- **The managed gate presses *End*, *Keep copying* and *Read everything back*** (0179 T10). None of
+  the three had been pressed on a real stack. The gate ends one data type and keeps another, on two
+  migrations of its own, and waits for the scheduled tick: what was kept runs again, and what ended
+  does not. Before that, everything one of them copied is read back until it says it is done with
+  nothing missing. It takes one to two minutes a night, and what it adds it takes back.
+
+- **The app's database is restored on the test stack every night** (0134 T5). The copy live takes
+  before an update is its one way back, and no gate had ever restored one of the app's database.
+  After the smoke, the gate dumps it with that copy's own command, restores it into a second
+  database beside it, runs both migration chains on that, compares the rows of every table, and
+  drops it again (`restore-drill.sh`). The database in use is only read. On live it is refused.
+
 - **What runs on the machine is read before a merge** (0163 T13). A new check, `deploy-files`, has
   Docker Compose read every compose file in `deploy/`, in each set it is used in, with settings
   made on the spot, and fails on a variable that is not set. Until then CI asked Compose about the
@@ -101,14 +120,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
 
-- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
-  after the other: the integration tests waited for the unit tests, and the browser tests for the
-  linter, though neither read anything of what it waited for. They now start together, the unit
-  tests over eight runners where they had four, and the integration tests over three for each
-  architecture where they had one, dealt over them by the seconds they take: the two longest had
-  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
-  nothing deployed changes.
-
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
   still ran on the commit, which then took some 37 minutes after a merge, it refused, and the
   release had to be dispatched again. While a run that has not ended is all that refuses, it now reads that
@@ -161,6 +172,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   browser that asks (gzip, with `Vary: Accept-Encoding`). Never an answer of the API: one can hold
   a secret beside something a stranger chose, and its size, compressed, would give the secret away
   (BREACH).
+
+- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
+  after the other: the integration tests waited for the unit tests, and the browser tests for the
+  linter, though neither read anything of what it waited for. They now start together, the unit
+  tests over eight runners where they had four, and the integration tests over three for each
+  architecture where they had one, dealt over them by the seconds they take: the two longest had
+  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
+  nothing deployed changes.
 
 - **Checks that could not fail where they should do now** (0163 T13, 0178 T10, 0141 T13). A pull
   request that changes any file but a workplan runs the unit tests: twelve files that tests read

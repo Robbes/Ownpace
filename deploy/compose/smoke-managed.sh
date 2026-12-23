@@ -19,6 +19,9 @@
 #     0018 T5 lesson: silent runner deaths with zero evidence).
 #   Stuck rows — a poll that times out lands the row by hand with an
 #     explanatory error (never left `running`/`queued` pointing at nothing).
+#   A browser's sign-in — the token handed to /api/session once, the cookie's
+#     attributes, a read and a change with the cookie alone, another site's
+#     change refused, and the sign-out (0158 T2).
 #   Offboarding — close a tenant and reopen it, on the throwaway tenant the
 #     invitation phase created and deletes. The closure ROW is what is checked,
 #     not the response: it is what the purge job reads, and its window is
@@ -27,6 +30,9 @@
 #     for: readiness, shared addresses, the permission report, billing and its
 #     invoices. Reads, so they change nothing; asserted on SHAPE, so a 200 that
 #     dropped a key fails.
+#   The endings — End for one data type, Keep copying for another and Read
+#     everything back, on two migrations of its own, and what the next tick
+#     then runs (0179 T10). One to two minutes, most of them the tick's.
 #   Balance — take back what this run added. A prepare that seeds six DAV
 #     resources into the demo source, and a sync that copies them into the demo
 #     target, used to leave both there for good; this gate runs nightly against
@@ -75,11 +81,15 @@
 #   SMOKE_PREPARE_POLLS (60) how long that preparation may wait, in POLL_SLEEPs.
 #   SMOKE_JOB_SETTLE_POLLS (60) on pg-boss, how long the jobs this run asked for
 #                            may take to settle before the verdict, in POLL_SLEEPs.
+#   SMOKE_TICK_POLLS (75)    how long the scheduled tick may take to run what was
+#                            kept again, after the endings, in POLL_SLEEPs.
 #   SMOKE_WORKER_CONTAINER (<project>-worker) SMOKE_WORKER_LOG (beside SMOKE_OUT,
 #                            `-worker.log` for its extension) on pg-boss.
 #   SMOKE_TARGET_DAV_USER/PASSWORD (tenant-b-target) the other end of the apply
 #                            mapping, so the balance section can take the copies
 #                            back out of it.
+#   SMOKE_SOURCE_DAV_PASSWORD (the demo's) of tenant-b-source, where the endings
+#                            put a task of their own to be copied.
 #
 # NOTE: runner debug logs print the full task environment (DATABASE_URL,
 # SECRET_ENCRYPTION_KEY, the tr_prod_ key). The evidence file this script
@@ -1873,6 +1883,192 @@ else
                 AND email NOT LIKE '%-$$@smoke.local'
               RETURNING 1" | grep -c 1 || true)"
   echo "swept ${swept:-0} membership(s) left behind by earlier runs"
+fi
+
+# ---------- signing in by the cookie, as a browser does (workplan 0158 T2; 0179 T9) ----------
+#
+# EVERY OTHER SECTION SIGNS IN BY HEADER, AND NO BROWSER DOES. Since
+# v0.2.0-alpha.40 the web app hands its token to `POST /api/session` once, and
+# from then on the browser sends a cookie no script can read. `http` above goes
+# on sending `Authorization: Bearer`, which the API reads first, so a stack on
+# which nobody could sign in with a browser passed this gate. This does what
+# the browser does, with the demo owner's token:
+#
+#  1. hands the token over, and reads the cookie it is answered: `__Host-`,
+#     HttpOnly, Secure, SameSite=Lax, on `/`, with no Domain;
+#  2. asks who is signed in, with the cookie alone;
+#  3. adds a person as another site's page would try to, once as a browser that
+#     says where a request comes from (`Sec-Fetch-Site`) and once as one that
+#     names only its `Origin`. Both are refused, and nobody is added;
+#  4. adds the same person from the app's own page, which is let through;
+#  5. signs out, as the browser does, and asks again: nobody is signed in.
+#
+# THROUGH THE WEB'S ADDRESS, since that is where a browser asks: the web
+# container's nginx has to pass the cookie and those two headers on.
+#
+# NEITHER THE TOKEN NOR THE COOKIE IS PRINTED, nor on a command line of these
+# requests: curl reads both on its standard input. A failure says codes and
+# attribute names. The address the sign-out answers with is not said either,
+# because it carries the token (`id_token_hint`).
+#
+# The person is this run's own, and is taken back by name, an earlier run's
+# first.
+note "signing in by the cookie, as a browser does (0158 T2)"
+
+CK_PERSON="Smoke run: signed in by the cookie"
+CK_OWN="Sec-Fetch-Site: same-origin"
+# What the browser holds for the app, `name=value`, or nothing.
+CK_HELD=""
+CK_CODE=""
+CK_BODY=""
+CK_SET=""
+
+# ck_ask <method> <path> <header that says where from> [json] — one request
+# through the web, with the cookie the browser holds. Sets CK_CODE, CK_BODY and
+# CK_SET, the answer's Set-Cookie, and does with that what a browser does: it
+# keeps the cookie, or, set with Max-Age=0, drops the one it holds by that name.
+ck_ask() {
+  local out
+  CK_SET=""
+  out="$(
+    {
+      [ -z "$CK_HELD" ] || printf 'header = "Cookie: %s"\n' "$CK_HELD"
+      [ -z "${4:-}" ] || printf 'header = "Content-Type: application/json"\ndata = "%s"\n' "$(sed 's/[\\"]/\\&/g' <<<"$4")"
+    } | curl -sS -m 30 -X "$1" -H "$3" -D - -w '\n%{http_code}' -K - "$WEB$2"
+  )" || true
+  CK_CODE="${out##*$'\n'}"
+  out="${out%$'\n'*}"
+  out="${out//$'\r'/}"
+  CK_BODY="${out##*$'\n'}"
+  CK_SET="$(sed -n 's/^[Ss][Ee][Tt]-[Cc][Oo][Oo][Kk][Ii][Ee]: *//p' <<<"$out")"
+  [ -n "$CK_SET" ] || return 0
+  if ! grep -qiE '; *Max-Age=0 *(;|$)' <<<"$CK_SET"; then
+    CK_HELD="${CK_SET%%;*}"
+  elif [ "${CK_SET%%=*}" = "${CK_HELD%%=*}" ]; then
+    CK_HELD=""
+  fi
+}
+
+# ck_said — the last answer as "HTTP <code> <error code>", never its body.
+ck_said() {
+  local why
+  why="$(jq -r '.error? | strings' <<<"$CK_BODY" 2>/dev/null || true)"
+  printf 'HTTP %s%s' "$CK_CODE" "${why:+ $why}"
+}
+
+# ck_lacks — which of the attributes that keep it out of reach the last cookie
+# came without; nothing when it has them all.
+ck_lacks() {
+  local want lacks=""
+  [ "${CK_SET#__Host-}" != "$CK_SET" ] || lacks=" the-__Host-prefix"
+  for want in HttpOnly Secure SameSite=Lax Path=/; do
+    grep -qiE "; *${want} *(;|\$)" <<<"$CK_SET" || lacks="$lacks $want"
+  done
+  ! grep -qiE '; *Domain=' <<<"$CK_SET" || lacks="$lacks one-host-alone"
+  printf '%s' "$lacks"
+}
+
+# ck_added — how many people of this section's name there are, asked of the
+# database: a refusal that had added one all the same would not say so.
+ck_added() { q "SELECT count(*) FROM person WHERE tenant_id = '${APPLY_TENANT}' AND display_name = '${CK_PERSON}'"; }
+
+# ck_take_back — the people of this section's name, by header, so that a cookie
+# that does not work leaves nobody behind.
+ck_take_back() {
+  local id code
+  for id in $(q "SELECT id FROM person WHERE tenant_id = '${APPLY_TENANT}' AND display_name = '${CK_PERSON}'"); do
+    read -r code _ <<<"$(http DELETE "$API/api/people/$id" "$APPLY_TOKEN")"
+    case "$code" in 200|204) ;; *) echo "taking back person $id answered $code"; return 1 ;; esac
+  done
+  return 0
+}
+
+if ! looks_like_a_jwt "${APPLY_TOKEN:-}"; then
+  echo "the sign-in above gave no token, so there is none to hand over"
+  fail_at "signing in by the cookie was not tried: there was no token to hand over"
+elif ! ck_take_back; then
+  fail_at "an earlier run's person, added with the cookie, could not be taken back"
+else
+  # 1. THE TOKEN, ONCE.
+  ck_ask POST /api/session "$CK_OWN" "{\"token\":\"${APPLY_TOKEN}\"}"
+  if [ "$CK_CODE" != "204" ] || [ -z "$CK_HELD" ]; then
+    if [ -n "$CK_HELD" ]; then ck_kept="a cookie"; else ck_kept="no cookie"; fi
+    echo "handing the token over answered $(ck_said), and the browser holds ${ck_kept}"
+    fail_at "the token handed to /api/session did not become a cookie, so nobody signs in with a browser"
+  fi
+fi
+
+if [ -n "$CK_HELD" ]; then
+  ck_without="$(ck_lacks)"
+  if [ -z "$ck_without" ]; then
+    echo "the token was handed over once and answered with a cookie: __Host-, HttpOnly, Secure, SameSite=Lax, on /, for this host alone"
+  else
+    echo "the sign-in cookie came without:${ck_without}"
+    fail_at "the sign-in cookie came without:${ck_without}"
+  fi
+
+  # 2. WHO IS SIGNED IN, with the cookie alone.
+  ck_ask GET /api/me "$CK_OWN"
+  ck_who="$(jq -r '.userId? | strings' <<<"$CK_BODY" 2>/dev/null || true)"
+  if [ "$CK_CODE" = "200" ] && [ "$ck_who" = "$APPLY_SUBJECT" ]; then
+    echo "the cookie alone signs the demo owner in"
+  else
+    [ "$CK_CODE" != "200" ] || ck_who=", for another person"
+    echo "GET /api/me with the cookie alone answered $(ck_said)${ck_who}"
+    fail_at "the sign-in cookie alone does not sign the demo owner in"
+  fi
+
+  # 3. ANOTHER SITE'S PAGE, WITH THE BROWSER'S COOKIE. A browser sends a Lax
+  # cookie with no such request; this sends it all the same, because the
+  # refusal is there for the day one does.
+  for ck_from in "Sec-Fetch-Site: cross-site" "Origin: https://elsewhere.example"; do
+    ck_ask POST /api/people "$ck_from" "{\"displayName\":\"${CK_PERSON}\"}"
+    ck_now="$(ck_added)"
+    if [ "$(ck_said)" = "HTTP 403 cross_site" ] && [ "$ck_now" = "0" ]; then
+      echo "another site's change is refused by its ${ck_from%%:*} ($(ck_said)), and nothing was written"
+    else
+      echo "another site's change, by its ${ck_from%%:*}, answered $(ck_said), with ${ck_now:-?} added"
+      fail_at "a change another site sent with the sign-in cookie was not refused, or was made all the same"
+      ck_take_back || true
+    fi
+  done
+
+  # 4. THE APP'S OWN PAGE.
+  ck_ask POST /api/people "$CK_OWN" "{\"displayName\":\"${CK_PERSON}\"}"
+  ck_now="$(ck_added)"
+  if [ "$CK_CODE" = "201" ] && [ "$ck_now" = "1" ]; then
+    echo "the same change from the app's own page is let through, and made"
+  else
+    echo "the same change from the app's own page answered $(ck_said), with ${ck_now:-?} added"
+    fail_at "a change from the app's own page, signed in by the cookie, was not made"
+  fi
+
+  # 5. SIGNING OUT, a page the browser goes to. Its address is not followed:
+  # it leads to the issuer, which has the token's own session to end.
+  ck_ask GET /api/session/end "$CK_OWN"
+  ck_without="$(ck_lacks)"
+  if [ "$CK_CODE" != "303" ] || [ -n "$CK_HELD" ]; then
+    if [ -n "$CK_HELD" ]; then ck_kept="still holds its cookie"; else ck_kept="holds no cookie"; fi
+    echo "signing out answered $(ck_said), and the browser ${ck_kept}"
+    fail_at "signing out did not end the sign-in in the browser"
+  elif [ -n "$ck_without" ]; then
+    # A browser throws a `__Host-` cookie away that is not Secure, on / and for
+    # one host, one that clears included, and goes on with the one it holds.
+    echo "the cookie that signs out came without:${ck_without}"
+    fail_at "the cookie that signs out came without:${ck_without}, and a browser can keep the one it holds"
+  fi
+  ck_ask GET /api/me "$CK_OWN"
+  if [ "$(ck_said)" = "HTTP 401 not_signed_in" ]; then
+    echo "signing out cleared the cookie, and the next read is nobody ($(ck_said))"
+  else
+    echo "the read after it answered $(ck_said)"
+    fail_at "a browser that signed out is still signed in"
+  fi
+fi
+CK_HELD=""
+
+if ! ck_take_back || [ "$(ck_added)" != "0" ]; then
+  fail_at "the person this run added with the cookie could not be taken back"
 fi
 
 # ---------- PREPARE: give BOTH halves something this run can account for ----------
@@ -7778,6 +7974,341 @@ if gc_take_back; then
   echo "the copies the passes made, the two migrations, the destination and the person are taken back"
 else
   fail_at "the grant-that-copies section could not take back what it added"
+fi
+
+# ---------- one data type ended, one kept, and everything read back (workplan 0179 T10) ----------
+#
+# NOBODY HAD PRESSED THESE THREE ON A REAL STACK. *End* and *Keep copying* for
+# one data type (workplan 0128) and *Read everything back* (0117 T2) were tried
+# on the appliance, or in tests only. The first two change what the scheduled
+# passes do, and the third reads the destination item by item, so neither shows
+# without a worker, a tick and a server that holds the copies.
+#
+# TWO MIGRATIONS OF ITS OWN, from the demo CalDAV source into the demo
+# Nextcloud, so nothing the sections above count is touched:
+#
+#   (keeps)  carries tasks alone;
+#   (ends)   carries the calendar and tasks.
+#
+#  1. The run puts one task of its own in the source, and (keeps) copies it. A
+#     copy that was there before is the account's own and reads `yours`; only
+#     one this migration wrote can read `verified`;
+#  2. (ends) starts, and everything (keeps) holds is read back: the pass says it
+#     is done, the run's own task is verified, and nothing is missing;
+#  3. *End* for the calendar of (ends), *Keep copying* for the tasks of
+#     (keeps), and what the API then says of each;
+#  4. THE NEXT TICK: the kept tasks run again, and the calendar that ended does
+#     not. The tasks beside it do, which says the tick came to that migration
+#     and passed the calendar by.
+#
+# THE TICK IS NOT WAITED FOR AN HOUR. A migration with no schedule of its own
+# looks every hour, counted from its last run. So the runs of these two are
+# dated two days back, and the tick, which comes every minute, finds both due.
+#
+# WHAT IT ADDS IT TAKES BACK, whatever happened above, and an earlier run's
+# leftovers first: what still runs is ended (one kept goes on for good, and no
+# pause takes it back from there), no pass is left running or queued, then the
+# copies go from the destination by the ledger's own ids, then the migrations
+# and their accounts, then the run's task from the source.
+note "one data type ended, one kept, and everything read back (0179 T10)"
+EK_PREFIX="gate: end and keep"
+EK_NC_URL="http://nextcloud/remote.php/dav"
+EK_SOURCE_USER="tenant-b-source"
+EK_SOURCE_PASSWORD="${SMOKE_SOURCE_DAV_PASSWORD:-tenant_b_source_pw}"
+# The demo source's task list (seed-demo-dav-content.sh), and this run's task in it.
+EK_LIST="/calendars/${EK_SOURCE_USER}/openmig-tasks/"
+EK_TASK="openmig-gate-ending-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+# The tick comes every minute, and a pass that waits for another's place takes
+# the next one: two minutes and a half.
+EK_TICK_POLLS="${SMOKE_TICK_POLLS:-75}"
+EK_KEEPS=""
+EK_ENDS=""
+EK_MAPPINGS="SELECT id FROM mailbox_mapping WHERE tenant_id = '${APPLY_TENANT}' AND name LIKE '${EK_PREFIX}%'"
+EK_OURS="tenant_id = '${APPLY_TENANT}' AND mapping_id IN (${EK_MAPPINGS})"
+
+# ek_dav <source|target> <method> <path under /remote.php/dav> [curl's own
+# arguments] — what the demo account answered, its body and then the code on a
+# line of its own. The password reaches curl on its standard input.
+ek_dav() {
+  local user="$TARGET_DAV_USER" password="$TARGET_DAV_PASSWORD" method="$2" path="$3"
+  [ "$1" = target ] || { user="$EK_SOURCE_USER"; password="$EK_SOURCE_PASSWORD"; }
+  shift 3
+  printf 'user = "%s:%s"\n' "$user" "$password" |
+    curl -sS -m 30 -K - -X "$method" "$@" -w '\n%{http_code}' "${NC}/remote.php/dav${path}"
+}
+
+# ek_remove <source|target> <path> — gone from that account, or a sentence. One
+# that is gone already is what a take-back after a run that died finds.
+ek_remove() {
+  local out
+  out="$(ek_dav "$1" DELETE "$2")"
+  case "${out##*$'\n'}" in
+    200|204|404) return 0 ;;
+    *) echo "removing ${2} from the demo $1 answered ${out##*$'\n'}"; return 1 ;;
+  esac
+}
+
+# ek_list <SQL> — what it answers, one a line. A list that cannot be read is not
+# an empty one: whoever asked stops there.
+ek_list() {
+  q "$1" || { echo "the database did not answer: ${1%% WHERE *}" >&2; return 1; }
+}
+
+# ek_settled — 0 once no job of this section's migrations is running or queued.
+# A pass taken away from under its migration fails (E2E (managed) #659), so the
+# take-back waits for each, by the migration's id in its payload.
+ek_settled() {
+  local i=0 jobs=""
+  while [ "$i" -lt "$POLLS" ]; do
+    jobs="$(ek_list "SELECT count(*) FROM pgboss.job j WHERE j.state IN ('created', 'retry', 'active') AND j.data->'payload'->>'mappingId' IN (SELECT m.id::text FROM (${EK_MAPPINGS}) m)")" || return 1
+    [ "$jobs" = "0" ] && return 0
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  echo "waited $((i * POLL_SLEEP))s for the jobs of this section's migrations to end: ${jobs:-?} still running or queued"
+  return 1
+}
+
+# ek_synced <migration id> <data type> — when a pass over it last finished, as
+# the API says it: a time, `none`, `failed`, or `unread`.
+ek_synced() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$1" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "unread"; return 0; }
+  jq -r --arg d "$2" '[.domainStatus[]? | select(.domain == $d)][0]
+    | if .state == "failed" then "failed" else (.lastSyncedAt // "none") end' <<<"$body" 2>/dev/null || echo "unread"
+}
+
+# ek_wait_pass <polls> <migration id> <data type> <the last one's time, or none>
+# <what for> — 0 once a later pass over it finished; else a sentence that says
+# what was waited for, how long, and what was last read.
+ek_wait_pass() {
+  local i=0 saw=""
+  # Any time at all would read as a later one than a time nobody read.
+  [ "$4" != "unread" ] || { echo "$5: the last one's time could not be read"; return 1; }
+  while [ "$i" -lt "$1" ]; do
+    saw="$(ek_synced "$2" "$3")"
+    case "$saw" in
+      "$4" | none | unread) ;;
+      failed) echo "$5: that pass failed"; return 1 ;;
+      *) return 0 ;;
+    esac
+    sleep "$POLL_SLEEP"
+    i=$((i + 1))
+  done
+  echo "waited $((i * POLL_SLEEP))s for $5: the last one's time still reads '${saw}'"
+  return 1
+}
+
+# ek_phase <migration id> <data type> — "<its status> <that data type's phase>",
+# as the API says them.
+ek_phase() {
+  local code body
+  read -r code body <<<"$(http GET "$API/api/migrations/$1" "$APPLY_TOKEN")"
+  [ "$code" = "200" ] || { echo "unread (HTTP $code)"; return 0; }
+  jq -r --arg d "$2" '"\(.status) \([.endingChoices[]? | select(.domain == $d) | .phase][0] // "none")"' <<<"$body" 2>/dev/null || echo "unread"
+}
+
+# ek_answer — what a press answered, read from standard input: "<changed> <to>",
+# or why it was refused.
+ek_answer() { jq -r '.refused // .error // "\(.changed) \(.to)"' 2>/dev/null || echo "unread"; }
+
+# ek_started <name> <data types, as JSON> — the id of a migration of this
+# section that was made and started; else nothing, and a sentence on stderr.
+ek_started() {
+  local code body id
+  read -r code body <<<"$(http POST "$API/api/migrations" "$APPLY_TOKEN" "$(jq -nc --arg n "${EK_PREFIX} ($1)" --argjson d "$2" \
+    --arg url "$EK_NC_URL" --arg su "$EK_SOURCE_USER" --arg sp "$EK_SOURCE_PASSWORD" --arg tu "$TARGET_DAV_USER" --arg tp "$TARGET_DAV_PASSWORD" \
+    '{name:$n, sourceType:"caldav", sourceConfig:{url:$url, username:$su, password:$sp},
+      targetType:"nextcloud", targetConfig:{url:$url, username:$tu, password:$tp}, syncConfig:{domains:$d}}')")"
+  id="$(jq -r '.id // empty' <<<"$body" 2>/dev/null)"
+  if [ "$code" != "201" ] || [ -z "$id" ]; then
+    echo "making the migration ($1) answered $code: ${body:0:300}" >&2
+    return 1
+  fi
+  read -r code body <<<"$(http POST "$API/api/migrations/$id/start" "$APPLY_TOKEN" '{}')"
+  if [ "$code" != "200" ]; then
+    echo "starting the migration ($1) answered $code: ${body:0:300}" >&2
+    return 1
+  fi
+  echo "$id"
+}
+
+# ek_take_back — this section's rows by their names, and everything they wrote.
+ek_take_back() {
+  local ids id domains domain code out
+  ids="$(ek_list "${EK_MAPPINGS} AND status <> 'paused' AND status <> 'done'")" || return 1
+  for id in $ids; do
+    domains="$(ek_list "SELECT domain FROM scope_selection WHERE mapping_id = '${id}' AND included")" || return 1
+    for domain in $domains; do
+      read -r code _ <<<"$(http POST "$API/api/migrations/$id/domains/$domain/end?force=true" "$APPLY_TOKEN" '{}')"
+      [ "$code" = "200" ] || { echo "ending the ${domain} of migration $id answered $code"; return 1; }
+    done
+  done
+  ek_settled || return 1
+  ids="$(ek_list "SELECT target_ref->>'id' FROM item WHERE ${EK_OURS} AND status IN ('copied', 'updated')")" || return 1
+  for id in $ids; do
+    ek_remove target "$id" || return 1
+  done
+  ids="$(ek_list "$EK_MAPPINGS")" || return 1
+  for id in $ids; do
+    read -r code _ <<<"$(http DELETE "$API/api/migrations/$id" "$APPLY_TOKEN")"
+    case "$code" in 200|204) ;; *) echo "taking back migration $id answered $code"; return 1 ;; esac
+  done
+  ids="$(ek_list "SELECT id FROM connection WHERE tenant_id = '${APPLY_TENANT}' AND display_name LIKE '${EK_PREFIX}%'")" || return 1
+  for id in $ids; do
+    read -r code _ <<<"$(http DELETE "$API/api/connections/$id" "$APPLY_TOKEN")"
+    case "$code" in 200|204) ;; *) echo "taking back connection $id answered $code"; return 1 ;; esac
+  done
+  out="$(ek_dav source PROPFIND "$EK_LIST" -H 'Depth: 1')"
+  [ "${out##*$'\n'}" = "207" ] || { echo "listing the demo source's tasks answered ${out##*$'\n'}"; return 1; }
+  for id in $(grep -oE 'openmig-gate-ending-[A-Za-z0-9-]+[.]ics' <<<"$out" | sort -u); do
+    ek_remove source "${EK_LIST}${id}" || return 1
+  done
+  return 0
+}
+
+if ! ek_take_back; then
+  fail_at "what an earlier run of this section left could not be taken back"
+fi
+
+# 1. A TASK OF THIS RUN'S OWN, AND THE MIGRATION THAT COPIES IT. The task has the
+# properties the demo's have (seed-demo-dav-content.sh), and no attendee.
+EK_COPIED=""
+out="$(ek_dav source PUT "${EK_LIST}${EK_TASK}.ics" -H 'Content-Type: text/calendar; charset=utf-8' \
+  --data-binary "BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Ownpace//managed smoke//EN
+BEGIN:VTODO
+UID:${EK_TASK}
+DTSTAMP:20260101T000000Z
+DUE:20260101T170000Z
+SUMMARY:Ownpace gate task ${EK_TASK}
+DESCRIPTION:Put here by smoke-managed.sh to be copied and read back, and removed by the same run.
+STATUS:NEEDS-ACTION
+PERCENT-COMPLETE:0
+END:VTODO
+END:VCALENDAR")"
+case "${out##*$'\n'}" in
+  201|204)
+    EK_KEEPS="$(ek_started keeps '["task"]')" || fail_at "the migration that keeps its tasks could not be made and started" ;;
+  *)
+    echo "putting this run's task in the demo source's list answered ${out##*$'\n'}"
+    fail_at "this run's own task could not be put in the demo source" ;;
+esac
+if [ -n "$EK_KEEPS" ]; then
+  if ek_wait_pass "$POLLS" "$EK_KEEPS" task none "the first pass over the tasks of (keeps)"; then
+    # Its copy, where the ledger says it is, and served there: the take-back
+    # removes it by this same path.
+    ek_copy="$(q "SELECT target_ref->>'id' FROM item WHERE ${EK_OURS} AND mapping_id = '${EK_KEEPS}' AND status = 'copied' AND ${HREF_EXPR} LIKE '%${EK_TASK}.ics'")"
+    out="$(ek_dav target GET "${ek_copy:-/nowhere}")"
+    if [ -n "$ek_copy" ] && [ "${out##*$'\n'}" = "200" ]; then
+      EK_COPIED=1
+      echo "(keeps) made its first pass, and the run's own task is on the destination"
+    else
+      echo "the run's own task: the ledger names '${ek_copy:-no copy}', and the destination answered ${out##*$'\n'} for it"
+      fail_at "the run's own task was not copied, so there is nothing to read back"
+    fi
+  else
+    fail_at "the first pass over the tasks of (keeps) did not finish"
+  fi
+fi
+
+# 2. THE OTHER MIGRATION, AND EVERYTHING READ BACK while its first pass runs:
+# what that pass meets on the destination is there already.
+if [ -n "$EK_COPIED" ]; then
+  EK_ENDS="$(ek_started ends '["calendar", "task"]')" || fail_at "the migration that ends its calendar could not be made and started"
+  read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/confirm" "$APPLY_TOKEN" '{}')"
+  if [ "$code" != "202" ] || ! jq -e --arg id "$EK_KEEPS" '.[$id].started == true' >/dev/null 2>&1 <<<"$body"; then
+    echo "Read everything back answered $code: ${body:0:300}"
+    fail_at "Read everything back did not start"
+  else
+    i=0
+    state=""
+    while [ "$i" -lt "$POLLS" ]; do
+      read -r code body <<<"$(http GET "$API/api/migrations/$EK_KEEPS/confirmed-list" "$APPLY_TOKEN")"
+      state="$(jq -r --arg id "$EK_KEEPS" '.[$id].lastPass.state // empty' <<<"$body" 2>/dev/null)"
+      case "$state" in done | failed | stopped) break ;; esac
+      sleep "$POLL_SLEEP"
+      i=$((i + 1))
+    done
+    counts="$(jq -r --arg id "$EK_KEEPS" '.[$id] | "\(.verified) of \(.total) verified, \(.byState.yours) there before, \(.byState.missing) missing"' <<<"$body" 2>/dev/null)"
+    if [ "$state" != "done" ]; then
+      echo "waited $((i * POLL_SLEEP))s for the read-back of (keeps) to say it is done: HTTP $code, it says '${state:-nothing}'"
+      fail_at "Read everything back did not finish"
+    # Every item is one it verified or one that was there before: none missing,
+    # none it could not read, none that differs.
+    elif jq -e --arg id "$EK_KEEPS" '.[$id] | .verified >= 1 and .byState.missing == 0 and .verified + .byState.yours == .total' >/dev/null 2>&1 <<<"$body"; then
+      echo "read everything back: done, ${counts}"
+    else
+      echo "read everything back: done, ${counts:-unread}; by state: $(jq -c --arg id "$EK_KEEPS" '.[$id].byState' <<<"$body" 2>/dev/null)"
+      fail_at "the read-back did not find every copy as it was written"
+    fi
+  fi
+fi
+
+# 3. ONE ENDED, ONE KEPT, each as the API then says it. First no pass is on its
+# way, so that the times read below are those of the last one before the tick.
+EK_PRESSED=""
+if [ -n "$EK_ENDS" ]; then
+  if ek_wait_pass "$POLLS" "$EK_ENDS" calendar none "the first pass over the calendar of (ends)" &&
+    ek_wait_pass "$POLLS" "$EK_ENDS" task none "the first pass over the tasks of (ends)" && ek_settled; then
+    read -r code body <<<"$(http POST "$API/api/migrations/$EK_ENDS/domains/calendar/end" "$APPLY_TOKEN" '{}')"
+    ended="$code $(ek_answer <<<"$body")"
+    read -r code body <<<"$(http POST "$API/api/migrations/$EK_KEEPS/domains/task/keep" "$APPLY_TOKEN" '{}')"
+    kept="$code $(ek_answer <<<"$body")"
+    ends_say="$(ek_phase "$EK_ENDS" calendar), $(ek_phase "$EK_ENDS" task)"
+    keeps_say="$(ek_phase "$EK_KEEPS" task)"
+    if [ "$ended" = "200 true done" ] && [ "$ends_say" = "active done, active active" ]; then
+      EK_PRESSED=1
+      echo "End for the calendar: it ended, and the migration goes on with its tasks"
+    else
+      echo "End for the calendar answered '${ended}'; the migration then says '${ends_say}' (expected '200 true done', then 'active done, active active')"
+      fail_at "End did not end the one data type it was pressed for"
+    fi
+    if [ "$kept" = "200 true continuous" ] && [ "$keeps_say" = "continuous continuous" ]; then
+      echo "Keep copying for the tasks: they are in the lane that goes on"
+    else
+      EK_PRESSED=""
+      echo "Keep copying for the tasks answered '${kept}'; the migration then says '${keeps_say}' (expected '200 true continuous', then 'continuous continuous')"
+      fail_at "Keep copying did not keep the data type it was pressed for"
+    fi
+  else
+    fail_at "End and Keep copying were not pressed: a pass or a read-back before them did not finish"
+  fi
+fi
+
+# 4. THE NEXT TICK, once both are due.
+if [ -n "$EK_PRESSED" ]; then
+  calendar_was="$(ek_synced "$EK_ENDS" calendar)"
+  beside_was="$(ek_synced "$EK_ENDS" task)"
+  kept_was="$(ek_synced "$EK_KEEPS" task)"
+  aged="$(ek_list "WITH aged AS (UPDATE run SET started_at = started_at - interval '2 days' WHERE ${EK_OURS} RETURNING 1) SELECT count(*) FROM aged")" || aged=0
+  if [ "$aged" = "0" ]; then
+    fail_at "the two migrations' last runs could not be dated back, so no tick would find them due"
+  elif ek_wait_pass "$EK_TICK_POLLS" "$EK_KEEPS" task "$kept_was" "the tick to run the kept tasks again" &&
+    ek_wait_pass "$EK_TICK_POLLS" "$EK_ENDS" task "$beside_was" "the tick to run the tasks beside the ended calendar"; then
+    echo "their last runs (${aged}) dated two days back, the tick ran the kept tasks again, and the tasks beside the ended calendar"
+    # The whole pass first: the calendar's turn in it could come after the tasks'.
+    ek_settled || fail_at "a pass the tick started did not end"
+    calendar_is="$(ek_synced "$EK_ENDS" calendar)"
+    ends_say="$(ek_phase "$EK_ENDS" calendar)"
+    if [ "$calendar_is" = "$calendar_was" ] && [ "$ends_say" = "active done" ]; then
+      echo "and the calendar that ended did not run: its last pass is still the one before End"
+    else
+      echo "the calendar that ended: its last pass was '${calendar_was}' and is '${calendar_is}', and the API says '${ends_say}'"
+      fail_at "what was ended is not as End left it after the next tick"
+    fi
+  else
+    echo "  a tick holds a pass back while other passes take its places: the worker's log, in the evidence, says what each tick did"
+    fail_at "what was kept did not run again on the next tick"
+  fi
+fi
+
+if ek_take_back; then
+  echo "the copies, the two migrations, their accounts and the run's task are taken back"
+else
+  fail_at "the end-and-keep section could not take back what it added"
 fi
 
 # ---------- the status page answers ----------

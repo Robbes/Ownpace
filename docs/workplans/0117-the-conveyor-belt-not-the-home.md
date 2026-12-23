@@ -247,7 +247,10 @@ has run GREEN on `main` three times since: run #179 at `909e775` (12
 September, the one fan-out), #180 at `065224e` (12 September, both editions
 serving the confirmation surface) and #181 at `1f022aa` (13 September,
 08:27Z), the last of which carries every 0117 slice merged to date. Slice 9's
-screen is not in any of them and will not be until it merges.
+screen is not in any of them and will not be until it merges. *(2026-12-23:
+those runs carried the code and pressed none of it: the managed smoke never
+asked for a read-back. Its section on the endings does (0179 T10), on a
+migration of its own, until the pass says it is done with nothing missing.)*
 
 The screen was built on 2026-09-13 — see the entry at the end of this section.
 

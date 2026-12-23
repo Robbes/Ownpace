@@ -39,6 +39,9 @@
 #   dump-idp.sh and             on live write only into that copy's
 #   trigger-version.sh          directory (trigger-version.sh until alpha.18), and it refused its
 #                               drill there (0139: stack_may_be_live)
+#   restore-drill.sh            refuses live: its dump and its second database
+#                               would be copies outside that directory (0134
+#                               T5: stack_may_be_live)
 #   setup-zitadel.sh            refuses, on live, a run that would add a
 #                               sign-in provider while any of its keys holds
 #                               a value; --print and the two timer modes are
