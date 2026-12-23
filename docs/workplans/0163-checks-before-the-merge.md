@@ -15,8 +15,8 @@ integration tests are dealt by the seconds they take (T12).**
   of the tree. Ten unit tests read a workplan; `docs-hygiene`, which nothing skips, runs those ten
   on every change (`scripts/readers-of-what-ci-skips.mjs`). A setup file of both unit projects,
   `vitest.unit-reads.ts`, watches what a test opens and fails one that opens a file the filter
-  leaves out and is not one of the ten. Of the 300 commits on `main` before that day, none would
-  have run the unit tests for this and did not.
+  leaves out and is not one of the ten. Of the last 300 commits on `main`, 44 ran no unit test, and
+  each of them would run none today.
 - **`managed.yml` was first read by Docker Compose in the managed E2E or a bring-up.** CI asked
   Compose about the appliance's file alone. The new job `deploy-files`, on GitHub's runner on every
   change, has Compose read every compose file in `deploy/`, in the twelve sets they are used in,

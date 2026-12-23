@@ -361,9 +361,9 @@ jobs:
           # of them alone skipped that guard. So the tree is asked now, not a
           # list: the same guard is red when git tracks a file that no pattern
           # here selects and that is not a workplan. A workplan alone still runs
-          # no unit test, and docs-hygiene runs the few that read one. None of
-          # the 300 commits on main before that day would have run the tests for
-          # this and did not.
+          # no unit test, and docs-hygiene runs the few that read one. Of the
+          # last 300 commits on main, 44 ran no unit test, and each of them would
+          # run none today.
           #
           # Comments belong HERE and not inside the block scalar below, where a
           # `#` line is a PATTERN rather than a comment.
