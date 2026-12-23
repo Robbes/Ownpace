@@ -17,8 +17,9 @@
  *  1. EVERY FILE IS IN A SET. A YAML file added under `deploy/` fails here
  *     until it is in `STACKS`, or named as no compose file with what it is.
  *  2. WHAT FAILS: a set Compose refuses, a variable it says is not set though
- *     it exits 0, settings that could not be made, docker not there. Another
- *     warning is shown and fails nothing.
+ *     it exits 0, settings that could not be made, docker not there, and a
+ *     Compose that says nothing of a file with such a variable, or says it in
+ *     other words. Another warning is shown and fails nothing.
  *  3. THE SETTINGS are the bring-up's own and new in every run, the checkout's
  *     `.env` is neither read nor written, Compose gets nothing else from the
  *     shell, no value is printed, and the copies are gone after.
@@ -33,7 +34,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
-import { NOT_COMPOSE, SETTINGS, STACKS, configArgs, deployFiles, run, unsetVariables, verdict, type Docker, type Ran } from './compose-files.mjs';
+import { CONTROL, NOT_COMPOSE, SETTINGS, STACKS, configArgs, deployFiles, run, unsetVariables, verdict, type Docker, type Ran } from './compose-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel: string) => readFileSync(join(ROOT, rel), 'utf8');
@@ -42,6 +43,10 @@ const OK: Ran = { status: 0, stdout: '', stderr: '' };
 /** What Compose 5.8.1 writes for a variable nothing sets, read on 2026-12-23: it exits 0. */
 const UNSET = 'time="2026-12-23T18:44:49Z" level=warning msg="The \\"NOT_SET_ANYWHERE\\" variable is not set. Defaulting to a blank string."\n';
 const ONE = [{ files: ['deploy/compose/dev.yml'], by: 'the dev stack' }];
+
+/** A docker that answers for its version, and warns of the control as the real one does; the rest is the case's. */
+const docker = (answer: Docker, control: Ran = { status: 0, stderr: UNSET.replace('NOT_SET_ANYWHERE', CONTROL.variable) }): Docker => (args, opts) =>
+  args.includes('version') ? OK : args.some((a) => a.endsWith('/control.yml')) ? control : answer(args, opts);
 
 describe('every compose file in deploy is read, in the sets it is used in (1)', () => {
   it('puts each YAML file git tracks there in a set, or says what else it is', () => {
@@ -71,7 +76,7 @@ describe('every compose file in deploy is read, in the sets it is used in (1)', 
 });
 
 describe('what fails it (2)', () => {
-  const said = (ran: Ran) => run({ root: ROOT, stacks: ONE, docker: (args) => (args.includes('version') ? OK : ran) });
+  const said = (ran: Ran, control?: Ran) => run({ root: ROOT, stacks: ONE, docker: docker(() => ran, control) });
 
   it('passes a set Compose reads whole', () => {
     const out = said(OK);
@@ -92,7 +97,7 @@ describe('what fails it (2)', () => {
     const out = run({
       root: ROOT,
       stacks: ONE,
-      docker: (args) => (args.includes('version') ? OK : { status: 1, stderr: `${args[args.indexOf('-f') + 1]}: invalid containerPort: not a port\n` }),
+      docker: docker((args) => ({ status: 1, stderr: `${args[args.indexOf('-f') + 1]}: invalid containerPort: not a port\n` })),
     });
     expect(out.code).toBe(1);
     expect(out.lines.join('\n')).toContain('Compose refuses it (exit 1): deploy/compose/dev.yml: invalid containerPort: not a port');
@@ -104,11 +109,21 @@ describe('what fails it (2)', () => {
     const out = run({
       root: ROOT,
       stacks: [{ ...ONE[0]!, settings: 'managed' }],
-      docker: () => OK,
+      docker: docker(() => OK),
       settings: { managed: () => { throw new Error('ensure-env-secrets.sh exited 1'); } },
     });
     expect(out.code).toBe(1);
     expect(out.lines.join('\n')).toContain('its settings could not be made: ensure-env-secrets.sh exited 1');
+  });
+
+  it('fails when Compose does not warn of a variable that is surely not set, so that its silence is never taken for a whole read', () => {
+    expect(CONTROL.file).toContain(`\${${CONTROL.variable}}`);
+    for (const control of [OK, { status: 0, stderr: `warning: ${CONTROL.variable} has no value\n` }, { status: null, error: Object.assign(new Error('x'), { code: 'ENOENT' }) }] as Ran[]) {
+      const out = said(OK, control);
+      expect(out.code, JSON.stringify(control)).toBe(1);
+      expect(out.lines.join('\n')).toContain('Compose did not say that a variable is not set where one is not');
+      expect(out.lines.at(-1)).toBe('Whether every variable is set could not be read.');
+    }
   });
 
   it('shows another warning and fails nothing on it', () => {
@@ -123,8 +138,7 @@ describe('the settings, and the copy they are made in (3)', () => {
     const before = ['deploy/compose/.env', 'deploy/selfhost/.env', 'deploy/compose/pgbouncer/userlist.txt'].map((f) => [f, existsSync(join(ROOT, f)) ? statSync(join(ROOT, f)).mtimeMs : null] as const);
     const seen: Array<{ files: string[]; dir: string; managed: string; selfhost: string; env: Record<string, string> }> = [];
     const envOf = (dir: string, file: string) => (existsSync(join(dir, file)) ? readFileSync(join(dir, file), 'utf8') : '');
-    const docker: Docker = (args, { env }) => {
-      if (args.includes('version')) return OK;
+    const reads: Docker = (args, { env }) => {
       const files = args.flatMap((a, i) => (args[i - 1] === '-f' ? [a] : []));
       const dir = files[0]!.slice(0, files[0]!.indexOf('/deploy/'));
       seen.push({ files: files.map((f) => f.slice(dir.length + 1)), dir, managed: envOf(dir, 'deploy/compose/.env'), selfhost: envOf(dir, 'deploy/selfhost/.env'), env });
@@ -135,7 +149,7 @@ describe('the settings, and the copy they are made in (3)', () => {
     process.env.OWNPACE_A_VARIABLE_OF_THE_SHELL = 'x';
     let out: ReturnType<typeof run>;
     try {
-      out = run({ root: ROOT, docker });
+      out = run({ root: ROOT, docker: docker(reads) });
     } finally {
       delete process.env.OWNPACE_A_VARIABLE_OF_THE_SHELL;
     }

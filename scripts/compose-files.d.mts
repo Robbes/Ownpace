@@ -17,6 +17,8 @@ export interface Stack {
   readonly by: string;
 }
 export declare const STACKS: ReadonlyArray<Stack>;
+/** A compose file whose one variable nothing sets, which Compose has to warn of, and the variable. */
+export declare const CONTROL: { readonly variable: string; readonly file: string };
 /** The YAML files under `deploy/` that are no compose file, each with what it is. */
 export declare const NOT_COMPOSE: Readonly<Record<string, string>>;
 /** How each stack's `.env` is made in the copy at `dir`. */

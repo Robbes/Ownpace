@@ -19,6 +19,9 @@
  *     not show it. A variable that may be empty says so in the file, with
  *     `${NAME:-}`.
  *   - The settings could not be made, or docker could not be run.
+ *   - COMPOSE IS SILENT ON A FILE THAT HAS TO MAKE IT WARN (`CONTROL`). It is
+ *     read first. The warning is found by its words, and a Compose that words
+ *     it another way would leave every set looking whole.
  * Any other warning is shown and fails nothing.
  *
  * THE SETTINGS ARE MADE ON THE SPOT, the way each stack's own guide has them
@@ -95,6 +98,9 @@ export const NOT_COMPOSE = {
   'deploy/compose/gatus.yaml': "the status page's own configuration, which managed.yml mounts",
 };
 
+/** A compose file whose one variable nothing sets, and the variable. */
+export const CONTROL = { variable: 'OWNPACE_SET_BY_NOTHING', file: 'services:\n  control:\n    image: control\n    environment:\n      A: ${OWNPACE_SET_BY_NOTHING}\n' };
+
 /** The files git tracks under `deploy/`. */
 export function deployFiles(root = REPO_ROOT) {
   return execFileSync('git', ['ls-files', '--', 'deploy'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
@@ -166,6 +172,7 @@ export function run({ root = REPO_ROOT, stacks = STACKS, docker = realDocker, se
   const lines = [];
   const md = ['## Compose reads every compose file', '', '| Files | Used by | Read |', '| --- | --- | --- |'];
   let failed = 0;
+  let blind = false;
   const version = docker(['compose', 'version', '--short'], { env: bareEnv() });
   lines.push(`docker compose ${version.error || version.status !== 0 ? '(its version could not be read)' : String(version.stdout).trim()}`);
   const made = new Map();
@@ -188,6 +195,14 @@ export function run({ root = REPO_ROOT, stacks = STACKS, docker = realDocker, se
     return entry;
   };
   try {
+    const { dir: scratch } = copyWith('');
+    writeFileSync(join(scratch, 'control.yml'), CONTROL.file);
+    const control = docker(configArgs({ files: ['control.yml'] }, scratch), { env: bareEnv() });
+    if (!unsetVariables(control.stderr).includes(CONTROL.variable)) {
+      blind = true;
+      const why = control.error ? `docker could not be run (${control.error.code ?? control.error.message})` : `exit ${control.status}, and ${String(control.stderr ?? '').trim().split('\n')[0] || 'no word'}`;
+      lines.push(`::error file=scripts/compose-files.mjs::Compose did not say that a variable is not set where one is not (${why}), so its silence on the files below would mean nothing. Read what it says now, and teach unsetVariables its words.`);
+    }
     for (const stack of stacks) {
       const name = stack.files.map((f) => f.replace(/^deploy\//, '')).join(' + ');
       const { dir, error } = copyWith(stack.settings ?? '');
@@ -204,8 +219,8 @@ export function run({ root = REPO_ROOT, stacks = STACKS, docker = realDocker, se
   } finally {
     for (const { dir } of made.values()) rmSync(dir, { recursive: true, force: true });
   }
-  lines.push(failed ? `${failed} of ${stacks.length} sets were not read whole.` : `All ${stacks.length} sets were read, with every variable set.`);
-  return { code: failed ? 1 : 0, lines, markdown: `${md.join('\n')}\n` };
+  lines.push(failed ? `${failed} of ${stacks.length} sets were not read whole.` : blind ? 'Whether every variable is set could not be read.' : `All ${stacks.length} sets were read, with every variable set.`);
+  return { code: failed || blind ? 1 : 0, lines, markdown: `${md.join('\n')}\n` };
 }
 
 if (process.argv[1] && resolvePath(process.argv[1]) === fileURLToPath(import.meta.url)) {
