@@ -6,6 +6,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
+  (0142 T4). Every ten minutes, a queue with a job due for ten minutes or more, none of whose jobs
+  started in that time, while no job runs, is one mail, *Jobs waiting, none running*, and *Jobs
+  running again* follows; a hold, a deploy's window, tells nothing. Clients that waited a second
+  or more for a database connection at two checks in a row are one mail, *Connections waiting*,
+  then *Connections free again*. The daily summary adds the jobs due and running, those that
+  failed in the last day by queue, live's warnings and errors of the last day by event, and the
+  pooler's longest wait. The incident runbook has a row for each new mail.
+
 - **Help a finger can reach** (0145 T7 (b)). Help that was only a hover text, which a phone does
   not show, a keyboard alone cannot open and not every screen reader reads, is now on the screen or
   in a fold. *Check* says what each result means in a fold under its table, *What the results
