@@ -4,12 +4,30 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
+  (0142 T4). Every ten minutes, a queue with a job due for ten minutes or more, none of whose jobs
+  started in that time, while no job runs, is one mail, *Jobs waiting, none running*, and *Jobs
+  running again* follows; a hold, a deploy's window, tells nothing. Clients that waited a second
+  or more for a database connection at two checks in a row are one mail, *Connections waiting*,
+  then *Connections free again*. The daily summary adds the jobs due and running, those that
+  failed in the last day by queue, live's warnings and errors of the last day by event, and the
+  pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
+  document's §19 now lists what is watched and what is not (0142 T8).
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
   1556706, is registered. `NOTICE`, `TRADEMARK.md` and the README say so, with ®, and every page's
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
+
+- **A pull request has its checks in about a third of the time** (0163 T12). CI ran its longest
+  suites one after the other: the integration tests waited for the unit tests, and the browser
+  tests for the linter, though neither read anything of what it waited for. They now start
+  together, the unit tests over eight runners where they had four, and the integration tests over
+  three for each architecture where they had one. CI only: nothing deployed changes.
 
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
   still ran on the commit, which takes some 37 minutes after a merge, it refused, and the release

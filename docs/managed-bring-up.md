@@ -4573,15 +4573,15 @@ journalctl --user -u 'ownpace-tell-owner@*' -n 20 --no-pager
 
 ### Who is told: a failed run, a run that never came, and the disk
 
-Five things reach you by mail, through the relay and the
+Seven things reach you by mail, through the relay and the
 addresses the status page's alerts use (*8d*: `ALERT_SMTP_*`, `ALERT_FROM` and
 `ALERT_TO`, falling back to `SMTP_*`, `NOTIFY_FROM` and `NOTIFY_TO`), sent by
 [`tell-owner.sh`](../deploy/compose/tell-owner.sh). It passes curl the relay
 and the login in a config on a file descriptor, never on a command line, uses
 STARTTLS, required, on 587 and implicit TLS on 465 (or with `SMTP_SECURE=true`
 on `SMTP_PORT`), and refuses a `.env` that is not live's. A body holds
-numbers, the names of duties, databases and volumes, release tags, mount points
-and dates: no address, and no value from the `.env` but the floor and
+numbers, the names of duties, databases, volumes, job queues and events,
+release tags, mount points and dates: no address, and no value from the `.env` but the floor and
 `ZITADEL_PAT_EXPIRY`'s date.
 Each message has a row under its name in the
 [incident runbook](./incident-runbook.md#one-row-per-alert).
@@ -4622,6 +4622,23 @@ Each message has a row under its name in the
   other copy is deleted until it is. A kept copy is no mail: the summary says
   why. An answer it cannot read is in the journal and a failed run, never a
   mail.
+- **The jobs** (workplan 0142 T4). The same run asks live's database how the
+  jobs stand on pg-boss. A queue with a job due for ten minutes or more
+  (created or retrying, its start passed, not blocked, its queue not paused:
+  what pg-boss fetches), none of whose jobs started in those ten minutes,
+  while no job runs, is one mail, *Jobs waiting, none running*, naming the
+  queues; *Jobs running again* follows once none is stuck. A worker with room
+  takes a due job within seconds, so a quiet night is no stall, and a worker
+  busy at its limit (`MAX_PASSES_IN_FLIGHT` + 2 runs at once) has jobs running.
+  While a hold is on, a deploy's window, nothing is told. An answer it cannot
+  read is in the journal and a failed run, never a mail.
+- **The pooler** (workplan 0142 T4). The same run asks live's PgBouncer for
+  `SHOW POOLS` inside its container, the way its healthcheck does: as
+  `pgbouncer_auth`, with the password from that container's environment,
+  which never reaches the run. Clients that waited a second or more for a
+  server connection at two runs in a row are one mail, *Connections waiting*;
+  *Connections free again* follows when none waits. One run alone is a burst,
+  and only in the journal.
 - **The website's visits so far today** (workplans 0183 and 0184; the owner,
   2026-12-21: *"I want live stats, not just with each deploy."*). The same run
   then runs `./deploy/compose/site-visits.sh --today`, for at most
@@ -4640,8 +4657,12 @@ Each message has a row under its name in the
   of the two stacks; live's rows of `run`, `run_event`, `item` and
   `app_event`, the age of the sync tick's beat, how many organisations the
   purge passes by because their status and closure disagree (a count, never
-  which: the operator runbook's *An organisation the purge passes by*), and
-  where the copy before an update stands (none here, kept and why, deleted,
+  which: the operator runbook's *An organisation the purge passes by*), the
+  jobs due and running, those that failed in the last 24 hours by queue,
+  live's warnings and errors of the last 24 hours by event name (`app_event`:
+  counts and the code's own words, never a reference or an organisation), the
+  pooler's clients waiting and the longest wait a check saw since the last
+  summary, and where the copy before an update stands (none here, kept and why, deleted,
   or not read). It reads
   each database with `docker exec` into the container its compose labels
   name, psql over the container's own socket, SELECTs only. A morning
