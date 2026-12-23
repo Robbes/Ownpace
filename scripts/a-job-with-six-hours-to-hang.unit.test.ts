@@ -153,6 +153,10 @@ const OVER_THE_CEILING: Readonly<Record<string, number>> = {
  * (the header's "Why ten minutes and not five"). Without that run the worst
  * is 0.4 and 1.3. It stays in: the run passed, and a limit has to let it.
  *
+ * `docs-hygiene`'s figures are of 2026-12-23, when it began to install the
+ * workspace and to run ten unit tests, over the runs of the pull request that
+ * made it. It took 0.3 before, and 0.4 at worst.
+ *
  * When a job grows, measure it again and move its line and its limit
  * together; the limit's comment in the workflow says how.
  */
@@ -160,7 +164,7 @@ const MEASURED: Readonly<Record<string, { readonly usual: number; readonly worst
   '.github/workflows/ci.yml job detect-changes': { usual: 0.3, worst: 0.6 },
   '.github/workflows/ci.yml job commit-convention': { usual: 0.3, worst: 0.4 },
   '.github/workflows/ci.yml job gitleaks': { usual: 0.3, worst: 5.3 },
-  '.github/workflows/ci.yml job docs-hygiene': { usual: 0.3, worst: 0.4 },
+  '.github/workflows/ci.yml job docs-hygiene': { usual: 0.6, worst: 0.6 },
   '.github/workflows/ci.yml job fixture-uuid-check': { usual: 0.1, worst: 0.3 },
   '.github/workflows/ci.yml job migration-lint': { usual: 1.5, worst: 2.0 },
   '.github/workflows/ci.yml job lint': { usual: 0.8, worst: 3.0 },

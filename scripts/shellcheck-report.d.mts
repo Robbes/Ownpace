@@ -9,8 +9,7 @@
 
 /** The list of what is known, by its path. */
 export declare const KNOWN: string;
-export declare const ALL_LEVELS: ReadonlyArray<string>;
-/** The levels held to the list. */
+/** ShellCheck's levels, worst first. */
 export declare const LEVELS: ReadonlyArray<string>;
 export declare const WORKFLOWS: string;
 
@@ -21,6 +20,8 @@ export interface Known {
   readonly about: string;
   /** The ShellCheck the counts were made with. */
   readonly shellcheck: string;
+  /** The rules not held to the list, each with why. */
+  readonly leftOut: Readonly<Record<string, string>>;
   /** Why each rule's findings stand. */
   readonly rules: Readonly<Record<string, string>>;
   readonly files: Readonly<Counts>;
@@ -46,7 +47,7 @@ export declare function shellScripts(root?: string): string[];
 export declare function runBlocks(text: string): Array<{ line: number; script: string; shell: string | null }>;
 export declare function filledIn(script: string): string;
 export declare function findingsOf(ran: Ran): { findings?: undefined; error: string } | { findings: Array<Omit<Finding, 'file'>>; error?: undefined };
-export declare function counted(findings: ReadonlyArray<Finding>, levels?: ReadonlyArray<string>): Counts;
+export declare function counted(findings: ReadonlyArray<Finding>, leftOut?: Readonly<Record<string, string>>): Counts;
 
 export interface Difference {
   readonly file: string;
@@ -54,7 +55,7 @@ export interface Difference {
   readonly found: number;
   readonly known: number;
 }
-export declare function compare(found: Readonly<Counts>, known: Pick<Known, 'rules' | 'files'>): { more: Difference[]; fewer: Difference[]; unexplained: string[]; idle: string[] };
+export declare function compare(found: Readonly<Counts>, known: Pick<Known, 'leftOut' | 'rules' | 'files'>): { more: Difference[]; fewer: Difference[]; unexplained: string[]; idle: string[] };
 export declare function listLine(file: string, rules: Readonly<Record<string, number>>): string;
 export declare function listText(known: Known): string;
 export declare function report(opts: {
@@ -65,7 +66,7 @@ export declare function report(opts: {
   scripts?: number;
   blocks?: number;
 }): { code: 0 | 1; lines: string[]; markdown: string };
-export declare function checkArgs(path: string, opts?: { external?: boolean }): string[];
+export declare function checkArgs(path: string, shell?: string | null): string[];
 export declare function check(opts?: {
   root?: string;
   shellcheck?: (args: string[], cwd: string) => Promise<Ran>;

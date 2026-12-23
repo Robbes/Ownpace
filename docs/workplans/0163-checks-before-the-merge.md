@@ -25,9 +25,13 @@ integration tests are dealt by the seconds they take (T12).**
   passed as they were.
 - **Nothing linted the shell scripts that run on the machine.** The same job runs the ShellCheck
   that GitHub's image carries over every shell script git lists and every `run:` block bash runs
-  in the workflows (`scripts/shellcheck-report.mjs`). What it found the day it began is in
+  in the workflows (`scripts/shellcheck-report.mjs`). What stands of what it found is in
   `scripts/shellcheck-known.json`, by file and rule, with one reason for each rule: a finding more
-  fails the job, and so does one fewer, which has to be taken from the list.
+  fails the job, and so does one fewer, which has to be taken from the list. Two were faults and
+  are fixed. `setup-zitadel.sh` refuses an issuer on loopback with a page of advice, and two pieces
+  of it stood between backticks in double quotes, so bash ran them: they were missing from what
+  was printed, with bash's errors above it. And `check-fixture-uuid-collisions.sh` gave `rm` its
+  temporary files' paths without quotes.
 - **zizmor reports on every pull request.** Its trigger had a `paths:` filter, so it could not be
   a required check: one that never reports leaves every merge waiting. It has none now and takes
   about 17 seconds. Whether it is required is the owner's to say (`docs/testing.md`).

@@ -67,6 +67,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   number changes here: a test adds them up, and fails when the gap grows or when it closes and its
   note stays.
 
+- **The bring-up's refusal of a loopback issuer prints all of its advice** (0163 T13). With
+  `ZITADEL_EXTERNALDOMAIN` set to `localhost`, `setup-zitadel.sh` stops and says what to do. Two
+  pieces of that text were run as commands and not printed, so it had two holes in it, under three
+  errors of bash's.
+
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
   from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older

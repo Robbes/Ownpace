@@ -23,9 +23,10 @@
  * the same change, or the room it leaves would hide the next one. A count and
  * no line numbers, so that a line added above moves nothing.
  *
- * WHICH FINDINGS (`LEVELS`). ShellCheck gives each a level: error, warning,
- * info, style. The levels named there are held to the list; the rest are
- * counted in the summary and fail nothing.
+ * EVERY LEVEL COUNTS, from an error to a note on style: the rule for a
+ * variable nobody quoted is only an "info". What the list names under
+ * `leftOut` alone is not held, a rule whose count says nothing here, with the
+ * reason; the summary still shows how often it spoke.
  *
  * To put a finding right, fix the line. Where it has a reason to stand, say so
  * above it (`# shellcheck disable=SC….` with the reason in the comment), or
@@ -52,8 +53,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /** The list of what is known (THE LIST, above). */
 export const KNOWN = 'scripts/shellcheck-known.json';
 
-/** ShellCheck's levels, worst first, and those held to the list. */
-export const ALL_LEVELS = ['error', 'warning', 'info', 'style'];
+/** ShellCheck's levels, worst first. */
 export const LEVELS = ['error', 'warning', 'info', 'style'];
 
 export const WORKFLOWS = '.github/workflows';
@@ -137,14 +137,14 @@ export function findingsOf(ran) {
   return { findings: said.comments.map((c) => ({ line: c.line, code: `SC${c.code}`, level: c.level, message: c.message })) };
 }
 
-/** `{file: {rule: count}}` of the findings at a level held to the list, files and rules in order. */
-export function counted(findings, levels = LEVELS) {
+/** `{file: {rule: count}}` of the findings, but those of a rule left out, files and rules in order. */
+export function counted(findings, leftOut = {}) {
   const by = {};
-  for (const f of findings) if (levels.includes(f.level)) (by[f.file] ??= {})[f.code] = (by[f.file][f.code] ?? 0) + 1;
+  for (const f of findings) if (!Object.hasOwn(leftOut, f.code)) (by[f.file] ??= {})[f.code] = (by[f.file][f.code] ?? 0) + 1;
   return Object.fromEntries(Object.keys(by).sort().map((file) => [file, Object.fromEntries(Object.entries(by[file]).sort(([a], [b]) => a.localeCompare(b)))]));
 }
 
-/** Each way the findings and the list differ, and each rule the list keeps without a reason or gives one for nothing. */
+/** Each way the findings and the list differ, and each rule the list keeps, or leaves out, without a reason, or gives one for nothing. */
 export function compare(found, known) {
   const more = [];
   const fewer = [];
@@ -161,7 +161,7 @@ export function compare(found, known) {
   return {
     more,
     fewer,
-    unexplained: [...kept].filter((c) => !String(known.rules[c] ?? '').trim()).sort(),
+    unexplained: [...[...kept].filter((c) => !String(known.rules[c] ?? '').trim()), ...Object.keys(known.leftOut).filter((c) => !String(known.leftOut[c]).trim())].sort(),
     idle: Object.keys(known.rules).filter((c) => !kept.has(c)).sort(),
   };
 }
@@ -171,10 +171,10 @@ export const listLine = (file, rules) => `    ${JSON.stringify(file)}: { ${Objec
 
 /** The whole list as the file writes it: a line for each rule's reason and for each file, so that a change is a line. */
 export function listText(known) {
-  const rules = Object.entries(known.rules).sort(([a], [b]) => a.localeCompare(b)).map(([c, why]) => `    ${JSON.stringify(c)}: ${JSON.stringify(why)}`);
+  const why = (rules) => Object.entries(rules).sort(([a], [b]) => a.localeCompare(b)).map(([c, reason]) => `    ${JSON.stringify(c)}: ${JSON.stringify(reason)}`);
   const files = Object.entries(known.files).sort(([a], [b]) => (a < b ? -1 : 1)).map(([f, r]) => listLine(f, r));
   const block = (rows) => (rows.length ? `{\n${rows.join(',\n')}\n  }` : '{}');
-  return `{\n  "about": ${JSON.stringify(known.about)},\n  "shellcheck": ${JSON.stringify(known.shellcheck)},\n  "rules": ${block(rules)},\n  "files": ${block(files)}\n}\n`;
+  return `{\n  "about": ${JSON.stringify(known.about)},\n  "shellcheck": ${JSON.stringify(known.shellcheck)},\n  "leftOut": ${block(why(known.leftOut))},\n  "rules": ${block(why(known.rules))},\n  "files": ${block(files)}\n}\n`;
 }
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -182,17 +182,18 @@ const data = (text) => String(text).replace(/%/g, '%25').replace(/\r/g, '%0D').r
 
 /** The log's lines, the summary and the exit code of one run. `unread` are the files ShellCheck gave no findings for, each with why. */
 export function report({ version, findings, unread = [], known, scripts = 0, blocks = 0 }) {
-  const found = counted(findings);
+  const found = counted(findings, known.leftOut);
   const { more, fewer, unexplained, idle } = compare(found, known);
   const lines = [`ShellCheck ${version}, over ${plural(scripts, 'script')} and ${plural(blocks, 'workflow step')}; the list was made with ${known.shellcheck}`];
-  const md = [`## ShellCheck ${version}`, '', `${plural(scripts, 'shell script')} and ${plural(blocks, 'workflow step')}. A finding of the levels ${LEVELS.join(', ')} that \`${KNOWN}\` does not list fails this job, and so does a listed one that is gone.`, ''];
+  const md = [`## ShellCheck ${version}`, '', `${plural(scripts, 'shell script')} and ${plural(blocks, 'workflow step')}. A finding that \`${KNOWN}\` does not list fails this job, and so does a listed one that is gone.`, ''];
   md.push('| Rule | Level | Found | Held to the list |', '| --- | --- | ---: | --- |');
   const rules = new Map();
   for (const f of findings) rules.set(`${f.code} ${f.level}`, (rules.get(`${f.code} ${f.level}`) ?? 0) + 1);
-  const ranked = [...rules].map(([k, n]) => ({ code: k.split(' ')[0], level: k.split(' ')[1], n })).sort((a, b) => ALL_LEVELS.indexOf(a.level) - ALL_LEVELS.indexOf(b.level) || b.n - a.n || a.code.localeCompare(b.code));
+  const ranked = [...rules].map(([k, n]) => ({ code: k.split(' ')[0], level: k.split(' ')[1], n })).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || b.n - a.n || a.code.localeCompare(b.code));
   for (const { code, level, n } of ranked) {
-    lines.push(`  ${code} ${level}: ${n}`);
-    md.push(`| [${code}](https://www.shellcheck.net/wiki/${code}) | ${level} | ${n} | ${LEVELS.includes(level) ? 'yes' : 'no'} |`);
+    const left = Object.hasOwn(known.leftOut, code);
+    lines.push(`  ${code} ${level}: ${n}${left ? ', left out' : ''}`);
+    md.push(`| [${code}](https://www.shellcheck.net/wiki/${code}) | ${level} | ${n} | ${left ? 'no' : 'yes'} |`);
   }
   md.push('');
   const problems = [];
@@ -206,7 +207,8 @@ export function report({ version, findings, unread = [], known, scripts = 0, blo
     }
   }
   for (const m of fewer) problems.push(`${m.file}: ${plural(m.found, 'finding')} of ${m.code} where the list knows ${m.known}: take the difference out of the list, so that a new one shows`);
-  for (const c of unexplained) problems.push(`${c} is in the list with no reason under "rules"`);
+  for (const c of unexplained) problems.push(`${c} is in the list with no reason beside it`);
+  for (const c of Object.keys(known.leftOut).filter((x) => !findings.some((f) => f.code === x))) problems.push(`${c} is left out and finds nothing any more: take it out of "leftOut"`);
   for (const c of idle) problems.push(`${c} has a reason under "rules" and no finding in the list: take it out`);
   if (known.shellcheck !== version && (more.length || fewer.length)) {
     problems.push(`the list was made with ShellCheck ${known.shellcheck} and this is ${version}, which can find other things in the same files: read them, and set "shellcheck" with the counts`);
@@ -223,8 +225,11 @@ export function report({ version, findings, unread = [], known, scripts = 0, blo
   return { code: problems.length ? 1 : 0, lines, markdown: `${md.join('\n')}\n` };
 }
 
-/** ShellCheck on one file: `external` follows the files it sources, by the `source=` comments, from the repository's root. */
-export const checkArgs = (path, { external = false } = {}) => ['--format=json1', '--severity=style', ...(external ? ['--external-sources'] : ['--shell=bash']), path];
+/**
+ * ShellCheck on one file. It follows the files the script sources, from the
+ * repository's root. A workflow step names no shell, so `shell` does.
+ */
+export const checkArgs = (path, shell = null) => ['--format=json1', '--severity=style', '--external-sources', ...(shell ? [`--shell=${shell}`] : []), path];
 
 function realShellcheck(args, cwd) {
   return new Promise((done) => {
@@ -243,7 +248,7 @@ export async function check({ root = REPO_ROOT, shellcheck = realShellcheck, wid
   const findings = [];
   const unread = [];
   const scratch = mkdtempSync(join(tmpdir(), 'shellcheck-'));
-  const jobs = shellScripts(root).map((file) => ({ file, args: checkArgs(file, { external: true }), line: 1 }));
+  const jobs = shellScripts(root).map((file) => ({ file, args: checkArgs(file), line: 1 }));
   const scripts = jobs.length;
   try {
     for (const name of readdirSync(join(root, WORKFLOWS)).filter((f) => /\.ya?ml$/.test(f)).sort()) {
@@ -252,7 +257,7 @@ export async function check({ root = REPO_ROOT, shellcheck = realShellcheck, wid
         if (b.shell !== null && b.shell !== 'bash') return;
         const path = join(scratch, `${name}-${i}.sh`);
         writeFileSync(path, `${filledIn(b.script)}\n`);
-        jobs.push({ file, args: checkArgs(path), line: b.line });
+        jobs.push({ file, args: checkArgs(path, 'bash'), line: b.line });
       });
     }
     const queue = [...jobs];
@@ -282,7 +287,7 @@ async function main() {
   const read = await check();
   if (process.argv.includes('--write')) {
     if (read.unread.length) throw new Error(`${read.unread[0].file} was not read: ${read.unread[0].error}`);
-    const files = counted(read.findings);
+    const files = counted(read.findings, known.leftOut);
     const kept = new Set(Object.values(files).flatMap((r) => Object.keys(r)));
     const rules = Object.fromEntries([...kept].sort().map((c) => [c, known.rules[c] ?? '']));
     writeFileSync(join(REPO_ROOT, KNOWN), listText({ ...known, shellcheck: version, rules, files }));

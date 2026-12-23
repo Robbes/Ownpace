@@ -21,7 +21,16 @@
  *  3. A FILE THAT WAS NOT READ FAILS: ShellCheck not there, or an answer that
  *     is no list of findings, is never "nothing found".
  *  4. THE LIST GIVES A REASON FOR EACH RULE, keeps none it does not need, names
- *     files that exist, and is written the way the report writes it.
+ *     files that exist, and is written the way the report writes it. So does
+ *     each rule it leaves out: today one, whose count would move with every
+ *     line added to two scripts and tell nothing.
+ *
+ * WHAT ITS FIRST RUN FOUND (2026-12-23): 1,251 findings, 1,096 of them that one
+ * rule's. Two were faults and are fixed, each with a case of its own: a refusal
+ * that ran two pieces of its own advice as commands, where ShellCheck stopped
+ * reading `setup-zitadel.sh` (`the-idp-refusal-that-said-nothing`), and a
+ * clean-up that handed `rm` its paths without quotes
+ * (`a-fixture-uuid-the-collision-guard-could-not-see`).
  *
  * ShellCheck itself is stubbed here, since a developer's machine need not have
  * it. The job is where the real one runs.
@@ -33,7 +42,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
 import {
-  ALL_LEVELS, KNOWN, LEVELS, WORKFLOWS, check, checkArgs, compare, counted, filledIn, findingsOf, listText, report, runBlocks, shellScripts, type Finding, type Known, type Ran,
+  KNOWN, LEVELS, WORKFLOWS, check, checkArgs, compare, counted, filledIn, findingsOf, listText, report, runBlocks, shellScripts, type Finding, type Known, type Ran,
 } from './shellcheck-report.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -92,9 +101,11 @@ describe('everything is read (1)', () => {
     expect(got.unread).toEqual([]);
     expect(got.scripts).toBe(shellScripts(ROOT).length);
     expect(asked).toHaveLength(got.scripts + got.blocks);
-    expect(asked).toContainEqual(checkArgs('deploy/compose/bootstrap-managed.sh', { external: true }));
-    // Each script is read from the root, where its `# shellcheck source=` paths start.
-    for (const args of asked) expect(args.includes('--external-sources')).toBe(!args.includes('--shell=bash'));
+    expect(asked).toContainEqual(checkArgs('deploy/compose/bootstrap-managed.sh'));
+    // Each is read from the root, where a script's `# shellcheck source=` paths
+    // and a step's own `. deploy/…` start. Only a step is told its shell.
+    for (const args of asked) expect(args).toContain('--external-sources');
+    expect(asked.filter((args) => args.includes('--shell=bash'))).toHaveLength(got.blocks);
     const ci = runBlocks(read(`${WORKFLOWS}/ci.yml`));
     expect(got.findings.map((f) => `${f.file}:${f.line}`).sort()).toEqual(ci.map((b) => `${WORKFLOWS}/ci.yml:${b.line}`).sort());
     // A PowerShell step is nobody's here.
@@ -105,8 +116,8 @@ describe('everything is read (1)', () => {
 });
 
 describe('against the list (2)', () => {
-  const finding = (file: string, line: number, code: string, level = LEVELS[0]!): Finding => ({ file, line, code, level, message: `said of ${code}` });
-  const known: Known = { about: 'x', shellcheck: '0.9.0', rules: { SC2086: 'words meant to split' }, files: { 'a.sh': { SC2086: 1 } } };
+  const finding = (file: string, line: number, code: string, level = 'info'): Finding => ({ file, line, code, level, message: `said of ${code}` });
+  const known: Known = { about: 'x', shellcheck: '0.9.0', leftOut: {}, rules: { SC2086: 'words meant to split' }, files: { 'a.sh': { SC2086: 1 } } };
   const said = (findings: Finding[], list: Known = known, version = '0.9.0') => report({ version, findings, known: list, scripts: 1 });
 
   it('passes what the list knows, wherever its lines moved', () => {
@@ -130,20 +141,27 @@ describe('against the list (2)', () => {
   });
 
   it('fails a rule kept with no reason, and a reason kept for no finding', () => {
-    expect(compare({ 'a.sh': { SC2086: 1 } }, { rules: {}, files: known.files }).unexplained).toEqual(['SC2086']);
-    expect(compare({}, { rules: { SC1: 'x' }, files: {} }).idle).toEqual(['SC1']);
+    expect(compare({ 'a.sh': { SC2086: 1 } }, { leftOut: {}, rules: {}, files: known.files }).unexplained).toEqual(['SC2086']);
+    expect(compare({}, { leftOut: { SC2: '' }, rules: { SC1: 'x' }, files: {} })).toEqual({ more: [], fewer: [], unexplained: ['SC2'], idle: ['SC1'] });
     expect(said([finding('a.sh', 3, 'SC2086')], { ...known, rules: { SC2086: ' ' } }).code).toBe(1);
     expect(said([finding('a.sh', 3, 'SC2086')], { ...known, rules: { ...known.rules, SC9999: 'x' } }).code).toBe(1);
   });
 
-  it('counts a level it does not hold to the list, and fails nothing on it', () => {
-    for (const level of ALL_LEVELS) {
-      const held = LEVELS.includes(level);
-      expect(counted([finding('c.sh', 1, 'SC1', level)])).toEqual(held ? { 'c.sh': { SC1: 1 } } : {});
-      const out = said([finding('a.sh', 3, 'SC2086'), finding('c.sh', 1, 'SC1', level)]);
-      expect(out.code, level).toBe(held ? 1 : 0);
-      expect(out.markdown, level).toContain(`| [SC1](https://www.shellcheck.net/wiki/SC1) | ${level} | 1 | ${held ? 'yes' : 'no'} |`);
+  it('holds a finding of every level, but one of a rule the list leaves out, which the summary still counts', () => {
+    const out = { ...known, leftOut: { SC1: 'a reason' } };
+    for (const level of LEVELS) {
+      const both = [finding('a.sh', 3, 'SC2086'), finding('c.sh', 1, 'SC1', level)];
+      expect(counted(both)).toEqual({ 'a.sh': { SC2086: 1 }, 'c.sh': { SC1: 1 } });
+      expect(said(both).code, level).toBe(1);
+      expect(said(both).markdown).toContain(`| [SC1](https://www.shellcheck.net/wiki/SC1) | ${level} | 1 | yes |`);
+      expect(counted(both, out.leftOut)).toEqual({ 'a.sh': { SC2086: 1 } });
+      expect(said(both, out).code, level).toBe(0);
+      expect(said(both, out).markdown).toContain(`| [SC1](https://www.shellcheck.net/wiki/SC1) | ${level} | 1 | no |`);
     }
+    // One that finds nothing any more has no reason to be left out.
+    const idle = said([finding('a.sh', 3, 'SC2086')], out);
+    expect(idle.code).toBe(1);
+    expect(idle.lines.join('\n')).toContain('SC1 is left out and finds nothing any more');
   });
 
   it('says so when another ShellCheck than the list’s found other things, and minds no version while they agree', () => {
@@ -171,7 +189,7 @@ describe('a file that was not read fails (3)', () => {
   it('fails the run on it, naming the file, though nothing was found', async () => {
     const got = await check({ root: ROOT, width: 8, shellcheck: async (args) => (args.at(-1) === 'scripts/local-pg.sh' ? { status: 2, stdout: '', stderr: 'gone' } : { status: 0, stdout: '{"comments":[]}' }) });
     expect(got.unread).toEqual([{ file: 'scripts/local-pg.sh', error: 'ShellCheck exited 2 with no list of findings: gone' }]);
-    const out = report({ version: LIST.shellcheck, known: { ...LIST, rules: {}, files: {} }, ...got });
+    const out = report({ version: LIST.shellcheck, known: { ...LIST, leftOut: {}, rules: {}, files: {} }, ...got });
     expect(out.code).toBe(1);
     expect(out.lines.join('\n')).toContain('scripts/local-pg.sh was not read: ShellCheck exited 2');
   });
@@ -180,7 +198,8 @@ describe('a file that was not read fails (3)', () => {
 describe('the committed list (4)', () => {
   it('gives each rule a reason, keeps none for nothing, and names files that are there to be read', () => {
     expect(compare(LIST.files, LIST)).toEqual({ more: [], fewer: [], unexplained: [], idle: [] });
-    for (const [code, why] of Object.entries(LIST.rules)) expect(why.length, `${code}: say why its findings stand`).toBeGreaterThan(40);
+    for (const [code, why] of [...Object.entries(LIST.rules), ...Object.entries(LIST.leftOut)]) expect(why.length, `${code}: say why its findings stand`).toBeGreaterThan(40);
+    expect(Object.keys(LIST.rules).filter((c) => c in LIST.leftOut)).toEqual([]);
     const read = new Set([...shellScripts(ROOT), ...workflows]);
     expect(Object.keys(LIST.files).filter((f) => !read.has(f) || !existsSync(join(ROOT, f)))).toEqual([]);
     expect(LIST.shellcheck).toMatch(/^\d+\.\d+\.\d+$/);
