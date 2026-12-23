@@ -1633,6 +1633,13 @@ whose status and closure disagree, each hour, counted as `disagreeing` in its su
 operator runbook's *An organisation the purge passes by* (the daily check's line is not built);
 and `skipped` out of the usage tiles' filter.
 
+**The daily check's line, built for alpha.41 (2026-12-23).** The box checks' *Daily summary*, the
+one mail a day from live's machine, counts the organisations the purge passes by
+(*Organisations the purge passes by*), never which, by the purge's own condition:
+`scripts/a-disk-that-says-it-is-filling.unit.test.ts` holds `box-checks.sh`'s query to
+`findClosuresThatDisagree`'s, word for word. A role bound by row security gives no count, and an
+answer it cannot read is *not read*, never 0.
+
 **Built for alpha.39 (#2462).** The audit log narrowed for the request path to SELECT and INSERT
 (ledger 0077); `erasure_record`'s UPDATE narrowed to `withdrawn_at`, and a completed receipt
 refused any change, by any role (managed 0074); and a pull request's `image-gate` reading the base

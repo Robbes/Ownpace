@@ -45,8 +45,10 @@
  *   be sent, and holds numbers only: a pattern sweep over everything it sent
  *   and printed finds no e-mail address, no UUID, no IPv4 address and no
  *   secret from the `.env`. A `docker system df -v` it cannot read is "not
- *   read", never "none". It refuses, before any check, a `.env` that is not
- *   live's.
+ *   read", never "none". Its count of the organisations the purge passes by
+ *   asks the purge's own condition, word for word, never which they are, and
+ *   an answer it cannot read is "not read", never 0 (0006 §AF, question 7).
+ *   It refuses, before any check, a `.env` that is not live's.
  *
  *   `tell-owner.sh`, run for real with `curl` stubbed: the relay, the login
  *   and the addresses reach curl in a config on a file descriptor, never on its
@@ -263,6 +265,9 @@ case "$1" in
       *-postgres)
         if [[ "$sql" == *pg_database_size* ]]; then
           printf 'openmigrate 1288490188\\npostgres 7655727\\nzitadel 268435456\\n'
+        elif [[ "$sql" == *tenant_closure* ]]; then
+          [ -z "\${STUB_PURGE_FAIL:-}" ] || { echo 'psql: ERROR:  relation "tenant_closure" does not exist' >&2; exit 1; }
+          echo "\${STUB_PURGE-yes|0}"
         else
           echo "\${STUB_COUNTS:-yes|1234|567890|12345|678|42}"
         fi ;;
@@ -780,6 +785,8 @@ describe('one summary a day, numbers only', () => {
     // Live's rows, and the tick's beat.
     expect(body).toContain('run 1234, run_event 567890, item 12345, app_event 678');
     expect(body).toContain("The sync tick's beat: 42 seconds old");
+    // The organisations the purge passes by: a count, here none.
+    expect(body).toContain('Organisations the purge passes by: 0');
     expect(readFileSync(join(s.persist, 'box-checks', 'summary'), 'utf8').trim()).toBe(day(NOW));
     // It reads; every statement it sent is a SELECT, through each container's own socket.
     const sql = readFileSync(s.sqlLog, 'utf8');
@@ -873,6 +880,72 @@ describe('one summary a day, numbers only', () => {
     expect(body).toMatch(/row security/);
   });
 
+  it('counts the organisations the purge passes by, never names one, and says where a person decides (0006 §AF, question 7)', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, ['--summary'], { STUB_PURGE: 'yes|2' });
+    expect(r.status, r.out).toBe(0);
+    const body = told(s)[0]!.body;
+    const line = body.split('\n').find((l) => l.trim().startsWith('Organisations the purge passes by:')) ?? '';
+    expect(line).toContain('Organisations the purge passes by: 2: their status and closure disagree.');
+    expect(line).toContain('operator runbook, "An organisation the purge passes by"');
+    // It asked for a count, and nothing that names an organisation.
+    const sql = readFileSync(s.sqlLog, 'utf8');
+    const asked = sql.split('\n-- ').find((q) => q.includes('tenant_closure')) ?? '';
+    expect(asked).toMatch(/count\(\*\)/);
+    expect(asked).not.toMatch(/t\.id::|AS tenant_id|string_agg|array_agg|json_agg/);
+  });
+
+  it('a role that row security binds gives no count of them either, and says why', () => {
+    const s = stage();
+    dutiesPassed(s);
+    checks(s, ['--summary'], { STUB_PURGE: 'no|0' });
+    const body = told(s)[0]!.body;
+    expect(body).toContain('Organisations the purge passes by: not given: the role psql used is bound by row security');
+    expect(body).not.toContain('Organisations the purge passes by: 0');
+  });
+
+  it('a count it cannot ask or read is not read, never 0, costs no other line, and the run fails (hard rule 9)', () => {
+    const cases: Array<[string, Record<string, string>]> = [
+      ['a query refused', { STUB_PURGE_FAIL: '1' }],
+      ['an answer it cannot read', { STUB_PURGE: 'yes|many' }],
+      ['an empty answer', { STUB_PURGE: '' }],
+    ];
+    for (const [what, env] of cases) {
+      const s = stage();
+      dutiesPassed(s);
+      const r = checks(s, ['--summary'], env);
+      expect(r.status, `${what}: ${r.out}`).toBe(1);
+      const body = told(s)[0]!.body;
+      expect(body, what).toContain('Organisations the purge passes by: not read');
+      expect(body, what).not.toContain('Organisations the purge passes by: 0');
+      expect(body, what).toContain('run 1234, run_event 567890, item 12345, app_event 678');
+      expect(body, what).toMatch(/What could not be read[\s\S]*the organisations the purge passes by/);
+      expect(body, what).not.toContain('does not exist');
+    }
+  });
+
+  it("its condition is the purge's own, findClosuresThatDisagree's, word for word", () => {
+    // The lines from the FROM to the WHERE, trimmed: the two must name the same organisations.
+    const span = (text: string, where: string): string[] => {
+      const lines = text.split('\n').map((l) => l.trim());
+      const from = lines.findIndex((l) => l === 'FROM tenant t');
+      const to = lines.findIndex((l, i) => i > from && l.startsWith('WHERE '));
+      expect(from, `${where}: no "FROM tenant t" line`).toBeGreaterThanOrEqual(0);
+      expect(to, `${where}: no WHERE line after it`).toBeGreaterThan(from);
+      return lines.slice(from, to + 1);
+    };
+    const ts = readFileSync(join(ROOT, 'packages/managed/src/offboarding.ts'), 'utf8');
+    const tsSql = /export async function findClosuresThatDisagree[\s\S]*?sql`([\s\S]*?)`/.exec(ts)?.[1];
+    expect(tsSql, 'findClosuresThatDisagree and its SQL in packages/managed/src/offboarding.ts').toBeTruthy();
+    const sh = readFileSync(join(ROOT, 'deploy/compose/box-checks.sh'), 'utf8');
+    const shSql = /^purge_passes_by\(\) \{[\s\S]*?<<'SQL'\n([\s\S]*?)\nSQL$/m.exec(sh)?.[1];
+    expect(shSql, "purge_passes_by and its SQL in deploy/compose/box-checks.sh").toBeTruthy();
+    const purge = span(tsSql!, 'offboarding.ts');
+    expect(purge.join(' ')).toContain('tenant_closure');
+    expect(span(shSql!, 'box-checks.sh')).toEqual(purge);
+  });
+
   it('volumes that cannot be listed are not read, and the rest still goes', () => {
     const s = stage();
     dutiesPassed(s);
@@ -957,7 +1030,7 @@ describe('the copy before an update: copy-before-update.sh deletes it once prove
     dutiesPassed(s);
     const r = checks(s, ['--summary']);
     expect(r.status, r.out).toBe(0);
-    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){2} {2}The copy before an update: none here$/m);
+    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){3} {2}The copy before an update: none here$/m);
   });
 
   it('a copy deleted is one "Update proven": the tag, the times, the passes, the number of files, and their names in the journal only', () => {

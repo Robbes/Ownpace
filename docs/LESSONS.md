@@ -3004,6 +3004,7 @@ reading a file drops off its entry by itself.
 
 ### `packages/managed/src/offboarding.ts`
 
+- [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
@@ -4874,6 +4875,7 @@ Reads:
 - `deploy/compose/stack-kind.sh`
 - `deploy/compose/tell-owner.sh`
 - `docs/incident-runbook.md`
+- `packages/managed/src/offboarding.ts`
 - `scripts/a-duty-the-gate-used-to-do.unit.test.ts`
 - `scripts/a-runbook-for-every-alert.unit.test.ts`
 - `scripts/seed-managed.unit.test.ts`

@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **The daily summary counts the organisations the purge passes by** (0006 §AF, question 7). The
+  box checks' *Daily summary* says how many of live's organisations the hourly purge passes by
+  because their status and closure disagree, never which: the purge's warning in live's log names
+  each, and a person decides (operator runbook, *An organisation the purge passes by*). Its
+  condition is the purge's own, held to it word for word by a test; an answer it cannot read is
+  *not read*, never 0.
+
 ## [0.2.0-alpha.40] - 2026-12-23
 
 The sign-in moves out of the browser's storage into a cookie no script can read, and the sign-out

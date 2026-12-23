@@ -1978,7 +1978,9 @@ passed. A close writes both and a reopen removes both, each in one transaction,
 so one where they disagree was changed some other way: by hand, or by managed
 migration 0001, which made no closure row for a close it found half-written.
 Every hourly run names each in a warning (`[purge] tenant <id> … Its status and
-closure disagree`) and counts them as `disagreeing` in its summary. It never
+closure disagree`) and counts them as `disagreeing` in its summary, and the box
+checks' *Daily summary* mail says how many there are on live, never which
+(*Organisations the purge passes by*, by the purge's own condition). It never
 decides which half is right, because that is the customer's: ask them, then
 use the doors that write both halves together.
 
