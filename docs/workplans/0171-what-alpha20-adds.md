@@ -388,7 +388,9 @@ still comes to you by hand."* The account binding is Google's alone
 asked, the ID token's `email` compared, refusals `no_named_account | unconfirmed |
 another_account`). The Microsoft and Dropbox connect flows exist for the owner's own screens
 (`microsoft-oauth-routes.ts`, `dropbox-oauth-routes.ts`) and check no account at all: Microsoft
-relies on `prompt=select_account` (`microsoft-consent.ts:20-28,75`), Dropbox on nothing. Apple's
+relies on `prompt=select_account` (`microsoft-consent.ts:20-28,75`), Dropbox on nothing *(until
+2026-12-23: the owner's own flows, Google's too, compare the account by the seam of §3.2 since;
+0108 T8 (e))*. Apple's
 app-specific password is typed in the owner's `AccountForm` (`credential-fields.ts:348-385`).
 
 The tables are provider-neutral already: `mapping_link` (ledger 0031) and `person_link` (managed

@@ -1827,7 +1827,7 @@ actually paid for; a deployment whose owner registered their own application
 and accepts the tier answers for itself.
 
 **Mail and files are migratable either way.** With the narrow default they are
-the `gmail` and `google-drive` sources, each asking its own one scope. What
+the `gmail` and `google-drive` sources, each asking its own one data scope. What
 `restricted` buys is *one* consent instead of three.
 
 **Grant links follow the same setting.** A link for a Gmail or Drive source

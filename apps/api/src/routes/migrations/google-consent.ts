@@ -1310,10 +1310,10 @@ const GRANT_ENDING_JE: (typeof GRANT_ENDING)['nl'] = {
  * token rides that script, so the hash is per response, and nothing else
  * inline can ever run on this page — and the opener policy is `unsafe-none`,
  * the only value under which a window that went to Google and back still
- * has an opener. A page with no script (an ending that refuses, the
- * copy-paste degradation, the link holder's page without a progress link)
- * permits no script at all; the link holder's page with one permits only its
- * Copy link script (2026-11-24).
+ * has an opener. A page with no script (an ending that refuses and has
+ * nothing to tell the page behind it, the copy-paste degradation, the link
+ * holder's page without a progress link) permits no script at all; the link
+ * holder's page with one permits only its Copy link script (2026-11-24).
  *
  * Not loosened in `index.ts` on purpose: this is the one response the API
  * makes that needs an inline script, and the one that needs its opener.

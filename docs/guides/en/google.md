@@ -14,6 +14,8 @@ This guide is for the Google cards: the **Google account**, and the cards that e
 
 Each card asks for the account's address, under **Username**, and for a **Refresh token**, which **Connect with Google** fills in: press it, choose the account at Google, and approve. The token lands in the field by itself, and the account is saved and tested in one go: the test reads it once, through exactly what a pass would build, before anything migrates.
 
+The account that signs in must be the one under **Username**. Google offers that one first, and its screen also asks to share the account's email address, so that the two can be compared. If another account signs in, nothing is saved, and the page says which one signed in and which one you filled in. If Google does not say which account signed in, the page asks you before it saves anything. **Reconnect**, on the **Accounts** page, compares with the saved account in the same way: until that account has signed in, it keeps the sign-in it had.
+
 ### Google account {#google}
 
 One Google account, one sign-in. The line under the card's name says what it carries on this service: calendars, contacts and tasks, or also mail and files. Where it says only the first three, mail and files come through the **Gmail** and **Google Drive** cards below.

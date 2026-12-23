@@ -1218,6 +1218,12 @@ each entry is a candidate for a workplan, not a promise.
   `the-catalog-is-the-jobs.unit.test.ts` that the catalog and the run entries
   are one for one. (Until alpha.18 the Trigger.dev task wrappers around the
   same entries were live-only; alpha.18 removed them, workplan 0167 T9.)
+- **What Google, Microsoft and Dropbox say of who signed in.** Every test of
+  the account check stands in for their answers: the API's and the page's
+  `a-sign-in-that-was-somebody-elses`, `a-saved-sign-in-asked-whose-it-is`, and
+  the grant links' own. No test signs in at a provider. That is a walk with two
+  Google accounts, `owner-test-runbook.md`, Stage 8, steps 2 and 6; Microsoft
+  and Dropbox are not in it.
 - **Web pages with no jsdom suite of their own**: `Invitations`, `NotFound`,
   `RedirectUris`. (`ReportProblem` is covered by
   `a-report-that-reaches-a-person.unit.test.tsx`; every other page has a

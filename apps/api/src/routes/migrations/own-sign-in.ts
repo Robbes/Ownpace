@@ -8,8 +8,8 @@
  * a window signs in, and the sign-in is saved under the name. Nobody compared
  * the two. Google Drive and Tasks, and everything at Microsoft and Dropbox,
  * read the account that SIGNED IN, whatever address stands beside it, so
- * somebody preparing a relative's move in a browser of their own copied their
- * own files into the relative's new account while every screen named the
+ * somebody preparing a relative's move in a browser of their own could copy
+ * their own files into the relative's new account while every screen named the
  * relative. A grant link has asked since 2026-09-23 (`signed-in-account.ts`);
  * this asks at the member's own door, by the same rules.
  *

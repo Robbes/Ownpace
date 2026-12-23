@@ -162,8 +162,8 @@ router.post('/microsoft/authorize', authenticate, async (req: AuthenticatedReque
       domains: parsed.data.domains,
       // The named account first, and no `domainHint` beside it, which a link
       // sends: Microsoft then skips finding out where the address signs in,
-      // and a personal account on an address of its own domain, taken for an
-      // organisation's, could not sign in at all.
+      // so a personal account on an address of its own domain could be taken
+      // for an organisation's and be unable to sign in.
       ...offeredFirst(own),
     }),
     redirectUri,

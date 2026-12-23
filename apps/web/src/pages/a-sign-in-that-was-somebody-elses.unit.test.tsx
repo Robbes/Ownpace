@@ -5,7 +5,7 @@
  *
  * *Connect with …* took whatever came back from the provider's window and
  * saved it under the address in the form. Whoever prepared a relative's move
- * in a browser of their own saved their own sign-in under the relative's
+ * in a browser of their own could save their own sign-in under the relative's
  * address, and nothing on the page said so.
  *
  * Now the server compares (`apps/api/src/routes/migrations/own-sign-in.ts`),

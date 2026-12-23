@@ -8,8 +8,9 @@
  * saved with that address. Nobody compared the two. Google Drive and Tasks,
  * and everything at Microsoft and Dropbox, read the account that signed in,
  * whatever stands beside it, so somebody preparing a relative's move in a
- * browser of their own copied their own files into the relative's new
- * account. *Reconnect* gave a running migration another account the same way.
+ * browser of their own could copy their own files into the relative's new
+ * account. *Reconnect* could give a running migration another account the same
+ * way.
  *
  * Held here, for each provider, through the real routes over a real
  * (in-process) ledger as `app_user`, with only the provider's own answers
@@ -35,6 +36,7 @@
 process.env.SECRET_ENCRYPTION_KEY ??=
   '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 
+import { createHash } from 'node:crypto';
 import { runInNewContext } from 'node:vm';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
 import express from 'express';
@@ -269,12 +271,15 @@ interface Ending {
   readonly closed: boolean;
 }
 
-/** Run the ending's own script, with a page behind the window that opened it. */
-function endingOf(status: number, html: string): Ending {
+/**
+ * Run the ending's own script, with a page behind the window that opened it,
+ * and only where the policy the page came with permits it, as a browser does.
+ */
+function endingOf(status: number, html: string, policy: string): Ending {
   const posted: Array<{ message: Record<string, unknown>; to: string }> = [];
   let closed = false;
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)?.[1];
-  if (script !== undefined) {
+  if (script !== undefined && policy.includes(createHash('sha256').update(script, 'utf8').digest('base64'))) {
     runInNewContext(script, {
       window: {
         opener: {
@@ -307,7 +312,7 @@ async function signIn(p: Provider, body: Record<string, unknown>, extra: Record<
   const back = await request(app)
     .get(`/api/migrations/${p.door}/callback`)
     .query({ state, code: 'the-code', ...extra });
-  return endingOf(back.status, back.text);
+  return endingOf(back.status, back.text, back.headers['content-security-policy'] ?? '');
 }
 
 /** Nothing of the sign-in reached the page: not posted, and not shown to be copied. */

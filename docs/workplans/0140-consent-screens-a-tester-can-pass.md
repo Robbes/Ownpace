@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: a Reconnect stores what it was given only when it is this account's
+(T2 (b)).** The entry below stores a consent as it lands, whoever signed in for it. The account that
+signs in is now compared with the saved account's own address (0108 T8 (e)). The account's own is
+stored and tested as it lands, as below. Another account's is not stored, the sign-in it had stays,
+and the page says who signed in and what to do. Where the provider does not say, the page asks, and
+*Check and replace* stores it. A new account's form does the same with the address it names, so the
+steps a tester is told (T2 (a)) gained a line in the guide: sign in as the account you filled in.
+Google is asked for two scopes more, `openid` and `userinfo.email`; both were declared in its
+console on 2026-10-15.
+
 **2026-12-23: a Reconnect stores what it was given, at once (T2 (b)).** After the consent the
 Accounts page said *Consent received — saving and testing this connection.* and saved nothing: the
 token was in the form, and nothing was stored until *Check and replace* was pressed too. So a

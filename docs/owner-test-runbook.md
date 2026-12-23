@@ -445,7 +445,7 @@ carries them.
   provider with the address they asked with, signs in, and presses *Meedoen* / *Join* on the
   Invitations page (`/invitations`). A does this in the Dutch browser and B in the English one.
 - **A's source** is a Google account that is a test user of live's Google client (0140 T0).
-- **A second Google account, for step 6.** It is not A's, and it is also on live's Google client's
+- **A second Google account, for steps 2 and 6.** It is not A's, and it is also on live's Google client's
   list of test users (0140 T0). Google stops an account that is not on that list on its own
   screen, before the product learns who it is. That tests Google, not the product.
 - **B's source** is a personal Microsoft account (outlook.com, hotmail.com or live.com). Its
@@ -477,9 +477,13 @@ one of them.
    *Uw accounts verbinden* / *Connect your accounts*, A types the address under *Gebruikersnaam*
    and presses *Verbinden met Google*, once for each Google row the screen lists; B types the
    address under *Username* and presses *Connect with Microsoft*.
-   **Expect:** the provider's consent completes, and the account's row says *Verbonden als …* /
-   *Connected as …*. For B, write down what Microsoft's screens showed and whether the app was
-   marked unverified: that record is 0140 T6's.
+   - At the first Google row, A first signs in with the second Google account (*Before you
+     start*). **Expect:** Google offers the typed address before any other. The window it ends in
+     and the page behind it both name the two addresses and say *"Er is niets opgeslagen."*, and
+     the account is not connected. Then press the button again and sign in as A.
+   - **Expect**, for both: the provider's consent completes, and the account's row says
+     *Verbonden als …* / *Connected as …*. For B, write down what Microsoft's screens showed and
+     whether the app was marked unverified: that record is 0140 T6's.
 3. **The tag and the scope.** On *Waar gaat het naartoe?* / *Where does it go?*, choose the
    target you provided for each data type and press *Volgende* / *Next*. The migrations are set
    up, paused, and *Controleren, dan starten* / *Check, then start* opens.
