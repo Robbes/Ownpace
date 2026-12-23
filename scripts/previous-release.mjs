@@ -14,6 +14,9 @@
  *  - a release whose tag is this very commit is this build: on the night after
  *    a release, on the tagged commit, the gate starts from the release before
  *    it, and never upgrades a build onto itself;
+ *  - a release whose image was published without a signature is named in
+ *    `PUBLISHED_UNSIGNED`, with the reason, and passed over: the check of the
+ *    signature refuses its image, for an operator as for the gate;
  *  - the image is named after the repository's name at that release (ADR-0040).
  *
  * Nothing here reads a clock or a registry listing: the same checkout and the
@@ -70,10 +73,30 @@ export function registryFor(version) {
 }
 
 /**
- * The newest release whose tag is published and is not `head`.
+ * THE RELEASES WHOSE APPLIANCE IMAGE WAS PUBLISHED WITHOUT A SIGNATURE, by
+ * version, each with the reason. `deploy/selfhost/README.md` has an operator
+ * check the signature before anything runs, and the gate does the same, so no
+ * upgrade starts from one of these. The gate starts from the release before
+ * it, and says so. The migrations of the one passed over run all the same:
+ * they are in this build's chain.
+ *
+ * Named by hand, and never found out by asking the registry. A release without
+ * a signature is a fault, which Release's own `verify` reports; a gate that
+ * walked round it unasked would hide the next one.
+ *
+ * An entry is for nothing once a newer release is published, and the guard asks
+ * for it to go when two have followed.
+ */
+export const PUBLISHED_UNSIGNED = {
+  '0.2.0-alpha.41':
+    "images.yml read the index back by the commit's own tag, which main's run had written, and signed that older index a second time (0146 T2)",
+};
+
+/**
+ * The newest release whose tag is published, is not `head` and has a signed image.
  * Throws, naming what it passed over, when none is left.
  */
-export function previousRelease({ versions, tags, head }) {
+export function previousRelease({ versions, tags, head, unsigned = PUBLISHED_UNSIGNED }) {
   const skipped = [];
   for (const version of versions) {
     const tag = `v${version}`;
@@ -84,6 +107,10 @@ export function previousRelease({ versions, tags, head }) {
     }
     if (commit === head) {
       skipped.push({ version, why: 'its tag is this build' });
+      continue;
+    }
+    if (Object.hasOwn(unsigned, version)) {
+      skipped.push({ version, why: `its image was published unsigned: ${unsigned[version]}` });
       continue;
     }
     return { version, tag, commit, image: `${registryFor(version)}:${version}`, skipped };
