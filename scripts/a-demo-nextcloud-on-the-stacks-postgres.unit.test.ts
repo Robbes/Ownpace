@@ -965,3 +965,46 @@ describe('nextcloud-to-postgres.sh --sync-password: config.php first, then the r
     expect(ran.events).toEqual([]);
   });
 });
+
+// 0006 §AG: an outside, read-only check of 2026-12-22 (RSK-11). With
+// NEXTCLOUD_ADMIN_PASSWORD unset, managed.yml gave the demo Nextcloud's admin
+// a password written in this repository, and managed.env.example shipped
+// another. Live runs no demo, and the port answers on loopback unless a bind is
+// set, but a demo stack reached from a network was one known password away.
+describe("the demo Nextcloud's admin gets no password the repository knows", () => {
+  const managed = read('deploy/compose/managed.yml');
+  const example = read('deploy/compose/managed.env.example');
+  const secrets = read('deploy/compose/ensure-env-secrets.sh');
+  const demo = read('deploy/compose/setup-managed-demo.sh');
+
+  it('managed.yml gives it none of its own: unset, the first install fails rather than taking a known one', () => {
+    const line = managed.split('\n').find((l) => /^\s+NEXTCLOUD_ADMIN_PASSWORD:/.test(l));
+    expect(line?.trim()).toBe('NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:-}');
+    expect(managed).not.toContain('admin_managed_pw');
+  });
+
+  it('managed.env.example leaves it empty, and ensure-env-secrets.sh generates it', () => {
+    expect(example).toMatch(/^NEXTCLOUD_ADMIN_PASSWORD=$/m);
+    expect(example).not.toContain('change-me-nextcloud-admin');
+    expect(secrets).toMatch(/^ensure NEXTCLOUD_ADMIN_PASSWORD \d+$/m);
+  });
+
+  it('the demo setup refuses an empty one instead of falling back to a known one', () => {
+    expect(demo).not.toContain('admin_managed_pw');
+    // A checkout of its own, so the `.env` beside the script is one that is not there.
+    const root = mkdtempSync(join(tmpdir(), 'nc-admin-'));
+    tempDirs.push(root);
+    const compose = join(root, 'deploy', 'compose');
+    mkdirSync(compose, { recursive: true });
+    for (const f of ['setup-managed-demo.sh', 'env-read.sh', 'job-runner.sh']) {
+      writeFileSync(join(compose, f), read(`deploy/compose/${f}`));
+    }
+    const r = spawnSync('bash', [join(compose, 'setup-managed-demo.sh')], {
+      encoding: 'utf8',
+      env: { ...process.env, NEXTCLOUD_ADMIN_PASSWORD: '' },
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain('NEXTCLOUD_ADMIN_PASSWORD');
+    expect(r.stderr).toContain('ensure-env-secrets.sh');
+  });
+});

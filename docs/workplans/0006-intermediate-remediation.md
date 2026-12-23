@@ -2,7 +2,7 @@
 
 > **In one line:** Repo-integrity fixes outside the feature plans: vitest test-file suffixes and a guard, the `DEPLOYMENT.md` case collision, workplan 0003-0005 status blocks, root deps, CI runner and action pinning, compose consolidation, `no-unused-vars`, worker `--config`, swallowed errors, blocking calls.
 
-## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
+## Status — 2026-12-22: A to Z, AA, AB, AC, AD and AE done, AF answered with its proposals for alpha.39, AG read with its fixes for alpha.39; P, Q and R merged for alpha.20, U and V for alpha.21, W for alpha.25, X for alpha.26, Y for alpha.27, Z for alpha.29, AA and Q's follow-up for alpha.31, AB for alpha.32, AD for alpha.34 (rows corrected 2026-08-01, the work having landed long before)
 
 | Item | Status | Owner decision |
 |---|---|---|
@@ -36,6 +36,8 @@
 | AC — Twenty-two vulnerabilities with a fix in six base images, listed under IMG-1 by an outside, read-only check on 2026-12-20 at 01:01, on `3166e9a9` | ✅ Read 2026-12-20 (§AC): nothing new. Twenty are the BusyBox and krb5-libs findings the owner accepted to 2027-01-02 (#2418), whose fix waits on Alpine's aarch64 index (#2400, #2429); the web image's two OpenSSL findings, and GoAccess's ssl_client among the twenty, are not in the images the builds make | the owner, 2026-12-20, asked what to mark: *"list for each what (temporarily) resolution I need to do"* |
 | AD — Fourteen findings in twenty-five places under RSK-01, the risks found by reading the code, listed by an outside, read-only check on 2026-12-20 at 11:04 | ✅ Read and fixed 2026-12-20 (§AD), for alpha.34, on `main` at `70e9dcd7`: thirteen true, in full or in part, each fixed with a test that failed first. The appliance's start-up line names no recipient; the route that stored a payment method nobody checked is retired; the retired delete says a window of 0 cannot be undone; a new person is made once when the link fails; the IMAP writer reads a folder once, not once per message; the IMAP source refreshes its token for a refused login only; a link share is stored without what opens it; refusals are read by number only as a status; a provider whose addresses are published keeps no typed address or port, and a DAV address only https on 443; a failed measure's body stays out of the Test; a JSON body nested deeper than 64 levels is refused; and two development scripts. Twelve read and left: not risks as quoted, by design, or the owner's to decide (P7). No migration: an old row loses a link's key at its next sharing scan | asked for, 2026-12-20 |
 | AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
+| AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision, decided 2026-12-22 and built for alpha.40 as the runner's own list; sector and size are the owner's to answer | answered, owner advised; the runner's list decided (*"A, B: yes."*) |
+| AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1570,6 +1572,162 @@ them. It counts per file and per kind, and shows no value.
 
 **Advised.** On 2026-12-22 the owner was given a one-paragraph reply for the check: DATA-4 is a
 false positive, the files being schema-only migrations that exist in the history only.
+
+---
+
+## AF — Fourteen questions of an outside, read-only check, answered (2026-12-22)
+
+**Evidence.** On 2026-12-22 an outside, read-only check asked fourteen questions: three about
+documents last reviewed on 2026-11-20 with files changed since, nine about the code and its
+configuration, and two about the organisation, its sector and its size, which are the owner's to
+answer. Read at `main` (`d4aee5be`, after alpha.38's tag) the same day, with nothing run against a
+stack.
+
+**Read.**
+- **Live's Moneybird administration:** none. Live runs the alpha with no `MONEYBIRD_*` key and
+  invoices nobody; the OTA stack uses Moneybird's sandbox. Before the alpha ends live takes its own,
+  real administration, never the sandbox (docs/managed-bring-up.md, *8i*; docs/ending-the-alpha.md).
+  `operator.sh moneybird check` reads it on live without writing.
+- **"Incident response plan"** (docs/incident-runbook.md, with docs/breach-procedure.md): four of
+  the six files flagged were deleted with Trigger.dev on 2026-11-23 (alpha.18), and the worker's and
+  the site's images are those the plan's rows describe. One sentence of the breach procedure still
+  described Trigger.dev's task runs, and the incident runbook named "the task runner": both
+  corrected here.
+- **"Runbooks"** (docs/operator-runbook.md): still correct; it says nothing of the site's image.
+  That image's procedure, in docs/managed-bring-up.md, still spoke of five packages and of OpenSSL's
+  updates stopping the build; since alpha.35 the build takes BusyBox's three alone, at a floor.
+  Corrected here, with `www.yml`'s comment.
+- **"Logging"** (the operator runbook's *Whose address a log line names*): still correct. The
+  Dockerfile's changes touched nginx's user and pid lines, not its log format or where its logs go.
+- **The API's instances:** one process in one container. The in-memory consent store, of single-use
+  states that last ten minutes under a key each process makes, relies on that, which only comments
+  say. Proposed: a guard that says it.
+- **Erasure receipts (`erasure_record`):** a fixed record, kept with no end date, which `app_user`
+  cannot delete but can still update in every column. Proposed: its update narrowed to what a reopen
+  and the purge write, and none after the purge.
+- **An organisation with one of the two dates:** the closure table holds both as NOT NULL. The
+  one-time carry-over from the old columns skipped half-set rows by design, and the purge skips a
+  status and a closure that disagree without a line. Proposed: a line from the purge, and the daily
+  check's.
+- **An exception a pull request adds:** that pull request's own `image-gate` reads the accept list
+  as the pull request has it, so the exception counts for its own check; a release reads only
+  `main`'s list at C. Proposed: the pull request's gate reads `main`'s list.
+- **Skipped items and billed bytes:** not counted. What is billed is a tier, by peak concurrent
+  migrations and first-copy data, and nothing in the alpha. The per-period storage and egress
+  figures are shown only, and their filter's `skipped` matches no row any code writes. Proposed:
+  `skipped` out of the filter.
+- **The purge job's role:** `managed-purge-closed` runs as `ownpace_system`: BYPASSRLS on purpose,
+  no superuser, no owner and a member of no role, limited by its grants.
+- **The audit log:** append-only by intent and in the code, but `app_user` still holds UPDATE and
+  DELETE on `audit_log`. Proposed: both revoked; the purge keeps DELETE.
+- **The E2E configuration on the runner:** a `.env` outside the checkout, mode 600, owned by the
+  runner's account, which every job on that runner shares. No pull request reaches the runner, and
+  no fork; a dispatch from a branch can. Which workflows may run there is the owner's decision.
+
+**Advised.** The proposals are pull requests of their own for alpha.39. Two of them, the receipts'
+and the audit log's, change database privileges, so the deploy that takes them is one-way.
+
+**Built for alpha.39 (#2460).** The guard that the API runs as one process
+(`scripts/an-api-that-runs-as-one-process.unit.test.ts`); the purge's line for an organisation
+whose status and closure disagree, each hour, counted as `disagreeing` in its summary, with the
+operator runbook's *An organisation the purge passes by* (the daily check's line is not built);
+and `skipped` out of the usage tiles' filter.
+
+**Built for alpha.39 (#2462).** The audit log narrowed for the request path to SELECT and INSERT
+(ledger 0077); `erasure_record`'s UPDATE narrowed to `withdrawn_at`, and a completed receipt
+refused any change, by any role (managed 0074); and a pull request's `image-gate` reading the base
+branch's accept list. The first two are migrations: the deploy that takes them is one-way. The
+runner's stored configuration stays the owner's decision.
+
+**The runner's own list, decided and built for alpha.40 (2026-12-22).** Proposed to the owner: a
+list on the runner of the workflows that may run there, with the persisted folder at mode 700. The
+owner answered *"A, B: yes."*. A list in the repository alone would be read too late, since a
+branch that adds a workflow naming the runner runs on the machine at its push. So it is the
+runner's own: `deploy/runner/job-started.sh`, which the runner runs before every job, refusing any
+job it does not list. It lists five workflows: the two E2E lanes from any branch, the lane against
+live from `main`, and `ci.yml`'s and `security-scan.yml`'s push jobs from `main`.
+`deploy/runner/install-job-hook.sh` installs it, `--check` says whether the runner's copy is the
+checkout's, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts` holds the list to the
+workflows. The operator runbook's *The runner's own list* has the owner's steps: install, restart
+the runner, `chmod 700 ~/.persistent`. A dispatch of an E2E lane on a branch still runs that
+branch's files; it needs write access to the repository, which the owner alone grants.
+
+---
+
+## AG — Twenty-nine findings read one by one (an outside, read-only check, 2026-12-22)
+
+**Evidence.** An outside, read-only check read `main` at `d4aee5be` (#2458's squash) on 2026-12-22
+at 17:53 and listed, the owner pasting each page that evening: RSK-11 (risks read from the code,
+process and delivery) 7, IMG-1 (a base image's vulnerability with a fix) 1, SBOM-1 (its list of
+packages against ours) 2, RSK-02 (risks read from the code, security) 3, MIG-1 (migration steps
+that remove or narrow data) 2, CQ-15 (imports against the usual direction) 3, RSK-07 (risks read
+from the code, architecture) 1 and QUAL-4 (signals about the tests, measured, no pass or fail) 10.
+Each was read on `main` at `5afeaf0b`, where every quoted line was as quoted.
+
+**Fixed for alpha.39, one pull request:**
+- RSK-11, `deploy/compose/check-env-agreement.sh:333`: after a closing quote the check let through
+  any text that a space began, because `[[:space:]]*` in a `case` pattern is one whitespace
+  character and then anything. Line 280 had the same pattern, so an indented line skipped every
+  check, though both parsers read it as an assignment. Now only nothing, whitespace, or
+  whitespace and a comment may follow a quote, and an indented line is checked, its indent kept
+  by `--fix`.
+- RSK-11, `deploy/compose/env-upsert.sh:195`: an argument without `=` was printed whole in the
+  refusal, and it may be a value typed without its name. Both refusals that could print part of
+  a value now name the pair by its place.
+- RSK-11, `deploy/compose/managed.yml:683`: Zitadel's masterkey was an argument, on a command line
+  every user on the host reads with `ps`. Zitadel now reads it from its environment
+  (`--masterkeyFromEnv`, in live's v4.20.6 as in v4.23.2). The deploy recreates the identity
+  provider's container. `scripts/a-secret-on-a-command-line.unit.test.ts` holds every stack file
+  to no interpolated secret in a command, an entrypoint or a healthcheck.
+- RSK-11, `deploy/compose/managed.yml:1951`: with `NEXTCLOUD_ADMIN_PASSWORD` unset the demo
+  Nextcloud's admin took a password written in the repository, and the example shipped another.
+  `ensure-env-secrets.sh` now generates it, over the old example value too; the demo setup
+  refuses an empty one rather than fall back, and `setup-nextcloud-users.sh` aligns an installed
+  admin with `.env`'s value on its 401, as it did for drift. Live runs no demo.
+- RSK-11, `deploy/selfhost/setup-nextcloud-users.sh:156`: when nothing answered, curl wrote `000`
+  and `|| echo 000` added another, so the hint for `000` never showed. The test's curl stub now
+  fails as real curl does, which showed it.
+- RSK-02, `apps/api/src/middleware/auth.ts:1549`: `optionalAuth` passed every failure on as an
+  anonymous request without a line, a failed membership read among them. No route used it; it
+  went.
+- RSK-07, `packages/core/src/dns-verify-only.ts:208`: a TXT wait read only the domain's SPF
+  records, and a type it had no branch for counted as found at once. It reads every TXT record at
+  the name and refuses a type it cannot check. Its one caller waits for MX.
+
+**Left for alpha.40:**
+- RSK-02, `apps/web/src/stores/auth-store.ts:63`: the sign-in token in the browser's storage. The
+  fix is 0158 T2, the sign-in in a cookie no script reads, planned for alpha.35 and not built; the
+  policy meanwhile refuses injected scripts and a token sent with `fetch` (0158).
+- RSK-02, `packages/connectors/src/token-provider.ts:236`: Microsoft returns a new refresh token
+  with each refresh, and the provider goes on redeeming the one stored. Microsoft does not revoke
+  the old one on use; a migration that outlives it would stop refreshing. The fix stores the new
+  one, as the Cirrux provider's store does (ADR-0052). **Built for alpha.40 on 2026-12-22.** A
+  pass storing it is a change to ADR-0052's first rule, which allowed it for Cirrux alone; asked
+  whether a pass should store Microsoft's new refresh token after each refresh, the owner
+  answered *"A, B: yes."* on 2026-12-22. The provider redeems the newest token it holds, and each
+  successor is stored on the row its token was read from, the migration's own grant or the
+  connection's, only over that very token: a grant withdrawn or replaced is never written
+  (`microsoft-grant-keeper.ts`; ADR-0052's amendment of 2026-12-22).
+
+**Not changed:**
+- RSK-11, `copy-before-update.sh:884`: not right. Both lists are sorted with `LC_ALL=C sort`
+  before `comm` reads them (lines 322 and 333).
+- RSK-11, `managed.yml:1615`: on purpose. With `STATUS_BIND` unset the two port lines are one and
+  Compose keeps one (the file's header).
+- IMG-1, `deploy/compose/goaccess/Dockerfile:151`: as in §AE. The check reads the base; the build
+  installs BusyBox 1.38.0-r12 or later. `alpine:3.25.1` is the newest 3.25 base, last pushed on
+  2026-12-16 at the digest pinned (Docker Hub, read 2026-12-22).
+- SBOM-1, both: as in §T. The check named no package.
+- MIG-1, ledger 0076 line 68 and managed 0020 line 54: on purpose and applied on every stack.
+  The first drops a switch nothing read since alpha.21; the second removes only later duplicates
+  of open access requests, and no decision.
+- CQ-15, all three: test and development tooling that imports test helpers. No product file
+  imports test code.
+- QUAL-4, all ten: measured, no pass or fail. Each test checks, through a helper that fails on a
+  bad step or a statement that throws; one flag is a test's own sample text, and
+  `apps/web/package.json` has a test command.
+
+**Advised.** The owner was given the list with a resolution per line on 2026-12-22.
 
 ---
 

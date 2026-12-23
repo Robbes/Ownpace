@@ -4,6 +4,32 @@
 
 ## Status — 2026-12-22 (update this block at the end of every session)
 
+**2026-12-22: alpha.39 is tagged and published (T2).** The Release tagged alpha.39 on 2026-12-22 at
+22:12 UTC, at C (`bd735532`, the fold, #2463), in Release run 51182784414, whose own preflight
+refused nothing, after the owner's approval. Its tag message names *Proved by: CI run #7494,
+Security Scan run #7768 on main, its image scan, Security Scan run #7769, windows-payload run #133*
+and the gate scan, run 51183156945, and carries the owner's waiver line. At C, before the dispatch:
+E2E (managed) #718, E2E (self-hosted) #793 on PostgreSQL and #794 on PGlite, and the image scan of
+C, run #7769, in which nothing blocks and the same 19 findings as alpha.38's are accepted. The
+release is published as a prerelease with its ten assets, and its verify passed at 22:18 UTC. Its
+deploy is one-way, so live takes it, or alpha.40, from 2026-12-25 at 18:12 UTC, and alpha.38 before
+2026-12-24 at 18:12 UTC (0132).
+
+**2026-12-22: alpha.39 folded (T2), its nights waived in the owner's words (T4).** `[Unreleased]`
+is folded into `0.2.0-alpha.39`, dated 2026-12-22, and `package.json`, the API description's
+`info.version` and `scripts/release-line.json` name it. It carries the answers to two outside,
+read-only checks of 2026-12-22 (0006 §AF and §AG): the purge's line for an organisation whose status
+and closure disagree, `skipped` out of the usage tiles and a guard that the API runs as one process
+(#2460); seven true findings fixed, among them Zitadel's masterkey off its command line and the
+demo Nextcloud's admin password out of the repository (#2461); the audit log and the erasure
+receipts narrowed for the request path, and a pull request's image gate on `main`'s accept list
+(#2462); and three documents corrected (#2459). Two migrations, ledger 0077 and managed 0074, so
+live's deploy of it is one-way by `deploy-live.sh`'s rule; no job schema version (49) or pg-boss
+version moved since alpha.38. The nights are waived in the owner's words of 2026-12-22, *"I waive
+all nights."*, as in the standing ones of 2026-12-21: `v0.2.0-alpha.39` joins `WAIVER_VERSIONS`;
+both list guards name it, `v0.2.0-alpha.40` is now the version a waiver is refused for, and
+`docs/release.md` lists it. This squash is C, and `main` is frozen from it to the tag.
+
 **2026-12-22: alpha.38 is tagged and published (T2).** The Release tagged alpha.38 on 2026-12-22 at
 16:38 UTC, at C (`d1784daa`, the fold, #2457), in Release run 51111506757, after its preflight (run
 51111171145, nothing refused) and the owner's approval. Its tag message names *Proved by: CI run

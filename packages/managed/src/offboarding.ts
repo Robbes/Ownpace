@@ -570,6 +570,74 @@ export async function readOrganisationClosure(
   return { closedAt: asDate(row?.closed_at), purgeAfter: asDate(row?.purge_after) };
 }
 
+/** An organisation the purge passes by because its two halves disagree. */
+export interface ClosureDisagreement {
+  readonly tenantId: string;
+  readonly status: string;
+  /** Whether it has a `tenant_closure` row, the dates of a close. */
+  readonly hasClosure: boolean;
+}
+
+/**
+ * The organisations whose status and closure disagree, which the purge job
+ * names every hour (0006 §AF, question 7: an outside, read-only check of
+ * 2026-12-22).
+ *
+ * The purge erases an organisation only when both halves say so: its status
+ * is `closed` AND its closure row's `purge_after` has passed. `closeTenant`
+ * writes the two in one transaction and `reopenTenant` removes them in one,
+ * so they agree once either has committed, and one where they disagree was
+ * changed some other way. The job used to pass such an organisation by
+ * without a word. Three kinds:
+ *
+ * - **Closed with no closure row.** No day, so no purge ever reaches it:
+ *   the data of somebody who asked to be forgotten stays. Managed 0001 made
+ *   no row for a close it found half-written ("no row = not closed").
+ *   Closing it again gives it its dates (`closeTenant`).
+ * - **A closure row beside one that is not closed.** Its day is still on
+ *   the row, and the hour its status said `closed` again, by any hand, the
+ *   purge would erase it with no close and no window. A reopen removes the
+ *   row while that day is ahead.
+ * - **Left `deleting`.** A purge sets that status and deletes the row in the
+ *   same transaction, so it is never seen committed; one that is was set
+ *   some other way, and neither a close nor the purge takes it.
+ *
+ * Read-only, on purpose: which half is right is the customer's choice, and
+ * a job cannot know it. A person reads the line and decides.
+ */
+export async function findClosuresThatDisagree(db: PgDatabase): Promise<ClosureDisagreement[]> {
+  const rows = await db.execute(sql`
+    SELECT t.id::text AS tenant_id, t.status, (c.tenant_id IS NOT NULL) AS has_closure
+      FROM tenant t
+      LEFT JOIN tenant_closure c ON c.tenant_id = t.id
+     WHERE t.status = 'deleting' OR (t.status = 'closed') <> (c.tenant_id IS NOT NULL)
+     ORDER BY t.id
+  `);
+  return resultRows<{ tenant_id: string; status: string; has_closure: boolean }>(rows).map((r) => ({
+    tenantId: r.tenant_id,
+    status: r.status,
+    hasClosure: r.has_closure,
+  }));
+}
+
+/**
+ * What the purge job says of one, every hour until a person has decided,
+ * because the purge never decides it.
+ */
+export function closureDisagreementSentence(d: ClosureDisagreement): string {
+  const what =
+    d.status === 'deleting'
+      ? 'is left deleting, which neither a close nor the purge takes'
+      : d.hasClosure
+        ? `has a closure row but its status is ${d.status}: the purge passes it by, and once its ` +
+          "status says closed it erases it on the row's day, which may have passed"
+        : 'is closed with no closure row: it has no day, so the purge never erases it';
+  return (
+    `tenant ${d.tenantId} ${what}. Its status and closure disagree, and a person decides which ` +
+    'is right (operator runbook, "An organisation the purge passes by").'
+  );
+}
+
 export interface PurgeResult {
   readonly tenantRef: string;
   readonly counts: Readonly<Record<string, number>>;

@@ -765,11 +765,18 @@ services:
     # a database it has already initialised it skips straight to serving. Two
     # commands would mean a first bring-up that differs from every later one,
     # which is the kind of asymmetry an operator only discovers on a restart.
+    #
+    # THE MASTERKEY COMES FROM THE ENVIRONMENT, NOT THE COMMAND LINE (0006 §AG,
+    # an outside, read-only check of 2026-12-22). It was `--masterkey "<key>"`,
+    # and a command line is readable by every user on the host (`ps`), and in
+    # `docker inspect`; a process's environment only by its own user and root.
+    # `--masterkeyFromEnv` reads ZITADEL_MASTERKEY, the same key, from below.
     command: >
       start-from-init
-      --masterkey "${ZITADEL_MASTERKEY:?run ./deploy/compose/ensure-env-secrets.sh first}"
+      --masterkeyFromEnv
       --tlsMode ${ZITADEL_TLS_MODE:-disabled}
     environment:
+      ZITADEL_MASTERKEY: ${ZITADEL_MASTERKEY:?run ./deploy/compose/ensure-env-secrets.sh first}
       ZITADEL_DATABASE_POSTGRES_HOST: postgres
       ZITADEL_DATABASE_POSTGRES_PORT: 5432
       ZITADEL_DATABASE_POSTGRES_DATABASE: ${ZITADEL_DB_NAME:-zitadel}
@@ -2033,7 +2040,10 @@ services:
       POSTGRES_USER: nextcloud
       POSTGRES_PASSWORD: ${NEXTCLOUD_DB_PASSWORD:-}
       NEXTCLOUD_ADMIN_USER: admin
-      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:-admin_managed_pw}
+      # No password of this repository's (0006 §AG, an outside, read-only check
+      # of 2026-12-22): ensure-env-secrets.sh generates one in .env, read at the
+      # first install only. Empty, that install fails rather than take a known one.
+      NEXTCLOUD_ADMIN_PASSWORD: ${NEXTCLOUD_ADMIN_PASSWORD:-}
       # WHICH NAMES IT WILL ANSWER TO. Nextcloud refuses any host header not on
       # this list with its "untrusted domain" page — so publishing it on a mesh
       # address is only half the job: reached at `http://100.64.0.1:8083`

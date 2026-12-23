@@ -193,15 +193,14 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     // a"); on 2026-12-13 "Yes" to CVE-2026-116591 in both images. On 2026-12-18 the owner's
     // "Go findings: yes" accepted the findings that Go's fixes of 2026-12-04 and 2026-12-08 left in both
     // binaries, which no release of either project carries yet, and kept the eight to 2027-01-17
-    // (workplan 0119, that day).
+    // (workplan 0119, that day). The four for CVE-2026-97047 went on 2026-12-21: two image scans of that
+    // day read it in neither image (Security Scan runs #7705 and #7709).
     const zitadel = real.entries.filter((e) => e.image === 'zitadel');
     expect(zitadel.map((e) => [e.id, e.package])).toEqual([
       ['CVE-2026-78661', 'golang.org/x/net'],
       ['CVE-2026-116591', 'github.com/klauspost/compress'],
       ['CVE-2026-97044', 'golang.org/x/net'],
       ['CVE-2026-97044', 'stdlib'],
-      ['CVE-2026-97047', 'golang.org/x/net'],
-      ['CVE-2026-97047', 'stdlib'],
       ['CVE-2026-97048', 'stdlib'],
       ['CVE-2026-97049', 'stdlib'],
       ['CVE-2026-97053', 'stdlib'],
@@ -216,8 +215,6 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
       ['CVE-2026-116591', 'github.com/klauspost/compress'],
       ['CVE-2026-97044', 'golang.org/x/net'],
       ['CVE-2026-97044', 'stdlib'],
-      ['CVE-2026-97047', 'golang.org/x/net'],
-      ['CVE-2026-97047', 'stdlib'],
       ['CVE-2026-97048', 'stdlib'],
       ['CVE-2026-97049', 'stdlib'],
       ['CVE-2026-97050', 'stdlib'],
@@ -241,7 +238,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     expect(gatus[5]!.reason).toContain('"Yes" of 2026-12-13');
     // The finding alpha.32 was held for, accepted in both images that carry it.
     expect(real.entries.filter((e) => e.id === 'CVE-2026-116591').map((e) => e.image)).toEqual(['zitadel', 'gatus']);
-    expect([...zitadel, ...gatus]).toHaveLength(23);
+    expect([...zitadel, ...gatus]).toHaveLength(19);
   });
 
   it("holds none of Alpine's findings: each one the owner accepted went once a build of ours took its fix, or the image scan of its new base read none (2026-12-21)", () => {
@@ -258,7 +255,7 @@ describe('the accept list: one finding each, the owner’s reason, 30 days at mo
     // at 1.38.0-r12 or later, Alpine 3.25's fix, since 2026-12-21 (deploy/compose/goaccess/Dockerfile, change 7;
     // workplan 0119). One of Alpine's findings back on the list is a new decision of the owner's, and changes this case.
     expect(real.entries.filter((e) => e.image !== 'zitadel' && e.image !== 'gatus').map((e) => `${e.image} ${e.id} ${e.package}`)).toEqual([]);
-    expect(real.entries).toHaveLength(23);
+    expect(real.entries).toHaveLength(19);
   });
 
   it("accepts no BusyBox finding in an image whose own build takes BusyBox at the build that fixes it (2026-12-21)", () => {
@@ -758,6 +755,26 @@ describe('.github/workflows/security-scan.yml: a pull request that changes an im
       'exit-code': '0',
       cache: 'false',
     });
+  });
+
+  // 0006 §AF, question 8 (an outside, read-only check of 2026-12-22): read with
+  // the pull request's own accept list, an exception the pull request added
+  // let its own image pass. A release reads main's list at C; so does the gate.
+  it("judges by the base branch's accept list, never the one the pull request brings", () => {
+    const base = scan.steps.find((s) => s.uses?.startsWith('actions/checkout@') && s.with?.path === 'base');
+    expect(base, 'no checkout of the base branch’s accept list').toBeDefined();
+    expect(base!.with).toMatchObject({
+      'persist-credentials': false,
+      ref: '${{ github.event.pull_request.base.sha }}',
+      path: 'base',
+      'sparse-checkout': 'scripts/image-scan-accepted.json',
+      'sparse-checkout-cone-mode': false,
+    });
+    const src = scan.steps.find((s) => s.uses?.startsWith('actions/checkout@') && s.with?.path === 'src')!;
+    expect(base!.uses).toBe(src.uses);
+    const last = scan.steps.at(-1)!;
+    expect(scan.steps.indexOf(base!)).toBeLessThan(scan.steps.indexOf(last));
+    expect(last.run).toContain('--accepted base/scripts/image-scan-accepted.json');
   });
 
   it('fails the leg on a finding a release would refuse, by the gate command of the pull request’s own checkout, naming a build or a scan that failed first', () => {

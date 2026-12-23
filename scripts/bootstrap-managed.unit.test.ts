@@ -166,6 +166,24 @@ describe('env-upsert.sh', () => {
     expect(run(UPSERT, [envFile, '9LIVES=x']).status).toBe(1);
   });
 
+  // 0006 §AG: an outside, read-only check of 2026-12-22 (RSK-11). A value typed
+  // without its name may be the secret itself, and the refusal printed the
+  // whole argument. A bad name is the text before the first `=`, which a value
+  // pasted on its own can also be. Both are named by their place, never shown.
+  it('names a pair it refuses by its place, and prints none of it', () => {
+    const before = read();
+    const bare = run(UPSERT, [envFile, 'API_PORT=3002', 'sm_aSecretValue']);
+    expect(bare.status).toBe(1);
+    expect(bare.stderr).toContain('pair 2');
+    expect(bare.stderr).not.toContain('sm_aSecretValue');
+
+    const named = run(UPSERT, [envFile, '9sm_aSecretValue=tail']);
+    expect(named.status).toBe(1);
+    expect(named.stderr).toContain('pair 1');
+    expect(named.stderr).not.toContain('sm_aSecretValue');
+    expect(read()).toBe(before);
+  });
+
   it('leaves a file `. .env` still reads the way compose does', () => {
     // The property behind the refusals: every consumer sources this file, so a
     // written value must survive the shell unchanged.

@@ -4,6 +4,105 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Fixed
+
+- **A large file rewritten on Nextcloud no longer records the version it replaced.** A file sent
+  in pieces is assembled by a final `MOVE`, and Nextcloud has answered a rewrite's `MOVE` with
+  the ETag the file had before, seen twice in the integration runs on arm64. Recorded, that
+  version was stale at once, and the next rewrite would have been refused as if the owner had
+  edited the file. When a rewrite is answered with the version it replaced, the writer now asks
+  the file for its version and records that.
+- **A Microsoft grant no longer ends 90 days after the person's consent** (0006 §AG, RSK-02;
+  ADR-0052 amended on the owner's *"A, B: yes."*). Microsoft answers every refresh with a new
+  refresh token and lets the old one run out on its own 90 days; the token provider kept
+  redeeming the one it was given, and every pass started again from the token stored at consent.
+  The provider now redeems the newest token it holds, and a pass stores each new one where the
+  grant it read is kept: the migration's own grant, or the account's. Only over the very token it
+  succeeded, so a grant withdrawn or replaced by a new consent is never written to. A Test and the
+  appliance keep it in memory.
+
+### Security
+
+- **The self-hosted runner takes only the jobs on its own list** (0006 §AF, question 12; the
+  owner's *"A, B: yes."*). The runner holds the Docker socket of the machine live runs on, and a
+  branch that added a workflow naming it would have run there at its push, before any guard in
+  the repository read it. `deploy/runner/job-started.sh` runs on the runner before every job and
+  refuses any job it does not list: five workflows, each with its events, jobs and refs, the
+  E2E lanes from any branch and the rest from `main` only. `deploy/runner/install-job-hook.sh`
+  installs, checks and removes it, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
+  holds the list to the workflows. The owner installs it on the runner (operator runbook, *The
+  runner's own list*).
+
+## [0.2.0-alpha.39] - 2026-12-22
+
+Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey
+from its environment, no longer from a command line any user on the host could read, and a guard
+keeps every secret off the stacks' command lines. The demo Nextcloud's admin gets a generated
+password instead of one written in the repository. The hourly purge names each organisation whose
+status and closure disagree. The request path keeps only SELECT and INSERT on the audit log and can
+no longer rewrite an erasure receipt. A pull request's image gate reads `main`'s accept list.
+Smaller fixes reach the env checker, `env-upsert.sh`, the Nextcloud setup and the DNS wait. Two
+migrations, ledger 0077 and managed 0074: live's deploy of this release is one-way. No job schema
+version (49) or pg-boss version moved since alpha.38.
+
+### Added
+
+- **A guard that the API runs as one process** (#2460, 0006 §AF, question 3). A Google consent's
+  state lives in the API's process memory, signed with a key the process makes when it starts, so
+  a second instance would fail about every other consent. `scripts/an-api-that-runs-as-one-process.unit.test.ts`
+  fails on `replicas`, `scale`, a dropped `container_name`, `node:cluster` or a process manager.
+
+### Fixed
+
+- **Seven findings of an outside, read-only check of 2026-12-22, fixed** (#2461, 0006 §AG).
+  Zitadel reads its masterkey from its environment (`--masterkeyFromEnv`), no longer from a
+  command line every user on the host could read, and a guard holds every stack file to no
+  secret on a command line. The demo Nextcloud's admin no longer takes a password written in
+  the repository: `ensure-env-secrets.sh` generates it, and the demo setup refuses an empty one.
+  `check-env-agreement.sh` refuses text after a closing quote and checks an indented line;
+  `env-upsert.sh` names a refused pair by its place and never prints it;
+  `setup-nextcloud-users.sh` shows its hint when nothing answers; `checkPropagation` reads
+  every TXT record and refuses a type it cannot check; and `optionalAuth`, which no route used
+  and which passed a failed membership read on as an anonymous request, is gone.
+- **Three documents say what runs** (workplan 0006 §AF, an outside, read-only check of 2026-12-22).
+  The breach procedure no longer says a task run's output goes when its run ends, which was
+  Trigger.dev's until alpha.18: a job run's output is the worker container's, which a deploy
+  removes with the container. The incident runbook's disk row names the job worker, not "the task
+  runner". The bring-up guide's section on the site's nginx image says that since alpha.35 the
+  build takes BusyBox's three packages alone, at a floor, so a newer Alpine build no longer stops
+  it, and that the guard's lists are `PINS` and `FLOORED`.
+- **The hourly purge names each organisation whose status and closure disagree** (#2460, 0006 §AF,
+  question 7, an outside, read-only check of 2026-12-22). It erases an organisation only when its
+  status is `closed` and its closure row's day has passed. Where the two disagree (closed with no
+  closure row, a closure row beside an open one, or one left `deleting`), it passed the
+  organisation by without a word, and the first kind was never erased. Each run now warns once
+  per organisation and counts them as `disagreeing` in its summary. It never decides which half is
+  right: the operator runbook's *An organisation the purge passes by* says what to do.
+- **The Billing screen's Storage and Data transfer tiles leave out a skipped item** (#2460, 0006
+  §AF, question 9). Their filter named `skipped` beside `copied` and `updated`, though a skipped
+  item writes nothing to the target. Nothing writes `skipped` today, so no number changes, and the
+  bill reads the tier, not these tiles.
+
+### Security
+
+- **The request path keeps only SELECT and INSERT on the audit log, and an erasure receipt is kept as written** (#2462, 0006
+  §AF, questions 11 and 6, an outside, read-only check of 2026-12-22). Ledger 0077 revokes UPDATE and
+  DELETE on `audit_log` from `app_user`. Managed 0074 narrows its UPDATE on `erasure_record` to
+  `withdrawn_at`, the one column a reopen writes, and a trigger refuses any change to a receipt the
+  purge completed, whoever asks. **These are migrations: the deploy that takes them is one-way.**
+- **A pull request's image gate reads the base branch's accept list** (#2462, 0006 §AF, question 8).
+  An exception a pull request added counted for its own image; a release reads `main`'s list at C,
+  and so does the gate now. An exception goes in by a pull request of its own first.
+- **CVE-2026-97047's four accepted entries out, in Zitadel's and Gatus's images** (#2449, workplan
+  0119). The owner accepted it in both images' own Go binaries, in `golang.org/x/net` and in Go's
+  standard library, to 2027-01-17 (*"Go findings: yes"* of 2026-12-18). The image scans of
+  2026-12-21 read it in neither image: the scheduled one (Security Scan run #7705) and the one of
+  alpha.36's commit (run #7709) each say the four entries *match no finding of this scan: it can
+  go*, and so do the two of 2026-12-22, the scan of alpha.38's commit (run #7740) and the scheduled
+  one (run #7742). Neither image changed; what changed is what the scan's advisory data says of
+  their builds. `scripts/image-scan-accepted.json` holds 19 entries, Zitadel's 7 and Gatus's 12, to
+  2027-01-17.
+
 ## [0.2.0-alpha.38] - 2026-12-22
 
 A deploy of live that checks itself, and two fixes testers meet on their first day. Live's deploy

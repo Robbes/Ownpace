@@ -118,6 +118,10 @@ import { markedOnlyCalendar, markedOnlyContacts, markedOnlyFiles, markedOnlyMail
 import { accountAddressesOf, addressChangesForPass } from './address-changes-for-pass.ts';
 import { rememberSoverinKind, soverinTargetForPass } from './soverin-pass.ts';
 import { measureSoverinKind } from './soverin-kind.ts';
+import { microsoftGrantHome, microsoftSuccessorKeeper } from './microsoft-grant-keeper.ts';
+
+/** Where Microsoft's new refresh token is stored (`TokenProviderConfig.keepSuccessor`). */
+type KeepSuccessor = (successor: string, redeemed: string) => Promise<void>;
 
 /**
  * The mapping's OWN credentials merged over the connection's, key by key
@@ -337,7 +341,7 @@ export async function buildDepsFromMapping(
 
   // Load connections and credentials WITHIN tenant context. Row security binds
   // here on an app_user pool, which the managed tasks pass since 0138 T1.
-  const { sourceConfig, targetConfig, sourceCredentials, targetCredentials, targetKind } = await withTenant(pool, tenantId, async (txDb) => {
+  const { sourceConfig, targetConfig, sourceCredentials, targetCredentials, targetKind, sourceGrantHome } = await withTenant(pool, tenantId, async (txDb) => {
     // THE MAPPING'S OWN connections, mailbox → connection (tenant-filtered), with
     // the tenant-role row only as a logged fallback for legacy rows whose
     // mailboxes carry no connection id. "The tenant's first source row" was
@@ -401,6 +405,14 @@ export async function buildDepsFromMapping(
         throw new Error('Source connection has no credentials');
       }
     }
+    // Where its refresh token was read, so that Microsoft's successor is
+    // stored there (ADR-0052, amended 2026-12-22). Asked before the merge
+    // below, which no longer tells whose a token was.
+    const sourceGrantHome = microsoftGrantHome(
+      { mappingId, connectionId: sourceConnection.id },
+      sourceConnection.secretRef ? sourceCredentials : undefined,
+      mapping.sourceSecretRef,
+    );
     // The migrator's own grant wins, key by key (workplan 0108 T4). Same
     // function the per-domain path uses, so a grant cannot work for somebody's
     // mail and not their calendar.
@@ -445,6 +457,7 @@ export async function buildDepsFromMapping(
       // mail apart hands the writer its mailbox's login, never its sync login
       // (workplan 0161 T1).
       targetKind: targetConnection.kind,
+      sourceGrantHome,
     };
   });
   
@@ -510,7 +523,13 @@ export async function buildDepsFromMapping(
   // (`MarkedOnly`, workplan 0162): every reader of this mapping's mail, a
   // pass, a count, an apply, gets the marked source from here.
   const source = markedOnlyMail(
-    buildSourceConnectorFromCredentials(mappingConfig.source, sourceCredentials, throttleLimiter, byteMeter),
+    buildSourceConnectorFromCredentials(
+      mappingConfig.source,
+      sourceCredentials,
+      throttleLimiter,
+      byteMeter,
+      sourceGrantHome ? microsoftSuccessorKeeper(pool, tenantId, sourceGrantHome) : undefined,
+    ),
     mappings[0]!.testMarker,
   );
   
@@ -580,7 +599,14 @@ async function loadDomainConnections(
   tenantId: string,
   mappingId: string,
 ): Promise<{
-  source: { config: Record<string, unknown>; creds: Record<string, string>; kind: string; id: string };
+  source: {
+    config: Record<string, unknown>;
+    creds: Record<string, string>;
+    kind: string;
+    id: string;
+    /** Where Microsoft's new refresh token is stored, when the source's token is on a row (ADR-0052). */
+    keepSuccessor?: KeepSuccessor;
+  };
   target: {
     config: Record<string, unknown>;
     creds: Record<string, string>;
@@ -694,9 +720,17 @@ async function loadDomainConnections(
       } else {
         throw new Error(`${role} connection has no credentials`);
       }
+      // Where the source's refresh token was read, so that Microsoft's
+      // successor is stored there (ADR-0052, amended 2026-12-22), asked
+      // before the merge, which no longer tells whose a token was.
+      const grantHome =
+        role === 'source'
+          ? microsoftGrantHome({ mappingId, connectionId: conn.id }, conn.secretRef ? creds : undefined, mapping.sourceSecretRef)
+          : undefined;
       return {
         config,
         creds: sourceCredentialsFor(conn.kind, role, creds, mapping.sourceSecretRef),
+        ...(grantHome ? { keepSuccessor: microsoftSuccessorKeeper(pool, tenantId, grantHome) } : {}),
         kind: conn.kind,
         // The row itself, for the one target whose credential a pass writes
         // back: Cirrux Drive's rotating sign-in (workplan 0160 T5, ADR-0052).
@@ -1085,6 +1119,8 @@ export function buildCalendarSourceFromConnection(
     config: Record<string, unknown>;
     creds: Record<string, string>;
     kind: string;
+    /** Where Microsoft's new refresh token is stored, for a pass (`loadDomainConnections`). */
+    keepSuccessor?: KeepSuccessor | undefined;
   },
   /**
    * THE TENANT'S SHARED RATE BUDGET, OR `undefined` WHERE THERE IS NONE TO
@@ -1119,7 +1155,7 @@ export function buildCalendarSourceFromConnection(
     case 'graph-calendar':
       return buildGraphCalendarSourceFrom(
         graphEndpointFromConnection(src),
-        graphCredsFromConnection(src.creds),
+        graphCredsFromConnection(src.creds, src.keepSuccessor),
         throttleLimiter,
         STORED_GRAPH_FIELD_NAMING,
       );
@@ -1154,6 +1190,8 @@ export function buildTaskSourceFromConnection(
     config: Record<string, unknown>;
     creds: Record<string, string>;
     kind: string;
+    /** Where Microsoft's new refresh token is stored, for a pass (`loadDomainConnections`). */
+    keepSuccessor?: KeepSuccessor | undefined;
   },
   /** The tenant's shared rate budget — see `buildCalendarSourceFromConnection`. */
   throttleLimiter: ThrottleLimiter | undefined,
@@ -1166,7 +1204,7 @@ export function buildTaskSourceFromConnection(
       // other Graph faces; the connector builds the VTODO itself.
       return buildGraphTodoSourceFrom(
         graphEndpointFromConnection(src),
-        graphCredsFromConnection(src.creds),
+        graphCredsFromConnection(src.creds, src.keepSuccessor),
         throttleLimiter,
         STORED_GRAPH_FIELD_NAMING,
       );
@@ -1195,6 +1233,8 @@ export function buildContactSourceFromConnection(
     config: Record<string, unknown>;
     creds: Record<string, string>;
     kind: string;
+    /** Where Microsoft's new refresh token is stored, for a pass (`loadDomainConnections`). */
+    keepSuccessor?: KeepSuccessor | undefined;
   },
   /** The tenant's shared rate budget — see `buildCalendarSourceFromConnection`. */
   throttleLimiter: ThrottleLimiter | undefined,
@@ -1210,7 +1250,7 @@ export function buildContactSourceFromConnection(
     case 'graph-contacts':
       return buildGraphContactsSourceFrom(
         graphEndpointFromConnection(src),
-        graphCredsFromConnection(src.creds),
+        graphCredsFromConnection(src.creds, src.keepSuccessor),
         throttleLimiter,
         STORED_GRAPH_FIELD_NAMING,
       );
@@ -1254,11 +1294,15 @@ function graphEndpointFromConnection(src: {
 }
 
 /** The three values the Entra flows are chosen by, under the stored names. */
-function graphCredsFromConnection(creds: Record<string, string>): GraphEntraCredsAsFound {
+function graphCredsFromConnection(
+  creds: Record<string, string>,
+  keepSuccessor?: KeepSuccessor,
+): GraphEntraCredsAsFound {
   return {
     clientId: creds.clientId,
     clientSecret: creds.clientSecret,
     refreshToken: creds.refreshToken,
+    ...(keepSuccessor ? { keepSuccessor } : {}),
   };
 }
 
@@ -1306,6 +1350,8 @@ export function buildFileSourceFromConnection(
     config: Record<string, unknown>;
     creds: Record<string, string>;
     kind: string;
+    /** Where Microsoft's new refresh token is stored, for a pass (`loadDomainConnections`). */
+    keepSuccessor?: KeepSuccessor | undefined;
   },
   /** The tenant's shared rate budget — see `buildCalendarSourceFromConnection`. */
   throttleLimiter: ThrottleLimiter | undefined,
@@ -1326,7 +1372,7 @@ export function buildFileSourceFromConnection(
       // caller at all.
       return buildGraphDriveSourceFrom(
         graphEndpointFromConnection(src),
-        graphCredsFromConnection(src.creds),
+        graphCredsFromConnection(src.creds, src.keepSuccessor),
         throttleLimiter,
         STORED_GRAPH_FIELD_NAMING,
       );
@@ -1463,12 +1509,18 @@ export function buildSourceConnectorFromCredentials(
   sourceConfig: SourceConfig,
   credentials: Record<string, string>,
   throttleLimiter?: ThrottleLimiter,
-  byteMeter?: ImapByteMeter
+  byteMeter?: ImapByteMeter,
+  /**
+   * Where Microsoft's new refresh token is stored, for a pass that knows the
+   * row its token was read from (`microsoftSuccessorKeeper`). A Test and the
+   * qualification pass none: their successor lives as long as the probe.
+   */
+  keepSuccessor?: KeepSuccessor,
 ): SourceConnector {
   if (sourceConfig.type === 'graph-mail') {
     // No byteMeter: 0090's verified ceiling belongs to Gmail's IMAP endpoint,
     // and inventing one for Graph would be the plan's own warning realised.
-    return buildGraphMailSourceFromCredentials(sourceConfig, credentials, throttleLimiter);
+    return buildGraphMailSourceFromCredentials(sourceConfig, credentials, throttleLimiter, keepSuccessor);
   }
   if (sourceFaceBuilder(sourceConfig.type, 'email') === 'graph-mail') {
     // THE ACCOUNT KIND'S MAIL FACE (0114 T5a), and one branch rather than two
@@ -1497,6 +1549,7 @@ export function buildSourceConnectorFromCredentials(
       },
       credentials,
       throttleLimiter,
+      keepSuccessor,
     );
   }
   if (sourceConfig.type === 'gmail' || sourceConfig.type === 'google') {
@@ -1561,13 +1614,14 @@ export function buildSourceConnectorFromCredentials(
       mailCredentialsOf(sourceConfig.type, credentials),
       throttleLimiter,
       byteMeter,
+      keepSuccessor,
     );
   }
   if (sourceConfig.type !== 'imap-oauth2') {
     throw new Error(`buildDepsFromMapping only supports imap-oauth2, graph-mail, gmail and google mail sources, got: ${sourceConfig.type}`);
   }
 
-  return buildImapSourceFromCredentials(sourceConfig, credentials, throttleLimiter, byteMeter);
+  return buildImapSourceFromCredentials(sourceConfig, credentials, throttleLimiter, byteMeter, keepSuccessor);
 }
 
 /**
@@ -1582,7 +1636,8 @@ export function buildSourceConnectorFromCredentials(
 function buildGraphMailSourceFromCredentials(
   sourceConfig: SourceConfig & { type: 'graph-mail' },
   credentials: Record<string, string>,
-  throttleLimiter?: ThrottleLimiter
+  throttleLimiter?: ThrottleLimiter,
+  keepSuccessor?: KeepSuccessor,
 ): SourceConnector {
   const clientId = credentials.clientId;
   const clientSecret = credentials.clientSecret;
@@ -1602,7 +1657,7 @@ function buildGraphMailSourceFromCredentials(
     // STORED_CREDENTIAL_NAMES, not the env-var names: a managed operator edits
     // the connection's credentials and has no OAUTH2_* variables to unset. The
     // refusal used to tell them to, which is advice they could not act on.
-    { clientId, clientSecret, refreshToken, naming: STORED_CREDENTIAL_NAMES },
+    { clientId, clientSecret, refreshToken, naming: STORED_CREDENTIAL_NAMES, ...(keepSuccessor ? { keepSuccessor } : {}) },
     throttleLimiter,
   );
 }
@@ -1615,7 +1670,8 @@ function buildImapSourceFromCredentials(
   sourceConfig: SourceConfig,
   credentials: Record<string, string>,
   throttleLimiter?: ThrottleLimiter,
-  byteMeter?: ImapByteMeter
+  byteMeter?: ImapByteMeter,
+  keepSuccessor?: KeepSuccessor,
 ): SourceConnector {
   if (sourceConfig.type !== 'imap-oauth2') {
     throw new Error(`Expected imap-oauth2, got: ${(sourceConfig as { type: string }).type}`);
@@ -1663,6 +1719,7 @@ function buildImapSourceFromCredentials(
           scope: appRegistration.clientSecret
             ? 'https://outlook.office365.com/.default'
             : 'https://outlook.office.com/IMAP.AccessAsUser.All',
+          ...(appRegistration.refreshToken && keepSuccessor ? { keepSuccessor } : {}),
         })
       : undefined;
 
@@ -1701,6 +1758,7 @@ function buildImapSourceFromCredentials(
       clientId: credentials.clientId,
       clientSecret: credentials.clientSecret,
       refreshToken: credentials.refreshToken,
+      ...(keepSuccessor ? { keepSuccessor } : {}),
     },
     throttleLimiter,
   );

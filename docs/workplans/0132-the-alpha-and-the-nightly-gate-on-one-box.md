@@ -91,12 +91,17 @@ deploy carries their changes too. Times are UTC, on 2026-12-22 unless a day is n
     before alpha.33, on day 3 of 7, was again missing from what 7c reads of their log; the copy was
     as block 5 showed it, its entries and its note unchanged.
   - 7d: the 17 job queues on pg-boss, none failed, and `operator.sh jobs` exiting 0.
-- **Next.** alpha.38, tagged on 2026-12-22, is deployed before 2026-12-24 at 18:12, the first deploy
-  that runs `deploy-check.sh` (0187 T6). The copy before alpha.33 is kept until a pass proves this
-  deploy or its days are up: from its last day, 2026-12-24 at 18:12, every take refuses but a deploy
-  of alpha.30, the release it holds, until the daily duties delete it on 2026-12-26 at 13:17. So the
-  next deploy is before 2026-12-24 at 18:12 or after that run. Live's key rotation (0186 T8) keeps
-  this copy as its way back, and its `retire` follows the copy's deletion.
+- **Next.** alpha.38, tagged on 2026-12-22 and without a migration, is deployed before 2026-12-24 at
+  18:12, the first deploy that runs `deploy-check.sh` (0187 T6). The copy before alpha.33 is kept
+  until a pass proves this deploy or its days are up: from its last day, 2026-12-24 at 18:12, every
+  take refuses but a deploy of alpha.30, the release it holds. From 2026-12-25 at 18:12, six days
+  less an hour after it was taken, a take deletes it first, as the daily duties would at their run
+  on 2026-12-26 at 13:17, and then takes a copy of its own (`cmd_take` in
+  `copy-before-update.sh`; this line said until 2026-12-22 that only that run deleted it). alpha.39,
+  tagged on 2026-12-22, is one-way by ledger 0077 and managed 0074, so its deploy, or alpha.40's,
+  waits for 2026-12-25 at 18:12: before 2026-12-24 at 18:12 a take would keep this copy as its way
+  back, the databases as they were on 2026-12-19, and from then a take refuses it. Live's key
+  rotation (0186 T8) keeps this copy as its way back, and its `retire` follows the copy's deletion.
 
 **2026-12-19, evening: live runs `v0.2.0-alpha.33`, one-way over alpha.30 by three migrations and
 pg-boss's version, on a copy of alpha.30's databases (T6).** The owner deployed it the evening of

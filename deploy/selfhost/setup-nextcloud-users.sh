@@ -65,7 +65,8 @@ shown_base() {
 echo "[setup-nextcloud-users] Waiting for internal readiness (status.php via docker exec)..."
 internal_ready=false
 for _ in $(seq 1 60); do
-  code="$(docker exec "$CONTAINER" curl -s -o /dev/null -w '%{http_code}' http://localhost/status.php || echo 000)"
+  code="$(docker exec "$CONTAINER" curl -s -o /dev/null -w '%{http_code}' http://localhost/status.php || true)"
+  code="${code:-000}"
   if [ "$code" = "200" ]; then
     internal_ready=true
     break
@@ -153,8 +154,13 @@ echo "[setup-nextcloud-users] Brute-force allow-list in force"
 poll_dav() {
   local attempts="$1" i
   for i in $(seq 1 "$attempts"); do
+    # `|| true`, not `|| echo 000`: when nothing answers, curl writes 000
+    # itself and then fails, so an echo made it 000000 and the hint for 000
+    # below never showed (0006 §AG, an outside, read-only check of 2026-12-22).
+    # Empty, curl did not run at all: that is 000 too.
     code="$(curl -s -o /dev/null -w '%{http_code}' -X PROPFIND -H 'Depth: 0' \
-      -u "${ADMIN_USER}:${ADMIN_PASSWORD}" "${BASE_URL}/remote.php/dav/" || echo 000)"
+      -u "${ADMIN_USER}:${ADMIN_PASSWORD}" "${BASE_URL}/remote.php/dav/" || true)"
+    code="${code:-000}"
     if [ "$code" = "207" ]; then
       return 0
     fi

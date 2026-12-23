@@ -921,6 +921,9 @@ describe('the purge of a closed organisation runs as the system role', () => {
     const summary = await purgeRun({}, {});
     expect(summary.failed).toBe(0);
     expect(summary.purged).toBeGreaterThanOrEqual(1);
+    // It reads both halves of every organisation to name those whose status
+    // and closure disagree (0006 §AF, question 7); null is a check it could not read.
+    expect(summary.disagreeing).toEqual(expect.any(Number));
 
     expect(await ownerRows(sql`SELECT 1 FROM tenant WHERE id = ${C}`)).toEqual([]);
     for (const table of PURGED_TABLES) {

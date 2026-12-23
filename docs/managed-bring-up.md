@@ -2746,9 +2746,11 @@ and ssl_client at a floor (1.37.0-r32 or later from alpha.34, 1.37.0-r35 or
 later from alpha.35), and until alpha.34 OpenSSL's libcrypto3 and libssl3
 3.5.10-r0, which left it with the move to nginx 1.31.11. As pulled, the 1.31.10
 image held seven high findings in those five (the image scan of 2026-12-02), none
-within reach here, and upstream had not rebuilt it. nginx itself, its user
-(root, then nginx), its entrypoint and command, `www-nginx.conf`, the four
-capabilities, the ports and the healthcheck are as they were.
+within reach here, and upstream had not rebuilt it. At alpha.28 nginx itself,
+its user (root, then nginx), its entrypoint and command, `www-nginx.conf`, the
+four capabilities, the ports and the healthcheck were as they had been; the
+user and the capabilities moved at alpha.29 (below), and nginx and its base at
+alpha.35.
 
 **From `v0.2.0-alpha.29` the build runs nginx as its own user**, uid 101,
 from its first process, as the web image does (an outside, read-only check
@@ -2761,8 +2763,9 @@ both must be readable by others, which a checkout under the usual umask
 
 - **The first `up` builds it, and the site restarts once.** `up` finds no
   image of that name, builds it, pulling the base from Docker Hub where the
-  machine does not have it (the web image builds on the same digest) and the
-  five packages from Alpine's mirror (`dl-cdn.alpinelinux.org`), and only then
+  machine does not have it (the web image builds on the same digest) and
+  BusyBox's three packages from Alpine's mirror (`dl-cdn.alpinelinux.org`;
+  five, with OpenSSL's two, until alpha.35), and only then
   recreates the container, because its image changed: the OTA site at the next
   `docker compose -f deploy/compose/www.yml up -d` from an updated checkout,
   live's copy in `deploy-live.sh`'s site step, whose `up -d --force-recreate`
@@ -2775,11 +2778,13 @@ both must be readable by others, which a checkout under the usual umask
   then finds it (*The images a release builds on this machine*, under
   *`ownpace-live`: a release tag*, which says from which deploy on).
 - **When the build cannot take the packages.** Alpine keeps only its newest
-  build of a package. Once it moves libcrypto3 or libssl3 again (BusyBox's
-  three take any build at or past their floor), a machine that does
-  not have the image cannot build it: `up` stops at the build, with the
-  Dockerfile's own message (*the mirror no longer serves those versions*),
-  before it touches the running container, which keeps serving. On live that
+  build of a package. Since alpha.35 the build takes BusyBox's three alone, at
+  a floor, and any build at or past it, so a newer build no longer stops it;
+  until then it also took libcrypto3 and libssl3 at their exact version, and a
+  newer build of either did. It stops now only where the machine cannot reach
+  Alpine's mirror, or the mirror serves no build at the floor: `up` stops at
+  the build, with the Dockerfile's own message, before it touches the running
+  container, which keeps serving. On live that
   was the site step failing, after the bring-up had applied the release's
   migrations, so the deploy did not take (exit 3, the hold stays on).
   `deploy-live.sh` makes that build among its refusals instead, before
@@ -2797,9 +2802,10 @@ both must be readable by others, which a checkout under the usual umask
   digest or a newer nginx, is Dependabot's pull request (the directory's own
   entry; the web image's base moves in the apps' entry, and the pin watch says
   when the two differ). That build stops where the new base already carries
-  one of the five, and names it: take it out of the Dockerfile's RUN, and out
-  of `PINS` in `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which
-  otherwise asks for it back. Once the RUN names none, it goes, and the
+  one of the three at its floor, and names it: take it out of the Dockerfile's
+  RUN, and out of `PINS` and `FLOORED` in
+  `scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts`, which otherwise
+  asks for it back. Once the RUN names none, it goes, and the
   build stays, for nginx's own user (the Dockerfile's header, THE WAY OUT).
   The guard prints the `sed` that moves `www.yml`'s image line when an
   instruction changed.

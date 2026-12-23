@@ -166,7 +166,10 @@ export async function deriveStorageAndEgressForPeriod(
   // Build WHERE conditions
   const conditions: SQL[] = [
     eq(schema.item.tenantId, tenantId),
-    inArray(schema.item.status, ['copied', 'updated', 'skipped']),
+    // What was written to the target: a first copy or a re-copy. Not `skipped`
+    // or `adopted`, which wrote nothing (0006 §AF, question 9: `skipped` was
+    // named here, though nothing writes it).
+    inArray(schema.item.status, ['copied', 'updated']),
     // By when the item was last written to the target, a first copy included
     // (`lastWrittenAt`). Half-open: `lte(periodEnd)` compared a timestamp
     // against a DATE, which is that date at midnight, so every item synced on

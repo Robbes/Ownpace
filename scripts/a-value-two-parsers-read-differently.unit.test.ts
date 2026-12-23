@@ -206,6 +206,53 @@ describe('a value two parsers would read differently is refused', () => {
   });
 });
 
+// 0006 §AG: an outside, read-only check of 2026-12-22 (RSK-11). In a `case`
+// pattern `[[:space:]]*` is one whitespace character and then ANYTHING, and the
+// two places that meant "only whitespace" said it that way: text after a
+// closing quote passed when a space came first, and an indented line skipped
+// every check, though both parsers read it as an assignment.
+describe('only whitespace counts as whitespace', () => {
+  it('refuses text after a closing quote, a space before it or not', () => {
+    for (const line of ["QUOTED='value' extra", "QUOTED='value'\textra", "QUOTED='value'extra"]) {
+      const verdict = check(`${line}\n`);
+      expect(verdict.ok, `${line} should be refused`).toBe(false);
+      expect(verdict.output).toContain('QUOTED (line 1): text after the closing quote');
+    }
+  });
+
+  it('still accepts a closing quote followed by whitespace, or by whitespace and a comment', () => {
+    expect(check("QUOTED='value'   \n").ok).toBe(true);
+    expect(check("QUOTED='value' # a note with two words\n").ok).toBe(true);
+  });
+
+  it('refuses a comment glued to the closing quote, which bash reads as part of the value', () => {
+    expect(check("QUOTED='value'#glued\n").ok).toBe(false);
+  });
+
+  it('checks an indented assignment, as it checks any other', () => {
+    const verdict = check('  SPACED=two words\n');
+    expect(verdict.ok, 'an indented assignment skipped the check').toBe(false);
+    expect(verdict.output).toContain('SPACED (line 1)');
+    expect(check('\tLOG_LEVEL=info\n').ok).toBe(true);
+  });
+
+  it('still passes a line of whitespace, and an indented comment, whatever the comment says', () => {
+    expect(check('   \n\t\n  # a comment with a $dollar and two words\n').ok).toBe(true);
+  });
+
+  it('--fix quotes an indented value and keeps its indent', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'envcheck-indent-'));
+    const file = join(dir, '.env');
+    writeFileSync(file, '  SPACED=two words\n');
+    try {
+      execFileSync('bash', [CHECKER, '--fix', file], { encoding: 'utf8', stdio: 'pipe' });
+      expect(readFileSync(file, 'utf8')).toBe("  SPACED='two words'\n");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('--fix quotes the value without retyping it', () => {
   /**
    * Four of the five values the first real deployment refused were secrets: an
