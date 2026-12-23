@@ -36,6 +36,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
   read this way, and what is not.
 
+- **The managed gate signs in by the cookie, as a browser does** (0158 T2, 0179 T9). Since alpha.40
+  a browser signs in by a cookie no script can read. The nightly gate went on signing every request
+  by header, which the API reads first, so a stack on which nobody could sign in with a browser
+  would have passed. It now hands the token over through the web's own address, checks the cookie's
+  attributes, reads and changes something with the cookie alone, has another site's change refused,
+  and signs out, after which the next read is a 401.
+
+- **The managed gate presses *End*, *Keep copying* and *Read everything back*** (0179 T10). None of
+  the three had been pressed on a real stack. The gate ends one data type and keeps another, on two
+  migrations of its own, and waits for the scheduled tick: what was kept runs again, and what ended
+  does not. Before that, everything one of them copied is read back until it says it is done with
+  nothing missing. It takes one to two minutes a night, and what it adds it takes back.
+
+- **The app's database is restored on the test stack every night** (0134 T5). The copy live takes
+  before an update is its one way back, and no gate had ever restored one of the app's database.
+  After the smoke, the gate dumps it with that copy's own command, restores it into a second
+  database beside it, runs both migration chains on that, compares the rows of every table, and
+  drops it again (`restore-drill.sh`). The database in use is only read. On live it is refused.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application

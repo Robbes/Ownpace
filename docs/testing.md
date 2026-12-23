@@ -634,7 +634,18 @@ What they teach, for any test against a database or a clock:
   the live one; the drill database and the dump are removed whatever happens, and on live the
   drill is refused. It replaces the drill that dumped and restored Trigger.dev's own database,
   the one database whose loss the gate used to prove survivable: the identity provider's is the
-  database the stacks cannot rebuild from anything else (who can sign in). Then it runs
+  database the stacks cannot rebuild from anything else (who can sign in). Last, after the smoke,
+  it runs **the restore drill on the app's database** (workplan 0134 T5), `restore-drill.sh`: a
+  dump made with the command the copy before an update runs (`copy-before-update.sh`), with the
+  rows of every table counted in the same snapshot, since the stack goes on working meanwhile;
+  read back; restored with its owners and grants into a second database on the same server,
+  `ownpace_restore_drill`, stopping at the first error; both migration chains run on it from the
+  API's image, which must find nothing to do; and every table compared by its rows. The second
+  database and the dump are removed whatever happens, the one in use is only read, the log never
+  says how many rows there are, and on live it is refused. It does not drill the last step of the
+  way back, `pg_restore --create` over the database in use with the stack stopped.
+  `scripts/a-copy-no-gate-had-restored.unit.test.ts` runs the script against a stub `docker`, once
+  as it should be and once per fault. Before the smoke the gate also runs
   `remove-trigger-plane.sh --yes`, which removes by name whatever Trigger.dev's plane left on the
   OTA stack (its volumes and networks), and on every run after the first says there is nothing
   to remove. `smoke-managed.sh` checks:
@@ -646,7 +657,18 @@ What they teach, for any test against a database or a clock:
   - `ownpace_jobs` is fit and owns `pgboss`;
   - the worker runs the API's Node as uid 65532, with no shell and its health 200, and holds
     no owner's URL;
-  - the tick beat as `managed-sync-tick-pg-boss`.
+  - the tick beat as `managed-sync-tick-pg-boss`;
+  - signing in by the cookie, as a browser does (workplan 0158 T2; 0179 T9), through the web's
+    own address: the token handed to `POST /api/session` once, and the cookie it answers with
+    `__Host-`, HttpOnly, Secure, SameSite=Lax, on `/` and for no other host; who is signed in,
+    read with the cookie alone; a change another site sends with it refused (403 `cross_site`),
+    by its `Sec-Fetch-Site` and by its `Origin`, with nothing written; the same change from the
+    app's own page made; and the sign-out, whose cookie must carry the same attributes, since a
+    browser throws another away and keeps the one it holds, after which the next read is 401.
+    Neither the token nor the cookie is printed. Every other section signs its requests by header.
+    `scripts/a-sign-in-the-gate-never-made.unit.test.ts` runs the section with the real `curl`
+    against the API's own session routes, once as they are and once per fault. No browser runs in
+    this gate (0179 T7);
   - a recommendation's code at its own door (workplan 0179 T2): the demo owner makes one, the
     door checks it and refuses a code nobody made (410), lets an address in with it (the request
     granted, an organisation with an owner's invitation and the gift spent, together), and
@@ -660,7 +682,18 @@ What they teach, for any test against a database or a clock:
     a second stop is refused in the *je* twin of its sentence. The copies the passes made are
     removed from the demo target by their ledger ids before the rows go.
     `scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts` runs both sections against a fake
-    API, database and DAV server.
+    API, database and DAV server;
+  - one data type ended, one kept, and everything read back (workplan 0179 T10), on two
+    migrations of its own from the demo CalDAV source: a task the run puts in the source is
+    copied, *Read everything back* says it is done with that task verified and nothing missing,
+    *End* for one migration's calendar and *Keep copying* for the other's tasks are each read
+    back from the API, and on the next tick the kept tasks run again and the ended calendar does
+    not, while the tasks beside it do. Their runs are dated two days back in the database, so the
+    tick, which comes every minute, finds both due. Each wait has a limit and says what it waited
+    for; it takes one to two minutes, most of them the tick's. What it added is taken back, the
+    copies before the migrations.
+    `scripts/an-ending-nobody-pressed-on-a-real-stack.unit.test.ts` runs the section against a
+    stand-in that keeps state, once as it should be and once per fault.
 
   The worker's log from the start is kept as `smoke-managed-<run>-worker.log` and redacted with
   the rest of the evidence. `scripts/smoke-managed-verdict.unit.test.ts` runs each of these

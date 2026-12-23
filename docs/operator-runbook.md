@@ -738,8 +738,12 @@ Notes:
 - Never run two app versions against one DB (§22.1). Migrate, verify, then deploy.
 - Neither dump is usable without `deploy/compose/.env`: `SECRET_ENCRYPTION_KEY` decrypts stored
   credentials and `ZITADEL_MASTERKEY` the provider's data. Keep a copy off the host, apart from the
-  dumps. Restore with the api and zitadel stopped, roles first. This procedure has not been drilled
-  for the managed edition (the appliance's has: `test/e2e/selfhost-backup-restore.e2e.test.ts`).
+  dumps. Restore with the api and zitadel stopped, roles first. The dump and the restore are
+  drilled on the test stack every night, for both databases, each into a second database beside
+  the one in use (`dump-idp.sh --drill` and `restore-drill.sh`, in the managed gate). The rest of
+  this procedure is not drilled for the managed edition: a new server with its roles first, and
+  the restore over a database in use, with the services stopped. The appliance's whole procedure
+  is (`test/e2e/selfhost-backup-restore.e2e.test.ts`).
 
 ### The copy before an update (ownpace-live)
 
@@ -781,9 +785,12 @@ would not follow one (mount a larger disk at that path if you need the room).
   last day to roll back. Nothing is broken then, and `deploy-check.sh before` says so, with the
   time from which one run of the duties deletes the copy and passes
   (`systemctl --user start ownpace-box-duties.service`).
-- **The drill is not live's.** It runs on the test stack only, in the gate
-  (`dump-idp.sh --drill`, the identity provider's database restored beside itself); on live
-  `dump-idp.sh` refuses `--drill`.
+- **The drills are not live's.** They run on the test stack only, in the gate:
+  `dump-idp.sh --drill` restores the identity provider's database beside itself, and
+  `restore-drill.sh` the app's, dumped with the command this copy is made with, both migration
+  chains run on the restore and the number of rows in every table compared. On live both refuse.
+  What they prove is that such a dump restores; step 5 below, over the database in use, they do
+  not do.
 - **A kept copy that holds Trigger.dev's database**, a `triggerdb-<stamp>-before-<tag>.sql.gz`
   from a copy taken before alpha.18, is counted, kept, deleted and expired with its copy, as any
   file the note names. Nothing restores it: there is no plane to restore it into (step 8 below).

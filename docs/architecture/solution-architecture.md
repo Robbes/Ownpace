@@ -359,7 +359,7 @@ Family to SMB: ~25 mailboxes/tenant, a few shared mailboxes — small. Per tenan
 - **Upgrade-path:** from **N-1** (and at least one older) to N on representative data, both backends; assert **no data loss** and that the **ledger still enforces idempotency afterwards** (post-migration, run a sync twice -> still converges).
 - **Idempotent re-run** of each migration (running twice is a no-op).
 - **Destructive-change lint** (Atlas) blocks accidental drops.
-- **Backup/restore** drill (managed DB).
+- **Backup/restore** drill (managed DB): built. The managed gate dumps the application's database and the identity provider's every night and restores each into a second one beside it; the application's is also held to both migration chains and to its rows, table by table (`deploy/compose/restore-drill.sh`, `dump-idp.sh --drill`).
 - **Migration-lock** test (concurrent starts don't double-apply).
 
 ## 23. Internationalization & accessibility

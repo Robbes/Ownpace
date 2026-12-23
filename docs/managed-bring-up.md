@@ -4375,16 +4375,18 @@ switch*, step 4), since `deploy-live.sh` refuses live's `.env` with
 
 ## Live's daily duties
 
-The nightly gate keeps the OTA stack alive as a side effect of testing it. Two
+The nightly gate keeps the OTA stack alive as a side effect of testing it. Three
 of `e2e-managed.yml`'s steps are maintenance: `setup-zitadel.sh` runs the
 identity provider's provisioning token's clock (the token lives seven days, a
 run replaces it in its last three, and past its deadline no successor can be
-minted), and `dump-idp.sh --drill` dumps the identity provider's database,
+minted); `dump-idp.sh --drill` dumps the identity provider's database,
 restores the dump into a database of its own beside it and compares their
-tables' counts. CI never touches live, so live has
+tables' counts; and, after the smoke, `restore-drill.sh` does the same for the
+app's database, runs both migration chains on the restore and compares the rows
+of every table. CI never touches live, so live has
 [`box-duties.sh`](../deploy/compose/box-duties.sh), run once a day from
-`~/ownpace-live` by a systemd timer. **The drill is not one of them:** it runs
-on the test stack only, in the gate, and `dump-idp.sh` refuses `--drill` on
+`~/ownpace-live` by a systemd timer. **The drills are not among them:** they run
+on the test stack only, in the gate, and both scripts refuse to drill on
 live, which keeps one copy of its databases, made right before an update. It
 does eight duties, each one whatever the one before it did:
 
@@ -4856,7 +4858,7 @@ the user gosu dropped to, it never does. What that means for you:
   root.** Every command this repository runs there is `psql -U <role>`,
   `pg_dump`, `pg_dumpall` or `pg_restore`, over the socket the image's
   `pg_hba.conf` trusts, and answers the same: `copy-before-update.sh`,
-  `dump-idp.sh` (its restore drill too), `db-roles.sh` and
+  `dump-idp.sh` (its restore drill too), `restore-drill.sh`, `db-roles.sh` and
   `rotate-db-passwords.sh`, the bring-up, `deploy-live.sh`, the smoke and the
   rows of this document. The container keeps no capability
   (*How the containers run*), so `-u 0` alone is root without root's powers:
@@ -6432,8 +6434,8 @@ wrote.
 - **Backups of the APPLICATION database.** Nothing here backs up the
   `postgres` service's database — including the identity provider's tables,
   which after 8b hold the only copy of who can sign in. (The gate drills a
-  restore of the identity provider's database on every run, `dump-idp.sh
-  --drill`, into a database beside it; it keeps nothing.) A stack without backups sets
+  restore of both databases on every run, each into a database beside it:
+  `dump-idp.sh --drill` and `restore-drill.sh`; it keeps nothing.) A stack without backups sets
   `BACKUP_RETENTION_DAYS=0`, so the erasure sentence names none.
   `ownpace-live`, the stack testers use, takes none during the alpha and sets
   `7`: one copy of its databases is made right before each update, by

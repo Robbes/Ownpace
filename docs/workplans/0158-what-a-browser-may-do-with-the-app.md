@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: the managed gate signs in by the cookie (T2).** Until now no gate did on a
+real stack. The managed smoke signs its requests by header, which the API reads first, so a cookie
+the web's nginx did not pass on, or one a browser refuses to keep, would have left nobody able to
+sign in on a stack whose gate was green. The smoke's section *signing in by the cookie, as a
+browser does* (0179 T9) hands the token over through the web's own address, holds the cookie to
+what T2 says of it, reads and changes something with it alone, has another site's change refused
+by its `Sec-Fetch-Site` and by its `Origin`, and signs out: the next read is a 401. The other
+sections sign by header as before. On the branch
+`claude/ownpace-public-readiness-y7orc6-a42-smoke`; not merged, and its managed E2E is owed.
+
 **2026-12-23, build: the public site sends the app's HSTS (D12), and the app's headers stand in one
 more location, for alpha.42.** The site's nginx (`deploy/compose/www-nginx.conf`) sent no
 Strict-Transport-Security; every answer of it now carries the app's line, the redirects and the 404
