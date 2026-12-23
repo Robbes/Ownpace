@@ -601,7 +601,8 @@ What they teach, for any test against a database or a clock:
   PGlite (workplan 0181 T4; the Postgres night alone until alpha.27):
   `scripts/previous-release.mjs` names the release to upgrade from (the newest `CHANGELOG.md`
   release whose tag is published and is not this commit, so on the tagged commit itself it is the
-  release before), the step reads its index digest from GHCR and runs both
+  release before; one whose image was published without a signature is named in the script's
+  `PUBLISHED_UNSIGNED`, and passed over), the step reads its index digest from GHCR and runs both
   `cosign verify` calls of `scripts/release-verify.mjs` on that digest, and
   `test/e2e/selfhost-upgrade.e2e.test.ts` starts that appliance by digest in a compose project of
   its own (`deploy/selfhost/compose.upgrade.yml`: its own container names and config directory),

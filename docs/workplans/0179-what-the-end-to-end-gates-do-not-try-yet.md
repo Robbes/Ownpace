@@ -4,6 +4,15 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: the upgrade gate passes over a release whose image has no signature (T5).** The
+appliance's image of `v0.2.0-alpha.41` was published without one (0146 T2), so
+`release-image-by-digest.sh` refused it, and the gate would have been red on every commit after
+that tag. `scripts/previous-release.mjs` names such a release in `PUBLISHED_UNSIGNED`, with the
+reason, passes it over and says so; the gate starts from alpha.40. The list is written by hand: a
+gate that walked round a missing signature by itself would hide the next one. Its guard asks for
+an entry to go once two releases have followed it. No gate starts from alpha.41, then; its
+migrations are in the chain that runs from alpha.40.
+
 **2026-12-23: T9 and T10 built; not merged, and their managed E2E is owed.** On the branch
 `claude/ownpace-public-readiness-y7orc6-a42-smoke`, one pull request with 0134 T5's drill of the
 app's database. Both are new sections of `smoke-managed.sh`, as D1 (a) says.

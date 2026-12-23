@@ -275,6 +275,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
   went to the release, while the version's own index had no signature. The digest is now the sum of
   the index's own bytes, and the run fails when a tag still names another one after three minutes.
+  The three images of alpha.41 are the right ones, but checking their signature fails: take
+  alpha.42. The nightly gate that upgrades the release before passes alpha.41 over and says why.
 
 - **During the Alpha a close no longer speaks of backups that expire** (0134 T1, 0144 T8). The
   Alpha conditions say that none are made, apart from one copy before each update, kept up to 7
