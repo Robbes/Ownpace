@@ -57,7 +57,7 @@ import {
   endPlatformPause,
 } from '../services/platform-service.ts';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { LifeBuoy, ArrowLeft, AlertTriangle, Clock, ScrollText, ReceiptText, HandCoins } from 'lucide-react';
+import { LifeBuoy, ArrowLeft, AlertTriangle, Clock, ScrollText, ReceiptText, HandCoins, ExternalLink } from 'lucide-react';
 import {
   CLOSE_WINDOWS_DAYS,
   DEFAULT_TEST_MARKER,
@@ -100,7 +100,7 @@ import { readApplianceLog } from '../services/operating-service.ts';
 import { idpConsoleUserUrl, localSubjectKind } from '../services/idp-console.ts';
 import { serverMessage } from '../services/api.ts';
 import { useOperatorT, useFormatters, useLocale, type OperatorScreenKey } from '../i18n/index.tsx';
-import { formatDateTime } from '../i18n/datetime.ts';
+import { formatDateTime, formatTime } from '../i18n/datetime.ts';
 import { Hint } from '../components/Hint.tsx';
 import { AuditExportDownload } from '../components/AuditExportDownload.tsx';
 import { CeilingLine } from '../components/CeilingLine.tsx';
@@ -657,7 +657,8 @@ export const SupportTenants: React.FC = () => {
   const unused = tenants.filter((tenant) => notInUse(tenant).length > 0);
   const closed = tenants.filter((tenant) => tenant.tenant_status !== 'active');
   const shown = filter === 'unused' ? unused : filter === 'closed' ? closed : tenants;
-  // The day, so the columns stay narrow; the time is on hover.
+  // The day, so the columns stay narrow, and the time in small print under
+  // it: it was a hover text, which a phone does not show (0145 T7 (b)).
   const dayOf = (iso: string) => formatDateTime(iso, locale, { timeStyle: undefined });
 
   return (
@@ -796,28 +797,27 @@ export const SupportTenants: React.FC = () => {
                     <td className="px-3 py-2 text-gray-600">
                       {tenant.tenant_status}
                       {tenant.purge_after && (
-                        <span
-                          className="block whitespace-nowrap text-xs text-gray-500"
-                          title={dateTime(tenant.purge_after)}
-                        >
-                          {t('support.status.erasedAfter', { day: dayOf(tenant.purge_after) })}
+                        <span className="block whitespace-nowrap text-xs text-gray-500">
+                          {t('support.status.erasedAfter', { day: dateTime(tenant.purge_after) })}
                         </span>
                       )}
                     </td>
-                    <td
-                      className="whitespace-nowrap px-3 py-2 text-gray-600"
-                      title={dateTime(tenant.joined_at)}
-                    >
+                    <td className="whitespace-nowrap px-3 py-2 text-gray-600">
                       {dayOf(tenant.joined_at)}
+                      <span className="block text-xs text-gray-500">{formatTime(tenant.joined_at, locale)}</span>
                     </td>
                     <td className="px-3 py-2 text-gray-600">{asCount(tenant.member_count)}</td>
                     <td className="px-3 py-2 text-gray-600">{asCount(tenant.connection_count)}</td>
                     <td className="px-3 py-2 text-gray-600">{asCount(tenant.migration_count)}</td>
-                    <td
-                      className="whitespace-nowrap px-3 py-2 text-gray-600"
-                      title={tenant.last_pass_at ? dateTime(tenant.last_pass_at) : undefined}
-                    >
-                      {tenant.last_pass_at ? dayOf(tenant.last_pass_at) : t('support.never')}
+                    <td className="whitespace-nowrap px-3 py-2 text-gray-600">
+                      {tenant.last_pass_at ? (
+                        <>
+                          {dayOf(tenant.last_pass_at)}
+                          <span className="block text-xs text-gray-500">{formatTime(tenant.last_pass_at, locale)}</span>
+                        </>
+                      ) : (
+                        t('support.never')
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       {failing > 0 ? (
@@ -976,6 +976,9 @@ const PersonLink: React.FC<{ tenantId: string; userId: string; email: string }> 
   email,
 }) => {
   const t = useOperatorT();
+  // Where the link opens, as its description rather than its name: the name
+  // stays the address an operator reads out (0145 T7 (b)).
+  const opensWhere = React.useId();
   const href = idpConsoleUserUrl(userId);
   if (!href) {
     // THREE reasons there is no link, and they are not the same answer. A
@@ -989,28 +992,37 @@ const PersonLink: React.FC<{ tenantId: string; userId: string; email: string }> 
     // the wrong answer rather than no answer.
     const local = localSubjectKind(userId);
     if (local !== null) {
+      // Why it is not a link, said under it: it was a hover text (0145 T7 (b)).
       return (
-        <span
-          className="text-gray-500"
-          title={t(local === 'pending' ? 'support.notArrivedYet' : 'support.seededDemoAccount')}
-        >
+        <span className="text-gray-500">
           {email}
+          <span className="block text-xs">{t(local === 'pending' ? 'support.notArrivedYet' : 'support.seededDemoAccount')}</span>
         </span>
       );
     }
     return <>{email}</>;
   }
+  // Where it opens, for every reader: an icon to see, and a description to
+  // hear. It was a hover text (0145 T7 (b)).
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noreferrer"
-      className="text-blue-700 hover:underline"
-      title={t('support.openAtProvider')}
-      onClick={() => recordPersonOpened(tenantId, userId)}
-    >
-      {email}
-    </a>
+    <>
+      <a
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        className="text-blue-700 hover:underline"
+        aria-describedby={opensWhere}
+        onClick={() => recordPersonOpened(tenantId, userId)}
+      >
+        {email}
+        <ExternalLink className="ml-1 inline h-3 w-3 align-baseline" aria-hidden="true" />
+      </a>
+      {/* Hidden, and still the link's description: a screen reader says it
+          with the link, and not a second time as text after it. */}
+      <span id={opensWhere} hidden>
+        {t('support.openAtProvider')}
+      </span>
+    </>
   );
 };
 
@@ -1187,11 +1199,12 @@ export const SupportTenantDetail: React.FC = () => {
                   >
                     {m.name ?? m.mapping_id}
                   </Link>
-                  {/* A test migration (workplan 0162 T1): its own marker, never its organisation's. */}
+                  {/* A test migration (workplan 0162 T1): its own marker, never its
+                      organisation's. The marker itself is on the migration's own
+                      page, one click on, not in a hover text (0145 T7 (b)). */}
                   {m.test_marker && (
                     <span
                       data-test-badge
-                      title={m.test_marker}
                       className="ml-2 rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900"
                     >
                       {t('support.test.badge')}
@@ -2016,9 +2029,10 @@ const MONEY_REASON_KEY: Record<MoneyToGiveBack['reason'], OperatorScreenKey> = {
 
 const MoneyRow: React.FC<{ item: MoneyToGiveBack }> = ({ item }) => {
   const t = useOperatorT();
-  const { dateTime, currency } = useFormatters();
+  const { currency } = useFormatters();
   const { locale } = useLocale();
-  // The day is what the 14 days count; the time is on hover.
+  // The day is what the 14 days count; the time in small print under it,
+  // where it was a hover text (0145 T7 (b)).
   const day = (iso: string) => formatDateTime(iso, locale, { timeStyle: undefined });
   const client = useQueryClient();
   const [asking, setAsking] = React.useState(false);
@@ -2042,8 +2056,9 @@ const MoneyRow: React.FC<{ item: MoneyToGiveBack }> = ({ item }) => {
           is the page's only thing to do. */}
       <td className="px-3 py-2">
         {item.givenBackAt ? (
-          <span className="whitespace-nowrap text-gray-600" title={dateTime(item.givenBackAt)}>
+          <span className="whitespace-nowrap text-gray-600">
             {day(item.givenBackAt)}
+            <span className="block text-xs text-gray-500">{formatTime(item.givenBackAt, locale)}</span>
             <span className="block text-xs text-gray-500">
               {t('support.money.givenBackBy', { who: item.givenBackBy ?? t('support.money.someone') })}
             </span>
@@ -2102,8 +2117,9 @@ const MoneyRow: React.FC<{ item: MoneyToGiveBack }> = ({ item }) => {
         )}
       </td>
       {!item.givenBackAt && (
-        <td className="whitespace-nowrap px-3 py-2 text-gray-600" title={dateTime(item.saidAt)}>
+        <td className="whitespace-nowrap px-3 py-2 text-gray-600">
           {day(item.saidAt)}
+          <span className="block text-xs text-gray-500">{formatTime(item.saidAt, locale)}</span>
         </td>
       )}
     </tr>

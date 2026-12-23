@@ -170,7 +170,7 @@ const LiveProgress: React.FC<{
                 ? t('confirm.progress.noneFound')
                 : t('confirm.progress.totalNotKnown', { done });
           const bytes = bytesOfAbout(d, locale);
-          const rest: { key: string; className: string; text: string; title?: string }[] = [];
+          const rest: { key: string; className: string; text: string }[] = [];
           if (d.itemsFailed > 0) {
             rest.push({
               key: 'failed',
@@ -197,12 +197,12 @@ const LiveProgress: React.FC<{
             // sentence for both kinds of adoption — already there, or changed
             // there since — because the ledger cannot tell them apart and this
             // must not pretend it can. What it means is on screen since 0154
-            // T2; the longer reassurance stays in the title.
+            // T2; the longer reassurance folds under the line (0145 T7 (b)),
+            // where it was the line's hover text.
             rest.push({
               key: 'left',
               className: 'text-gray-600',
               text: t('confirm.progress.leftAsIs', { count: formatNumber(d.itemsAdopted, locale) }),
-              title: t('confirm.progress.leftAsIs.why'),
             });
           }
           const stage = stages?.[d.domain];
@@ -289,12 +289,14 @@ const LiveProgress: React.FC<{
                   {rest.map((part, i) => (
                     <React.Fragment key={part.key}>
                       {i > 0 && ' · '}
-                      <span className={part.className} title={part.title}>
-                        {part.text}
-                      </span>
+                      <span className={part.className}>{part.text}</span>
                     </React.Fragment>
                   ))}
                 </span>
+              )}
+              {d.itemsAdopted !== undefined && d.itemsAdopted > 0 && (
+                // Why they were left, in a fold a finger opens (0145 T7 (b)).
+                <Hint className="basis-full" why={t('confirm.progress.leftAsIs.why')} />
               )}
               {d.state === 'stopped' && (
                 // Stopped after copying: the count beside the chip is how many

@@ -227,7 +227,9 @@ function Breakdown({ q }: { q: ConfirmedListQueue }): React.ReactElement | null 
  * The legend: what each result word means, in a fold a finger can open
  * (0145 T7 (b)'s rule: a `title` that carries information shown nowhere
  * else moves into text or a fold). Only the results this account has, in
- * the order the breakdown reads them; the hover stays for a mouse.
+ * the order the breakdown reads them; the hover stays for a mouse. Then, where
+ * a row of the list says *name not recorded*, what that means: it was that
+ * cell's hover text.
  */
 function Legend({ q }: { q: ConfirmedListQueue }): React.ReactElement | null {
   const t = useT();
@@ -245,6 +247,11 @@ function Legend({ q }: { q: ConfirmedListQueue }): React.ReactElement | null {
             <span className={STATE[state].className}>{t(STATE[state].nameKey)}</span>: {t(STATE[state].helpKey)}
           </li>
         ))}
+        {q.rows.some((r) => r.displayName === undefined && r.naturalKey === '') && (
+          <li>
+            <span className="text-gray-500 italic">{t('confirmed.noKey')}</span>: {t('confirmed.noKey.help')}
+          </li>
+        )}
       </ul>
     </details>
   );
@@ -350,9 +357,7 @@ function Row({ r }: { r: ConfirmedRowView }): React.ReactElement {
         ) : r.naturalKey === '' ? (
           // Not "unknown item" — "we did not record the name". The difference
           // matters on this page more than anywhere else in the product.
-          <span className="text-gray-500 italic" title={t('confirmed.noKey.hover')}>
-            {t('confirmed.noKey')}
-          </span>
+          <span className="text-gray-500 italic">{t('confirmed.noKey')}</span>
         ) : (
           // No name, but an identifier: a file's path, a Message-ID, or a row
           // from before names were recorded. Exactly what this page showed

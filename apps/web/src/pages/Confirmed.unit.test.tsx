@@ -223,7 +223,13 @@ describe('the confirmed list screen', () => {
     // those rows cannot be backfilled. A blank cell on THIS page would read as
     // "this item has no name", which is a frightening thing to read here.
     show(queue({ verified: 0, total: 1, rows: [row({ naturalKey: '' })] }));
-    expect(await screen.findByText(/name not recorded/i)).toBeInTheDocument();
+    const table = within(await screen.findByRole('table'));
+    expect(table.getByText(/name not recorded/i)).toBeInTheDocument();
+    // What it means is the legend's, where a finger opens it (0145 T7 (b)):
+    // it was the cell's hover text.
+    const legend = screen.getByText(STRINGS.en['confirmed.legend']).closest('details')!;
+    expect(within(legend).getByText(STRINGS.en['confirmed.noKey.help'], { exact: false })).toBeInTheDocument();
+    expect(screen.queryByTitle(/a later pass/i)).toBeNull();
   });
 
   it('shows the NAME when the row has one, not the UID', async () => {

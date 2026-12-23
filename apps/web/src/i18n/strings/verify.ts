@@ -43,13 +43,17 @@ export const en = {
   'verify.differed': 'differed',
   'verify.notComparable': 'not comparable',
   'verify.notMeasured': 'not measured',
-  'verify.notMeasured.title': 'Not compared: the new system gives no size.',
+  'verify.notMeasured.help': 'The new system gives no size, so the size was not compared.',
   'verify.issues': 'Issues',
   'verify.whatToDo': 'What to do',
   // What the check found, in the reader's words (the owner, 2026-10-18). The
   // server's own text, and its recommendations, stay under this fold, closed:
   // a support thread can still quote them.
   'verify.technical': 'Technical details',
+  // The fold under a report's table that says what each of its results means
+  // (workplan 0145 T7 (b)): what was a hover text, which a finger, a keyboard
+  // and a screen reader could not reliably open.
+  'verify.meanings': 'What the results mean',
   // A finding's severity, and below each verdict, in words; the server's
   // token stays in the title (`verdict-words.ts`).
   'verify.severity.ERROR': 'Problem',
@@ -104,7 +108,7 @@ export const en = {
   // switched off, you stopped it, or nothing of it was recorded. The server's
   // own reason stands beside this; the help covers all three.
   'verify.help.SKIPPED':
-    'Not checked: switched off or stopped, or there was nothing to check. It does not block switching over.',
+    'Switched off or stopped, or there was nothing to check. It does not block switching over.',
   'verify.help.NOT_VERIFIABLE':
     'Enabled, but the target cannot be read for it; unchecked, so it blocks cutover.',
 } as const;
@@ -148,10 +152,11 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.differed': 'afwijkend',
   'verify.notComparable': 'niet vergelijkbaar',
   'verify.notMeasured': 'niet gemeten',
-  'verify.notMeasured.title': 'Niet vergeleken: het nieuwe systeem geeft geen grootte.',
+  'verify.notMeasured.help': 'Het nieuwe systeem geeft geen grootte, dus die is niet vergeleken.',
   'verify.issues': 'Problemen',
   'verify.whatToDo': 'Wat te doen',
   'verify.technical': 'Technische details',
+  'verify.meanings': 'Wat de resultaten betekenen',
   'verify.severity.ERROR': 'Probleem',
   'verify.severity.WARNING': 'Waarschuwing',
   'verify.issue.folderMissing':
@@ -189,7 +194,7 @@ export const nl: Record<keyof typeof en, string> = {
   'verify.help.FAIL':
     'Er ontbreken items op het doelsysteem, of gecontroleerde inhoud kwam niet overeen.',
   'verify.help.SKIPPED':
-    'Niet gecontroleerd: uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
+    'Uitgeschakeld of gestopt, of er was niets te controleren. Het blokkeert de overstap niet.',
   'verify.help.NOT_VERIFIABLE':
     'Ingeschakeld, maar de controle kon niet worden uitgevoerd (kon niet lezen); blokkeert de overstap.',
 };

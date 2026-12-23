@@ -31,8 +31,10 @@ of* it.
    it in the same order, its Dutch; a new word goes in the area of the screen
    that says it (`one-area-per-key.unit.test.ts`).
 2. **Explanations keyed off stable codes/enums** — lifecycle notes keyed on
-   the mapping-status enum, hover help on verdict words, hover titles on
-   evidence badges, and the words on those chips themselves. The server's
+   the mapping-status enum, the help on verdict words and on evidence badges
+   (on Verify a fold under the report's table, *What the results mean*, since
+   workplan 0145 T7 (b): a hover text is not read on a phone, by a keyboard
+   alone or by every screen reader), and the words on those chips themselves. The server's
    token is the handle; the localized prose sits
    beside it, and a chip that says the client's word keeps the token at the
    end of its title, as *(reported)*. This is the sanctioned path if

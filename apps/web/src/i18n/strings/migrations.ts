@@ -71,8 +71,11 @@ export const en = {
   'timeLeft.copying.upToHours': 'Up to {high} hours more, from the last {n} passes.',
   'timeLeft.slowedBy': 'Slowed by {provider}.',
   'timeLeft.afterThreePasses': 'We will know after three passes; {n} so far.',
+  // What Pause does, under the migration page's bar while it is offered
+  // (0145 T7 (b)): one sentence, and the rest folded.
+  'mappings.action.pause.hint': 'Pausing loses nothing: Review and start continues from where it stopped.',
   'mappings.action.pause.why':
-    'No new passes are started. A pass already running stops migrating new items within about fifteen seconds, and finishes the ones it has begun; a very large file can take longer. Nothing is lost: Review and start continues from where it stopped.',
+    'No new passes are started. A pass already running stops migrating new items within about fifteen seconds, and finishes the ones it has begun; a very large file can take longer.',
   'mappings.action.startSync': 'Sync now',
   // 0037 T2: a paused mapping's row leads to the confirm screen — the Play
   // button it used to render could only earn a 409.
@@ -613,8 +616,9 @@ export const nl: Record<keyof typeof en, string> = {
   'timeLeft.copying.upToHours': 'Hoogstens nog {high} uur, volgens de laatste {n} rondes.',
   'timeLeft.slowedBy': 'Vertraagd door {provider}.',
   'timeLeft.afterThreePasses': 'Na drie rondes weten we meer; {n} tot nu toe.',
+  'mappings.action.pause.hint': 'Bij pauzeren gaat niets verloren; Controleer en start gaat verder.',
   'mappings.action.pause.why':
-    'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren. Er gaat niets verloren: Controleer en start gaat verder waar het gebleven was.',
+    'Er worden geen nieuwe rondes gestart. Een ronde die nog loopt gaat niets nieuws aanvangen en rondt af wat nog liep; een heel groot bestand dat al onderweg was, kan nog even duren.',
   'mappings.action.startSync': 'Synchroniseer nu',
   'mappings.action.reviewAndStart': 'Controleer en start',
   'mappings.action.delete': 'Verwijderen',

@@ -51,7 +51,7 @@ import {
 } from '../services/support.ts';
 import { STRINGS } from '../i18n/strings.ts';
 import { OPERATOR_STRINGS } from '../i18n/operator-strings.ts';
-import { formatDateTime } from '../i18n/datetime.ts';
+import { formatDateTime, formatTime } from '../i18n/datetime.ts';
 import { listAllGifts, type OperatorGifts } from '../services/gifts.ts';
 
 vi.mock('../services/support.ts', () => ({
@@ -233,12 +233,14 @@ describe('the list of organisations', () => {
     expect(screen.getByText('1')).toBeInTheDocument();
   });
 
-  it('says the day somebody joined, with the time on hover, so the column stays narrow', async () => {
+  it('says the day somebody joined, with the time in small print under it, so the column stays narrow', async () => {
     listMock.mockResolvedValue({ tenants: [TENANT], next: null });
     mount(<SupportTenants />);
     const joined = await screen.findByText(formatDateTime(TENANT.joined_at, 'en', { timeStyle: undefined }));
-    expect(joined).toHaveAttribute('title', formatDateTime(TENANT.joined_at, 'en'));
     expect(joined.className).toContain('whitespace-nowrap');
+    // The time was a hover text, which a phone does not show (0145 T7 (b)).
+    expect(within(joined).getByText(formatTime(TENANT.joined_at, 'en'))).toHaveClass('text-xs');
+    expect(joined).not.toHaveAttribute('title');
   });
 
   it('lets a keyboard scroll the table that is wider than a phone', async () => {
@@ -926,10 +928,10 @@ describe('the people on an organisation', () => {
     expect(screen.queryByRole('link', { name: 'invited@acme.test' })).not.toBeInTheDocument();
     // And the reason, because a missing link is otherwise indistinguishable
     // from a deployment that never configured one — a setting, not a person.
-    expect(screen.getByText('invited@acme.test')).toHaveAttribute(
-      'title',
-      OPERATOR_STRINGS['support.notArrivedYet'],
-    );
+    // Said under the address, not in a hover a phone cannot open (0145 T7 (b)).
+    const reason = screen.getByText(OPERATOR_STRINGS['support.notArrivedYet']);
+    expect(reason.parentElement).toHaveTextContent('invited@acme.test');
+    expect(screen.queryByTitle(OPERATOR_STRINGS['support.notArrivedYet'])).toBeNull();
   });
 
   it('will not link a seeded demo fixture, and says a different why', async () => {
@@ -957,10 +959,9 @@ describe('the people on an organisation', () => {
     expect(
       screen.queryByRole('link', { name: 'owner-a@demo.openmigrate.test' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByText('owner-a@demo.openmigrate.test')).toHaveAttribute(
-      'title',
-      OPERATOR_STRINGS['support.seededDemoAccount'],
-    );
+    const reason = screen.getByText(OPERATOR_STRINGS['support.seededDemoAccount']);
+    expect(reason.parentElement).toHaveTextContent('owner-a@demo.openmigrate.test');
+    expect(screen.queryByTitle(OPERATOR_STRINGS['support.seededDemoAccount'])).toBeNull();
   });
 
   it('still links the person once they have arrived', async () => {
@@ -969,10 +970,11 @@ describe('the people on an organisation', () => {
     // provider subject actually has.
     consoleUrl.value = 'https://id.example.test/ui/console/users/{sub}';
     await withMembers(MEMBERS);
-    expect(screen.getByRole('link', { name: 'owner@acme.test' })).toHaveAttribute(
-      'href',
-      'https://id.example.test/ui/console/users/388706935093854213',
-    );
+    const link = screen.getByRole('link', { name: 'owner@acme.test' });
+    expect(link).toHaveAttribute('href', 'https://id.example.test/ui/console/users/388706935093854213');
+    // Where it opens is its description, for every reader, not a hover (0145 T7 (b)).
+    expect(link).toHaveAccessibleDescription(OPERATOR_STRINGS['support.openAtProvider']);
+    expect(link).not.toHaveAttribute('title');
   });
 
   it('says so when nobody belongs to it', async () => {

@@ -66,6 +66,7 @@ import {
 } from '@openmig/shared';
 import { providerName } from '../components/ProviderTile.tsx';
 import { serverMessage } from '../services/api.ts';
+import { Hint } from '../components/Hint.tsx';
 
 /**
  * ONE SIDE OF THE LINE: the connection's name, AND THE ACCOUNT IT SIGNS IN AS
@@ -416,7 +417,6 @@ const MappingDetail: React.FC = () => {
               onClick={() => void pause()}
               disabled={pausing}
               className="inline-flex items-center gap-1 px-3 py-1 text-sm font-medium rounded border border-amber-300 text-amber-800 hover:bg-amber-50 disabled:opacity-50"
-              title={t('mappings.action.pause.why')}
             >
               <Pause className="w-4 h-4" />
               {t('mappings.action.pause')}
@@ -451,6 +451,11 @@ const MappingDetail: React.FC = () => {
         </div>
       </div>
       {pauseFailed && <p className="mt-1 text-sm text-red-700">{pauseFailed}</p>}
+      {/* What Pause does, while it is offered: one sentence, the rest folded
+          (0118 T1). It was the button's hover text (0145 T7 (b)). */}
+      {detail.data?.status === 'active' && (
+        <Hint text={t('mappings.action.pause.hint')} why={t('mappings.action.pause.why')} />
+      )}
       {/* THE MILESTONE (0170 §7.3): the last 90 days first, then the rest. */}
       {windowLine && (
         <p className="mt-1 text-sm text-gray-700" data-window-line>

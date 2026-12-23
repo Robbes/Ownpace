@@ -41,7 +41,7 @@ import {
 } from '../services/support.ts';
 import { OPERATOR_STRINGS } from '../i18n/operator-strings.ts';
 import { STRINGS } from '../i18n/strings.ts';
-import { formatDateTime } from '../i18n/datetime.ts';
+import { formatDateTime, formatTime } from '../i18n/datetime.ts';
 
 vi.mock('../services/support.ts', () => ({
   listSupportTenants: vi.fn(),
@@ -183,7 +183,10 @@ describe('the list says which organisations nobody uses', () => {
     const cells = within(inUseRow).getAllByRole('cell').map((c) => c.textContent);
     expect(cells).toContain('4');
     expect(cells).toContain('3');
-    expect(cells).toContain(formatDateTime(IN_USE.last_pass_at!, 'en', { timeStyle: undefined }));
+    // The day, and the time in small print under it (0145 T7 (b): it was a hover text).
+    expect(cells).toContain(
+      `${formatDateTime(IN_USE.last_pass_at!, 'en', { timeStyle: undefined })}${formatTime(IN_USE.last_pass_at!, 'en')}`,
+    );
     const nobodyRow = screen.getByRole('link', { name: 'Nobody BV' }).closest('tr')!;
     expect(within(nobodyRow).getAllByRole('cell').map((c) => c.textContent)).toContain(S['support.never']);
   });
@@ -192,9 +195,8 @@ describe('the list says which organisations nobody uses', () => {
     vi.mocked(listSupportTenants).mockResolvedValue({ tenants: [CLOSED], next: null });
     mount(<SupportTenants />);
     const row = (await screen.findByRole('link', { name: 'Closed BV' })).closest('tr')!;
-    expect(row).toHaveTextContent(
-      fill(S['support.status.erasedAfter'], { day: formatDateTime(FAR_AHEAD, 'en', { timeStyle: undefined }) }),
-    );
+    // The day and the time, on the line: the time was a hover text (0145 T7 (b)).
+    expect(row).toHaveTextContent(fill(S['support.status.erasedAfter'], { day: formatDateTime(FAR_AHEAD, 'en') }));
     expect(row).not.toHaveTextContent(S['support.unused.nobody']);
   });
 

@@ -211,13 +211,18 @@ const StateBadge: React.FC<{ row: ShareGrantRow }> = ({ row }) => {
       : row.state === 'done_manual'
         ? t('sharing.state.doneManual')
         : t('sharing.state.skipped');
+  // Who settled it and when, said as Setup says it: they were this line's
+  // hover text, though the page's intro promises them (0145 T7 (b)).
   return (
-    <span
-      className="text-xs text-gray-500"
-      title={row.decidedAt ? `${row.decidedBy ?? ''} — ${dateTime(row.decidedAt)}` : undefined}
-    >
+    <span className="text-xs text-gray-500">
       {label}
-      {row.decidedAt ? ` · ${relativeToNow(row.decidedAt)}` : ''}
+      {row.decidedAt ? (
+        <>
+          {' · '}
+          {row.decidedBy ? `${row.decidedBy} ` : ''}
+          {relativeToNow(row.decidedAt)} <time dateTime={row.decidedAt}>({dateTime(row.decidedAt)})</time>
+        </>
+      ) : null}
     </span>
   );
 };

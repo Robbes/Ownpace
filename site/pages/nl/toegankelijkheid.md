@@ -39,6 +39,9 @@ gedachten. Zo werkt het nu:
 - Een link *Naar de inhoud* staat op elke pagina vooraan.
 - Een link naar een ander scherm zet de focus van het toetsenbord op de kop van dat scherm. Zo
   zegt een schermlezer welk scherm er is geopend.
+- Uitleg die alleen verscheen als u er met een muis boven hing, staat nu op het scherm, of in een
+  blok dat u met een vinger openklapt. Op het scherm *Verificatie* staat *Wat de resultaten
+  betekenen* onder de tabel.
 
 De twee pagina's van een link zijn groter en duidelijker dan de rest van de app:
 
@@ -64,14 +67,8 @@ controle daarna vond hij geen ernstige of kritieke problemen meer op de pagina's
 
 ## Bekende tekortkomingen {#tekortkomingen}
 
-Dit zijn de problemen die we kennen en nog niet hebben verholpen:
-
-- **Sommige uitleg verschijnt alleen als u er met een muis boven hangt.** Op het scherm
-  *Verificatie* is de korte uitleg bij elke uitkomst (wat *Geslaagd*, *Niet geverifieerd* of *Kon
-  niet worden geverifieerd* betekent, en hoeveel van de inhoud is vergeleken) een tekst die alleen bij aanwijzen
-  met de muis verschijnt. Op een telefoon, alleen met een toetsenbord of met een schermlezer kunt
-  u die misschien niet lezen. Elders in de app staat nog wat uitleg op die manier; die hebben we
-  nog niet allemaal nagelopen.
+We kennen geen probleem dat we nog niet hebben verholpen. Loopt u er toch tegenaan?
+[Laat het ons weten](#melden).
 
 ## Wat we nog niet hebben nagekeken {#niet-nagekeken}
 

@@ -35,9 +35,10 @@ import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { serverMessage } from '../services/api.ts';
 import { issueSentence, SEVERITY_KEY, VERDICT_KEY } from '../i18n/verdict-words.ts';
 
-// Each verdict's look and its hover help (workplan 0024 T2). Its WORD is the
+// Each verdict's look and its help (workplan 0024 T2). Its WORD is the
 // client's since the owner's answer of 2026-10-18 (`verdict-words.ts`); the
-// server's token stays in the title, to quote.
+// server's token stays in the title, to quote. The help is said under the
+// report's table, in `Meanings`' fold (workplan 0145 T7 (b)), not in the title.
 const STATUS_STYLE: Record<DataTypeVerificationStatus, { icon: React.ReactNode; className: string; helpKey: StringKey }> = {
   PASS: { icon: <CheckCircle2 className="w-4 h-4" />, className: 'text-emerald-700', helpKey: 'verify.help.PASS' },
   WARN: { icon: <AlertCircle className="w-4 h-4" />, className: 'text-amber-700', helpKey: 'verify.help.WARN' },
@@ -110,9 +111,46 @@ const Count: React.FC<{ label: string; className: string; last?: boolean; childr
   </td>
 );
 
-/** A verdict's hover: what it means, then the server's token, to quote. */
-function verdictTitle(t: ReturnType<typeof useT>, status: DataTypeVerificationStatus): string {
-  return `${t(STATUS_STYLE[status].helpKey)} (${status})`;
+/**
+ * WHAT EACH RESULT MEANS, where a finger, a keyboard and a screen reader reach
+ * it (workplan 0145 T7 (b)).
+ *
+ * It was each chip's hover text: a phone shows none, a keyboard cannot open
+ * one, and a screen reader may not read it. Now a fold under the table, as
+ * *Technical details* is one under the findings, says the meaning of each
+ * result the report shows, and of nothing it does not: its verdicts, in the
+ * order the screen knows them, then how much of the content was compared,
+ * then *not measured* where a size was not. Each word in its chip's colour,
+ * as Confirmed's legend draws its own. The chips keep only the server's
+ * token in their title, to quote (`docs/i18n-prose-boundary.md`).
+ */
+function Meanings({ r, domains }: { r: VerificationResult; domains: DataTypeVerification[] }): React.ReactElement {
+  const { t, locale } = useLocale();
+  const seen = new Set<DataTypeVerificationStatus>([r.overallStatus, ...domains.map((d) => d.status)]);
+  const verdicts = (Object.keys(STATUS_STYLE) as DataTypeVerificationStatus[]).filter((s) => seen.has(s));
+  // A term on a line of its own, so it starts as a sentence does: the chip's
+  // own word is lower case where it runs on after the score.
+  const term = (word: string): string => word.charAt(0).toLocaleUpperCase(locale) + word.slice(1);
+  const evidence = EVIDENCE_STYLE[r.contentEvidence];
+  const entries: Array<{ word: string; help: string; className: string }> = [
+    ...verdicts.map((s) => ({ word: t(VERDICT_KEY[s]), help: t(STATUS_STYLE[s].helpKey), className: STATUS_STYLE[s].className })),
+    { word: term(t(evidence.labelKey)), help: t(evidence.helpKey), className: evidence.className },
+    ...(domains.some((d) => d.totalBytesTarget === null)
+      ? [{ word: term(t('verify.notMeasured')), help: t('verify.notMeasured.help'), className: 'text-gray-600' }]
+      : []),
+  ];
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer select-none text-gray-600">{t('verify.meanings')}</summary>
+      <ul className="mt-1 space-y-1 text-gray-700">
+        {entries.map(({ word, help, className }) => (
+          <li key={word}>
+            <span className={className}>{word}</span>: {help}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
 }
 
 function DomainRow({ d }: { d: DataTypeVerification }): React.ReactElement {
@@ -129,7 +167,7 @@ function DomainRow({ d }: { d: DataTypeVerification }): React.ReactElement {
         {t(DOMAIN_KEY[d.dataType])}
       </td>
       <td className="col-span-2 sm:table-cell sm:py-2 sm:pr-3">
-        <span className={`inline-flex items-center gap-1 ${s.className}`} title={verdictTitle(t, d.status)}>
+        <span className={`inline-flex items-center gap-1 ${s.className}`} title={d.status}>
           {s.icon}
           {t(VERDICT_KEY[d.status])}
         </span>
@@ -162,7 +200,7 @@ function DomainRow({ d }: { d: DataTypeVerification }): React.ReactElement {
       </Count>
       <Count label={t('verify.th.bytes')} className="text-xs text-gray-600" last>
         {d.totalBytesTarget === null ? (
-          <span title={t('verify.notMeasured.title')}>{t('verify.notMeasured')}</span>
+          t('verify.notMeasured')
         ) : (
           number(d.totalBytesTarget)
         )}
@@ -207,11 +245,11 @@ function Report({ mappingId, r }: { mappingId: string; r: VerificationResult }):
         {/* Wraps whole: a verdict in words is wider than its token was, and
             on a phone each of the three would otherwise break mid-phrase. */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-          <span className={STATUS_STYLE[r.overallStatus].className} title={verdictTitle(t, r.overallStatus)}>
+          <span className={STATUS_STYLE[r.overallStatus].className} title={r.overallStatus}>
             {t(VERDICT_KEY[r.overallStatus])}
           </span>
           <span className="text-gray-500">{t('verify.score')} {score}</span>
-          <span className={evidence.className} title={t(evidence.helpKey)}>
+          <span className={evidence.className}>
             {t(evidence.labelKey)}
           </span>
         </div>
@@ -258,6 +296,8 @@ function Report({ mappingId, r }: { mappingId: string; r: VerificationResult }):
           </tbody>
         </table>
       </div>
+
+      <Meanings r={r} domains={domains} />
 
       {issues.length > 0 && (
         <div className="mt-4">

@@ -22,6 +22,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SupportMoneyToGiveBack } from './Support.tsx';
 import { listMoneyToGiveBack, markMoneyGivenBack, type MoneyToGiveBack } from '../services/support.ts';
 import { OPERATOR_STRINGS as O } from '../i18n/operator-strings.ts';
+import { formatDateTime, formatTime } from '../i18n/datetime.ts';
 
 vi.mock('../services/support.ts', () => ({
   listMoneyToGiveBack: vi.fn(),
@@ -105,6 +106,19 @@ describe('money to give back', () => {
     const done = within(section(O['support.money.done.heading']));
     expect(done.getByText('2026-0016')).toBeInTheDocument();
     expect(done.getByText(/by operator@ownpace\.eu/)).toBeInTheDocument();
+  });
+
+  it('says the day, and the time in small print under it, not in a hover a phone does not show (0145 T7 (b))', async () => {
+    mount();
+    await screen.findByText('2026-0010');
+    const said = within(within(section(O['support.money.open.heading'])).getByText('2026-0010').closest('tr')!);
+    const saidDay = said.getByText(formatDateTime(BY_HAND.saidAt, 'en', { timeStyle: undefined }));
+    expect(within(saidDay).getByText(formatTime(BY_HAND.saidAt, 'en'))).toBeInTheDocument();
+    expect(saidDay).not.toHaveAttribute('title');
+    const back = within(within(section(O['support.money.done.heading'])).getByText('2026-0016').closest('tr')!);
+    const backDay = back.getByText(formatDateTime(DONE.givenBackAt!, 'en', { timeStyle: undefined }));
+    expect(within(backDay).getByText(formatTime(DONE.givenBackAt!, 'en'))).toBeInTheDocument();
+    expect(backDay).not.toHaveAttribute('title');
   });
 
   it('says a failed refund booked in the books must come off the credit note', async () => {

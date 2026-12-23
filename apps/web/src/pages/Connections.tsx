@@ -54,7 +54,6 @@ import { FAILURE_KEY } from '../i18n/failure-key.ts';
 import { SendItToUs } from '../components/SendItToUs.tsx';
 import { DOMAIN_STRING_KEY } from '../i18n/domain-words.ts';
 import { serverMessage } from '../services/api.ts';
-import { QUALIFICATION_KEYS } from '@openmig/shared';
 import { Hint } from '../components/Hint.tsx';
 import { ProviderConsentPanel, useProviderConsent } from '../components/ProviderConsent.tsx';
 import { AccountForm, usePlaceholderFor, useRefusalText } from '../components/AccountForm.tsx';
@@ -440,19 +439,11 @@ const Row: React.FC<{
           </p>
           {connection.qualification && (
             /* What the LAST test measured this account can carry (0106 T2) —
-               the stored record, visible without pressing Test. The title
-               carries each domain's evidence line for whoever hovers. */
-            <p
-              className="mt-0.5 text-sm text-gray-500"
-              /* Every face the record actually carries — walked from the one
-                 list, and skipping a face an older record never had rather
-                 than reading `undefined.detail` off it (0113 T5). */
-              title={QUALIFICATION_KEYS.map((d) => connection.qualification?.domains[d]?.detail)
-                .filter((line): line is string => Boolean(line))
-                .join('\n')}
-            >
-              {qualificationText(t, connection.qualification)}
-            </p>
+               the stored record, visible without pressing Test. Its evidence
+               lines were this line's hover text, in the server's English and
+               with the figures the card leaves out on purpose (below); a
+               finger could not open them (0145 T7 (b)). Test says them fresh. */
+            <p className="mt-0.5 text-sm text-gray-500">{qualificationText(t, connection.qualification)}</p>
           )}
           {/* NO `Found:` LINE HERE, deliberately (owner, 2026-09-07).
             

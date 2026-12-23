@@ -173,11 +173,10 @@ const Row: React.FC<{
       before the column existed.
     */}
     {mv.recordedAt && (
-      <span
-        className="text-xs text-gray-500 flex-shrink-0"
-        title={dateTime(mv.recordedAt)}
-      >
-        {relativeToNow(mv.recordedAt)}
+      // The day and time beside the age, where they were its hover text
+      // (0145 T7 (b)).
+      <span className="text-xs text-gray-500 flex-shrink-0">
+        {relativeToNow(mv.recordedAt)} <time dateTime={mv.recordedAt}>({dateTime(mv.recordedAt)})</time>
       </span>
     )}
     <div className="flex items-center gap-2 ml-auto">

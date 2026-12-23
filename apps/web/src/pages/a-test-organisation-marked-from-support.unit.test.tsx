@@ -305,12 +305,14 @@ describe('unmarking it', () => {
 });
 
 describe('the organisation’s list of migrations', () => {
-  it('shows a Test badge beside a test migration, with its marker as the badge’s title, and none beside another', async () => {
+  it('shows a Test badge beside a test migration, and none beside another; its marker is on its own page, not in a hover', async () => {
     mountDetail(MARKED, [MIGRATION, { ...MIGRATION, mapping_id: '0162d100-0000-0000-0000-000000000012', name: 'Older', test_marker: null }]);
     const link = await screen.findByRole('link', { name: 'Mail and files' });
     const badge = link.parentElement!.querySelector('[data-test-badge]');
     expect(badge).toHaveTextContent(S['support.test.badge']);
-    expect(badge).toHaveAttribute('title', '[Ownpace-test]');
+    // The marker is said on the migration's own page (below), not in a
+    // hover text a phone does not show (0145 T7 (b)).
+    expect(badge).not.toHaveAttribute('title');
     expect(screen.getByRole('link', { name: 'Older' }).parentElement!.querySelector('[data-test-badge]')).toBeNull();
   });
 });

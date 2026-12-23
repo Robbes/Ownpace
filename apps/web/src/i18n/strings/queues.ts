@@ -219,8 +219,10 @@ export const en = {
   'deletions.earlierExports': 'Earlier exports',
   'deletions.earlierExports.intro':
     'Copies an earlier export format left behind. The documents were not deleted in Google.',
+  // What the badge on such a row means, folded under the intro (0145 T7 (b)):
+  // it was the badge's hover text.
+  'deletions.earlierExports.why': 'Each was exported again under its new name; an earlier export is the old copy.',
   'deletions.earlierExport.badge': 'earlier export',
-  'deletions.earlierExport.badgeTitle': 'Exported again under its new name; this is the old copy.',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -390,6 +392,6 @@ export const nl: Record<keyof typeof en, string> = {
   'deletions.earlierExports': 'Eerdere exports',
   'deletions.earlierExports.intro':
     'Kopieën die een eerder exportformaat achterliet. De documenten zijn niet verwijderd in Google.',
+  'deletions.earlierExports.why': 'Elk is opnieuw geëxporteerd onder de nieuwe naam; een eerdere export is de oude kopie.',
   'deletions.earlierExport.badge': 'eerdere export',
-  'deletions.earlierExport.badgeTitle': 'Opnieuw geëxporteerd onder de nieuwe naam; dit is de oude kopie.',
 };
