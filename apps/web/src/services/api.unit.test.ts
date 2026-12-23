@@ -1,9 +1,10 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 
 /**
- * Regression test for the 401 handler: it must clear ALL auth state (the raw
- * `auth_token` key AND the zustand-persisted store), so `isAuthenticated` never
- * stays stale after an unauthorized response.
+ * Regression test for the 401 handler: it must clear ALL auth state the page
+ * keeps (the zustand-persisted store), so `isAuthenticated` never stays stale
+ * after an unauthorized response. The sign-in itself is a cookie no script
+ * reads (workplan 0158 T2), and no `auth_token` key is written any more.
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -32,20 +33,16 @@ describe('onUnauthorized (401 handler)', () => {
     });
   });
 
-  it('clears both the raw token and the persisted auth store', () => {
-    // Simulate a logged-in session (login writes auth_token + persists state).
-    useAuthStore.getState().login('jwt-token', { id: 'u1', email: 'u@x.io', name: 'U', role: 'admin' }, 't1');
+  it('clears the persisted auth store, and no token was ever written to the browser’s storage', () => {
+    useAuthStore.getState().login({ id: 'u1', email: 'u@x.io', name: 'U', role: 'admin' }, 't1');
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(localStorage.getItem('auth_token')).toBe('jwt-token');
+    expect(localStorage.getItem('auth_token')).toBeNull();
 
     onUnauthorized();
 
-    // Raw token key cleared…
-    expect(localStorage.getItem('auth_token')).toBeNull();
-    // …AND the store reset (no stale isAuthenticated/token).
+    // The store reset: no stale isAuthenticated.
     const s = useAuthStore.getState();
     expect(s.isAuthenticated).toBe(false);
-    expect(s.token).toBeNull();
     expect(s.user).toBeNull();
     expect(s.tenantId).toBeNull();
   });
@@ -570,7 +567,7 @@ describe('the membership 403, and who it is really about', () => {
   const signedInAs = (operator: boolean) =>
     useAuthStore
       .getState()
-      .login('jwt', { id: 'u1', email: 'u@x.io', name: 'U', role: 'member' }, '', operator, 0);
+      .login({ id: 'u1', email: 'u@x.io', name: 'U', role: 'member' }, '', operator, 0);
 
   const ask = async (status: number, body: unknown) => {
     apiClient.defaults.adapter = answering(status, body);
@@ -589,7 +586,6 @@ describe('the membership 403, and who it is really about', () => {
     signedInAs(false);
     return ask(MEMBERSHIP_403.status, MEMBERSHIP_403.body).then((state) => {
       expect(state.isAuthenticated).toBe(false);
-      expect(localStorage.getItem('auth_token')).toBeNull();
     });
   });
 
@@ -628,7 +624,6 @@ describe('the membership 403, and who it is really about', () => {
         '"your session died". Signing them out makes the one person who can\n' +
         'answer the access queue unable to stay anywhere in the product.',
     ).toBe(true);
-    expect(localStorage.getItem('auth_token')).toBe('jwt');
   });
 
   it('still signs anybody out on a 401, operator or not', async () => {

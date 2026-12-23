@@ -462,8 +462,9 @@ one.
   corrections. Step H arms the lane with `LIVE_TARGET_API_TOKEN`, and says whose token it is, how
   it is made and how long it lives. It is the tenant owner's, and that person belongs to that one
   organisation, because the lane sends no tenant header and `resolveTenant` takes the only
-  membership. It is the web app's `auth_token`, the identity provider's ID token, as
-  `managed-bring-up.md` describes. It lives until its `exp`, which the provider sets, and the lane
+  membership. It is the web app's `auth_token` (since workplan 0158 T2, the value of the
+  `__Host-ownpace-session` cookie), the identity provider's ID token, as `managed-bring-up.md`
+  describes. It lives until its `exp`, which the provider sets, and the lane
   never renews it. Step B gains event 4, whose organiser is the Soverin account's own address, and
   step E checks its copy and one update of it.
 - **How each fact was checked.** Every label, route and sentence the stages quote was read at

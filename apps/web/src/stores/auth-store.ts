@@ -13,7 +13,6 @@ interface AuthState {
     role: string;
   } | null;
   tenantId: string | null;
-  token: string | null;
   /**
    * Whether to offer the access queue (workplan 0093 T7).
    *
@@ -37,7 +36,6 @@ interface AuthState {
    */
   tenantCount: number;
   login: (
-    token: string,
     user: AuthState['user'],
     tenantId: string,
     operator?: boolean,
@@ -46,32 +44,47 @@ interface AuthState {
   logout: () => void;
 }
 
+/**
+ * THE SIGN-IN IS A COOKIE NOW, AND NOTHING HERE HOLDS THE TOKEN (workplan 0158
+ * T2; an outside, read-only check of 2026-12-22, RSK-02). This store kept the
+ * token, and wrote it to `localStorage` twice: as `auth_token`, and inside
+ * `auth-storage`, where any script in the page could read it. The API keeps it
+ * in a cookie no script reads (`startSession`); what is kept here is whether
+ * somebody is signed in, and the hints `/api/me` gave. A browser that signed
+ * in before this release still holds the old keys: they are removed when this
+ * module loads, and the persisted state drops its token (version 1).
+ */
+const LEGACY_TOKEN_KEY = 'auth_token';
+try {
+  globalThis.localStorage?.removeItem(LEGACY_TOKEN_KEY);
+} catch {
+  // A browser that refuses storage holds no old token either.
+}
+
+type Kept = Pick<AuthState, 'isAuthenticated' | 'user' | 'tenantId' | 'operator' | 'tenantCount'>;
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       isAuthenticated: false,
       user: null,
       tenantId: null,
-      token: null,
       operator: false,
       tenantCount: 0,
-      login: (token, user, tenantId, operator = false, tenantCount = 0) => {
+      login: (user, tenantId, operator = false, tenantCount = 0) => {
         // The faults a report may name are one session's (workplan 0130 T6),
         // and so are the unreadable answers numbered in it (0145).
         forgetRecentErrors();
         forgetUnreadableAnswers();
-        localStorage.setItem('auth_token', token);
-        set({ isAuthenticated: true, user, tenantId, token, operator, tenantCount });
+        set({ isAuthenticated: true, user, tenantId, operator, tenantCount });
       },
       logout: () => {
         forgetRecentErrors();
         forgetUnreadableAnswers();
-        localStorage.removeItem('auth_token');
         set({
           isAuthenticated: false,
           user: null,
           tenantId: null,
-          token: null,
           operator: false,
           tenantCount: 0,
         });
@@ -79,6 +92,20 @@ export const useAuthStore = create<AuthState>()(
     }),
     {
       name: 'auth-storage',
+      // What is kept, named: never a token.
+      partialize: (state): Kept => ({
+        isAuthenticated: state.isAuthenticated,
+        user: state.user,
+        tenantId: state.tenantId,
+        operator: state.operator,
+        tenantCount: state.tenantCount,
+      }),
+      // Version 0 kept the token too; what it kept is read back without it.
+      version: 1,
+      migrate: (persisted): Kept => {
+        const { token: _dropped, ...kept } = (persisted ?? {}) as Kept & { token?: unknown };
+        return kept;
+      },
     }
   )
 );

@@ -137,14 +137,16 @@ View and manage all migrations:
 
 ## Authentication
 
-A bearer JWT. **There is no email/password login endpoint.** On a managed
+A JWT, in a cookie. **There is no email/password login endpoint.** On a managed
 stack with an issuer (`VITE_OIDC_ISSUER`, `VITE_OIDC_CLIENT_ID`), *Sign in*
 runs the authorization-code flow with PKCE against it (ADR-0042,
 `src/services/oidc.ts`), and the app keeps the issuer's ID token. On a stack
 without one, the Login screen takes a pasted token (the managed demo seed
-prints demo owner tokens). Either way the token is kept in `localStorage`
-(`src/stores/auth-store.ts`) and the Axios client sends it on every request.
-Moving it into a cookie no script can read is workplan 0158 T2. Authorization
+prints demo owner tokens). Either way the page hands the token to the API
+once (`POST /api/session`, `src/services/session.ts`), which answers with a
+cookie no script can read, and keeps nothing itself: the browser sends the
+cookie with every request to the app's own origin (workplan 0158 T2). The link
+pages' client sends none (`src/services/link-client.ts`). Authorization
 is decided server-side by the tenant-membership gate (role from the
 `tenant_member` row, never the token — 0020 T1).
 

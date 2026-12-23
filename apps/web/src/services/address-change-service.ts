@@ -28,10 +28,9 @@ const client: AxiosInstance = axios.create({
 
 // The base is read per request, not when the module loads: a page that never
 // reads the table never asks which edition it is.
+// The sign-in is a cookie the browser sends by itself (workplan 0158 T2).
 client.interceptors.request.use((config) => {
   config.baseURL = operatingBaseUrl();
-  const token = localStorage.getItem('auth_token');
-  if (token && config.headers) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
 

@@ -50,11 +50,11 @@ import { AxiosError, AxiosHeaders } from 'axios';
 import React from 'react';
 import { LocaleProvider } from '../i18n/index.tsx';
 
-const { getMock, postMock, edition, signOutUrlMock, leaveMock } = vi.hoisted(() => ({
+const { getMock, postMock, edition, endSessionMock, leaveMock } = vi.hoisted(() => ({
   getMock: vi.fn(),
   postMock: vi.fn(),
   edition: { selfhost: false },
-  signOutUrlMock: vi.fn(),
+  endSessionMock: vi.fn(),
   leaveMock: vi.fn(),
 }));
 
@@ -65,10 +65,15 @@ vi.mock('../services/api.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/api.ts')>();
   return { ...actual, default: { get: getMock, post: postMock }, realClient: actual.default };
 });
-// The sign-in service's end-session address, and leaving for it.
+// Dropping the cookie without leaving, which the sign-out must not use, and
+// leaving for the API's sign-out address (workplan 0158 T2).
+vi.mock('../services/session.ts', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../services/session.ts')>();
+  return { ...actual, endSession: endSessionMock };
+});
 vi.mock('../services/oidc.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/oidc.ts')>();
-  return { ...actual, signOutUrl: signOutUrlMock, leaveForIssuer: leaveMock };
+  return { ...actual, leaveForIssuer: leaveMock };
 });
 vi.mock('../services/edition.ts', () => ({
   isSelfHost: () => edition.selfhost,
@@ -179,8 +184,8 @@ beforeEach(() => {
   edition.selfhost = false;
   // A bundle built for the Alpha, as live's is: the only one that asks on load.
   vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
-  signOutUrlMock.mockResolvedValue(null);
-  useAuthStore.setState({ isAuthenticated: true, token: 'token', tenantId: 'tenant-1', tenantCount: 1 });
+  endSessionMock.mockResolvedValue(undefined);
+  useAuthStore.setState({ isAuthenticated: true, tenantId: 'tenant-1', tenantCount: 1 });
 });
 
 afterEach(() => {
@@ -314,28 +319,33 @@ describe('when acceptance is due', () => {
 
 describe('Not now', () => {
   it('signs out of the sign-in service too, so the next person at this machine is asked to sign in', async () => {
-    const END = 'https://id.example.invalid/oidc/v1/end_session?id_token_hint=token';
-    signOutUrlMock.mockResolvedValue(END);
+    // The browser leaves for the API's sign-out address, which expires the
+    // cookie and redirects to the sign-in service's end-session address, or to
+    // the sign-in page where there is none (the API's test holds both).
     getMock.mockResolvedValue(me(DUE));
     renderGate('en');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Not now, sign out' }));
 
-    await waitFor(() => expect(leaveMock).toHaveBeenCalledWith(END));
-    expect(signOutUrlMock).toHaveBeenCalledWith('token');
+    await waitFor(() => expect(leaveMock).toHaveBeenCalledWith('/api/session/end'));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
     expect(postMock).not.toHaveBeenCalled();
   });
 
-  it('with no sign-in service to end, signs out here and goes to the sign-in page', async () => {
+  it('signs out here before it leaves, and asks no script-readable answer for the address', async () => {
+    let signedInWhenLeaving: boolean | null = null;
+    leaveMock.mockImplementation(() => {
+      signedInWhenLeaving = useAuthStore.getState().isAuthenticated;
+    });
     getMock.mockResolvedValue(me(DUE));
     renderGate('en');
 
     await userEvent.click(await screen.findByRole('button', { name: 'Not now, sign out' }));
 
-    expect(await screen.findByText('screen:login')).toBeInTheDocument();
-    expect(leaveMock).not.toHaveBeenCalled();
-    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    await waitFor(() => expect(leaveMock).toHaveBeenCalledTimes(1));
+    expect(signedInWhenLeaving).toBe(false);
+    // The end-session address carries the token: it is never fetched.
+    expect(endSessionMock).not.toHaveBeenCalled();
   });
 });
 
@@ -463,9 +473,10 @@ describe('when the answer could not be read', () => {
     expect(screen.getByRole('main')).toContainElement(screen.getByRole('alert'));
     await userEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
-    expect(await screen.findByText('screen:login')).toBeInTheDocument();
+    // Through the API's sign-out address, which expires the cookie and goes on
+    // to the sign-in service, or to the sign-in page (workplan 0158 T2).
+    await waitFor(() => expect(leaveMock).toHaveBeenCalledWith('/api/session/end'));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().token).toBeNull();
   });
 
   it('says a fault on our side in the reader’s language, keeping its reference', async () => {

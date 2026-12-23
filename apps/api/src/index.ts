@@ -51,6 +51,7 @@ import connectionRoutes from './routes/connections.ts';
 import accessRequestRoutes from './routes/access-requests.ts';
 import giftRoutes from './routes/gifts.ts';
 import meRoutes from './routes/me.ts';
+import sessionRoutes from './routes/session.ts';
 import invitationRoutes from './routes/invitations.ts';
 import readyRoutes from './routes/ready.ts';
 import supportRoutes from './routes/support.ts';
@@ -252,6 +253,8 @@ app.use('/api/gifts', giftRoutes);
  * the question they all presuppose: after ADR-0042 a token need not name a
  * tenant, so a freshly signed-in client has a subject and nothing else.
  */
+// The sign-in in a cookie no script reads (workplan 0158 T2).
+app.use('/api/session', sessionRoutes);
 app.use('/api/me', meRoutes);
 app.use('/api/invitations', invitationRoutes);
 

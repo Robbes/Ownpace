@@ -178,7 +178,7 @@ beforeEach(() => {
   previewFails = false;
   fault = { status: 500, data: { error: 'list_failed', message: faultSaying('1a2b3c4d') } };
   // A new session each time: signing in forgets the last one's errors.
-  useAuthStore.getState().login('token', { id: 'u1', email: 'someone@example.invalid', name: 'Someone', role: 'owner' }, 't1');
+  useAuthStore.getState().login({ id: 'u1', email: 'someone@example.invalid', name: 'Someone', role: 'owner' }, 't1');
 });
 
 afterEach(() => {
@@ -236,7 +236,7 @@ describe('the errors this browser remembers', () => {
     useAuthStore.getState().logout();
     expect(recentErrors()).toEqual([]);
     await meetAFault();
-    useAuthStore.getState().login('other', { id: 'u2', email: 'other@example.invalid', name: 'Other', role: 'owner' }, 't2');
+    useAuthStore.getState().login({ id: 'u2', email: 'other@example.invalid', name: 'Other', role: 'owner' }, 't2');
     expect(recentErrors()).toEqual([]);
   });
 });

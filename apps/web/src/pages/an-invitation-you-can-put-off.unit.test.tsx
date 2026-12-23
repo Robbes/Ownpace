@@ -28,18 +28,24 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { LocaleProvider } from '../i18n/index.tsx';
 
-const { fetchMeMock, answerMock, signOutUrlMock, leaveMock } = vi.hoisted(() => ({
+const { fetchMeMock, answerMock, endSessionMock, leaveMock } = vi.hoisted(() => ({
   fetchMeMock: vi.fn(),
   answerMock: vi.fn(),
-  signOutUrlMock: vi.fn(),
+  endSessionMock: vi.fn(),
   leaveMock: vi.fn(),
 }));
 
-vi.mock('../services/session.ts', () => ({ fetchMe: fetchMeMock, answerInvitation: answerMock }));
-// The sign-in service's end-session address, and leaving for it.
+vi.mock('../services/session.ts', () => ({
+  fetchMe: fetchMeMock,
+  answerInvitation: answerMock,
+  endSession: endSessionMock,
+  signOutAddress: () => '/api/session/end',
+}));
+// Leaving for the API's sign-out address, which redirects to the sign-in
+// service's end-session address (workplan 0158 T2).
 vi.mock('../services/oidc.ts', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../services/oidc.ts')>();
-  return { ...actual, signOutUrl: signOutUrlMock, leaveForIssuer: leaveMock };
+  return { ...actual, leaveForIssuer: leaveMock };
 });
 // The build stamp asks the server what it runs; not this file's subject.
 vi.mock('../components/BuildStamp.tsx', () => ({ default: () => null }));
@@ -47,7 +53,8 @@ vi.mock('../components/BuildStamp.tsx', () => ({ default: () => null }));
 import Invitations from './Invitations.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
 
-const END = 'https://id.example.invalid/oidc/v1/end_session?id_token_hint=token';
+/** Where the sign-out leaves for: the API's address, which redirects to the issuer. */
+const END = '/api/session/end';
 
 const INVITATION = { tenantId: 'tenant-b', name: 'Jansen & Partners', role: 'admin', invitedAt: null };
 
@@ -65,7 +72,6 @@ function signedIn(tenantCount: number, operator = false): void {
   useAuthStore
     .getState()
     .login(
-      'token',
       { id: 'sub-1', email: 'marieke@jansen-partners.nl', name: 'marieke', role: '' },
       tenantCount > 0 ? 'tenant-a' : '',
       operator,
@@ -93,7 +99,7 @@ function renderPage(locale: 'en' | 'nl' = 'en') {
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
-  signOutUrlMock.mockResolvedValue(END);
+  endSessionMock.mockResolvedValue(undefined);
   fetchMeMock.mockResolvedValue(me());
   answerMock.mockResolvedValue({ tenantId: INVITATION.tenantId, outcome: 'declined' });
 });
@@ -112,7 +118,7 @@ describe('Not now', () => {
     expect(await screen.findByText('screen:landing')).toBeInTheDocument();
     expect(screen.queryByText('screen:login')).toBeNull();
     expect(useAuthStore.getState().isAuthenticated).toBe(true);
-    expect(signOutUrlMock).not.toHaveBeenCalled();
+    expect(leaveMock).not.toHaveBeenCalled();
   });
 
   it('takes an operator with no organisation to the landing page too, which knows the queue', async () => {
@@ -131,7 +137,7 @@ describe('Not now', () => {
 
     await waitFor(() => expect(leaveMock).toHaveBeenCalledWith(END));
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
-    expect(useAuthStore.getState().token).toBeNull();
+    expect(window.localStorage.getItem('auth_token')).toBeNull();
     expect(screen.queryByText('screen:login')).toBeNull();
   });
 });
@@ -166,7 +172,7 @@ describe('a decline', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Decline' }));
 
     expect(await screen.findByText('screen:mappings')).toBeInTheDocument();
-    expect(signOutUrlMock).not.toHaveBeenCalled();
+    expect(leaveMock).not.toHaveBeenCalled();
   });
 
   it('that leaves an operator with no organisation goes to the queue', async () => {
@@ -176,7 +182,7 @@ describe('a decline', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Decline' }));
 
     expect(await screen.findByText('screen:queue')).toBeInTheDocument();
-    expect(signOutUrlMock).not.toHaveBeenCalled();
+    expect(leaveMock).not.toHaveBeenCalled();
   });
 });
 

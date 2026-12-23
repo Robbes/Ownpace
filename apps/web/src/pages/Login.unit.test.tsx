@@ -8,7 +8,7 @@ import Login, { decodeTokenClaims } from './Login.tsx';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { beginSignIn, oidcConfig } from '../services/oidc.ts';
-import { fetchMe } from '../services/session.ts';
+import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { fetchAuthMode } from '../services/auth-mode.ts';
 
 const navigateMock = vi.fn();
@@ -36,8 +36,9 @@ vi.mock('../services/build-identity.ts', () => ({
 }));
 // The paste path now ASKS THE API whether the token is any good, rather than
 // trusting its own decode. That call is what these cases steer.
-vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn() }));
+vi.mock('../services/session.ts', () => ({ fetchMe: vi.fn(), startSession: vi.fn(), endSession: vi.fn(async () => undefined) }));
 const fetchMeMock = vi.mocked(fetchMe);
+const startSessionMock = vi.mocked(startSession);
 
 // WHAT THE API WILL ACCEPT, which is now what decides whether the paste box is
 // rendered at all (0102 T1). Mocked rather than stubbed through the http layer
@@ -110,6 +111,8 @@ describe('Login', () => {
     fetchAuthModeMock.mockReset();
     fetchAuthModeMock.mockResolvedValue({ mode: 'local', acceptsSeedToken: true });
     fetchMeMock.mockReset();
+    startSessionMock.mockReset();
+    startSessionMock.mockResolvedValue(undefined);
     fetchMeMock.mockResolvedValue({
       userId: 'u1',
       email: 'owner-a@demo.test',
@@ -134,8 +137,11 @@ describe('Login', () => {
     expect(state.isAuthenticated).toBe(true);
     expect(state.tenantId).toBe('tenant-a');
     expect(state.user?.email).toBe('owner-a@demo.test');
-    expect(state.token).toBe(token);
-    expect(localStorage.getItem('auth_token')).toBe(token);
+    // Handed to the API once, for the cookie no script reads (0158 T2), and
+    // kept nowhere on the page.
+    expect(startSessionMock).toHaveBeenCalledWith(token);
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    expect(JSON.stringify({ ...localStorage })).not.toContain(token);
   });
 
   /**
@@ -320,6 +326,8 @@ describe('a pasted token is checked with the API, not just decoded', () => {
         'browser to this page with nothing written on it — the reported flash.',
     ).not.toHaveBeenCalled();
     expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    // The hand-over's cookie does not outlive the refusal (workplan 0158 T2).
+    expect(vi.mocked(endSession)).toHaveBeenCalled();
   });
 
   it('does not declare a session before the API has agreed', async () => {

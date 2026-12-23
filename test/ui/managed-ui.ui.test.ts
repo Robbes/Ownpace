@@ -161,6 +161,28 @@ const TOKEN = [
 ].join('.');
 
 /**
+ * The sign-in cookie's name, as the API sets it (`SESSION_COOKIE` in
+ * `apps/api/src/session-cookie.ts`; the cookie case below holds the two to one
+ * name).
+ */
+const SESSION_COOKIE = '__Host-ownpace-session';
+
+/**
+ * A fixture that answers with its own status and headers, where a header is
+ * the answer: the sign-in's cookie (workplan 0158 T2).
+ */
+class Answer {
+  readonly status: number;
+  readonly headers: Readonly<Record<string, string>>;
+  readonly body: unknown;
+  constructor(status: number, headers: Readonly<Record<string, string>>, body?: unknown) {
+    this.status = status;
+    this.headers = headers;
+    this.body = body;
+  }
+}
+
+/**
  * What the API would answer. Keyed `METHOD /path`.
  *
  * Shapes come from the OpenAPI document and the live smoke output, not from
@@ -235,6 +257,17 @@ const FIXTURES: Record<string, unknown> = {
    * here rather than left as one more line in a table.
    */
   [`GET /api/auth/mode`]: { mode: 'local', acceptsSeedToken: true },
+  /**
+   * THE SIGN-IN HANDED TO THE API ONCE (workplan 0158 T2). The paste box, as
+   * the issuer's callback does, hands its token to `POST /api/session`, and the
+   * answer is the cookie, as the API sets it (`sessionCookie` in
+   * `apps/api/src/session-cookie.ts`). From then on the browser carries the
+   * sign-in by itself and no script holds it. A real `Set-Cookie`, so that
+   * Chromium, not a mock, decides whether it is kept and sent.
+   */
+  [`POST /api/session`]: new Answer(204, {
+    'set-cookie': `${SESSION_COOKIE}=${TOKEN}; Max-Age=3600; Path=/; HttpOnly; Secure; SameSite=Lax`,
+  }),
   /**
    * WHO THE SIGN-IN SCREEN ASKS ABOUT, and the reason `open()` below can reach
    * a dashboard at all.
@@ -612,6 +645,11 @@ const apiHits: string[] = [];
 const apiMisses: string[] = [];
 /** Every `/api` request the browser made, as `METHOD /path`, whatever answered it. */
 const apiAsked: string[] = [];
+/**
+ * What each `/api` request carried: the sign-in cookie, and an Authorization
+ * header (workplan 0158 T2: the first, by the browser's doing; never the second).
+ */
+const apiCredentials: Array<{ readonly key: string; readonly cookie: boolean; readonly bearer: boolean }> = [];
 /** Every body a fixture ANSWERED FROM (`FromBody`), as sent: what a screen posted. */
 const apiBodies: Array<{ readonly key: string; readonly body: unknown }> = [];
 
@@ -650,6 +688,11 @@ function startServer(dist: string = DIST): Promise<{ server: Server; base: strin
     if (url.pathname.startsWith('/api')) {
       apiHits.push(url.pathname);
       apiAsked.push(key);
+      apiCredentials.push({
+        key,
+        cookie: (req.headers.cookie ?? '').split(';').some((c) => c.trim().startsWith(`${SESSION_COOKIE}=`)),
+        bearer: /^Bearer\s/i.test(req.headers.authorization ?? ''),
+      });
       const forced = failures.get(key);
       if (forced) {
         const status = typeof forced === 'number' ? forced : forced.status;
@@ -671,6 +714,14 @@ function startServer(dist: string = DIST): Promise<{ server: Server; base: strin
           res.writeHead(201, { 'content-type': 'application/json' });
           res.end(JSON.stringify(body.answer(sent)));
         });
+        return;
+      }
+      if (body instanceof Answer) {
+        res.writeHead(body.status, {
+          ...(body.body === undefined ? {} : { 'content-type': 'application/json' }),
+          ...body.headers,
+        });
+        res.end(body.body === undefined ? undefined : JSON.stringify(body.body));
         return;
       }
       if (body === undefined) {
@@ -945,6 +996,49 @@ describe('the managed UI talks to its own origin', () => {
     // reaching the fixture server at all.
     expect([...l.origins], 'the app called an origin other than the one serving it').toEqual([BASE]);
     expect(apiHits.some((p) => p.startsWith('/api/')), 'the app made no API call at all').toBe(true);
+    expectClean(l, '/mappings');
+    await l.page.close();
+  });
+
+  /**
+   * THE SIGN-IN IN A COOKIE NO SCRIPT CAN READ (workplan 0158 T2; an outside,
+   * read-only check of 2026-12-22). Through the front door, in Chromium, over
+   * the built bundle: the token is handed to the API once, the browser keeps
+   * the cookie the answer sets and sends it with every request after, the
+   * screen's data comes back on it, and no script can reach the token.
+   */
+  it('SIGNS IN WITH A COOKIE NO SCRIPT CAN READ (0158 T2)', async () => {
+    const api = readFileSync(join(REPO, 'apps/api/src/session-cookie.ts'), 'utf8');
+    expect(/export const SESSION_COOKIE = '([^']+)'/.exec(api)?.[1], 'the API names its cookie otherwise').toBe(SESSION_COOKIE);
+
+    const before = apiCredentials.length;
+    const l = await open('/mappings');
+    await l.page.waitForSelector('[data-migration]', { timeout: 10_000 });
+
+    const asked = apiCredentials.slice(before);
+    const handed = asked.findIndex((r) => r.key === 'POST /api/session');
+    expect(handed, 'the sign-in never handed its token to POST /api/session').toBeGreaterThanOrEqual(0);
+    // The paste box asks who is signed in once the hand-over has answered;
+    // from that question on, every request carries the cookie.
+    const me = asked.findIndex((r, i) => i > handed && r.key === 'GET /api/me');
+    expect(me, 'nothing asked who is signed in after the hand-over').toBeGreaterThan(handed);
+    expect(
+      asked.slice(me).filter((r) => !r.cookie).map((r) => r.key),
+      'asked without the sign-in cookie',
+    ).toEqual([]);
+    expect(asked.filter((r) => r.bearer).map((r) => r.key), 'a script sent the token in a header').toEqual([]);
+
+    const reachable = await l.page.evaluate((token) => {
+      const values = (s: Storage) => Array.from({ length: s.length }, (_, i) => s.getItem(s.key(i) ?? '') ?? '');
+      return {
+        cookie: document.cookie,
+        stored: [...values(localStorage), ...values(sessionStorage)].filter((v) => v.includes(token)).length,
+        keys: Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)),
+      };
+    }, TOKEN);
+    expect(reachable.cookie, 'a script can read the sign-in cookie').not.toContain(SESSION_COOKIE);
+    expect(reachable.stored, 'the token is in the browser’s storage').toBe(0);
+    expect(reachable.keys).not.toContain('auth_token');
     expectClean(l, '/mappings');
     await l.page.close();
   });

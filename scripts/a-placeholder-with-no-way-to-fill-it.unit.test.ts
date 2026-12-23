@@ -44,6 +44,15 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const bringUp = readFileSync(join(ROOT, 'docs/managed-bring-up.md'), 'utf8');
 
+/**
+ * Where the token is since workplan 0158 T2: the cookie the API sets, by the
+ * name the API gives it (`apps/api/src/session-cookie.ts`), so a renamed
+ * cookie fails here rather than leaving the recipe pointing at nothing.
+ */
+const SESSION_COOKIE = /export const SESSION_COOKIE = '([^']+)'/.exec(
+  readFileSync(join(ROOT, 'apps/api/src/session-cookie.ts'), 'utf8'),
+)?.[1] ?? 'the API names no SESSION_COOKIE';
+
 describe('the first-operator recipe says where its credential comes from', () => {
   const FIRST_ASK = bringUp.indexOf('Bearer <token>');
 
@@ -74,16 +83,17 @@ describe('the first-operator recipe says where its credential comes from', () =>
         'This is the step that gates every other one: no operator means the\n' +
         'access queue is readable by nobody, and the subject to appoint can\n' +
         'only be learnt by making this very call.\n\n' +
-        'Name the storage key. The web app keeps it in localStorage under\n' +
-        '`auth_token` after signing in.',
-    ).toContain('auth_token');
+        'Name the cookie, and where to copy it from. Since workplan 0158 T2\n' +
+        'the browser keeps the sign-in in the cookie `__Host-ownpace-session`,\n' +
+        'which no script reads, the console included.',
+    ).toContain(SESSION_COOKIE);
   });
 
   it('says which of the two tokens it means', () => {
     const nearby = bringUp.slice(FIRST_ASK, FIRST_ASK + WINDOW);
     expect(
       nearby,
-      'the recipe names `auth_token` but not what kind of token it is.\n\n' +
+      'the recipe names the cookie but not what kind of token it holds.\n\n' +
         'The app sends the OIDC ID token — `completeSignIn` returns `id_token`\n' +
         '— and the API validates that one. Somebody who reasonably reaches for\n' +
         'an ACCESS token from the same provider and the same account gets a\n' +

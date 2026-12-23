@@ -97,6 +97,10 @@ const LAYOUT = {
   // §6.3): none, as most organisations have, and as the UI smoke answers.
   'GET /api/address-changes': { rows: [], door: 'api', file: null },
   'GET /api/auth/mode': { mode: 'local', acceptsSeedToken: true },
+  // The paste box hands its token to the API once and is answered with the
+  // sign-in cookie (workplan 0158 T2). Nothing here reads a cookie, so the
+  // answer is only that the hand-over worked.
+  'POST /api/session': {},
   'GET /api/me': {
     userId: 'app-screen',
     email: 'owner@example.org',

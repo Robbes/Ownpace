@@ -71,12 +71,12 @@ export function reportHref(from: string, category: FailureCategory, reference?: 
 const Offered: React.FC<Props> = ({ category, reference, dataType, side, migrationId }) => {
   const t = useT();
   const { pathname } = useLocation();
-  const token = useAuthStore((s) => s.token);
+  const signedIn = useAuthStore((s) => s.isAuthenticated);
   const available =
     useQuery({
       queryKey: ['problem-reports', 'available'],
       queryFn: fetchReportingAvailable,
-      enabled: token != null,
+      enabled: signedIn,
       staleTime: 5 * 60_000,
     }).data === true;
   if (!available) return null;

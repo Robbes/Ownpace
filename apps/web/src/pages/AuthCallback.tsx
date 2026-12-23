@@ -15,7 +15,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { completeSignIn } from '../services/oidc.ts';
-import { fetchMe } from '../services/session.ts';
+import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { requestAccessHref } from '../services/no-organisation.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -52,8 +52,10 @@ const AuthCallback: React.FC = () => {
 
     void (async () => {
       try {
-        const token = await completeSignIn(globalThis.location.search);
-        const me = await fetchMe(token);
+        // The ID token is handed to the API once, which keeps it in a cookie no
+        // script reads (workplan 0158 T2); this page keeps nothing of it.
+        await startSession(await completeSignIn(globalThis.location.search));
+        const me = await fetchMe();
 
         // The sidebar shows `name` and `email`; `Login.tsx` derives the display
         // name from the local part, and this does the same so the two ways in
@@ -61,7 +63,6 @@ const AuthCallback: React.FC = () => {
         // default — it is an opaque id and reads as one.
         const email = me.email ?? me.userId;
         loginToStore(
-          token,
           {
             id: me.userId,
             email,
@@ -108,6 +109,9 @@ const AuthCallback: React.FC = () => {
         }
         void navigate('/mappings', { replace: true });
       } catch (err) {
+        // A cookie the hand-over may already have set must not outlive a
+        // sign-in the screen calls failed (workplan 0158 T2).
+        void endSession().catch(() => undefined);
         // The service's own sentence, verbatim where there is one. "Sign-in
         // failed" tells somebody nothing they can act on; `access_denied` or
         // "did not start in this browser tab" tells them what to do next.

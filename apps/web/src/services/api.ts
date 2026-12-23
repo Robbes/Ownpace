@@ -1,5 +1,5 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
-import axios, { AxiosError, type AxiosInstance, type InternalAxiosRequestConfig } from 'axios';
+import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { z } from 'zod';
 import { NOT_A_MEMBER, issuePathForLog, referenceInFaultOnOurSide } from '@openmig/shared';
 import { activeLocale, tActive } from '../i18n/active-locale.ts';
@@ -9,10 +9,10 @@ import { noticeConditionsNotAccepted } from './conditions-refused.ts';
 import { rememberFault } from './recent-errors.ts';
 
 /**
- * Clear all auth state on an unauthorized response. The token is mirrored in the
- * raw `auth_token` key AND the zustand-persisted `auth-storage`; clearing only
- * one leaves `isAuthenticated` stale (the app would look logged-in while every
- * request 401s). `logout()` resets state + both keys, keeping them consistent.
+ * Clear all auth state on an unauthorized response, so the app does not look
+ * signed in while every request 401s. The sign-in itself is a cookie the API
+ * set and the token's end ends it too (workplan 0158 T2); `logout()` resets
+ * what the page keeps.
  */
 export function onUnauthorized(): void {
   useAuthStore.getState().logout();
@@ -35,14 +35,8 @@ const apiClient: AxiosInstance = axios.create({
  * THE SIGN-IN EXCHANGE, WHICH IS NOT A SESSION REQUEST.
  *
  * Same address and timeout as `apiClient`, and deliberately NONE of its
- * interceptors, because both of them are wrong for this one call:
- *
- *   THE STORED TOKEN MUST NOT WIN. `fetchMe` is handed the token that was just
- *   exchanged and passes it explicitly. `apiClient`'s request interceptor
- *   overwrote `Authorization` with `localStorage.auth_token` — which during a
- *   callback is the PREVIOUS session's token, if there is one. The single
- *   request whose job is to validate the NEW token was sent with the OLD one,
- *   and answered 401 about a token nobody was trying to use.
+ * interceptors, because they are wrong for the calls that start, read and end
+ * a session (`startSession`, `fetchMe`, `endSession`):
  *
  *   A 401 MUST REJECT, NOT REDIRECT. `AuthCallback` is built to show the
  *   service's own sentence, and a 401 here has several causes an operator can
@@ -70,24 +64,9 @@ export const signInClient: AxiosInstance = axios.create({
   },
 });
 
-// Request interceptor - add auth token to requests
-apiClient.interceptors.request.use(
-  (config: InternalAxiosRequestConfig) => {
-    // NEVER overwrite a header the caller set. `fetchMe` passes the token that
-    // was just exchanged, while localStorage still holds the PREVIOUS session's
-    // — so the one request whose job is to validate the new token was being
-    // sent with the old one, and answering 401 about a token nobody was using.
-    if (config.headers?.Authorization) return config;
-    const token = localStorage.getItem('auth_token');
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    return config;
-  },
-  (error) => {
-    return Promise.reject(error);
-  }
-);
+// No request interceptor adds a token any more (workplan 0158 T2): the sign-in
+// is a cookie the API set, which no script reads and the browser sends with
+// every request to this origin by itself.
 
 // Response interceptor - handle errors
 apiClient.interceptors.response.use(

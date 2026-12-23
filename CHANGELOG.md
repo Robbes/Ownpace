@@ -4,6 +4,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **An invitation and a role change are recorded** (workplan 0137 T4, open question 4). Beside
+  `member.removed`, the Team page's invitation writes `member.invited` and a role change writes
+  `member.role_changed`, in the act's own transaction, with the caller as actor and no address,
+  so "who let this person in, and as what" has an answer in the operator's log.
+
 ### Fixed
 
 - **A large file rewritten on Nextcloud no longer records the version it replaced.** A file sent
@@ -32,6 +39,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   installs, checks and removes it, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
   holds the list to the workflows. The owner installs it on the runner (operator runbook, *The
   runner's own list*).
+- **The sign-in is a cookie no script can read** (workplan 0158 T2; an outside, read-only check
+  of 2026-12-22, RSK-02). The app kept the identity provider's ID token in the browser's
+  `localStorage`, where any script running in the page could read it. The page now hands it to
+  the API once, at sign-in (`POST /api/session`), which verifies it and answers with the cookie
+  `__Host-ownpace-session`: `HttpOnly`, `Secure`, `SameSite=Lax`, host-only, ending when the token
+  does and after a day at most. A request signed in by the cookie that changes something is
+  refused unless the browser says it comes from the app's own pages, and one that reads is
+  refused when the browser says another site sent it; a request with an `Authorization: Bearer`
+  header is read by it, as before. The sign-out is a navigation: the API expires the cookie and
+  redirects to the issuer's end-session address, so the issuer's session ends too, and no answer
+  a script can read carries the token. The link pages send no cookie.
+  Privacy §5 says so in both languages, and the two recipes that copied the token from the
+  browser console copy the cookie's value from the browser's list of cookies.
 
 ## [0.2.0-alpha.39] - 2026-12-22
 
