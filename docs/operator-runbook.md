@@ -1834,6 +1834,17 @@ the person's subject filtered in every query as above.
 
 ### 1. Close — stops the service now, schedules the erasure
 
+**Its owner closes it, from the app** (workplan 0144 T8): the last section of
+the Team page, which nobody else in the organisation has. They choose when the
+data is erased, with nothing filled in beforehand, and press twice; for a
+window of `0` they type the organisation's name as well. The section then shows
+the answer below, and *Reopen* while there is a way back, and every member
+reads at the top of each page that the organisation was closed and on which day
+its data goes. Two steps after the erasure are yours (section 4), so each such
+close mails you, *Ownpace — an organisation was closed by its owner*
+(`organisation_closed`), with the day and what you need for both. The same
+close by HTTP:
+
 ```bash
 curl -X POST "$API/api/tenants/$TENANT/close" \
   -H "Authorization: Bearer $OWNER_TOKEN" \
@@ -1841,9 +1852,10 @@ curl -X POST "$API/api/tenants/$TENANT/close" \
   -d '{"windowDays": 30}'     # 0, 7, 30 or 90 — the customer chooses
 ```
 
-**When a tester asks you to close theirs** (terms §11: through the report form
-or the support address, naming a window), you have no owner token of theirs.
-Close it as the operator instead, from its support page or at the machine. On
+**When somebody asks you to close theirs** (terms §11 and Alpha conditions §10:
+through the report form or the support address, naming a window), close it as
+the operator, from its support page or at the machine: they asked, so do not
+send them to the button, and you have no owner token of theirs. On
 the page (Support, the organisation, then *Close this organisation*): choose the
 window, name the request in *Because of*, press *Close…* and confirm; a window
 of `0` asks for the organisation's name as well. At the machine:
@@ -1869,10 +1881,6 @@ open between the two, so run them one after the other. The audit log records
 the close as `tenant.closed`, with you as the actor and the reference beside
 `via: operator`; a close through the owner's route names its owner and
 `via: screen`.
-
-**A tester has no Close of their own yet** (workplan 0144 T8, proposed). Until
-they have one, a tester cannot close their organisation from the app, and every
-close they ask for is made by you, from the support page or with this command.
 
 Syncs and billing stop immediately. Nothing is deleted yet. A window of `0`
 cannot be undone and the response says so (`canReopenUntil: null`); every other
@@ -1951,7 +1959,10 @@ The response is what you tell the customer. It carries **two dates**:
 night's backup. Saying "deleted" on the day of the purge would be false, and it
 is the kind of false a supervisory authority asks about. Backups are not
 edited retrospectively — nobody surgically edits a backup — they **expire**,
-and the wording says exactly that.
+and the wording says exactly that. During the alpha (`OWNPACE_STAGE=alpha`) there
+are no backups, and the sentence says so, as the Alpha conditions §6 do: apart from
+one copy before each update, kept up to `BACKUP_RETENTION_DAYS`. The two dates are
+reckoned the same way.
 
 **Set `BACKUP_RETENTION_DAYS` to your own number.** The default of 7 is for a
 deployment that takes backups, and it assumes they exist. Nothing in this
@@ -2036,6 +2047,46 @@ Then send them `outlivingAccess` from the close response. Revoking a token is
 not withdrawing a consent: an Entra admin consent, a Google OAuth
 authorization, a Dropbox app link or a Box admin authorization lives in *their*
 platform under *their* account, and no API call of ours withdraws it.
+
+**Two steps are yours on the day of the erasure, by hand:** their Google
+addresses and their sign-in accounts, in that order, because a sign-in account
+that is still there says whose address it was. An owner's own close mailed you
+the subjects of those accounts, each with its command. For a close you made
+yourself, and for one whose mail did not go out (the API's log names it by its
+id: *was closed by its owner, and the operator was not mailed*), note them with
+the statement below before the purge. The box checks' *Daily summary* mail says
+how many organisations were erased the day before, in case the day slipped by.
+Nothing takes an address off Google's list for you. An account is removed by
+the daily duty in the end, once it is 30 days old and has no membership.
+
+**Their Google addresses, while the Google client is in Testing.** We promise
+to take a member's Google address, and that of everybody they helped, off
+Google's list of test users when their data is erased (privacy §6 and §9, Alpha
+conditions §10). The list is on the consent screen of live's Google project,
+and you keep the note of which address you entered for whom (workplan 0140 T0).
+Take this organisation's off. `./deploy/compose/idp-strays.sh --subject <sub>`,
+without `--remove`, still says the address somebody signed in with. To find any
+you have no note of, ask after the purge which addresses the service still
+knows, as the database's owner:
+
+```bash
+docker compose -f deploy/compose/managed.yml exec -T postgres sh -c 'psql -X -At -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<'SQL'
+SELECT lower(btrim(email)) FROM tenant_member
+UNION
+SELECT lower(btrim(email)) FROM access_request
+UNION
+SELECT lower(btrim(email)) FROM person WHERE email IS NOT NULL
+UNION
+SELECT lower(btrim(primary_address)) FROM mailbox WHERE primary_address LIKE '%@%'
+ ORDER BY 1;
+SQL
+```
+
+An address on Google's list that this does not name belongs to nobody who is
+still here, and comes off, with two exceptions: your own test addresses, and
+one you entered for somebody who has not connected it yet, which only your note
+knows. It prints people's addresses: read it on the screen, and keep it
+nowhere.
 
 **Their sign-in accounts.** Closing and purging leave each member's account at
 the identity provider, and the account of a member removed from the

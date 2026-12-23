@@ -34,6 +34,9 @@
  * summary of what is waiting, read every morning by the `managed-digest` task.
  * Owner/admin only, like every other change here.
  *
+ * The last section closes the organisation, or reopens it while it still can
+ * be (0144 T8), and only an owner has it (`CloseOrganisation`).
+ *
  * THE MEMBERS TABLE IS ONE LIST ON A PHONE. Below 640 pixels each member is a
  * block of its own: the address, then role and status side by side, the two
  * dates each with its own label, and the buttons on a line of their own. It
@@ -62,6 +65,7 @@ import type { StringKey } from '../i18n/index.tsx';
 import { ownerOrAdminOnly } from '../services/api.ts';
 import { sentenceForThePerson } from '../services/refusal-words.ts';
 import { AddressChanges } from '../components/AddressChanges.tsx';
+import CloseOrganisation from '../components/CloseOrganisation.tsx';
 
 /** The roles this screen grants (0137 T7): the API refuses the other two. */
 const ROLES: ReadonlyArray<Member['role']> = ['owner', 'admin'];
@@ -819,6 +823,9 @@ const Tenants: React.FC = () => {
           </form>
         </div>
       )}
+
+      {/* Closing it (0144 T8): the owner's, as the route is, and last. */}
+      {isOwner && tenant && <CloseOrganisation key={tenantId} tenantId={tenantId} tenantName={tenant.name} />}
     </div>
   );
 };

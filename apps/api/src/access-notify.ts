@@ -299,7 +299,7 @@ export async function tellOperator(event: NotificationEvent): Promise<TellOutcom
     await notifier.notify(renderEvent(event, locale));
     return 'sent';
   } catch (error) {
-    log.error('[access-notify] could not tell the operator about a new request:', error);
+    log.error(`[access-notify] could not tell the operator (${event.kind}):`, error);
     return 'failed';
   }
 }

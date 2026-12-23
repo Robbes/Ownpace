@@ -2,7 +2,15 @@
 
 > **In one line:** Making the alpha's no-backups decision true on `ownpace-live`: `BACKUP_RETENTION_DAYS` equal to the days a pre-deploy copy is kept, so the erasure sentence says so, alpha-conditions wording, a runbook note on a lost machine, an off-machine `.env` copy, and a design for drilled database backups.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: during the Alpha the erasure sentence names no backups (T1).** Since the owner set 7
+days for the one copy before an update, every close said *"Backups that still contain it expire
+within a further 7 days"*, and the Alpha conditions' §6 say that none are made. An owner now closes
+from their own screen (0144 T8) and reads it there. With `OWNPACE_STAGE=alpha` the sentence is *"There
+are no backups, apart from one copy before each update, kept up to 7 days. So the erasure completes
+by {date}."*, in the words of the mail that lets a tester in; the Dutch likewise. The dates and
+`BACKUP_RETENTION_DAYS` are as they were. A deployment outside the Alpha says what it said.
 
 **2026-11-29, later: privacy §9 says how long the support mailbox keeps the list of testers (T4,
 open question 2).** On the branch `claude/ownpace-public-readiness-y7orc6-a24-privacy-tester-list`;

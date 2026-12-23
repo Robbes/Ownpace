@@ -925,6 +925,8 @@ describe('once the owner closes the organisation', () => {
     expect(res.status, JSON.stringify(res.body)).toBe(409);
     expect(res.body.error).toBe('not_open');
     expect(res.body.message).toMatch(/closed already: its window stands until a reopen undoes it/);
+    // Its owner reads it on the Team page, in their own language (0144 T8).
+    expect(res.body.messageNl).toMatch(/al gesloten, en de gekozen termijn blijft gelden/);
     expect(res.body).not.toHaveProperty('reason');
     const door = { name: 'close', path: `/api/tenants/${TENANT}/close`, spec: '/api/tenants/{tenantId}/close', accepted: 200 };
     expect(CHECKER.satisfies(CHECKER.responseSchema(door, '409').schema, res.body)).toBe(true);
@@ -1035,6 +1037,9 @@ describe('once the owner reopens it, each door answers as it did before the clos
     expect(res.body).toEqual({
       error: 'cannot_reopen',
       message: 'This organisation cannot be reopened: it is not closed, or the time to reopen it has passed.',
+      // Its owner reads it on the Team page, in their own language (0144 T8).
+      messageNl:
+        'Deze organisatie kan niet worden heropend: zij is niet gesloten, of de termijn om haar te heropenen is voorbij.',
     });
     expect(res.body.message).not.toContain(TENANT);
   });
