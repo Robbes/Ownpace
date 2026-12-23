@@ -33,6 +33,7 @@ import {
   DEFAULT_CONCURRENCY,
   addressDigestDue,
   guardsAnAddressRewrite,
+  keylessItemHash,
   type AddressChangesCounted,
 } from '@openmig/shared';
 import { log, isLevelEnabled, type DiscardedListing, type PassMetrics } from '@openmig/shared';
@@ -878,7 +879,10 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    * a 404 status, and a deleted object has no body left to read a UID out of.
    *
    * Optional, and its absence simply means those items cannot be matched against
-   * a removal report — they fall back to absence-counting.
+   * a removal report — they fall back to absence-counting. Except for an item
+   * whose key is not in the listing (`naturalKeyFromRaw`): until it is read this
+   * is all there is to record its failure under (`keylessItemHash`), and without
+   * it the pass fails.
    */
   readonly sourceRef?: (item: Item) => string | undefined;
   /**
@@ -921,7 +925,8 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
    *
    * Called twice, like `naturalKey` and `naturalKeyFromRaw`: once from the
    * listing, and again with `raw` in hand for a domain whose key is its own
-   * content (mail with no Message-ID). Absent, or returning undefined, leaves
+   * content (mail with no Message-ID); the first answer then only ever names a
+   * failure to read it. Absent, or returning undefined, leaves
    * the column as it was — the ledger treats `''` as "not recorded" rather than
    * as a value, so an older row keeps its blank instead of being overwritten
    * with one.
@@ -2118,6 +2123,30 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
   const keywordAction = (action: KnownItemAction): boolean =>
     action === 'record-version' || action === 'rewrite' || action === 'leave-adopted';
 
+  /**
+   * Whether an earlier pass, or its owner, already ended on an item that has no
+   * key (`keylessItemHash`), read from the row its failure left: left behind,
+   * or out of attempts and waiting for a decision. Counted as a keyed one is,
+   * and passed by.
+   */
+  const endedBefore = (row: LedgerRecord): boolean => {
+    const action = classifyKnownItem(row, undefined);
+    if (action === 'left-behind') {
+      leftBehind += 1;
+      return true;
+    }
+    if (action !== 'needs-decision') return false;
+    needsDecision += 1;
+    failures.push({
+      domain,
+      naturalKeyHash: row.naturalKeyHash,
+      attempts: row.attemptCount ?? MAX_ITEM_ATTEMPTS,
+      lastError: row.lastError ?? '(no error recorded)',
+      needsDecision: true,
+    });
+    return true;
+  };
+
   for (const folder of folders) {
     // Set mid-pass by the pre-fetch gate below: stop LISTING new folders too.
     // Counted rather than merely broken out of: "stopped with four
@@ -2747,6 +2776,25 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         }
       }
 
+      // NO KEY FROM THE LISTING (mail without a Message-ID, keyed by its own
+      // bytes). A failure before it has been read is recorded under the source's
+      // reference for it (2026-12-23), so that is what is asked here: one its
+      // owner left behind, or one out of attempts, is not fetched again.
+      //
+      // Only when the row is about this message. A mailbox the server numbered
+      // again can have another one under the same reference, and the row's text
+      // says when the one that failed was received.
+      const itemRef = naturalKeyHash === undefined ? sourceRef?.(item) : undefined;
+      const keyless = itemRef !== undefined ? keylessItemHash(domain, itemRef) : undefined;
+      let failedKeyless = false;
+      if (keyless !== undefined) {
+        const before = await timed(phases, 'ledgerReadMs', () =>
+          ledger.find(tenantId, mappingId, domain, keyless),
+        );
+        if (before && before.naturalKey === naturalKeyPlain && endedBefore(before)) return;
+        failedKeyless = before?.status === 'failed';
+      }
+
       // Everything from the fetch onward is inside the per-item boundary.
       //
       // The try used to start at the upsert, which left the most likely failure
@@ -2887,8 +2935,9 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
             // NOT "not there" (hard rule 9), and no failure under the new key
             // either while an old one is unasked: which key this item has is
             // not settled, and a row under the new one would be retried under
-            // it, writing beside a copy the target may hold. So no row: the
-            // failure is counted and said below, and the next pass asks again.
+            // it, writing beside a copy the target may hold. So it is recorded
+            // under the source's reference (`keyless`), and the next pass asks
+            // again.
             if (earlier.length > 0) naturalKeyHash = undefined;
             throw err;
           }
@@ -2898,6 +2947,18 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
           // source. The key it was FOUND under, so an old row is not read as
           // gone.
           seenHere.add(derivedKey);
+          // Read, so what failed before it had a key is over: from here it is
+          // copied under that key, or fails under it. Its attempts go back to
+          // none first, because a full listing reads such a message again every
+          // time, and failures with a good read in between are not five in a row.
+          if (keyless !== undefined && failedKeyless) {
+            await timed(phases, 'ledgerWriteMs', async () => {
+              await ledger.resolveFailure(tenantId, mappingId, keyless, 'retry');
+              await ledger.supersedeFormerNames(tenantId, mappingId, domain, [
+                { formerNaturalKeyHash: keyless, naturalKeyHash: derivedKey },
+              ]);
+            });
+          }
           // Carried elsewhere and seen again in All Mail: left as it is, as on
           // the keyed path, a failed copy included (it is retried where it
           // was listed first, never written into All Mail's folder).
@@ -3192,25 +3253,15 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
         // fetch failed before one could be derived (mail with no Message-ID,
         // keyed by its own bytes), or the target could not say whether it
         // holds a copy under the key the item had before (ADR-0020's amendment
-        // of 2026-10-03). There is no idempotency anchor, so there is no row to
-        // write and nothing for a retry or accept to target — but it must
-        // still be counted and said out loud rather than vanishing. The next
-        // pass reads it again from the start.
-        if (naturalKeyHash === undefined) {
-          log.warn(
-            `[sync] ${domain}: an item failed before its natural key was settled, so it ` +
-              `cannot be tracked or retried individually; the next pass reads it again: ${reason}`,
-          );
-          if (consecutiveFailures >= ABORT_AFTER_CONSECUTIVE_FAILURES) {
-            throw new PassAbortError(
-              `${domain}: ${consecutiveFailures} items failed in a row. Last error: ${reason}`,
-              { cause: err },
-            );
-          }
-          return;
-        }
-        // Captured so the closure below keeps the narrowing from the guard.
-        const failedKey = naturalKeyHash;
+        // of 2026-10-03). Until 2026-12-23 that left no row, so nothing held
+        // the folder's cursor: it moved past the message, and no pass read it
+        // again. It is recorded under the source's own reference instead, and
+        // ends as any other failure does.
+        //
+        // With neither, which no source of ours lists, nothing can be recorded,
+        // so the pass fails rather than pass the item by (hard rule 9).
+        const failedKey = naturalKeyHash ?? keyless;
+        if (failedKey === undefined) throw err;
         // Read once, here, from the thrown value — not from `reason`, which is
         // its message and has already lost the tag.
         const itemSide = failureSideOf(err);
@@ -3274,7 +3325,13 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
               // The source's own handle, which a failure used to leave out. It
               // is what tells a failure under a name the document no longer has
               // from one that belongs to a different object (0042 T8 (b)).
-              ...(sourceRef?.(item) !== undefined ? { sourceRef: sourceRef(item) } : {}),
+              //
+              // Not on a row under that handle itself: a removal report is
+              // matched by it (`findBySourceRef`), and must find the item's own
+              // row, not this one.
+              ...(naturalKeyHash !== undefined && sourceRef?.(item) !== undefined
+                ? { sourceRef: sourceRef(item) }
+                : {}),
               contentHash: ch,
               targetId: '',
               createdAt: new Date().toISOString(),

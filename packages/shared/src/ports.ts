@@ -2091,6 +2091,9 @@ export interface Ledger {
    * row that says it belongs to a different object is left alone. Anything that
    * reached the target is never touched here. Returns each superseded row with
    * the key that took over from it.
+   *
+   * Also how a failure recorded before its item had a key is closed once it has
+   * one (`keylessItemHash`, 2026-12-23): that hash is the former name.
    */
   supersedeFormerNames(
     tenantId: TenantId,
