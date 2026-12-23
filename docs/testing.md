@@ -972,7 +972,8 @@ What they teach, for any test against a database or a clock:
   file and line, belongs in code scanning, which only people with write access can read), and fails a scan that did not finish: no SARIF, a file CodeQL could not
   extract, or a source file the checkout tracks that is not among the files CodeQL says it
   extracted, since CodeQL parses TypeScript with its own compiler and not this repository's
-  TypeScript 7. **Its proof:** dispatched with `proof`, it also reads the known-bad fixture in
+  TypeScript 7. The tests are left out since 2026-12-24 (`.github/codeql/`): they type bad input on
+  purpose, and none ships. **Its proof:** dispatched with `proof`, it also reads the known-bad fixture in
   `scripts/fixtures/codeql-known-bad` (which the ordinary run leaves out,
   `.github/codeql/codeql.yml`), uploads nothing, and is red unless `js/sql-injection` and
   `js/reflected-xss` are both reported there. Held by

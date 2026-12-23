@@ -35,6 +35,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   and to the app's own list of sources that have not met a real account: a gap or a source it does
   not answer for fails a test, and so does an answer whose gap has closed.
 
+### Changed
+
+- **The code scan leaves our own tests out** (0178 T6). CodeQL read the tests too, which type bad
+  input on purpose and never ship, so each alert there was read and dismissed by hand. The scan's
+  report still fails when any other source file was not read.
+
 ### Fixed
 
 - **A page one person left open no longer acts as another who signed in after them** (0099). The
