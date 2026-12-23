@@ -39,6 +39,8 @@ const FULL: ReadonlyArray<readonly [string, string]> = [
   ['by its reason phrase', '507 Insufficient Storage'],
   ['in plain words', 'APPEND failed: mailbox full'],
   ['in plain words, as a sentence', 'NO Mailbox is full'],
+  // A number that is no status, beside the words of a quota.
+  ['a size that reads as a 429', 'Failed to import email: overQuota - 429 of 400 MB used: quota exceeded'],
 ];
 
 /** A limit for a time: it comes back by itself, at either end. */
@@ -50,6 +52,8 @@ const COMES_BACK: ReadonlyArray<readonly [string, string]> = [
     'Blob upload failed: HTTP 429 - {"type":"about:blank","status":429,"title":"Quota exceeded",' +
       '"detail":"You have exceeded the blob upload quota of 1000 files or 50000000 bytes."}',
   ],
+  // JSON has no order: the same answer with its title first.
+  ['the same, its title before its status', 'Blob upload failed: {"title":"Quota exceeded","status":429}'],
   // RFC 5530's code, for a limit on traffic and not on room.
   [
     "Gmail's daily limit on IMAP",
@@ -81,6 +85,20 @@ describe('a quota with no side on record', () => {
   it('reads as it did, a limit that comes back: nothing says it is the destination’s room', () => {
     expect(classifyFailure('Quota exceeded')).toBe('quota_exceeded');
     expect(classifyFailure('quotaExceeded: the project is over quota')).toBe('quota_exceeded');
+  });
+});
+
+describe('an answer of any length', () => {
+  // A refusal can carry a server's whole body. One that repeats the status and
+  // never names a quota is read in a time that grows with its length, not with
+  // its square: fifteen seconds for this one, with a pattern that looked for
+  // the quota again after every status.
+  it('is read in linear time', () => {
+    const body = 'HTTP 429 '.repeat(60_000);
+    const began = performance.now();
+    expect(classifyFailure(body, 'target')).toBe('rate_limited');
+    // Far above the milliseconds it takes, and far below the seconds it took.
+    expect(performance.now() - began).toBeLessThan(1500);
   });
 });
 

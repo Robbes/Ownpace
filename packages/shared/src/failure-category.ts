@@ -333,12 +333,16 @@ const RULES: ReadonlyArray<{
   //    exceeded", and counts down to when it comes back (`http-rate-limit.ts`,
   //    observed). A 429 is *"too many requests in a given amount of time"*
   //    (RFC 6585 §4), so a quota beside one is never the room in an account.
+  //    Read as a status, in the words the last rule below lists, and before or
+  //    after the quota, since JSON has no order. Looked for from the start of
+  //    the message only (`^`): a refusal can carry a server's whole body, and
+  //    this has to stay linear in it.
   //  - Gmail answers its daily limit on IMAP with RFC 5530's `OVERQUOTA` and
   //    "Account exceeded command or bandwidth limits". Its published words, not
   //    observed by this code.
   {
     category: 'quota_exceeded',
-    test: /\b(daily\s+limit|dailylimitexceeded|bytes?\s+per\s+day|daily\s+ceiling|bandwidth\s+limits?)\b|\b429\b[^]*\bquota\s*exceeded\b/i,
+    test: /\b(daily\s+limit|dailylimitexceeded|bytes?\s+per\s+day|daily\s+ceiling|bandwidth\s+limits?)\b|^(?=[^]*\b(status(\s+code)?|http(\/\d(\.\d)?)?|answered|api)\W{0,2}429\b)[^]*\bquota\s*exceeded\b/i,
   },
   // NO ROOM LEFT, by what only a server that is written to says: HTTP's 507
   // (RFC 4918 §11.5, "Insufficient Storage"), as a status in the words the last
