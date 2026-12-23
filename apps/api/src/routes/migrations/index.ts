@@ -178,6 +178,7 @@ import {
   dropboxDeploymentClient,
   microsoftDeploymentClient,
   halfMicrosoftClientPairProblem,
+  isAddress,
   isMicrosoftTenant,
   MICROSOFT_TENANT_FORMS,
   providerClientFacts,
@@ -269,6 +270,19 @@ export function sourceKindFor(
 }
 
 /**
+ * Whose account it is, for the two kinds whose engine shape does not need it:
+ * the single Google Drive card and Dropbox. Their forms ask for the address as
+ * every other does, and until 2026-12-23 it was dropped here, so nothing could
+ * compare a later sign-in with it and a grant link had no account to name. No
+ * pass reads it: both read the account that signed in. A name that is no
+ * address is still not kept, since nothing can be compared with one.
+ */
+function addressOf(cfg: { readonly username?: string | undefined }): { readonly user?: string } {
+  const user = (cfg.username ?? '').trim();
+  return isAddress(user) ? { user } : {};
+}
+
+/**
  * The source connection's config JSONB, in the ENGINE's own shape —
  * build-deps-from-mapping.ts casts this straight to shared's `SourceConfig`
  * and branches on `type`. Until 2026-08-10 create stored `{host, port,
@@ -291,6 +305,7 @@ export function sourceConnectionConfig(
     // throw here would be a coding error, not an input error.
     return parseGoogleDriveSource({
       type: 'google-drive',
+      ...addressOf(cfg),
       ...(cfg.rootFolderId ? { rootFolderId: cfg.rootFolderId } : {}),
       ...exportFormatOf(cfg),
     }) as unknown as Record<string, unknown>;
@@ -301,10 +316,13 @@ export function sourceConnectionConfig(
     // Engine shape, through the parser the appliance's mapping file goes
     // through (hard rule 5): until this, a format sent here was dropped in
     // silence. The superRefine has already refused an unreadable one.
-    return parseDropboxSource({
-      ...(cfg.rootPath ? { rootPath: cfg.rootPath } : {}),
-      ...dropboxFormatOverride(cfg),
-    }) as unknown as Record<string, unknown>;
+    return {
+      ...parseDropboxSource({
+        ...(cfg.rootPath ? { rootPath: cfg.rootPath } : {}),
+        ...dropboxFormatOverride(cfg),
+      }),
+      ...addressOf(cfg),
+    };
   }
   if (body.sourceType === 'archive') {
     // WHICH export and WHERE — and nothing encrypted beside it, because there
@@ -742,10 +760,10 @@ function refuseUnreadableKey(
  * every form speak their own (`username`). Translating in the client would
  * put a second copy of that mapping a long way from the first.
  *
- * The consequence worth stating: providers whose identity lives ENTIRELY in
- * the encrypted record get nothing back. Dropbox stores only `rootPath` in
- * config, so its App key — the field that prompted this — still has to be
- * retyped. That is the cost of the chosen boundary, not an oversight.
+ * The consequence worth stating: what lives ENTIRELY in the encrypted record
+ * is not returned. Dropbox stores its address and `rootPath` in config, so its
+ * App key — the field that prompted this — still has to be retyped. That is
+ * the cost of the chosen boundary, not an oversight.
  */
 export function knownConnectionValues(
   role: 'source' | 'target',

@@ -25,6 +25,14 @@ export const en = {
   // One sentence for every provider's consent: what lands is the same
   // token in the same box, and the same save-and-test follows.
   'account.consent.received': 'Consent received — saving and testing this connection.',
+  // Said instead of it where nobody can tell whether the account that signed in
+  // is the one that was named (2026-12-23, workplan 0108 T8 (e)): the person
+  // looks, and presses the form's own button. {button} is that button's name,
+  // {connect} the provider's.
+  'account.consent.whose':
+    'You signed in as {account}. Nothing is saved yet. Is this the right account? Then press {button}. If not, press {connect} again and sign in with the right one.',
+  'account.consent.whoseUnknown':
+    '{provider} did not say which account signed in. Nothing is saved yet. Did you sign in as {account}? Then press {button}. If not, press {connect} again and sign in as {account}.',
   // The arm that must never be silent (workplan 0114): a credential field
   // naming a provider no door has a consent for. Nothing sends a person to
   // the wrong company's consent screen; the form says so and the manual
@@ -586,6 +594,12 @@ export const en = {
   // read" are different facts, and the second is the one worth acting on.
   'probe.measured.unreadable.one': '{count} could not be read',
   'probe.measured.unreadable.many': '{count} could not be read',
+  // Whose sign-in a saved account holds, where a Test finds that it is not the
+  // account's it is saved as, or the account has no address to show
+  // (2026-12-23, workplan 0108 T8 (e)). {button} is the row's own, Reconnect.
+  'connections.signIn.another':
+    'This account is saved as {named}, but it is signed in as {account}. What is copied from it can be {account}’s. Is that not what you meant? Then press {button} and sign in as {named}.',
+  'connections.signIn.whose': 'This account is signed in as {account}.',
   'connections.ok': 'Reached it. The credentials still work.',
   'connections.failed': 'Could not reach it.',
   // The delete refusal's FRAME (workplan 0071). The migrations it names are
@@ -842,6 +856,10 @@ export const nl: Record<keyof typeof en, string> = {
     'Vink eerst aan wat u wilt migreren; de toestemming vraagt alleen daarom.',
   'account.google.connect.needsClient': 'Vul eerst de Client-ID en het clientsecret in.',
   'account.consent.received': 'Toestemming ontvangen — de verbinding wordt opgeslagen en getest.',
+  'account.consent.whose':
+    'U hebt zich aangemeld als {account}. Er is nog niets opgeslagen. Is dit het juiste account? Druk dan op {button}. Zo niet, druk dan opnieuw op {connect} en meld u aan met het juiste account.',
+  'account.consent.whoseUnknown':
+    '{provider} heeft niet gezegd welk account zich heeft aangemeld. Er is nog niets opgeslagen. Hebt u zich aangemeld als {account}? Druk dan op {button}. Zo niet, druk dan opnieuw op {connect} en meld u aan als {account}.',
   'account.consent.noProvider':
     'Ownpace heeft geen verbindknop voor dit type; plak in plaats daarvan een refreshtoken.',
   'account.consent.needsAccount': 'Vul eerst de gebruikersnaam in.',
@@ -1198,6 +1216,9 @@ export const nl: Record<keyof typeof en, string> = {
   'probe.measured.failed': 'niet gemeten',
   'probe.measured.unreadable.one': '{count} niet te lezen',
   'probe.measured.unreadable.many': '{count} niet te lezen',
+  'connections.signIn.another':
+    'Dit account is opgeslagen als {named}, maar het is aangemeld als {account}. Wat eruit wordt gekopieerd, kan van {account} zijn. Is dat niet de bedoeling? Druk dan op {button} en meld u aan als {named}.',
+  'connections.signIn.whose': 'Dit account is aangemeld als {account}.',
   'connections.ok': 'Bereikt. De inloggegevens werken nog.',
   'connections.failed': 'Kon deze niet bereiken.',
   'connections.inUse.lead': 'Nog in gebruik door',

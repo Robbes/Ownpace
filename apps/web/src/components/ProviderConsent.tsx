@@ -26,6 +26,16 @@
  * kind that says nothing gets no button at all. Not a list of kinds kept in a
  * page — that would be a second copy of the same table, and the reason this
  * whole file exists is that a second copy drifts.
+ *
+ * ## Whose sign-in came back (2026-12-23, workplan 0108 T8 (e))
+ *
+ * The provider's window signs in whoever its browser knows, which need not be
+ * the account the form names. So the press sends the account, the server
+ * compares it with the one that signed in, and its answer is one of three: the
+ * named account's token, which the door stores at once, as before; another
+ * account's, which arrives as a refusal without a token; or a token nobody can
+ * vouch for, which waits until the person has read whose it is and pressed the
+ * door's own button (`toCheck`).
  */
 
 import React from 'react';
@@ -33,6 +43,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   PROVIDER_ACCOUNT_DOMAINS,
   googleConsentAllowsChanges,
+  isAddress,
   isProviderAccountKind,
   sourceTypeDomains,
   type CredentialField,
@@ -81,6 +92,27 @@ export interface UnopenedConsent {
   readonly pressedAt: number;
 }
 
+/** A sign-in the person looks at before it is stored: who signed in, and who was named. */
+export interface SignInToCheck {
+  /** As the provider names the account, or null when it did not say. */
+  readonly signedInAs: string | null;
+  readonly named: string;
+}
+
+/**
+ * What the provider's window posts. Everything is optional: it is read off a
+ * message, and one that does not say `same: true` is not the named account's.
+ */
+interface ConsentAnswer {
+  readonly type?: string;
+  readonly refreshToken?: string;
+  readonly same?: boolean;
+  readonly signedInAs?: string | null;
+  readonly named?: string | null;
+  /** Another account signed in: the server's sentence, and no token. */
+  readonly refused?: { readonly message: string; readonly messageNl: string };
+}
+
 export interface ProviderConsent {
   /** The provider whose consent mints this kind's token, or undefined. */
   readonly provider: string | undefined;
@@ -122,6 +154,14 @@ export interface ProviderConsent {
    */
   readonly settled: () => void;
   /**
+   * The sign-in that landed is one the person has to look at first, and the
+   * door stores it on its own button's press; or null, and the door stores it
+   * at once.
+   */
+  readonly toCheck: SignInToCheck | null;
+  /** That button was pressed, so the question is answered. */
+  readonly checked: () => void;
+  /**
    * Put the ticks back where the door started them (`fixedDomains`,
    * `initialDomains`, or none) and forget what came back, and what was asked:
    * a consent that lands after it is not this door's any more. The door calls
@@ -150,8 +190,14 @@ export function useProviderConsent(opts: {
   readonly fields: ReadonlyArray<CredentialField>;
   /** What is currently typed into the form this consent belongs to. */
   readonly values: Record<string, string>;
-  /** Where a landed token goes — the SAME field a pasted one fills (ADR-0037). */
-  readonly onToken: (refreshToken: string) => void;
+  /** The saved account a *Reconnect* is for: its own address is the one compared. */
+  readonly connectionId?: string;
+  /**
+   * What a landed consent fills in: the token, in the SAME field a pasted one
+   * fills (ADR-0037), and the address where the box does not hold the one that
+   * was compared, or holds no address and the provider says whose it is.
+   */
+  readonly onToken: (filled: { readonly refreshToken: string; readonly username?: string }) => void;
   /** Turn an error into the sentence this form shows. */
   readonly refusalText: (err: unknown) => string;
   /**
@@ -173,7 +219,7 @@ export function useProviderConsent(opts: {
    */
   readonly initialDomains?: (served: ReadonlyArray<DiscoveryDomain>) => ReadonlyArray<DiscoveryDomain>;
 }): ProviderConsent {
-  const { role, type, fields, values, onToken, refusalText, fixedDomains, initialDomains } = opts;
+  const { role, type, fields, values, connectionId, onToken, refusalText, fixedDomains, initialDomains } = opts;
   const { t, locale } = useLocale();
 
   const provider = role === 'source' ? fields.find((f) => f.key === 'refreshToken')?.consent : undefined;
@@ -228,6 +274,7 @@ export function useProviderConsent(opts: {
   const [note, setNote] = React.useState<string | null>(null);
   const [redirect, setRedirect] = React.useState<string | null>(null);
   const [unopened, setUnopened] = React.useState<UnopenedConsent | null>(null);
+  const [toCheck, setToCheck] = React.useState<SignInToCheck | null>(null);
   const [landed, setLanded] = React.useState(0);
 
   const clientIdTyped = (values.clientId ?? '').trim() !== '';
@@ -261,23 +308,37 @@ export function useProviderConsent(opts: {
   providerRef.current = provider;
   const onTokenRef = React.useRef(onToken);
   onTokenRef.current = onToken;
+  const typedRef = React.useRef('');
+  typedRef.current = (values.username ?? '').trim();
   React.useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      const data = event.data as { type?: string; refreshToken?: string } | null;
+      const data = event.data as ConsentAnswer | null;
       if (event.origin !== window.location.origin) return;
       const p = providerRef.current;
       if (p === undefined) return;
       if (!data || data.type !== `ownpace-${p}-consent`) return;
-      if (typeof data.refreshToken !== 'string' || data.refreshToken.length === 0) return;
+      const { refused, refreshToken } = data;
+      if (!refused && (typeof refreshToken !== 'string' || refreshToken.length === 0)) return;
       if (askedBy.get(p) !== door) return;
       askedBy.delete(p);
-      onTokenRef.current(data.refreshToken);
-      setNote('received');
+      if (refused) {
+        setNote(locale === 'nl' ? refused.messageNl : refused.message);
+        return;
+      }
+      const signedInAs = data.signedInAs ?? null;
+      const typed = typedRef.current;
+      const same = data.same === true;
+      // Stored under what was compared, not under what was typed since. And a
+      // name in the box gives way to the address the provider says it is.
+      const username = same ? data.named : !isAddress(typed) && isAddress(signedInAs ?? '') ? signedInAs : null;
+      onTokenRef.current({ refreshToken: refreshToken!, ...(username ? { username } : {}) });
+      setNote(same ? 'received' : null);
+      setToCheck(same ? null : { signedInAs, named: data.named ?? typed });
       setLanded((n) => n + 1);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [door]);
+  }, [door, locale]);
 
   const followed = () => {
     if (provider !== undefined) askedBy.set(provider, door);
@@ -286,6 +347,7 @@ export function useProviderConsent(opts: {
   const start = async () => {
     setNote(null);
     setUnopened(null);
+    setToCheck(null);
     followed();
     let consentWindow: ConsentWindow | null = null;
     try {
@@ -295,26 +357,33 @@ export function useProviderConsent(opts: {
       // compile, it would have asked the wrong company for a consent and
       // reported success.
       // Each ask names the page's language, so the ending the provider sends
-      // the person back to is in it too (workplan 0145 T6).
+      // the person back to is in it too (workplan 0145 T6), and the account
+      // the sign-in is for, which the server compares (the header).
+      const forAccount = {
+        account: (values.username ?? '').trim(),
+        ...(connectionId === undefined ? {} : { connectionId }),
+      };
       const beginConsent: Record<string, () => Promise<{ url: string; redirectUri?: string }>> = {
-        dropbox: () => mappingApi.dropboxAuthorize({ ...ownPair, locale }),
+        dropbox: () => mappingApi.dropboxAuthorize({ ...forAccount, ...ownPair, locale }),
         // The ACCOUNT asks for exactly the faces ticked, so the consent screen
         // and the ticks cannot disagree; the single-purpose kinds ask for
         // their own one scope.
         // With the person's own pair goes their own directory, where one was
         // typed: a single-tenant registration consenting against `common`
         // gets *application not found* (0153 open question 5).
-        microsoft: () => mappingApi.microsoftAuthorize({ domains, ...ownPair, ...ownTenant, locale }),
+        microsoft: () =>
+          mappingApi.microsoftAuthorize({ domains, ...forAccount, ...ownPair, ...ownTenant, locale }),
         google: () =>
           mappingApi.googleAuthorize(
             isAccountKind
-              ? { domains, ...ownPair, locale }
+              ? { domains, ...forAccount, ...ownPair, locale }
               : {
                   sourceType: type as
                     | 'gmail'
                     | 'google-calendar'
                     | 'google-contacts'
                     | 'google-drive',
+                  ...forAccount,
                   ...ownPair,
                   locale,
                 },
@@ -361,6 +430,7 @@ export function useProviderConsent(opts: {
   };
 
   const settled = () => setNote((n) => (n === 'received' ? null : n));
+  const checked = () => setToCheck(null);
 
   const reset = () => {
     if (provider !== undefined && askedBy.get(provider) === door) askedBy.delete(provider);
@@ -368,6 +438,7 @@ export function useProviderConsent(opts: {
     setNote(null);
     setRedirect(null);
     setUnopened(null);
+    setToCheck(null);
   };
 
   const words = (suffix: ConsentWord) => t(`account.${provider ?? 'google'}.${suffix}` as StringKey);
@@ -391,6 +462,8 @@ export function useProviderConsent(opts: {
     start,
     followed,
     settled,
+    toCheck,
+    checked,
     reset,
     landed,
     words,
@@ -705,11 +778,14 @@ export const ProviderConsentPanel: React.FC<{
    * folds it the same way (the owner, 2026-11-15) and says what it drew.
    */
   readonly tokenInView?: boolean;
-}> = ({ consent, className = 'mt-4', primary = false, tokenInView = !consent.deploymentClient }) => {
+  /** The name of the door's own button, which stores a sign-in that waits (`toCheck`). *Add and test* unless said. */
+  readonly saveButton?: string;
+}> = ({ consent, className = 'mt-4', primary = false, tokenInView = !consent.deploymentClient, saveButton }) => {
   const t = useT();
   const linesId = React.useId();
   if (!consent.isGrantKind) return null;
-  const { words } = consent;
+  const { words, toCheck } = consent;
+  const cameBack = consent.note === 'received' || toCheck !== null;
   // Why the button is greyed out, or undefined when it is live (0145 T7 (a)).
   const reason = consent.pairMissing
     ? consent.deploymentClient
@@ -764,10 +840,23 @@ export const ProviderConsentPanel: React.FC<{
         tokenInView={tokenInView}
       />
       <ConsentNote note={consent.note} />
-      {consent.note !== 'received' && (
+      {/* WHOSE SIGN-IN IT IS, BEFORE IT IS STORED (the header). A status, as
+          the consent that landed is: nothing was refused, and the line says
+          what to press. */}
+      {toCheck !== null && (
+        <p key="whose" role="status" className="mt-1 text-sm text-amber-800">
+          {t(toCheck.signedInAs === null ? 'account.consent.whoseUnknown' : 'account.consent.whose', {
+            provider: consentProviderName(consent.provider ?? ''),
+            account: toCheck.signedInAs ?? toCheck.named,
+            button: saveButton ?? t('connections.addAndTest'),
+            connect: words('connect'),
+          })}
+        </p>
+      )}
+      {!cameBack && (
         <ConsentWindowLink provider={consent.provider} unopened={consent.unopened} onFollow={consent.followed} />
       )}
-      {consent.redirect && consent.note !== 'received' && (
+      {consent.redirect && !cameBack && (
         <p className="mt-1 text-sm text-gray-500">
           {words('redirectUri')}{' '}
           <code className="break-all font-mono text-xs">{consent.redirect}</code>

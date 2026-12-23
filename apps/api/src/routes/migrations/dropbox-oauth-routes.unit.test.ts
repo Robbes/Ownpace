@@ -35,7 +35,7 @@ app.use('/api/migrations', dropboxOauthRoutes);
 app.use('/api/migrations', googleOauthRoutes);
 
 const authorize = (body: Record<string, unknown> = {}) =>
-  request(app).post('/api/migrations/dropbox/authorize').send(body);
+  request(app).post('/api/migrations/dropbox/authorize').send({ account: 'someone@example.org', ...body });
 
 beforeEach(() => {
   process.env.API_URL = 'https://app.example.test';

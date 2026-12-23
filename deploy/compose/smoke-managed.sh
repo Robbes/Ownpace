@@ -4434,7 +4434,7 @@ gate_client_secret="$(env_value "${SCRIPT_DIR}/.env" GOOGLE_OAUTH_CLIENT_SECRET)
 if [ -n "$gate_client_id" ] && [ -n "$gate_client_secret" ]; then
   report_json "provider accounts (google client)" "/api/provider-accounts" '.google.client' deployment
 
-  r="$(http POST "$API/api/migrations/google/authorize" "$TOK_R" '{"sourceType":"gmail"}')"
+  r="$(http POST "$API/api/migrations/google/authorize" "$TOK_R" '{"sourceType":"gmail","account":"gate@example.invalid"}')"
   code="${r%% *}"; body="${r#* }"
   consent_url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null || true)"
   case "$code:$consent_url" in
@@ -4513,7 +4513,7 @@ gate_dbx_secret="$(env_value "${SCRIPT_DIR}/.env" DROPBOX_OAUTH_CLIENT_SECRET)"
 if [ -n "$gate_dbx_id" ] && [ -n "$gate_dbx_secret" ]; then
   report_json "provider clients (dropbox)" "/api/provider-clients" '.dropbox' deployment
 
-  r="$(http POST "$API/api/migrations/dropbox/authorize" "$TOK_R" '{}')"
+  r="$(http POST "$API/api/migrations/dropbox/authorize" "$TOK_R" '{"account":"gate@example.invalid"}')"
   code="${r%% *}"; body="${r#* }"
   dbx_url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null || true)"
   case "$code:$dbx_url" in
@@ -4566,7 +4566,7 @@ gate_ms_secret="$(env_value "${SCRIPT_DIR}/.env" MICROSOFT_OAUTH_CLIENT_SECRET)"
 if [ -n "$gate_ms_id" ] && [ -n "$gate_ms_secret" ]; then
   report_json "provider clients (microsoft)" "/api/provider-clients" '.microsoft' deployment
 
-  r="$(http POST "$API/api/migrations/microsoft/authorize" "$TOK_R" '{"domains":["email","file"]}')"
+  r="$(http POST "$API/api/migrations/microsoft/authorize" "$TOK_R" '{"domains":["email","file"],"account":"gate@example.invalid"}')"
   code="${r%% *}"; body="${r#* }"
   ms_url="$(jq -r '.url // empty' <<<"$body" 2>/dev/null || true)"
   case "$code:$ms_url" in
