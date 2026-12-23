@@ -32,6 +32,9 @@ integration tests are dealt by the seconds they take (T12).**
   of it stood between backticks in double quotes, so bash ran them: they were missing from what
   was printed, with bash's errors above it. And `check-fixture-uuid-collisions.sh` gave `rm` its
   temporary files' paths without quotes.
+- **An index made in the middle of a merge.** `docs/LESSONS.md`, regenerated while a merge was
+  still in conflict, left out every file in conflict, since git lists such a file once for each
+  side. This pull request's own CI was red on it. `scripts/lessons.mjs` counts each file once now.
 - **zizmor reports on every pull request.** Its trigger had a `paths:` filter, so it could not be
   a required check: one that never reports leaves every merge waiting. It has none now and takes
   about 17 seconds. Whether it is required is the owner's to say (`docs/testing.md`).

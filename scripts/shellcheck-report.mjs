@@ -62,8 +62,9 @@ const SHEBANG = /^#!.*[/ ](?:ba|da|k|z)?sh\b/;
 
 /** Every shell script git lists, tracked or new, that is on disk: by its name or by its first line. */
 export function shellScripts(root = REPO_ROOT) {
-  return execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-    .split('\n')
+  const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }).split('\n');
+  // Once each: git lists a file in conflict once for each side of the merge.
+  return [...new Set(listed)]
     .filter((f) => f && existsSync(join(root, f)))
     .filter((f) => /\.(?:sh|bash)$/.test(f) || (!/\.[A-Za-z0-9]+$/.test(f) && SHEBANG.test(readFileSync(join(root, f), 'utf8').split('\n', 1)[0])))
     .sort();

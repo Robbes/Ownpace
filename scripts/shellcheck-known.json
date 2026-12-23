@@ -2,7 +2,7 @@
   "about": "What ShellCheck finds in the shell scripts and the workflows' run blocks, by file and rule, with one reason per rule why it stands. A finding more than this fails ci.yml's deploy-files, and so does one fewer: take what you fix out of the list. scripts/shellcheck-report.mjs reads it, and prints the lines to paste.",
   "shellcheck": "0.9.0",
   "leftOut": {
-    "SC2317": "Calls a command unreachable. This version says so of every line after a function that ends its check with exit (deploy-check.sh ends each check so, in a subshell) and of a script that refuses on purpose (squash-migrations.sh): 1,096 times on the first day. The count would move with each line added there, and tell nothing."
+    "SC2317": "Calls a command unreachable, 1,096 times on the first day: 999 in deploy-check.sh, whose checks each end with exit in a subshell of their own; 73 in squash-migrations.sh, which refuses on purpose; 20 in what a trap alone calls in smoke-managed.sh; and 4 in stand-up-live.sh's origin_port, which nothing calls. The count would move with each line added to the first two, and tell nothing."
   },
   "rules": {
     "SC1003": "A pattern that matches one backslash. No quote is meant.",

@@ -22,15 +22,14 @@
  *     is no list of findings, is never "nothing found".
  *  4. THE LIST GIVES A REASON FOR EACH RULE, keeps none it does not need, names
  *     files that exist, and is written the way the report writes it. So does
- *     each rule it leaves out: today one, whose count would move with every
- *     line added to two scripts and tell nothing.
+ *     each rule it leaves out: today one, whose count would move with nearly
+ *     every line added to two scripts and tell nothing.
  *
  * WHAT ITS FIRST RUN FOUND (2026-12-23): 1,251 findings, 1,096 of them that one
  * rule's. Two were faults and are fixed, each with a case of its own: a refusal
- * that ran two pieces of its own advice as commands, where ShellCheck stopped
- * reading `setup-zitadel.sh` (`the-idp-refusal-that-said-nothing`), and a
- * clean-up that handed `rm` its paths without quotes
- * (`a-fixture-uuid-the-collision-guard-could-not-see`).
+ * in `setup-zitadel.sh` that ran two pieces of its own advice as commands
+ * (`the-idp-refusal-that-said-nothing`), and a clean-up that handed `rm` its
+ * paths without quotes (`a-fixture-uuid-the-collision-guard-could-not-see`).
  *
  * ShellCheck itself is stubbed here, since a developer's machine need not have
  * it. The job is where the real one runs.

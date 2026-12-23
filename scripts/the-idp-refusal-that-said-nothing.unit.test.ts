@@ -37,8 +37,8 @@
  * loopback is a text in double quotes, and two of its phrases stood between
  * backticks nobody had escaped. bash runs what is between them, so the advice
  * came out with a hole at each and three errors of bash's above it. `bash -n`
- * does not look inside backticks; ShellCheck does, and stopped reading the
- * script there (`a-script-nothing-linted`).
+ * does not look inside backticks. ShellCheck does, and named both on its first
+ * run (`a-script-nothing-linted`).
  *
  * These tests run the real script with `curl` and `docker` stubbed on PATH, in
  * a COPY of deploy/compose so nothing here can write to the repository's .env.

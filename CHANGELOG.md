@@ -89,6 +89,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pieces of that text were run as commands and not printed, so it had two holes in it, under three
   errors of bash's.
 
+- **The index of lessons is the same in the middle of a merge** (0163 T13). Regenerated while files
+  were still in conflict, as `AGENTS.md` asks, `docs/LESSONS.md` left those files out, and CI was
+  red on it after the merge was committed.
+
 - **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
   noted *no date* and was green, and on that date every Microsoft connection would have failed its
   next token refresh. Now the run fails, and its issue says which repository variable to set
