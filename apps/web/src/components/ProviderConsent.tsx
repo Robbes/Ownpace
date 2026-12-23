@@ -61,6 +61,19 @@ import { isSelfHost } from '../services/edition.ts';
 import { Hint } from './Hint.tsx';
 import LegalLinks from './LegalLinks.tsx';
 
+/**
+ * WHICH DOOR ASKED, BY PROVIDER (2026-12-23).
+ *
+ * Every door on the page that offers a provider's consent listens for its
+ * window's answer: each Google row on Accounts, and the form for a new account.
+ * Each of them took it. That filled a box nobody saw; since a landed consent is
+ * stored at once, it would store one person's sign-in on every account of that
+ * provider. A consent's window is one per provider (`consentWindowName`), so
+ * its answer is the last door's that sent it anywhere: by its button, or by the
+ * link it offered where the browser opened no window.
+ */
+const askedBy = new Map<string, object>();
+
 /** A consent address no window was opened for, and when it was pressed for. */
 export interface UnopenedConsent {
   readonly url: string;
@@ -101,10 +114,18 @@ export interface ProviderConsent {
   readonly facesMissing: boolean;
   readonly accountMissing: boolean;
   readonly start: () => Promise<void>;
+  /** The link to the provider's page was tapped: its answer is this door's (`askedBy`). */
+  readonly followed: () => void;
+  /**
+   * What the landed token was used for is known: the line that says it is being
+   * saved and tested goes, and the door says how it went.
+   */
+  readonly settled: () => void;
   /**
    * Put the ticks back where the door started them (`fixedDomains`,
-   * `initialDomains`, or none) and forget what came back. The door calls it
-   * when its question changes, and when it is shown again, so an old refusal
+   * `initialDomains`, or none) and forget what came back, and what was asked:
+   * a consent that lands after it is not this door's any more. The door calls
+   * it when its question changes, and when it is shown again, so an old refusal
    * is not drawn (and announced) as a new one (0145 T4, `ConsentNote`).
    */
   readonly reset: () => void;
@@ -233,7 +254,9 @@ export function useProviderConsent(opts: {
   // The popup hands the token back over postMessage — same origin, the flow's
   // own shape, a non-empty token. THIS kind's provider is read at the moment a
   // message lands: a Google popup left open behind a Dropbox form must not
-  // hand its token to Dropbox's box.
+  // hand its token to Dropbox's box. And only the door that asked takes it, once
+  // (`askedBy`).
+  const door = React.useRef({}).current;
   const providerRef = React.useRef(provider);
   providerRef.current = provider;
   const onTokenRef = React.useRef(onToken);
@@ -246,17 +269,24 @@ export function useProviderConsent(opts: {
       if (p === undefined) return;
       if (!data || data.type !== `ownpace-${p}-consent`) return;
       if (typeof data.refreshToken !== 'string' || data.refreshToken.length === 0) return;
+      if (askedBy.get(p) !== door) return;
+      askedBy.delete(p);
       onTokenRef.current(data.refreshToken);
       setNote('received');
       setLanded((n) => n + 1);
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, []);
+  }, [door]);
+
+  const followed = () => {
+    if (provider !== undefined) askedBy.set(provider, door);
+  };
 
   const start = async () => {
     setNote(null);
     setUnopened(null);
+    followed();
     let consentWindow: ConsentWindow | null = null;
     try {
       // ONE ASK PER PROVIDER, off a table rather than a `?:` chain (workplan
@@ -330,7 +360,10 @@ export function useProviderConsent(opts: {
     }
   };
 
+  const settled = () => setNote((n) => (n === 'received' ? null : n));
+
   const reset = () => {
+    if (provider !== undefined && askedBy.get(provider) === door) askedBy.delete(provider);
     setPicked(null);
     setNote(null);
     setRedirect(null);
@@ -356,6 +389,8 @@ export function useProviderConsent(opts: {
     facesMissing,
     accountMissing,
     start,
+    followed,
+    settled,
     reset,
     landed,
     words,
@@ -584,7 +619,9 @@ export const ConsentWindowLink: React.FC<{
   readonly provider: string | undefined;
   /** The consent address no window was opened for, and its press; or null. */
   readonly unopened: UnopenedConsent | null;
-}> = ({ provider, unopened }) => {
+  /** The link was tapped, and its consent is still good. */
+  readonly onFollow?: () => void;
+}> = ({ provider, unopened, onFollow }) => {
   const t = useT();
   const [expired, setExpired] = React.useState<UnopenedConsent | null>(null);
   React.useEffect(() => {
@@ -616,7 +653,10 @@ export const ConsentWindowLink: React.FC<{
         rel="opener"
         className="break-all underline hover:no-underline"
         onClick={(event) => {
-          if (Date.now() - unopened.pressedAt < CONSENT_STATE_TTL_MS) return;
+          if (Date.now() - unopened.pressedAt < CONSENT_STATE_TTL_MS) {
+            onFollow?.();
+            return;
+          }
           event.preventDefault();
           setExpired(unopened);
         }}
@@ -724,7 +764,9 @@ export const ProviderConsentPanel: React.FC<{
         tokenInView={tokenInView}
       />
       <ConsentNote note={consent.note} />
-      {consent.note !== 'received' && <ConsentWindowLink provider={consent.provider} unopened={consent.unopened} />}
+      {consent.note !== 'received' && (
+        <ConsentWindowLink provider={consent.provider} unopened={consent.unopened} onFollow={consent.followed} />
+      )}
       {consent.redirect && consent.note !== 'received' && (
         <p className="mt-1 text-sm text-gray-500">
           {words('redirectUri')}{' '}

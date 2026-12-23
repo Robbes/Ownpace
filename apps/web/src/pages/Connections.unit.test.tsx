@@ -684,8 +684,8 @@ describe('replacing credentials', () => {
   it('runs the consent from the rotate panel, and the token lands in its own box', async () => {
     // The whole point: the button is not decoration. It asks the provider,
     // opens the popup, and the token the popup posts back fills the SAME box
-    // a pasted one fills (ADR-0037) — so Check and replace then has something
-    // to send.
+    // a pasted one fills (ADR-0037), and is stored from there at once
+    // (`a-reconnect-that-stores-what-it-was-given.unit.test.tsx`).
     // The MANAGED case, which is the dead end: the deployment carries the
     // Google application, so the person has no pair of their own to run a
     // consent with — this button is the only way to a new token.

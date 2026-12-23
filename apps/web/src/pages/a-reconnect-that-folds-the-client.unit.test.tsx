@@ -25,7 +25,9 @@
  *   or a provider without one), every box stays in view, as before;
  * - a folded box still works: typed into, it keeps its value when the fold
  *   closes, and the consent and *Check and replace* both send it; a token
- *   the consent hands back lands in the folded box, and is sent.
+ *   the consent hands back lands in the folded box, and is sent: at once since
+ *   2026-12-23 (`a-reconnect-that-stores-what-it-was-given`), and, where that
+ *   was refused, again by the button.
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
@@ -249,8 +251,9 @@ describe('a folded box still works', () => {
     });
   });
 
-  it('a token the consent hands back lands in the folded box, and Check and replace sends it', async () => {
+  it('a token the consent hands back lands in the folded box, and Check and replace sends it again when it was refused', async () => {
     list.mockResolvedValue([conn('google')]);
+    rotate.mockResolvedValueOnce({ ok: false, rotated: false, reason: 'Google refused this sign-in.' });
     renderPage('en', 'deployment');
     const row = await reconnect('en');
     const token = boxFor(row, 'en', 'google', 'refreshToken');
@@ -272,11 +275,14 @@ describe('a folded box still works', () => {
       );
     });
 
-    expect(await within(row).findByText(words('en', 'account.consent.received'))).toBeVisible();
+    // Sent at once, and refused: the box keeps it, in its fold.
+    expect(await within(row).findByText('Google refused this sign-in.')).toBeVisible();
+    expect(rotate).toHaveBeenCalledTimes(1);
+    expect(rotate.mock.calls[0]![1]).toMatchObject({ username: ADDRESS, refreshToken: '1//landed' });
     expect(token).toHaveValue('1//landed');
     expect(foldOf(token), 'the token box left its fold').toBe(fold);
     fireEvent.click(within(row).getByRole('button', { name: words('en', 'connections.rotate.save') }));
-    await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
-    expect(rotate.mock.calls[0]![1]).toMatchObject({ username: ADDRESS, refreshToken: '1//landed' });
+    await waitFor(() => expect(rotate).toHaveBeenCalledTimes(2));
+    expect(rotate.mock.calls[1]![1]).toMatchObject({ username: ADDRESS, refreshToken: '1//landed' });
   });
 });
