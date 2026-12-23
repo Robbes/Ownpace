@@ -1130,6 +1130,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/worker/src/jobs/managed-purge-closed.ts`
 
+- [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 
 ### `apps/worker/src/jobs/managed-retention.ts`
@@ -1143,6 +1144,10 @@ reading a file drops off its entry by itself.
 - [a-pass-that-opened-the-owners-pool](../scripts/a-pass-that-opened-the-owners-pool.unit.test.ts) — A PASS THAT OPENED THE OWNER'S POOL (workplan 0138 T4, landed as a ratchet under T0's option (b); the ratchet emptied and deleted by T1 step 2).
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
+
+### `apps/worker/src/jobs/one-organisation-stopped-by-hand.unit.test.ts`
+
+- [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
 
 ### `apps/worker/src/jobs/refuse-internal-addresses.ts`
 
@@ -1288,6 +1293,7 @@ reading a file drops off its entry by itself.
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [a-promise-the-architecture-keeps](../scripts/a-promise-the-architecture-keeps.unit.test.ts) — A PROMISE THE ARCHITECTURE KEEPS (workplan 0142 T8).
 - [a-runbook-for-every-alert](../scripts/a-runbook-for-every-alert.unit.test.ts) — AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan 0142 T6).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
 ### `deploy/compose/box-duties.sh`
@@ -1318,6 +1324,7 @@ reading a file drops off its entry by itself.
 - [a-first-bring-up-of-live](../scripts/a-first-bring-up-of-live.unit.test.ts) — A FIRST BRING-UP OF LIVE (workplan 0132 T1b to T1e, with T2's check and T5).
 - [a-retention-the-bring-up-states](../scripts/a-retention-the-bring-up-states.unit.test.ts) — A RETENTION THE BRING-UP STATES (workplan 0134 T1).
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
 - [one-rule-for-a-release-tag](../scripts/one-rule-for-a-release-tag.unit.test.ts) — ONE RULE FOR A RELEASE TAG, IN TWO SCRIPTS (workplan 0146 T5, 0132 T6 (a) and T1b).
 - [rotate-secret-key](../scripts/rotate-secret-key.unit.test.ts) — THE CREDENTIALS KEY CHANGED, AND THE OLD ONE RETIRED ONLY ONCE NOTHING NEEDS IT (workplan 0186 T5, §6, §7; ADR-0037 decision 4).
@@ -1431,12 +1438,14 @@ reading a file drops off its entry by itself.
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
 - [a-superuser-the-bring-up-would-have-uploaded](../scripts/a-superuser-the-bring-up-would-have-uploaded.unit.test.ts) — A SUPERUSER THE BRING-UP WOULD HAVE UPLOADED (workplan 0138 T3 step 2).
 - [a-switch-the-operator-read-otherwise](../scripts/a-switch-the-operator-read-otherwise.unit.test.ts) — A SWITCH THE OPERATOR READ OTHERWISE (workplan 0167 T7; ADR-0054).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
 - [an-account-nobody-let-in](../scripts/an-account-nobody-let-in.unit.test.ts) — AN ACCOUNT NOBODY LET IN (workplan 0135 T8).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [bootstrap-managed](../scripts/bootstrap-managed.unit.test.ts) — The scripts a managed bring-up cannot get wrong, tested.
 - [demo-hosts-persisted](../scripts/demo-hosts-persisted.unit.test.ts) — THE DEMO'S ADMITTED HOSTS, PERSISTED (workplan 0160, T2b, 2026-11-24).
 - [every-service-somebody-starts](../scripts/every-service-somebody-starts.unit.test.ts) — A SERVICE NOBODY EVER STARTED, TWICE.
@@ -1516,6 +1525,11 @@ reading a file drops off its entry by itself.
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [an-account-nobody-let-in](../scripts/an-account-nobody-let-in.unit.test.ts) — AN ACCOUNT NOBODY LET IN (workplan 0135 T8).
 - [one-copy-before-each-update](../scripts/one-copy-before-each-update.unit.test.ts) — ONE COPY BEFORE EACH UPDATE, AND IT GOES ONCE THE UPDATE IS PROVEN (workplan 0139, *the copy before an update*; the owner's answers rec-copies (a) and rec-drill (a), 2026-09-28; 0132 T6 step 4 and T7).
+
+### `deploy/compose/image-prune.sh`
+
+- [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 
 ### `deploy/compose/job-runner.sh`
 
@@ -1655,6 +1669,7 @@ reading a file drops off its entry by itself.
 - [a-secret-on-a-command-line](../scripts/a-secret-on-a-command-line.unit.test.ts) — A SECRET ON A COMMAND LINE (0006 §AG: an outside, read-only check of 2026-12-22, RSK-11).
 - [a-security-page-that-named-what-had-gone](../scripts/a-security-page-that-named-what-had-gone.unit.test.ts) — A SECURITY PAGE THAT NAMED WHAT HAD GONE (workplans 0158 and 0167, 2026-12-18).
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
@@ -1671,6 +1686,7 @@ reading a file drops off its entry by itself.
 - [an-api-that-runs-as-one-process](../scripts/an-api-that-runs-as-one-process.unit.test.ts) — AN API THAT RUNS AS ONE PROCESS (0006 §AF, question 3: an outside, read-only check of 2026-12-22).
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 - [an-organisation-a-stranger-could-found](../scripts/an-organisation-a-stranger-could-found.unit.test.ts) — AN ORGANISATION A STRANGER COULD FOUND (workplan 0135 T1).
 - [bootstrap-managed](../scripts/bootstrap-managed.unit.test.ts) — The scripts a managed bring-up cannot get wrong, tested.
@@ -1860,6 +1876,12 @@ reading a file drops off its entry by itself.
 - [seed-managed](../scripts/seed-managed.unit.test.ts) — The seed, and the password the volume never heard of.
 - [two-stacks-on-one-box](../scripts/two-stacks-on-one-box.unit.test.ts) — TWO STACKS ON ONE BOX, AND EVERY NAME FOLLOWS ITS PROJECT (workplan 0132 T1, D7, D9).
 
+### `deploy/compose/settings-check.sh`
+
+- [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
+- [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+
 ### `deploy/compose/setup-managed-demo.sh`
 
 - [a-demo-nextcloud-on-the-stacks-postgres](../scripts/a-demo-nextcloud-on-the-stacks-postgres.unit.test.ts) — A DEMO NEXTCLOUD ON THE STACK'S POSTGRES (workplan 0150; the owner, 2026-09-29: "ok, we'll move to postgres", and of the follow-up: "You take that aswell").
@@ -1933,6 +1955,7 @@ reading a file drops off its entry by itself.
 - [a-service-that-phones-home](../scripts/a-service-that-phones-home.unit.test.ts) — A SERVICE THAT PHONES HOME.
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 
 ### `deploy/compose/smoke-managed.sh`
 
@@ -1991,6 +2014,7 @@ reading a file drops off its entry by itself.
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts) — A SIGN-IN BUTTON ADDED BY HAND (workplan 0140 T10, the follow-up its Status of 2026-10-21 left open).
 - [a-sign-in-page-in-our-own-words](../scripts/a-sign-in-page-in-our-own-words.unit.test.ts) — A SIGN-IN PAGE IN OUR OWN WORDS (workplan 0135 T6): the languages, and the mails.
 - [a-stack-that-names-its-mode](../scripts/a-stack-that-names-its-mode.unit.test.ts) — A STACK THAT NAMES ITS MODE (workplan 0132 T4; the owner, 2026-10-04: the OTA stack runs *"Development, said explicitly"*).
@@ -1999,6 +2023,7 @@ reading a file drops off its entry by itself.
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [a-way-back-before-every-upgrade](../scripts/a-way-back-before-every-upgrade.unit.test.ts) — A WAY BACK BEFORE EVERY UPGRADE: the dump an identity provider upgrade needs was four commands pasted from a chat (workplan 0135 T7, *Before an upgrade*).
 - [an-account-nobody-let-in](../scripts/an-account-nobody-let-in.unit.test.ts) — AN ACCOUNT NOBODY LET IN (workplan 0135 T8).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [bootstrap-managed](../scripts/bootstrap-managed.unit.test.ts) — The scripts a managed bring-up cannot get wrong, tested.
 - [demo-hosts-persisted](../scripts/demo-hosts-persisted.unit.test.ts) — THE DEMO'S ADMITTED HOSTS, PERSISTED (workplan 0160, T2b, 2026-11-24).
 - [idp-wiring](../scripts/idp-wiring.unit.test.ts) — The identity provider's wiring (ADR-0042), checked where it is checkable.
@@ -2086,6 +2111,7 @@ reading a file drops off its entry by itself.
 - [a-site-a-teardown-removed](../scripts/a-site-a-teardown-removed.unit.test.ts) — A SITE ANOTHER STACK'S TEARDOWN DELETED.
 - [an-idp-nobody-was-watching](../scripts/an-idp-nobody-was-watching.unit.test.ts) — AN IDENTITY PROVIDER NOBODY WAS WATCHING.
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [an-nginx-that-carries-only-what-it-loads](../scripts/an-nginx-that-carries-only-what-it-loads.unit.test.ts) — AN NGINX THAT CARRIES ONLY WHAT IT LOADS (workplan 0146 T12a).
 - [an-nginx-upstream-has-not-rebuilt](../scripts/an-nginx-upstream-has-not-rebuilt.unit.test.ts) — AN NGINX UPSTREAM HAS NOT REBUILT (workplan 0119, 2026-12-02, for alpha.28; the owner's decision of that day, "Scan 1: a"): the website's nginx carried seven high findings, every one fixed in Alpine, because it ran upstream's image as it…
 - [exposure-check](../scripts/exposure-check.unit.test.ts) — THE EXPOSURE CHECK ON THE MACHINE (workplan 0132 T3 (b)).
@@ -2178,6 +2204,7 @@ reading a file drops off its entry by itself.
 - [an-alpha-both-halves-know-about](../scripts/an-alpha-both-halves-know-about.unit.test.ts) — AN ALPHA BOTH HALVES KNOW ABOUT (workplan 0131 T1).
 - [an-appliance-with-nothing-to-exec](../scripts/an-appliance-with-nothing-to-exec.unit.test.ts) — AN APPLIANCE WITH NOTHING TO EXEC (workplan 0119 §3 item 12; the owner's decision of 2026-11-03: the shell goes, the image and the compose healthcheck together, in alpha.5).
 - [an-image-nobody-scanned](../scripts/an-image-nobody-scanned.unit.test.ts) — AN IMAGE NOBODY SCANNED: no container image the stacks run was ever looked inside (workplan 0146 T8, the scan half, 2026-10-22).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 - [the-mail-the-api-could-not-send](../scripts/the-mail-the-api-could-not-send.unit.test.ts) — THE MAIL THE API COULD NOT SEND.
 
 ### `deploy/selfhost/config/mapping.json.example`
@@ -2415,8 +2442,10 @@ reading a file drops off its entry by itself.
 
 - [a-connection-the-docs-did-not-know-about](../scripts/a-connection-the-docs-did-not-know-about.unit.test.ts) — A SENTENCE IN A DOCUMENT HAS NOTHING CHECKING IT, and this one was wrong for a month.
 - [a-database-that-counts-its-queries](../scripts/a-database-that-counts-its-queries.unit.test.ts) — A DATABASE THAT COUNTS ITS QUERIES (workplan 0143 T8).
+- [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
 - [a-journal-that-outlived-the-container](../scripts/a-journal-that-outlived-the-container.unit.test.ts) — A JOURNAL THAT OUTLIVED THE CONTAINER (the owner, 2026-09-28, ops-log-driver (a): *"Docker's default, as the text says"*, with the note *"needs checking"*; privacy §9, *Server logs*).
 - [a-password-the-repository-knows](../scripts/a-password-the-repository-knows.unit.test.ts) — A PASSWORD THE REPOSITORY KNOWS (workplan 0132 T2).
+- [a-person-who-asks-what-we-hold](../scripts/a-person-who-asks-what-we-hold.unit.test.ts) — A PERSON WHO ASKS WHAT WE HOLD (privacy §10; workplan 0155 T4).
 - [a-placeholder-with-no-way-to-fill-it](../scripts/a-placeholder-with-no-way-to-fill-it.unit.test.ts) — A PLACEHOLDER WITH NO WAY TO FILL IT.
 - [a-privilege-no-service-uses](../scripts/a-privilege-no-service-uses.unit.test.ts) — A PRIVILEGE NO SERVICE USES (workplan 0119, 2026-11-03; the owner, the same day: "make base images more lean/small and more hardened").
 - [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
@@ -3143,6 +3172,7 @@ reading a file drops off its entry by itself.
 ### `packages/scheduler/src/pg-boss/catalog.ts`
 
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
+- [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
 - [a-pass-that-outlives-its-runner](../scripts/a-pass-that-outlives-its-runner.unit.test.ts) — A PASS MUST STOP ITSELF BEFORE ITS RUNNER STOPS IT (2026-09-08).
 - [smoke-managed-verdict](../scripts/smoke-managed-verdict.unit.test.ts) — What `smoke-managed.sh` is allowed to call a pass.
 
@@ -3465,6 +3495,7 @@ reading a file drops off its entry by itself.
 ### `scripts/a-duty-the-gate-used-to-do.unit.test.ts`
 
 - [a-disk-that-says-it-is-filling](../scripts/a-disk-that-says-it-is-filling.unit.test.ts) — A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T3).
+- [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts) — AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
 
 ### `scripts/a-fifth-domain-the-database-would-refuse.unit.test.ts`
 
@@ -4090,9 +4121,11 @@ reading a file drops off its entry by itself.
 
 ### `site/legal/privacy.md`
 
+- [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
 - [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [an-account-nobody-let-in](../scripts/an-account-nobody-let-in.unit.test.ts) — AN ACCOUNT NOBODY LET IN (workplan 0135 T8).
@@ -4104,9 +4137,11 @@ reading a file drops off its entry by itself.
 
 ### `site/legal/privacy.nl.md`
 
+- [a-deploy-that-checks-itself](../scripts/a-deploy-that-checks-itself.unit.test.ts) — A DEPLOY THAT CHECKS ITSELF (workplan 0187).
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
 - [a-procedure-that-said-no-rotation](../scripts/a-procedure-that-said-no-rotation.unit.test.ts) — A PROCEDURE THAT SAID LESS THAN THE DOCUMENTS BESIDE IT: A KEY WITH NO ROTATION, AND TESTERS TOLD OF A HIGH-RISK BREACH ONLY (workplan 0186, 2026-12-18 and 2026-12-19).
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
+- [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
 - [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 - [a-visit-count-that-kept-the-visitor](../scripts/a-visit-count-that-kept-the-visitor.unit.test.ts) — A VISIT COUNT THAT KEPT THE VISITOR (the owner, 2026-10-05: *"go with GoAccess on the logs and the sentence. id and status we skip for now, no netbird api tokens..."*; privacy §4.5, §5 and §9).
 - [four-changes-that-waited-for-the-lawyer](../scripts/four-changes-that-waited-for-the-lawyer.unit.test.ts) — FOUR CHANGES THAT WAITED FOR THE LAWYER (workplan 0139; the owner, 2026-12-19: *"D: yes and now"*).
@@ -4847,6 +4882,7 @@ Reads:
 - `deploy/compose/own-addresses.sh`
 - `deploy/compose/release-tag.sh`
 - `deploy/compose/rotate-secret-key.sh`
+- `deploy/compose/settings-check.sh`
 - `deploy/compose/setup-zitadel.sh`
 - `deploy/compose/stack-kind.sh`
 - `deploy/compose/www-live.sh`
@@ -4854,6 +4890,8 @@ Reads:
 - `deploy/compose/www.yml`
 - `deploy/runner/install-job-hook.sh`
 - `deploy/runner/job-started.sh`
+- `site/legal/privacy.md`
+- `site/legal/privacy.nl.md`
 
 ### [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts)
 
@@ -4881,6 +4919,7 @@ A DISK THAT SAYS IT IS FILLING, AND DUTIES THAT SAY THEY FAILED (workplan 0142 T
 
 Reads:
 
+- `apps/worker/src/jobs/managed-purge-closed.ts`
 - `deploy/compose/box-checks.sh`
 - `deploy/compose/box-duties.sh`
 - `deploy/compose/copy-before-update.sh`
@@ -4890,7 +4929,9 @@ Reads:
 - `deploy/compose/stack-kind.sh`
 - `deploy/compose/tell-owner.sh`
 - `docs/incident-runbook.md`
+- `docs/operator-runbook.md`
 - `packages/managed/src/offboarding.ts`
+- `packages/scheduler/src/pg-boss/catalog.ts`
 - `scripts/a-duty-the-gate-used-to-do.unit.test.ts`
 - `scripts/a-runbook-for-every-alert.unit.test.ts`
 - `scripts/seed-managed.unit.test.ts`
@@ -5105,6 +5146,7 @@ Reads:
 - `deploy/compose/env-upsert.sh`
 - `deploy/compose/exposure-check.sh`
 - `deploy/compose/idp-strays.sh`
+- `deploy/compose/image-prune.sh`
 - `deploy/compose/job-runner.sh`
 - `deploy/compose/managed.yml`
 - `deploy/compose/own-addresses.sh`
@@ -5112,6 +5154,7 @@ Reads:
 - `deploy/compose/refuse-live-env.sh`
 - `deploy/compose/remove-trigger-plane.sh`
 - `deploy/compose/seed-managed.sh`
+- `deploy/compose/settings-check.sh`
 - `deploy/compose/setup-zitadel.sh`
 - `deploy/compose/site-visits.sh`
 - `deploy/compose/smoke-managed.sh`
@@ -5970,6 +6013,14 @@ Reads:
 
 - `deploy/compose/smoke-managed.sh`
 
+### [a-person-who-asks-what-we-hold](../scripts/a-person-who-asks-what-we-hold.unit.test.ts)
+
+A PERSON WHO ASKS WHAT WE HOLD (privacy §10; workplan 0155 T4).
+
+Reads:
+
+- `docs/operator-runbook.md`
+
 ### [a-pin-that-knows-it-is-behind](../scripts/a-pin-that-knows-it-is-behind.unit.test.ts)
 
 A PIN THAT KNOWS IT IS BEHIND: nothing said when upstream fixed a hole the pinned identity provider still had (workplan 0135 T7 (b)).
@@ -6581,6 +6632,7 @@ AN ALERT NOBODY KNOWS WHAT TO DO ABOUT IS THE NEXT THING TO BE IGNORED (workplan
 
 Reads:
 
+- `apps/worker/src/jobs/one-organisation-stopped-by-hand.unit.test.ts`
 - `deploy/compose/box-checks.sh`
 - `deploy/compose/gatus.yaml`
 - `deploy/compose/tell-owner.sh`
@@ -6843,6 +6895,19 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/stalwart-integration-fix.md`
 - `scripts/a-demo-on-a-real-address.unit.test.ts`
+
+### [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts)
+
+A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
+
+Reads:
+
+- `deploy/compose/env-read.sh`
+- `deploy/compose/managed.yml`
+- `deploy/compose/settings-check.sh`
+- `deploy/compose/stack-kind.sh`
+- `site/legal/privacy.md`
+- `site/legal/privacy.nl.md`
 
 ### [a-shard-nobody-ran](../scripts/a-shard-nobody-ran.unit.test.ts)
 
@@ -7620,6 +7685,23 @@ Reads:
 - `deploy/selfhost/setup-stalwart.sh`
 - `scripts/idp-pin-watch.mjs`
 - `scripts/image-scan.mjs`
+
+### [an-image-nothing-ever-removed](../scripts/an-image-nothing-ever-removed.unit.test.ts)
+
+AN IMAGE NOTHING EVER REMOVED (workplan 0143 T7).
+
+Reads:
+
+- `deploy/compose/box-checks.sh`
+- `deploy/compose/copy-before-update.sh`
+- `deploy/compose/env-read.sh`
+- `deploy/compose/image-prune.sh`
+- `deploy/compose/managed.yml`
+- `deploy/compose/site-visits.sh`
+- `deploy/compose/stack-kind.sh`
+- `deploy/compose/www.yml`
+- `deploy/selfhost/compose.yml`
+- `scripts/a-duty-the-gate-used-to-do.unit.test.ts`
 
 ### [an-image-that-carries-no-list-of-itself](../scripts/an-image-that-carries-no-list-of-itself.unit.test.ts)
 
