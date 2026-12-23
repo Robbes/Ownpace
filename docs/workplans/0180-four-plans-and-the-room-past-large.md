@@ -2,7 +2,11 @@
 
 > **In one line:** The owner decided on 2026-11-24 that there are four plans, Free, Small, Medium and Large, and that past Large is *contact us*: the tables, ids and words in English and Dutch, managed 0069 for a pick of Extra large, and the operator's room past Large for one organisation.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23, records: L2 is merged.** #2417 merged on 2026-12-21 at 19:09 UTC (`33fa9b9d`), once
+the owner had read its Dutch that evening (0139's Status, 2026-12-21), and is in alpha.37, which
+live runs since the morning of 2026-12-22 (0132). L3 stays the owner's.
 
 **2026-12-19: L2 built, not merged.** The owner, asked on 2026-12-19 whether the parked wording
 changes go in now or after the lawyer, answered *"D: yes and now"* (0139's Status, 2026-12-19).
@@ -157,7 +161,7 @@ owner's reading before merge.
 | T6 Words, English and Dutch | builder | ✅ Merged 2026-11-30 (#2260); the owner read the new Dutch that day and approved it as written | Four plans, and *contact us* past Large, on the site, in the app, in the mails and in the guides (`docs/grant-links.md`, `docs/managed-bring-up.md`: as many as your plan runs migrations at the same time). Dutch copy names the plans Gratis, Klein, Middel and Groot (`copy.mjs`'s `tierName`, the app's `tierName`, `tierNameIn` for a mail); the ids and the English names stay. Beside it, `docs/ending-the-alpha.md`'s check 5 says Free's 150 GB, where it said 250 GB. |
 | T7 Tests | builder | ✅ Merged 2026-11-30 (#2260) | Five-tier and `xl` pins moved to four. New: no `xl` in `MANAGED_TIERS`, the site's prices or the API's enums; each route refuses a pick, a yes or a year of `xl`; history with `xl` is read as Large; the room's table, reader, ceilings, grant-link limit and end (`the-room-past-large.unit.test.ts`, `operator-ceilings.unit.test.ts`); 0069 over rows of Extra large; the Dutch names on the Dutch pages. |
 | L1 Narrow the CHECKs to refuse `xl` | builder, operator | ✅ **Merged 2026-12-12** (#2364, managed 0071); decided 2026-12-06 for alpha.32 | The owner, 2026-12-06: *"1 yes"* (Status): in alpha.32's one-way batch with 0173 T2 and 0164 F13, once an operator's read of live and of a copy shows no row holds `xl`. `data_allowance`, `tier_pick`, `contract_withdrawal` and `credit_draw` (managed 0037, 0044, 0049, 0056) accept `xl`. A later migration may narrow each, once live is seen to hold no row naming it, after a copy is taken before that one-way deploy. Until then the readers keep reading `xl` as Large. |
-| L2 The free plan's name in the Dutch terms | owner | 🔨 **Built 2026-12-19**, not merged: the owner, *"D: yes and now"* (Status) | `site/legal/terms.nl.md` says *Gratis* in §6 and §8 since 2026-12-19, in place under 1.0, as nobody has accepted any version (*was:* says *Free* in Dutch text; changing it is a new version of the terms, accepted again by every tester). |
+| L2 The free plan's name in the Dutch terms | owner | ✅ **Built 2026-12-19**, merged 2026-12-21 as #2417 (`33fa9b9d`), in alpha.37: the owner, *"D: yes and now"* (Status) | `site/legal/terms.nl.md` says *Gratis* in §6 and §8 since 2026-12-19, in place under 1.0, as nobody has accepted any version (*was:* says *Free* in Dutch text; changing it is a new version of the terms, accepted again by every tester). |
 | L3 The plan's name on a Dutch invoice line | owner | ⏳ The owner's call | Kept in English with the owner's invoice words of 2026-10-05; the mails say it in Dutch. |
 
 ## 1. What the owner decided on 2026-11-24

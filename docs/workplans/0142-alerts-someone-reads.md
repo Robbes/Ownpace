@@ -5,7 +5,7 @@
 ## Status — 2026-12-23 (update this block at the end of every session)
 
 **2026-12-23, later: an erasure that is overdue is told, and the summary says three things more.**
-Not merged; for the release after T4's. Three facts the machine knew reached nobody.
+Merged in #2495 (`cc0d681f`), for alpha.42, as T4 is. Three facts the machine knew reached nobody.
 
 - **An erasure that is overdue**, every ten minutes. Privacy §9 promises a day. The hourly purge
   (0085) that failed on an organisation, or held back because of a pass it could not ask about, said
@@ -36,10 +36,10 @@ with how to run it. It says that and nothing of what a run found. **The owner's 
 `CLOCK_WATCH_ENTRA_EXPIRES`. Not proven: the watch on a schedule with either; its first run on
 `main` shows it.
 
-**2026-12-23: T4 built, for alpha.42**, next in §4's order after T3; not merged. The jobs run on
-pg-boss since alpha.18, so `box-checks.sh` reads the queue itself, from live's database, and the
-tick and its beat stay as they are: the text under T4 was written for Trigger.dev's
-`queues.retrieve` and T2's row, and is kept as it was.
+**2026-12-23: T4 built, for alpha.42**, next in §4's order after T3; merged as #2479 (`67f12e15`).
+The jobs run on pg-boss since alpha.18, so `box-checks.sh` reads the queue itself, from live's
+database, and the tick and its beat stay as they are: the text under T4 was written for
+Trigger.dev's `queues.retrieve` and T2's row, and is kept as it was.
 
 - **The jobs**, every ten minutes. A queue with a job due for ten minutes or more (what pg-boss
   fetches: created or retry, its start passed, not blocked, its queue not paused), none of whose
@@ -354,14 +354,14 @@ watch's issue reaches the owner (0141, 0146).
 | Task | Status | Notes |
 |---|---|---|
 | T0 The alert channel, and what the alpha promises | ✅ the refusal without `ALERT_ENABLED=true` **done** in #1472, merged 2026-10-04 (`fb5a1336`) (the owner, *"Refuse to deploy"*; *was:* built on branch `claude/ownpace-public-readiness-y7orc6-a-stack-that-names-its-mode`, not merged): `stand-up-live.sh` and `deploy-live.sh` refuse a live `.env` without it; 📋 the channel **Decided 2026-09-27**: e-mail through 0133's relay (open question 1); ⏳ **Owner** for its settings and the test alert; the promise 📋 **Decided 2026-09-24** (D1, D2) | §3. **Alpha minimum.** One channel the owner reads, hosted in the EU: e-mail through 0133's relay, or a chat webhook. One test alert. A sentence for 0139's conditions: best effort, no promised response. |
-| T1 The status page tells the owner when an Ownpace row goes red | 🔨 **Built 2026-09-27**, merged as #1263: e-mail on every Ownpace row, off unless `ALERT_ENABLED`, through the product's relay — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** An `alerting` block in `gatus.yaml`, with an address and a switch, as the Website row already has. Alerts on the Ownpace rows only. The switch is on in live's `.env` and off on the OTA stack. |
-| T2 A tick that says it ran | 🔨 **(a) built 2026-09-27**, merged as #1244: the beat and `GET /api/ready/scheduler`; the Gatus row, on the public page (open question 3), built 2026-09-27, merged as #1252 — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** The tick rewrites one row each minute. `GET /api/ready/scheduler` reads it, and a status row with an alert reads that route. `/api/ready` stays as it is. |
+| T1 The status page tells the owner when an Ownpace row goes red | ✅ **Built 2026-09-27**, merged as #1263: e-mail on every Ownpace row, off unless `ALERT_ENABLED`, through the product's relay — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** An `alerting` block in `gatus.yaml`, with an address and a switch, as the Website row already has. Alerts on the Ownpace rows only. The switch is on in live's `.env` and off on the OTA stack. |
+| T2 A tick that says it ran | ✅ **(a) built 2026-09-27**, merged as #1244: the beat and `GET /api/ready/scheduler`; the Gatus row, on the public page (open question 3), built 2026-09-27, merged as #1252 — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** The tick rewrites one row each minute. `GET /api/ready/scheduler` reads it, and a status row with an alert reads that route. `/api/ready` stays as it is. |
 | T3 The disk, and what grows on it | ✅ **done** in #1664, merged 2026-10-21 (`6bd020f6`): `tell-owner.sh`, `box-checks.sh` every ten minutes (the floor, the duties' dead man's switch, a summary a day), `OnFailure=` on the duties' unit; ⏳ **Owner** installs the units and sends the test mail after the deploy of a tag that carries it — *was:* 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-owner-told`, not merged (2026-10-21); 📋 **Proposed** | §3. After the first invitation; **the first to add** if the owner wants one more. A free-space floor every ten minutes and one summary a day. Also gives 0132 T7's daily duties a voice. What to do about the growth belongs to 0143. |
-| T4 What is waiting: queued runs, pooler waits, recorded failures | 🔨 **built 2026-12-23, for alpha.42**, on pg-boss: `box-checks.sh` tells a stuck queue and clients waiting in the pooler, every ten minutes, and the daily summary counts failed jobs and `app_event`'s warnings and errors (Status) — *was:* 📋 **Proposed** | §3. After the first invitation. Queue counts written with T2's heartbeat, `SHOW POOLS`, and a daily count of 0129's recorded failures. |
+| T4 What is waiting: queued runs, pooler waits, recorded failures | ✅ **Merged 2026-12-23** as #2479 (`67f12e15`), for alpha.42, on pg-boss: `box-checks.sh` tells a stuck queue and clients waiting in the pooler, every ten minutes, and the daily summary counts failed jobs and `app_event`'s warnings and errors (Status) — *was:* 📋 **Proposed** | §3. After the first invitation. Queue counts written with T2's heartbeat, `SHOW POOLS`, and a daily count of 0129's recorded failures. |
 | T5 Something off the machine that can say "down" | 📋 **Proposed**; the host is the owner's | §3. After the first invitation. A second copy of the same `gatus.yaml` on a small EU host, watching the public addresses. Until then, testers are the outside probe (§4). |
-| T6 What to do when an alert or a tester says something is wrong | 🔨 **Built 2026-09-27**, merged as #1252: the runbook with a row per status row, 0143 T2d's step and the hand-over to 0139 T8, linked from the operator runbook, and its guard — *was:* 📋 **Proposed** (D1, D2, D4, D5) | §3. **Alpha minimum.** `docs/incident-runbook.md`: a row for every alert, the steps when a tester reports trouble with their data (with 0143 T2d's step for stopping one organisation), and the hand-over to 0139 T8's breach procedure. |
+| T6 What to do when an alert or a tester says something is wrong | ✅ **Built 2026-09-27**, merged as #1252: the runbook with a row per status row, 0143 T2d's step and the hand-over to 0139 T8, linked from the operator runbook, and its guard — *was:* 📋 **Proposed** (D1, D2, D4, D5) | §3. **Alpha minimum.** `docs/incident-runbook.md`: a row for every alert, the steps when a tester reports trouble with their data (with 0143 T2d's step for stopping one organisation), and the hand-over to 0139 T8's breach procedure. |
 | T7 A lane that checked nothing is not green | ⛔ **Moved 2026-09-24** to 0141 T13(c) | §3. 0141 plans the same change: an unarmed night shows the lane job as skipped. Kept here as a pointer so the number does not move. |
-| T8 The architecture document says what is watched | 🔨 **built 2026-12-23, for alpha.42**, with T4: §19 as two lists, §18's stack an option, and the guard (Status) — *was:* 📋 **Proposed** | §3. After the first invitation, with T1. §18 and §19 say what is built and what is not. |
+| T8 The architecture document says what is watched | ✅ **Merged 2026-12-23** as #2479 (`67f12e15`), for alpha.42, with T4: §19 as two lists, §18's stack an option, and the guard (Status) — *was:* 📋 **Proposed** | §3. After the first invitation, with T1. §18 and §19 say what is built and what is not. |
 | T9 Dashboards, alert rules on stalls, auth failures and throttling, SLOs | 🅿️ **Parked (trigger: the first paying customer, or 0143's capacity measurements exist, whichever comes first)** | §3. 0026 row 19 still holds for everything beyond "has it stopped". |
 
 ## 1. What there is today

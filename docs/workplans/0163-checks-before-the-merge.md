@@ -5,7 +5,7 @@
 ## Status — 2026-12-23 (update this block at the end of every session)
 
 **2026-12-23, later: files that no check read before a merge are read now (T13, new), and the
-integration tests are dealt by the seconds they take (T12).**
+integration tests are dealt by the seconds they take (T12).** Merged in #2495 (`19a80e59`).
 
 - **A guard that was skipped on the change that breaks it.** `detect-changes` left twelve files
   outside the workplans out of its filter, though unit tests read them: `.gitleaks.toml`,
@@ -42,9 +42,11 @@ integration tests are dealt by the seconds they take (T12).**
   after the entry below, the first integration shard took 9 to 11 minutes and the other two 3 to 4:
   vitest deals files by the hash of their paths, and the two that take 260 and 180 seconds fell
   together. `vitest.shards.ts` deals them by their seconds, with no runner more, and the three took
-  5 to 6½ minutes on its own pull request. What is left is waiting for a runner, when other pull
-  requests run too: up to five minutes that evening. `docs/testing.md` has what a run takes, where
-  the time goes, and what would help most next.
+  5 to 6½ minutes on its own pull request, about half of what one runner needed for all. What is
+  left is waiting for a runner, when other pull requests run too: up to five minutes that evening.
+  With this in it, a pull request's CI took 8m06s and 8m47s with nothing beside it (runs #7574 and
+  #7571); that evening, with several running at once, one took 16 to 36 minutes. `docs/testing.md`
+  has what a run takes, where the time goes, and what would help most next.
 
 **2026-12-23: the checks run beside each other (T12, new).** Every merge here waits for CI on a
 branch that has `main` in it, and only one can go at a time, so how long a pull request waits is
@@ -57,7 +59,10 @@ three for each architecture. Its files run one at a time against containers thei
 started, so no shard shares a database with another. A push to `main` keeps each suite in one run,
 under the names Release's preflight reads, and gains the wait alone. New guard:
 `scripts/a-shard-nobody-ran.unit.test.ts` runs the two steps and holds that the shards a pull
-request starts are all of them, and that no two legs upload under one name.
+request starts are all of them, and that no two legs upload under one name. Merged as #2482
+(`27373302`). The first three pull requests after it waited 10m24s, 11m42s and 11m57s for CI, where
+the median of ten before it was 23m43s. A push to `main` took 24m20s at that commit and 20 to 34
+minutes in the four since, where the eight before it took 30 to 39.
 
 **2026-12-12: `hadolint` is a required check.** The owner added it to the repository ruleset that
 holds `main`'s required checks on 2026-12-12, with GitHub Actions as its source; the ruleset, read
@@ -856,8 +861,8 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T9 The O365 lane | builder | ✅ **Decided 2026-11-20** (*"D7: yes"*); ✅ **Merged** as #1980 on 2026-11-21 (`a4e9f331`) | `e2e-o365.yml` deleted, with what §6 D7 lists; 0141's Status of 2026-11-20, last, has the proof. |
 | T10 Finding 7, secrets not compared in constant time | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"Leave that Finding 7 / unfindable for now."*; trigger: the owner takes it up) | No community rule reports it (§4.3). Four candidates fit it, all from the Cirrux change of 2026-11-19, and none compares a secret with a value someone else supplies. |
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
-| T12 The checks run beside each other | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
-| T13 Files no check read before a merge | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23, later) | The change filter selects every file but the workplans, and the unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
+| T12 The checks run beside each other | builder | ✅ **Merged 2026-12-23** as #2482 (`27373302`), the tests dealt by their seconds in #2495 (`19a80e59`) (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
+| T13 Files no check read before a merge | builder | ✅ **Merged 2026-12-23** in #2495 (`19a80e59`) (Status, 2026-12-23, later); ⏳ **Owner**: whether zizmor is a required check | The change filter selects every file but the workplans, and the unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
 
 ## 1. Why
 

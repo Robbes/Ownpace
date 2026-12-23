@@ -11,8 +11,8 @@ sign in on a stack whose gate was green. The smoke's section *signing in by the 
 browser does* (0179 T9) hands the token over through the web's own address, holds the cookie to
 what T2 says of it, reads and changes something with it alone, has another site's change refused
 by its `Sec-Fetch-Site` and by its `Origin`, and signs out: the next read is a 401. The other
-sections sign by header as before. On the branch
-`claude/ownpace-public-readiness-y7orc6-a42-smoke`; not merged, and its managed E2E is owed.
+sections sign by header as before. Merged in #2498, after two green runs of E2E (managed) on the
+real stack that evening (51433328715 and 51439580615).
 
 **2026-12-23, build: the public site sends the app's HSTS (D12), and the app's headers stand in one
 more location, for alpha.42.** The site's nginx (`deploy/compose/www-nginx.conf`) sent no

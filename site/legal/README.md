@@ -360,9 +360,12 @@ its final text carries: an acceptance of draft 1.2 would be recorded as one of f
 review of 2026-09-29). **From then on, a text that changes gets a new number**, in both languages
 and in `LEGAL_VERSIONS`, and every tester is asked again; the guard fails when a final text's words
 change under the same number. This is the owner's rule for the Alpha conditions
-(alpha-version-number (a)), applied to all three. Its other half applies too: while no tester has
-accepted any version, a text stays 1.0 and is edited in place, on the owner's word that no tester has
-accepted (2026-10-14 and 2026-10-21, and 2026-11-22 (privacy only); the comment beside `ACCEPTED_WORDS` records each).
+(alpha-version-number (a)), applied to all three. Its other half applied until the launch on
+2026-12-22: while no tester had accepted any version, a text stayed 1.0 and was edited in place, on
+the owner's word that no tester had accepted (the comment beside `ACCEPTED_WORDS` records each
+time). Since the launch, words that change need a new number, or the owner's recorded decision to
+keep the one they have: `kept`, beside the words in `ACCEPTED_WORDS`, names its day and the file it
+is written in, and the guard fails without it (0139 T3).
 
 **Before the draft markers come off**, some sentences need code, machine or owner steps that are
 not done yet. The markers came off on 2026-10-05, in the owner's final-text pull request, on the

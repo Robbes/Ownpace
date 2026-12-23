@@ -4,11 +4,12 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
-**2026-12-23: `after` also holds the settings to the privacy policy.** Not merged. `after` has a
-21st check, `settings`: `settings-check.sh` (0139), which compares what the api and the worker run
-with against the policy of the tag. `STOP settings: not as published: OWNPACE_STAGE (api)` names the
-setting and its container, and -v says why, never its value. The same script is a daily duty. The
-guard runs the real one, on the repository's own policy, and gains a case (48 cases).
+**2026-12-23: `after` also holds the settings to the privacy policy.** Merged in #2495 (`cc0d681f`).
+`after` has a 21st check, `settings`: `settings-check.sh` (0139), which compares what the api and
+the worker run with against the policy of the tag.
+`STOP settings: not as published: OWNPACE_STAGE (api)` names the setting and its container, and -v
+says why, never its value. The same script is a daily duty. The guard runs the real one, on the
+repository's own policy, and gains a case (48 cases).
 
 **2026-12-23: `before` knows a kept copy's last day.** On that day the daily duties fail on `copies`
 to say so, and the take refuses every update. `before` said *"the last run failed: copies"* and

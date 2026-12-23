@@ -82,7 +82,7 @@ waarschijnlijk nog niet op de lijst van testgebruikers bij Google: mail het naar
 support@ownpace.eu, en probeer het opnieuw na ons antwoord.* It says *waarschijnlijk* because
 Google's page opens with the same words for other causes, as seen on 2026-09-01
 (`google-consent.ts`). `AlphaGoogleLine.unit.test.tsx` holds the sentence in both languages, in the
-section the link opens. The owner reads the Dutch in the pull request.
+section the link opens. The owner's read of the Dutch is open.
 
 **2026-12-21: the guide's bullet on who takes part says the conditions' §1 (T1).** The guide's
 bullet under *Wat de Alpha is* / *What the Alpha is* still said *Alleen voor huishoudens* / *Households
@@ -949,7 +949,7 @@ Everything a tester reads is written in Dutch first and translated into English 
 | T5 A destination that is not empty | ✅ **The advice, before, done** in #1439, merged 2026-10-04 (`d7ffc16e`): T1's guide, *Voordat u begint*, in both languages; 📋 **Proposed** (the confirm screen, after) — *was:* 📋 **Proposed** | §3. The advice goes into T1 (**before**). The confirm screen names what adoption means later, and an IMAP target's exception (**after**). |
 | T6 A person to write to, before and after sign-in | (a) ✅ **done** in #1269, merged 2026-09-28 (`b2703c6f`); live shows it once `VITE_SUPPORT_EMAIL` is in its `.env` and its web image is rebuilt, and since 2026-11-30 (✅ merged 2026-11-30 as #2246, `dd06d59f`; corrected 2026-12-18, 0147 T3 — *was:* 🔨 on branch `claude/ownpace-public-readiness-y7orc6-a24-support-address`, not merged) `deploy-live.sh` and `stand-up-live.sh` refuse live's `.env` while it is empty or not one address (Status, 2026-11-30; the owner, 2026-11-29: *"support yes"*). (c), the GitHub chooser, ✅ **done** in #1600, merged 2026-10-16 (`8a9a269c`) — *was:* (c) built 2026-10-16 (Status), not merged; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-person-to-write-to`, not merged (2026-09-28); 📋 **Proposed**; the address ⏳ **Owner** (T0) | §3. A support line on the pages outside the app, and in the sidebar when the report form is off. The GitHub chooser gets a route for the hosted service. The report form's settings reach the API since #1148 (2026-09-24) (§1). **Before the first invitation.** |
 | T7 *Request access* on the sign-in page | ✅ **done** in #1213, merged 2026-09-27; *was:* 📋 **Proposed** (D3) | §3. One link under the sign-in button, in the reader's language. **Before the first invitation.** |
-| T8 An owner can close their organisation from the screen | 🔨 **Built 2026-12-23**, for alpha.42; the owner's read of its Dutch is open — *was:* 📋 **Proposed** | §3. The last section of the Team page for the owner, one line at the top of every page for every member, `GET /api/tenants/:tenantId/closure`, and a mail to the operator, who takes the two steps by hand. The operator's own path and the identity provider's account are 0139 T7's. |
+| T8 An owner can close their organisation from the screen | 🔨 **Built 2026-12-23**, merged in #2487 (`6816a059`), for alpha.42; the owner's read of its Dutch is open — *was:* 📋 **Proposed** | §3. The last section of the Team page for the owner, one line at the top of every page for every member, `GET /api/tenants/:tenantId/closure`, and a mail to the operator, who takes the two steps by hand. The operator's own path and the identity provider's account are 0139 T7's. |
 
 ## 1. What there is today
 

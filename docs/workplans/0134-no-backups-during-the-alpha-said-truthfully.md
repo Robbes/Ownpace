@@ -21,9 +21,12 @@ the one in use is only read, and on live it is refused (0139, rec-drill (a)).
   single breaks of the script that each turn one red; and the script run on a local PostgreSQL 16
   with both chains applied, in 2 to 3 s: with rows written and deleted meanwhile, with a row, a
   table and a migration's record taken from the restore, with a dump cut short, and killed
-  halfway. **Not proved yet:** the real stack, on PostgreSQL 18 and with its own size of database.
-- On the branch `claude/ownpace-public-readiness-y7orc6-a42-smoke`, one pull request with 0179's
-  T9 and T10; not merged, and its managed E2E is owed.
+  halfway.
+- **Proved on the real stack**, on PostgreSQL 18, by two green runs of E2E (managed) that evening
+  (51433328715 and 51439580615): every table with as many rows as when it was dumped, and nothing
+  for either migration chain to do. The step took 7 s in each. The gate's database is a small one,
+  so how long a large one takes is not known.
+- Merged in #2498, with 0179's T9 and T10 (#2496).
 
 **2026-12-23: a rollback that goes through again, a copy's last day said for what it is, and the
 testers told what a rollback undoes.** Four things about the copy made before an update were wrong
@@ -484,7 +487,7 @@ runbook's recipe and `docs/deployment.md` as fixed in #1137.
 | T2 The alpha conditions say it, in Dutch first | ✅ **Done**: the paragraph is the Alpha conditions' §6 in both languages, the copy before an update and its 7 days in it (`site/legal/alpha.nl.md`:93, `site/legal/alpha.md`:291), final in #1532, merged 2026-10-07 (`6fa314a1`), on live since 2026-10-28 (0139 T10); the lawyer's pass is before the first paid tier (0139 T1); corrected 2026-11-01 — *was:* 📋 **Decided 2026-09-24** (D1, D2, D3); one sentence added 2026-09-28 for the dump before each deploy (open question 1 (b)) | §3. A paragraph drafted here for 0139's lawyer's pass. 0131 T1's note carries the short form. *(2026-10-04: since the owner's welcome (0131 D4's amendment), both Alpha mails carry the short form, and the conditions §6 the full one. The tester guide names the one copy before an update, but not its 7 days. The note is the owner's welcome only.)* *(2026-11-08: the guide says its 7 days too, in §6's words; Status.)* |
 | T3 What a lost machine costs, written down | ✅ **done** in #1238, merged 2026-09-27: the runbook's section, ADR-0020 amended, the downgrade refusal, no squash in the alpha — *was:* 📋 **Proposed** | §3. A runbook section for the owner. ADR-0020's operative rule is amended to what is built. No squash of either migration chain during the alpha. |
 | T4 The keys and the list of testers, once, off the machine | ⏳ **Owner** (recommended); *2026-10-29: not now, the owner's choice during live's alpha.2 checks: "I don't want the env away from [the machine] now" (0139 Status, 2026-10-29)*; *2026-11-29: the list of testers is the support mailbox, kept until the end of the Alpha and 6 months more (the owner: "Yes. The mailbox")* | §3. A copy of live's `.env` that only the owner can open, taken after live's first bring-up (0132 T1b to T1d) and before the first tester connects. The list of testers, because the access queue that holds it would be lost too. |
-| T5 Backups of both databases, encrypted, off the machine, drilled | 🅿️ **Parked (trigger: before the first paying customer, or when the alpha ends, whichever comes first)**; its drill in the managed gate 🔨 built 2026-12-23 for the app's database, not merged (Status) | §3. Both databases and the roles, one retention number for the pruning and the erasure sentence, a restore drill in the managed gate and on live's timer (0132 T7), a dump before each migrating deploy of live (0132 T6), a stated RPO and RTO. The dump before each deploy comes during the alpha already, on the machine (open question 1 (b), 2026-09-28). |
+| T5 Backups of both databases, encrypted, off the machine, drilled | 🅿️ **Parked (trigger: before the first paying customer, or when the alpha ends, whichever comes first)**; its drill in the managed gate ✅ done for the app's database, merged in #2498 (Status, 2026-12-23) | §3. Both databases and the roles, one retention number for the pruning and the erasure sentence, a restore drill in the managed gate and on live's timer (0132 T7), a dump before each migrating deploy of live (0132 T6), a stated RPO and RTO. The dump before each deploy comes during the alpha already, on the machine (open question 1 (b), 2026-09-28). |
 
 ## 1. What there is today
 

@@ -2,7 +2,11 @@
 
 > **In one line:** The screens a gift's giver and recipient see: a free gift becomes a recommendation that lets a person in at once and buys nothing; the code gets a door of its own; the card reads without a screen; the two mails say what happened; the Alpha gets two ceilings; a paid gift code stays as 0172 left it.
 
-## Status — 2026-12-19 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23, records: the entry below is merged.** #2417 merged on 2026-12-21 at 19:09 UTC
+(`33fa9b9d`), once the owner had read its Dutch that evening (0139's Status, 2026-12-21), and is in
+alpha.37, which live runs since the morning of 2026-12-22 (0132).
 
 **2026-12-19: T7's privacy text in place under 1.0, before the lawyer.** The owner, asked on
 2026-12-19 whether the parked wording changes go in now or after the lawyer, answered *"D: yes and
@@ -306,7 +310,7 @@ for that one to be merged (§19, §21).
 | T4 The two mails: what happened, in both languages alike | builder | ✅ Merged, alpha.21 (#2198) | §8. D11 (a), D12 (a). For every request. M. |
 | T5 The giver's page: what it is, and what the other person will read | builder | ✅ Merged, alpha.21 (#2198) | §9. With a link beside the card (D2). M. |
 | T6 Size, contrast and targets on the door and the giver's page | builder | ✅ Merged, alpha.21 (#2198, #2210) | §10. S. |
-| T7 What follows: the site's page, the glossary, the privacy text, the records | builder | 🔨 Merged, alpha.21 (#2198, #2206); the privacy text **built 2026-12-19**, in place under 1.0, before the lawyer, not merged (*"D: yes and now"*) | §11. With each step. S. The privacy text: *"Q1: yes"* (the owner, 2026-11-26), changed in place under 1.0 once the lawyer has read it, as for 0176; #2198's drafts are on the lawyer's list. The owner, 2026-12-19: *"D: yes and now"*, so #2198's drafts go in now, with T9's sentence kept, and §5's sentence on who decides a request follows (Status). |
+| T7 What follows: the site's page, the glossary, the privacy text, the records | builder | ✅ Merged, alpha.21 (#2198, #2206); the privacy text **built 2026-12-19**, in place under 1.0, before the lawyer, merged 2026-12-21 as #2417 (`33fa9b9d`), in alpha.37 (*"D: yes and now"*) | §11. With each step. S. The privacy text: *"Q1: yes"* (the owner, 2026-11-26), changed in place under 1.0 once the lawyer has read it, as for 0176; #2198's drafts are on the lawyer's list. The owner, 2026-12-19: *"D: yes and now"*, so #2198's drafts go in now, with T9's sentence kept, and §5's sentence on who decides a request follows (Status). |
 | T8 Proofs | builder | ✅ Merged, alpha.21 (#2198) | §14. With each step. |
 | T9 Who sent it: the giver's name at the door and in the yes mail | builder | ✅ **Merged 2026-12-12** (#2360, managed migration 0072), for alpha.32; the owner read the Dutch and the privacy sentences on 2026-12-08 (*"2360: ok"*) | The owner, 2026-12-06: *"4 yes"* (Status). 0176's T3, which holds the name, is merged (#2196, alpha.21). §12. Step B. D3 (a). After 0176's T3, which holds the name. M. |
 | T10 What the giver hears: used, and so let in | builder | ✅ Merged, alpha.21 (#2198) | §9. Step A now, in words: under D6 *used* means *let in*, so no column is needed (D8). S. |

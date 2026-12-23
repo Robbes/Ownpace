@@ -4,10 +4,10 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
-**2026-12-23: a member's own Test says a refused sign-in plainly, as the link's page does.** Built,
-in review as a draft pull request. The probe has marked the one case since T3 (`refusedLogin`), and
-only §5.4's route read it: a member who mistyped the same password on the Accounts page or in *Start
-a migration* read *"The server answered 401: …"* or *"The mail server answered: NO
+**2026-12-23: a member's own Test says a refused sign-in plainly, as the link's page does.** Merged
+in #2495 (`d9cb0c05`). The probe has marked the one case since T3 (`refusedLogin`), and only §5.4's
+route read it: a member who mistyped the same password on the Accounts page or in *Start a
+migration* read *"The server answered 401: …"* or *"The mail server answered: NO
 [AUTHENTICATIONFAILED] …"*. Now *"The server did not accept these sign-in details. Check them and
 test again."* / *"De server accepteerde deze inloggegevens niet. Controleer ze en test opnieuw."*
 comes first, in the reader's language, and what the server answered follows as it came

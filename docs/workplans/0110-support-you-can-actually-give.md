@@ -4,12 +4,11 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
-**2026-12-23: a full destination is a category of its own, the thirteenth: `target_full`.** Built,
-in review as a draft pull request. The rule for `quota_exceeded` had no side, so a mailbox with no
-room left (`Quota exceeded`) read as a daily limit: *"It resumes tomorrow on its own — no action
-needed"*, retried at the normal pace. A 507 read `target_refused`, whose sentence offers no room as
-one cause of four. Neither says what the person does next: make room there, or ask that provider
-for more.
+**2026-12-23: a full destination is a category of its own, the thirteenth: `target_full`.** Merged
+in #2495 (`d9cb0c05`). The rule for `quota_exceeded` had no side, so a mailbox with no room left
+(`Quota exceeded`) read as a daily limit: *"It resumes tomorrow on its own — no action needed"*,
+retried at the normal pace. A 507 read `target_refused`, whose sentence offers no room as one cause
+of four. Neither says what the person does next: make room there, or ask that provider for more.
 
 What our connectors get, and what each reads now:
 
@@ -29,8 +28,8 @@ What our connectors get, and what each reads now:
   changed password (`AUTHENTICATIONFAILED`) was `unknown` too; it is `auth_expired` now.
 - **507 is answered once** (`dav-retry.ts`): RFC 4918 §11.5 says it must not be repeated without a
   person's say, and it was sent five times.
-- **The words**, in review with the pull request: `failure.targetFull` and `view.failure.targetFull`,
-  with their Dutch, and *je* for a person's own pages.
+- **The words**: `failure.targetFull` and `view.failure.targetFull`, with their Dutch, and *je* for
+  a person's own pages.
 - **No migration**, as before: the column is `text` and the application owns the vocabulary. Rows
   already written keep the category they were given.
 
