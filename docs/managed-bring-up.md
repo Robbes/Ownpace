@@ -345,7 +345,8 @@ place in the list, never repeating it. Live's `.env` needs the key too.
 `deploy-live.sh` runs `exposure-check.sh` after each deploy of live, and a
 deploy it fails did not take; live's daily duties run it too (*Live's daily
 duties*, below). The same question from outside is the dispatch-only workflow *Exposure probe*
-(`.github/workflows/exposure-probe.yml`), on a GitHub-hosted runner. It needs
+(`.github/workflows/exposure-probe.yml`), on a GitHub-hosted runner, which you run once after each
+deploy of live (*A deploy, step by step*). It needs
 the repository variable `EXPOSURE_PROBE_LIVE_PORTS`, live's `*_PORT` values, and
 takes the machine's own public address from the optional secret
 `EXPOSURE_PROBE_HOST`, kept in the job's environment, `exposure-probe`
@@ -2075,6 +2076,7 @@ down, never the value, and renew 30 days ahead. Set the repository variable
 `CLOCK_WATCH_ENTRA_EXPIRES` to it (`YYYY-MM-DD`; Settings, Secrets and
 variables, Actions, Variables), and the daily *Clock watch*
 (`.github/workflows/clock-watch.yml`) keeps an issue open from 30 days before.
+While it is not set, the watch fails every day and its issue says so.
 It is a date, never the secret: a variable is printed in the log of every run.
 A connection on this registration stores neither half of the pair, so its
 refresh token survives a renewal and nobody has to connect again.
@@ -5414,10 +5416,25 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
    ./deploy/runner/install-job-hook.sh && u="$(systemctl list-unit-files --no-legend 'actions.runner.*' | awk '{ print $1 }')"; [ -n "$u" ] && sudo systemctl start $u
    ```
 
-10. **The hold lifted**, in the app, after looking.
+10. **The outside probe, once**, and green, before the hold is lifted: Actions,
+    *Exposure probe*, Run workflow on `main`, or
+
+    ```bash
+    gh workflow run exposure-probe.yml -f site_name=required -f ota_names=report
+    ```
+
+    `ota_names` is `mesh-only` once *The OTA names on the mesh only*, above, is
+    done. It takes about a minute, and asks from the internet what nothing on
+    this machine can: whether only 443 answers, whether NetBird's sign-in or
+    the form that founds an organisation does, and whether the app's headers
+    arrive as this release states them. What each finding means is in *After
+    the script: the owner's steps*, step 5. Its log is public, so run it when
+    you are there to act on it. The daily *Clock watch* keeps its issue open
+    once the last green run on `main` is older than 14 days.
+11. **The hold lifted**, in the app, after looking.
     `./deploy/compose/deploy-check.sh hold` then says `none open; last lifted
     …`.
-11. **After the first daily duties since the deploy** (13:17 UTC):
+12. **After the first daily duties since the deploy** (13:17 UTC):
     `./deploy/compose/deploy-check.sh afternoon <tag>`. The deploy still the
     one that took, the hold lifted since, the duties passed since, their
     timers and the runner on, its own list this tag's and taken by the runner

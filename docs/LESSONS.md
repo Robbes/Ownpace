@@ -155,6 +155,7 @@ reading a file drops off its entry by itself.
 
 ### `.github/workflows/exposure-probe.yml`
 
+- [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-probe-that-knows-every-port](../scripts/a-probe-that-knows-every-port.unit.test.ts) — A PROBE THAT KNOWS EVERY PORT (workplan 0132 T3 (c)).
 - [a-secret-kept-where-its-job-is](../scripts/a-secret-kept-where-its-job-is.unit.test.ts) — A SECRET KEPT WHERE ITS JOB IS (workplan 0163 T1; the owner's decision D2 of 2026-11-20: move the secrets into GitHub environments, and D7, which took the O365 lane and its seven secrets out).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
@@ -2430,6 +2431,7 @@ reading a file drops off its entry by itself.
 ### `docs/release.md`
 
 - [a-chain-that-only-grows](../scripts/a-chain-that-only-grows.unit.test.ts) — A CHAIN THAT ONLY GROWS: nothing said when pre-release ended, so nothing refused a squash, an edit or a deletion of a migration a release had shipped, and the squash script's own advice was to drop a database that would not start (workpl…
+- [a-clock-that-knows-it-is-running-out](../scripts/a-clock-that-knows-it-is-running-out.unit.test.ts) — A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certificate, the site's `security.txt` or the Microsoft Entra client secret reached its end date.
 - [a-deploy-the-owner-waited-hours-to-prove](../scripts/a-deploy-the-owner-waited-hours-to-prove.unit.test.ts) — A DEPLOY THE OWNER WAITED HOURS TO PROVE (workplan 0132 T9; the owner, 2026-10-28).
 - [a-drill-that-keeps-its-mapping](../scripts/a-drill-that-keeps-its-mapping.unit.test.ts) — The upgrade drill's appliances start with the mapping the drill wrote for them (workplan 0146's Status, 0025 T5).
 - [a-fixable-high-nobody-handled](../scripts/a-fixable-high-nobody-handled.unit.test.ts) — A FIXABLE HIGH NOBODY HANDLED: on 2026-12-02 code scanning held 19 open alerts from the image scan, every one with a fixed version, and nothing would have kept a release from shipping them (workplan 0119; the owner's "Scan 2: a").
@@ -2540,6 +2542,10 @@ reading a file drops off its entry by itself.
 ### `docs/workplans/0139-the-legal-gate-for-the-alpha.md`
 
 - [a-search-kept-past-its-year](../scripts/a-search-kept-past-its-year.unit.test.ts) — A SEARCH KEPT PAST ITS YEAR (privacy §4.5 and §9; the owner's privacy-search-records (a), 2026-09-28: 12 months).
+
+### `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
+
+- [a-version-the-tester-accepted](../scripts/a-version-the-tester-accepted.unit.test.ts) — A VERSION THE TESTER ACCEPTED (workplan 0139 T3).
 
 ### `docs/workplans/README.md`
 
@@ -4494,8 +4500,10 @@ A CLOCK THAT KNOWS IT IS RUNNING OUT: nothing warned before a production certifi
 Reads:
 
 - `.github/workflows/clock-watch.yml`
+- `.github/workflows/exposure-probe.yml`
 - `docs/managed-bring-up.md`
 - `docs/microsoft-setup.md`
+- `docs/release.md`
 - `docs/testing.md`
 - `scripts/clock-watch.mjs`
 - `site/security-txt.mjs`
@@ -7219,6 +7227,7 @@ Reads:
 
 - `apps/api/src/conditions-not-accepted.ts`
 - `apps/web/src/services/legal-links.ts`
+- `docs/workplans/0158-what-a-browser-may-do-with-the-app.md`
 - `packages/managed/src/legal-versions.ts`
 - `site/build.mjs`
 - `site/legal/README.md`
