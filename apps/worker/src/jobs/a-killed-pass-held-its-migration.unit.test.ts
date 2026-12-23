@@ -28,6 +28,12 @@
  * goes on for hours since 2026-12-23, in parts, and shares the provider's rate
  * with the passes beside it (0117 D9), so the tick asks after passes alone.
  *
+ * AND ITS ROW KEEPS WHAT GOT THROUGH. The seconds of a data type were written
+ * when the pass closed its row, which a killed one never does. So a pass whose
+ * mail had copied for half an hour counted as one in which nothing got through,
+ * and the back-off made the next one wait, hours from the sixth, a day from the
+ * twelfth, in a first copy too. Each data type is noted as it ends.
+ *
  * Driven: the task's own run and the tick's own statements over a real ledger
  * (PGlite, both chains), the tick's as the system role with the grants it has.
  *
@@ -56,11 +62,11 @@ const stand = vi.hoisted(() => {
   const s = {
     /** The PGlite driver, handed to the task as its tenant pool. */
     driver: undefined as unknown,
-    /** Asked by the scripted pass as it starts: which runs of the migration are open. */
-    whileCopying: undefined as undefined | (() => Promise<void>),
+    /** Asked by a data type's scripted pass as it starts. */
+    whileCopying: undefined as undefined | ((domain: string) => Promise<void>),
   };
-  const pass = () => async (): Promise<Record<string, number>> => {
-    await s.whileCopying?.();
+  const pass = (domain: string) => async (): Promise<Record<string, number>> => {
+    await s.whileCopying?.(domain);
     return { collectionsListed: 1, scanned: 0, created: 0, updated: 0, adopted: 0, skipped: 0 };
   };
   return { s, pass };
@@ -75,11 +81,11 @@ vi.mock('./task-pools.ts', async (importOriginal) => ({
 // The five passes, scripted. Everything else of core is its own.
 vi.mock('@openmig/core', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openmig/core')>()),
-  runContactSync: stand.pass(),
-  runCalendarSync: stand.pass(),
-  runTaskSync: stand.pass(),
-  runShadowPass: stand.pass(),
-  runFileSync: stand.pass(),
+  runContactSync: stand.pass('contact'),
+  runCalendarSync: stand.pass('calendar'),
+  runTaskSync: stand.pass('task'),
+  runShadowPass: stand.pass('email'),
+  runFileSync: stand.pass('file'),
 }));
 
 // Their builders, which would open a source and a target from stored access.
@@ -298,9 +304,57 @@ describe('a pass the queue starts again after its worker died', () => {
   });
 });
 
-describe('the tick asks the runner after every open row', () => {
-  const closeThem = (runner: JobRunnerPort) => cutOff.closeRunsCutOff(asTheTick, runner, tick.STALE_RUN_AFTER_MS);
+const closeThem = (runner: JobRunnerPort) => cutOff.closeRunsCutOff(asTheTick, runner, tick.STALE_RUN_AFTER_MS);
 
+describe('a pass that is killed while a data type copies', () => {
+  /** The row it leaves, closed by the tick, and how many passes in a row the back-off counts. */
+  async function killedIn(killedDuring: string): Promise<{ gotThrough: string[]; counted: number }> {
+    const inside = new Promise<void>((reached) => {
+      stand.s.whileCopying = (domain) => {
+        if (domain !== killedDuring) return Promise.resolve();
+        reached();
+        // Nothing of the pass runs after this, as when its worker is gone.
+        return new Promise<void>(() => {});
+      };
+    });
+    void aPass(JOB);
+    await inside;
+    const [left] = await openRows();
+    expect(await closeThem(runnerSaying({ [JOB]: 'finished' }))).toBe(1);
+    const row = await rowOf(left!);
+    expect(row).toMatchObject({ status: 'failed', finished_at: null, stats: { cutOff: expect.any(String) } });
+    const [mapping] = await query<{ consecutive_failures: string }>(tick.ACTIVE_MAPPINGS_SQL, [
+      tick.STALE_RUN_AFTER_MS,
+      [...SELF_HEALING_CATEGORIES],
+      FAILURE_WINDOW_MINUTES,
+      [...BILLABLE_RUN_KINDS],
+      [...PASS_RUNNING_STATES],
+      UNREAD_NOTE_PREFIX,
+    ], system);
+    return {
+      gotThrough: Object.keys((row.stats.domainSeconds ?? {}) as Record<string, number>),
+      counted: Number(mapping!.consecutive_failures),
+    };
+  }
+
+  it('says which data types got through before, and is not counted as one in which nothing did', async () => {
+    await query(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1, $2, 'file', true)`, [
+      TENANT,
+      MAPPING,
+    ]);
+    try {
+      expect(await killedIn('file')).toEqual({ gotThrough: ['contact'], counted: 0 });
+    } finally {
+      await query(`DELETE FROM scope_selection WHERE mapping_id = $1 AND domain = 'file'`, [MAPPING]);
+    }
+  });
+
+  it('is counted when none did', async () => {
+    expect(await killedIn('contact')).toEqual({ gotThrough: [], counted: 1 });
+  });
+});
+
+describe('the tick asks the runner after every open row', () => {
   it('closes the row of a job that is over, and leaves the row of one that is live', async () => {
     const over = await openRow(3, JOB);
     const live = await openRow(3, ANOTHER_JOB);

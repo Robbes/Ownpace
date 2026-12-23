@@ -278,7 +278,7 @@ export const nl: Record<keyof typeof en, string> = {
   'people.line.lastPass': 'laatste ronde {when}',
   'people.line.leftAsIs': '{count} ongemoeid gelaten',
   'people.line.checkPassed': 'De verificatie is {when} geslaagd',
-  'people.line.waitsForItsTurn': 'Wacht op zijn beurt: de volgende ronde begint vanzelf zodra er plaats is.',
+  'people.line.waitsForItsTurn': 'Wacht op haar beurt: de volgende ronde begint vanzelf zodra er plaats is.',
   'people.line.to': 'naar',
   'people.line.keptForRecent': 'Wordt bijgehouden voor de afgelopen 90 dagen.',
   'people.line.recentFirst': 'Eerst de afgelopen 90 dagen.',

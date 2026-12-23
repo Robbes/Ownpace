@@ -46,7 +46,9 @@
  * **An operator's hold stops the next part too.** A hold is a drain: start
  * nothing new, and deploy once nothing runs. The doors refuse a press; a part
  * is started by no door, so it asks here, and while a hold is open it puts
- * itself back for a few minutes later and reads nothing.
+ * itself back for a few minutes later and reads nothing. So one waits in the
+ * queue for as long as the hold is open, and a deploy does not wait for it: it
+ * counts no job that waits for its time (`deploy/compose/deploy-live.sh`).
  */
 
 // The rule for a host a tenant gives us, on before this run connects anywhere (0136 T1).
@@ -100,6 +102,9 @@ export type ConfirmationJobPayload = z.infer<typeof ConfirmationJobSchema>;
 /** How long a part waits to ask again while an operator's hold is open. */
 export const HELD_AGAIN_SECONDS = 5 * 60;
 
+/** Longer than a job's attempts take together, an hour each, with what they wait for. */
+const ONE_NEXT_PART_WITHIN_SECONDS = 24 * 60 * 60;
+
 // Its pools, from the one module that builds a per-tenant task's (0138 T1):
 // the tenant pool on APP_DATABASE_URL, app_user, under row security, and the
 // audit key's pool of one on the owner's URL. It points this process's sinks
@@ -130,6 +135,11 @@ export const runConfirmationRun = leavesAReference(
           serializeBy: `confirm:${mappingId}`,
           tags: [`tenant:${tenantId}`, `mapping:${mappingId}`],
           ...(startAfterSeconds !== undefined ? { startAfterSeconds } : {}),
+          // One next part a job, however many of its attempts ask: an attempt that
+          // was killed as it closed its row had asked for it already.
+          ...(context.runId !== undefined
+            ? { idempotency: { key: `after:${context.runId}`, ttlSeconds: ONE_NEXT_PART_WITHIN_SECONDS } }
+            : {}),
         },
       );
 

@@ -27,7 +27,9 @@
  *     ever without getting anywhere; one that lost a data type it was reading
  *     fails, rather than calling the read-back done;
  *  6. the list says where the read-back is across its parts, and a row nobody
- *     works at any more is a read-back that was cut off, never one still going.
+ *     works at any more is a read-back that was cut off, never one still going;
+ *     but whoever runs it is asked first, since a next part can wait for longer
+ *     than two hours behind other organisations' parts, or an operator's hold.
  *
  * On a real ledger (PGlite), through the same `withTenant` scopes both editions
  * use. The target is a stand-in, and so is the clock: a read takes a minute.
@@ -47,7 +49,7 @@ import {
   type TenantId,
 } from '@openmig/shared';
 import { confirmationRecorder, readEverythingBack as theWholeReadBack, runConfirmationOver } from './run-confirmation-pass.ts';
-import { latestConfirmationPass, runningConfirmation } from './confirmed-list-read.ts';
+import { latestConfirmationPass, readBackThatIsOver, runningConfirmation } from './confirmed-list-read.ts';
 
 // UUID family 0117d3ad-…, unused elsewhere in the repo.
 const TENANT = '0117d3ad-e29b-41d4-a716-446655440001' as TenantId;
@@ -520,6 +522,54 @@ describe('where the read-back is, as the list and the button read it', () => {
     await q(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
     await openedAgo(121, 'succeeded', inParts({ continues: true }));
     expect(await lastPass()).toMatchObject({ state: 'stopped', because: 'cut-off', startedAt: '2026-12-23T08:00:00.000Z' });
+  });
+
+  it('goes on all the same where whoever runs it says so, who is asked only before it is called cut off', async () => {
+    let asked = 0;
+    const where = async (goesOn: boolean) =>
+      (await latestConfirmationPass({ ...scope(), goesOn: () => Promise.resolve(++asked > 0 && goesOn) })).lastPass;
+
+    for (const [minutes, status, stats] of [
+      // Its next part waits behind other organisations' parts, or a hold.
+      [121, 'succeeded', inParts({ continues: true })],
+      // Its worker died, and the queue has yet to try it again.
+      [61, 'running', inParts()],
+      [61, 'failed', { ...inParts(), cutOff: '2026-12-23T09:00:00.000Z' }],
+    ] as const) {
+      await q(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
+      await openedAgo(minutes, status, stats);
+      expect(await where(true), status).toEqual({ state: 'running', startedAt: '2026-12-23T08:00:00.000Z' });
+      expect(await where(false), status).toMatchObject({ state: 'stopped', because: 'cut-off' });
+    }
+    expect(asked).toBe(6);
+
+    for (const [stats, state] of [
+      [inParts({ continues: true }), 'running'],
+      [inParts(), 'done'],
+    ] as const) {
+      await q(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
+      await openedAgo(5, 'succeeded', stats);
+      expect((await where(true)).state).toBe(state);
+    }
+    expect(asked).toBe(6);
+  });
+
+  it('is over once it read everything or its access ended, and not while a part of it may still come', async () => {
+    expect(await readBackThatIsOver(scope())).toBeUndefined();
+    for (const [status, stats, over] of [
+      ['succeeded', inParts(), 'one'],
+      ['cancelled', inParts(), 'one'],
+      ['succeeded', inParts({ continues: true }), undefined],
+      ['running', inParts(), undefined],
+      // The queue tries it again, and that attempt reads what is left.
+      ['failed', inParts(), undefined],
+      // From before a read-back had parts: no job of it is left.
+      ['succeeded', { itemsProcessed: 4 }, undefined],
+    ] as const) {
+      await q(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
+      await openedAgo(5, status, stats);
+      expect(await readBackThatIsOver(scope()), `${status} ${JSON.stringify(stats)}`).toBe(over);
+    }
   });
 
   it('joins a part that is running, and not one older than its job can be', async () => {

@@ -498,14 +498,16 @@ db_fail() {
   fail "psql's role is not a superuser: row security would hide what it counts"
 }
 
-# The hold, the drain and pg-boss's queue, deploy-live.sh's db_read in rows.
+# The hold, the drain and pg-boss's queue, deploy-live.sh's db_read in rows. The
+# queue is asked in its words, a job that waits for its time left out, and they
+# are written out here: read from a pipe, this has an older release's helpers.
 SQL_HOLD="
 SELECT 'superuser' AS k, (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END FROM pg_roles WHERE rolname = current_user) AS v
 UNION ALL SELECT 'holds', (SELECT count(*)::text FROM platform_pause WHERE ended_at IS NULL)
 UNION ALL SELECT 'hold_age', (SELECT coalesce(floor(extract(epoch FROM now() - max(started_at)))::bigint, -1)::text FROM platform_pause WHERE ended_at IS NULL)
 UNION ALL SELECT 'in_flight', (SELECT count(*)::text FROM run WHERE status = 'running' AND started_at > now() - interval '${STALE_RUN_AFTER_SECONDS} seconds')
 UNION ALL SELECT 'waiting', (SELECT CASE WHEN to_regclass('pgboss.job') IS NULL OR to_regclass('pgboss.schedule') IS NULL THEN '-'
-    ELSE (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM pgboss.job WHERE state IN (''created'', ''retry'', ''active'') AND name NOT IN (SELECT name FROM pgboss.schedule) AND left(name, 10) <> ''__pgboss__''', false, true, '')))[1]::text END)"
+    ELSE (xpath('/row/n/text()', query_to_xml('SELECT count(*) AS n FROM pgboss.job WHERE state IN (''created'', ''retry'', ''active'') AND NOT (state = ''created'' AND start_after > now()) AND name NOT IN (SELECT name FROM pgboss.schedule) AND left(name, 10) <> ''__pgboss__''', false, true, '')))[1]::text END)"
 SQL_CHAINS="
 UNION ALL SELECT 'ledger', (SELECT coalesce(max(version), '-') FROM schema_migrations)
 UNION ALL SELECT 'managed', (SELECT CASE WHEN to_regclass('public.managed_schema_migrations') IS NULL THEN '-'

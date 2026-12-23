@@ -18,11 +18,15 @@
  *    `too_large` decision, with the sentence, and every other file is copied;
  *  - a pass that finishes the file, or fails it, begins the count again, and so
  *    does *Try again*;
- *  - a file that had less than half an hour of a pass, and a pass that ended
- *    before its hour (a deploy), count for nothing;
- *  - a pass with no deadline, as on the appliance, refuses nothing.
+ *  - a pass the file began late in, behind the mail's first copy or behind other
+ *    files, and a pass that ended before its hour (a deploy), count for nothing;
+ *  - a pass with no deadline, as on the appliance, refuses nothing;
+ *  - four files that hold each other up go one at a time, and are copied.
  *
- * It failed before: the fourth pass started the file again.
+ * It failed before: the fourth pass started the file again. And the first rule
+ * counted a file by how long it had been copying, so one that needed 36 minutes
+ * was given up on while the mail was in its first copy, and four that shared the
+ * connection were given up on together (found in review, the same day).
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -51,7 +55,7 @@ const THE_HOUR = 59.5 * MINUTE;
 interface AFile {
   readonly path: string;
   readonly size?: number;
-  /** How long the destination takes for it. */
+  /** How long the destination takes for it, by itself. */
   readonly minutes: number;
   /** The destination refuses it at the end of that. */
   readonly refused?: true;
@@ -67,11 +71,18 @@ function world() {
   /** Each copy begun, in every pass together. */
   const begun: string[] = [];
 
-  /** One pass over `files`: what it answered, or `gone` when it was still going at its end. */
+  /**
+   * One pass over `files`: what it answered, or `gone` when it was still going at its end.
+   * `filesFrom`: how far into it the files' turn comes, after the other data types.
+   * `oneLine`: what is copied at the same time shares the connection.
+   */
   async function pass(
     files: readonly AFile[],
-    opts: { endsAfter?: number; deadline?: boolean } = {},
+    opts: { endsAfter?: number; deadline?: boolean; filesFrom?: number; oneLine?: boolean } = {},
   ): Promise<DomainSyncResult | 'gone'> {
+    const passBegan = Date.now();
+    await vi.advanceTimersByTimeAsync(opts.filesFrom ?? 0);
+    let atOnce = 0;
     const source: FileSource = {
       listFolders: async (): Promise<FileFolder[]> => [{ path: '' }],
       listSince: async () => ({
@@ -89,7 +100,11 @@ function world() {
       upsertFile: async (parentId: string, raw: RawFileItem): Promise<UpsertResult> => {
         begun.push(raw.item.path);
         const file = files.find((f) => f.path === raw.item.path)!;
-        await new Promise((resolve) => setTimeout(resolve, file.minutes * MINUTE));
+        atOnce += 1;
+        for (let left = file.minutes; left > 1e-9; left -= 1 / (opts.oneLine ? atOnce : 1)) {
+          await new Promise((resolve) => setTimeout(resolve, MINUTE));
+        }
+        atOnce -= 1;
         if (file.refused) throw new Error('507 Insufficient Storage');
         return { targetId: `${parentId}:${raw.item.path}`, created: true };
       },
@@ -105,11 +120,11 @@ function world() {
       cursors,
       sourceIsAuthorityOnExistence: true,
       stillTheAuthority: async () => true,
-      ...(opts.deadline === false ? {} : { deadline: passDeadlineFrom(Date.now()) }),
+      ...(opts.deadline === false ? {} : { deadline: passDeadlineFrom(passBegan) }),
     }).then((result) => {
       answered = result;
     });
-    await vi.advanceTimersByTimeAsync(opts.endsAfter ?? THE_HOUR);
+    await vi.advanceTimersByTimeAsync((opts.endsAfter ?? THE_HOUR) - (opts.filesFrom ?? 0));
     // The process is gone, and with it whatever it waited for.
     if (answered === 'gone') vi.clearAllTimers();
     return answered;
@@ -203,7 +218,28 @@ describe('what does not count', () => {
     expect((await w.failures())[0]).toMatchObject({ lastError: '507 Insufficient Storage', needsDecision: false });
   });
 
-  it('a pass in which it had less than half an hour, behind other files', async () => {
+  it("a pass it began in after the mail's half, however long it went on: it is copied once the mail is done", async () => {
+    const w = world();
+    const holiday: AFile = { path: 'Videos/holiday.mov', size: 10 * GB, minutes: 36 };
+    // The mail's first copy takes days: its share of each pass ends near the 26th minute.
+    for (let n = 1; n <= 5; n++) expect(await w.pass([holiday], { filesFrom: 26 * MINUTE }), `pass ${n}`).toBe('gone');
+    expect(w.begun).toHaveLength(5);
+    expect(await w.failures()).toEqual([]);
+    expect(await w.pass([holiday], { filesFrom: 3 * MINUTE })).toMatchObject({ created: 1, needsDecision: 0 });
+  });
+
+  it('for a file that never fits either: only the three passes that began it early are counted', async () => {
+    const w = world();
+    const long: AFile = { path: 'Videos/concert.mov', size: 9 * GB, minutes: 70 };
+    for (let n = 1; n <= 4; n++) await w.pass([long], { filesFrom: 26 * MINUTE });
+    for (let n = 1; n <= 3; n++) expect(await w.pass([long], { filesFrom: 3 * MINUTE }), `early pass ${n}`).toBe('gone');
+    expect(w.begun).toHaveLength(7);
+    expect(await w.failures()).toEqual([]);
+    expect(await w.pass([long], { filesFrom: 3 * MINUTE })).toMatchObject({ created: 0, needsDecision: 1 });
+    expect(w.begun).toHaveLength(7);
+  });
+
+  it('a pass it began late in, behind other files', async () => {
     const w = world();
     const before = (pass: number): AFile[] =>
       [1, 2, 3, 4].map((n) => ({ path: `Videos/${pass}-${n}.mov`, size: GB, minutes: 40 }));
@@ -227,5 +263,33 @@ describe('what does not count', () => {
     for (let n = 1; n <= 4; n++) expect(await w.pass([WEDDING], { deadline: false })).toBe('gone');
     expect(w.begun).toHaveLength(4);
     expect(await w.pass([WEDDING], { deadline: false, endsAfter: 96 * MINUTE })).toMatchObject({ created: 1 });
+  });
+});
+
+describe('files that are copied side by side share the connection', () => {
+  it('four that are too slow together go one at a time, and none is given up on', async () => {
+    const w = world();
+    // 24 minutes each, and 96 for the four at once.
+    const days = [1, 2, 3, 4].map((n): AFile => ({ path: `Videos/day-${n}.mov`, size: 10 * GB, minutes: 24 }));
+    expect(await w.pass(days, { oneLine: true })).toBe('gone');
+    expect(w.begun).toEqual(days.map((d) => d.path));
+    // Now one at a time: two are in, and the third began when the pass was nearly over.
+    expect(await w.pass(days, { oneLine: true })).toBe('gone');
+    expect(w.begun.slice(4)).toEqual([days[0]!.path, days[1]!.path, days[2]!.path]);
+    expect(await w.pass(days, { oneLine: true })).toMatchObject({ created: 2, needsDecision: 0 });
+    expect(w.begun.slice(7)).toEqual([days[2]!.path, days[3]!.path]);
+    expect(await w.failures()).toEqual([]);
+  });
+
+  it('one that is too slow by itself holds nobody else up while it has its passes', async () => {
+    const w = world();
+    const next = (pass: number): AFile[] =>
+      [1, 2, 3].map((n) => ({ path: `Photos/${pass}-${n}.zip`, size: GB, minutes: 40 }));
+    for (let n = 1; n <= 3; n++) {
+      expect(await w.pass([WEDDING, ...next(n)]), `pass ${n}`).toBe('gone');
+      // The three beside it were begun with it, and are in.
+      expect(w.begun.slice(-4)).toEqual([WEDDING.path, ...next(n).map((f) => f.path)]);
+    }
+    expect(await w.pass([WEDDING])).toMatchObject({ needsDecision: 1 });
   });
 });

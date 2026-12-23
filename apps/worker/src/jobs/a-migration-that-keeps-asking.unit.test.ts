@@ -140,6 +140,25 @@ async function failedPass(minutesAgo: number, gotThrough: readonly string[]): Pr
   );
 }
 
+/**
+ * A pass that was killed, as `RunStore.closeCutOff` closes its row: no end that
+ * anybody saw, and the seconds each data type noted before.
+ */
+async function killedPass(minutesAgo: number, gotThrough: readonly string[]): Promise<void> {
+  const stats = {
+    ...(gotThrough.length > 0
+      ? { domainSeconds: Object.fromEntries(gotThrough.map((domain) => [domain, 1500])) }
+      : {}),
+    cutOff: new Date().toISOString(),
+  };
+  await conn.query(
+    `INSERT INTO run (tenant_id, mapping_id, kind, status, started_at, created_at, stats)
+     SELECT $1, $2, 'incremental', 'failed', s, s, $4::jsonb
+       FROM (SELECT now() - ($3::int * interval '1 minute') AS s) t`,
+    [TENANT, MAPPING, minutesAgo, JSON.stringify(stats)],
+  );
+}
+
 async function clearRuns(): Promise<void> {
   await conn.query(`DELETE FROM run WHERE mapping_id = $1`, [MAPPING]);
 }
@@ -311,6 +330,20 @@ describe('one data type that keeps failing does not slow the rest (2026-12-23)',
     for (let n = 12; n >= 1; n--) await failedPass(n * 15, ['email']);
     expect(Number((await ask()).consecutive_failures)).toBe(0);
     expect(await held()).toBe(false);
+  });
+
+  it('nor a migration whose passes are killed once its mail has copied, and slows one whose are killed before', async () => {
+    // A file too large for the worker, say, after half an hour of a first copy's
+    // mail: what the pass had copied is in, and the next one carries on from it.
+    await clearRuns();
+    for (let n = 12; n >= 1; n--) await killedPass(n * 60, ['contact', 'email']);
+    expect(Number((await ask()).consecutive_failures)).toBe(0);
+    expect(await held()).toBe(false);
+
+    await clearRuns();
+    for (let n = 12; n >= 1; n--) await killedPass(n * 60, []);
+    expect(Number((await ask()).consecutive_failures)).toBe(12);
+    expect(await held()).toBe(true);
   });
 
   it('still counts, and still slows, a migration none of whose data types gets through', async () => {

@@ -303,7 +303,8 @@ export const FIRST_COPY_UNFINISHED = `EXISTS (SELECT 1 FROM scope_selection s
  * WHETHER SOME DATA TYPE GOT THROUGH A PASS (2026-12-23), as a SQL condition on
  * a `run` row named `ok`: the pass kept the seconds of at least one data type
  * (`run.stats.domainSeconds`), which `run-delta-sync.ts` writes for a data type
- * whose pass returned and never for one that failed.
+ * whose pass returned and never for one that failed, as each one ends, so a pass
+ * that was killed later has them too.
  *
  * What the back-off counts, and not what the row says. A pass goes on past a
  * data type that failed (0143 T5), and then closes its row `failed`, so the run

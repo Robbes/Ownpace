@@ -145,7 +145,8 @@ export const en = {
   // numbers are the server's, never typed here (`LimitsBeforeStart.tsx`).
   // *Usually*, because a pass somebody starts by hand is not held back.
   'limits.title': 'Limits',
-  'limits.file': 'A file larger than {size} is not copied. You find it under Failures, and copy it by hand.',
+  'limits.file':
+    'A file larger than {size}, or one that takes longer than an hour to copy, is not copied. You find it under Failures, and copy it by hand.',
   'limits.trashAndSpam': 'Mail in Trash and Spam is not copied. Move a message you want to keep to another folder first.',
   'limits.migrations':
     'Your organisation can have {n} migrations at once that are not finished. One migration goes from one old account to one new one, so one person can need more than one.',
@@ -411,7 +412,7 @@ export const nl: Record<keyof typeof en, string> = {
   'confirm.whatMigrates': 'Wat migreert er',
   'limits.title': 'Limieten',
   'limits.file':
-    'Een bestand groter dan {size} wordt niet gekopieerd. U vindt het bij Mislukkingen en kopieert het met de hand.',
+    'Een bestand dat groter is dan {size}, of waarvan het kopiëren langer dan een uur duurt, wordt niet gekopieerd. U vindt het bij Mislukkingen en kopieert het met de hand.',
   'limits.trashAndSpam':
     'E-mail in de prullenbak en in spam wordt niet gekopieerd. Verplaats een bericht dat u wilt houden eerst naar een andere map.',
   'limits.migrations':

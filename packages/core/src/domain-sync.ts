@@ -651,6 +651,12 @@ export interface DomainSyncDeps<Source, Target, Item, Folder extends FolderLike 
   readonly cursors?: CursorStore;
   readonly concurrency?: number;
   /**
+   * Whether this collection's items are taken one at a time instead of
+   * `concurrency` at once: large files that hold each other up
+   * (`SlowFiles.slowTogether`, 0143 T4). Absent, none is.
+   */
+  readonly oneAtATime?: (items: readonly Item[]) => Promise<boolean>;
+  /**
    * The source endpoint's daily download meter (workplan 0090 T4). Absent
    * means no ceiling and no gate. When present, the pass reads it before
    * each fetch and STOPS at zero remaining — a scheduled pause
@@ -1478,6 +1484,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
     ledger,
     cursors,
     concurrency = DEFAULT_CONCURRENCY,
+    oneAtATime,
     listFolders,
     listSince,
     fetchRaw,
@@ -2476,7 +2483,7 @@ export async function runDomainSync<Source, Target, Item, Folder extends FolderL
       ? ledgerReadAhead(items, naturalKey, (keys) => findMany(tenantId, mappingId, domain, keys), domain)
       : undefined;
 
-    await mapWithConcurrency(items, concurrency, async (item, index) => {
+    await mapWithConcurrency(items, (await oneAtATime?.(items)) ? 1 : concurrency, async (item, index) => {
       // Paused: the rest of this folder's items are tomorrow's work. Not
       // scanned, not failed — they were never looked at. (Items already in
       // flight when the pause lands still finish; the overshoot is bounded

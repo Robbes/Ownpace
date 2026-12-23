@@ -3448,13 +3448,13 @@ steps for a tester's report. The items below are causes it points to.
   it ends, whatever the schedule says. The tick's summary line counts them as `firstCopies`. Once
   every data type has completed a pass the schedule applies again. Three things still hold a first
   copy back: a pass still running (never two at once), the back-off after passes in which nothing
-  got through (`failing-backoff.ts`; a pass that failed on one data type and copied another does
-  not count, since 2026-12-23), and the caps (`MAX_PASSES_IN_FLIGHT`,
-  `MAX_PASSES_PER_ORGANISATION`). Failed items do not keep it going: the pass that parks them still
-  completes. A data type waiting for a provider's daily download ceiling waits until its window
-  resets, and one with a collection its source would not list follows the schedule
-  (`FIRST_COPY_UNFINISHED` in `apps/worker/src/jobs/managed-sync-tick.ts`). The appliance has no
-  pass deadline, so a first copy there runs in one pass however long it takes.
+  got through (`failing-backoff.ts`; since 2026-12-23 a pass that got one data type through does
+  not count, whether it then failed on another or was cut off), and the caps
+  (`MAX_PASSES_IN_FLIGHT`, `MAX_PASSES_PER_ORGANISATION`). Failed items do not keep it going: the
+  pass that parks them still completes. A data type waiting for a provider's daily download ceiling
+  waits until its window resets, and one with a collection its source would not list follows the
+  schedule (`FIRST_COPY_UNFINISHED` in `apps/worker/src/jobs/managed-sync-tick.ts`). The appliance
+  has no pass deadline, so a first copy there runs in one pass however long it takes.
 - **A migration says it waits its turn, or somebody says it does not move:** as many passes run as
   may (`MAX_PASSES_IN_FLIGHT` on the stack, `MAX_PASSES_PER_ORGANISATION` for one organisation), and
   the longest-waiting starts first, on a later minute. The tick's summary line counts them as
@@ -3470,9 +3470,16 @@ steps for a tester's report. The items below are causes it points to.
 - **A read-back goes on for hours:** expected on a large account. *Read everything back* reads in
   parts of 50 minutes, each a `run-confirmation` job and a run row of its own; the next one is put on
   the queue by the one before it. A read-back does not hold the migration's passes, and shares the
-  provider's rate with them. Under the operator's hold a part that runs is waited for as a pass is,
-  and the next one puts itself back every five minutes, so the drain ends and the read-back goes on
-  once the hold is lifted.
+  provider's rate with them. One part runs at a time on the whole stack, so the others wait, and it
+  takes one of the two places the worker has beside its passes (`MAX_PASSES_IN_FLIGHT` + 2). The
+  other serves the tick and a cutover's final sync: while that sync runs too, the next tick starts
+  once a run ends. A read-back is not counted among the passes, on purpose: where one pass at a time
+  may run, it would hold every migration for hours.
+- **A read-back while a deploy's hold is on:** a part that runs is waited for as a pass is, for its
+  hour at most. The next one puts itself back every five minutes. That is a job that waits for its
+  time, which `deploy-live.sh` and `deploy-check.sh` do not wait for: it stays in the queue, and the
+  worker after the deploy takes it, so the read-back goes on within five minutes or so of the hold's
+  end. Its page says that a read-back was cut off only once no part of it waits or runs.
 - **"fail-closed" errors with no tenant context:** expected when a query runs without
   `app.current_tenant` set — that's RLS doing its job, not a bug. The request path must go through
   `withTenantDb`/`withTenant`.

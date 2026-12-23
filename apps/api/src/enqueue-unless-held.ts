@@ -115,7 +115,7 @@ export interface EnqueueAsked {
   /** A duration, as `job-resolution.ts` writes it: `<n>s`, `<n>m`, `<n>h` or `<n>d`. */
   readonly idempotencyKeyTTL?: string;
   /** Hand back a run with this `concurrencyKey` that has not ended, waiting or running, and start none. */
-  readonly joinUnsettled?: boolean;
+  readonly joinUnsettled?: EnqueueOptions['joinUnsettled'];
 }
 
 /**
@@ -311,7 +311,7 @@ export function pgBossOptionsFor(options: EnqueueAsked): EnqueueOptions {
     ...(options.idempotencyKey !== undefined
       ? { idempotency: { key: options.idempotencyKey, ttlSeconds: durationSeconds(options.idempotencyKeyTTL!) } }
       : {}),
-    ...(options.joinUnsettled ? { joinUnsettled: true } : {}),
+    ...(options.joinUnsettled ? { joinUnsettled: options.joinUnsettled } : {}),
     ...(options.tags ? { tags: [...options.tags] } : {}),
   };
 }

@@ -302,10 +302,10 @@
 # a tag from before alpha.16, whose managed.yml has no switch and whose
 # bring-up would start Trigger.dev's plane. The drain also counts pg-boss's
 # jobs created, retrying or active outside the schedule queues and its own
-# `__pgboss__*` queues; a move of pg-boss's version or schema version is
-# one-way; a tag that takes the plane's lines out of managed.yml, or puts
-# alpha.16's and alpha.17's stopped plane back (the way back to alpha.17), is
-# not one-way by itself.
+# `__pgboss__*` queues, but for one that waits for its time (db_read); a move
+# of pg-boss's version or schema version is one-way; a tag that takes the
+# plane's lines out of managed.yml, or puts alpha.16's and alpha.17's stopped
+# plane back (the way back to alpha.17), is not one-way by itself.
 #
 # ONE-WAY OR REVERSIBLE (0146 T5). Before the checkout moves, and again at the
 # end, it says whether the deploy can be undone by deploying a tag this stack
@@ -932,12 +932,13 @@ main() {
     refuse "${in_flight} pass(es) still in flight. Wait until the tick's log says 0 (workplan 0132 T6 step 3), then run this again." \
       "It logs every minute: [sync-tick] holding: … N pass(es) still in flight; the drain is done when that reaches 0."
   fi
-  # pg-boss's own queue (workplan 0167 T7): a job created, retrying or active
-  # outside the schedule queues is work one runner holds that the next may
-  # never run. `-` when the schema holds no pg-boss yet.
+  # pg-boss's own queue (workplan 0167 T7): a job due, retrying or active
+  # outside the schedule queues is work this worker has or is about to take, and
+  # would be cut off in. One that waits for its time is the next worker's
+  # (db_read). `-` when the schema holds no pg-boss yet.
   if [ "$queued" != - ] && [ "$queued" -gt 0 ]; then
     refuse "${queued} pg-boss job(s) still created, retrying or active outside the schedule queues. Wait until none is (the runner that holds them runs them; with the hold on, the tick queues no pass), then run this again." \
-      "They are counted in the schema pgboss: SELECT name, state, count(*) FROM pgboss.job WHERE state IN ('created','retry','active') GROUP BY 1, 2;"
+      "They are counted in the schema pgboss: SELECT name, state, count(*) FROM pgboss.job WHERE state IN ('created','retry','active') AND NOT (state = 'created' AND start_after > now()) GROUP BY 1, 2;"
   fi
   if [ "$age" -lt $((QUIET_MINUTES * 60)) ]; then
     refuse "the hold began $((age / 60)) minute(s) ago. A pass the tick queued just before it is in no count until it starts." \
@@ -1222,6 +1223,15 @@ compose_reports_project() {
 # while the schema pgboss holds no pg-boss yet. Asked through query_to_xml in
 # the CASE's other arm, so that a schema without pg-boss's table is never
 # parsed for it.
+#
+# A JOB THAT WAITS FOR ITS TIME IS NOT COUNTED (2026-12-23): `created`, and its
+# start_after still to come. No process holds it, so replacing the worker cuts
+# nothing off. Its row stays in the queue through the update and a move of
+# pg-boss's schema, as the schedules' own do, and the next worker takes it when
+# its time comes. Under a hold a read-back has one all along: its next part puts
+# itself back every five minutes (run-confirmation.ts), so a count that took it
+# never reached 0, and no deploy could start until the read-back was cancelled.
+# deploy-check.sh asks the queue the same, word for word.
 db_read() {
   "${COMPOSE[@]}" exec -T postgres sh -c 'psql -X -q -At -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"' <<SQL
 SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
@@ -1234,7 +1244,7 @@ SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
            AND started_at > now() - interval '${STALE_RUN_AFTER_SECONDS} seconds') AS in_flight,
        (SELECT CASE WHEN to_regclass('pgboss.job') IS NULL OR to_regclass('pgboss.schedule') IS NULL THEN '-'
                ELSE (xpath('/row/n/text()', query_to_xml(
-                 'SELECT count(*) AS n FROM pgboss.job WHERE state IN (''created'', ''retry'', ''active'') AND name NOT IN (SELECT name FROM pgboss.schedule) AND left(name, 10) <> ''__pgboss__''',
+                 'SELECT count(*) AS n FROM pgboss.job WHERE state IN (''created'', ''retry'', ''active'') AND NOT (state = ''created'' AND start_after > now()) AND name NOT IN (SELECT name FROM pgboss.schedule) AND left(name, 10) <> ''__pgboss__''',
                  false, true, '')))[1]::text END) AS pgboss_waiting;
 SQL
 }

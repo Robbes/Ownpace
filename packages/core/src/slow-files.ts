@@ -10,16 +10,29 @@
  * the next pass, and on every pass after it. Each took its hour, the file never
  * arrived, and nobody was told: a process that is killed records no failure.
  *
- * So shortly before the runner ends the pass, every file that has been copying
- * for half an hour and is not done is noted. The note is taken back when the
- * file ends by itself after all, copied or failed. A file noted in
- * {@link PASSES_A_FILE_GETS} passes is refused on the next one, before a byte is
- * read, and parked for a person (`fileTooSlow`).
+ * So shortly before the runner ends the pass, every file still being copied that
+ * began early in it is noted: it had nearly a whole pass, and that was not
+ * enough. The note is taken back when the file ends by itself after all, copied
+ * or failed. A file noted in {@link PASSES_A_FILE_GETS} passes is refused on the
+ * next one, before a byte is read, and parked for a person (`fileTooSlow`).
  *
  * WHAT DOES NOT COUNT. A pass that something else ended, a deploy or a lack of
- * memory, was ended before the note is written. And a file that came up late in
- * its pass is passed over: it starts sooner in the next one, once the files
- * before it are copied.
+ * memory, was ended before the note is written. And a file that came up later in
+ * its pass is passed over, since what was before it will be done one day. Other
+ * files are, by the next pass. The mail is not: during its first copy it takes
+ * half of every pass, for days, so the files begin near the 26th minute each
+ * time. Counted by how long it had been copying, half an hour, a file that needs
+ * 36 minutes was given up on there, and it is in with the first pass after the
+ * mail's (found in review, 2026-12-23). What stays: where the other data types
+ * take more than the first quarter of an hour of every pass for good, a file
+ * that never fits is tried on, as it was before this.
+ *
+ * SIDE BY SIDE. Up to four files of a folder are copied at once and share the
+ * connection, so four large ones can each be too slow beside the others and
+ * quick enough alone. Once two or more of a folder have been noted, its files
+ * are copied one at a time (`slowTogether`), until those are in or given up on.
+ * One noted by itself keeps the others beside it: they were not what held it up,
+ * and they need not wait for it.
  *
  * WHERE THE NOTE IS KEPT: among the migration's cursors, under a key no
  * collection can have, as a bin's scan keeps its place
@@ -44,8 +57,8 @@ import { fileTooSlow } from './largest-file.ts';
 /** In how many passes a file may be cut off before a person decides. */
 export const PASSES_A_FILE_GETS = 3;
 
-/** A file that had less of a pass than this has not been shown to be too slow. */
-const A_FAIR_TURN_MS = PASS_HARD_LIMIT_MS / 2;
+/** A file that began later in its pass than this has not been shown to be too slow. */
+const AN_EARLY_START_MS = PASS_HARD_LIMIT_MS / 4;
 
 /**
  * How long before the pass's hard limit the note is written. The worker ends a
@@ -71,9 +84,11 @@ export class SlowFiles {
   readonly #deps: SlowFilesDeps;
   readonly #now: () => number;
   readonly #timer: ReturnType<typeof setTimeout> | undefined;
+  /** A file that began by then had nearly all of this pass. */
+  readonly #early: number = 0;
   /** When each file now being read or written began, by its natural key. */
   readonly #copying = new Map<string, number>();
-  /** In how many passes each was cut off. Read once, at the pass's first file. */
+  /** In how many passes each was cut off. Read once a pass. */
   #cutOff: Promise<Map<string, number>> | undefined;
   /** The record's writes, one after another: files are copied side by side, and share it. */
   #writing: Promise<void> = Promise.resolve();
@@ -82,9 +97,24 @@ export class SlowFiles {
     this.#deps = deps;
     this.#now = deps.now ?? Date.now;
     if (deps.deadline === undefined || !deps.cursors) return;
-    const noteAt = deps.deadline + (PASS_HARD_LIMIT_MS - PASS_SOFT_DEADLINE_MS) - NOTED_BEFORE_THE_LIMIT_MS;
+    // The files are the last data type of a pass, so their deadline is its own.
+    const passBegan = deps.deadline - PASS_SOFT_DEADLINE_MS;
+    this.#early = passBegan + AN_EARLY_START_MS;
+    const noteAt = passBegan + PASS_HARD_LIMIT_MS - NOTED_BEFORE_THE_LIMIT_MS;
     this.#timer = setTimeout(() => void this.#noteTheUnfinished(), Math.max(0, noteAt - this.#now()));
     this.#timer.unref?.();
+  }
+
+  /**
+   * Whether these files are copied one at a time: passes before this one were
+   * ended while two or more of them were being copied, and none has had its
+   * passes yet.
+   */
+  async slowTogether<T>(files: readonly T[], keyOf: (file: T) => string): Promise<boolean> {
+    if (this.#timer === undefined) return false;
+    const cutOff = await this.#read();
+    if (cutOff.size < 2) return false;
+    return files.filter((file) => (cutOff.get(keyOf(file)) ?? PASSES_A_FILE_GETS) < PASSES_A_FILE_GETS).length > 1;
   }
 
   /** Before a file's first byte: throws `fileTooSlow` for one that has had its passes. */
@@ -120,8 +150,7 @@ export class SlowFiles {
 
   async #noteTheUnfinished(): Promise<void> {
     const cutOff = await this.#read();
-    const began = this.#now() - A_FAIR_TURN_MS;
-    const slow = [...this.#copying].filter(([, since]) => since <= began);
+    const slow = [...this.#copying].filter(([, since]) => since <= this.#early);
     for (const [key] of slow) cutOff.set(key, (cutOff.get(key) ?? 0) + 1);
     if (slow.length > 0) await this.#write(cutOff);
   }

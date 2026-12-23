@@ -3446,22 +3446,25 @@ describe('the hold and the drain, read from a database with both chains applied'
   );
 
   it(
-    "pg-boss's queue (workplan 0167 T7): a job waiting outside the schedule queues is refused; the tick's own minute is not waited for",
+    "pg-boss's queue (workplan 0167 T7): a job waiting outside the schedule queues is refused; the tick's own minute is not waited for, nor a job that waits for its time",
     async () => {
       // pg-boss's two tables as far as the drain reads them: a job's queue
-      // name and state, and the queues that have a schedule.
+      // name and state and when it may start, and the queues that have a schedule.
       await setState(HOLD_TEN_MINUTES);
       await withDb(async (db) => {
         await db.exec(`
           CREATE SCHEMA IF NOT EXISTS pgboss;
-          CREATE TABLE pgboss.job (id uuid NOT NULL DEFAULT gen_random_uuid(), name text NOT NULL, state text NOT NULL);
+          CREATE TABLE pgboss.job (id uuid NOT NULL DEFAULT gen_random_uuid(), name text NOT NULL, state text NOT NULL, start_after timestamptz NOT NULL DEFAULT now());
           CREATE TABLE pgboss.schedule (name text NOT NULL, key text NOT NULL DEFAULT '', PRIMARY KEY (name, key));
           INSERT INTO pgboss.schedule (name) VALUES ('managed-sync-tick'), ('retention');
           INSERT INTO pgboss.job (name, state) VALUES
             ('managed-sync-tick', 'created'), ('managed-sync-tick', 'active'), ('retention', 'retry'),
             ('run-delta-sync', 'completed'), ('run-delta-sync', 'failed'), ('run-delta-sync', 'cancelled'),
             -- pg-boss's timekeeper's own queue: a send-it job every minute, hold or not.
-            ('__pgboss__send-it', 'created'), ('__pgboss__send-it', 'active');`);
+            ('__pgboss__send-it', 'created'), ('__pgboss__send-it', 'active');
+          -- A read-back under the hold: its next part, put back for five minutes every
+          -- time it comes up. Counted, the deploy waited for ever (2026-12-23).
+          INSERT INTO pgboss.job (name, state, start_after) VALUES ('run-confirmation', 'created', now() + interval '5 minutes');`);
       });
       try {
         const quiet = stage({ releases: [NEXT] });
@@ -3469,12 +3472,25 @@ describe('the hold and the drain, read from a database with both chains applied'
         expect(took.status, took.out).toBe(0);
         expect(took.out).toMatch(/the hold is on and nothing is in flight\n\[deploy-live\] {3}in the ledger, and in pg-boss's queues outside the schedule queues/);
         await withDb(async (db) => {
-          await db.exec(`INSERT INTO pgboss.job (name, state) VALUES ('run-delta-sync', 'retry'), ('purge-closed', 'created');`);
+          // Still counted: a job whose time has come, and an attempt that failed
+          // and is tried again in a few seconds, whenever that is.
+          await db.exec(`INSERT INTO pgboss.job (name, state) VALUES ('run-delta-sync', 'retry'), ('purge-closed', 'created');
+            INSERT INTO pgboss.job (name, state, start_after) VALUES
+              ('run-confirmation', 'created', now() - interval '1 second'), ('run-discovery', 'retry', now() + interval '10 minutes');`);
         });
         const s = stage({ releases: [NEXT] });
         const r = run(s, [NEXT.tag], { STUB_PGLITE: dataDir });
         expect(r.status, r.out).toBe(1);
-        expect(r.out).toMatch(/refused: 2 pg-boss job\(s\) still created, retrying or active outside the schedule queues/);
+        expect(r.out).toMatch(/refused: 4 pg-boss job\(s\) still created, retrying or active outside the schedule queues/);
+        // The query it names to look for oneself finds the same four, and the schedules'.
+        const hint = /They are counted in the schema pgboss: (SELECT .*;)/.exec(r.out)?.[1];
+        expect(hint, r.out).toBeDefined();
+        await withDb(async (db) => {
+          const res = (await db.exec(hint!)) as unknown as Array<{ rows: Array<{ name: string; state: string; count: unknown }> }>;
+          expect(res[0]!.rows.map((row) => `${row.name} ${row.state} ${row.count}`).filter((l) => !/^(?:managed-sync-tick|retention|__pgboss__)/.test(l)).sort()).toEqual([
+            'purge-closed created 1', 'run-confirmation created 1', 'run-delta-sync retry 1', 'run-discovery retry 1',
+          ]);
+        });
         expectNothingChanged(s, r.out, 'reads');
       } finally {
         await withDb(async (db) => {

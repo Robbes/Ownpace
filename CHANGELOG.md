@@ -431,7 +431,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   six and twelve failed passes a migration is tried once an hour, every four hours and once a day,
   and a pass in which one data type failed counted, though another copied. So a calendar the
   destination refused held the mail to one pass a day. Only a pass in which nothing got through
-  counts now. The run still says that it failed, and on what.
+  counts now, and one that was cut off once a data type had got through is no such pass either. The
+  run still says that it failed, and on what.
 
 - **A sign-in the provider refused is not tried again within seconds** (0143 T5). A pass that ended
   on a refused sign-in, a rate limit or a spent daily allowance was run again after 5 and 10
@@ -533,9 +534,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   left a run row that said *running*, which every later press joined. A read-back now goes in parts
   of 50 minutes. Each one writes down what it read and asks for the next, which reads what is not
   read yet, until everything is. *Confirmed* says how far it is over all the parts, and one that was
-  cut off reads as that, with the button working. Two presses still give one read-back, also while
-  the first waits to start. It reads what was in the new system when it began: an item copied while
-  it ran was called missing. The appliance reads back by the same rules.
+  cut off reads as that, once no part of it waits or runs any more, with the button working. Two
+  presses still give one read-back, also while the first waits to start. It reads what was in the
+  new system when it began: an item copied while it ran was called missing. A deploy of live waits
+  for the part that runs and not for the next one, which waits in the queue and goes on after it.
+  The appliance reads back by the same rules.
 
 - **A read-back no longer holds the migration's passes** (0117 D9). The sync tick took an open
   read-back for a pass: it started none beside it, and counted the schedule from it. D9 has the two
@@ -546,8 +549,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   believed it for two hours: no pass for that migration, and a place taken under the cap. The row is
   closed now by the same job's next attempt, or by the tick about a minute after the job queue says
   the job is over, never while its process may still run, whichever worker it runs on. The run's
-  history says it was cut off, and that what it copied is kept. The appliance closes the rows its
-  last process left open when it starts.
+  history calls it *Cut off* (*Afgebroken*), not *Failed*, and says that what it copied is kept. The
+  appliance closes the rows its last process left open when it starts.
 
 - **Access that was taken back is not used by a count, a check or a read-back that is running**
   (0108 T8 (c)). A pass asks between items whether it must stop, and stopped within a quarter of a
@@ -558,8 +561,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **A file that is too slow for one pass waits for a person** (0143 T4). A pass is ended after an
   hour and a file is copied in one go, so a file under the 10 GB limit over a slow connection
   started again from its first byte on every pass, and nobody was told. After three passes that
-  ended while it was being copied it is parked, with a sentence that says what happened and what to
-  do: copy it by hand, or press *Try again* once the connection is faster.
+  began it in their first quarter of an hour, and ended while it was being copied, it is parked,
+  with a sentence that says what happened and what to do: copy it by hand, or press *Try again* once
+  the connection is faster. A file that comes up behind the first copy of the mail is not judged by
+  that pass, and two or more slow files of one folder are copied one at a time before any of them is
+  given up on.
 
 - ***Last active* says when something was last copied** (0154 T1). It was when the pass took up the
   data type, so a first copy that was copying read *last active 40 minutes ago*.
