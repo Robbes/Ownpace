@@ -2,7 +2,20 @@
 
 > **In one line:** Which scanners and checks CI should add so that what an outside, read-only check finds is caught before a merge: what runs today, what each finding is, and in what order to add Semgrep, osv-scanner, zizmor's secrets audit, gitleaks and the rest, each failing the build or only reporting.
 
-## Status — 2026-12-12 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the checks run beside each other (T12, new).** Every merge here waits for CI on a
+branch that has `main` in it, and only one can go at a time, so how long a pull request waits is
+how fast anything reaches a release. Read from the run on #2481's last commit (51397545513), about
+24 minutes: `integration-tests` waited ten for `unit-tests` to end, and then took twelve in one
+piece. The owner asked whether CI itself could work in parallel. `integration-tests` and
+`ui-tests` now start as soon as `detect-changes` has answered, beside `lint` and `unit-tests`; a
+pull request splits `unit-tests` over eight runners and not four, and `integration-tests` over
+three for each architecture. Its files run one at a time against containers their own runner
+started, so no shard shares a database with another. A push to `main` keeps each suite in one run,
+under the names Release's preflight reads, and gains the wait alone. New guard:
+`scripts/a-shard-nobody-ran.unit.test.ts` runs the two steps and holds that the shards a pull
+request starts are all of them, and that no two legs upload under one name.
 
 **2026-12-12: `hadolint` is a required check.** The owner added it to the repository ruleset that
 holds `main`'s required checks on 2026-12-12, with GitHub Actions as its source; the ruleset, read
@@ -801,6 +814,7 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T9 The O365 lane | builder | ✅ **Decided 2026-11-20** (*"D7: yes"*); ✅ **Merged** as #1980 on 2026-11-21 (`a4e9f331`) | `e2e-o365.yml` deleted, with what §6 D7 lists; 0141's Status of 2026-11-20, last, has the proof. |
 | T10 Finding 7, secrets not compared in constant time | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"Leave that Finding 7 / unfindable for now."*; trigger: the owner takes it up) | No community rule reports it (§4.3). Four candidates fit it, all from the Cirrux change of 2026-11-19, and none compares a secret with a value someone else supplies. |
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
+| T12 The checks run beside each other | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. |
 
 ## 1. Why
 
