@@ -87,7 +87,7 @@ const PLACES: Record<string, { spots: number; reason: string }> = {
     reason: 'sql.identifier over the constant PURGED_TABLES, and two arrays built by pgUuidArray and pgTextArray, each value checked against its pattern first.',
   },
   'packages/scheduler/src/pg-boss/job-runner.ts': {
-    spots: 5,
+    spots: 6,
     reason: 'The queue’s schema and table, each through identifier(), a plain identifier or a throw.',
   },
 };
