@@ -4,6 +4,39 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: files that no check read before a merge are read now (T13, new), and the
+integration tests are dealt by the seconds they take (T12).**
+
+- **A guard that was skipped on the change that breaks it.** `detect-changes` left twelve files
+  outside the workplans out of its filter, though unit tests read them: `.gitleaks.toml`,
+  `.gitignore`, `.dockerignore`, `.claude/hooks/session-start.sh` and the architecture document
+  among them. A pull request that changed one of them alone ran no unit test. The filter selects
+  every file git tracks but the workplans now, and `a-doc-a-test-reads-that-ci-skipped` asks that
+  of the tree. Ten unit tests read a workplan; `docs-hygiene`, which nothing skips, runs those ten
+  on every change (`scripts/readers-of-what-ci-skips.mjs`). A setup file of both unit projects,
+  `vitest.unit-reads.ts`, watches what a test opens and fails one that opens a file the filter
+  leaves out and is not one of the ten. Of the 300 commits on `main` before that day, none would
+  have run the unit tests for this and did not.
+- **`managed.yml` was first read by Docker Compose in the managed E2E or a bring-up.** CI asked
+  Compose about the appliance's file alone. The new job `deploy-files`, on GitHub's runner on every
+  change, has Compose read every compose file in `deploy/`, in the twelve sets they are used in,
+  with settings made on the spot (`scripts/compose-files.mjs`). It fails on a set Compose refuses
+  and on a variable that is not set, for which Compose itself only warns and exits 0. The files
+  passed as they were.
+- **Nothing linted the shell scripts that run on the machine.** The same job runs the ShellCheck
+  that GitHub's image carries over every shell script git lists and every `run:` block bash runs
+  in the workflows (`scripts/shellcheck-report.mjs`). What it found the day it began is in
+  `scripts/shellcheck-known.json`, by file and rule, with one reason for each rule: a finding more
+  fails the job, and so does one fewer, which has to be taken from the list.
+- **zizmor reports on every pull request.** Its trigger had a `paths:` filter, so it could not be
+  a required check: one that never reports leaves every merge waiting. It has none now and takes
+  about 17 seconds. Whether it is required is the owner's to say (`docs/testing.md`).
+- **The longest leg was two long files in one shard (T12).** On the two pull-request runs after
+  the entry below, the first integration shard took 9 to 11 minutes and the other two 3 to 4:
+  vitest deals files by the hash of their paths, and the two that take 260 and 180 seconds fell
+  together. `vitest.shards.ts` deals them by their seconds, with no runner more.
+  `docs/testing.md` has what a run takes, where the time goes, and what would help most next.
+
 **2026-12-23: the checks run beside each other (T12, new).** Every merge here waits for CI on a
 branch that has `main` in it, and only one can go at a time, so how long a pull request waits is
 how fast anything reaches a release. Read from the run on #2481's last commit (51397545513), about
@@ -814,7 +847,8 @@ other work and are only listed here: GEN-21 (the Docker socket proxy runs as roo
 | T9 The O365 lane | builder | ✅ **Decided 2026-11-20** (*"D7: yes"*); ✅ **Merged** as #1980 on 2026-11-21 (`a4e9f331`) | `e2e-o365.yml` deleted, with what §6 D7 lists; 0141's Status of 2026-11-20, last, has the proof. |
 | T10 Finding 7, secrets not compared in constant time | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"Leave that Finding 7 / unfindable for now."*; trigger: the owner takes it up) | No community rule reports it (§4.3). Four candidates fit it, all from the Cirrux change of 2026-11-19, and none compares a secret with a value someone else supplies. |
 | T11 Finding 4, the overview of routes and who may use them | owner | 🅿️ **Parked 2026-11-20, by owner decision** (*"finding 4: also park, we pick up later"*; trigger: the owner takes it up) | The outside check's own rules; the screenshot does not name its two spots (§3). When it is taken up, each spot gets a case in `apps/api`'s door guards or is recorded as intended (§5). |
-| T12 The checks run beside each other | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. |
+| T12 The checks run beside each other | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23) | A pull request waited about 24 minutes for `ci-complete`, ten of them for one suite to end before the next could start. The suites start together, and the two longest are split over more runners. A push to `main` keeps the names a release reads. The integration tests are dealt over their runners by the seconds they take (Status, 2026-12-23, later). |
+| T13 Files no check read before a merge | builder | 🔨 **Built 2026-12-23** (Status, 2026-12-23, later) | The change filter selects every file but the workplans, and the ten unit tests that read a workplan run on every change. `deploy-files` has Docker Compose read every compose file in `deploy/`, and ShellCheck every shell script and workflow step, against a list of what it finds. zizmor reports on every pull request; the owner says whether it is required. |
 
 ## 1. Why
 

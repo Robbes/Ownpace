@@ -473,17 +473,33 @@ What they teach, for any test against a database or a clock:
 
 ## CI mapping (.github/workflows)
 - `ci.yml` — `detect-changes -> migration-lint + lint + unit-tests + ui-tests + integration-tests`,
-  each beside the others, with `docs-hygiene` and `fixture-uuid-check` waiting for nothing. Until
-  2026-12-23 `ui-tests` waited for `lint` and `integration-tests` for `unit-tests`, though neither
-  read anything of what it waited for, and a pull request took about 24 minutes to its verdict.
+  each beside the others, with `docs-hygiene`, `fixture-uuid-check` and `deploy-files` waiting for
+  nothing. Until 2026-12-23 `ui-tests` waited for `lint` and `integration-tests` for `unit-tests`,
+  though neither read anything of what it waited for, and a pull request took about 24 minutes to
+  its verdict.
   On a pull request two suites are split over hosted runners: `unit-tests` over eight (`vitest
   --shard=N/8`; four until that day), and `integration-tests` over three for each of its two
-  architectures, each runner with containers of its own. On a push each is one run, on arm64 like
-  every push job (GitHub's `ubuntu-24.04-arm` during the alpha, the self-hosted runner otherwise;
-  see Runners below), under the names a release reads. `scripts/a-shard-nobody-ran.unit.test.ts`
-  runs the steps and holds that a split suite is run whole;
+  architectures, each runner with containers of its own, and the files dealt over the three by the
+  seconds they take (`vitest.shards.ts`; *How long a pull request waits*, below). On a push each is
+  one run, on arm64 like every push job (GitHub's `ubuntu-24.04-arm` during the alpha, the
+  self-hosted runner otherwise; see Runners below), under the names a release reads.
+  `scripts/a-shard-nobody-ran.unit.test.ts` runs the steps and holds that a split suite is run
+  whole;
+  **`detect-changes`** says whether the change needs the tests at all: every file git tracks does,
+  but the workplans (since 2026-12-23; until then a list of paths that had missed twelve files
+  unit tests read). `scripts/a-doc-a-test-reads-that-ci-skipped.unit.test.ts` holds the filter to
+  the tree, and `vitest.unit-reads.ts`, a setup file of both unit projects, fails a unit test that
+  opens a file the filter leaves out;
   docs-hygiene enforces the root `.md` allowlist and
-  that the canonical docs exist; **`fixture-uuid-check`** enforces unique test-fixture UUIDs
+  that the canonical docs exist, and runs, on every change, the ten unit tests that do read a
+  workplan (`scripts/readers-of-what-ci-skips.mjs`); **`deploy-files`** reads what runs on the
+  machine, on GitHub's runner on every change, with nothing installed: Docker Compose reads every
+  compose file in `deploy/`, in each set it is used in, with settings made on the spot, and fails
+  on a variable that is not set (`scripts/compose-files.mjs`; a new compose file has to be named
+  there), and ShellCheck reads every shell script and every `run:` block bash runs, against
+  `scripts/shellcheck-known.json`, a list of what it finds by file and rule, with a reason for
+  each rule. A finding more fails, and one fewer too: fix the line, or change the list's count to
+  the one the job prints (`scripts/shellcheck-report.mjs`); **`fixture-uuid-check`** enforces unique test-fixture UUIDs
   across the tree (the remediation from `docs/test-fixture-uuid-collision-audit.md` — a colliding
   tenant or mapping UUID pasted into a new test fails CI by name rather than causing cross-test
   bleed); **`migration-lint`** replays BOTH migration chains —
@@ -1072,6 +1088,36 @@ The `integration-tests` job,
 `e2e.yml` and `e2e-managed.yml` install `stalwart-cli` as a host binary for their provisioning
 phases, by one step word for word: a named release (v1.0.14), each architecture's archive checked
 by its SHA-256 before anything is unpacked, and the version the binary prints.
+
+**How long a pull request waits (read on 2026-12-23).** For `ci-complete`: the other required
+workflows end one to two and a half minutes after a push, in the median of their last twelve
+passing runs.
+
+| What was read | What it took |
+|---|---|
+| CI, ten pull requests while the suites still waited for each other | 23m43s in the median, 20m54s to 24m53s |
+| CI, the first two after the suites started together | 11m42s and 11m57s |
+| The longest path of those two | `detect-changes`, 20 s; then the first of three integration shards, 9 to 11 minutes where the other two took 3 to 4 |
+| The longest test files | integration: 260 s and 180 s, both in that first shard, of some 630 s for all 127; unit: 279 s, 155 s, 139 s and 129 s |
+| Setting up, in every job that installs | 25 to 30 s: checkout 3 to 8, pnpm 5 to 7, Node 5, the store 3, `pnpm install` 5 to 8 |
+| Pulling and starting the containers, on every integration runner | 45 to 75 s |
+| *Upload coverage* and *Upload reports*, on each of the 14 runners | 14 to 34 s, nearly all of it a search of the whole tree for `**/coverage/` and `**/reports/`; the second found nothing on any of them |
+| Jobs of one push to a pull request | 32 and 43, in 84 and 91 minutes of runner time; at most 20 of this repository's jobs ran at once |
+
+What helps most, in this order:
+
+1. **The integration tests, dealt by the seconds they take** (`vitest.shards.ts`, done that day).
+   vitest deals files by the hash of their paths, as many to each shard, and had put the two longest
+   into one. No runner was added.
+2. **The longest unit test, cut in two.** `scripts/a-deploy-from-a-named-tag.unit.test.ts` takes
+   279 of the seconds of its shard by itself, so no split of the files goes below it.
+3. **The two upload steps, by a folder's name.** `coverage/` is where vitest writes, and nothing
+   writes a `reports/`. That is 15 to 30 s off every runner of the two suites.
+
+More shards are not free. GitHub runs at most 20 jobs of this repository at once, and one push
+starts more than that. Of 2,270 jobs on GitHub's runners from 22 to 23 December, one that was
+created while 20 others ran waited 47 s in the median and up to 105; on an idle repository, 3 s. A
+runner more also pulls and starts its own containers, or installs, before its first test.
 
 **The second Nextcloud major.** The integration tier, the dev stack and the demo run Nextcloud
 35, and the leg runs 34, which a customer who has not upgraded still runs.

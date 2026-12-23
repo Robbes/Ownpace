@@ -16,6 +16,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
   document's §19 now lists what is watched and what is not (0142 T8).
 
+- **What runs on the machine is read before a merge** (0163 T13). A new check, `deploy-files`, has
+  Docker Compose read every compose file in `deploy/`, in each set it is used in, with settings
+  made on the spot, and fails on a variable that is not set. Until then CI asked Compose about the
+  appliance's file alone, and `managed.yml` was first read in the managed E2E or a bring-up. The
+  same check runs ShellCheck over every shell script and every workflow step, which nothing
+  linted, against a committed list of what it finds: a finding more fails, and so does one fewer.
+  CI only: nothing deployed changes.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -27,7 +35,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   suites one after the other: the integration tests waited for the unit tests, and the browser
   tests for the linter, though neither read anything of what it waited for. They now start
   together, the unit tests over eight runners where they had four, and the integration tests over
-  three for each architecture where they had one. CI only: nothing deployed changes.
+  three for each architecture where they had one, dealt over them by the seconds they take: the two
+  longest had fallen to one runner. CI only: nothing deployed changes.
+
+- **Checks that could not fail where they should do now** (0163 T13, 0178 T10, 0141 T13). A pull
+  request that changes any file but a workplan runs the unit tests: twelve files that tests read
+  were left out, `.gitleaks.toml` and `.dockerignore` among them, so a change to one of those alone
+  skipped its guard. The ten unit tests that read a workplan run on every change. A record of
+  another organisation that Schemathesis's second identity reads fails a pull request, where it
+  was a warning in a green job. zizmor reports on every pull request. And the nightly lane against
+  a target we do not host, which found nothing configured and ended green every night, is skipped
+  until the repository variable `LIVE_TARGET_ARMED` is `true`, and red when it is armed with
+  nothing configured. CI only: nothing deployed changes.
+
+- **The identity provider's and the status page's images are pinned by digest** (0119). They were
+  the last two pinned by a tag alone for no reason that stands, and a tag can be pushed again. Both
+  versions stay. The first deploy of live to this release recreates both containers and says
+  *one-way*, as it does for any change of the provider's image line.
 
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
   still ran on the commit, which takes some 37 minutes after a merge, it refused, and the release
@@ -36,6 +60,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   once, and a run that ends red ends the wait.
 
 ### Fixed
+
+- **The pooler's file no longer says that its pools fit PostgreSQL** (0138). It said they were
+  checked against each other, and nothing checked. Added up, the four pools and the services that
+  connect by themselves can open at least 123 connections where PostgreSQL has room for 97. No
+  number changes here: a test adds them up, and fails when the gap grows or when it closes and its
+  note stays.
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
