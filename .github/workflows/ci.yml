@@ -732,6 +732,45 @@ jobs:
         run: |
           ./scripts/check-fixture-uuid-collisions.sh
 
+  # WHAT RUNS ON THE MACHINE, READ BEFORE A MERGE (2026-12-23). Two questions
+  # nothing in CI asked. Does Docker Compose read every compose file in
+  # `deploy/`, with no variable left unset? Until then it was asked of the
+  # appliance's file alone, in images.yml, and `managed.yml` was first read by
+  # the managed E2E or a bring-up. And what does ShellCheck say of the shell
+  # scripts, which run as root on a machine that holds people's data, and of
+  # the steps of these workflows? Nothing linted them.
+  #
+  # ON EVERY CHANGE, with no `needs:` and no `if:`: it installs nothing, and a
+  # check that says when it may be skipped can be skipped wrongly.
+  #
+  # GITHUB'S RUNNER ALWAYS, whatever the switch in the header says: the
+  # self-hosted runner gets no new job, and the image named here is the one
+  # that carries ShellCheck.
+  deploy-files:
+    name: deploy-files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26'
+          check-latest: true # the newest 26.x, not the first one in the runner's tool cache
+          package-manager-cache: false # a tag runs this workflow: no cache restored (zizmor cache-poisoning)
+      - name: Compose reads every compose file in deploy, with no variable unset
+        # In copies of its own, with settings made on the spot
+        # (scripts/compose-files.mjs). A new compose file has to be named there:
+        # scripts/a-compose-file-nothing-read-before-the-merge.unit.test.ts.
+        run: node scripts/compose-files.mjs
+      - name: ShellCheck, against the list of what it finds today
+        # A finding the list does not hold fails this, and so does a listed one
+        # that is gone (scripts/shellcheck-report.mjs, shellcheck-known.json).
+        # After a red step above too, so that one run says everything.
+        if: ${{ !cancelled() }}
+        run: node scripts/shellcheck-report.mjs
+
   migration-lint:
     name: migration-lint (${{ matrix.runner }})
     # BOTH ARCHITECTURES ON A PULL REQUEST (workplan 0119, 2026-11-01). The
@@ -1557,6 +1596,7 @@ jobs:
       - gitleaks
       - docs-hygiene
       - fixture-uuid-check
+      - deploy-files
       - migration-lint
       - lint
       - unit-tests
@@ -1575,6 +1615,7 @@ jobs:
           "gitleaks": ${{ github.event_name == 'pull_request' }},
           "docs-hygiene": true,
           "fixture-uuid-check": true,
+          "deploy-files": true,
           "migration-lint": ${{ needs.detect-changes.outputs.migrations_changed == 'true' }},
           "lint": ${{ needs.detect-changes.outputs.any_changed == 'true' }},
           "unit-tests": ${{ needs.detect-changes.outputs.any_changed == 'true' }},

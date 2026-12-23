@@ -1,0 +1,6 @@
+{
+  "about": "What ShellCheck finds today in the shell scripts and the workflows' run blocks, by file and rule, with one reason per rule why it stands. A finding more than this fails ci.yml's deploy-files, and so does one fewer: take what you fix out of the list. scripts/shellcheck-report.mjs reads it, and prints the lines to paste.",
+  "shellcheck": "0.9.0",
+  "rules": {},
+  "files": {}
+}
