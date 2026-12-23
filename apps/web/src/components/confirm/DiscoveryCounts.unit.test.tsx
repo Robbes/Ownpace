@@ -110,6 +110,55 @@ describe('the two things the customer has to be told', () => {
     expect(note).not.toHaveTextContent(/migrate with the rest/);
   });
 
+  // 2026-12-23: the count promised the mail in Trash and Spam, no pass copied
+  // it, and nothing said so before the switch.
+  describe('what stays behind in Trash and Spam', () => {
+    const counted = (over: Partial<DiscoveryRecord> = {}) =>
+      record({
+        excludedItems: 1252,
+        perCollection: [
+          { name: 'INBOX', items: 120 },
+          { name: 'Deleted Items', items: 1240, excluded: 'trash' },
+          { name: 'Junk', items: 12, excluded: 'junk' },
+          { name: 'Old bin', items: 0, excluded: 'trash' },
+        ],
+        ...over,
+      });
+
+    it('says how much, in which folders, and how to bring it along', () => {
+      render(<DiscoveryCounts domains={[counted()]} />);
+      expect(screen.getByRole('note')).toHaveTextContent(
+        '1,252 messages stay behind: Deleted Items (1,240) and Junk (12). These folders are not migrated. ' +
+          'To bring a message along, move it to another folder in your old account.',
+      );
+    });
+
+    it('says it in Dutch, and one message in the singular', () => {
+      window.localStorage.setItem('ownpace.locale', 'nl');
+      render(
+        <LocaleProvider>
+          <DiscoveryCounts
+            domains={[counted({ excludedItems: 1, perCollection: [{ name: 'Prullenbak', items: 1, excluded: 'trash' }] })]}
+          />
+        </LocaleProvider>,
+      );
+      expect(screen.getByRole('note')).toHaveTextContent(
+        '1 bericht blijft achter: Prullenbak (1). Deze mappen worden niet gemigreerd. Wilt u een bericht toch ' +
+          'meenemen, verplaats het dan in uw oude account naar een andere map.',
+      );
+      window.localStorage.removeItem('ownpace.locale');
+    });
+
+    it('says nothing where they are empty', () => {
+      render(
+        <DiscoveryCounts
+          domains={[counted({ excludedItems: undefined, perCollection: [{ name: 'Junk', items: 0, excluded: 'junk' }] })]}
+        />,
+      );
+      expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    });
+  });
+
   it('says one message in the singular', () => {
     render(<DiscoveryCounts domains={[record({ unlistedItems: 1 })]} />);
     expect(screen.getByRole('note')).toHaveTextContent(/1 message has no Message-ID/);

@@ -18,9 +18,11 @@ export const en = {
   // A data type past its cutover offers no remove button (2026-10-05; the
   // owner's "Refuse after cutover (Recommended)"): the server refuses it, and
   // this says why once, above the rows, naming the data types whose rows lost
-  // it. Undoing the cutover is a rollback (ADR-0047).
+  // it. It said that undoing the cutover brings the button back: nobody who
+  // reads this can undo one (`docs/rollback-mechanisms.md`), and a data type
+  // that was ended is never rolled back (2026-12-23).
   'queue.afterCutover':
-    'Past the cutover of {dataTypes}, the old system no longer decides what exists, so nothing is removed from the new system because of what happened there. Those rows have no remove button. Undoing the cutover brings it back.',
+    'Past the cutover of {dataTypes}, the old system no longer decides what exists, so nothing is removed from the new system because of what happened there. Those rows have no remove button. To remove one after all, delete it on the new system yourself.',
   'moves.title': 'Moved on the old system',
   // Not "the owner": on the managed app the owner is a Team role, held by
   // whoever is signed in, and these were moved on the old system. "filed
@@ -234,7 +236,7 @@ export const nl: Record<keyof typeof en, string> = {
   'queue.waitingOnYou': 'Wacht op u',
   'queue.alreadyDecided': 'Al besloten',
   'queue.afterCutover':
-    'Na de overstap van {dataTypes} bepaalt het oude systeem niet meer wat er bestaat, dus wordt er op het nieuwe systeem niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wordt de overstap teruggedraaid, dan komt die terug.',
+    'Na de overstap van {dataTypes} bepaalt het oude systeem niet meer wat er bestaat, dus wordt er op het nieuwe systeem niets verwijderd vanwege wat daar is gebeurd. Die regels hebben geen verwijderknop. Wilt u er toch een verwijderen, doe dat dan zelf op het nieuwe systeem.',
   'moves.title': 'Verplaatst op het oude systeem',
   'moves.intro':
     'Iemand verplaatste deze nadat wij ze migreerden. Wij veranderden aan geen van beide kanten iets.',

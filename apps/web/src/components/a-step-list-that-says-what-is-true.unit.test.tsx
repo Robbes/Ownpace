@@ -50,6 +50,50 @@ function drawn(migrations: StepsRow[], attention: MappingAttention[] = migration
 }
 const step = (key: string) => document.querySelector(`[data-step="${key}"]`) as HTMLElement;
 
+// 2026-12-23: a finished migration showed *None* and *Done* on every queue.
+describe('a finished migration', () => {
+  it.each([
+    ['en', 'No longer reported: this migration is finished', 'Needs you', '3 to go through'],
+    ['nl', 'Wordt niet meer gemeld: deze migratie is afgerond', 'Wacht op u', '3 om door te lopen'],
+  ] as const)('says its queues no longer report, and asks for its sharing (%s)', (locale, closed, needsYou, rows) => {
+    window.localStorage.setItem('ownpace.locale', locale);
+    try {
+      render(
+        <LocaleProvider>
+          <MemoryRouter>
+            <CutoverSteps
+              migrations={[{ id: 'm1', status: 'done', label: 'Anna files', domains: ['file'] }]}
+              attention={new Map([['m1', quiet('m1', { finished: true, sharingOpen: 3 })]])}
+              checks={new Map([['m1', NOT_RUN]])}
+              pending={READ}
+            />
+          </MemoryRouter>
+        </LocaleProvider>,
+      );
+      for (const key of ['deletions', 'moves', 'failures']) {
+        expect(step(key).textContent, key).toContain(closed);
+        expect(step(key).textContent, key).not.toMatch(/None|Done|Geen|Klaar/);
+      }
+      expect(step('sharing').textContent).toContain(rows);
+      expect(step('sharing').textContent).toContain(needsYou);
+    } finally {
+      window.localStorage.removeItem('ownpace.locale');
+    }
+  });
+
+  it('is not listed under a queue it no longer reports, beside one that does', () => {
+    drawn(
+      [
+        { id: 'm1', status: 'done', label: 'Anna files' },
+        { id: 'm2', status: 'active', label: 'Anna mail' },
+      ],
+      [quiet('m1', { finished: true, sharingOpen: 1 }), quiet('m2', { deletionsWaiting: 2 })],
+    );
+    expect(step('deletions').textContent).toContain('Anna mail (2)');
+    expect(step('deletions').textContent).not.toContain('Anna files');
+  });
+});
+
 describe('Finish, in words that fit the migrations', () => {
   it('says the switch to the new system for migrations that move no mail', () => {
     drawn([

@@ -151,6 +151,7 @@ describe('a data type kept copying, ended', () => {
     expect(await screen.findByText(EN['finish.each.title'])).toBeInTheDocument();
     expect(screen.getByText(EN['finish.ending.phase.continuous'])).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'End files' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, end files' }));
 
     expect(endOrKeepDataType).toHaveBeenCalledWith('acme-mail', 'file', 'end', false);
     // The checklist is for a migration before its cutover: none of it here.
@@ -173,6 +174,7 @@ describe('a data type kept copying, ended', () => {
     renderScreen();
 
     await userEvent.click(await screen.findByRole('button', { name: 'End files' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Yes, end files' }));
 
     expect(
       await screen.findByText('2 item(s) of file could not be migrated and are awaiting a decision.'),

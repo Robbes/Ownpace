@@ -127,7 +127,9 @@ export interface DataTypeVerification {
    * at the source after the switch (ADR-0055 decision 6): no pass and no
    * press reaches either, so they keep the old address, are sampled and
    * compared as plain copies (the bytes as copied), and never hold the gate
-   * (the owner, 2026-11-23). `waitsFor` is what the rest wait for (0168).
+   * (the owner, 2026-11-23). `waitsFor` is what the rest wait for (0168):
+   * `ended` when the data type has ended, and nothing changes them until its
+   * owner keeps it migrating.
    */
   addressChanges?: {
     digest: string | null;
@@ -135,7 +137,7 @@ export interface DataTypeVerification {
     older: number;
     unguarded?: number;
     left?: number;
-    waitsFor?: 'pass' | 'press';
+    waitsFor?: 'pass' | 'press' | 'ended';
   };
   
   // Bytes.

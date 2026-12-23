@@ -9,11 +9,12 @@
  * migration is done), record each move, keep the lane after a cutover (from
  * before one, the cutover first), and let its own open failures hold End back
  * unless forced. What it must never do: write anything when it refuses, keep a
- * data type its owner stopped, or end the rest of a migration resumed by hand.
+ * data type its owner stopped, end the rest of a migration resumed by hand, or
+ * end or keep a migration of only the last 90 days.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import type { DiscoveryDomain } from '@openmig/shared';
+import { A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED, type DiscoveryDomain } from '@openmig/shared';
 import { pgliteDriver } from './pglite-driver.ts';
 import { runMigrations } from './migrate.ts';
 import { withTenant } from './db.ts';
@@ -275,6 +276,46 @@ describe('what holds a data type back', () => {
     expect(await press('calendar', 'end', { mapping: GONE })).toEqual({ refused: 'not_found' });
     expect(await phaseRecords()).toEqual([]);
     expect(await paths()).toMatchObject({ calendar: { state: 'active' }, file: { state: 'active' } });
+  });
+});
+
+// A MIGRATION OF ONLY THE LAST 90 DAYS (workplan 0170 D8, the owner: *"no, not
+// before"*; 2026-12-23). The cutover and the whole migration's lane refused it;
+// this door ended or kept each of its data types as if three months were all.
+describe('a migration of only the last 90 days', () => {
+  const recentOnly = (on: boolean) =>
+    query(`UPDATE mailbox_mapping SET source_config_override = $2::jsonb WHERE id = $1`, [
+      MAPPING,
+      on ? JSON.stringify({ userId: '42', recentOnly: { days: 90, anchor: '2026-11-24T10:00:00.000Z' } }) : JSON.stringify({ userId: '42' }),
+    ]);
+
+  it('is neither ended nor kept, forced or not, and nothing is written; once broadened it is', async () => {
+    try {
+      await recentOnly(true);
+      for (const status of ['active', 'cutover']) {
+        await place(status);
+        for (const ending of ['end', 'keep'] as const) {
+          for (const force of [false, true]) {
+            expect(await press('calendar', ending, { force })).toEqual({ refused: 'recent_only' });
+          }
+        }
+        expect(await phaseRecords()).toEqual([]);
+        expect(await paths()).toMatchObject({ calendar: { state: status }, file: { state: status } });
+      }
+      expect(pathEndingRefusalReason({ refused: 'recent_only' }, 'calendar')).toBe(A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en);
+      // One ended before this rule is not kept copying either, and stays ended.
+      await place('done');
+      expect(await press('calendar', 'keep')).toEqual({ refused: 'recent_only' });
+      expect(await press('calendar', 'end')).toEqual({ changed: false, phase: 'done' });
+      expect(await withTenant(driver, TENANT, (db) => readPathEndingChoices(db, TENANT, MAPPING))).toEqual([
+        { domain: 'calendar', phase: 'done', stopped: false, offers: [] },
+        { domain: 'file', phase: 'done', stopped: false, offers: [] },
+      ]);
+    } finally {
+      await recentOnly(false);
+    }
+    await place('active');
+    expect(await press('calendar', 'end')).toMatchObject({ changed: true, to: 'done' });
   });
 });
 

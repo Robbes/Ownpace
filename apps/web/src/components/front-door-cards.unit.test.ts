@@ -19,6 +19,7 @@ import {
   frontDoorCards,
   migratableSourceCards,
 } from './front-door-cards.ts';
+import { STRINGS } from '../i18n/strings.ts';
 
 describe('the front door offers exactly what the product accepts', () => {
   it.each([['source', SOURCE_CARDS] as const, ['target', TARGET_CARDS] as const])(
@@ -77,6 +78,20 @@ describe('the front door offers exactly what the product accepts', () => {
         `${card.id} has no name`,
       ).toBe(true);
     }
+  });
+
+  it('promises no reminders at Apple but those the guide says can be read (2026-12-23)', () => {
+    // docs/guides, `apple.md#reminders`: an upgraded list is read by Apple's
+    // own apps only, and nearly every iPhone has upgraded. The card listed
+    // reminders beside mail, calendars and contacts, as if they came along.
+    const apple = SOURCE_CARDS.find((c) => c.id === 'apple')!;
+    expect(STRINGS.en[apple.hintKey]).toBe('One Apple Account: mail, calendars and contacts; most reminders cannot be read.');
+    expect(STRINGS.nl[apple.hintKey]).toBe(
+      'Eén Apple-account: e-mail, agenda’s en contacten; de meeste herinneringen zijn onleesbaar.',
+    );
+    // What the password reaches, in the box's fold.
+    expect(STRINGS.en['account.appleAppPassword.why']).toMatch(/Of your reminders it reaches only lists/);
+    expect(STRINGS.nl['account.appleAppPassword.why']).toMatch(/Van uw herinneringen bereikt het alleen lijsten/);
   });
 
   it('has unique ids per side', () => {

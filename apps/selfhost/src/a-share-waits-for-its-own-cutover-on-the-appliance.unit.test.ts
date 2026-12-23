@@ -5,11 +5,12 @@
  * §5; workplan 0128 T5, slice 6, the owner's D8), on the real appliance on
  * PGlite.
  *
- * Its calendars are cut over on their own while its files keep running: a
- * calendar share passes the gate and a file share does not, one row at a time
- * and in the one-go press, which leaves the file share open for the files' own
- * cutover. (The announcement of the shares carried by hand, one wave per data
- * type, is `each-data-type-announced-once-on-the-appliance.unit.test.ts`'s.)
+ * Its calendars are cut over on their own while its files keep running: a file
+ * share waits for the files' own cutover, one row at a time and in the one-go
+ * press. A calendar's share is a person's to make by hand (2026-12-23),
+ * whatever is cut over, a row stored before that included. (The announcement
+ * of the shares carried by hand, one wave per data type, is
+ * `each-data-type-announced-once-on-the-appliance.unit.test.ts`'s.)
  *
  * The target points at port 1, so a share that passes the gate is refused by
  * the target (`target_refused`): what is under test is the gate, whose own
@@ -115,7 +116,7 @@ async function post(base: string, path: string, body: unknown): Promise<{ status
 const apply = (base: string, id: string) => post(base, `${id}/decision`, { action: 'apply' });
 
 describe('a share waits for its own data type’s cutover on the appliance', () => {
-  it('a calendar share once calendars are cut over, and a file share at the files’ own', async () => {
+  it('a file share at the files’ own cutover; a calendar’s is a person’s to make', async () => {
     const cfg = configDir();
     const dataDir = tempDir('ownpace-share-db-');
     let booted = await boot(cfg, dataDir);
@@ -154,11 +155,22 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
 
     booted = await boot(cfg, dataDir);
     try {
+      // A person shares the calendar (2026-12-23): its row was stored as one the
+      // tool applies, and it is served, counted and refused as theirs.
+      const list = (await (await fetch(`${booted.base}/mappings/${MAPPING}/sharing`)).json()) as {
+        summary: { openManual: number };
+        grants: Array<{ id: string; verdict: string; verdictTargetNl: string }>;
+      };
+      expect(list.summary.openManual).toBe(1);
+      expect(list.grants.find((g) => g.id === CALENDAR_SHARE)).toMatchObject({
+        verdict: 'manual',
+        verdictTargetNl: 'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+      });
       const calendar = await apply(booted.base, CALENDAR_SHARE);
       expect(calendar.status).toBe(409);
-      expect(calendar.body.error).toBe('target_refused');
-      // In the one shape (workplan 0182 T4): the target's refusal as `message`.
-      expect(calendar.body.message).toEqual(expect.any(String));
+      expect(calendar.body.error).toBe('manual_only');
+      // In the one shape (workplan 0182 T4): the refusal as `message`.
+      expect(calendar.body.message).toContain('share this calendar yourself on the new system, read-only');
       expect(calendar.body).not.toHaveProperty('reason');
 
       const file = await apply(booted.base, FILE_SHARE);
@@ -168,11 +180,7 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       });
 
       const press = await post(booted.base, 'apply-all', {});
-      expect(press.status).toBe(200);
-      expect(press.body).toMatchObject({ applied: [], waitingForCutover: 3 });
-      expect((press.body.refused as Array<{ id: string; code: string }>).map((r) => [r.id, r.code])).toEqual([
-        [CALENDAR_SHARE, 'target_refused'],
-      ]);
+      expect(press).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) } });
 
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
       expect(folder).toEqual({ status: 409, body: { error: 'not_cut_over', message: notCutOverReason(['drive_item']) } });
@@ -189,6 +197,10 @@ describe('a share waits for its own data type’s cutover on the appliance', () 
       const folder = await post(booted.base, 'apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
       expect(folder.status).toBe(200);
       expect((folder.body.refused as Array<{ code: string }>).map((r) => r.code)).toEqual(['target_refused', 'target_refused']);
+      const press = await post(booted.base, 'apply-all', {});
+      expect(press.status).toBe(200);
+      expect(press.body).toMatchObject({ applied: [], leftForChecklist: { links: 0, manual: 1 } });
+      expect((press.body.refused as Array<{ id: string }>).map((r) => r.id)).not.toContain(CALENDAR_SHARE);
     } finally {
       await booted.handle.stop();
     }

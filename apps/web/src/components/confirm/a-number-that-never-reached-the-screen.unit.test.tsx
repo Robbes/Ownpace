@@ -47,6 +47,18 @@ describe('the field survives the managed client', () => {
     expect(parsed.refusedNative).toEqual({ document: 12, spreadsheet: 5 });
   });
 
+  // The same strip, for the mail that stays behind in Trash and Spam (2026-12-23).
+  it('parses what stays behind, and in which folders', () => {
+    const parsed = DiscoveryRecordSchema.parse({
+      ...row(),
+      domain: 'email',
+      excludedItems: 4,
+      perCollection: [{ name: 'Junk', items: 4, excluded: 'junk' }],
+    });
+    expect(parsed.excludedItems).toBe(4);
+    expect(parsed.perCollection).toEqual([{ name: 'Junk', items: 4, excluded: 'junk' }]);
+  });
+
   it('still accepts a row without one — every other source sends none', () => {
     expect(DiscoveryRecordSchema.parse(row()).refusedNative).toBeUndefined();
   });

@@ -5,10 +5,11 @@
  * T5, slice 6, the owner's D8), through the real Express app on Postgres.
  *
  * A migration whose calendars were cut over on their own while its files keep
- * running: a calendar share passes the gate and a file share does not, one row
- * at a time and in the one-go press, which leaves the file share open for the
- * files' own cutover. (The announcement of the shares carried by hand, one wave
- * per data type, is `each-data-type-announced-once.integration.test.ts`'s.)
+ * running: a file share waits for the files' own cutover, one row at a time and
+ * in the one-go press. A calendar's share is a person's to make by hand
+ * (2026-12-23), whatever is cut over, a row stored before that included. (The
+ * announcement of the shares carried by hand, one wave per data type, is
+ * `each-data-type-announced-once.integration.test.ts`'s.)
  *
  * The migration has no target mailbox, so a share that passes the gate is
  * refused next for want of a share API (`no_share_api`): what is under test is
@@ -146,12 +147,21 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     await pool.end();
   });
 
-  it('calendars cut over while the files run: the calendar share passes, the file share waits', async () => {
+  it('calendars cut over while the files run: the file share waits, and the calendar’s is a person’s to make', async () => {
     await phases('active', 'cutover', 'active');
 
+    // Its row was stored as one the tool applies; it is served, counted and
+    // refused as a person's step (2026-12-23).
+    const list = await request.get(`/api/migrations/${MAPPING}/sharing`).set({ Authorization: `Bearer ${token()}` });
+    expect(list.body.summary.openManual).toBe(1);
+    expect((list.body.grants as Array<{ id: string }>).find((g) => g.id === CALENDAR_SHARE)).toMatchObject({
+      verdict: 'manual',
+      verdictTargetNl: 'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+    });
     const calendar = await post(`${CALENDAR_SHARE}/decision`, { action: 'apply' });
     expect(calendar.status).toBe(409);
-    expect(calendar.body.error).toBe('no_share_api');
+    expect(calendar.body.error).toBe('manual_only');
+    expect(calendar.body.message).toContain('share this calendar yourself on the new system, read-only');
 
     const file = await post(`${FILE_SHARE}/decision`, { action: 'apply' });
     expect(file.status).toBe(409);
@@ -159,11 +169,8 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     expect(file.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
 
     const press = await post('apply-all', {});
-    expect(press.status).toBe(200);
-    expect(press.body).toMatchObject({ applied: [], waitingForCutover: 3 });
-    expect((press.body.refused as Array<{ id: string; code: string }>).map((r) => [r.id, r.code])).toEqual([
-      [CALENDAR_SHARE, 'no_share_api'],
-    ]);
+    expect(press.status).toBe(409);
+    expect(press.body).toEqual({ error: 'not_cut_over', message: notCutOverReason(['drive_item']) });
 
     const folder = await post('apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
     expect(folder.status).toBe(409);
@@ -183,5 +190,8 @@ describe('a share waits for its own data type’s cutover (managed)', () => {
     const folder = await post('apply-folder', { parentKey: 'F', confirmed: TO_ANNA });
     expect(folder.status).toBe(200);
     expect((folder.body.refused as Array<{ code: string }>).map((r) => r.code)).toEqual(['no_share_api', 'no_share_api']);
+    const press = await post('apply-all', {});
+    expect(press.body).toMatchObject({ applied: [], leftForChecklist: { links: 0, manual: 1 } });
+    expect((press.body.refused as Array<{ id: string }>).map((r) => r.id).sort()).toEqual([FILE_SHARE, FOLDER, IN_FOLDER].sort());
   });
 });

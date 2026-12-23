@@ -23,6 +23,7 @@ import { discoverSource } from '@openmig/core';
 import type {
   DiscoveryStore,
   DiscoveryDomain,
+  MailFolder,
   TenantId,
   MappingId,
 } from '@openmig/shared';
@@ -31,7 +32,7 @@ import { buildDomainDepsFromMapping, readRecentOnly } from '@openmig/orchestrati
 import { discoveryWindowFor } from '@openmig/orchestration/recent-window-pass';
 import { discoverDomains, type DomainDiscoveryTask } from '@openmig/orchestration/discovery';
 import { enabledDomains } from '@openmig/orchestration/enabled-domains';
-import { DISCOVERY_DOMAINS, log } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, log, mailFolderLeftOut } from '@openmig/shared';
 import { openTaskPools } from './task-pools.ts';
 
 /**
@@ -193,6 +194,9 @@ export function buildTask(
         const out = await discoverSource(deps.source, {
           ...(counted.itemBytes ? { itemBytes: sizeOf } : {}),
           ...(window ? { window } : {}),
+          // Mail in Trash and Spam is counted apart, as managed's passes leave
+          // it behind (2026-12-23): no managed setting says otherwise.
+          ...(domain === 'email' ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder) } : {}),
           // Asked before each collection is listed (0139 T7): a close while
           // this counts stops it with the close's refusal, which the loop in
           // `discoverDomains` records as this data type's error, as it records

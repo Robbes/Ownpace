@@ -1732,6 +1732,16 @@ export interface Ledger {
     tenantId: TenantId,
     mappingId: MappingId,
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>>;
+  /**
+   * How many items of each data type a decision left behind (`left_behind`,
+   * §11.2), for the completion report (2026-12-23): they are no longer
+   * failures, and are not on the destination either, so a report that counts
+   * neither says more arrived than did. A domain with none is ABSENT, as above.
+   */
+  countLeftBehindByDomain(
+    tenantId: TenantId,
+    mappingId: MappingId,
+  ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>>;
   /** Unresolved failures for a domain, newest attempt first. */
   listFailures(
     tenantId: TenantId,
@@ -3215,8 +3225,10 @@ export interface AddressChangesInLedger {
  * apart, as `unguarded`, and never as what the rest waits for. And `left`:
  * its source changed after the data type's cutover, so no press rewrites it
  * (ADR-0055 decision 6, the owner's (b) of 2026-11-23); counted apart too.
+ * `ended`: the data type has ended (0128 D8), so no pass runs for it, and a
+ * press does nothing until its owner keeps it migrating again.
  */
-export type AddressChangeWaitsFor = 'pass' | 'press' | 'unguarded' | 'left';
+export type AddressChangeWaitsFor = 'pass' | 'press' | 'ended' | 'unguarded' | 'left';
 
 /** `Ledger.countAddressChanges`' answer: one data type of one migration, counted. */
 export interface AddressChangesCounted {

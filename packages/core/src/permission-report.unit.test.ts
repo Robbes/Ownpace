@@ -72,8 +72,19 @@ describe('the document as a whole', () => {
 
 describe('the findings table', () => {
   it('names the target equivalent for a clean mapping', () => {
+    const md = renderPermissionReport({
+      sections: [listed('Files', [grant({ subject: 'drive_item', on: '/Budget.xlsx', role: 'write' })])],
+    });
+    expect(md).toContain('a Nextcloud share with edit permission');
+    expect(md).not.toContain('**by hand**');
+  });
+
+  it('lists a shared calendar as by hand, and among the steps (2026-12-23)', () => {
     const md = renderPermissionReport({ sections: [listed('Calendars', [grant({ role: 'write' })])] });
-    expect(md).toContain('Nextcloud calendar share with write access');
+    expect(md).toContain('**by hand** — share this calendar yourself on the new system, with write access');
+    expect(md).toContain(
+      '- **Pat — Calendar** (anna@acme.nl) — share this calendar yourself on the new system, with write access',
+    );
   });
 
   it('marks a manual item as by hand, in the table AND in the steps', () => {
@@ -121,7 +132,7 @@ describe('the empty cases', () => {
   });
 
   it('refuses to read "no manual steps" as "nothing to do"', () => {
-    const md = renderPermissionReport({ sections: [listed('Calendars', [grant()])] });
+    const md = renderPermissionReport({ sections: [listed('Files', [grant({ subject: 'drive_item', on: '/Budget.xlsx' })])] });
 
     // Everything still has to be created on the target — the apply step is
     // deferred, so a clean mapping is a step too.

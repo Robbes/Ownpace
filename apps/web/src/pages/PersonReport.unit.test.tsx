@@ -83,7 +83,9 @@ describe('a person’s report', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Report: Anna Jansen' })).toBeInTheDocument();
     const mail = await screen.findByRole('link', { name: 'Anna — Gmail to Soverin' });
     expect(mail).toHaveAttribute('href', '/mappings/m-mail/report');
-    expect(screen.getByText('Complete: everything has arrived, and nothing waits on a decision.')).toBeInTheDocument();
+    expect(
+      screen.getByText('The copy is done. Arrived: 12. Nothing failed, and nothing waits on a decision.'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '← Anna Jansen' })).toHaveAttribute('href', '/people/p-anna');
     expect(screen.getAllByRole('button', { name: 'Download the report' })).toHaveLength(2);
   });

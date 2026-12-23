@@ -86,7 +86,7 @@ export const DiscoveryCounts: React.FC<{
   slow?: boolean;
 }> = ({ domains, expected, slow }) => {
   const { t, locale } = useLocale();
-  const { number } = useFormatters();
+  const { number, list } = useFormatters();
   const landed = new Set(domains.map((d) => d.domain));
   const pending = (expected ?? []).filter((d) => !landed.has(d));
   // Rows carrying BOTH a count and an error: the count is the last successful
@@ -100,6 +100,12 @@ export const DiscoveryCounts: React.FC<{
   // stay behind, so the owner reads that before Start rather than finding it
   // out from a mailbox that came up short.
   const unlisted = domains.reduce((sum, d) => sum + (d.unlistedItems ?? 0), 0);
+  // NOR A SUBSET OF `items`: the mail in Trash and Spam, which no pass copies
+  // (2026-12-23). It was counted with the rest, so a person was promised it
+  // here and missed it after the switch. Named by folder, as their own mailbox
+  // names it, because that is where they would go and look.
+  const leftOut = domains.flatMap((d) => (d.perCollection ?? []).filter((c) => c.excluded !== undefined && c.items > 0));
+  const leftOutItems = leftOut.reduce((sum, c) => sum + c.items, 0);
   // GMAIL'S OWN COUNT (the owner, 2026-11-24): All Mail's figure, read from
   // Gmail, beside what will be copied. The Check compares against it, so the
   // number a person approves here is the number a loss would fail.
@@ -274,6 +280,16 @@ export const DiscoveryCounts: React.FC<{
       {sourceTotal !== undefined && (
         <p className="mt-2 text-sm text-gray-700" role="note">
           {t('discovery.gmailTotal', { count: number(sourceTotal) })}
+        </p>
+      )}
+
+      {leftOutItems > 0 && (
+        <p className="mt-2 text-sm text-amber-700" role="note">
+          {t(leftOutItems === 1 ? 'discovery.leftOut.one' : 'discovery.leftOut.many', {
+            count: number(leftOutItems),
+            folders: list(leftOut.map((c) => `${c.name} (${number(c.items)})`)),
+          })}{' '}
+          {t('discovery.leftOut.how')}
         </p>
       )}
 

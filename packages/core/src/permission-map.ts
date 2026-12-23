@@ -57,15 +57,24 @@ export function mapGrant(grant: PermissionGrant, lang: ReportLanguage = 'en'): P
   const say = (en: string, nl: string): string => (lang === 'nl' ? nl : en);
 
   if (grant.subject === 'calendar') {
-    // The one genuinely clean correspondence: both sides model "this
-    // calendar is shared with this person, read or read-write".
+    // Both sides model "this calendar is shared with this person, read or
+    // read-write", and nothing here can make that share: the one share API the
+    // product speaks is Nextcloud's for FILES, and it takes a path. `clean`
+    // until 2026-12-23, so a press sent it the calendar's name for one. A
+    // person shares it until workplan 0171 T7 builds a calendar's own share.
     const writable = /write|owner|editor/i.test(grant.role);
     return {
-      verdict: 'clean',
+      verdict: 'manual',
       target: writable
-        ? say('a Nextcloud calendar share with write access', 'een gedeelde Nextcloud-agenda met schrijfrechten')
-        : say('a Nextcloud calendar share, read-only', 'een gedeelde Nextcloud-agenda, alleen lezen'),
-      note: 'CalDAV calendar sharing is the same idea on both sides; only the wording differs.',
+        ? say(
+            'share this calendar yourself on the new system, with write access',
+            'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
+          )
+        : say(
+            'share this calendar yourself on the new system, read-only',
+            'deel deze agenda zelf op het nieuwe systeem, alleen lezen',
+          ),
+      note: 'CalDAV calendar sharing is the same idea on both sides; this tool cannot create one yet.',
     };
   }
 

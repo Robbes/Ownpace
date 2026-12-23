@@ -86,6 +86,7 @@ import {
   MAPPING_LIFECYCLES,
   buildCompletionReport,
   buildDomainStatusReports,
+  copiesOnlyRecent,
   discoveryForSelection,
   foundByDomain,
   renderCompletionReportMarkdown,
@@ -122,6 +123,7 @@ import {
   applyAllOpenShareGrants,
   applyShareGrant,
   applyShareGrantsInFolder,
+  asJudgedNow,
   evaluateApplyDeletion,
   evaluateApplyRelocation,
   markShareGrant,
@@ -180,6 +182,8 @@ interface Scoped {
    * is a test; absent for every other. Finish refuses a test (T3).
    */
   readonly testMarker?: string;
+  /** It copies only the last 90 days (workplan 0170): Finish refuses it, and the report says it. */
+  readonly recentOnly: boolean;
 }
 
 /**
@@ -209,6 +213,7 @@ async function scope(req: AuthenticatedRequest, res: Response): Promise<Scoped |
         sourceSecretRef: schema.mailboxMapping.sourceSecretRef,
         grantWithdrawnAt: schema.mailboxMapping.grantWithdrawnAt,
         testMarker: schema.mailboxMapping.testMarker,
+        sourceConfigOverride: schema.mailboxMapping.sourceConfigOverride,
       })
       .from(schema.mailboxMapping)
       .where(
@@ -236,6 +241,7 @@ async function scope(req: AuthenticatedRequest, res: Response): Promise<Scoped |
     lifecycle: row.status as MappingLifecycle,
     personGranted: readsAPersonsGrant(row),
     ...(row.testMarker !== null ? { testMarker: row.testMarker } : {}),
+    recentOnly: copiesOnlyRecent(row.sourceConfigOverride),
   };
 }
 
@@ -400,6 +406,8 @@ router.get(
         // ONE document version of every number on the screens, so a count the
         // migration page shows and this does not is the two disagreeing.
         const adopted = await ledger.countAdoptedByDomain(tenantId, mappingId);
+        // And what a decision left behind, which is on no other count (2026-12-23).
+        const leftBehind = await ledger.countLeftBehindByDomain(tenantId, mappingId);
         const moves = await ledger.listMoves(tenantId, mappingId);
         const deletions = await ledger.listDeletions(tenantId, mappingId);
         // What discovery found of each data type the migration carries (0154
@@ -442,6 +450,7 @@ router.get(
           statuses,
           failures,
           adopted,
+          leftBehind,
           found,
           moves,
           deletions,
@@ -469,6 +478,8 @@ router.get(
         moves: gathered.moves,
         deletions: gathered.deletions,
         failures: gathered.failures,
+        leftBehind: gathered.leftBehind,
+        recentOnly: s.recentOnly,
         // The receipts ARE this edition's answer to "what was removed": every
         // destructive outcome landed on one, human-pressed or auto-applied.
         applied: {
@@ -693,8 +704,11 @@ router.get('/:mappingId/sharing', authenticate, async (req: AuthenticatedRequest
       // 2026-10-17): said on every read, never stored, so the refusal that
       // quotes the English keeps quoting what it always did. And the new
       // address a confirmed address change gives its grantee, for the page to
-      // propose (ADR-0055; workplan 0168 T6).
-      grants: grants.map((g) => withGranteesNewAddress({ ...g, verdictTargetNl: verdictTargetFor(g, 'nl') }, addressChanges)),
+      // propose (ADR-0055; workplan 0168 T6). A row stored under a verdict the
+      // table no longer gives is served as it is judged now (2026-12-23).
+      grants: grants.map((g) =>
+        withGranteesNewAddress({ ...asJudgedNow(g), verdictTargetNl: verdictTargetFor(g, 'nl') }, addressChanges),
+      ),
       ...closed(s.lifecycle),
     });
   } catch (error) {
@@ -1349,8 +1363,9 @@ router.post('/:mappingId/finish', authenticate, async (req: AuthenticatedRequest
     // for the same reasons (ADR-0026). Only the ACTING differs, and barely:
     // there is no scheduler to stop here, because the managed poller selects
     // `status = 'active'` and simply stops seeing this row. A test migration
-    // is refused whatever else is true of it (workplan 0162 T3).
-    const transition = finishTransition(s.lifecycle, unresolved, force, s.testMarker);
+    // is refused whatever else is true of it (workplan 0162 T3), and one of
+    // only the last 90 days until it is broadened (0170 D8).
+    const transition = finishTransition(s.lifecycle, unresolved, force, s.testMarker, s.recentOnly);
 
     if ('refuse' in transition) {
       // `code` stays the stable part (0038 T1); the hint ends the sentence (0182 T3).

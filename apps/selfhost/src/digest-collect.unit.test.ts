@@ -18,6 +18,7 @@ import { describe, it, expect, vi } from 'vitest';
 import {
   attentionForScreen,
   collectAttention,
+  collectFinished,
   type CollectDeps,
   collectTenantAttention,
 } from './digest-collect.ts';
@@ -65,6 +66,47 @@ describe('a finished migration stops nagging', () => {
     expect(one).toBeDefined();
     expect(one?.blindSpots?.[0]).toContain('database is starting up');
     expect(wantsAttention(one!)).toBe(true);
+  });
+});
+
+/** The managed twin is *a finished migration, whose sharing is worked now* (2026-12-23). */
+describe('a finished migration’s sharing, for the screen and never the digest', () => {
+  const never = async (): Promise<never> => {
+    throw new Error('a finished migration’s queue was read');
+  };
+
+  it('reports its open sharing rows and reads nothing else of it', async () => {
+    const finished = await collectFinished(
+      deps({
+        status: async () => 'done',
+        listDeletions: never,
+        listMoves: never,
+        listFailures: never,
+        countAutoApplied: never,
+        countPendingDecisions: never,
+        countSharingOpen: async () => 3,
+      }),
+    );
+    expect(finished).toEqual([expect.objectContaining({ mappingId: 'm-1', finished: true, sharingOpen: 3 })]);
+    expect(finished[0]!.blindSpots).toBeUndefined();
+    expect(wantsAttention(finished[0]!)).toBe(true);
+  });
+
+  it('leaves out one that still reports, and one whose status could not be read: the digest’s collector has both', async () => {
+    expect(await collectFinished(deps({ countSharingOpen: never }))).toEqual([]);
+    expect(await collectFinished(deps({ status: never, countSharingOpen: never }))).toEqual([]);
+  });
+
+  it('says a checklist it could not read as that, never as none', async () => {
+    const [one] = await collectFinished(
+      deps({
+        status: async () => 'done',
+        countSharingOpen: async () => {
+          throw new Error('the ledger is locked');
+        },
+      }),
+    );
+    expect(one!.blindSpots).toEqual(['the sharing checklist: the ledger is locked']);
   });
 });
 

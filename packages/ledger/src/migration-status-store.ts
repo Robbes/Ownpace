@@ -16,6 +16,7 @@ import {
   type PauseReason,
   type SwitchedOffState,
   type DomainState,
+  copiesOnlyRecent,
 } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
 import { eq, and, inArray, like, sql } from 'drizzle-orm';
@@ -28,7 +29,7 @@ import type { DiscoveryDomain, FailureCategory, FailureSide } from '@openmig/sha
  * One list, so the number on the status page and the number the startup line
  * gives are the same number.
  */
-const SYNCED_STATUSES = ['copied', 'updated', 'skipped'] as const;
+export const SYNCED_STATUSES = ['copied', 'updated', 'skipped'] as const;
 
 /** Rows from `db.execute`, which some drivers return bare and some under `rows`. */
 function resultRows<T>(result: unknown): T[] {
@@ -170,6 +171,71 @@ export class PgMigrationStatusStore implements MigrationStatusStore {
           eq(schemaPg.migrationStatus.tenantId, tenantId),
           eq(schemaPg.migrationStatus.mappingId, mappingId),
           eq(schemaPg.migrationStatus.domain, domain),
+        ),
+      );
+  }
+
+  /**
+   * A 90-day migration's pass that reached the end of its window, completed,
+   * unless *Copy everything* was pressed while it ran (2026-12-23): then the
+   * end it reached is no longer the end, and the data type stays
+   * `in_progress` for the pass that copies what is older. Answers whether it
+   * marked it.
+   *
+   * The setting is read under a lock that press waits for, in the
+   * transaction that marks, so the press falls before the reading or after
+   * the mark, and `reopenFirstCopy` then takes the mark back.
+   */
+  async markWindowCompleted(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domain: DiscoveryDomain,
+    metrics?: PassMetrics,
+  ): Promise<boolean> {
+    const [row] = await this.db
+      .select({ override: schemaPg.mailboxMapping.sourceConfigOverride })
+      .from(schemaPg.mailboxMapping)
+      .where(and(eq(schemaPg.mailboxMapping.tenantId, tenantId), eq(schemaPg.mailboxMapping.id, mappingId)))
+      .for('share');
+    if (!copiesOnlyRecent(row?.override)) return false;
+    await this.markCompleted(tenantId, mappingId, domain, metrics);
+    return true;
+  }
+
+  /**
+   * COPY EVERYTHING: these data types' first copy is open again (workplan
+   * 0170 §5.3; 2026-12-23).
+   *
+   * A migration of only the last 90 days is completed by the pass that has
+   * its window, and `completed_at` is what everything else reads as *the
+   * first copy is done*. Broadened, it is not: the older items come next.
+   * Left standing, that word had the page say *Kept in step*, and even *Ready
+   * to switch*, while nothing older had been copied, the tick run what is a
+   * first copy at the migration's own pace, and the person never told when it
+   * was done, since only a pass that finishes a first copy asks
+   * (`the-first-copy-email.ts`).
+   *
+   * `in_progress`, as a first copy between two passes reads: never `pending`,
+   * which with no completed pass means that nothing was ever copied. A state
+   * other than `completed` stands: the last pass's word, or its owner's.
+   */
+  async reopenFirstCopy(
+    tenantId: TenantId,
+    mappingId: MappingId,
+    domains: ReadonlyArray<DiscoveryDomain>,
+  ): Promise<void> {
+    await this.db
+      .update(schemaPg.migrationStatus)
+      .set({
+        state: sql`CASE WHEN ${schemaPg.migrationStatus.state} = 'completed' THEN 'in_progress' ELSE ${schemaPg.migrationStatus.state} END`,
+        completedAt: null,
+        updatedAt: sql`now()`,
+      })
+      .where(
+        and(
+          eq(schemaPg.migrationStatus.tenantId, tenantId),
+          eq(schemaPg.migrationStatus.mappingId, mappingId),
+          inArray(schemaPg.migrationStatus.domain, [...domains]),
         ),
       );
   }

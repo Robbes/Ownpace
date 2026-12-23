@@ -26,7 +26,9 @@
  *
  * A `done` migration is skipped BEFORE its reads, the same rule the digest
  * applies (`reportsToDigest`): a finished migration keeps its history and
- * stops nagging.
+ * stops nagging. All but its sharing checklist, which ADR-0032 has worked
+ * after finishing: those rows are read, and reported apart (`finished`), so
+ * they are never left out just when they are due (2026-12-23).
  *
  * ## What is waiting on the ORGANISATION, not on a migration
  *
@@ -65,6 +67,7 @@ import { PgLedger, PgDecisionStore, readGraceEndedWithoutAChoice } from '@openmi
 import {
   asTenantId,
   asMappingId,
+  finishedAttention,
   summariseQueues,
   reportsToDigest,
   wantsAttention,
@@ -138,6 +141,8 @@ export interface AttentionReaders {
 /** Everything waiting on this tenant: its migrations, and the tenant itself. */
 export interface TenantWideAttention {
   readonly mappings: readonly MappingAttention[];
+  /** The finished migrations, each with its open sharing rows and nothing else read. */
+  readonly finished: readonly MappingAttention[];
   /**
    * What is waiting on the ORGANISATION rather than on any one migration.
    *
@@ -164,6 +169,7 @@ export async function collectTenantAttention(
   read: AttentionReaders,
 ): Promise<TenantWideAttention> {
   const out: MappingAttention[] = [];
+  const finished: MappingAttention[] = [];
 
   // ONCE per tenant, and HOISTED so it is asked even when no mapping reports.
   // Inside the loop it could only ever be attached to a mapping, so the
@@ -181,8 +187,16 @@ export async function collectTenantAttention(
 
   for (const row of rows) {
     // Before the reads, so a finished migration costs four queries less as
-    // well as costing its owner no line on the screen.
-    if (!reportsToDigest(row.status ?? undefined)) continue;
+    // well as costing its owner no line on the screen, but for its sharing.
+    if (!reportsToDigest(row.status ?? undefined)) {
+      finished.push(
+        await read.sharingOpen(row.id).then(
+          (open) => finishedAttention(row, open),
+          (err) => finishedAttention(row, 0, [unreadList('the sharing checklist', err)]),
+        ),
+      );
+      continue;
+    }
 
     const blindSpots: string[] = [];
     const guarded = async <T>(what: string, go: () => Promise<T>, fallback: T): Promise<T> => {
@@ -244,6 +258,7 @@ export async function collectTenantAttention(
 
   return {
     mappings: out,
+    finished,
     ...(out.length === 0 && organisationWants ? { tenant } : {}),
   };
 }
@@ -295,8 +310,9 @@ router.get('/', authenticate, async (req: AuthenticatedRequest, res: Response) =
       });
     });
 
+    const mappings = [...attention.mappings, ...attention.finished];
     res.json({
-      mappings: includeQuiet ? attention.mappings : attention.mappings.filter(wantsAttention),
+      mappings: includeQuiet ? mappings : mappings.filter(wantsAttention),
       ...(attention.tenant ? { tenant: attention.tenant } : {}),
     });
   } catch (error) {

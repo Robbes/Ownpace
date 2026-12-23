@@ -904,8 +904,9 @@ export interface PathEndingRefusal {
   readonly error: string;
   /**
    * The code: `not_running`, `not_a_path`, `stopped`, `unresolved_failures`,
-   * or `test_migration` (a test migration is never ended or kept, workplan
-   * 0162 T3).
+   * `recent_only` (not before *Copy everything*, workplan 0170 D8), or
+   * `test_migration` (a test migration is never ended or kept, workplan 0162
+   * T3).
    */
   readonly refused: string;
   /** The door's own sentence. */

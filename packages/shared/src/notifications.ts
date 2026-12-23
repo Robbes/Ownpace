@@ -37,6 +37,7 @@
  */
 
 import type { DiscoveryDomain } from './discovery.ts';
+import type { FirstCopyCount } from './first-copy.ts';
 import { registrationLink } from './registration-link.ts';
 
 /** The two languages the UI speaks; the same pair, deliberately. */
@@ -197,6 +198,12 @@ export interface MappingAttention {
    * enough on its own to send. Never summarise these away.
    */
   readonly blindSpots?: readonly string[];
+  /**
+   * The migration is finished, and this is its sharing checklist alone
+   * (`finishedAttention`): the other counts are zero because nobody read
+   * them, and a screen must not show them as counted.
+   */
+  readonly finished?: true;
 }
 
 /**
@@ -316,6 +323,22 @@ export function summariseQueues(mapping: MappingRef, reads: QueueReads): Mapping
     ...(reads.graceEnded !== undefined && reads.graceEnded.length > 0 ? { graceEnded: reads.graceEnded } : {}),
     ...(reads.blindSpots.length > 0 ? { blindSpots: reads.blindSpots } : {}),
   };
+}
+
+/**
+ * A finished migration, as the screens report it (2026-12-23): its open
+ * sharing rows, and nothing else, since its queues stopped reporting
+ * (`reportsToDigest`). The checklist is worked after finishing (ADR-0032), so
+ * leaving such a migration out whole left out the one list that waits then.
+ * Never in the digest, which a finished migration no longer sends.
+ */
+export function finishedAttention(
+  mapping: MappingRef,
+  sharingOpen: number,
+  blindSpots: readonly string[] = [],
+): MappingAttention {
+  const nothingRead = { deletions: [], moves: [], failures: [], pendingDecisions: 0, status: 'done' };
+  return { ...summariseQueues(mapping, { ...nothingRead, sharingOpen, blindSpots }), finished: true };
 }
 
 /** Does this mapping want a person? */
@@ -982,8 +1005,8 @@ export type NotificationEvent =
     }
   | {
       /**
-       * Everything of a person's has arrived once (workplan 0154 T7; the
-       * owner, 2026-09-28: *"One per person"*).
+       * A person's first copy is done (workplan 0154 T7; the owner,
+       * 2026-09-28: *"One per person"*).
        *
        * Sent when the last of their migrations finishes its first complete
        * pass (`firstCopyOf`), and never again for that person: the moment a
@@ -994,12 +1017,16 @@ export type NotificationEvent =
        * Addressed to whoever runs the migrations, as every event here but the
        * three for people without an account, so it names the person. The
        * appliance's one person is its operator, and the mail names nobody.
+       *
+       * It counts what arrived and what could not be copied, and never says
+       * *everything* (2026-12-23): the first copy is done with items on the
+       * failures list, and the mail in Trash and Spam is never copied.
        */
       readonly kind: 'first_copy_complete';
       /** The person, by the name the owner gave them; absent for the appliance's one person. */
       readonly person?: string;
-      /** The data types that arrived, in the product's order. */
-      readonly domains: readonly DiscoveryDomain[];
+      /** What the first copy came to, per data type, in the product's order (`countFirstCopy`). */
+      readonly counts: readonly FirstCopyCount[];
       /**
        * The organisation runs at Free's pace, one pass a day (workplan 0157
        * T5): the mail says what keeping in step means then, and the way to
@@ -1225,7 +1252,7 @@ const EVENT: {
     access_granted: 'Ownpace — your access is ready',
     access_declined: 'Ownpace — about your request',
     member_invited: 'Ownpace — you are invited to join an organisation',
-    first_copy_complete: 'Ownpace — everything has arrived',
+    first_copy_complete: 'Ownpace — the first copy is done',
     looking_less_often: 'Ownpace — everything is in step, so we look less often',
     contract_withdrawn: 'Ownpace — we received your withdrawal',
     order_confirmed: 'Ownpace — your order',
@@ -1241,7 +1268,7 @@ const EVENT: {
     access_granted: 'Ownpace — uw toegang staat klaar',
     access_declined: 'Ownpace — over uw aanvraag',
     member_invited: 'Ownpace — u bent uitgenodigd deel te nemen',
-    first_copy_complete: 'Ownpace — alles is aangekomen',
+    first_copy_complete: 'Ownpace — de eerste kopie is klaar',
     looking_less_often: 'Ownpace — alles is bijgewerkt, dus we doen het wat rustiger aan',
     contract_withdrawn: 'Ownpace — uw herroeping is ontvangen',
     order_confirmed: 'Ownpace — uw bestelling',
@@ -1296,7 +1323,11 @@ interface EventLines {
   readonly invitedPrivacy: string;
   readonly person: string;
   readonly arrived: string;
+  readonly arrivedLeft: { readonly one: string; readonly many: string };
+  readonly arrivedNot: { readonly one: string; readonly many: string };
+  readonly arrivedNotWhere: string;
   readonly arrivedKept: string;
+  readonly arrivedNothingUrgent: string;
   readonly arrivedCheck: string;
   readonly arrivedOnFree: string;
   readonly lessOften: string;
@@ -1336,7 +1367,6 @@ interface EventLines {
   readonly creditAtHalf: string;
   readonly creditInvoiced: string;
   readonly creditAnotherYear: string;
-  readonly and: string;
   readonly domain: Readonly<Record<DiscoveryDomain, string>>;
 }
 
@@ -1447,10 +1477,17 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     act: 'Open the app to act on this.',
     // The first copy (0154 T7). Said without "in the new system": a person's
     // mail can go to one provider and their files to another, and "it has
-    // arrived" is true of both.
+    // arrived" is true of both. Counts, never *everything* (2026-12-23), and
+    // where the rest is read: the report, by the name its link has
+    // (`migrationReport.open`; notifications.unit.test.ts reads it there).
     person: 'Person',
-    arrived: 'Everything has arrived:',
-    arrivedKept: 'It is kept in step until you switch. Nothing needs your attention urgently.',
+    arrived: 'The first copy is done. What arrived:',
+    arrivedLeft: { one: 'left as it is', many: 'left as they are' },
+    arrivedNot: { one: 'could not be copied', many: 'could not be copied' },
+    arrivedNotWhere:
+      'What could not be copied, and why, is in the report: open the migration in the app and choose The report.',
+    arrivedKept: 'It is kept in step until you switch.',
+    arrivedNothingUrgent: 'Nothing needs your attention urgently.',
     // What to do next, when the reader is ready (the owner, 2026-10-18): the
     // step the tester guide names next, by the name the migration's page
     // gives it (`hub.check.name`; notifications.unit.test.ts reads it there).
@@ -1512,7 +1549,6 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     creditInvoiced: 'What your credit does not pay is invoiced at the start of each month, month by month (terms §8).',
     creditAnotherYear:
       'To keep paying ahead, buy another year under A year ahead on the Billing page in the app: six months of the monthly price, for twelve months at half price.',
-    and: 'and',
     domain: { email: 'email', calendar: 'calendar', contact: 'contacts', file: 'files', task: 'tasks' },
   },
   nl: {
@@ -1575,8 +1611,13 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
       'privacyverklaring:',
     act: 'Open de app om actie te ondernemen.',
     person: 'Persoon',
-    arrived: 'Alles is aangekomen:',
-    arrivedKept: 'Het wordt bijgehouden tot u overstapt. Er is niets dat dringend uw aandacht vraagt.',
+    arrived: 'De eerste kopie is klaar. Dit is aangekomen:',
+    arrivedLeft: { one: 'ongemoeid gelaten', many: 'ongemoeid gelaten' },
+    arrivedNot: { one: 'kon niet mee', many: 'konden niet mee' },
+    arrivedNotWhere:
+      'Wat niet mee kon, en waarom, staat in het rapport: open de migratie in de app en kies Het rapport.',
+    arrivedKept: 'Het wordt bijgehouden tot u overstapt.',
+    arrivedNothingUrgent: 'Er is niets dat dringend uw aandacht vraagt.',
     arrivedCheck:
       'Bent u er klaar voor? Controleer dan wat er is aangekomen: open de migratie in de app en kies Verificatie.',
     arrivedOnFree:
@@ -1624,7 +1665,6 @@ const EVENT_BODY: Record<NotificationLocale, EventLines> = {
     creditInvoiced: 'Wat uw tegoed niet betaalt, wordt aan het begin van elke maand gefactureerd, per maand (voorwaarden §8).',
     creditAnotherYear:
       'Wilt u vooruit blijven betalen, koop dan nog een jaar onder Een jaar vooruit op de pagina Facturering in de app: zes keer de maandprijs, voor twaalf maanden tegen de halve prijs.',
-    and: 'en',
     domain: { email: 'e-mail', calendar: 'agenda', contact: 'contacten', file: 'bestanden', task: 'taken' },
   },
 };
@@ -1816,12 +1856,20 @@ export function renderEvent(
       lines.push('', `${b.invitedPrivacy} ${event.privacyPolicy}`);
       break;
     case 'first_copy_complete': {
-      const words = event.domains.map((d) => b.domain[d]);
-      const said =
-        words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} ${b.and} ${words[words.length - 1]}`;
+      const number = new Intl.NumberFormat(locale === 'nl' ? 'nl-NL' : 'en-GB');
+      const counted = (n: number, words: { readonly one: string; readonly many: string }): string[] =>
+        n === 0 ? [] : [`${number.format(n)} ${n === 1 ? words.one : words.many}`];
       if (event.person) lines.push(`${b.person}: ${event.person}`, '');
-      lines.push(`${b.arrived} ${said}.`, '');
-      lines.push(b.arrivedKept);
+      lines.push(b.arrived);
+      for (const c of event.counts) {
+        const rest = [...counted(c.leftAsIs, b.arrivedLeft), ...counted(c.notCopied, b.arrivedNot)].join(', ');
+        lines.push(`  - ${b.domain[c.domain]}: ${number.format(c.arrived)}${rest ? ` (${rest})` : ''}`);
+      }
+      lines.push('');
+      const failed = event.counts.some((c) => c.notCopied > 0);
+      if (failed) lines.push(b.arrivedNotWhere, '');
+      // Not *nothing urgent* over items that may wait for a decision.
+      lines.push(failed ? b.arrivedKept : `${b.arrivedKept} ${b.arrivedNothingUrgent}`);
       if (event.onePassADay) lines.push(b.arrivedOnFree);
       // Its own paragraph, after Free's pace: "that is one pass a day" says
       // what keeping in step means, and must follow the sentence it explains.

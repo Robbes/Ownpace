@@ -707,14 +707,30 @@ export class MemoryLedger implements Ledger {
     tenantId: LedgerRecord['tenantId'],
     mappingId: LedgerRecord['mappingId'],
   ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
+    return Promise.resolve(this.countByDomain(tenantId, mappingId, 'adopted'));
+  }
+
+  /** Mirrors `PgLedger.countLeftBehindByDomain`, the absence included. */
+  countLeftBehindByDomain(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+  ): Promise<Readonly<Partial<Record<DiscoveryDomain, number>>>> {
+    return Promise.resolve(this.countByDomain(tenantId, mappingId, 'left_behind'));
+  }
+
+  private countByDomain(
+    tenantId: LedgerRecord['tenantId'],
+    mappingId: LedgerRecord['mappingId'],
+    status: 'adopted' | 'left_behind',
+  ): Partial<Record<DiscoveryDomain, number>> {
     const counts: Partial<Record<DiscoveryDomain, number>> = {};
     for (const r of this.rows.values()) {
       if (r.tenantId !== tenantId || r.mappingId !== mappingId) continue;
-      if (r.status !== 'adopted') continue;
+      if (r.status !== status) continue;
       const d = r.itemType as DiscoveryDomain;
       counts[d] = (counts[d] ?? 0) + 1;
     }
-    return Promise.resolve(counts);
+    return counts;
   }
 
   /**

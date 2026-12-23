@@ -739,6 +739,8 @@ export const DiscoveryRecordSchema = z.object({
   generatedIdItems: z.number().optional(),
   /** Items the source holds but could not list, so cannot migrate; NOT part of `items`. */
   unlistedItems: z.number().optional(),
+  /** Mail in the folders left behind, Trash and Spam; NOT part of `items`. */
+  excludedItems: z.number().optional(),
   /** What the source itself says it holds (Gmail's All Mail), beside what will be copied. */
   sourceTotal: z.number().optional(),
   /** What the destination already holds, and how much of it we will adopt. */

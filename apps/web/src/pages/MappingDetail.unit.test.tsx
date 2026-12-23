@@ -136,13 +136,30 @@ function renderHub(id = 'acme-mail', qc = new QueryClient({ defaultOptions: { qu
   );
 }
 
+/** What waits on this migration, as the server answers `?all=true`: listed, with nothing waiting unless given. */
+const attention = (over: Record<string, unknown> = {}) => ({
+  mappings: [
+    {
+      mappingId: 'acme-mail',
+      pendingDecisions: 0,
+      deletionsWaiting: 0,
+      movesWaiting: 0,
+      failuresWaiting: 0,
+      readyForCutover: false,
+      autoApplied: 0,
+      sharingOpen: 0,
+      ...over,
+    },
+  ],
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   editionFlag.selfhost = false;
   mappingApiGet.mockResolvedValue(aMapping());
   mappingVisitMock.mockResolvedValue(undefined);
   fetchStatusMock.mockResolvedValue({ status: 'ok', mappings: [] });
-  fetchAttentionMock.mockResolvedValue({ mappings: [] });
+  fetchAttentionMock.mockResolvedValue(attention());
   fetchProgressMock.mockResolvedValue({ mappings: [{ mappingId: 'acme-mail', domains: [], check: { state: 'not_run' } }] });
   mappingDiscoveryMock.mockResolvedValue({ mappingId: 'acme-mail', discovered: false, domains: [] });
   fetchAllDiscoveryMock.mockResolvedValue({});
@@ -209,22 +226,6 @@ describe('the per-mapping navigation', () => {
  */
 describe('the steps before a switch, with their counts (0154 T4)', () => {
   const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
-  const attention = (over: Record<string, unknown> = {}) => ({
-    mappings: [
-      {
-        mappingId: 'acme-mail',
-        pendingDecisions: 0,
-        deletionsWaiting: 0,
-        movesWaiting: 0,
-        failuresWaiting: 0,
-        readyForCutover: false,
-        autoApplied: 0,
-        sharingOpen: 0,
-        ...over,
-      },
-    ],
-  });
-
   it('says what waits in each queue, with its state in words', async () => {
     fetchAttentionMock.mockResolvedValue(attention({ deletionsWaiting: 3, failuresWaiting: 12, sharingOpen: 4 }));
     renderHub();
@@ -1494,6 +1495,60 @@ describe('the new address, on a migration’s page (0168 §6.3, D5)', () => {
       expect(applyHereMock).toHaveBeenCalledWith('acme-mail', addressTablePressDigest([CONFIRMED]));
     },
   );
+
+  // Each data type ends on its own (0128 D8). The offer counted the last pass
+  // of one that had ended, and a press on it changed nothing (2026-12-23).
+  it.each([false, true])(
+    'counts only the data types a press reaches, and says what comes first for one that has ended, on the appliance %s too',
+    async (selfhost) => {
+      const ending = (domain: string, phase: string) => ({ domain, phase, stopped: false, offers: ['keep'] });
+      const waitingRow = (domain: string, waiting: number) => ({ ...contactRow({ addressChangesWaiting: waiting }), domain });
+      const answer = (contact: string) => {
+        const endings = [ending('contact', contact), ending('calendar', 'cutover')];
+        const rows = [waitingRow('contact', 2), waitingRow('calendar', contact === 'done' ? 5 : 0)];
+        editionFlag.selfhost = selfhost;
+        if (selfhost) {
+          fetchStatusMock.mockResolvedValue({
+            status: 'ok',
+            mappings: [{ mappingId: 'acme-mail', migrationStatus: 'cutover', domains: rows, endings }],
+          });
+        } else {
+          mappingApiGet.mockResolvedValue(
+            aMapping({
+              status: 'cutover',
+              syncConfig: { domains: ['contact', 'calendar'] },
+              domainStatus: rows,
+              endingChoices: endings,
+            } as never),
+          );
+        }
+      };
+      const ENDED = /^Keep the old address: 2\. Their data type has ended here, so no pass changes them\. To change them, choose Keep migrating on the Finish page first\.$/;
+      addressTableMock.mockResolvedValue({ rows: [CONFIRMED], door: selfhost ? 'page' : 'api', file: null });
+
+      answer('done');
+      const { unmount } = renderHub();
+      expect(await screen.findByText(ENDED)).toBeInTheDocument();
+      // The five of the calendars are offered, and not the two of the contacts.
+      expect(await screen.findByText(/Waiting for it: 5\./)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: PRESS })).toBeInTheDocument();
+      unmount();
+
+      // Kept, a press reaches it: the way back the line names.
+      answer('continuous');
+      renderHub();
+      expect(await screen.findByText(/Waiting for it: 2\./)).toBeInTheDocument();
+      expect(screen.queryByText(/^Keep the old address/)).toBeNull();
+    },
+  );
+
+  it('offers no press where all that waits has ended', async () => {
+    addressTableMock.mockResolvedValue({ rows: [CONFIRMED], door: 'api', file: null });
+    mappingApiGet.mockResolvedValue(contacts('done', { addressChangesWaiting: 1 }));
+    renderHub();
+    expect(await screen.findByText(/^Keep the old address: 1\./)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: PRESS })).toBeNull();
+  });
 
   it('offers no press where nothing waits, past the switch', async () => {
     addressTableMock.mockResolvedValue({ rows: [CONFIRMED], door: 'api', file: null });

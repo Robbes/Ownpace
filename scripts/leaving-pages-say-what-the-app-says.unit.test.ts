@@ -13,7 +13,10 @@
  *    that moves names a card of its page that carries its data type.
  * 2. **A row is tagged experimental exactly when the app tags that face**
  *    (`sourceFaceIsExperimental`, 0131 T2), in the app's own words.
- * 3. **A row that does not move has no card on its page that carries it.**
+ * 3. **A row that does not move has no card on its page that carries it**, and
+ *    the page for another mail provider names every card that carries what a
+ *    mail provider keeps (2026-12-23): it said calendars and contacts do not
+ *    move, by naming the IMAP card alone.
  * 4. **Each step is its card's own:** a button where the card's credential has
  *    a consent, a password where it has a password and no consent, an app of
  *    your own where it has a client id and secret and no consent, and an
@@ -67,7 +70,7 @@ import {
   type ServedFacts,
   type StartProvider,
 } from '../apps/web/src/services/start-plan.ts';
-import { SCOPE_MANIFEST, scopeFamilyOf } from '../packages/shared/src/scope-manifest.ts';
+import { SCOPE_MANIFEST, scopeFamilyOfSourceCard } from '../packages/shared/src/scope-manifest.ts';
 import { ARCHIVE_READABLE_TARGETS } from '../packages/shared/src/archive-in-target.ts';
 import type { DiscoveryDomain } from '../packages/shared/src/discovery.ts';
 import { STRINGS } from '../apps/web/src/i18n/strings.ts';
@@ -160,8 +163,14 @@ const servedFor = (env: ProviderAccountEnv): ServedFacts => ({ google: providerA
 const pagesFor = async (v: (typeof VARIANTS)[number]): Promise<Page[]> =>
   (await sources()).leavingPages({ googleRestricted: v.googleRestricted });
 
-/** The provider *Start a migration* names for a page: its own id, and IMAP for another mail provider. */
-const providerOf = (page: Page): StartProvider => (page.id === 'mail' ? 'imap' : page.id) as StartProvider;
+/**
+ * The provider *Start a migration* names for a row of a page: the page's own
+ * id. Another mail provider is no account of its own there: its mail is the
+ * IMAP tile's, and its calendars and contacts are the CalDAV and CardDAV
+ * tiles' (workplan 0169), so on that page the row's own card names it.
+ */
+const providerOf = (page: Page, row?: Row): StartProvider =>
+  (page.id === 'mail' ? (row?.by ?? 'imap') : page.id) as StartProvider;
 
 /**
  * The cards with no row in `SOURCE_TYPE_DOMAINS`, because what they read is the
@@ -211,20 +220,32 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
     }
   });
 
+  it('says of another mail provider that its calendars and contacts move, by the cards that read them (2026-12-23)', async () => {
+    const { LEAVING } = await sources();
+    const mail = LEAVING.find((p) => p.id === 'mail')!;
+    const carriers = connectableTypes('source').filter((card) => ['caldav', 'carddav'].includes(card));
+    expect(carriers, 'the app has no card for a calendar or a contacts server any more').toHaveLength(2);
+    expect(mail.cards).toEqual(['imap', ...carriers]);
+    expect(mail.rows.map((r) => [r.type, r.verdict === 'no', r.by])).toEqual([
+      ['email', false, 'imap'],
+      ['calendar', false, 'caldav'],
+      ['contact', false, 'carddav'],
+    ]);
+  });
+
   it.each(VARIANTS)('moves each row by the card Start a migration plans it with, and asks for no sign-in the plan does not ($name)', async (v) => {
     const { DOMAIN_OF } = await sources();
     const served = servedFor(v.env);
     for (const page of await pagesFor(v)) {
-      const provider = providerOf(page);
       // Photos come by an export, which the plan keeps under its own tick box (`exportOf`).
       for (const row of page.rows.filter((r) => r.verdict !== 'no' && r.by !== 'archive')) {
         expect(row.by, `${page.id}: ${row.type} moves by ${row.by}, and the app plans it by another card`).toBe(
-          carrierOf(provider, DOMAIN_OF[row.type]!, served),
+          carrierOf(providerOf(page, row), DOMAIN_OF[row.type]!, served),
         );
       }
       // A button is a sign-in the person makes: one the plan never asks for is
       // a page promising more sign-ins than the app has (three, where it asks once).
-      const signIns = connectionsFor(provider, TYPE_ORDER, served).map((c) => c.card);
+      const signIns = connectionsFor(providerOf(page), TYPE_ORDER, served).map((c) => c.card);
       for (const step of page.steps.filter((s) => s.kind === 'button')) {
         expect(signIns, `${page.id}: a sign-in with ${step.card}, which Start a migration does not ask for here`).toContain(
           step.card,
@@ -282,7 +303,9 @@ describe('the Leaving… pages say what the app says (0152 T5)', () => {
     const { LEAVING } = await sources();
     const COPY = await copy();
     for (const page of LEAVING) {
-      const family = scopeFamilyOf(page.cards[0]!);
+      // By the table for cards: the mapping file's types know no Apple card, so
+      // its page was held to an empty list whatever the manifest said of it.
+      const family = scopeFamilyOfSourceCard(page.cards[0]!);
       const except = page.staysBehind?.except ?? [];
       const manifest = SCOPE_MANIFEST.doesNotMigrate
         .filter((r) => family !== undefined && (r.appliesTo ?? []).includes(family))

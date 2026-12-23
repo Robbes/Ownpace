@@ -74,6 +74,20 @@ export const A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER: Bilingual = {
 };
 
 /**
+ * The same migration at the doors that finish it: Finish, and each data
+ * type's End and Keep copying, either of which is its cutover too (ADR-0014).
+ * Until 2026-12-23 these three took it as if three months were the whole.
+ */
+export const A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED: Bilingual = {
+  en:
+    'This migration copies only the last 90 days, so it is not finished yet: press Copy ' +
+    'everything first, and finish once the older items are in.',
+  nl:
+    'Deze migratie kopieert alleen de afgelopen 90 dagen, dus nog niet afronden: kies eerst ' +
+    'Alles kopiëren, en rond af als de oudere items erin staan.',
+};
+
+/**
  * After cutover, the source is no longer the authority on what exists.
  *
  * Workplan 0117 **D4**, owner 2026-09-09: *"indeed, after cutover the source is
@@ -697,8 +711,10 @@ export function startTransition(status: string): StartTransition {
  *  UI can decide what to offer without matching sentence text (0038 T1: only
  *  the unresolved-failures refusal is one that `force` can satisfy, and the
  *  force affordance must never render on the others). `test_migration` is a
- *  migration with a test marker, which is never finished (workplan 0162). */
-export type FinishRefuseCode = 'paused' | 'unresolved_failures' | 'test_migration';
+ *  migration with a test marker, which is never finished (workplan 0162), and
+ *  `recent_only` one of only the last 90 days, not before it is broadened
+ *  (workplan 0170 D8). */
+export type FinishRefuseCode = 'paused' | 'unresolved_failures' | 'test_migration' | 'recent_only';
 
 /** What "Finish migration" does for a mapping currently in `status`. */
 export type FinishTransition =
@@ -736,23 +752,32 @@ export type FinishTransition =
  * the whole. It is refused whatever its state, and `force` does not go over
  * it: the test ends by being deleted. The appliance passes none: it has no
  * test migrations (§3).
+ *
+ * NOR IS ONE OF ONLY THE LAST 90 DAYS, UNTIL IT IS BROADENED (workplan 0170
+ * D8; 2026-12-23), for the same reason: `recentOnly`, on both editions.
  */
 export function finishTransition(
   status: string,
   unresolvedFailures: number,
   force = false,
   testMarker?: string,
+  recentOnly = false,
 ): FinishTransition {
   if (status === 'done') return { finish: false, alreadyDone: true };
   if (testMarker !== undefined) {
     return { refuse: A_TEST_IS_NOT_FINISHED.en, hint: 'Nothing was changed.', code: 'test_migration' };
   }
+  if (!recentOnlyIsSwitchedOver(recentOnly)) {
+    return { refuse: A_RECENT_ONLY_MIGRATION_IS_NOT_FINISHED.en, hint: 'Nothing was changed.', code: 'recent_only' };
+  }
   if (status === 'paused') {
     // Surface-neutral wording (0038 T7): the old hint said "remove it from
     // the config directory" — an appliance instruction served verbatim to
-    // managed operators whose migrations live in no directory.
+    // managed operators whose migrations live in no directory. And of both
+    // it can be (2026-12-23): a migration paused half way was told it was
+    // never started.
     return {
-      refuse: "Cannot finish a migration that was never started (it is 'paused')",
+      refuse: "Cannot finish a migration that is 'paused': it was paused, or never started",
       hint: 'Start it first — or remove the migration if it should not run at all.',
       code: 'paused',
     };

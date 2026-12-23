@@ -23,8 +23,9 @@
  *     NOT counted; one that gave up is;
  *   - a deletion still being watched has not been established as real yet, so
  *     it is not waiting on anybody;
- *   - a `done` migration is skipped entirely — a finished migration keeps its
- *     history and stops nagging;
+ *   - a `done` migration's queues are not read at all — a finished migration
+ *     keeps its history and stops nagging — and its sharing checklist, which
+ *     is worked after finishing, is (2026-12-23);
  *   - a queue that could not be READ is a blind spot carrying the reason, and
  *     the migration stays on screen because of it. "I found nothing" and "I
  *     could not look" arriving as the same empty page is how somebody decides
@@ -309,6 +310,52 @@ describe('the collector, on the rules a screen full of migrations depends on', (
   });
 });
 
+
+/**
+ * A FINISHED MIGRATION'S SHARING (2026-12-23). Its queues stop reporting, and
+ * its sharing checklist starts: ADR-0032 has it worked after finishing. The
+ * collector left a finished migration out whole, so the one list that waits
+ * then was never on *Needs you*, and the steps on its own page read its
+ * absence as four zeros, each *Done*.
+ */
+describe('a finished migration, whose sharing is worked now', () => {
+  const never = async () => {
+    throw new Error('a finished migration’s queue was read');
+  };
+  const readers = (over: Partial<AttentionReaders> = {}): AttentionReaders => ({
+    deletions: never,
+    moves: never,
+    failures: never,
+    graceEnded: never,
+    sharingOpen: async () => 0,
+    pendingDecisions: async () => 0,
+    ...over,
+  });
+  const DONE = { id: 'ended', name: 'Files to Nextcloud', status: 'done' };
+
+  it('reports its open sharing rows, reads nothing else of it, and says it is finished', async () => {
+    const out = await collectTenantAttention([DONE], readers({ sharingOpen: async () => 3 }));
+    expect(out.finished).toEqual([
+      expect.objectContaining({ mappingId: 'ended', name: 'Files to Nextcloud', finished: true, sharingOpen: 3 }),
+    ]);
+    expect(out.finished[0]!.blindSpots).toBeUndefined();
+    expect(wantsAttention(out.finished[0]!)).toBe(true);
+    // Not among those that report: the organisation's decisions never ride on it.
+    expect(out.mappings).toEqual([]);
+  });
+
+  it('wants nobody once every row is settled', async () => {
+    const out = await collectTenantAttention([DONE], readers());
+    expect(out.finished[0]).toMatchObject({ finished: true, sharingOpen: 0 });
+    expect(wantsAttention(out.finished[0]!)).toBe(false);
+  });
+
+  it('says a checklist it could not read as that, never as none', async () => {
+    const out = await collectTenantAttention([DONE], readers({ sharingOpen: never }));
+    expect(out.finished[0]!.blindSpots).toEqual([expect.stringMatching(unread('The sharing checklist'))]);
+    expect(wantsAttention(out.finished[0]!)).toBe(true);
+  });
+});
 
 describe('the organisation, which is not one of its migrations', () => {
   const readers = (over: Partial<AttentionReaders> = {}): AttentionReaders => ({

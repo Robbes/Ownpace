@@ -174,9 +174,10 @@ export function automaticScheduleFor(mappingId: string, since: Date | null, now:
 export interface DueFacts {
   /**
    * Some data type this migration copies has not yet completed a pass: its
-   * `migration_status.completed_at` is empty. `markCompleted` is its one
-   * writer and nothing clears it, so it is the "copied once" the stages read
-   * (`completedOnce`, `stage.ts`: *copying* until it is set).
+   * `migration_status.completed_at` is empty. `markCompleted` sets it, and
+   * only *Copy everything* on a 90-day migration clears it again, so it is the
+   * "copied once" the stages read (`completedOnce`, `stage.ts`: *copying*
+   * until it is set).
    */
   readonly firstCopyUnfinished: boolean;
   /**

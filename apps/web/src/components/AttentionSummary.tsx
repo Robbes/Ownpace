@@ -109,7 +109,9 @@ export const AttentionSummary: React.FC<{
 }> = ({ mappings, tenant, failed }) => {
   const t = useT();
   const loud = mappings.filter(wantsSomeone);
-  const quiet = mappings.length - loud.length;
+  // A finished migration is here for its sharing checklist, and runs nothing.
+  const running = mappings.filter((m) => m.finished !== true);
+  const quiet = running.filter((m) => !wantsSomeone(m)).length;
   const org = organisationWants(tenant);
 
   return (
@@ -128,7 +130,7 @@ export const AttentionSummary: React.FC<{
         // or they have all finished — and that false sentence is what this
         // screen showed the tenant nobody is watching.
         <p className="text-gray-500">
-          {mappings.length > 0 ? t('attention.empty') : t('attention.emptyNoneRunning')}
+          {running.length > 0 ? t('attention.empty') : t('attention.emptyNoneRunning')}
         </p>
       ) : (
         <ul className="space-y-4">

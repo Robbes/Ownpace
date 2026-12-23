@@ -54,7 +54,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { AlertCircle, AlertTriangle, Check, Loader2, Circle } from 'lucide-react';
 import type { DomainStatusReport, MappingLifecycle, MigrationWindowView, PathEndingChoice } from '@openmig/shared';
-import { A_TEST_IS_NOT_FINISHED } from '@openmig/shared';
+import { A_TEST_IS_NOT_FINISHED, leastAdvancedStage, stageOf } from '@openmig/shared';
 import {
   fetchDeletions,
   fetchFailures,
@@ -81,6 +81,7 @@ import { isSelfHost } from '../services/edition.ts';
 
 type PassState = 'running' | 'finished' | 'queued' | { readonly failed: string };
 
+/** What each lifecycle's line says; a paused one that never ran has a line of its own (`neverStarted`). */
 const LIFECYCLE_NOTE_KEY: Record<MappingLifecycle, StringKey> = {
   paused: 'finish.note.paused',
   active: 'finish.note.active',
@@ -152,10 +153,23 @@ interface FinishRow {
    * over before *Copy everything* (D8).
    */
   readonly window: MigrationWindowView | undefined;
+  /**
+   * Paused, and nothing of it ever ran, as its stage reads it (`stageOf`).
+   * A draft and a migration paused half way share the word `paused`, and this
+   * page told both that they were never started, and to remove the migration
+   * (2026-12-23). Undefined while its data types are on their way; false where
+   * they could not be read, since *not known* is not *never*.
+   */
+  readonly neverStarted: boolean | undefined;
 }
 
 const stoppedIn = (domains: readonly DomainStatusReport[] | undefined) =>
   (domains ?? []).filter((d) => d.state === 'stopped');
+
+const nothingRan = (domains: readonly DomainStatusReport[] | undefined): boolean =>
+  leastAdvancedStage(
+    (domains ?? []).map((d) => stageOf({ phase: 'paused', domainState: d.state, completedOnce: Boolean(d.lastSyncedAt) })),
+  ) === 'not_started';
 
 const Finish: React.FC = () => {
   const queryClient = useQueryClient();
@@ -249,6 +263,7 @@ const Finish: React.FC = () => {
           stopped: stoppedIn(mappingDomains.data?.domains),
           endings: mappingDomains.data?.endings,
           window: mappingDomains.data?.window,
+          neverStarted: mappingDomains.isPending ? undefined : nothingRan(mappingDomains.data?.domains),
         },
       ];
     }
@@ -260,6 +275,7 @@ const Finish: React.FC = () => {
       stopped: stoppedIn(m.domains),
       endings: m.endings,
       window: m.window,
+      neverStarted: nothingRan(m.domains),
     }));
   }
 
@@ -344,7 +360,11 @@ const Finish: React.FC = () => {
               {/* The state in words, as every other screen says it (0153 T1 (d)). */}
               <StateChip entity="lifecycle" state={m.lifecycle} />
             </div>
-            <p className="mt-1 text-sm text-gray-600">{t(LIFECYCLE_NOTE_KEY[m.lifecycle])}</p>
+            {(m.lifecycle !== 'paused' || m.neverStarted !== undefined) && (
+              <p className="mt-1 text-sm text-gray-600">
+                {t(m.lifecycle === 'paused' && m.neverStarted ? 'finish.note.neverStarted' : LIFECYCLE_NOTE_KEY[m.lifecycle])}
+              </p>
+            )}
 
             {/* The take-away documents survive the finish (0038 T2): the
                 handover names the post-cutover Monday morning as its purpose,

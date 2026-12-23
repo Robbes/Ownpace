@@ -272,7 +272,25 @@ describe('a password card per kind, drawn from the field table (0174 §5.2, D2)'
 });
 
 describe('where the password goes, before any box (0174 §5.8, D3)', () => {
-  it('names the server with its registrable domain in bold, and who will never see the password', async () => {
+  // Until 2026-12-23 the card said that nobody could see the password again,
+  // Ownpace's staff included. No screen shows it, but whoever runs the server
+  // holds the key it is stored under, as the privacy statement says (§4.5).
+  it.each([
+    [
+      'en',
+      'It is stored encrypted, and no screen shows it again: not to owner@example.org, not to Acme Families, not to Ownpace’s staff. Whoever runs Ownpace’s server has the key, and could technically read it.',
+    ],
+    [
+      'nl',
+      'Het wordt versleuteld bewaard, en geen scherm toont het nog: niet aan owner@example.org, niet aan Acme Families, niet aan de medewerkers van Ownpace. Wie de server van Ownpace beheert, heeft de sleutel en kan het technisch gezien lezen.',
+    ],
+  ] as const)('%s: says no screen shows it, and who could still read it', async (locale, sentence) => {
+    readMock.mockResolvedValue(subject([card('source', 'imap')]));
+    renderPage(locale);
+    expect(within(await cardOf('anna-imap@example.com')).getByText(sentence)).toBeInTheDocument();
+  });
+
+  it('names the server with its registrable domain in bold, and what is done with the password', async () => {
     readMock.mockResolvedValue(subject([card('source', 'imap')]));
     renderPage();
     const el = await cardOf('anna-imap@example.com');

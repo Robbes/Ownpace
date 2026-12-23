@@ -16,7 +16,8 @@
  * that migration's page, and on a queue's step carrying its own count, so the
  * person sees which one the work is in. A queue's step lists only the
  * migrations with something in it, or whose count could not be read: a
- * *(0)* link points at no work.
+ * *(0)* link points at no work, and a finished migration's queue no longer
+ * reports any.
  *
  * Finish says the mail's switch only where a migration carries mail; one
  * that moves no mail switches to the new system and ends. One of only the
@@ -153,6 +154,7 @@ export const CutoverSteps: React.FC<{
       if (migrations.some((m) => m.recentOnly === true)) return t('person.step.finish.recentOnly');
       return noMail ? t('person.step.finish.notYet.noMail') : t('person.step.finish.notYet');
     }
+    if (step.closed) return t('person.step.closed');
     if (step.count === undefined) return t('person.step.unread');
     if (step.count === 0) return t('person.step.none');
     if (step.key === 'failures') {
@@ -172,6 +174,7 @@ export const CutoverSteps: React.FC<{
         const shown = migrations.filter((m) => {
           if (!QUEUE_STEPS.has(step.key) || waiting) return true;
           const own = step.perMigration.find((p) => p.id === m.id);
+          if (own?.closed) return false;
           return own === undefined || own.count === undefined || own.count > 0;
         });
         return (

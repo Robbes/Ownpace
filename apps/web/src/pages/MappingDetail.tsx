@@ -493,6 +493,9 @@ const MappingDetail: React.FC = () => {
         <MigrationAddresses
           mappingId={id}
           lifecycle={lifecycle}
+          endings={
+            isSelfHost() ? status.data?.mappings.find((m) => m.mappingId === id)?.endings : detail.data?.endingChoices
+          }
           domains={isSelfHost() ? progressDomains.map((d) => d.domain) : (detail.data?.syncConfig.domains ?? [])}
           domainStatus={progressDomains}
         />

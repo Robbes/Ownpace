@@ -43,6 +43,7 @@ import {
   PATH_ADDED_ACTION,
   pathEndingChoices,
   pathEndingRefusalReason,
+  pathEndingRefusalReasonNl,
   pathStopRefusalReason,
   type PathEnding,
   readPathStopFacts,
@@ -89,6 +90,7 @@ import {
   A_RECENT_ONLY_MIGRATION_IS_NOT_SWITCHED_OVER,
   RECENT_ONLY_FIELD,
   RECENT_WINDOW_DAYS,
+  WINDOWED_DOMAINS,
   isWindowedDomain,
   parseRecentOnly,
   readWindowView,
@@ -3785,6 +3787,12 @@ router.put(
             )
           )
           .returning();
+        // The older items come next, so the first copy is open again: nothing
+        // says it is done, and the pass that finishes it tells its person
+        // (2026-12-23).
+        if (row && broadens) {
+          await new PgMigrationStatusStore(db).reopenFirstCopy(asTenantId(tenantId), asMappingId(mappingId), WINDOWED_DOMAINS);
+        }
         // Only when the row existed AND the status actually moved — the helper
         // drops a from === to change, because a PATCH restating the status a
         // mapping already has is a request, not a transition.
@@ -5015,7 +5023,8 @@ router.post('/:mappingId/domains/:domain/resume', authenticate, stopOrResumeRout
  * stays. Its own failures still waiting on a decision refuse it unless the
  * press is forced (`?force=true`), as they refuse the whole migration's
  * Finish. Keep copying puts it in the continuous lane, holding a slot; from
- * before its cutover it is recorded as the cutover and then the lane (D3). The
+ * before its cutover it is recorded as the cutover and then the lane (D3).
+ * Neither while the migration copies only the last 90 days (0170 D8). The
  * migration's status is then its paths' roll-up: with every data type ended,
  * it is `done`. The ledger's own door (`endOrKeepPath`) checks, writes and
  * records in this one transaction, and a slot taken raises the month's peak.
@@ -5064,10 +5073,15 @@ function endOrKeepRoute(ending: PathEnding) {
             { refused: outcome.refused },
           );
         }
+        const messageNl = pathEndingRefusalReasonNl(outcome);
         return void writeRefusal(
           res,
           409,
-          { error: `${ending}_refused`, message: pathEndingRefusalReason(outcome, domain) },
+          {
+            error: `${ending}_refused`,
+            message: pathEndingRefusalReason(outcome, domain),
+            ...(messageNl === undefined ? {} : { messageNl }),
+          },
           { ...outcome, ...(outcome.refused === 'unresolved_failures' ? { forceable: true } : {}) },
         );
       }

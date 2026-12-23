@@ -115,6 +115,23 @@ describe('each data type, as the Finish page offers it', () => {
     ).toEqual(['end', 'keep']);
   });
 
+  // A MIGRATION OF ONLY THE LAST 90 DAYS (workplan 0170 D8; 2026-12-23): its
+  // data types were offered both, and the door took either press, as if the
+  // three months were the whole account.
+  it('offers a migration of only the last 90 days neither, and lists each data type where it is', () => {
+    const carried: PathStopFacts['carried'] = [
+      { domain: 'email', phase: 'active', stopped: false },
+      { domain: 'contact', phase: 'active', stopped: false },
+      { domain: 'file', phase: 'active', stopped: true },
+    ];
+    expect(pathEndingChoices({ ...facts('active', carried), recentOnly: true })).toEqual([
+      { domain: 'email', phase: 'active', stopped: false, offers: [] },
+      { domain: 'contact', phase: 'active', stopped: false, offers: [] },
+      { domain: 'file', phase: 'active', stopped: true, offers: [] },
+    ]);
+    expect(pathEndingChoices(facts('active', carried)).map((c) => c.offers)).toEqual([['end', 'keep'], ['end', 'keep'], ['end']]);
+  });
+
   it('offers nothing for one that never ran: it starts with its migration', () => {
     expect(
       pathEndingChoices(

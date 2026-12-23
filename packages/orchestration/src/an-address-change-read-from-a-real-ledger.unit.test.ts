@@ -246,7 +246,14 @@ describe('the address table in a real ledger', () => {
       // (0168), and is verified as copied, so not among the rows sent.
       expect(list.rows.map((r) => r.waitsFor).sort()).toEqual(['press']);
       expect(list.addressChanges?.unguarded).toBe(1);
+      // ENDED: no pass runs for it any more, so a press changes nothing, and
+      // neither does one that was made (2026-12-23). It read *press*, and the
+      // report and the check sent somebody to a press that did nothing.
+      await q(`UPDATE mailbox_mapping SET status = 'done' WHERE id = $1`, [MAPPING]);
+      expect((await waitsFor())('contact')).toBe('ended');
       await q(`DELETE FROM address_change WHERE tenant_id = $1 AND old_key = 'dora@old.example.org'`, [TENANT]);
+      expect((await waitsFor())('contact')).toBe('ended');
+      await q(`UPDATE mailbox_mapping SET status = 'cutover' WHERE id = $1`, [MAPPING]);
       expect((await waitsFor())('contact')).toBe('pass');
     } finally {
       await q(`UPDATE mailbox_mapping SET status = 'active' WHERE id = $1`, [MAPPING]);
