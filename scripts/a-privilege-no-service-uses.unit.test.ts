@@ -566,6 +566,8 @@ export const REVIEWED: Readonly<Record<string, Readonly<Record<string, Review>>>
 export const TARGETS: Readonly<Record<string, string | null>> = {
   // psql_in <container>: box-checks.sh finds postgres's container by label.
   'deploy/compose/box-checks.sh|$1': 'postgres',
+  // pool_read: box-checks.sh finds pgbouncer's container by label, and asks SHOW POOLS (0142 T4).
+  'deploy/compose/box-checks.sh|$CONTAINER': 'pgbouncer',
   // live's database by its name, as the runbooks write it for live.
   'docs/operator-runbook.md|ownpace-live-db': 'postgres',
   'docs/ending-the-alpha.md|ownpace-live-db': 'postgres',

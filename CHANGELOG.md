@@ -6,6 +6,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
+  (0142 T4). Every ten minutes, a queue with a job due for ten minutes or more, none of whose jobs
+  started in that time, while no job runs, is one mail, *Jobs waiting, none running*, and *Jobs
+  running again* follows; a hold, a deploy's window, tells nothing. Clients that waited a second
+  or more for a database connection at two checks in a row are one mail, *Connections waiting*,
+  then *Connections free again*. The daily summary adds the jobs due and running, those that
+  failed in the last day by queue, live's warnings and errors of the last day by event, and the
+  pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
+  document's §19 now lists what is watched and what is not (0142 T8).
+
 - **An owner closes their organisation from the app** (0144 T8). The last section of the *Team*
   page, for the owner only: choose when the data is erased, at once or after 7, 30 or 90 days, with
   nothing filled in beforehand, press, and confirm; for *at once* the organisation's name is typed

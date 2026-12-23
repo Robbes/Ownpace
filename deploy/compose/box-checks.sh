@@ -33,6 +33,25 @@
 #                man's switch. A day's run at 13:17 UTC that failed has had its
 #                own mail through OnFailure=; this is the one for the run that
 #                never came.
+#   the jobs     whether live's job worker takes the jobs that are due
+#                (workplan 0142 T4, on pg-boss since alpha.18). A queue with a
+#                job due for ten minutes or more, none of whose jobs started in
+#                those ten minutes, while no job runs, is one mail ("Jobs
+#                waiting, none running"): the worker is stopped, or takes
+#                nothing. A worker with room fetches a due job within seconds,
+#                so a quiet night is no stall, and a worker busy at its limit
+#                has jobs running. While a hold is on, a deploy's window, it
+#                tells nothing. When jobs run again, one more ("Jobs running
+#                again").
+#   the pooler   clients that have waited a second or more in live's pooler
+#                for a server connection (PgBouncer's SHOW POOLS), at two runs
+#                in a row: one mail ("Connections waiting"; one run alone is a
+#                burst, and the journal's). PgBouncer drops a client that waited
+#                query_wait_timeout (120 s), and its request fails. Asked inside
+#                the pgbouncer container the way its own healthcheck asks, with
+#                the password from that container's environment, which never
+#                reaches this shell. When none waits again, one more
+#                ("Connections free again").
 #
 # THE COPY BEFORE AN UPDATE (workplan 0132 T9; the owner, 2026-10-28), every
 # run too: it asks copy-before-update.sh delete-if-proven, which deletes the
@@ -67,7 +86,11 @@
 # stacks; on live, the rows of run, run_event, item and app_event, the age of
 # the sync tick's beat (0142 T2), how many organisations the purge passes by
 # because their status and closure disagree (0006 §AF, question 7: a count,
-# never which), and the copy before an update: none, kept and why, or
+# never which), the jobs due and running and those that failed in the last 24
+# hours, by queue, the warnings and errors of the last 24 hours, by event
+# (app_event's names and counts, never a reference or an organisation), the
+# pooler's clients waiting now and the longest wait a check saw since the last
+# summary (0142 T4), and the copy before an update: none, kept and why, or
 # deleted. It is also the channel's proof of life: a
 # morning without it means this machine, this timer or the relay is broken.
 # One that could not be sent is tried again an hour later, not at every run:
@@ -132,6 +155,10 @@ MSG_DISK_LOW='Disk below the floor'
 MSG_DISK_UNREAD='Disk not read'
 MSG_DISK_OK='Disk recovered'
 MSG_DUTIES_LATE='Daily duties late'
+MSG_JOBS_STUCK='Jobs waiting, none running'
+MSG_JOBS_OK='Jobs running again'
+MSG_POOL_WAIT='Connections waiting'
+MSG_POOL_OK='Connections free again'
 MSG_SUMMARY='Daily summary'
 MSG_UPDATE_PROVEN='Update proven'
 
@@ -141,6 +168,10 @@ LATE_AFTER_SECONDS=$((26 * 3600))
 SUMMARY_HOUR=7
 # A summary that could not be sent waits this long for its next try.
 SUMMARY_RETRY_SECONDS=3600
+# What a queue's or an event's count may look like in a line: the names are
+# the code's own (pg-boss's queue names; app_event's check), the counts digits.
+QUEUES_RE='^(-|[A-Za-z0-9_./-]+ [0-9]+(, [A-Za-z0-9_./-]+ [0-9]+)*)$'
+EVENTS_RE='^(-|[a-z][a-z0-9_.-]{0,63} [0-9]+(, [a-z][a-z0-9_.-]{0,63} [0-9]+)*)$'
 
 say() { echo "[box-checks] $*"; }
 fail_line() { echo "[box-checks] $*" >&2; }
@@ -727,6 +758,284 @@ largest_volumes() {
   VOLUME_LINES="$(awk 'NR <= 5 { printf "  %s  %s\n", $2, $3 }' <<<"$sorted")"
 }
 
+# ------------------------------------------------- the jobs and the pooler --
+
+# check_jobs — whether live's job worker takes the jobs that are due (workplan
+# 0142 T4; the header). Sets JOBS_LINE for the summary.
+#
+# Due is what pg-boss fetches: created or retry, its start_after passed, not
+# blocked, in a queue that is not paused. A queue is stuck when a job of it has
+# been due for ten minutes or more and none of its jobs started in those ten
+# minutes. The worker works every queue of the catalog and, with room, fetches
+# a due job within seconds, so on a quiet night nothing waits that long. It is
+# told only while no job runs: a worker busy with long runs at its limit
+# (MAX_PASSES_IN_FLIGHT + 2) keeps others waiting, and that is not a stall. A
+# job counts as running until its own time limit (expire_seconds) has passed;
+# one still active after it was taken by a worker that stopped. A hold
+# (platform_pause) is a deploy's window, when the worker may be stopped on
+# purpose: nothing is told then, and what it remembers stays as it was. An
+# answer it cannot read costs this check and its line, never a mail.
+check_jobs() {
+  local held due running late oldest top nstuck stuck was now
+  JOBS_LINE='Jobs: not read'
+  if ! container "$COMPOSE_PROJECT" postgres || [ -z "$CONTAINER" ]; then
+    fail_line "the jobs: no running postgres in ${COMPOSE_PROJECT} was found"
+    PROBLEMS+=("the jobs")
+    return 0
+  fi
+  if ! capture psql_in "$CONTAINER" <<'SQL'
+WITH due AS (
+  SELECT j.name, j.start_after FROM pgboss.job AS j
+   WHERE j.state IN ('created', 'retry') AND NOT j.blocked AND j.start_after <= now()
+     AND NOT EXISTS (SELECT 1 FROM pgboss.queue AS q WHERE q.name = j.name AND q.paused_on IS NOT NULL)
+), by_queue AS (
+  SELECT d.name, count(*) AS n, min(d.start_after) AS oldest,
+         NOT EXISTS (SELECT 1 FROM pgboss.job AS s
+                      WHERE s.name = d.name AND s.started_on >= now() - interval '10 minutes') AS still
+    FROM due AS d
+   GROUP BY d.name
+), stuck AS (
+  SELECT name, n FROM by_queue WHERE still AND oldest <= now() - interval '10 minutes'
+)
+SELECT (SELECT count(*) FROM platform_pause WHERE ended_at IS NULL),
+       (SELECT coalesce(sum(n), 0) FROM by_queue),
+       (SELECT count(*) FROM pgboss.job
+         WHERE state = 'active' AND started_on + expire_seconds * interval '1 second' > now()),
+       (SELECT count(*) FROM pgboss.job
+         WHERE state = 'active' AND started_on + expire_seconds * interval '1 second' <= now()),
+       coalesce((SELECT floor(extract(epoch FROM now() - min(oldest)))::bigint FROM by_queue), 0),
+       coalesce((SELECT string_agg(name || ' ' || n, ', ' ORDER BY n DESC, name)
+                   FROM (SELECT name, n FROM by_queue ORDER BY n DESC, name LIMIT 3) AS t), '-'),
+       (SELECT count(*) FROM stuck),
+       coalesce((SELECT string_agg(name || ' ' || n, ', ' ORDER BY n DESC, name)
+                   FROM (SELECT name, n FROM stuck ORDER BY n DESC, name LIMIT 5) AS t), '-');
+SQL
+  then
+    fail_line "the jobs: ${ERR_TEXT}"
+    PROBLEMS+=("the jobs")
+    return 0
+  fi
+  IFS='|' read -r held due running late oldest top nstuck stuck <<<"$OUT"
+  if ! [[ "$held" =~ ^[0-9]+$ && "$due" =~ ^[0-9]+$ && "$running" =~ ^[0-9]+$ && "$late" =~ ^[0-9]+$ &&
+    "$oldest" =~ ^-?[0-9]+$ && "$nstuck" =~ ^[0-9]+$ && "$top" =~ $QUEUES_RE && "$stuck" =~ $QUEUES_RE ]]; then
+    fail_line "the jobs: an answer this cannot read"
+    PROBLEMS+=("the jobs")
+    return 0
+  fi
+  [ "$oldest" -ge 0 ] || oldest=0
+  JOBS_LINE="Jobs: ${due} due, ${running} running"
+  [ "$late" = 0 ] || JOBS_LINE+=", ${late} still active past their time limit"
+  [ "$due" = 0 ] || JOBS_LINE+="; the oldest due for $((oldest / 60)) minutes, the queues with most: ${top}"
+  [ "$nstuck" = 0 ] || JOBS_LINE+="; none started in ten minutes in: ${stuck}"
+  if [ "$held" != 0 ]; then
+    JOBS_LINE+=" (a hold is on, so nothing is told)"
+    return 0
+  fi
+  was="$(state_get jobs)"
+  if [ "$nstuck" = 0 ]; then
+    now=ok
+  elif [ "$running" = 0 ]; then
+    now=stuck
+  else
+    return 0
+  fi
+  [ "$now" != "$was" ] || return 0
+  case "$now" in
+    stuck)
+      tell "$MSG_JOBS_STUCK" "${due} due, the oldest for $((oldest / 60)) minutes, none running" <<EOF || return 0
+Live's job worker takes none of the jobs that are due: ${due} due, the oldest for $((oldest / 60)) minutes, and none running. No hold is on.
+
+Queues with a job due for ten minutes or more, none of whose jobs started in that time: ${stuck}
+Still active past their time limit, taken by a worker that may have stopped: ${late}
+
+Look first, from ~/${COMPOSE_PROJECT}:
+  ./deploy/compose/operator.sh jobs
+  docker compose -f deploy/compose/managed.yml ps worker
+  docker compose -f deploy/compose/managed.yml logs --since 30m worker
+This says it once; the next mail is the one that says jobs run again.
+EOF
+      ;;
+    ok)
+      if [ "$was" = stuck ]; then
+        tell "$MSG_JOBS_OK" "${due} due, ${running} running" <<EOF || return 0
+Live's job worker takes the jobs that are due again: ${due} due, ${running} running, and no queue has a job due for ten minutes without one of its jobs starting.
+EOF
+      fi
+      ;;
+  esac
+  state_set jobs "$now" || true
+}
+
+# pool_read — sets POOL_WAITING, the clients that have waited a second or more
+# for a server connection, in every pool but the console's own, and
+# POOL_MAXWAIT, the longest wait in whole seconds, from PgBouncer's SHOW
+# POOLS. A pool's maxwait is how long its oldest waiting client has waited, so
+# a pool under a second is a blip, not counted. Asked inside the pgbouncer
+# container as its own healthcheck asks (managed.yml): as pgbouncer_auth, a
+# stats user (pgbouncer.ini), with PGPASSWORD from that container's
+# environment, so the password is never in this shell, an argument or the
+# journal. Columns are found by their names in the header. False when it
+# cannot be read.
+pool_read() {
+  local parsed rc=0
+  POOL_WAITING='' POOL_MAXWAIT=''
+  if ! container "$COMPOSE_PROJECT" pgbouncer || [ -z "$CONTAINER" ]; then
+    fail_line "the pooler: no running pgbouncer in ${COMPOSE_PROJECT} was found"
+    return 1
+  fi
+  # shellcheck disable=SC2016 # expanded by the container's shell, not this one
+  if ! capture docker exec -i "$CONTAINER" sh -c 'PGPASSWORD="$PGBOUNCER_AUTH_PASSWORD" psql -X -q -A -F "|" -P footer=off -h 127.0.0.1 -p 6432 -U pgbouncer_auth -d pgbouncer' <<<'SHOW POOLS;'; then
+    fail_line "the pooler: ${ERR_TEXT}"
+    return 1
+  fi
+  # Exit 3: no header with the columns it needs; 4: a value that is not a count.
+  parsed="$(awk -F'|' '
+    NR == 1 {
+      for (i = 1; i <= NF; i++) {
+        if ($i == "database") d = i
+        if ($i == "cl_waiting") w = i
+        if ($i == "maxwait") m = i
+        if ($i == "maxwait_us") u = i
+      }
+      if (!d || !w || !m) { bad = 3; exit }
+      next
+    }
+    $0 == "" || $d == "pgbouncer" { next }
+    {
+      if ($w !~ /^[0-9]+$/ || $m !~ /^[0-9]+$/ || (u && $u !~ /^[0-9]+$/)) { bad = 4; exit }
+      if ($m >= 1) waiting += $w
+      if ($m > longest) longest = $m
+    }
+    END { if (bad) exit bad; if (NR == 0) exit 3; printf "%d %d\n", waiting, longest }' <<<"$OUT")" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    fail_line "the pooler: an answer this cannot read (awk exit ${rc})"
+    return 1
+  fi
+  read -r POOL_WAITING POOL_MAXWAIT <<<"$parsed"
+}
+
+# check_pool — clients waiting in live's pooler at two runs in a row (the
+# header). Sets POOL_LINE for the summary, and keeps the longest wait a check
+# saw since the last summary (pool-longest; a summary sent sets it to 0).
+check_pool() {
+  local was now seen
+  POOL_LINE='The pooler: not read'
+  if ! pool_read; then
+    PROBLEMS+=("the pooler")
+    return 0
+  fi
+  seen="$(state_get pool-longest)"
+  [[ "$seen" =~ ^[0-9]+$ ]] || seen=0
+  if [ "$POOL_MAXWAIT" -gt "$seen" ]; then
+    seen="$POOL_MAXWAIT"
+    state_set pool-longest "$seen" || true
+  fi
+  POOL_LINE="The pooler: ${POOL_WAITING} clients waiting a second or more now; the longest wait a check saw since the last summary: ${seen} seconds"
+  was="$(state_get pool)"
+  if [ "$POOL_WAITING" = 0 ]; then
+    now=ok
+  elif [ "$was" = waiting ]; then
+    return 0
+  elif [ "$was" = waiting-once ]; then
+    now=waiting
+  else
+    say "the pooler: ${POOL_WAITING} clients waiting; a second run in a row with clients waiting tells the owner"
+    state_set pool waiting-once || true
+    return 0
+  fi
+  [ "$now" != "$was" ] || return 0
+  if [ "$now" = waiting ]; then
+    tell "$MSG_POOL_WAIT" "${POOL_WAITING} clients waiting, the longest for ${POOL_MAXWAIT} seconds" <<EOF || return 0
+Clients wait in live's pooler for a database connection, at two checks in a row, ten minutes apart: ${POOL_WAITING} waiting a second or more now, the longest for ${POOL_MAXWAIT} seconds. Every server connection of their pool is in use. PgBouncer drops a client that still waits after 120 seconds (query_wait_timeout), and its request fails.
+
+Look first, from ~/${COMPOSE_PROJECT}:
+  ./deploy/compose/operator.sh jobs
+  docker compose -f deploy/compose/managed.yml logs --since 30m pgbouncer
+A pool's size is pgbouncer.ini's (default_pool_size); the worker runs at most MAX_PASSES_IN_FLIGHT + 2 runs at once (live's .env). This says it once; the next mail is the one that says none waits.
+EOF
+  elif [ "$was" = waiting ]; then
+    tell "$MSG_POOL_OK" "none waiting" <<EOF || return 0
+No client waits in live's pooler for a database connection any more.
+EOF
+  fi
+  state_set pool "$now" || true
+}
+
+# jobs_failed — sets FAILED_LINE: the jobs that failed in the last 24 hours,
+# after their retries, and the five queues with most. pg-boss keeps a failed
+# job for days (its retention), so a day's count is whole. Its own query, so
+# an answer it cannot read costs the summary this line and no other.
+jobs_failed() {
+  local n queues
+  FAILED_LINE='Jobs failed in the last 24 hours: not read'
+  if ! container "$COMPOSE_PROJECT" postgres || [ -z "$CONTAINER" ]; then
+    PROBLEMS+=("the jobs that failed")
+    return 0
+  fi
+  if ! capture psql_in "$CONTAINER" <<'SQL'
+SELECT coalesce(sum(n), 0),
+       coalesce(string_agg(name || ' ' || n, ', ' ORDER BY n DESC, name) FILTER (WHERE rk <= 5), '-')
+  FROM (SELECT name, count(*) AS n, row_number() OVER (ORDER BY count(*) DESC, name) AS rk
+          FROM pgboss.job
+         WHERE state = 'failed' AND completed_on >= now() - interval '24 hours'
+         GROUP BY name) AS f;
+SQL
+  then
+    fail_line "the jobs that failed: ${ERR_TEXT}"
+    PROBLEMS+=("the jobs that failed")
+    return 0
+  fi
+  IFS='|' read -r n queues <<<"$OUT"
+  if ! [[ "$n" =~ ^[0-9]+$ && "$queues" =~ $QUEUES_RE ]]; then
+    fail_line "the jobs that failed: an answer this cannot read"
+    PROBLEMS+=("the jobs that failed")
+    return 0
+  fi
+  FAILED_LINE="Jobs failed in the last 24 hours: ${n}"
+  [ "$n" = 0 ] || FAILED_LINE+=" (the queues with most: ${queues}; ./deploy/compose/operator.sh jobs failures <queue> says why)"
+}
+
+# live_events — sets EVENTS_LINE: live's warnings and errors of the last 24
+# hours (app_event), how many of each level, and the five events with most. An
+# event's name is the code's own word (the table's check); never a reference,
+# an organisation or a mapping. Given only when the role passes row security,
+# as live's rows are.
+live_events() {
+  local su errors warnings events
+  EVENTS_LINE='Warnings and errors in the last 24 hours: not read'
+  if ! container "$COMPOSE_PROJECT" postgres || [ -z "$CONTAINER" ]; then
+    PROBLEMS+=("the warnings and errors")
+    return 0
+  fi
+  if ! capture psql_in "$CONTAINER" <<'SQL'
+SELECT (SELECT CASE WHEN rolsuper OR rolbypassrls THEN 'yes' ELSE 'no' END
+          FROM pg_roles WHERE rolname = current_user),
+       count(*) FILTER (WHERE level = 'error'),
+       count(*) FILTER (WHERE level = 'warn'),
+       coalesce((SELECT string_agg(event || ' ' || n, ', ' ORDER BY n DESC, event)
+                   FROM (SELECT event, count(*) AS n FROM app_event
+                          WHERE at >= now() - interval '24 hours'
+                          GROUP BY event ORDER BY n DESC, event LIMIT 5) AS q), '-')
+  FROM app_event
+ WHERE at >= now() - interval '24 hours';
+SQL
+  then
+    fail_line "the warnings and errors: ${ERR_TEXT}"
+    PROBLEMS+=("the warnings and errors")
+    return 0
+  fi
+  IFS='|' read -r su errors warnings events <<<"$OUT"
+  if [ "$su" = no ]; then
+    EVENTS_LINE='Warnings and errors in the last 24 hours: not given: the role psql used is bound by row security, and would count none'
+  elif [ "$su" = yes ] && [[ "$errors" =~ ^[0-9]+$ && "$warnings" =~ ^[0-9]+$ && "$events" =~ $EVENTS_RE ]]; then
+    EVENTS_LINE="Warnings and errors in the last 24 hours: ${errors} errors, ${warnings} warnings"
+    [ "$events" = - ] || EVENTS_LINE+=" (the events with most: ${events})"
+  else
+    fail_line "the warnings and errors: an answer this cannot read"
+    PROBLEMS+=("the warnings and errors")
+  fi
+}
+
 summary_due() {
   local tried
   [ -z "$FORCE_SUMMARY" ] || return 0
@@ -759,6 +1068,8 @@ send_summary() {
   largest_volumes
   live_rows
   purge_passes_by
+  jobs_failed
+  live_events
   body="Live's machine, ${COMPOSE_PROJECT}, at $(utc "$NOW"). Numbers only.
 
 Free space (the floor is ${FLOOR_GB} GB, ALERT_DISK_FREE_GB)
@@ -780,6 +1091,10 @@ On ${COMPOSE_PROJECT}
   ${ROWS_LINE}
   ${BEAT_LINE}
   ${PURGE_LINE}
+  ${JOBS_LINE}
+  ${FAILED_LINE}
+  ${EVENTS_LINE}
+  ${POOL_LINE}
   ${COPY_LINE}"
   if [ "${#PROBLEMS[@]}" -gt 0 ]; then
     body+="
@@ -790,6 +1105,7 @@ What could not be read"
   fi
   if tell "$MSG_SUMMARY" "$TODAY" "a run tries again from $(utc "$((NOW + SUMMARY_RETRY_SECONDS))")" <<<"$body"; then
     state_set summary "$TODAY" || true
+    state_set pool-longest 0 || true
   else
     state_set summary-failed "$NOW" || true
   fi
@@ -807,6 +1123,8 @@ check_disk docker "Docker's data root" "$DOCKER_ROOT"
 check_disk persistent "live's persisted directory" "$PERSIST"
 check_duties
 check_copy
+check_jobs
+check_pool
 if summary_due; then send_summary; fi
 count_visits
 
@@ -814,4 +1132,4 @@ if [ "${#PROBLEMS[@]}" -gt 0 ]; then
   for p in "${PROBLEMS[@]}"; do fail_line "NOT DONE: ${p}"; done
   exit 1
 fi
-say "checked: ${#SEEN_MOUNTS[@]} filesystem(s) against ${FLOOR_GB} GB, the duties' last pass, the copy before an update"
+say "checked: ${#SEEN_MOUNTS[@]} filesystem(s) against ${FLOOR_GB} GB, the duties' last pass, the copy before an update, the jobs, the pooler"
