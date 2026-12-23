@@ -27,7 +27,11 @@
  * - the demo phase of the bring-up admits the demo's two compose names, adding
  *   only what is missing, and the bring-up says what the list holds;
  * - the smoke asks the API for the demo Nextcloud by its compose name, which the
- *   list admits, not by the host-side address the rule refuses.
+ *   list admits, not by the host-side address the rule refuses;
+ * - the API's start-up also holds what such a host may send
+ *   (`holdAnswersToASize`, 2026-12-23), and nothing else does: the worker
+ *   copies files of any size, and the appliance's owner tests their own
+ *   servers.
  *
  * It fails if either process stops switching the rule on, if a new job module
  * forgets the switch, or if the list stops reaching a half.
@@ -68,6 +72,21 @@ describe('the managed API switches the rule on at start-up', () => {
     expect(at).toBeLessThan(boot.indexOf('app.listen('));
     expect(at).toBeGreaterThan(boot.indexOf('assertProductionAuthConfig();'));
     expect(index).toContain("import { refuseInternalAddressesFromEnv } from '@openmig/shared/reachable-host';");
+  });
+
+  it('and holds what such a host may send, before it listens too', () => {
+    const at = boot.search(/^\s*holdAnswersToASize\(\);$/m);
+    expect(at, 'the start-up block holds no answer to a size').toBeGreaterThan(0);
+    expect(at).toBeLessThan(boot.indexOf('app.listen('));
+    expect(index).toContain("import { holdAnswersToASize } from '@openmig/shared/what-an-answer-may-take';");
+  });
+
+  it('which nothing else does: the worker copies files of any size, and the appliance tests its owner’s servers', () => {
+    const calls = ['apps', 'packages']
+      .flatMap(filesUnder)
+      .filter((path) => path.endsWith('.ts') && !path.includes('.test.'))
+      .filter((path) => /^\s*(?:const \w+ = )?holdAnswersToASize\(/m.test(read(path)));
+    expect(calls).toEqual(['apps/api/src/index.ts']);
   });
 });
 

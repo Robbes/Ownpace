@@ -524,6 +524,10 @@ export const en = {
   // Nothing of what is inside this service (the owner, 2026-11-24).
   'probe.said.insideOurNetwork':
     'We did not connect to that address. Enter an internet address of the server.',
+  // More than a test reads (2026-12-23): a wrong address, or a folder with very
+  // many files directly in it, which the reference then says to us.
+  'probe.said.tooLarge':
+    'The server sent far more than a test reads, so the test stopped. Check the address. If it is right, send us this reference.',
   'probe.said.unknown':
     'The test failed, and what came back is not shown here. Check the address and the port.',
   'probe.said.reference': 'Reference {reference}.',
@@ -533,6 +537,8 @@ export const en = {
   // that connect to an address somebody typed.
   'probe.tooManyTests':
     'You have tested too many connections in the last hour. Wait a little, then test again.',
+  'probe.testsUnderWay':
+    'Four of your tests are still running. Wait until one has answered, then test again.',
   'probe.measuring': 'Still measuring what this account can carry — refresh in a minute.',
   // What a Test's connections used (workplan 0185 T2): each host as it came,
   // and its TLS version as people write it, or that it was not encrypted.
@@ -1150,12 +1156,16 @@ export const nl: Record<keyof typeof en, string> = {
     'Het certificaat van de server kwam niet overeen of is verlopen, waardoor de test stopte voordat er werd ingelogd.',
   'probe.said.insideOurNetwork':
     'Geen verbinding gemaakt met dat adres. Vul een internetadres van de server in.',
+  'probe.said.tooLarge':
+    'De server stuurde veel meer dan een test leest, dus de test is gestopt. Controleer het adres. Klopt het, stuur ons dan deze referentie.',
   'probe.said.unknown':
     'De test mislukte door onbekende reden. Controleer het adres en de poort.',
   'probe.said.reference': 'Referentie {reference}.',
   'probe.said.unmeasured': 'Niet gemeten — {sentence}',
   'probe.tooManyTests':
     'U hebt het afgelopen uur (te) veel verbindingen getest. Wacht even en test dan opnieuw.',
+  'probe.testsUnderWay':
+    'Er lopen nog vier tests van u. Wacht tot er een klaar is en test dan opnieuw.',
   'probe.measuring': 'Er wordt nog gemeten wat dit account kan omvatten — ververs over een minuut.',
   'probe.tls.lead': 'Beveiliging van de verbinding:',
   'probe.tls.none': 'niet versleuteld',

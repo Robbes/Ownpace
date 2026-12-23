@@ -14,7 +14,10 @@
  * - the five doors share the one count;
  * - it is per member: another member of the same organisation still tests;
  * - a request refused for its shape connects to nothing, and costs nothing;
- * - an hour later, the member tests again.
+ * - an hour later, the member tests again;
+ * - and four at once (2026-12-23): a fifth is refused with `tests_under_way`,
+ *   before it connects, until one has answered. A browser that left does not
+ *   make room: its test goes on.
  *
  * It fails without the limiter.
  */
@@ -93,7 +96,7 @@ vi.mock('@openmig/orchestration/account-qualification', async (importOriginal) =
 });
 
 const probe = await import('@openmig/orchestration/probe-connection');
-const { PROBE_TEST_LIMIT, resetProbeTestLimit } = await import('../probe-limit.ts');
+const { PROBE_TEST_LIMIT, TESTS_AT_ONCE, resetProbeTestLimit } = await import('../probe-limit.ts');
 const { default: connectionRoutes } = await import('./connections.ts');
 const { default: migrationRoutes } = await import('./migrations/index.ts');
 const { default: permissionRoutes } = await import('./permissions.ts');
@@ -211,5 +214,76 @@ describe('a person pressing Test by hand never meets it; a script does', () => {
     expect((await test()).status).toBe(429);
     vi.setSystemTime(new Date('2026-09-27T11:00:01Z'));
     expect((await test()).status).toBe(200);
+  });
+});
+
+describe('at once: each test holds what the server sent while it reads it', () => {
+  const target = vi.mocked(probe.probeTargetConnection);
+  let answer: Array<() => void> = [];
+
+  beforeEach(() => {
+    answer = [];
+    // A server that takes its time: each test waits until the case lets it go.
+    target.mockImplementation(
+      () =>
+        new Promise((resolve) =>
+          answer.push(() => resolve({ ok: false, reason: 'stubbed', outcome: { code: 'providerRefused' } })),
+        ),
+    );
+  });
+  afterEach(() => {
+    for (const go of answer) go();
+    target.mockImplementation(async () => ({ ok: false, reason: 'stubbed', outcome: { code: 'providerRefused' } }));
+  });
+
+  /** Start this many, and wait until each has reached the server. */
+  async function underWay(tests: ReadonlyArray<request.Test>): Promise<Array<Promise<request.Response>>> {
+    const before = answer.length;
+    const started = tests.map((one) => one.then((res) => res));
+    await expect.poll(() => answer.length).toBe(before + tests.length);
+    return started;
+  }
+
+  it(`${TESTS_AT_ONCE} run, and the next is refused before it connects, until one has answered`, async () => {
+    const started = await underWay(Array.from({ length: TESTS_AT_ONCE }, () => test()));
+
+    const refused = await test();
+    expect(refused.status).toBe(429);
+    expect(refused.body).toEqual({
+      error: 'tests_under_way',
+      message: 'Four of your tests are still running. Wait until one has answered, then test again.',
+    });
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    expect(target).toHaveBeenCalledTimes(TESTS_AT_ONCE);
+    expect((await DOORS['the permission report']!('a-member')).status, 'the doors share it').toBe(429);
+
+    answer[0]!();
+    expect((await started[0]!).status).toBe(200);
+    expect(await underWay([test()]), 'there is room for one').toHaveLength(1);
+  });
+
+  it('it is per member, and a refused press is not one of the hour’s', async () => {
+    resetProbeTestLimit({ ...PROBE_TEST_LIMIT, max: TESTS_AT_ONCE + 1 });
+    const started = await underWay(Array.from({ length: TESTS_AT_ONCE }, () => test()));
+    for (let i = 0; i < 3; i++) expect((await test()).body.error).toBe('tests_under_way');
+    expect(await underWay([test('another-member')])).toHaveLength(1);
+
+    for (const go of answer) go();
+    await Promise.all(started);
+    const last = test().then((res) => res);
+    await expect.poll(() => answer.length).toBe(TESTS_AT_ONCE + 2);
+    answer.at(-1)!();
+    expect((await last).status, 'the hour has room for one more').toBe(200);
+  });
+
+  it('a browser that left does not make room: its test goes on until the server has answered', async () => {
+    const gone = await underWay(Array.from({ length: TESTS_AT_ONCE }, () => test().timeout({ response: 100 })));
+    for (const one of gone) await expect(one).rejects.toThrow();
+
+    expect((await test()).body.error, 'nobody waits for them, and they still run').toBe('tests_under_way');
+
+    for (const go of answer) go();
+    target.mockImplementation(async () => ({ ok: false, reason: 'stubbed', outcome: { code: 'providerRefused' } }));
+    await expect.poll(async () => (await test()).status, { timeout: 3_000 }).toBe(200);
   });
 });

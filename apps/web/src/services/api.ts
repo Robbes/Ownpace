@@ -369,6 +369,13 @@ export function tooManyTests(err: unknown): boolean {
   return err.response?.status === 429 && data?.error === 'too_many_tests';
 }
 
+/** Whether a door refused a Test because four of the member's are still under way (`tests_under_way`). */
+export function testsUnderWay(err: unknown): boolean {
+  if (!axios.isAxiosError(err)) return false;
+  const data = err.response?.data as { error?: unknown } | undefined;
+  return err.response?.status === 429 && data?.error === 'tests_under_way';
+}
+
 /**
  * When the next pass starts, if *Sync now* was refused at Free's pace
  * (`free_pace`, workplan 0157 T2), or null.

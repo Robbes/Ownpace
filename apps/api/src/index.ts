@@ -74,6 +74,7 @@ import {
 } from './config-guards.ts';
 import { maxMigrationsPerOrganisationFromEnv } from './routes/migrations/migration-cap.ts';
 import { refuseInternalAddressesFromEnv } from '@openmig/shared/reachable-host';
+import { holdAnswersToASize } from '@openmig/shared/what-an-answer-may-take';
 import { serverFault } from './server-fault.ts';
 import { API_BODY_LIMIT, readingTheBody, unreadableBody } from './unreadable-body.ts';
 import { undecodablePath } from './undecodable-path.ts';
@@ -427,6 +428,10 @@ if (process.env.NODE_ENV !== 'test') {
   log.info(
     `[api] refusing hosts inside this service's network; admitted by name: ${reachable.admitted.join(', ') || 'none'}`,
   );
+  // And what such a host may send (2026-12-23): no answer of a typed host is
+  // read whole whatever its size, in this process alone. The worker copies
+  // files, and never calls this; nor does the appliance.
+  holdAnswersToASize();
   // Where the mail to people items were shared with links the privacy policy
   // (0139 T4): LEGAL_SITE_URL, which managed.yml fills from the web build's
   // VITE_LEGAL_SITE_URL. A value the link cannot use stops the start here,

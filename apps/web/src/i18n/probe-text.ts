@@ -177,6 +177,8 @@ export function saidText(t: Translate, said: WhatHappenedAnswer | undefined): st
         return t('probe.said.certificate');
       case 'insideOurNetwork':
         return t('probe.said.insideOurNetwork');
+      case 'tooLarge':
+        return t('probe.said.tooLarge');
       case 'unknown':
         return t('probe.said.unknown');
     }

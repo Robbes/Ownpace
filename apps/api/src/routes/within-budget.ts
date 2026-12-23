@@ -11,8 +11,9 @@
  * answers `pending` and the work finishes on its own: `qualifyAndRemember`
  * writes the row itself, so the next refresh shows what it found.
  *
- * Nothing is cancelled — the work has no abort handle — and nothing is
- * hidden: the caller says "still measuring" rather than showing a blank.
+ * Nothing is cancelled here, since the work has an end of its own (`MEASURING`
+ * in `qualify-and-remember.ts`), and nothing is hidden: the caller says "still
+ * measuring" rather than showing a blank.
  */
 export function withinBudget<T>(work: Promise<T>, ms: number): Promise<T | 'pending'> {
   return new Promise<T | 'pending'>((resolve, reject) => {

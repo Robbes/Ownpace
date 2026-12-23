@@ -74,6 +74,7 @@ import {
   missingCredentialFields,
   serverMessage,
   tooManyTests,
+  testsUnderWay,
 } from '../services/api.ts';
 import { conditionsRefusal } from '../services/acceptance.ts';
 import { useT, useLocale, type StringKey } from '../i18n/index.tsx';
@@ -145,6 +146,7 @@ export const useRefusalText = (fields: ReadonlyArray<{ key: string; labelKey: st
     }
     // The limit on tests (0136 T3): ours, so in the reader's language.
     if (tooManyTests(err)) return t('probe.tooManyTests');
+    if (testsUnderWay(err)) return t('probe.testsUnderWay');
     // The texts not accepted yet (0139 T3): ours too. The screen comes up at
     // the same time (`AcceptanceGate`); this is what the form says after.
     const conditions = conditionsRefusal(err, t);

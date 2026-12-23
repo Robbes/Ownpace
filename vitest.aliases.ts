@@ -50,6 +50,7 @@ export const aliases = {
   '@openmig/shared/reachable-host': resolve(rootDir, 'packages/shared/src/reachable-host.ts'),
   '@openmig/shared/tls-floor': resolve(rootDir, 'packages/shared/src/tls-floor.ts'),
   '@openmig/shared/tls-versions-seen': resolve(rootDir, 'packages/shared/src/tls-versions-seen.ts'),
+  '@openmig/shared/what-an-answer-may-take': resolve(rootDir, 'packages/shared/src/what-an-answer-may-take.ts'),
   '@openmig/connectors/caldav-source': resolve(rootDir, 'packages/connectors/src/caldav-source.ts'),
   '@openmig/connectors/caldav-source.types': resolve(rootDir, 'packages/connectors/src/caldav-source.types.ts'),
   '@openmig/connectors/carddav-source': resolve(rootDir, 'packages/connectors/src/carddav-source.ts'),

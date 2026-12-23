@@ -87,6 +87,7 @@ import { tlsOlderThanWeAcceptIn } from './tls-floor-hosts.ts';
 // to TLS 1.3 with the rule on or off. The connector is built there, and the
 // rule's own goes inside it, after the choice is made on the typed host.
 import { flooredConnector, flooredFetch } from './tls-floor.ts';
+import { answeredWithin } from './what-an-answer-may-take.ts';
 
 /**
  * Every range a host we are asked to reach may not resolve into.
@@ -388,8 +389,19 @@ export function refuseInternalAddressesFromEnv(
  * floor, and a refusal comes back as itself rather than as `fetch failed`,
  * the `TypeError` fetch wraps every connection error in: its sentence is what
  * the person is shown.
+ *
+ * What its answer may take, in size and time, is the work's to say
+ * (`what-an-answer-may-take.ts`): a Test ends at its deadline, and the managed
+ * API reads no answer whole whatever its size.
  */
-export async function tenantFetch(input: string | URL, init?: RequestInit): Promise<Response> {
+export function tenantFetch(input: string | URL, init?: RequestInit): Promise<Response> {
+  return answeredWithin(init?.signal ?? undefined, (signal) =>
+    reached(input, signal === undefined ? init : { ...init, signal }),
+  );
+}
+
+/** The request itself, through the rule when it is on. */
+async function reached(input: string | URL, init?: RequestInit): Promise<Response> {
   const current = active;
   if (current === undefined) return flooredFetch(input, init);
   try {

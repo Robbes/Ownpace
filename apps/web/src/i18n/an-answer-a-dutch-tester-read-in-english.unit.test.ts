@@ -33,7 +33,7 @@ import axios, { AxiosError, AxiosHeaders } from 'axios';
 import type { ProbeOutcome, WhatHappenedAnswer } from '@openmig/shared';
 import { probeText, qualificationEvidence, saidText } from './probe-text.ts';
 import { STRINGS, type StringKey } from './strings.ts';
-import { tooManyTests } from '../services/api.ts';
+import { testsUnderWay, tooManyTests } from '../services/api.ts';
 import { refusedKindWords } from './kind-refusal-words.ts';
 
 /** A `t` bound to one locale, with the same interpolation the app uses. */
@@ -92,6 +92,12 @@ describe('what happened at a typed address, in the reader’s language', () => {
       { kind: 'insideOurNetwork', reference: REF },
       `We did not connect to that address. Enter an internet address of the server. Reference ${REF}.`,
       `Geen verbinding gemaakt met dat adres. Vul een internetadres van de server in. Referentie ${REF}.`,
+    ],
+    [
+      'a server that sent more than a test reads',
+      { kind: 'tooLarge', reference: REF },
+      `The server sent far more than a test reads, so the test stopped. Check the address. If it is right, send us this reference. Reference ${REF}.`,
+      `De server stuurde veel meer dan een test leest, dus de test is gestopt. Controleer het adres. Klopt het, stuur ons dan deze referentie. Referentie ${REF}.`,
     ],
     [
       'anything else',
@@ -174,6 +180,14 @@ describe('the limit on tests is ours, so it reads in the reader’s language', (
     expect(tooManyTests(refusal(429, 'too_many_reports'))).toBe(false);
     expect(tooManyTests(refusal(400, 'too_many_tests'))).toBe(false);
     expect(tooManyTests(new Error('too_many_tests'))).toBe(false);
+    expect(tooManyTests(refusal(429, 'tests_under_way'))).toBe(false);
+  });
+
+  it('a 429 tests_under_way is the four at once, and nothing else is', () => {
+    expect(testsUnderWay(refusal(429, 'tests_under_way'))).toBe(true);
+    expect(testsUnderWay(refusal(429, 'too_many_tests'))).toBe(false);
+    expect(testsUnderWay(refusal(400, 'tests_under_way'))).toBe(false);
+    expect(testsUnderWay(new Error('tests_under_way'))).toBe(false);
   });
 
   it('has a sentence in both languages', () => {

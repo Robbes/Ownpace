@@ -12,7 +12,10 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { GOOGLE_STORED_LABELS } from './drive-source-factory.ts';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo, Socket } from 'node:net';
 import { fileURLToPath } from 'node:url';
+import { tenantFetch } from '@openmig/shared/reachable-host';
 import {
   PROBE_DEADLINE_MS,
   measureTargetScheduling,
@@ -55,6 +58,30 @@ describe('the deadline (2026-09-02): a probe that does not answer is an answer',
       throw new Error('boom');
     });
     expect(thrown).toMatchObject({ ok: false, reason: 'boom', outcome: { code: 'providerRefused' } });
+  });
+
+  it('the deadline closes the connection the probe is still reading (2026-12-23)', async () => {
+    // The answer came in time, and the server went on being read behind it.
+    const sockets: Socket[] = [];
+    const server = createServer((_req, res) => void res.write('<')); // and never the rest
+    server.on('connection', (socket) => sockets.push(socket));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const probing = withProbeDeadline(async () => {
+        await (await tenantFetch(`http://127.0.0.1:${port}/`)).text();
+        return { ok: true, detail: 'read', outcome: { code: 'connectedSession' } };
+      }, 250);
+      await expect.poll(() => sockets.length).toBe(1);
+      expect(sockets[0]!.destroyed).toBe(false);
+
+      expect((await probing).outcome).toEqual({ code: 'timedOut', seconds: 0 });
+      // The first: Node's client may open another for its next request, and sends nothing on it.
+      await expect.poll(() => sockets[0]!.destroyed, { timeout: 2_000 }).toBe(true);
+    } finally {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it('both exported probes run under it — pinned in the source, since a hang cannot be awaited', () => {

@@ -8,7 +8,8 @@
     ".": "./src/index.ts",
     "./reachable-host": "./src/reachable-host.ts",
     "./tls-floor": "./src/tls-floor.ts",
-    "./tls-versions-seen": "./src/tls-versions-seen.ts"
+    "./tls-versions-seen": "./src/tls-versions-seen.ts",
+    "./what-an-answer-may-take": "./src/what-an-answer-may-take.ts"
   },
   "dependencies": {
     "undici": "^8.14.1"

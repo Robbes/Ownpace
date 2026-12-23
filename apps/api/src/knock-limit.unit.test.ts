@@ -21,6 +21,17 @@ describe('createKnockLimiter', () => {
     expect(limiter.take('a', 300)).toBe(false);
   });
 
+  it('takes several at once, or none of them', () => {
+    const limiter = createKnockLimiter({ windowMs: 1000, max: 5 });
+    expect(limiter.take('a', 0, 3)).toBe(true);
+    expect(limiter.take('a', 1, 3), 'two are left').toBe(false);
+    expect(limiter.take('a', 2, 2), 'and were not taken by the one that did not fit').toBe(true);
+    expect(limiter.take('a', 3)).toBe(false);
+
+    expect(limiter.take('b', 4, 6), 'more than a whole window').toBe(false);
+    expect(limiter.retryAfterSeconds('b', 4), 'no window was opened for it').toBe(0);
+  });
+
   it('counts each caller separately', () => {
     // The bug that makes a limiter useless: one busy caller locking everyone
     // else out of a public form.

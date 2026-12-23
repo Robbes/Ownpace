@@ -69,6 +69,7 @@ import { ImapFlow } from 'imapflow';
 import { log } from '@openmig/shared';
 import { reachableHost } from '@openmig/shared/reachable-host';
 import { noteTlsVersion } from '@openmig/shared/tls-versions-seen';
+import { allowanceUnderWay } from '@openmig/shared/what-an-answer-may-take';
 import { tlsBelowTheFloor, tlsFloorFor } from '@openmig/shared';
 import type { ListOptions, SourceConnector, SyncCursor, TokenProvider } from '@openmig/shared';
 import type { MailFolder, MailItem, RawMessage, SpecialUse } from '@openmig/shared';
@@ -84,6 +85,7 @@ import {
   type ImapSourceConfigWithTokenProvider,
 } from './imap-conventions.ts';
 import { RemoteRefusal, imapRefusalWords, type RemoteRefusalParts } from '@openmig/shared';
+import { endedForItsAllowance, heldToItsAllowance, imapLimitsWithin } from './imap-within-an-allowance.ts';
 
 /**
  * How many times to re-ask for a message that is not there yet, and how long
@@ -153,6 +155,8 @@ export class ImapFlowSource implements SourceConnector {
     // inside our own network refused here, before any socket or token. On the
     // appliance, the host as typed.
     const reach = await reachableHost(this.config.host);
+    // What the server's answers may take here: a Test's, or nothing's in a pass.
+    const allowance = allowanceUnderWay();
 
     let accessToken: string | undefined = this.config.auth.accessToken;
     if (this.tokenProvider && this.config.authType === 'XOAUTH2') {
@@ -192,7 +196,9 @@ export class ImapFlowSource implements SourceConnector {
       // mailbox names and message counts into the worker's log for every pass.
       logger: false,
       disableAutoIdle: true,
+      ...imapLimitsWithin(allowance),
     });
+    if (allowance !== undefined) heldToItsAllowance(client, allowance);
 
     // WITHOUT THIS LISTENER, A DROPPED SOCKET KILLS THE WHOLE APPLIANCE.
     // Found on a real machine, 2026-08-09, 02:46: the laptop lid closed, the
@@ -222,6 +228,8 @@ export class ImapFlowSource implements SourceConnector {
       // nothing was sent, with OpenSSL's alert as its cause.
       const belowTheFloor = tlsBelowTheFloor(this.config.host, err);
       if (belowTheFloor !== undefined) throw belowTheFloor;
+      const ended = endedForItsAllowance(client, err);
+      if (ended !== undefined) throw ended;
       // A certificate refusal must say which knob exists, or it reads as a
       // network fault (hard rule 9) — the exact misread the port-based TLS
       // deduction produced before it. The original error stays as `cause`
@@ -684,6 +692,8 @@ export class ImapFlowSource implements SourceConnector {
     try {
       return await operation(client);
     } catch (error) {
+      const ended = endedForItsAllowance(client, error);
+      if (ended !== undefined) throw ended;
       if (isAuthError(error) && this.tokenProvider) {
         await closeQuietly(client);
         await this.tokenProvider.refresh();

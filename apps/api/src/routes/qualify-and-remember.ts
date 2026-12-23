@@ -42,6 +42,8 @@ import { cirruxDeploymentClient, log } from '@openmig/shared';
 import type { TenantId } from '@openmig/shared';
 import { getDbPool, withTenantDb } from '../middleware/auth.ts';
 import { probeAnswers, type ProbeAnswers } from '../probe-answer.ts';
+import { withinAllowance, type AllowanceSize } from '@openmig/shared/what-an-answer-may-take';
+import { inTurn } from '../in-turn.ts';
 import { withinBudget } from './within-budget.ts';
 
 let _pool: ReturnType<typeof getDbPool> | null = null;
@@ -70,6 +72,16 @@ const pool = connectionsPool;
  */
 export const DOOR_BUDGET_MS = 26_000;
 const QUALIFICATION_FLOOR_MS = 3_000;
+
+/**
+ * WHAT THE MEASURING MAY TAKE (2026-12-23), every kind of data together. It
+ * goes on behind the door's answer, so it needs an end of its own: a kind of
+ * data whose server had not finished by then is stored as not measured, with
+ * the reason, and the next Test measures it again. And in its turn, two at
+ * once for an organisation, since each holds what the servers sent.
+ */
+const MEASURING: AllowanceSize = { bytes: 32 * 1024 * 1024, ms: 2 * 60 * 1000 };
+const measuringInTurn = inTurn(2);
 
 export async function qualifyAndRemember(
   tenantId: string,
@@ -112,7 +124,9 @@ export async function qualifyAndRemember(
     return undefined;
   }
   return withinBudget(
-    qualifyAndRememberNow(tenantId, connectionId, kind, config, creds, actor, answers, cirruxAccess),
+    measuringInTurn(tenantId, () =>
+      qualifyAndRememberNow(tenantId, connectionId, kind, config, creds, actor, answers, cirruxAccess),
+    ),
     Math.max(QUALIFICATION_FLOOR_MS, deadlineAt - Date.now()),
   );
 }
@@ -208,7 +222,7 @@ async function qualifyAndRememberNow(
     // export holds BEFORE anyone commits to importing 25 GB of it. It takes
     // no credentials, which is why it is the one qualifier here that is
     // passed the config alone.
-    const qualification =
+    const qualification = await withinAllowance(MEASURING, async () =>
       (await qualifyAccount(kind, config, creds, cirruxQualifyDeps(tenantId, connectionId, kind, cirruxAccess))) ??
       (await qualifyGoogleGrant(kind, creds, {
         reach: { user: String(config.user ?? ''), config },
@@ -219,7 +233,8 @@ async function qualifyAndRememberNow(
       // first Microsoft Test read "no check exists", on a grant that worked.
       (await qualifyMicrosoftAccount(kind, config, creds)) ??
       (await qualifyDropbox(kind, config, creds)) ??
-      (await qualifyArchive(kind, config));
+      (await qualifyArchive(kind, config)),
+    );
     if (!qualification) return undefined;
     // STORED AS IT IS ANSWERED (0136 T3): a face refused at an address the
     // tester typed is said from its parts, and the row keeps that, not the

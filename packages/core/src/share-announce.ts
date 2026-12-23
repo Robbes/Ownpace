@@ -20,6 +20,14 @@
  * `dataTypeOfShare`), and a press recorded before the waves, with none,
  * announced every data type (`latestAuditEventAt`'s `subject`).
  *
+ * WHAT ONE ORGANISATION MAY SEND (2026-12-23). These mails go to people who
+ * are nobody's customer here, and on managed from the service's own address,
+ * the one its sign-in codes use. So the managed service has a number of them
+ * a day for each organisation, taken whole or not at all: a press that does
+ * not fit sends nothing, and says so. And a data type is mailed again at most
+ * once a day, which leaves room for the press that corrects a note. The
+ * appliance's owner mails from their own server, and has neither.
+ *
  * Both editions press it, each with its own gate reader, mail channel and
  * sender. The grouping per grantee and the mail itself are
  * `share-announcement.ts`'s (shared).
@@ -58,8 +66,17 @@ export interface AnnounceByHandDeps {
    * then says nothing about our policy. Required, so each edition decides.
    */
   readonly privacyPolicy: string | null;
+  /** What this organisation may send, on managed. `null` on the appliance. Required, so each edition decides. */
+  readonly limits: AnnouncementLimits | null;
   /** Called, not thrown, when the audit row cannot be written. */
   readonly onError?: (message: string, err: unknown) => void;
+}
+
+export interface AnnouncementLimits {
+  /** How many of these mails an organisation may send in a day. */
+  readonly perDay: number;
+  /** Take this many of today's, all of them or none. False when they do not fit. */
+  readonly take: (mails: number) => boolean;
 }
 
 export interface AnnounceByHandPress {
@@ -89,7 +106,12 @@ export interface AnnounceByHandOutcome {
 
 export interface AnnounceByHandRefusal {
   readonly ok: false;
-  readonly code: 'not_cut_over' | 'notifications_off' | 'already_announced';
+  readonly code:
+    | 'not_cut_over'
+    | 'notifications_off'
+    | 'already_announced'
+    | 'announced_again_today'
+    | 'announcement_limit';
   readonly reason: string;
 }
 
@@ -146,6 +168,28 @@ export function alreadyAnnouncedReason(before: ReadonlyMap<string, string>): str
   );
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** The refusal of a second press within a day that mails the same data types again. */
+export function announcedAgainTodayReason(subjects: readonly string[], last: string): string {
+  const named = sharedDataNamed(subjects);
+  const whose = named === undefined ? '' : ` on this migration's ${andList(named.map((n) => n.noun))}`;
+  return (
+    `The people of the shares carried by hand${whose} were mailed again on ${last}, and are mailed ` +
+    `again at most once a day. Nothing was sent. Press again after ${new Date(Date.parse(last) + DAY_MS).toISOString()}, ` +
+    'or tell them yourself.'
+  );
+}
+
+/** The refusal of a press that does not fit in what the organisation may send in a day. */
+export function announcementLimitReason(mails: number, perDay: number): string {
+  const most = `at most ${perDay} of these mails a day for one organisation`;
+  return mails > perDay
+    ? `This press would mail ${mails} people, and we send ${most}. Nothing was sent. Tell them yourself.`
+    : `We send ${most}, and this press would mail ${mails} more. Nothing was sent. ` +
+        'Press again tomorrow, or tell them yourself.';
+}
+
 /**
  * THE PRESS. Each data type's shares carried by hand, announced once, at its
  * own cutover; the ones that wait, and the ones announced before, counted.
@@ -181,11 +225,33 @@ export async function announceByHandShares(
     return { ok: false, code: 'already_announced', reason: alreadyAnnouncedReason(before) };
   }
 
+  if (deps.limits !== null) {
+    const again = wave.filter((s) => before.has(s));
+    const mailedAgain: string[] = [];
+    for (const subject of again) {
+      const at = await deps.ledger.latestAuditEventAt(deps.tenantId, {
+        action: 'share.announce',
+        mappingId: deps.mappingId,
+        subject,
+        resend: true,
+      });
+      if (at !== undefined && Date.now() - Date.parse(at) < DAY_MS) mailedAgain.push(at);
+    }
+    const last = mailedAgain.sort().at(-1);
+    if (last !== undefined) {
+      return { ok: false, code: 'announced_again_today', reason: announcedAgainTodayReason(again, last) };
+    }
+  }
+
   // This wave's shares carried by hand; the platform's own announcements are
   // counted over the whole migration, as they always were.
   const assembly = assembleShareAnnouncements(
     rows.filter((r) => r.state !== 'done_manual' || wave.includes(r.subject)),
   );
+  const mails = assembly.digests.length;
+  if (deps.limits !== null && mails > 0 && !deps.limits.take(mails)) {
+    return { ok: false, code: 'announcement_limit', reason: announcementLimitReason(mails, deps.limits.perDay) };
+  }
   const sent: string[] = [];
   const failed: string[] = [];
   for (const digest of assembly.digests) {

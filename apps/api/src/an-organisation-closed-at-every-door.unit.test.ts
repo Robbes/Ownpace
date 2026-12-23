@@ -402,6 +402,14 @@ const WRITE_DOORS: readonly WriteDoor[] = [
     body: {},
     accepted: 400,
   },
+  {
+    name: 'announcing the shares carried by hand',
+    path: `/api/migrations/${ACTIVE}/sharing/announce`,
+    spec: `${M}/sharing/announce`,
+    body: { note: 'It all lives on the new server now.' },
+    // No mail channel here: the press's own refusal, which comes after the close's.
+    accepted: 409,
+  },
 ];
 
 /** The grant link's two doors, for a link minted per phase. */
@@ -609,7 +617,9 @@ const CHECKS_BY_FILE: Readonly<Record<string, number>> = {
   // *Sync now*'s own check, moved with its gates into `pressSyncNow`, which the
   // route and the machine's press for live's pass check both call (0132 T9).
   'routes/migrations/sync-now.ts': 1,
-  'routes/migrations/operating-routes.ts': 4,
+  // One more since the announcement of the shares carried by hand asks too
+  // (0104, 2026-12-23): it mails people outside the organisation.
+  'routes/migrations/operating-routes.ts': 5,
   // One more since *Only one folder*'s Browse lists a saved account's folders
   // (0153 open question 5, item 4).
   'routes/connections.ts': 4,

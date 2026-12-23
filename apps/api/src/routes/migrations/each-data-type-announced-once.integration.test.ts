@@ -8,7 +8,9 @@
  * A migration whose calendars were cut over on their own while its files keep
  * running: the press announces the calendars' shares carried by hand and
  * leaves the files', counted, for the press at their cutover; each data type
- * is announced once, and mailed again only on purpose.
+ * is announced once, and mailed again only on purpose, once a day; and a
+ * press that does not fit in the organisation's mails of the day is refused
+ * whole (2026-12-23).
  *
  * The mail channel is on, and its transport is this file's: what is under test
  * is who is told what, and when.
@@ -53,6 +55,7 @@ process.env.APP_DATABASE_URL = appUserUrl(PG_CONNECTION_STRING);
 
 import app from '../../index.ts';
 import { __setChannelForTests } from '../../access-notify.ts';
+import { ANNOUNCEMENT_MAILS_PER_DAY, __forgetAnnouncementMailsForTests, announcementLimits } from './announcement-mails.ts';
 import { seedMembership } from '../../__tests__/seed-membership.ts';
 
 const TENANT = '0128fd00-e29b-41d4-a716-446655440001';
@@ -222,5 +225,40 @@ describe('each data type’s shares carried by hand, announced once, at its own 
       ['drive_item'],
       ['calendar', 'drive_item'],
     ]);
+  });
+
+  it('mailed again a second time the same day: refused, and nothing is sent', async () => {
+    SENT.length = 0;
+    const refused = await announce({ confirmResend: true });
+    expect(refused.status).toBe(409);
+    expect(refused.body.error).toBe('announced_again_today');
+    expect(refused.body.message).toMatch(/are mailed again at most once a day\. Nothing was sent\./);
+    expect(SENT).toEqual([]);
+  });
+
+  it('a press that does not fit in the organisation’s day is refused whole, with when the next one starts', async () => {
+    await pool.query(`UPDATE audit_log SET at = at - interval '2 days' WHERE tenant_id = $1`, [TENANT]);
+    __forgetAnnouncementMailsForTests();
+    try {
+      // Another organisation's day is its own; of this one's, one mail is left.
+      expect(announcementLimits('0128fd00-e29b-41d4-a716-4466554400ff').take(ANNOUNCEMENT_MAILS_PER_DAY.max)).toBe(true);
+      expect(announcementLimits(TENANT).take(ANNOUNCEMENT_MAILS_PER_DAY.max - 1)).toBe(true);
+      const refused = await announce({ confirmResend: true });
+      expect(refused.status).toBe(429);
+      expect(refused.body).toEqual({
+        error: 'announcement_limit',
+        message:
+          'We send at most 50 of these mails a day for one organisation, and this press would mail 2 more. ' +
+          'Nothing was sent. Press again tomorrow, or tell them yourself.',
+      });
+      expect(Number(refused.headers['retry-after'])).toBeGreaterThan(24 * 60 * 60 - 60);
+      expect(SENT).toEqual([]);
+
+      __forgetAnnouncementMailsForTests();
+      expect((await announce({ confirmResend: true })).status, 'and with room it goes').toBe(200);
+      expect(SENT).toHaveLength(2);
+    } finally {
+      __forgetAnnouncementMailsForTests();
+    }
   });
 });
