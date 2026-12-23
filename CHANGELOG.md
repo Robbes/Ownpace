@@ -62,6 +62,10 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   get the Dutch and showed the English beside it read it now. A fault on our side is in Dutch on the
   link pages and in the queues too, with its reference.
 
+- **The Alpha guide says what Google's *Access blocked* means** (0144 T1), in the section the app
+  links above the first Google sign-in: most likely the address is not on Google's list of test
+  users yet, so mail it to us and try again after our answer.
+
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
   from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older

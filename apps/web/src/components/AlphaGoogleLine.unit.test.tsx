@@ -17,6 +17,9 @@
  *    one, and named by that section's own heading, read from the guide's
  *    source (`site/pages/`), so a renamed or removed section fails here and
  *    not on a tester's screen;
+ *  - and that section names Google's page, says what it means and what to do
+ *    (2026-12-23). It spoke of Google's first warning only: the list of test
+ *    users stood in another part of the guide, which this line does not link;
  *  - a new tab, said, as every link to the site's pages is (`LegalLinks`);
  *  - only while the deployment runs the Alpha, and never on the appliance;
  *  - where it stands: above the first Google card on *Connect your accounts*
@@ -90,14 +93,29 @@ const TARGET: Readonly<Record<Locale, string>> = {
 
 const REPO = join(import.meta.dirname, '..', '..', '..', '..');
 
+/** The guide's own source, in lines. */
+const guideLines = (locale: Locale): string[] =>
+  readFileSync(join(REPO, 'site', 'pages', locale, `${basename(TESTER_GUIDE_FILES[locale], '.html')}.md`), 'utf8').split('\n');
+
 /** The heading of the guide's section with this id, as the guide's own source writes it. */
 function sectionHeading(locale: Locale, id: string): string | undefined {
-  const source = join(REPO, 'site', 'pages', locale, `${basename(TESTER_GUIDE_FILES[locale], '.html')}.md`);
-  const line = readFileSync(source, 'utf8')
-    .split('\n')
-    .find((l) => l.trimEnd().endsWith(`{#${id}}`));
+  const line = guideLines(locale).find((l) => l.trimEnd().endsWith(`{#${id}}`));
   return line?.replace(/^#+\s+/, '').replace(/\s*\{#[a-z0-9-]+\}\s*$/, '');
 }
+
+/** What stands under that heading, up to the next one, with one space between words. */
+function sectionText(locale: Locale, id: string): string {
+  const lines = guideLines(locale);
+  const after = lines.slice(lines.findIndex((l) => l.trimEnd().endsWith(`{#${id}}`)) + 1);
+  const end = after.findIndex((l) => /^#+\s/.test(l));
+  return after.slice(0, end === -1 ? undefined : end).join(' ').replace(/\s+/g, ' ');
+}
+
+/** Google's page for an address that is not on the list, what it means, and what to do. */
+const BLOCKED: Readonly<Record<Locale, string>> = {
+  en: 'Does Google say *Access blocked*? Then your address is most likely not on the list of test users at Google yet: mail it to [support@ownpace.eu](mailto:support@ownpace.eu), and try again after our answer.',
+  nl: 'Meldt Google *Toegang geblokkeerd*? Dan staat uw adres waarschijnlijk nog niet op de lijst van testgebruikers bij Google: mail het naar [support@ownpace.eu](mailto:support@ownpace.eu), en probeer het opnieuw na ons antwoord.',
+};
 
 const inAlpha = () => vi.stubEnv('VITE_OWNPACE_STAGE', 'alpha');
 
@@ -141,6 +159,10 @@ describe('the line, while the Alpha runs', () => {
       const heading = sectionHeading(locale, id);
       expect(heading, `the ${locale} guide has no section {#${id}}`).toBeTruthy();
       expect(screen.getByRole('link').firstChild?.textContent).toBe(heading);
+    });
+
+    it(`${locale}: that section says what Google's page means when it lets the address in no further, and what to do`, () => {
+      expect(sectionText(locale, new URL(TARGET[locale]).hash.slice(1))).toContain(BLOCKED[locale]);
     });
   }
 
