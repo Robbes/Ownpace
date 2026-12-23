@@ -1033,7 +1033,9 @@ here"*). The page answers with what it already has, and two things new:
   in bold (`imap.**example.com**`), and *Type your password only if this is your own provider's
   server.* For Apple the server is Apple's published one and the line says *Apple's own server*.
 - **Who will see it**, new: *Your password is checked once with {server} and stored encrypted.
-  Nobody can see it again: not {askedBy}, not {organisation}, not Ownpace's staff.*
+  Nobody can see it again: not {askedBy}, not {organisation}, not Ownpace's staff.* *(Since
+  2026-12-23 the card says that no screen shows it again, and that whoever runs Ownpace's server
+  has the key and could technically read it: `grant.password.nobody`, 0144's Status.)*
 - **What Ownpace never does:** *Ownpace never emails you a link and never asks for your
   password by email or phone.*
 - **Report this link**, as today, beside it.

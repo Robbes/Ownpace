@@ -287,9 +287,10 @@ the server's domain is compared with the address's own domain and with its mail 
 when it matches neither the card adds a warning, never a refusal: *This server is not one your
 address's mail uses, as far as we can tell.* A server you named by a number rather than a name is
 never tried, and nor is a name that leads into a private network: the card asks the person to
-tell you. The card also says that nobody can see the password again, not you, not your
-organisation, not Ownpace's staff, and that Ownpace never emails a link or asks for a password
-by email or phone. With no phone number set for your organisation, it tells them to check with
+tell you. The card also says that no screen shows the password again, not to you, not to your
+organisation, not to Ownpace's staff; that whoever runs the server has the key to it and could
+technically read it; and that Ownpace never emails a link or asks for a password by email or
+phone. With no phone number set for your organisation, it tells them to check with
 you some other way first.
 
 **Tested before it is stored.** The password is checked with the same test the Accounts page

@@ -2,7 +2,25 @@
 
 > **In one line:** Each move and migration says where it is in one line: a stage in words, how much of what was found has arrived, time left as a range with its reason, and what needs the person. The cutover steps show counts and state, and the report of what arrived becomes a page.
 
-## Status — 2026-10-04 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the first-copy email and the report say counts, and *Complete* means nothing was left
+(T5, T7).** T7's rule, *a pass over it reached the end*, is also met by a migration of only the last
+90 days (0170) and by one with items that could not be copied, and the mail said *"Everything has
+arrived"* for both.
+
+- **The email** waits while one of the person's migrations copies only the last 90 days
+  (`firstCopyOf`), and counts per data type what arrived, what was left as it is and what could not
+  be copied, with where to read why (`countFirstCopy`). *Copy everything* reopens the first copy of
+  the data types a window reaches (`reopenFirstCopy`), so the pass that finishes it asks, and the
+  once-per-person claim is as it was. A window's pass that ends after that press no longer counts as
+  the first copy (`markWindowCompleted`).
+- **The report's verdict** gains `last_90_days_only` and `complete_with_items_not_copied`;
+  `complete` means every data type finished, nothing waits, and nothing failed or was left behind.
+- **The steps of a finished migration** (T4) said *Done* with zeros nobody had read: `/attention`
+  left it out, and a missing row read as nought. Its open shares, which are settled after finishing
+  (ADR-0032), are now reported with `finished`, and its other queues say they are no longer
+  reported. The menu's number still counts what the digest does, so not these shares.
 
 **2026-10-04, night: T1 is built on each migration's page, which now says what a person's card
 says.** Beside the migration's name is its stage in words, the least advanced of its data types,
@@ -445,7 +463,7 @@ of a move after it. The evening's answer puts everything before.
 | T4 The cutover steps with counts and state | ✅ **Built: one list on a migration's page and a person's, each step with its count and state in words, and the check as it last ran** | §3. The seven cards become one ordered list. Each has its count and *done*, *needs you* or *not yet*, summed for the move across its migrations. |
 | T5 The report of what arrived, as a page | ✅ **Built: a page per migration and one per person, found beside arrived, *Download the report*, and the report and *Confirmed* linked** | §3. The completion report is rendered in the app, per migration and per move, and downloadable. The word *Markdown* leaves the button. |
 | T6 Internals out of the way | ✅ **Built: the ID and the hashes fold away, the connections line says the card, and the run history says its counts in words** | §3. The UUID, the kinds, the doubled address and the item hashes fold away. *Left as they are* says what it means. |
-| T7 An email when the first copy is in | ✅ **Built: once per person, from the pass that finishes the last first copy, on both editions** | §3. A milestone mail, *"Your mail is in your new system and is kept in step until you switch."* It is a new kind for 0030's email-only channel, so the owner decides. |
+| T7 An email when the first copy is in | ✅ **Built: once per person, from the pass that finishes the last first copy, on both editions**; since 2026-12-23 it says counts, and waits for a migration of only the last 90 days (Status) | §3. A milestone mail, *"Your mail is in your new system and is kept in step until you switch."* It is a new kind for 0030's email-only channel, so the owner decides. |
 | T8 The person's own progress page says the same | ✅ **Built: each data type's stage and the owner's line, and how long, on both link shapes** | §3. `/view/:link` shows T1's line, T2's totals and T3's range, in the person's language (0145 T6). |
 
 ## 1. What there is today

@@ -2,7 +2,12 @@
 
 > **In one line:** Testing on live with a real account: an organisation the operator marks as a test copies only the items whose title carries its marker, such as `[Ownpace-test]`, filtered where the source is first listed, and its migrations can never be finished or switched over.
 
-## Status — 2026-11-22 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: discovery leaves out Trash and Spam, as the passes do.** T1's notes below say that the
+two disagreed and that discovery's `isExcluded` hook had no caller. Both callers now pass it, for
+mail (`mailFolderLeftOut`, shared), so a test's count and any other's are of what is copied, and
+*Review and start* says how much stays behind and in which folders.
 
 **2026-11-22, recorded: ledger migration 0070 and managed migration 0062 on live, and the *Test
 organisation* section on its Support page (T1, T2, T3; T4 open).** Live's deploy of
@@ -874,9 +879,9 @@ Proposed on 2026-11-20, and agreed by the owner that evening as written.
 - **Counts.**
   - Discovery reads through the same wrapper, so it counts marked items only.
   - Verification's source count is the ledger's (`countItems`), so it agrees without a change.
-  - Today discovery and the passes already disagree about Trash and Spam: the passes leave them
-    out (`excludedCollections`), while discovery's `isExcluded` hook has no caller. That is not
-    this plan's to fix; the marker does not depend on it.
+  - Discovery and the passes disagreed about Trash and Spam until 2026-12-23: the passes left them
+    out (`excludedCollections`), while discovery's `isExcluded` hook had no caller. Both callers now
+    pass it (Status); the marker does not depend on it.
 - **Files are keyed by their path.** A rename that drops the marker is a move to a path the
   wrapper does not list, after which the old path counts as absent. A test settles that this
   stays out of the deletion queue, as (f) says. If it does not, the wrapper keeps the old path

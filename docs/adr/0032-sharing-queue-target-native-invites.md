@@ -18,7 +18,7 @@
      scripts/adr-operative.mjs (drift-guarded by scripts/adr-operative.unit.test.ts). -->
 
 - Grants are **rows** (`share_grant`) with verbatim source evidence, less what opens a share without its owner (a link's token, address or password hash), rewritten by each rescan (0006 §AD); applying a share is a **per-grant owner decision** (apply/skip/edit) — never a pass side-effect; bulk is a loop over the same gated per-row apply.
-- **Nextcloud OCS is the only apply-capable target**; every other row stays manual with the protocol gap named. Link shares are **never auto-recreated**.
+- **Nextcloud OCS is the only apply-capable target**, and it takes files and folders only; every other row stays manual with the protocol gap named, a calendar's share included (a person makes it, until workplan 0171 T7 builds one). Link shares are **never auto-recreated**.
 - The **target's own messaging notifies the grantee** — Ownpace never emails third parties, ever. Apply is refused until the share's **own data type** is at or past its cutover (`cutover`, `done` or `continuous`; 0128 T5, slice 6); the shares carried by hand are announced once per data type, at its own cutover.
 - Grantee addresses are proposed by the machine and **confirmed by a person**; attribution names the decider.
 
@@ -310,3 +310,10 @@ announcement's job to say).
   The scans now leave those keys out (and a Graph link's embed code and share id), keeping
   everything else as the source sent it, and a rescan rewrites `raw`, which it wrote once before,
   so a row stored earlier loses them at the next scan. No migration rewrites the old rows.
+- **2026-12-23** — Built: a calendar's share is a person's to make. The mapping table called every
+  calendar `clean`, so *Apply* and both presses sent its row to Nextcloud's share API for files with
+  the calendar's name for a path: refused every time, one of the shares an account may create in ten
+  minutes spent on it, and a folder of that same name shared where there is one. The table now says
+  `manual`, with who to share it with and at what level, and a row stored as `clean` before is judged
+  again when it is read (`asJudgedNow`, `packages/core/src/share-queue.ts`), so no press reaches the
+  target with one. Workplan 0171 T7 builds a calendar's own share and turns this back.
