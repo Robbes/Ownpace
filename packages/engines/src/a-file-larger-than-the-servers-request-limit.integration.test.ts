@@ -216,7 +216,10 @@ if (!NEXTCLOUD_WEBDAV_URL || !Number.isFinite(NEXTCLOUD_BODY_LIMIT_BYTES) || NEX
       // the ETag it had. Then `ours` still names the file and the stale write
       // below is rightly taken: on 2026-12-21 that happened on an arm64 run
       // (#2435, run 50751939362). A different size moves the version whatever
-      // the clock says, which is what the rest of this test needs.
+      // the clock says, which is what the rest of this test needs. And on
+      // 2026-12-23 the MOVE over our file answered the old ETag even so, a byte
+      // longer (#2467's arm64 run): the writer now asks the file for its
+      // version when a rewrite is answered with the one it replaced.
       const newer = contentOf(6, SIZE + 1);
       const rewritten = await writerWith([], PIECE).upsertFile('', itemOf('rewritten.mp4', newer), {
         overwrite: true,
