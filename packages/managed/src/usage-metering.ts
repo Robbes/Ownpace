@@ -247,10 +247,11 @@ export interface ComputeUsage {
  * per-domain passes that 0121 metered. Said out loud because an invoice line
  * quietly changing meaning is worse than one that changes visibly.
  *
- * A pass killed outright (an OOM, a `maxDuration` kill) never closes, so it
- * has no `finished_at` and contributes nothing. That matches the policy the
- * upsert had — it only ever metered on the success path — so nothing is billed
- * now that was not billed before.
+ * A pass killed outright (an OOM, a `maxDuration` kill) never closes its row,
+ * so it has no `finished_at` and contributes nothing; whoever closes the row
+ * for it writes none either (`RunStore.closeCutOff`, 2026-12-23). That matches
+ * the policy the upsert had — it only ever metered on the success path — so
+ * nothing is billed now that was not billed before.
  */
 export async function deriveComputeForPeriod(
   db: PgDatabase,

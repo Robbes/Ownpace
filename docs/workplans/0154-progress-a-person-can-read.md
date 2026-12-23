@@ -2,7 +2,15 @@
 
 > **In one line:** Each move and migration says where it is in one line: a stage in words, how much of what was found has arrived, time left as a range with its reason, and what needs the person. The cutover steps show counts and state, and the report of what arrived becomes a page.
 
-## Status — 2026-10-04 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: *last active* means it, and a migration that waits says so (T1).** *Last active* on a
+row of the live strip was `migration_status.updated_at`, written when a pass takes a data type up and
+when it ends it, so a first copy in the middle of its hour read *last active 40 minutes ago*. It is
+the later of that and the last item recorded now, from the read that counts the items
+(`getStatus`, `buildDomainStatusReports`). And the progress read says of a migration that it waits
+its turn for a pass, which the lines and the migration's page show as *Waiting its turn: the next
+pass starts by itself as soon as there is room.* (0143 T1).
 
 **2026-10-04, night: T1 is built on each migration's page, which now says what a person's card
 says.** Beside the migration's name is its stage in words, the least advanced of its data types,

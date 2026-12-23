@@ -31,8 +31,8 @@ import {
   type VerificationResult,
 } from '@openmig/core';
 import {
+  accessEndedNow,
   createLedgerVerificationReader,
-  organisationStillOpen,
   readPathPhases,
   tenantScopedDb,
   withTenant,
@@ -136,8 +136,9 @@ export async function runCutoverGate(
         // 2026-11-24): a message it holds and no pass copied fails the gate.
         sourceSideCounts: targets.sourceSideCounts,
         // Asked before each read of a target (0139 T7): a close while the gate
-        // runs stops it with the close's refusal, and no verdict is recorded.
-        organisationIsOpen: organisationStillOpen(pool, tenantId),
+        // runs, or a grant taken back, stops it with that refusal, and no
+        // verdict is recorded.
+        accessEnded: accessEndedNow(pool, tenantId, mappingId),
       }),
     );
   } finally {

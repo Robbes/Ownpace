@@ -35,6 +35,7 @@ import {
 } from '@openmig/shared';
 import { runVerification } from './verification.ts';
 import { createRealVerificationDeps } from './verification-implementations.ts';
+import type { AccessEndedNow } from './while-the-organisation-is-open.ts';
 
 const TENANT = asTenantId('0156b000-e29b-41d4-a716-446655440001' as never);
 const MAPPING = asMappingId('0156b000-e29b-41d4-a716-446655440002' as never);
@@ -76,7 +77,7 @@ const throwingReindexer = (thrown: unknown): TargetReindexer =>
     },
   }) as unknown as TargetReindexer;
 
-function deps(files: TargetReindexer, organisationIsOpen?: () => Promise<boolean>) {
+function deps(files: TargetReindexer, accessEnded?: AccessEndedNow) {
   return createRealVerificationDeps({
     tenantId: TENANT,
     mappingId: MAPPING,
@@ -94,7 +95,7 @@ function deps(files: TargetReindexer, organisationIsOpen?: () => Promise<boolean
     },
     verificationReader: ledgerReader(),
     targetReindexers: { mail: mailReindexer(), files },
-    ...(organisationIsOpen ? { organisationIsOpen } : {}),
+    ...(accessEnded ? { accessEnded } : {}),
   });
 }
 
@@ -162,7 +163,7 @@ describe('a files target that could not be read for any other reason', () => {
 describe('a closed organisation', () => {
   it('still ends the run, read by nobody (0139 T7)', async () => {
     const thrown = await runVerification(
-      deps(throwingReindexer(folderGone()), async () => false),
+      deps(throwingReindexer(folderGone()), async () => ({ because: 'organisation_closed' })),
     ).then(
       () => undefined,
       (err: unknown) => err,

@@ -47,9 +47,12 @@ import { and, desc, eq } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import {
   addressTableDigest,
+  READ_BACK_NEXT_PART_WITHIN_MS,
+  READ_BACK_PART_LIMIT_MS,
   budgetPauseToReason,
   confirmedListCsv,
   confirmedListOf,
+  readBackPartOf,
   type AddressChangeWaitsFor,
   type BudgetPause,
   type ConfirmationPassState,
@@ -180,11 +183,19 @@ export async function addressWaitsForOf(scope: ConfirmedListScope): Promise<(dom
  * `succeeded` run carrying a `budgetPause` in its stats is NOT a failure —
  * 0090 T4's rule, that a scheduled stop is a stop and not an error — and it
  * becomes the sentence `budgetPauseToReason` already writes for the customer,
- * rather than a pile of bytes only an engineer can read. Nor is a run the
- * close stopped (`stopped`, workplan 0139 T7).
+ * rather than a pile of bytes only an engineer can read. Nor is a run that
+ * stopped because the access ended (`stopped`, workplan 0139 T7).
+ *
+ * A READ-BACK HAS SEVERAL ROWS (2026-12-23, `read-back.ts`), one a part, and
+ * this answers for the read-back: since its own beginning, and going on while
+ * the newest part continues in a next one. And a row may outlive its process.
+ * One that says `running` and is older than a part may be, one that somebody
+ * closed for a part that was killed, and one whose next part never came, all
+ * say the same: the read-back was cut off.
  */
 export async function latestConfirmationPass(
   scope: ConfirmedListScope,
+  now: Date = new Date(),
 ): Promise<{ lastPass: ConfirmationPassState; pausedAt?: PauseReason }> {
   const rows = await withTenant(scope.source, scope.tenantId, (db: PgDatabase) =>
     db
@@ -212,25 +223,37 @@ export async function latestConfirmationPass(
   // with no start time has not started, which is what `never-run` says — and is
   // a truer answer than inventing `new Date()` for it (hard rule 9).
   if (!row.startedAt) return { lastPass: { state: 'never-run' } };
-  const startedAt = row.startedAt.toISOString();
-  if (row.status === 'queued' || row.status === 'running') {
-    return { lastPass: { state: 'running', startedAt } };
-  }
+  const part = readBackPartOf(row.stats);
+  const startedAt = part?.since ?? row.startedAt.toISOString();
   const finishedAt = (row.finishedAt ?? row.startedAt).toISOString();
-  const stats = (row.stats ?? {}) as { budgetPause?: unknown; stoppedBecause?: unknown };
+  const cutOff = { lastPass: { state: 'stopped', startedAt, finishedAt, because: 'cut-off' } } as const;
+  if (row.status === 'queued' || row.status === 'running') {
+    const age = now.getTime() - row.startedAt.getTime();
+    return age > READ_BACK_PART_LIMIT_MS ? cutOff : { lastPass: { state: 'running', startedAt } };
+  }
+  if (part?.continues === true) {
+    const waited = now.getTime() - Date.parse(finishedAt);
+    return waited > READ_BACK_NEXT_PART_WITHIN_MS ? cutOff : { lastPass: { state: 'running', startedAt } };
+  }
+  const stats = (row.stats ?? {}) as { budgetPause?: unknown; stoppedBecause?: unknown; cutOff?: unknown };
   const pause = stats.budgetPause;
   const reason = isBudgetPause(pause) ? budgetPauseToReason(pause) : undefined;
 
-  // Stopped by the close (workplan 0139 T7, the pass's rule 5): `cancelled`,
-  // with the close named in its stats. Not a failure, and it says so, to the
-  // members who can still read this list until the purge and after a reopen.
-  // A `cancelled` row without that reason is not this, and stays `failed`.
-  if (row.status === 'cancelled' && stats.stoppedBecause === 'organisation_closed') {
+  // Stopped because the access ended (workplan 0139 T7, the pass's rule 5):
+  // `cancelled`, with the reason in its stats: the close, or the grant taken
+  // back (2026-12-23). Not a failure, and it says so, to the members who can
+  // still read this list. A `cancelled` row without such a reason is not this,
+  // and stays `failed`.
+  const because = STOPPED_BECAUSE.get(stats.stoppedBecause);
+  if (row.status === 'cancelled' && because !== undefined) {
     return {
-      lastPass: { state: 'stopped', startedAt, finishedAt, because: 'organisation-closed' },
+      lastPass: { state: 'stopped', startedAt, finishedAt, because },
       ...(reason ? { pausedAt: reason } : {}),
     };
   }
+  // Its process was killed, and somebody closed the row for it: said apart from
+  // a failure, which is a thing the read-back found.
+  if (row.status === 'failed' && stats.cutOff !== undefined) return cutOff;
   if (row.status !== 'succeeded') {
     return { lastPass: { state: 'failed', startedAt, finishedAt } };
   }
@@ -240,6 +263,12 @@ export async function latestConfirmationPass(
     ...(reason ? { pausedAt: reason } : {}),
   };
 }
+
+/** A run row's own word for why the pass stopped, as the list says it. */
+const STOPPED_BECAUSE: ReadonlyMap<unknown, 'organisation-closed' | 'grant-withdrawn'> = new Map([
+  ['organisation_closed', 'organisation-closed'],
+  ['grant_withdrawn', 'grant-withdrawn'],
+]);
 
 /**
  * Is this jsonb value a `BudgetPause`?
@@ -344,12 +373,25 @@ function stripCsvHeader(csv: string): string {
  * Both editions join rather than stack, for the same reason: a second pass over
  * the same account would pay for every byte twice to answer a question already
  * being answered.
+ *
+ * NEVER A ROW OLDER THAN A PART MAY BE (2026-12-23). A read-back that was
+ * killed left its row `running`, and every press after it joined that row, so
+ * the button did nothing any more. The queue ends a part's job within the
+ * hour, and the job opens its row after it began, so an older row has nobody
+ * working at it: the press that finds one closes it, and starts a read-back.
  */
 export async function runningConfirmation(
   scope: ConfirmedListScope,
+  now: Date = new Date(),
 ): Promise<{ runId: string } | undefined> {
-  const rows = await withTenant(scope.source, scope.tenantId, (db: PgDatabase) =>
-    db
+  const rows = await withTenant(scope.source, scope.tenantId, async (db: PgDatabase) => {
+    await new RunStore(db).closeCutOff({
+      tenantId: scope.tenantId,
+      mappingId: scope.mappingId,
+      kind: 'confirm',
+      startedBefore: new Date(now.getTime() - READ_BACK_PART_LIMIT_MS),
+    });
+    return db
       .select({ id: schema.run.id, startedAt: schema.run.startedAt })
       .from(schema.run)
       .where(
@@ -361,8 +403,8 @@ export async function runningConfirmation(
         ),
       )
       .orderBy(desc(schema.run.startedAt))
-      .limit(1),
-  );
+      .limit(1);
+  });
   const row = rows[0];
   return row ? { runId: row.id } : undefined;
 }

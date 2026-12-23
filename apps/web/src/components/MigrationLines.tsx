@@ -179,7 +179,23 @@ export const MigrationTiles: React.FC<{
   <Tiles migration={migration} className={['flex w-full text-sm sm:hidden', className].filter(Boolean).join(' ')} />
 );
 
-export const MigrationLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesProgress }> = ({
+/**
+ * WHY A STARTED MIGRATION DOES NOT MOVE (2026-12-23): it is due, and as many
+ * passes run as may, so the sync tick starts its pass on a later minute. One
+ * line for the migration, under its data types here and on its own page: a
+ * person who had pressed *Start* saw nothing of it, and pressed again.
+ */
+export const WaitsForItsTurn: React.FC<{ progress?: LinesProgress; className?: string }> = ({ progress, className }) => {
+  const t = useT();
+  if (progress?.report.waitsForItsTurn !== true) return null;
+  return (
+    <p className={className} data-waits="turn">
+      {t('people.line.waitsForItsTurn')}
+    </p>
+  );
+};
+
+const DataTypeLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesProgress }> = ({
   migration: m,
   progress,
 }) => {
@@ -246,3 +262,13 @@ export const MigrationLines: React.FC<{ migration: MigrationLineFacts; progress?
     </ul>
   );
 };
+
+export const MigrationLines: React.FC<{ migration: MigrationLineFacts; progress?: LinesProgress }> = ({
+  migration,
+  progress,
+}) => (
+  <>
+    <DataTypeLines migration={migration} progress={progress} />
+    <WaitsForItsTurn progress={progress} className="py-1 text-sm text-gray-700" />
+  </>
+);

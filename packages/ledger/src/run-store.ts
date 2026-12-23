@@ -13,9 +13,9 @@
 // `status = 'failed'` with the real message in a run_event, never swallowed
 // into a silent success.
 
-import type { TenantId, MappingId, RunReport, RunEventReport } from '@openmig/shared';
+import { readBackPartOf, type TenantId, type MappingId, type RunReport, type RunEventReport } from '@openmig/shared';
 import type { PgDatabase } from './db.ts';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
 import * as schemaPg from './schema-pg.ts';
 
 /** What kind of work a run represents (mirrors the `run.kind` CHECK). */
@@ -50,6 +50,8 @@ export interface StartRunInput {
    * alpha.16, a Trigger.dev `run_…`).
    */
   orchestratorRef?: string;
+  /** What the row says from its first moment; `finishRun` writes its own word over it. */
+  stats?: RunStats;
 }
 
 /**
@@ -61,6 +63,21 @@ export interface RunStats {
   errors?: number;
   [key: string]: unknown;
 }
+
+/**
+ * Which rows `closeCutOff` closes: these ones, or one organisation's, where
+ * every condition given holds.
+ */
+export type CutOffRuns =
+  | { readonly ids: readonly string[] }
+  | {
+      readonly tenantId: TenantId;
+      readonly mappingId?: MappingId;
+      readonly kind?: RunKind;
+      /** The attempts of one job: they share the runner's id for it. */
+      readonly orchestratorRef?: string;
+      readonly startedBefore?: Date;
+    };
 
 /**
  * Writes the run ledger. All methods assume the caller has already established
@@ -85,7 +102,7 @@ export class RunStore {
         trigger: input.trigger ?? 'schedule',
         status: 'running',
         ...(input.orchestratorRef ? { orchestratorRef: input.orchestratorRef } : {}),
-        stats: {},
+        stats: input.stats ?? {},
         startedAt: new Date(),
       })
       .returning({ id: schemaPg.run.id });
@@ -136,6 +153,43 @@ export class RunStore {
         finishedAt: new Date(),
       })
       .where(eq(schemaPg.run.id, runId));
+  }
+
+  /**
+   * Close the rows of runs that were CUT OFF: their process is gone, so none of
+   * them will close its own (2026-12-23). Answers the ids it closed.
+   *
+   * A row closed here says `failed`, and `stats.cutOff` holds when somebody
+   * noticed, which is what a screen tells it from any other failure by. What
+   * the run had noted so far stays beside it. It gets NO `finished_at`: nobody
+   * saw the end, and the usage figures count a run by it
+   * (`deriveComputeForPeriod`), so a run that was killed adds nothing to them,
+   * as before this closed any.
+   *
+   * THE CALLER HAS TO BE CERTAIN. This only refuses to touch a row that is no
+   * longer `running`: a run that closed itself meanwhile keeps its own word.
+   */
+  async closeCutOff(which: CutOffRuns, noticedAt: Date = new Date()): Promise<string[]> {
+    if ('ids' in which && which.ids.length === 0) return [];
+    const these =
+      'ids' in which
+        ? [inArray(schemaPg.run.id, [...which.ids])]
+        : [
+            eq(schemaPg.run.tenantId, which.tenantId),
+            ...(which.mappingId !== undefined ? [eq(schemaPg.run.mappingId, which.mappingId)] : []),
+            ...(which.kind !== undefined ? [eq(schemaPg.run.kind, which.kind)] : []),
+            ...(which.orchestratorRef !== undefined ? [eq(schemaPg.run.orchestratorRef, which.orchestratorRef)] : []),
+            ...(which.startedBefore !== undefined ? [lt(schemaPg.run.startedAt, which.startedBefore)] : []),
+          ];
+    const closed = await this.db
+      .update(schemaPg.run)
+      .set({
+        status: 'failed',
+        stats: sql`coalesce(${schemaPg.run.stats}, '{}'::jsonb) || ${JSON.stringify({ cutOff: noticedAt.toISOString() })}::jsonb`,
+      })
+      .where(and(eq(schemaPg.run.status, 'running'), ...these))
+      .returning({ id: schemaPg.run.id });
+    return closed.map((r) => r.id);
   }
 
   /** Append one entry to a run's event log. */
@@ -268,7 +322,8 @@ export function toRunReport(r: RunRowLike, events: RunEventReport[]): RunReport 
     failed: 'failed',
     cancelled: 'cancelled',
   };
-  const stats = (r.stats ?? {}) as { itemsProcessed?: number; errors?: number };
+  const stats = (r.stats ?? {}) as { itemsProcessed?: number; errors?: number; cutOff?: unknown };
+  const part = readBackPartOf(r.stats);
   return {
     id: r.id,
     mappingId: r.mappingId,
@@ -287,6 +342,8 @@ export function toRunReport(r: RunRowLike, events: RunEventReport[]): RunReport 
     finishedAt: r.finishedAt ? r.finishedAt.toISOString() : null,
     itemsProcessed: stats.itemsProcessed ?? 0,
     errors: stats.errors ?? 0,
+    ...(stats.cutOff !== undefined ? { cutOff: true as const } : {}),
+    ...(part ? { readBack: { before: part.before, ...(part.continues ? { continues: true as const } : {}) } } : {}),
     createdAt: r.createdAt.toISOString(),
     events,
   };

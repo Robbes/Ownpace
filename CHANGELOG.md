@@ -4,6 +4,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **A migration that waits its turn says so** (0143 T1). As many passes run at once as the machine
+  was sized for, and a migration that was due past that waited with nothing on any screen: somebody
+  who had pressed *Start* saw a migration that did not move. The list, the person's page and the
+  migration's own now say *"Waiting its turn: the next pass starts by itself as soon as there is
+  room."* The sync tick names the ones it held in what it returns, the API reads the newest tick's
+  from the job queue, and marks the organisation's own; never how many others wait.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -18,6 +27,43 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   once, and a run that ends red ends the wait.
 
 ### Fixed
+
+- **"Read everything back" finishes on a large account, and a killed one no longer locks its
+  button** (0117 T2). It was one job of an hour, some 36,000 items at ten reads a second. On a
+  larger account it was killed every time, began at the first item again at the next press, and
+  left a run row that said *running*, which every later press joined. A read-back now goes in parts
+  of 50 minutes. Each one writes down what it read and asks for the next, which reads what is not
+  read yet, until everything is. *Confirmed* says how far it is over all the parts, and one that was
+  cut off reads as that, with the button working. Two presses still give one read-back, also while
+  the first waits to start. It reads what was in the new system when it began: an item copied while
+  it ran was called missing. The appliance reads back by the same rules.
+
+- **A read-back no longer holds the migration's passes** (0117 D9). The sync tick took an open
+  read-back for a pass: it started none beside it, and counted the schedule from it. D9 has the two
+  run side by side and share the provider's rate.
+
+- **A pass that was killed no longer holds its migration for two hours** (0143 T1). A deploy, a
+  worker out of memory and a run at its time limit leave a run row that says *running*. The tick
+  believed it for two hours: no pass for that migration, and a place taken under the cap. The row is
+  closed now by the same job's next attempt, or by the tick about a minute after the job queue says
+  the job is over, never while its process may still run, whichever worker it runs on. The run's
+  history says it was cut off, and that what it copied is kept. The appliance closes the rows its
+  last process left open when it starts.
+
+- **Access that was taken back is not used by a count, a check or a read-back that is running**
+  (0108 T8 (c)). A pass asks between items whether it must stop, and stopped within a quarter of a
+  minute after somebody withdrew their permission. A count and a check read on to their end, and a
+  read-back too. They ask the same question now, by the function that already stopped them when an
+  organisation was closed (0139 T7).
+
+- **A file that is too slow for one pass waits for a person** (0143 T4). A pass is ended after an
+  hour and a file is copied in one go, so a file under the 10 GB limit over a slow connection
+  started again from its first byte on every pass, and nobody was told. After three passes that
+  ended while it was being copied it is parked, with a sentence that says what happened and what to
+  do: copy it by hand, or press *Try again* once the connection is faster.
+
+- ***Last active* says when something was last copied** (0154 T1). It was when the pass took up the
+  data type, so a first copy that was copying read *last active 40 minutes ago*.
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,

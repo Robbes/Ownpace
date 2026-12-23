@@ -137,6 +137,7 @@ const B_SOURCE = `${P}21`;
 const B_BOX = `${P}22`;
 const B_MAPPING = `${P}23`;
 const B_RUNNING = `${P}24`;
+const B_KILLED = `${P}25`;
 const C_SOURCE = `${P}31`;
 const C_BOX = `${P}32`;
 const C_MAPPING = `${P}33`;
@@ -755,6 +756,40 @@ describe('the sync tick runs as the system role', () => {
     expect(summary.skippedRunning).toBeGreaterThanOrEqual(1);
     expect((await theBeat())!.getTime()).toBeGreaterThanOrEqual(before - 1_000);
     expect((await theBeat(ON_PG_BOSS))?.getTime()).toBe((await theBeat())!.getTime());
+  });
+
+  it('closes the row of a pass that was killed, with the columns of `run` it may write', async () => {
+    // Its job is over, the runner says (`standInRunner`): B's own row, which
+    // names no job, is as it was (2026-12-23, `cut-off-runs.ts`).
+    await owner.execute(sql`
+      INSERT INTO run (id, tenant_id, mapping_id, kind, status, started_at, orchestrator_ref) VALUES
+        (${B_KILLED}, ${B}, ${B_MAPPING}, 'incremental', 'running', now() - interval '10 minutes',
+         '0138f000-e29b-41d4-a716-446655440b25')
+      ON CONFLICT (id) DO UPDATE SET status = 'running', finished_at = NULL, stats = '{}'::jsonb`);
+    const summary = await tickRun({}, {});
+    expect(summary.closedCutOff).toBeGreaterThanOrEqual(1);
+    const rows = await ownerRows<{ id: string; status: string; finished_at: Date | null; cut_off: string | null }>(
+      sql`SELECT id, status, finished_at, stats->>'cutOff' AS cut_off FROM run WHERE id IN (${B_KILLED}, ${B_RUNNING}) ORDER BY id`,
+    );
+    expect(rows).toEqual([
+      { id: B_RUNNING, status: 'running', finished_at: null, cut_off: null },
+      { id: B_KILLED, status: 'failed', finished_at: null, cut_off: expect.stringMatching(/^\d{4}-/) },
+    ]);
+  });
+
+  it('names the migrations it held for a later minute, for their own pages, and not one whose pass runs', async () => {
+    // B's pass alone fills a stack of one (2026-12-23; `apps/api/src/job-runner.ts` reads it).
+    process.env.MAX_PASSES_IN_FLIGHT = '1';
+    try {
+      stand.triggered.splice(0);
+      const summary = await tickRun({}, {});
+      expect(stand.triggered).toEqual([]);
+      expect(summary.waiting).toContain(A_MAPPING);
+      expect(summary.waiting).not.toContain(B_MAPPING);
+      expect(summary.heldForCapacity).toBe((summary.waiting as string[]).length);
+    } finally {
+      process.env.MAX_PASSES_IN_FLIGHT = '100000';
+    }
   });
 
   it('holds while a Trigger.dev tick beats: starts nothing, beats as pg-boss alone, and starts again once the shared beat is old', async () => {

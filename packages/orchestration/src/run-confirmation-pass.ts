@@ -28,7 +28,7 @@
  *   - **reads page.** One scope per page of 500 rows, which is the store's own
  *     keyset batch. Between pages the connection is back in the pool.
  *   - **writes batch.** Findings buffer and flush in one scope per batch, which
- *     turns one transaction per item into one per five hundred.
+ *     turns one transaction per item into one per five hundred, or per minute.
  *
  * Batching has to answer to the pass's rule 3 — *what was confirmed before a
  * failure stays confirmed* — so the flush is in a `finally`, not only at the
@@ -41,13 +41,30 @@
  * ran after the row already said `succeeded`, so a list read when the run
  * landed could miss the last batch, and a write that failed there was only
  * logged (an outside, read-only check of 2026-12-01, RSK-01 F13).
+ *
+ * ## One part of a read-back (2026-12-23)
+ *
+ * Each call runs ONE PART (`read-back.ts` in shared; the pass's rule 6), and
+ * what a part needs to know of the ones before it is read here, from the ledger
+ * and never from the caller: the run rows that carry the read-back's id say
+ * when it began and which data types it reads, and the items say which of them
+ * are still to be read. So a part whose process was killed goes on where it was
+ * when the queue starts it again, and is not read from its first item.
+ *
+ * **The row opens before the target is asked anything.** Listing a large
+ * destination takes minutes, in which the screen said nothing of the press and
+ * a second press found nothing to join. A target that cannot be listed is then
+ * a row that says so, too.
  */
 
+import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
+import { and, desc, eq, sql } from 'drizzle-orm';
+import * as schema from '@openmig/ledger';
 import {
   ConfirmationStore,
   RunStore,
-  organisationStillOpen,
+  accessEndedNow,
   withTenant,
   type LedgerDriver,
   type PgDatabase,
@@ -57,16 +74,36 @@ import {
   type ConfirmationRecorder,
   type ConfirmationRunLog,
   type ConfirmableRowRef,
+  type ConfirmationRunResult,
   type ConfirmedFinding,
   type TargetBudget,
 } from '@openmig/core';
-import { log, type DiscoveryDomain, type MappingId, type TenantId } from '@openmig/shared';
+import {
+  DISCOVERY_DOMAINS,
+  GRANT_WITHDRAWN,
+  READ_BACK_PART_DEADLINE_MS,
+  isAccessEndedRefusal,
+  isCredentialRefusal,
+  log,
+  readBackPartOf,
+  type AccessEnded,
+  type DiscoveryDomain,
+  type MappingId,
+  type ReadBackPart,
+  type TenantId,
+} from '@openmig/shared';
 
-import { buildConfirmationReaders } from './build-confirmation-readers.ts';
+import { buildConfirmationReaders, type ConfirmationReaders } from './build-confirmation-readers.ts';
 import type { OpenTarget } from './target-fan-out.ts';
 
 /** One page of rows, and one page of writes. The store's own keyset batch. */
 const BATCH = 500;
+
+/**
+ * And no answer is held longer than this. A process that is killed writes
+ * nothing more, and a page of large files is hours of reading (2026-12-23).
+ */
+const HELD_AT_MOST_MS = 60_000;
 
 /**
  * The ledger side of the pass, with a tenant scope per unit of work.
@@ -78,13 +115,17 @@ const BATCH = 500;
 export function confirmationRecorder(
   source: Pool | LedgerDriver,
   tenantId: TenantId,
+  /** Which items a part is handed: those its read-back is about, and, past the first part, of those the unread. */
+  of: { readonly since?: Date; readonly onlyUnread?: boolean } = {},
 ): ConfirmationRecorder & { flush(): Promise<void> } {
   let pending: Array<{
     runId: string;
     finding: { itemId: string; answer: ConfirmedFinding['answer'] };
   }> = [];
+  let writtenAt = Date.now();
 
   const flush = async (): Promise<void> => {
+    writtenAt = Date.now();
     if (pending.length === 0) return;
     // Taken before the await so a concurrent `record` cannot land in the batch
     // being written and then be dropped by the reset below.
@@ -116,6 +157,7 @@ export function confirmationRecorder(
             const rows: ConfirmableRowRef[] = [];
             for await (const row of new ConfirmationStore(db).itemsToConfirm({
               ...args,
+              ...of,
               batch: BATCH,
               ...(after ? { after } : {}),
             })) {
@@ -134,7 +176,7 @@ export function confirmationRecorder(
 
     async record(args) {
       pending.push({ runId: args.runId, finding: args.finding });
-      if (pending.length >= BATCH) await flush();
+      if (pending.length >= BATCH || Date.now() - writtenAt >= HELD_AT_MOST_MS) await flush();
     },
 
     flush,
@@ -164,10 +206,130 @@ export function confirmationRunLog(
 }
 
 /**
- * Build the readers, run the pass, record what it found, release everything.
+ * A whole read-back in this process, one part after the other until none asks
+ * for another: the appliance's, which has no queue to hand a next part to
+ * (2026-12-23). Nothing kills its parts, and they keep to the same hour all the
+ * same, so a `running` row says as much here as on the managed edition.
+ */
+export async function readEverythingBack(
+  args: Omit<Parameters<typeof runConfirmationOver>[0], 'readBackId' | 'deadline' | 'endsBy' | 'carryOn'>,
+): Promise<void> {
+  const readBackId = randomUUID();
+  const now = args.now ?? Date.now;
+  let another: boolean;
+  do {
+    another = false;
+    await runConfirmationOver({
+      ...args,
+      readBackId,
+      deadline: now() + READ_BACK_PART_DEADLINE_MS,
+      carryOn: async () => {
+        another = true;
+      },
+    });
+  } while (another);
+}
+
+/** A part, opened: its run row, and what it is to read. */
+interface OpenedPart {
+  readonly runId: string;
+  readonly readBack: ReadBackPart;
+  /** The data types to open: those it reads, less the ones an earlier part finished. */
+  readonly toOpen: readonly DiscoveryDomain[];
+  /** Another part, or an attempt of this one, came before it. */
+  readonly later: boolean;
+}
+
+/**
+ * Open this part's run row, with what the read-back's earlier rows say of it.
  *
- * The whole of a confirmation, minus the two things an edition owns: where the
- * ledger lives and how a target is opened.
+ * Every other read-back row of the migration still `running` is closed first,
+ * as cut off: one part at a time per migration is the queue's rule (its key is
+ * `confirm:<mappingId>`; the appliance keeps its own register), so whatever
+ * opened one of them is gone.
+ */
+async function openPart(args: {
+  source: Pool | LedgerDriver;
+  tenantId: TenantId;
+  mappingId: MappingId;
+  wanted: readonly DiscoveryDomain[];
+  readBackId: string;
+  trigger: 'manual' | 'schedule' | 'event';
+  orchestratorRef?: string;
+}): Promise<OpenedPart> {
+  const { tenantId, mappingId } = args;
+  return withTenant(args.source, tenantId, async (db: PgDatabase) => {
+    const runs = new RunStore(db);
+    for (const id of await runs.closeCutOff({ tenantId, mappingId, kind: 'confirm' })) {
+      log.warn(`[confirm] ${mappingId}: run ${id} was cut off before it could close its row, so it is closed as failed.`);
+    }
+
+    const [newest] = await db
+      .select({ stats: schema.run.stats })
+      .from(schema.run)
+      .where(
+        and(
+          eq(schema.run.tenantId, tenantId),
+          eq(schema.run.mappingId, mappingId),
+          eq(schema.run.kind, 'confirm'),
+          sql`${schema.run.stats} -> 'readBack' ->> 'id' = ${args.readBackId}`,
+        ),
+      )
+      .orderBy(desc(schema.run.createdAt))
+      .limit(1);
+    const begun = readBackPartOf(newest?.stats);
+
+    // By the database's clock, which dates the copies it is compared with. Up
+    // to the next whole millisecond, since that is all a date here holds.
+    const clock = (await db.execute(sql`SELECT extract(epoch FROM now()) * 1000 AS ms`)) as unknown as { rows: Array<{ ms: string | number }> };
+    const since = begun?.since ?? new Date(Math.ceil(Number(clock.rows[0]!.ms))).toISOString();
+
+    // A data type its owner switched off meanwhile is read no further.
+    const reads = args.wanted.filter((d) => begun?.domains?.includes(d) ?? true);
+    const progress =
+      begun === undefined ? undefined : await new ConfirmationStore(db).progressSince({ tenantId, mappingId, since: new Date(since) });
+    const readBack: ReadBackPart = {
+      id: args.readBackId,
+      since,
+      before: reads.reduce((n, d) => n + (progress?.get(d)?.items ?? 0) - (progress?.get(d)?.unread ?? 0), 0),
+      ...(begun?.domains ? { domains: reads } : {}),
+    };
+    const runId = await runs.startRun({
+      tenantId,
+      mappingId,
+      kind: 'confirm',
+      trigger: args.trigger,
+      ...(args.orchestratorRef !== undefined ? { orchestratorRef: args.orchestratorRef } : {}),
+      stats: { readBack },
+    });
+    return {
+      runId,
+      readBack,
+      toOpen: progress === undefined ? reads : reads.filter((d) => (progress.get(d)?.unread ?? 0) > 0),
+      later: begun !== undefined,
+    };
+  });
+}
+
+/** What one part of a read-back answers to whoever ran it. */
+export interface ConfirmationOutcome {
+  readonly runId: string;
+  readonly tally: { readonly verified: number; readonly total: number };
+  readonly recorded: number;
+  readonly paused: boolean;
+  /** Set when the access ended while the pass ran, and why (workplan 0139 T7). */
+  readonly stoppedBecause?: AccessEnded['because'];
+  readonly stoppedBefore?: DiscoveryDomain;
+  /** Set when the part stopped at its deadline, and whether a next one was asked for (the pass's rule 6). */
+  readonly outOfTime?: ConfirmationRunResult['outOfTime'];
+}
+
+/**
+ * Run one part of a read-back: open its row, build the readers, run the pass,
+ * record what it found, release everything.
+ *
+ * The whole of a confirmation, minus the things an edition owns: where the
+ * ledger lives, how a target is opened, and how a next part is started.
  */
 export async function runConfirmationOver(args: {
   source: Pool | LedgerDriver;
@@ -179,38 +341,97 @@ export async function runConfirmationOver(args: {
   /** The tenant's budget for the target's provider, when one is known (D9). */
   budget?: TargetBudget;
   trigger?: 'manual' | 'schedule' | 'event';
-}): Promise<{
-  runId: string;
-  tally: { verified: number; total: number };
-  recorded: number;
-  paused: boolean;
-  /** Set when the organisation was closed while the pass ran (workplan 0139 T7). */
-  stoppedBecause?: 'organisation_closed';
-  stoppedBefore?: DiscoveryDomain;
-}> {
-  const readers = await buildConfirmationReaders({
-    open: args.open,
-    ...(args.wanted ? { wanted: args.wanted } : {}),
-    ...(args.budget ? { budget: args.budget } : {}),
+  /** The read-back this is a part of: every part, and every attempt of one, is handed the same id. */
+  readBackId: string;
+  /** When this part stops taking new items, epoch ms: `READ_BACK_PART_DEADLINE_MS` after its job began. */
+  deadline: number;
+  /** When it ends whatever it is reading, epoch ms, where its job is killed soon after: `READ_BACK_PART_ENDS_BY_MS`. */
+  endsBy?: number;
+  now?: () => number;
+  /** Start the next part. Called only when this one stopped at its deadline, having read something. */
+  carryOn: () => Promise<void>;
+  /** The runner's own id for this job, for the run row (`orchestrator_ref`). */
+  orchestratorRef?: string;
+}): Promise<ConfirmationOutcome> {
+  const { source, tenantId, mappingId } = args;
+  const runs = confirmationRunLog(source, tenantId);
+  const opened = await openPart({
+    source,
+    tenantId,
+    mappingId,
+    wanted: args.wanted ?? DISCOVERY_DOMAINS,
+    readBackId: args.readBackId,
+    trigger: args.trigger ?? 'manual',
+    ...(args.orchestratorRef !== undefined ? { orchestratorRef: args.orchestratorRef } : {}),
   });
+  const { runId } = opened;
+  let readBack = opened.readBack;
 
-  const ledger = confirmationRecorder(args.source, args.tenantId);
+  let readers: ConfirmationReaders;
+  try {
+    // The data types an earlier part read have to be there for this one. Left
+    // out, as the first part leaves one out that has no target, their items
+    // would stay unread and the read-back would call itself done.
+    const known = readBack.domains !== undefined;
+    readers = await buildConfirmationReaders({
+      open: args.open,
+      wanted: opened.toOpen,
+      ...(args.budget ? { budget: args.budget } : {}),
+      ...(known ? { mustList: true } : {}),
+    });
+    const lost = known ? opened.toOpen.filter((d) => !readers.domains.includes(d)) : [];
+    if (lost.length > 0) {
+      await readers.close().catch(() => {});
+      throw new Error(`the ${lost.join(' and ')} target this read-back was reading could not be opened`);
+    }
+    if (!known) {
+      readBack = { ...readBack, domains: readers.domains };
+      await runs.noteProgress(runId, { readBack });
+    }
+  } catch (err) {
+    // The row was opened above, so it closes here (the pass's rule 1).
+    if (isAccessEndedRefusal(err)) {
+      // The builders' refusal: closed, or taken back, before this part could
+      // begin. The same end as while it runs (rule 5), and nothing to try again.
+      const stoppedBecause: AccessEnded['because'] =
+        isCredentialRefusal(err) && err.refusal.code === GRANT_WITHDRAWN ? 'grant_withdrawn' : 'organisation_closed';
+      await runs.finishRun(runId, 'cancelled', { itemsProcessed: 0, errors: 0, stoppedBecause, readBack });
+      return { runId, tally: { verified: 0, total: 0 }, recorded: 0, paused: false, stoppedBecause };
+    }
+    await runs.finishRun(runId, 'failed', {
+      itemsProcessed: 0,
+      errors: 1,
+      message: err instanceof Error ? err.message : String(err),
+      readBack,
+    });
+    throw err;
+  }
+
+  const ledger = confirmationRecorder(source, tenantId, { since: new Date(readBack.since), onlyUnread: opened.later });
   try {
     const result = await runConfirmationPass({
-      tenantId: args.tenantId,
-      mappingId: args.mappingId,
+      tenantId,
+      mappingId,
       domains: readers.domains,
       readerFor: readers.readerFor,
       ledger,
-      runs: confirmationRunLog(args.source, args.tenantId),
-      trigger: args.trigger ?? 'manual',
+      runs,
+      runId,
+      part: {
+        readBack,
+        deadline: args.deadline,
+        ...(args.endsBy !== undefined ? { endsBy: args.endsBy } : {}),
+        ...(args.now ? { now: args.now } : {}),
+        carryOn: args.carryOn,
+      },
       ...(readers.meter ? { meter: readers.meter } : {}),
       // Asked before each item the pass hands the target (0139 T7): the
-      // readers above were built before the pass began, so a close while it
-      // runs is not seen by the builders that refuse one. Both editions ask;
-      // the appliance's one organisation is always open, so there it never
-      // stops anything.
-      organisationIsOpen: organisationStillOpen(args.source, args.tenantId),
+      // readers above were built before the pass began, so a close or a grant
+      // taken back while it runs is not seen by the builders that refuse one.
+      // Both editions ask; the appliance's one organisation is always open and
+      // nobody grants it access through a link, so there it never stops
+      // anything.
+      accessEnded: accessEndedNow(source, tenantId, mappingId),
     });
     return {
       runId: result.runId,
@@ -219,6 +440,7 @@ export async function runConfirmationOver(args: {
       paused: result.budgetPause !== undefined,
       ...(result.stoppedBecause ? { stoppedBecause: result.stoppedBecause } : {}),
       ...(result.stoppedBefore ? { stoppedBefore: result.stoppedBefore } : {}),
+      ...(result.outOfTime ? { outOfTime: result.outOfTime } : {}),
     };
   } finally {
     // Rule 3: whatever was confirmed before a failure stays confirmed. A pass
@@ -228,7 +450,7 @@ export async function runConfirmationOver(args: {
     // throw does not strand one connection per domain.
     await ledger.flush().catch((err: unknown) => {
       log.error(
-        `[confirm] ${args.mappingId}: could not write the last batch of findings: ` +
+        `[confirm] ${mappingId}: could not write the last batch of findings: ` +
           `${err instanceof Error ? err.message : String(err)}`,
       );
     });

@@ -46,6 +46,7 @@ export const ProgressReportSchema = z.object({
       mappingId: z.string(),
       domains: z.array(DomainProgressSchema),
       check: CheckFactsSchema,
+      waitsForItsTurn: z.literal(true).optional(),
     }),
   ),
 });

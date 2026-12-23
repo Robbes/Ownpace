@@ -13,10 +13,9 @@
 
 import type { AddressChangeWaitsFor, TenantId, MappingId } from '@openmig/shared';
 import {
-  ACCOUNT_CLOSED,
   A_TEST_IS_NOT_SWITCHED_OVER,
   faultOnOurSide,
-  isCredentialRefusal,
+  isAccessEndedRefusal,
   isTargetFolderMissing,
   log,
   newAppEvent,
@@ -24,7 +23,7 @@ import {
   sameFingerprintVersion,
 } from '@openmig/shared';
 import { isOurDatabasesFault } from './our-database-fault.ts';
-import { refuseOnceClosed, type OrganisationIsOpen } from './while-the-organisation-is-open.ts';
+import { refuseOnceAccessEnded, type AccessEndedNow } from './while-the-organisation-is-open.ts';
 
 // The report SHAPES moved to @openmig/shared under ADR-0026 so the UI and both
 // editions compile against one declaration; the ENGINE below is core's own.
@@ -228,65 +227,76 @@ export interface VerificationDeps {
   targetCanHash(dataType: VerificationDomain): boolean;
 
   /**
-   * Is the organisation still open? (workplan 0139 T7; terms briefing,
-   * precondition B.)
+   * Has the migration's access ended: its organisation closed (workplan 0139
+   * T7; terms briefing, precondition B), or its grant taken back (2026-12-23)?
    *
    * Asked before EACH read of a target: the count, the missing and the extra
    * items, the samples and the bytes each list a data type's target whole,
    * and the sample step then downloads each sample on its own (up to
    * `maxSampleSize`; the real deps, `createRealVerificationDeps`, ask before
    * each of those).
-   * So a data type is five listings and its samples. Its readers were built
-   * before the run began, so a close while it runs is not seen by the
-   * builders that refuse one. Once the answer is no, the run throws the
-   * close's own refusal (`refuseOnceClosed`) and records no verdict: the
-   * listing in flight, every page of it, or the download in flight finishes,
-   * and no other listing or download of any target begins after it.
+   * So a data type is five listings and its samples. The source's own count,
+   * where it has one, reads the old account, and is asked before too. The
+   * readers were built before the run began, so neither is seen by the
+   * builders that refuse it while the run goes on. Once it has ended, the run
+   * throws the builders' own refusal (`refuseOnceAccessEnded`) and records no
+   * verdict: the listing in flight, every page of it, or the download in
+   * flight finishes, and no other listing or download begins after it.
    *
-   * Optional: the appliance's one organisation is always open, and leaves it
-   * out.
+   * Optional: the appliance's one organisation is always open, it has no
+   * grants to take back, and it leaves this out.
    */
-  organisationIsOpen?: OrganisationIsOpen;
+  accessEnded?: AccessEndedNow;
 }
 
 /**
- * The same deps, asking whether the organisation is still open before each
- * listing of a target (see `VerificationDeps.organisationIsOpen`). The samples
- * are downloaded inside `getTargetSamples`, one by one, where this cannot see
- * them: that loop asks before each download itself.
+ * The same deps, asking whether the access has ended before each listing of a
+ * target, and before the source's own count (see
+ * `VerificationDeps.accessEnded`). The samples are downloaded inside
+ * `getTargetSamples`, one by one, where this cannot see them: that loop asks
+ * before each download itself.
  *
- * The ledger's reads (the source counts, samples and bytes) are not the
- * account's and are not asked about. Wrapped once, here, rather than asked at
+ * The ledger's reads (its counts, samples and bytes) are not the account's and
+ * are not asked about. Wrapped once, here, rather than asked at
  * each call site in `verifyDataType`: a sixth read added there is then a read
  * this already covers, rather than one somebody has to remember.
  */
-function readingOnlyWhileOpen(deps: VerificationDeps): VerificationDeps {
-  const isOpen = deps.organisationIsOpen;
-  if (!isOpen) return deps;
+function readingOnlyWhileTheAccessStands(deps: VerificationDeps): VerificationDeps {
+  const ended = deps.accessEnded;
+  if (!ended) return deps;
   const getTotalBytesTarget = deps.getTotalBytesTarget?.bind(deps);
+  const getSourceSideCount = deps.getSourceSideCount?.bind(deps);
   return {
     ...deps,
     getTargetCount: async (dataType) => {
-      await refuseOnceClosed(isOpen);
+      await refuseOnceAccessEnded(ended);
       return deps.getTargetCount(dataType);
     },
     getTargetSamples: async (dataType, count, naturalKeyHashes) => {
-      await refuseOnceClosed(isOpen);
+      await refuseOnceAccessEnded(ended);
       return deps.getTargetSamples(dataType, count, naturalKeyHashes);
     },
     findMissingOnTarget: async (dataType) => {
-      await refuseOnceClosed(isOpen);
+      await refuseOnceAccessEnded(ended);
       return deps.findMissingOnTarget(dataType);
     },
     findExtraOnTarget: async (dataType) => {
-      await refuseOnceClosed(isOpen);
+      await refuseOnceAccessEnded(ended);
       return deps.findExtraOnTarget(dataType);
     },
     ...(getTotalBytesTarget
       ? {
           getTotalBytesTarget: async (dataType: VerificationDomain) => {
-            await refuseOnceClosed(isOpen);
+            await refuseOnceAccessEnded(ended);
             return getTotalBytesTarget(dataType);
+          },
+        }
+      : {}),
+    ...(getSourceSideCount
+      ? {
+          getSourceSideCount: async (dataType: VerificationDomain) => {
+            await refuseOnceAccessEnded(ended);
+            return getSourceSideCount(dataType);
           },
         }
       : {}),
@@ -360,8 +370,8 @@ async function readSourceSide(deps: VerificationDeps, dataType: VerificationDoma
     const held = await deps.getSourceSideCount(dataType);
     return held === undefined ? {} : { held };
   } catch (err) {
-    // A closed organisation ends the run, as everywhere in this gate (0139 T7).
-    if (isCredentialRefusal(err) && err.refusal.code === ACCOUNT_CLOSED) throw err;
+    // Access that has ended ends the run, as everywhere in this gate (0139 T7).
+    if (isAccessEndedRefusal(err)) throw err;
     // Our own database, not the old account (workplan 0182 T9): asked first,
     // so it is never quoted as the account's answer, and the switch is not
     // asked of a database that just failed.
@@ -522,9 +532,9 @@ async function ourDatabaseFailed(
 export async function runVerification(
   given: VerificationDeps
 ): Promise<VerificationResult> {
-  // Every read of a target below asks first whether the organisation is still
-  // open, when the caller supplied the question (0139 T7).
-  const deps = readingOnlyWhileOpen(given);
+  // Every read of an account below asks first whether its access has ended,
+  // when the caller supplied the question (0139 T7).
+  const deps = readingOnlyWhileTheAccessStands(given);
   const { tenantId, mappingId, config } = deps;
 
   /**
@@ -654,9 +664,9 @@ export async function runVerification(
       // and mail, calendars and contacts got no verdict either. A target that
       // cannot be read decides about its own data type only.
       //
-      // A closed organisation still ends the run (0139 T7): it is read by
-      // nobody, and a report finished after the close would be one.
-      if (isCredentialRefusal(err) && err.refusal.code === ACCOUNT_CLOSED) throw err;
+      // Access that has ended still ends the run (0139 T7): the account is
+      // read by nobody, and a report finished afterwards would be one.
+      if (isAccessEndedRefusal(err)) throw err;
       if (isTargetFolderMissing(err)) return targetFolderMissing(dataType, recorded, err.folder);
       // Our own database, which most of these reads are, is not the target
       // (workplan 0182 T9): our sentence, with a reference to its error.

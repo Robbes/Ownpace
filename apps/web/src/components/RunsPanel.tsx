@@ -53,18 +53,27 @@ const RunRow: React.FC<{ run: RunReport }> = ({ run }) => {
           {run.startedAt ? formatDateTime(run.startedAt, locale) : formatDateTime(run.createdAt, locale)}
         </span>
         {/* In words, with the glossary's *pass* (*ronde*) (0154 T6): "912
-            items this pass", where it said "Items: 912". */}
-        <span className="text-xs text-gray-500">
-          {run.itemsProcessed === 1
-            ? t('runs.items.one')
-            : t('runs.items.many', { n: formatNumber(run.itemsProcessed, locale) })}
-        </span>
+            items this pass", where it said "Items: 912". Never for a run that
+            was cut off: it could not report what it did, and "0 items" over a
+            pass that copied thousands is not true. */}
+        {run.cutOff !== true && (
+          <span className="text-xs text-gray-500">
+            {run.itemsProcessed === 1
+              ? t('runs.items.one')
+              : t('runs.items.many', { n: formatNumber(run.itemsProcessed, locale) })}
+          </span>
+        )}
         {run.errors > 0 && (
           <span className="text-xs font-medium text-red-700">
             {run.errors === 1 ? t('runs.errors.one') : t('runs.errors.many', { n: formatNumber(run.errors, locale) })}
           </span>
         )}
       </div>
+      {run.cutOff === true && (
+        <p className="mt-1 text-sm text-gray-700">
+          {t(run.kind === 'confirm' ? 'runs.cutOff.readBack' : 'runs.cutOff.pass')}
+        </p>
+      )}
       {run.events.length > 0 && (
         <details className="mt-2" open={openByDefault}>
           <summary className="cursor-pointer text-xs text-gray-500 select-none">

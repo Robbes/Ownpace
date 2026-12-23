@@ -32,14 +32,16 @@
  *
  * The tier is the one the month bills, read in the organisation's own
  * transaction as the Billing page reads it (`billedTierNow`). The last start is
- * the newest run of the migration, any kind, as the tick reads it.
+ * the newest pass of the migration, as the tick reads it: not a read-back,
+ * which is a run too (2026-12-23).
  */
 
 import type { Pool } from 'pg';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import * as schema from '@openmig/ledger';
 import type { PgDatabase } from '@openmig/ledger';
 import {
+  BILLABLE_RUN_KINDS,
   billedTierNow,
   FREE_PASS_EVERY_MINUTES,
   holdsAtCeiling,
@@ -66,6 +68,9 @@ export interface Pace {
   readonly nextPassAt: string | null;
 }
 
+/** A pass, among the runs of a migration: the kinds the tick measures from. */
+const isAPass = inArray(schema.run.kind, [...BILLABLE_RUN_KINDS]);
+
 /** The least minutes between passes for this organisation now, in its own transaction. */
 async function leastMinutesIn(db: PgDatabase, tenantId: string, now: Date): Promise<number> {
   const stage = process.env.OWNPACE_STAGE;
@@ -82,7 +87,7 @@ export async function paceFor(tenantId: string, mappingId: string, pool: Pool, n
     const [row] = await db
       .select({ last: sql<string | Date | null>`max(${schema.run.startedAt})` })
       .from(schema.run)
-      .where(and(eq(schema.run.tenantId, tenantId), eq(schema.run.mappingId, mappingId)));
+      .where(and(eq(schema.run.tenantId, tenantId), eq(schema.run.mappingId, mappingId), isAPass));
     if (!row?.last) return { leastMinutesBetweenPasses: least, nextPassAt: null };
     const next = nextPassByPace(new Date(row.last), least);
     return { leastMinutesBetweenPasses: least, nextPassAt: next.getTime() > now.getTime() ? next.toISOString() : null };
@@ -110,7 +115,7 @@ export async function paceOfOrganisation(
     const rows = await db
       .select({ mappingId: schema.run.mappingId, last: sql<string | Date | null>`max(${schema.run.startedAt})` })
       .from(schema.run)
-      .where(eq(schema.run.tenantId, tenantId))
+      .where(and(eq(schema.run.tenantId, tenantId), isAPass))
       .groupBy(schema.run.mappingId);
     const nextPassAt: Record<string, string> = {};
     for (const row of rows) {

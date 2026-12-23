@@ -16,10 +16,10 @@
  * One per API process, `PgBossProducer` from the runner (#2040), declared with
  * the catalog's seventeen queues and connected on `JOBS_DATABASE_URL`, the role
  * `ownpace_jobs` through PgBouncer, never the owner's URL. It is imported
- * dynamically, on the first enqueue or cancel, so a module that only reads the
- * switch loads no pg-boss (`a-runner-the-api-does-not-load`). It enqueues,
- * reads and cancels, and never migrates, supervises or fires a schedule: the
- * worker does those. The URL is read once, when the producer is made, and
+ * dynamically, on the first enqueue, cancel or read of who waits, so a module
+ * that only reads the switch loads no pg-boss (`a-runner-the-api-does-not-load`).
+ * It enqueues, reads and cancels, and never migrates, supervises or fires a
+ * schedule: the worker does those. The URL is read once, when the producer is made, and
  * never logged; unset, the first enqueue is refused with one sentence, and the
  * door lands that on its row as it lands any failed enqueue. A producer whose
  * start failed (the worker never installed the schema) is closed and
@@ -34,6 +34,17 @@
  * (Trigger.dev's `run_…`, from before alpha.16) is a clear error, which the
  * close logs and leaves to the erasure quiesce. A ref whose job is gone, or
  * settled already, reads as finished, and a log line says so.
+ *
+ * ## Which migrations wait their turn
+ *
+ * The sync tick runs only so many passes at once (workplan 0143 T1), and
+ * returns the ids of the due migrations it held for a later minute. The runner
+ * keeps what a run returned, so {@link heldByTheLastTick} reads it off the
+ * newest tick: no table of ours holds it, and nothing has to clear it. It is
+ * for a page to say, so it never costs a page anything (`whichWaitTheirTurn`,
+ * `routes/migrations/waits-its-turn.ts`): one read for every page that asks
+ * within a quarter of a minute, a page waits a second and a half for it at
+ * most, and a read that fails says nothing and is logged.
  */
 
 import type { PgBossProducer } from '@openmig/scheduler/pg-boss';
@@ -69,8 +80,8 @@ let stopOnSignal: ((signal: NodeJS.Signals) => void) | null = null;
 
 /**
  * The process's one producer, made and started on first use. Only
- * `enqueue-unless-held.ts` and `cancelRun` below call this
- * (`a-hold-that-holds-every-door`).
+ * `enqueue-unless-held.ts`, and `cancelRun` and `heldByTheLastTick` below, call
+ * this (`a-hold-that-holds-every-door`).
  */
 export function pgBossProducer(env: NodeJS.ProcessEnv = process.env): Promise<PgBossProducer> {
   if (producer) return producer;
@@ -149,4 +160,54 @@ export async function cancelRun(ref: string, env: NodeJS.ProcessEnv = process.en
   }
   const cancelled = await (await pgBossProducer(env)).cancel(ref);
   if (!cancelled) log.info(`[jobs] run ${ref} is no longer queued or running on pg-boss; read as finished.`);
+}
+
+/** One read of who waits serves every page that asks within this long: the tick runs once a minute. */
+export const WAITING_READ_EVERY_MS = 15_000;
+
+/** A tick is believed for this long after it ended: it runs every minute, so an older one has stopped. */
+export const WAITING_BELIEVED_MS = 3 * 60_000;
+
+/** A page waits no longer than this for the answer, and is then served without it. */
+const WAITING_READ_WITHIN_MS = 1_500;
+
+const NOBODY: ReadonlySet<string> = new Set();
+
+let lastRead: { readonly askedAt: number; readonly held: Promise<ReadonlySet<string>> } | null = null;
+
+/**
+ * The migrations the newest sync tick held for a later one, OF EVERY
+ * ORGANISATION: only `whichWaitTheirTurn` asks it, about one organisation's
+ * own, and hands on nothing else. Empty where the queue cannot say: no jobs
+ * URL, no tick within {@link WAITING_BELIEVED_MS}, a read that failed.
+ */
+export function heldByTheLastTick(env: NodeJS.ProcessEnv = process.env): Promise<ReadonlySet<string>> {
+  if (!env.JOBS_DATABASE_URL?.trim()) return Promise.resolve(NOBODY);
+  const now = Date.now();
+  if (lastRead && now - lastRead.askedAt < WAITING_READ_EVERY_MS) return lastRead.held;
+  let timer: NodeJS.Timeout | undefined;
+  const tooLate = new Promise<ReadonlySet<string>>((resolve) => {
+    timer = setTimeout(() => resolve(NOBODY), WAITING_READ_WITHIN_MS);
+  });
+  const read = readTheLastTick(env).catch((err: unknown) => {
+    log.warn('[jobs] could not read which migrations wait their turn, so no page says it:', loggableError(err));
+    return NOBODY;
+  });
+  const held = Promise.race([read, tooLate]).finally(() => clearTimeout(timer));
+  lastRead = { askedAt: now, held };
+  return held;
+}
+
+async function readTheLastTick(env: NodeJS.ProcessEnv): Promise<ReadonlySet<string>> {
+  const last = await (await pgBossProducer(env)).lastCompleted('managed-sync-tick');
+  if (last === null || Date.now() - last.completedAt.getTime() > WAITING_BELIEVED_MS) return NOBODY;
+  // What the tick returned, read and never cast: one under a hold, or of an
+  // older build, names nobody.
+  const waiting = (last.returned as { waiting?: unknown } | null)?.waiting;
+  return Array.isArray(waiting) ? new Set(waiting.filter((id): id is string => typeof id === 'string')) : NOBODY;
+}
+
+/** For a test: the next page reads the queue again. */
+export function forgetWhatWaits(): void {
+  lastRead = null;
 }

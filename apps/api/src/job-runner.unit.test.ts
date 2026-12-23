@@ -155,6 +155,13 @@ describe('the pg-boss options are Trigger.dev’s, in the runner’s words', () 
     expect(pgBossOptionsFor({})).toEqual({});
   });
 
+  it('a read-back: joined to one of its lane that has not ended, whenever that was asked for', () => {
+    expect(pgBossOptionsFor({ concurrencyKey: 'confirm:m-3', joinUnsettled: true })).toEqual({
+      serializeBy: 'confirm:m-3',
+      joinUnsettled: true,
+    });
+  });
+
   it('a key with no window is refused, not held for ever', () => {
     expect(() => pgBossOptionsFor({ idempotencyKey: 'k' })).toThrow(/idempotencyKeyTTL/);
   });

@@ -108,6 +108,13 @@ export interface MigrationProgressReport {
   readonly mappingId: string;
   readonly domains: readonly DomainProgress[];
   readonly check: CheckFacts;
+  /**
+   * It is due, and the sync tick held its pass for a later minute because as
+   * many passes run as may (workplan 0143 T1). Absent when it does not wait,
+   * and when nobody could say. Never how many others wait. The appliance has
+   * no such limit and never says it.
+   */
+  readonly waitsForItsTurn?: true;
 }
 
 /** What `GET /api/migrations/progress` answers. */

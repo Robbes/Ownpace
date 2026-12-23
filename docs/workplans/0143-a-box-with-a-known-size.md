@@ -2,7 +2,39 @@
 
 > **In one line:** Sizing the reference machine for the alpha's two stacks: Trigger.dev machine presets, a pass cap in `managed-sync-tick`, per-organisation limits, streamed files to `JmapFileTarget`, a largest-file refusal, plane retention and a measured load rehearsal.
 
-## Status — 2026-11-23 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: what a killed pass leaves, a file too slow for a pass, and a migration that waits (T1,
+T4).** Three things §1 and §3 describe that nothing answered.
+
+- **A killed pass's row is closed as soon as it is certain** (`apps/worker/src/jobs/cut-off-runs.ts`).
+  It said `running`, and the tick believed it for two hours: no pass for that migration, and one of
+  the stack's places taken. The certain moment is the job queue's: the next attempt of the same job
+  closes the row when it opens its own, and the tick asks the runner after every open row and closes
+  one whose job is over. pg-boss hands a job to one attempt at a time, and calls it over only once
+  the process has exited or its worker has not beaten for half a minute; a process ends itself when
+  its worker dies, and a minute is waited besides. **Two workers change nothing**, since the claims
+  of both are in the one queue. That is why the worker's own start is not the moment used: with two,
+  the other one's passes are running then. Closing a row starts nothing: one pass at a time per
+  migration is the queue's own rule. The two hours stay for a row the runner cannot say anything of.
+  The row says `failed` with `stats.cutOff` and no end time, so the usage figures count nothing for
+  it, and the migration's page says *This pass was cut off before it was done.*
+- **A file too slow for one pass is parked after three** (T4's half below the limit;
+  `packages/core/src/slow-files.ts`). Two minutes before a pass is killed, each file it has been
+  copying for half an hour is noted among the migration's cursors, and the note is taken back when
+  the file ends by itself. After three, the next pass does not start it: it is a `too_large` decision
+  with a sentence of its own. Neither a deploy nor a file that came up late in its pass counts, and
+  *Try again* gives it three more passes. The category's words say both cases now. No copy resumes:
+  that is still 0120's.
+- **A migration the tick held says so** (T1 step 3). The tick returns the ids of the migrations it
+  held for a free pass, the runner keeps what a run returned, and `GET /api/migrations/progress`
+  marks the organisation's own (`apps/api/src/routes/migrations/waits-its-turn.ts`): *Waiting its
+  turn* on the list, the person's page and the migration's. Only while the newest tick is at most
+  three minutes old, and not once its pass has begun.
+
+Guards: `a-killed-pass-held-its-migration`, `a-tick-that-knows-the-box-size` and the system role's
+integration test in `apps/worker/src/jobs`; `packages/core/src/a-file-too-slow-for-one-pass`;
+`apps/api/src/routes/migrations/a-migration-that-waits-its-turn`.
 
 **2026-11-23, night: T9's sample reads the workers (0167 T9's leftover).** `rehearse-capacity.sh
 --sample` counted `runner-*` containers, which no stack has started since alpha.18, so its task
@@ -912,7 +944,7 @@ unproved until then:
 | T1 Every task names its machine, and the tick knows the box's size | ⛔ **Moot 2026-11-23**: the presets and the plane's limit went with Trigger.dev, removed for alpha.18 by 0167 T9, merged as #2083 on 2026-11-23 at about 16:25 UTC (`a10b2c24`) — *was:* 📋 **Proposed** (D1, D2, D6); step 1 read in upstream's source 2026-09-28: presets are enforced, and every task runs on `small-1x`, half a CPU and 512 MB; step 3's tick half ✅ **done** in #1296, merged 2026-09-28 (`67b3e9e`): 3 passes at once on a stack unless its `.env` says otherwise, and 2 per organisation, longest-waiting first; 6 for live from its stand-up, and the OTA stack's `.env` holds 6 until then (the owner, 2026-10-03; the 2026-09-28 note that live's `.env` set 6 was wrong, as live has none yet); step 2 ✅ **done** in #1338, merged 2026-09-28 (`2aeaadf`): every task names `small-1x`; the plane's limit ✅ **done** in #1410, merged 2026-10-03 (`e536841`): `plane-limit.sh`, the cap plus two (8 on live; on the OTA stack 8 while its cap is 6, then 5), set before the task deploy and read back (open question 9), and on the OTA stack set to 8 and read back by E2E (managed) #232 and #233, 2026-10-03; the host's memory and CPU line in the bring-up ✅ **written 2026-10-16** (Status), T9's measured figure still to add — *was:* ⏳ **Owner** | §3. **Alpha minimum.** An explicit preset for the tasks that copy or list, a check on whether its memory is enforced, a cap on passes in flight overall and per organisation, set for each stack, and the host's memory in the bring-up. |
 | T2 What one organisation can make the machine do | 🔨 **T2a built 2026-09-27**, merged as #1258: five unfinished migrations per organisation, the deployment's number, six since the owner's decision of 2026-10-14; **T2d's runbook step written 2026-09-27**, merged as #1252, in 0142 T6's runbook; **T2b built 2026-09-29**, merged as #1348 (`97bac8c`): no schedule faster than 15 minutes, on either door, and a stored one runs at that floor; **T2c built 2026-09-29**, merged as #1350 (`6282dd9`): `throttleConfig` refused on both managed doors, a stored one held to the defaults, and Gmail's download ceiling never raised on either edition; T2d's built hold 📋 **Proposed** — *was:* T2b and T2c 📋 **Proposed** (D1, D3) | §3. **T2a** (a cap on migrations per organisation) and **T2d's runbook step** are **alpha minimum**. **T2b** (a minimum schedule interval) and **T2c** (`throttleConfig` is the operator's) come after, and are cheap enough to ride in T2a's PR. T2d's runbook step goes into 0142 T6's runbook. **T2d's built hold** comes after. |
 | T3 A streamed file reaches a JMAP target | 🔨 **T3a built 2026-09-27**, merged as #1243: the refusal names the file, its size and WebDAV; **T3b built 2026-09-29**, merged as #1355 (`2ce6546`): the stream sent as the upload, and a file over the server's `maxSizeUpload` refused up front, naming it; 0141 T8's nightly leg next — *was:* T3b 📋 **Proposed** | §3. **T3a**, the refusal that tells the truth, is **alpha minimum**. **T3b**, the streamed upload, comes after. Until T3b lands, the owner points a tester who wants files on JMAP at WebDAV, as 0141 T8 already says. |
-| T4 A file no pass can carry is refused up front, with a sentence | 🔨 **(a) built 2026-09-27**, merged as #1259: 10 GB, the owner's number, and a category of its own, `too_large`; the attempts after the alpha 📋 **Proposed** — *was:* 📋 **Proposed** (D1) | §3. **Alpha minimum.** A stated largest file, refused before a byte moves, and parked for a person rather than retried. The kill loop for smaller files that are still too slow comes after. |
+| T4 A file no pass can carry is refused up front, with a sentence | 🔨 **(a) built 2026-09-27**, merged as #1259: 10 GB, the owner's number, and a category of its own, `too_large`; the kill loop below the limit 🔨 **built 2026-12-23** (Status) — *was:* the attempts after the alpha 📋 **Proposed**; 📋 **Proposed** (D1) | §3. **Alpha minimum.** A stated largest file, refused before a byte moves, and parked for a person rather than retried. The kill loop for smaller files that are still too slow is answered since 2026-12-23: after three passes such a file is parked too. |
 | T5 Every data type of a migration gets a turn in a pass | ✅ **done** in #1262, merged 2026-09-27: (c), small first, then a fair share of what is left — *was:* 📋 **Decided 2026-09-27: (c)** (open question 3) | §3. After the first invitation. It has to be built **before a tester with a large Microsoft 365 mailbox and more than mail ticked** is granted. Small data types go first, and each type gets a fair share of what is left. |
 | T6 Runs of organisations that are never invoiced | 🅿️ **Parked (trigger: the alpha runs past the 60-day run window, or its organisations carry on after it)** | §3. Nothing an alpha of a few weeks writes is old enough to prune, even with the rule changed. The owner accepted unpruned run rows during the Alpha (2026-10-04, 0131 T3); the trigger is unchanged. |
 | T7 What the task plane keeps, and for how long | 📋 **Proposed** (host image and build-cache pruning); ⛔ **moot 2026-11-23** (the registry clean-up, task-event and run-record retention, and the ClickHouse volume): the plane was removed for alpha.18 by 0167 T9 (#2083), and what a stack kept of it goes by `remove-trigger-plane.sh --yes` — *was:* 📋 **Proposed** | §3. After the first invitation, sooner if T9's runway is short. Registry clean-up on both planes, task-event and run-record retention, host image and build-cache pruning, and the ClickHouse volume the OTA stack left behind. |
@@ -1084,11 +1116,13 @@ streaming body, `Content-Length` from the body's size, and one hasher per attemp
   NOT run when the process is killed outright, which is what a `maxDuration` kill or an OOM
   does."* The tick believes a `running` row for twice the hard limit, measured from
   the pass's start (`STALE_RUN_AFTER_MS`, and `started_at <=` in `ACTIVE_MAPPINGS_SQL`). So a
-  migration is enqueued again about an hour after the kill.
+  migration is enqueued again about an hour after the kill. *(Until 2026-12-23: the row is closed
+  about a minute after the job queue says its job is over. See the Status block.)*
 - Failures are counted per item, up to `MAX_ITEM_ATTEMPTS = 5` (`packages/shared/src/ports.ts`). A
   killed pass records no failure, so a file that cannot finish inside one pass is attempted again
   on every pass, from byte 0. It never reaches the attempt ceiling, and every pass of its
-  migration that reaches it ends in the runner's kill.
+  migration that reaches it ends in the runner's kill. *(Until 2026-12-23: after three such passes it
+  is parked for a person.)*
 - Nothing states a largest file. The only large-file fixture is 32 MB (0120 T6), and
   `pass-deadline.ts` says of its own number: *"Nobody here has yet watched a real 100 GB copy
   against a slow target"*.
@@ -1326,7 +1360,8 @@ The answers are written in this block.
 - Longest-waiting first: ordered by `last_started`, a migration that never ran first. With a cap
   in place, the order decides who waits, so it can no longer be whatever Postgres returns.
 - The rest are counted in the summary as `heldForCapacity`, beside `heldBack` and
-  `skippedRunning`. One log line names the count, not the migrations.
+  `skippedRunning`. One log line names the count, not the migrations. *(Since 2026-12-23 the tick
+  also returns their ids, for each one's own page to say it waits.)*
 - Both numbers are task-environment settings, uploaded by `set-task-env.sh` like
   `LEDGER_RUN_RETENTION_DAYS`. Each stack uploads its own from its own checkout, because each has
   its own plane (0132 T1c). Each tick counts only its own stack's runs, so the two values together
@@ -1546,7 +1581,10 @@ day than T9 measured. The loop counts an attempt when a transfer above the strea
 starts, not only when it fails. A transfer the runner kills then still counts, and after
 `MAX_ITEM_ATTEMPTS` the item is parked with the same sentence. Resumable transfer is the real
 fix. 0120 says of a body that *"there is no resume-from-offset"*, and `webdav-target-writer.ts`
-calls what is missing *"the resumable-upload work"*.
+calls what is missing *"the resumable-upload work"*. *(Built 2026-12-23, otherwise than drafted: what
+counts is a pass that ended while the file was being copied, three of them, and the sentence is its
+own. A started transfer that a deploy ended is not evidence that the file is too slow. See the Status
+block. Resumable transfer is still not built.)*
 
 ### T5 — every data type of a migration gets a turn in a pass
 
@@ -1832,7 +1870,7 @@ As with the other rows, the owner may instead accept a gap in writing, dated, wi
 5. **T7**, sooner when T9's runway or 0142 T3's summary says so. Until 0142 T3 exists, the owner
    reads `df -h` and `docker system df` once a week, as 0142 §4 says.
 6. **T10**, and **T2d's built hold**.
-7. **T4's kill-loop half.**
+7. **T4's kill-loop half.** *Built 2026-12-23.*
 8. **T6**, only when its trigger fires.
 
 ## Not in this plan

@@ -291,7 +291,10 @@ size and the server's limit, and waits for a person.
 **The largest file, on managed: 10 GB** (`LARGEST_FILE_MB`). A pass may run an
 hour and a file is copied in one go, so a listed file larger than that is refused before a byte is
 read, and parked for a person with a sentence that names the file and its size and says to copy it
-by hand. The Failures page files it as *too large*. The appliance has no such limit.
+by hand. The Failures page files it as *too large*. A file under that limit can still be too slow
+for a pass, over a slow connection: once three passes ended while it was being copied, each after
+half an hour of it or more, it is not started again and is parked the same way. *Try again* gives
+it three more. The appliance has no such limit, and no runner that ends a pass.
 
 **Not a source, and it is a measured no rather than a `?`: iCloud Drive** (`apple`,
 workplan 0115). Apple publishes **no API for iCloud Drive — to anyone**, not just to us:

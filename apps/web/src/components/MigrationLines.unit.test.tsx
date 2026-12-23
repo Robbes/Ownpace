@@ -8,6 +8,9 @@
  * And an export's line (0153 open question 5, item 2): its files are its
  * photos, and before it starts it says it waits for the export, with how to
  * make one, in either language.
+ *
+ * And a migration that waits its turn for a pass (2026-12-23): under its
+ * lines, once, whatever each data type says.
  */
 import { render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
@@ -15,6 +18,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { MigrationLines, MigrationTiles } from './MigrationLines.tsx';
 import type { LinesProgress } from '../services/stage-line.ts';
+import { ProgressReportSchema } from '../services/progress-service.ts';
 
 const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
 
@@ -61,6 +65,43 @@ describe('a migration’s lines, in Dutch', () => {
     inDutch(progress({ state: 'passed', at: ago(86_400_000) }));
     expect(screen.getByText('Klaar om over te stappen')).toBeInTheDocument();
     expect(screen.getByText('De verificatie is gisteren geslaagd')).toBeInTheDocument();
+  });
+});
+
+describe('a migration that waits its turn (2026-12-23)', () => {
+  const held: LinesProgress = {
+    ...progress({ state: 'not_run' }),
+    report: { ...progress({ state: 'not_run' }).report, waitsForItsTurn: true },
+  };
+  const inEnglish = (lines: LinesProgress) =>
+    render(
+      <LocaleProvider>
+        <MigrationLines migration={MAIL} progress={lines} />
+      </LocaleProvider>,
+    );
+
+  it('says so once, under its lines, and that it starts by itself', () => {
+    inEnglish(held);
+    expect(
+      screen.getByText('Waiting its turn: the next pass starts by itself as soon as there is room.'),
+    ).toBeInTheDocument();
+    expect(document.querySelectorAll('[data-waits="turn"]')).toHaveLength(1);
+  });
+
+  it('says it in Dutch', () => {
+    inDutch(held);
+    expect(
+      screen.getByText('Wacht op zijn beurt: de volgende ronde begint vanzelf zodra er plaats is.'),
+    ).toBeInTheDocument();
+  });
+
+  it('says nothing of it for one that does not wait', () => {
+    inEnglish(progress({ state: 'not_run' }));
+    expect(document.querySelector('[data-waits="turn"]')).toBeNull();
+  });
+
+  it('reaches the page through the parse, which keeps only what it names', () => {
+    expect(ProgressReportSchema.parse({ mappings: [held.report] }).mappings[0]).toEqual(held.report);
   });
 });
 

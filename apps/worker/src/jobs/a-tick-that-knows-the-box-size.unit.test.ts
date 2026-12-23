@@ -128,6 +128,21 @@ describe('which due migrations the tick starts', () => {
     expect(ids(chosen)).toEqual(['never-ran']);
   });
 
+  it('names the ones it held, so their own pages can say they wait their turn (2026-12-23)', () => {
+    const { chosen, waiting } = tick.withinCapacity(
+      [
+        due('a-old', ORG_A, startedMinutesAgo(60)),
+        due('a-new', ORG_A, startedMinutesAgo(30)),
+        due('b', ORG_B, startedMinutesAgo(45)),
+      ],
+      NOTHING_RUNS,
+      caps(6, 1),
+    );
+    expect(ids(chosen)).toEqual(['a-old', 'b']);
+    expect(waiting).toEqual(['a-new']);
+    expect(tick.withinCapacity([due('x', ORG_A, null)], NOTHING_RUNS, caps(1, 1)).waiting).toEqual([]);
+  });
+
   it('starts nothing while the stack is full, and counts every due migration as held', () => {
     const two = [due('x', ORG_A, null), due('y', ORG_B, null)];
     for (const inFlight of [running({ [ORG_C]: 3 }), running({ [ORG_C]: 5 })]) {
@@ -406,6 +421,10 @@ describe('the tick applies it', () => {
     const line = TICK.slice(start, TICK.indexOf('\n    }\n', start));
     expect(line).toContain('${capacity.heldForCapacity} due migration(s) wait for a free pass');
     expect(line, 'the line names migrations; it gives the count').not.toMatch(/\.id\b|\.map\(/);
+    // Their ids go with what the run returns, for their own pages, and are
+    // in no line of the log (2026-12-23).
+    expect(count('capacity.waiting')).toBe(1);
+    expect(TICK).toMatch(/^\s+return \{ \.\.\.summary, waiting: capacity\.waiting \};$/m);
   });
 });
 

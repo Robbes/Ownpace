@@ -159,6 +159,11 @@ export const en = {
   'runs.error': "Could not read this migration's run history.",
   'runs.items.one': '1 item this pass',
   'runs.items.many': '{n} items this pass',
+  // A run whose process was killed (a deploy, no memory left): it could not
+  // say what it did, so its row says this in place of a count (2026-12-23).
+  'runs.cutOff.pass':
+    'This pass was cut off before it was done. What it copied is kept, and the next pass carries on.',
+  'runs.cutOff.readBack': 'This read-back was cut off before it was done. What was read back is kept.',
   'runs.errors.one': '1 error',
   'runs.errors.many': '{n} errors',
   // The worker's own lines, verbatim and English (the prose boundary): the
@@ -219,7 +224,8 @@ export const en = {
   'view.failure.rateLimited': 'Your provider automatically asked us to slow down. This carries on by itself.',
   'view.failure.quotaExceeded': 'A daily limit was reached. Copying goes on by itself tomorrow.',
   'view.failure.policyRefused': 'Some items were left out by the settings of this copy, not by either account.',
-  'view.failure.tooLarge': 'Some files were left out: they are larger than this service copies during the Alpha.',
+  'view.failure.tooLarge':
+    'Some files were left out: they are larger than this service copies during the Alpha, or copying them takes too long.',
   'view.failure.internalAddress':
     'This service does not connect to the address given for one of your accounts. {who} can change it.',
   // A fault of ours (workplan 0182 T10), in the owner's words of 2026-12-02:
@@ -411,9 +417,12 @@ export const en = {
     'Not migrated yet: Dropbox Paper docs, which Dropbox hands over only as an export. Choose a format under Export format for Paper docs, then press Try again \u2014 or leave these items behind. Other documents Dropbox keeps in a format of its own are not exported here: export them from Dropbox yourself, or leave them behind.',
   // The tenth category (0143 T4), the owner's choice of 2026-09-27: a file
   // larger than this service copies, refused before a byte was read. No
-  // setting changes the answer, so the remedy names none.
+  // setting changes the answer, so the remedy names none. Since 2026-12-23 a
+  // file under that limit is filed here too, once three passes ended while it
+  // was still being copied (`fileTooSlow`): the same answer and the same way
+  // out, so the sentence names both.
   'failure.tooLarge':
-    'Not migrated: larger than this service copies during the Alpha. Copy these files by hand, or leave them behind.',
+    'Not migrated: larger than this service copies during the Alpha, or copying takes longer than one pass. Copy these files by hand, or leave them behind.',
   // The eleventh category (2026-11-24): our own refusal of an address inside
   // this service's network (`HostInsideOurNetwork`, workplan 0136). It read
   // `unknown` until then, which called our sentence the provider's and
@@ -683,6 +692,10 @@ export const nl: Record<keyof typeof en, string> = {
   'runs.error': 'Kon de uitvoeringsgeschiedenis van deze migratie niet lezen.',
   'runs.items.one': '1 item in deze ronde',
   'runs.items.many': '{n} items in deze ronde',
+  'runs.cutOff.pass':
+    'Deze ronde is afgebroken voordat alles klaar was. Wat gekopieerd is, blijft staan. De volgende ronde gaat verder.',
+  'runs.cutOff.readBack':
+    'Deze terugleesronde is afgebroken voordat alles was teruggelezen. Wat al is teruggelezen, blijft staan.',
   'runs.errors.one': '1 fout',
   'runs.errors.many': '{n} fouten',
   'runs.events': 'Technisch logboek (Engels)',
@@ -716,7 +729,8 @@ export const nl: Record<keyof typeof en, string> = {
   'view.failure.rateLimited': 'Uw aanbieder vroeg ons (automatisch) rustiger aan te doen. Dit gaat vanzelf verder.',
   'view.failure.quotaExceeded': 'Een daglimiet is bereikt. Morgen gaat het kopiëren vanzelf verder.',
   'view.failure.policyRefused': 'Sommige items zijn niet gekopieerd door de instellingen van deze kopie, niet door uw accounts.',
-  'view.failure.tooLarge': 'Sommige bestanden zijn niet gekopieerd: ze zijn groter dan deze dienst tijdens de Alpha kopieert.',
+  'view.failure.tooLarge':
+    'Sommige bestanden zijn niet gekopieerd: ze zijn groter dan deze dienst tijdens de Alpha kopieert, of het kopiëren duurt te lang.',
   'view.failure.internalAddress':
     'Deze dienst maakt geen verbinding met het adres dat voor een van uw accounts is opgegeven. {who} kan het aanpassen.',
   'view.failure.faultOnOurSide': 'Er ging bij ons iets mis, niet bij uw accounts. Het gaat verder zodra het is hersteld.',
@@ -856,7 +870,7 @@ export const nl: Record<keyof typeof en, string> = {
   'failure.policyRefused.dropbox':
     'Nog niet gemigreerd: Dropbox Paper-documenten, die Dropbox alleen als export kan laten ophalen. Kies een bestandsformaat onder Exportformaat voor Paper-documenten, en klik op Probeer opnieuw \u2014 of laat deze items achter. Andere documenten die Dropbox in een eigen (intern)formaat bewaart, worden niet geëxporteerd: exporteer ze zelf vanuit Dropbox, of laat ze achter.',
   'failure.tooLarge':
-    'Niet gemigreerd: bestandsomvang groter dan Ownpace tijdens de Alpha aankan. Kopieer deze bestanden met de hand, of laat ze achter.',
+    'Niet gemigreerd: bestandsomvang groter dan Ownpace tijdens de Alpha aankan, of het kopiëren duurt langer dan één ronde. Kopieer deze bestanden met de hand, of laat ze achter.',
   'failure.internalAddress':
     'Geen verbinding gemaakt, pas het serveradres aan. Druk op de pagina Accounts op Inloggegevens vervangen en vul een internetadres van de server in; daarna wordt verdergegaan waar gestopt was.',
   'failure.faultOnOurSide':

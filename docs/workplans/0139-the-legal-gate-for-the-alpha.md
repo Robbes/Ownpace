@@ -955,7 +955,10 @@ close between steps."* This builds the second. Nothing has run on a machine.
   Recording it would take a migration and a second read in the close, and a cancel is a request
   whose failure is only logged. A check between steps needs neither, also stops a run whose
   cancel failed, and on the appliance, where nothing closes, is always answered yes.
-- **What asks, and when.** `organisationStillOpen` (`@openmig/ledger`) reads `tenant.status` in a
+- **What asks, and when.** *(Since 2026-12-23 the question is `accessEndedNow`, which a grant the
+  person took back answers too, core throws through `refuseOnceAccessEnded`, and a confirmation asks
+  it before it lists the target as well: 0108 T8 (c), its Status block.)* `organisationStillOpen`
+  (`@openmig/ledger`) reads `tenant.status` in a
   short transaction of its own each time it is asked, as the pass's stop check does, and core's
   `refuseOnceClosed` throws the builders' own refusal (`account_closed`, the same sentence in both
   languages). A **verification** asks before each listing of a target (`runVerification`,

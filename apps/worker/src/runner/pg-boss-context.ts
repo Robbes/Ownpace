@@ -14,10 +14,11 @@
  * pg-boss).
  *
  * THE PRODUCER IS OPENED WHEN A RUN FIRST ASKS, AND CLOSED WHEN IT ENDS. Most
- * runs never ask (eleven of the seventeen jobs ask nothing), so they open no
- * connection to the jobs schema at all. A run that asks opens one producer for
- * its whole run, on `JOBS_DATABASE_URL`, and its entry closes it once the run
- * has settled (`./serve-job.ts`).
+ * runs never ask (only the sync tick, the purge, a cutover and a read-back
+ * that goes on in a next part do), so they open no connection to the jobs
+ * schema at all. A run that asks opens one producer for its whole run, on
+ * `JOBS_DATABASE_URL`, and its entry closes it once the run has settled
+ * (`./serve-job.ts`).
  *
  * WHAT A REF READS AS (0167, design point 6). A run's `orchestrator_ref` is the
  * pg-boss job's id, a UUID. A ref of Trigger.dev's shape (`run_…`), left by a
@@ -76,7 +77,11 @@ const PG_BOSS_REF = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{1
 export interface ProducerLike {
   start(): Promise<void>;
   stop(): Promise<void>;
-  enqueue(queue: string, payload: unknown, opts: { serializeBy?: string; tags?: readonly string[] }): Promise<{ runId: string | null }>;
+  enqueue(
+    queue: string,
+    payload: unknown,
+    opts: { serializeBy?: string; tags?: readonly string[]; startAfterSeconds?: number },
+  ): Promise<{ runId: string | null }>;
   enqueueAndWait<R>(
     queue: string,
     payload: unknown,
@@ -99,10 +104,24 @@ export function producerFromEnv(env: NodeJS.ProcessEnv = process.env): ProducerL
 }
 
 /**
+ * How long after a run failed or was cancelled its process may still be going:
+ * twice the heartbeat, four of the worker's beats (2026-12-23).
+ *
+ * pg-boss marks a cancel the moment it is asked, and gives up a claim half a
+ * minute after its last beat. The worker hears of either at its next beat,
+ * half a heartbeat away at most, and kills the process then. Whoever asks for a
+ * verdict acts on "finished" as "nothing runs any more": the purge erases, and
+ * the tick closes the run's row and asks for the next pass.
+ */
+export const PROCESS_GONE_AFTER_MS = 2 * Math.max(...JOB_CATALOG.map((job) => job.heartbeatSeconds)) * 1000;
+
+/**
  * What pg-boss's state of a run says to the job asking: still going, or at an
  * end. `null` is a job that is gone, which reads as finished (see the header).
+ * One that failed or was cancelled reads as live until its process has had the
+ * time to end; one that completed answered from a process that has exited.
  */
-export function verdictOfStatus(status: RunStatus | null): OrchestratorVerdict {
+export function verdictOfStatus(status: RunStatus | null, now: Date = new Date()): OrchestratorVerdict {
   if (status === null) return 'finished';
   switch (status.state) {
     case 'queued':
@@ -110,9 +129,12 @@ export function verdictOfStatus(status: RunStatus | null): OrchestratorVerdict {
     case 'running':
       return 'live';
     case 'completed':
+      return 'finished';
     case 'failed':
     case 'cancelled':
-      return 'finished';
+      return status.completedAt !== null && now.getTime() - status.completedAt.getTime() < PROCESS_GONE_AFTER_MS
+        ? 'live'
+        : 'finished';
     default:
       // A state this code has never heard of waits for a person, as on Trigger.dev.
       return 'unknown';
@@ -166,8 +188,9 @@ export function pgBossRunner(open: () => ProducerLike = producerFromEnv, waitsUn
       const { runId } = await (await producer()).enqueue(queue, payload, {
         serializeBy: options.serializeBy,
         tags: options.tags,
+        ...(options.startAfterSeconds !== undefined ? { startAfterSeconds: options.startAfterSeconds } : {}),
       });
-      // A `singleton` queue always takes the run; only a `stately` one may refuse, and a pass's is not.
+      // A `singleton` queue always takes the run; only a `stately` one may refuse, and neither of these is.
       if (runId === null) throw new Error(`pg-boss took no run on "${queue}" and gave no id.`);
       return { runId };
     },

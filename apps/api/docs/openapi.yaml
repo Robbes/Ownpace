@@ -3229,11 +3229,17 @@ paths:
         with the facts its stage is read from (`state`, `phase`, `stopped`),
         its counts against what discovery found (`itemsFound`, `bytesFound`,
         absent when discovery could not count), and the migration's `check`.
+        `lastActiveAt` is when a pass last began or ended the data type, or
+        last recorded an item of it, whichever is later.
 
         `check.state` is `not_run`, `running` (with `since`), `could_not_run`
         (the run itself failed, with `at`), `passed` or `not_passed` (with
         `at`, when the run finished). Passed is what the Finish page means by
         it: the report says the migration can proceed to its cutover.
+
+        `waitsForItsTurn` is there, and `true`, while the migration is due and
+        as many passes run as may, so its own starts by itself on a later
+        minute (workplan 0143 T1). It says nothing of how many others wait.
 
         A data type the migration does not copy has no row.
       responses:
@@ -6426,13 +6432,20 @@ paths:
       description: |
         Re-reads every item from the destination and records what the target
         said about each one (workplan 0117 T2, decision D7(a)). Enqueues and
-        answers immediately: a pass reads whole accounts and takes minutes, so
-        it is a job somebody starts and we report on, never a wait.
+        answers immediately: a pass reads whole accounts and takes minutes or
+        hours, so it is a job somebody starts and we report on, never a wait.
 
-        Idempotent: while a confirmation is already running for this mapping the
-        call JOINS it and answers `200` with `started: false` — a second pass
-        would pay for every byte twice to answer a question already being
-        answered.
+        Idempotent: while a confirmation is already running for this mapping, or
+        waits to start, the call JOINS it and answers `200` with
+        `started: false` — a second pass would pay for every byte twice to
+        answer a question already being answered. A run older than its job may
+        take is not joined: its process is gone, so its row is closed as failed
+        and the call starts a new confirmation.
+
+        A large account is read in parts of fifty minutes, each a `confirm` run
+        of its own, and each next one starts by itself and reads what the ones
+        before it did not. The run's `readBack` says how far the parts before
+        it got; the list's `lastPass` speaks of the parts as one.
 
         It shares the tenant's rate budget with any migration running against
         the same destination (decision D9), so a large confirmation makes that
@@ -6443,7 +6456,7 @@ paths:
         runs for the latest `confirm` run.
       responses:
         '200':
-          description: A confirmation was already running; this call joined it.
+          description: A confirmation was already running or waiting to start; this call joined it.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConfirmStartResponse' }
@@ -6632,9 +6645,10 @@ paths:
                         before any pass every row reads `unchecked`, and after a
                         pass that could not reach the destination every row reads
                         `unchecked` too — the rows alone cannot tell those apart.
-                        `stopped` is a pass the close of this organisation
-                        stopped while it ran (workplan 0139 T7): not a failure,
-                        and not finished, with `because` saying why.
+                        `running` holds between two parts of one read-back too,
+                        and `startedAt` is then when its first part began.
+                        `stopped` is a pass that ended before its end without
+                        failing by itself, with `because` saying why.
                       properties:
                         state:
                           type: string
@@ -6643,8 +6657,14 @@ paths:
                         finishedAt: { type: string, format: date-time }
                         because:
                           type: string
-                          enum: [organisation-closed]
-                          description: With `stopped`, why the pass stopped.
+                          enum: [organisation-closed, grant-withdrawn, cut-off]
+                          description: |
+                            With `stopped`, why the pass stopped: the
+                            organisation was closed, or the person being
+                            migrated took their permission back, while it ran
+                            (workplans 0139 T7, 0108 T8 (c)); or its process
+                            ended before it was done, so nobody reads on until
+                            a new one is started.
                     pausedAt:
                       type: object
                       description: |
@@ -11239,6 +11259,7 @@ components:
                     properties:
                       state: { type: string, enum: [could_not_run, passed, not_passed] }
                       at: { type: string, format: date-time }
+              waitsForItsTurn: { type: boolean, enum: [true] }
     PersonProgressPage:
       type: object
       description: |
@@ -12017,6 +12038,20 @@ components:
         finishedAt: { type: [string, 'null'], format: date-time }
         itemsProcessed: { type: integer }
         errors: { type: integer }
+        cutOff:
+          type: boolean
+          enum: [true]
+          description: |
+            With `failed`: the run's process ended before it was done, so its
+            row was closed for it and its counts are not the whole of what it
+            did. Absent for a run that closed its own row.
+        readBack:
+          type: object
+          description: Of a `confirm` run, the read-back it is one part of.
+          required: [before]
+          properties:
+            before: { type: integer, description: How many items the parts before this one had done. }
+            continues: { type: boolean, enum: [true], description: It stopped for its time, and a next part reads on. }
         events:
           type: array
           description: The per-domain lines of this pass, including the domains that did not run and why.

@@ -99,7 +99,7 @@ type Read =
   | 'totalSizeBytes'
   | 'addressChangesOf'
   | 'sourceCountWindow'
-  | 'organisationIsOpen';
+  | 'accessEnded';
 
 interface Failing {
   readonly read: Read;
@@ -191,12 +191,12 @@ function deps(
     // The old account's own count, so the window it covers and what was left
     // behind are read as well.
     sourceSideCounts: { mail: options.heldAtSource ?? (async () => MAIL_IDS.length) },
-    // The organisation's own row, asked before each read of a target; the mail
-    // is measured first, so its first question is the first.
-    organisationIsOpen: async () => {
+    // Whether the migration's access still stands, asked before each read of a
+    // target; the mail is measured first, so its first question is the first.
+    accessEnded: async () => {
       asked += 1;
-      if (failing?.read === 'organisationIsOpen' && asked === failing.onCall) throw failing.error;
-      return true;
+      if (failing?.read === 'accessEnded' && asked === failing.onCall) throw failing.error;
+      return null;
     },
   });
 }
@@ -267,7 +267,7 @@ const READS: Array<readonly [string, Read, number]> = [
   ['the size of what was copied', 'totalSizeBytes', 1],
   ['the address table', 'addressChangesOf', 1],
   ['the window the old account’s own count covers', 'sourceCountWindow', 1],
-  ['the organisation’s own row, asked before a read of the target', 'organisationIsOpen', 1],
+  ['whether the access still stands, asked before a read of the target', 'accessEnded', 1],
 ];
 
 describe('our own database timing out on a read of ours, as the mail is measured', () => {

@@ -146,7 +146,8 @@ describe('both editions answer through the SAME read', () => {
     // somebody deletes their originals from, so both editions call one reader.
     expect(SOURCE).toContain('readConfirmedList');
     expect(SOURCE).toContain('streamConfirmedListCsv');
-    expect(SOURCE).toContain('runConfirmationOver');
+    // Its parts one after the other, each the shared `runConfirmationOver`.
+    expect(SOURCE).toContain('readEverythingBack({');
   });
 
   it('never assembles the headline itself', () => {

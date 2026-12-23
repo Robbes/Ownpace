@@ -45,7 +45,9 @@
  * A press the route itself joins to work already under way enqueues nothing
  * and is not asked: *Start* on a migration already active, a verification
  * already running, an apply whose receipt is still queued, a confirmation
- * already running. Discovery is different. Its join is the runner's (the
+ * already running. A confirmation with no run row yet is joined by the enqueue
+ * itself (`joinUnsettled`, 2026-12-23), which a hold refuses as it does any
+ * other. Discovery is different. Its join is the runner's alone (the
  * idempotency key in `discoveryTriggerOptions`), decided inside the enqueue,
  * so the door asks first, and while a hold is open a discovery press is
  * refused even when it would only have joined a count begun in the last
@@ -109,13 +111,15 @@ export interface EnqueueAsked {
   readonly idempotencyKey?: string;
   /** A duration, as `job-resolution.ts` writes it: `<n>s`, `<n>m`, `<n>h` or `<n>d`. */
   readonly idempotencyKeyTTL?: string;
+  /** Hand back a run with this `concurrencyKey` that has not ended, waiting or running, and start none. */
+  readonly joinUnsettled?: boolean;
 }
 
 /**
  * The enqueue, on pg-boss (0167 T6), handed out only while no hold is open.
- * Every door reads the run's `id` and nothing else of what comes back;
- * `joined` also says whether an earlier run with the same idempotency key was
- * handed back.
+ * Every door reads the run's `id` and nothing else of what comes back, but for
+ * a read-back's, which reads `joined`: whether an earlier run was handed back,
+ * by its idempotency key or by the lane it waits or runs in.
  */
 export type Enqueue = (
   taskId: string,
@@ -300,6 +304,7 @@ export function pgBossOptionsFor(options: EnqueueAsked): EnqueueOptions {
     ...(options.idempotencyKey !== undefined
       ? { idempotency: { key: options.idempotencyKey, ttlSeconds: durationSeconds(options.idempotencyKeyTTL!) } }
       : {}),
+    ...(options.joinUnsettled ? { joinUnsettled: true } : {}),
     ...(options.tags ? { tags: [...options.tags] } : {}),
   };
 }
