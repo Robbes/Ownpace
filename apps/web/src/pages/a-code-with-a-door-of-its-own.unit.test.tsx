@@ -428,9 +428,23 @@ describe('7. an address that already has access keeps its code', () => {
     renderAt('/code', 'nl');
     await useTheCode({ locale: 'nl', google: true });
     expect(await screen.findByText(ALREADY_IN.messageNl)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Heeft u al een account? Aanmelden' })).toHaveAttribute('href', '/login');
     expect(screen.getByRole('heading', { level: 1, name: 'Vul uw e-mailadres in' })).toBeInTheDocument();
     expect(screen.getByLabelText('Uw e-mailadres')).toHaveValue('cato@example.test');
+  });
+
+  it('and with the address it was said of: access is not an account, and the sign-in page makes one for it', async () => {
+    // Somebody let in who had not made their account yet came to a page that
+    // only signs in (2026-12-23). It is the address the answer is about, not
+    // one typed since.
+    postMock.mockResolvedValueOnce({ data: CHECKED }).mockRejectedValueOnce(answer(409, ALREADY_IN));
+    renderAt('/code', 'nl');
+    await useTheCode({ locale: 'nl', google: true });
+    await screen.findByText(ALREADY_IN.messageNl);
+    await userEvent.type(screen.getByLabelText('Uw e-mailadres'), '.other');
+    expect(screen.getByRole('link', { name: 'Heeft u al een account? Aanmelden' })).toHaveAttribute(
+      'href',
+      '/login?locale=nl#register=cato%40example.test',
+    );
   });
 });
 

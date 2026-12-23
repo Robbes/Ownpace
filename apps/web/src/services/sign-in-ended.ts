@@ -36,6 +36,9 @@ const browser = globalThis as unknown as {
   location: { origin: string; pathname?: string; search?: string; hash?: string };
 };
 
+/** One slash and no second, of either kind: with two, the browser reads the name of a site. */
+const ONE_SLASH = /^\/(?![/\\])/;
+
 /** The sign-in's own pages, and the invitation's, which a sign-in opens by itself while one waits. */
 const NOT_TO_RETURN_TO = /^\/(login|auth|invitations)([/?#]|$)/;
 
@@ -44,10 +47,12 @@ const NOT_TO_RETURN_TO = /^\/(login|auth|invitations)([/?#]|$)/;
  *
  * One slash and no second, read the way the browser reads it: `//site` and
  * `/\site` are another site's addresses, and so is one with a tab in it, which
- * the browser drops. Whatever is left must be at this origin.
+ * the browser drops. Whatever is left must be at this origin, and the same rule
+ * holds for what it is written back as: the browser takes `.` and `..` out of a
+ * path, which can leave two slashes in front.
  */
 export function ownPage(page: unknown): string | null {
-  if (typeof page !== 'string' || !/^\/(?![/\\])/.test(page)) return null;
+  if (typeof page !== 'string' || !ONE_SLASH.test(page)) return null;
   let url: URL;
   try {
     url = new URL(page, browser.location.origin);
@@ -56,7 +61,7 @@ export function ownPage(page: unknown): string | null {
   }
   if (url.origin !== browser.location.origin) return null;
   const own = `${url.pathname}${url.search}${url.hash}`;
-  return NOT_TO_RETURN_TO.test(own) ? null : own;
+  return !ONE_SLASH.test(own) || NOT_TO_RETURN_TO.test(own) ? null : own;
 }
 
 /** Keep the page `userId` is on now. Called as their sign-in ends, before the browser leaves it. */

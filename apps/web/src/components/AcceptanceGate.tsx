@@ -33,6 +33,15 @@
  * read fails. The appliance never asks, and never reads: it has no terms, and
  * its API has no such answer.
  *
+ * ## The same answer says where they belong (2026-12-23)
+ *
+ * Somebody who signed in before they were let in is in no organisation in this
+ * browser's store, and `GET /api/me` is where they are taken into theirs. This
+ * read kept the texts' half of the answer only, so they accepted them and met
+ * an app with an almost empty menu until their next sign-in. So the store is
+ * told of the other half (`belongsNow`), and the answer is kept for the
+ * organisation it is about, so that the change does not ask a second time.
+ *
  * ## A door's refusal brings the screen up at once
  *
  * The answer is read once per page load: this wraps the layout, which stays
@@ -53,13 +62,9 @@ import React from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useT } from '../i18n/index.tsx';
 import { isSelfHost } from '../services/edition.ts';
-import {
-  acceptanceFailure,
-  readAcceptance,
-  takeSignIn,
-  type Acceptance as AcceptanceState,
-} from '../services/acceptance.ts';
+import { acceptanceFailure, takeSignIn, type Acceptance as AcceptanceState } from '../services/acceptance.ts';
 import { onConditionsNotAccepted } from '../services/conditions-refused.ts';
+import { fetchMeSignedIn } from '../services/session.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { isAlpha } from './AlphaNote.tsx';
 import { useSignOut } from './SignOut.tsx';
@@ -75,6 +80,7 @@ const AcceptanceGate: React.FC<{ readonly children: React.ReactNode }> = ({ chil
   const t = useT();
   const selfhost = isSelfHost();
   const tenantId = useAuthStore((s) => s.tenantId);
+  const belongsNow = useAuthStore((s) => s.belongsNow);
   const signOut = useSignOut();
   const queryClient = useQueryClient();
   const key = acceptanceQueryKey(tenantId);
@@ -96,7 +102,17 @@ const AcceptanceGate: React.FC<{ readonly children: React.ReactNode }> = ({ chil
   const [handed] = React.useState(() => (asks ? takeSignIn(tenantId ?? '') : undefined));
   const reading = useQuery({
     queryKey: key,
-    queryFn: readAcceptance,
+    // `null` where the deployment asks nobody. A failed read throws, and is
+    // never read as "nothing due" (hard rule 9).
+    queryFn: async (): Promise<AcceptanceState | null> => {
+      const me = await fetchMeSignedIn();
+      const acceptance = me.acceptance ?? null;
+      if ((me.tenantId ?? '') !== (tenantId ?? '')) {
+        queryClient.setQueryData(acceptanceQueryKey(me.tenantId ?? null), acceptance);
+      }
+      belongsNow(me);
+      return acceptance;
+    },
     enabled: asks,
     // Asked once per page load, and again when a door refuses (above).
     staleTime: 5 * 60_000,

@@ -1,7 +1,7 @@
 // Copyright 2026 The Ownpace authors (Apache-2.0)
 import axios, { AxiosError, type AxiosInstance } from 'axios';
 import { z } from 'zod';
-import { NOT_A_MEMBER, issuePathForLog, referenceInFaultOnOurSide } from '@openmig/shared';
+import { INVITATION_UNANSWERED, NOT_A_MEMBER, issuePathForLog, referenceInFaultOnOurSide } from '@openmig/shared';
 import { activeLocale, tActive } from '../i18n/active-locale.ts';
 import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
@@ -21,6 +21,20 @@ function toTheSignInPage(): void {
   if (win.location) {
     win.location.href = '/login';
   }
+}
+
+/** Where an invitation is answered: *Join*, *Decline* or *Not now*. */
+const INVITATIONS = '/invitations';
+
+/**
+ * To the page where an invitation is answered, for somebody signed in who is in
+ * no organisation yet. Until they answer, every page that needs one has nothing
+ * to show them. That page's own requests need none, so it is never sent back to
+ * itself by one; by a late answer to the page before it neither.
+ */
+function toTheInvitations(): void {
+  const { location } = globalThis as unknown as { location?: { href: string; pathname?: string } };
+  if (location && location.pathname !== INVITATIONS) location.href = INVITATIONS;
 }
 
 /**
@@ -101,8 +115,8 @@ apiClient.interceptors.response.use(
     // its code, `not_a_member`, where it was known by its sentence until
     // workplan 0182 T3 (a reworded sentence would have broken it); a
     // role-refusal 403 (e.g. a member opening Billing) passes through to the
-    // screen that knows how to say it, and so does an invitation not answered
-    // yet (`invitation_unanswered`), which has a button to press.
+    // screen that knows how to say it. An invitation not answered yet is no
+    // dead session either, and has its own rule below.
     //
     // EXCEPT FOR A PLATFORM OPERATOR, WHOSE SESSION IS FINE.
     //
@@ -130,6 +144,19 @@ apiClient.interceptors.response.use(
     ) {
       // Nothing to come back to: signing in again finds the same membership gone.
       toTheSignInPage();
+    }
+    // INVITED, AND NOT ANSWERED (2026-12-23). They signed in, were asked, and
+    // closed the page or came back to it another way. Every page that needs an
+    // organisation then answered this, in a sentence that says to accept the
+    // invitation, and nothing on any of them led to it. So the browser goes
+    // where the buttons are. Not for a platform operator, by the rule above:
+    // their own pages need no organisation.
+    if (
+      error.response?.status === 403 &&
+      error.response?.data?.error === INVITATION_UNANSWERED &&
+      !useAuthStore.getState().operator
+    ) {
+      toTheInvitations();
     }
     // A door that refused because the texts are not accepted yet (0139 T3):
     // the acceptance screen comes up at once, rather than at the next page

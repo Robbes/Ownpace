@@ -20,13 +20,18 @@
  *    out; none of them shows the sign-in page while still signed in;
  *  - the role reads as the app names it, in the reader's language;
  *  - joining stores the name from the address, as the two sign-in doors do;
- *  - the page says which address signed in, and offers *Sign out*.
+ *  - the page says which address signed in, and offers *Sign out*;
+ *  - an invitation answered in another window, or withdrawn, leaves no button
+ *    that only refuses (2026-12-23): whoever is in by then goes on, a decline
+ *    of one that is gone is a decline, and anybody else reads that it is not
+ *    there and sees the list as it is now.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { STRINGS } from '../i18n/strings.ts';
 
 const { fetchMeMock, answerMock, endSessionMock, leaveMock } = vi.hoisted(() => ({
   fetchMeMock: vi.fn(),
@@ -204,6 +209,85 @@ describe('joining', () => {
       email: 'marieke@jansen-partners.nl',
       name: 'marieke',
     });
+  });
+});
+
+describe('an invitation that is not there any more', () => {
+  const GONE = {
+    en: 'No open invitation for you at that organisation.',
+    nl: 'Er staat voor u geen uitnodiging open bij die organisatie.',
+  } as const;
+  const IN_IT = { invitations: [], tenantId: 'tenant-b', role: 'admin', tenants: [{ tenantId: 'tenant-b', role: 'admin' }] };
+  beforeEach(() => {
+    answerMock.mockRejectedValue(
+      Object.assign(new Error('Request failed with status code 404'), {
+        isAxiosError: true,
+        response: { status: 404, data: { error: 'invitation_not_found', message: GONE.en, messageNl: GONE.nl } },
+      }),
+    );
+  });
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('takes whoever joined in another window on, as Join does', async () => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me(IN_IT));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
+
+    expect(await screen.findByText('screen:mappings')).toBeInTheDocument();
+    expect(useAuthStore.getState()).toMatchObject({ tenantId: 'tenant-b', tenantCount: 1, user: { role: 'admin' } });
+  });
+
+  it.each(['en', 'nl'] as const)('says so when it was withdrawn, and takes its buttons away, in %s', async (locale) => {
+    signedIn(0);
+    fetchMeMock.mockResolvedValueOnce(me()).mockResolvedValue(me({ invitations: [] }));
+    renderPage(locale);
+    await userEvent.click(await screen.findByRole('button', { name: STRINGS[locale]['invite.accept'] }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(GONE[locale]);
+    expect(screen.getByText(STRINGS[locale]['invite.none'])).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: STRINGS[locale]['invite.accept'] })).toBeNull();
+    // Somebody in no organisation has nowhere to go back to: *Sign out* is their way on.
+    expect(screen.queryByRole('link', { name: STRINGS[locale]['notFound.back'] })).toBeNull();
+    expect(screen.getByRole('button', { name: STRINGS[locale]['nav.signOut'] })).toBeInTheDocument();
+  });
+
+  it('and shows the ones that still wait', async () => {
+    signedIn(0);
+    const other = { ...INVITATION, tenantId: 'tenant-c', name: 'De Wit' };
+    fetchMeMock.mockResolvedValueOnce(me({ invitations: [INVITATION, other] })).mockResolvedValue(me({ invitations: [other] }));
+    renderPage();
+    await userEvent.click((await screen.findAllByRole('button', { name: 'Join' }))[0]!);
+
+    expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
+    expect(screen.queryByText(INVITATION.name)).toBeNull();
+    expect(screen.getByText('De Wit')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Join' })).toHaveLength(1);
+  });
+
+  it('takes a decline of it for a decline', async () => {
+    vi.spyOn(globalThis, 'confirm').mockReturnValue(true);
+    signedIn(1);
+    fetchMeMock
+      .mockResolvedValueOnce(me())
+      .mockResolvedValue(me({ invitations: [], tenants: [{ tenantId: 'tenant-a', role: 'owner' }] }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Decline' }));
+
+    expect(await screen.findByText('screen:mappings')).toBeInTheDocument();
+  });
+
+  it('leaves somebody in another organisation a way back to it', async () => {
+    signedIn(1);
+    fetchMeMock
+      .mockResolvedValueOnce(me())
+      .mockResolvedValue(me({ invitations: [], tenants: [{ tenantId: 'tenant-a', role: 'owner' }] }));
+    renderPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Join' }));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(GONE.en);
+    await userEvent.click(screen.getByRole('link', { name: STRINGS.en['notFound.back'] }));
+    expect(await screen.findByText('screen:landing')).toBeInTheDocument();
   });
 });
 

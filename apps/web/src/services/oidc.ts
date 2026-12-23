@@ -37,6 +37,9 @@ function signInFailure(key: StringKey, detail: string): Error {
   return new Error(tActive(key));
 }
 
+/** A refusal of the service as it words it: the standard's code, and its sentence where it sent one. */
+const itsOwnWords = (code: string, sentence?: string | null): string => (sentence ? `${code}: ${sentence}` : code);
+
 /** `fetch`, whose own refusal is the browser's English (*Failed to fetch*) when nothing answers. */
 async function ask(url: string, init?: RequestInit): Promise<Response> {
   try {
@@ -314,7 +317,13 @@ export function leaveForIssuer(url: string): void {
  * **The state check is the CSRF defence** and comes first: without it, an
  * attacker can hand somebody a callback URL carrying a code from the attacker's
  * own session, and the victim ends up signed in as them. A mismatch is a
- * refusal, never a retry.
+ * refusal, never a retry. First means before the service's own refusal too
+ * (2026-12-23): until the state is this tab's, nothing in the address is an
+ * answer to anything.
+ *
+ * **A refusal is said in the reader's words** (2026-12-23), as every other
+ * failure here is. The service's own, `access_denied` or an English sentence,
+ * go to the console, for whoever is asked what happened.
  *
  * The verifier is consumed either way — a failed exchange must not leave one
  * behind for a second attempt to reuse.
@@ -333,15 +342,11 @@ export async function completeSignIn(
     return kept;
   });
 
-  // The issuer's own refusal, passed through rather than paraphrased: it says
-  // things like `access_denied` that a person can act on.
-  const error = params.get('error');
-  if (error) {
-    throw new Error(params.get('error_description') || error);
-  }
-
   const state = params.get('state');
   if (!expectedState || state !== expectedState) throw new Error(tActive('login.oidc.otherTab'));
+
+  const error = params.get('error');
+  if (error) throw signInFailure('login.oidc.notCompleted', `it answered ${itsOwnWords(error, params.get('error_description'))}`);
 
   const code = params.get('code');
   if (!code) throw signInFailure('login.oidc.notCompleted', 'it sent the browser back with no authorization code');
@@ -366,9 +371,8 @@ export async function completeSignIn(
     error_description?: string;
   };
   if (!response.ok || !body.id_token) {
-    const words = body.error_description || body.error;
-    if (words) throw new Error(words);
-    throw signInFailure('login.oidc.notCompleted', `${token_endpoint} refused the exchange (${response.status})`);
+    const words = body.error ? `: ${itsOwnWords(body.error, body.error_description)}` : '';
+    throw signInFailure('login.oidc.notCompleted', `${token_endpoint} refused the exchange (${response.status})${words}`);
   }
   return body.id_token;
 }

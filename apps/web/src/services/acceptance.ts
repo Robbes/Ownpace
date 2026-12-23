@@ -40,16 +40,6 @@ export const VERSION_NOT_CURRENT = 'version_not_current';
 /** The refusal of an acceptance while the deployment asks nobody (switched off, or a text is a draft). */
 export const ACCEPTANCE_NOT_ASKED = 'acceptance_not_asked';
 
-/**
- * What `GET /api/me` says about acceptance: the state, or `null` where the
- * deployment asks nobody. A failed read throws, and is never read as "nothing
- * due" (hard rule 9).
- */
-export async function readAcceptance(): Promise<Acceptance | null> {
-  const response = await apiClient.get<{ acceptance?: Acceptance }>('/me');
-  return response.data.acceptance ?? null;
-}
-
 /** Accept the versions the screen showed, read in this language. */
 export async function acceptTexts(
   documents: ReadonlyArray<DocumentAcceptance>,

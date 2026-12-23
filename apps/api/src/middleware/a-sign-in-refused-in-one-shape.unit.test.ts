@@ -193,6 +193,7 @@ describe('authenticate: which organisation, and whether this subject is in it', 
     expect(got.body).toEqual({
       error: 'invitation_unanswered',
       message: 'You have an invitation to Acme that has not been answered yet. Accept it and this will work.',
+      messageNl: 'U bent uitgenodigd voor Acme en hebt daar nog niet op geantwoord. Doet u mee, dan werkt dit.',
     });
   });
 
@@ -206,6 +207,7 @@ describe('authenticate: which organisation, and whether this subject is in it', 
     expect(got.body).toEqual({
       error: 'invitation_unanswered',
       message: 'You have 2 unanswered invitations. Accept one and this will work.',
+      messageNl: 'U hebt 2 uitnodigingen waarop u nog niet hebt geantwoord. Doet u met één daarvan mee, dan werkt dit.',
     });
   });
 

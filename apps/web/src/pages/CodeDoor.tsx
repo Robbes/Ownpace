@@ -237,7 +237,8 @@ const CodeDoor: React.FC = () => {
   const [name, setName] = React.useState('');
   const [google, setGoogle] = React.useState<boolean | null>(null);
   const [using, setUsing] = React.useState(false);
-  const [alreadyIn, setAlreadyIn] = React.useState<KeptCode | null>(null);
+  /** The answer for an address that has access already, and the address it was said of. */
+  const [alreadyIn, setAlreadyIn] = React.useState<{ readonly kept: KeptCode; readonly email: string } | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const [letIn, setLetIn] = React.useState<{ readonly answer: LetIn; readonly email: string; readonly google: boolean } | null>(
     null,
@@ -353,7 +354,7 @@ const CodeDoor: React.FC = () => {
         setFull({ ...kept, from: 'address' });
         go('full');
       } else if (kept?.error === 'already_in') {
-        setAlreadyIn(kept);
+        setAlreadyIn({ kept, email: body.email });
       } else if (refusedCode(err)) {
         // Stopped working since step 1: refused as there, in its field.
         setRefusal(linkRefusal(err, locale, t));
@@ -573,9 +574,11 @@ const CodeDoor: React.FC = () => {
             )}
             {alreadyIn !== null && (
               <div role="alert" className="mt-6 rounded-lg border-2 border-amber-700 bg-amber-50 p-4">
-                <p className="text-lg text-gray-900">{said(alreadyIn)}</p>
+                <p className="text-lg text-gray-900">{said(alreadyIn.kept)}</p>
                 <p className="mt-2">
-                  <Link to="/login" className={QUIET}>
+                  {/* With the address: access is not an account yet, and the
+                      sign-in page offers to make one for it beside signing in. */}
+                  <Link to={registrationLink('', locale, alreadyIn.email)} className={QUIET}>
                     {t('access.backToSignIn')}
                   </Link>
                 </p>

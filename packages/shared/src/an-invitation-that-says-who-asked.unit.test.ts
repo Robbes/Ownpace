@@ -16,6 +16,10 @@
  * *Request access*, and somebody who was invited and asked as well was granted
  * an organisation of their own, and then had two.
  *
+ * And its steps are what the person meets (2026-12-23): a code from the sign-in
+ * service, as the grant mail says it, where this mail named *the confirmation
+ * email*; then the invitation's own page, by the names of its two buttons.
+ *
  * During the alpha it opens a paragraph with a welcome (in English the note's,
  * in Dutch the owner's own mail welcome of 2026-10-10) and then the facts
  * (the owner, 2026-10-04, 0131 D4's amendment), and, as the
@@ -26,6 +30,9 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { renderEvent } from './notifications.ts';
 import { addressFromRegistrationLink } from './registration-link.ts';
 
@@ -62,6 +69,32 @@ describe('the invitation mail', () => {
     );
   });
 
+  it('names the code the sign-in service mails, and the two buttons of the page that follows', () => {
+    // The mail cannot import the web app's dictionary, so it reads it: a button
+    // named by another name is one the reader looks for.
+    const strings = readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/src/i18n/strings/sign-in.ts'),
+      'utf8',
+    );
+    const named = (key: string) => [...strings.matchAll(new RegExp(`'invite\\.${key}': '([^']+)'`, 'g'))].map((m) => m[1]!);
+    const accept = named('accept');
+    const decline = named('decline');
+    expect([accept, decline], 'each button once per language').toEqual([
+      ['Join', 'Meedoen'],
+      ['Decline', 'Afwijzen'],
+    ]);
+
+    const en = renderEvent(INVITED, 'en').body;
+    expect(en).toContain('The sign-in service then mails a code to it.');
+    expect(en).toContain(`After that, choose ${accept[0]} or ${decline[0]}.`);
+    expect(en).toContain(`nothing happens unless you sign in and choose ${accept[0]}.`);
+    const nl = renderEvent(INVITED, 'nl').body;
+    expect(nl).toContain('De aanmeldservice mailt daarna een code naar dit e-mailadres.');
+    expect(nl).toContain(`Kies daarna ${accept[1]} of ${decline[1]}.`);
+    expect(nl).toContain(`er gebeurt niets tenzij u zich aanmeldt en ${accept[1]} kiest.`);
+    expect(en + nl).not.toMatch(/confirmation email|bevestigingsmail/);
+  });
+
   it.each(LOCALES)('closes with what is kept and the privacy policy, in %s', (locale) => {
     const lines = renderEvent(INVITED, locale).body.trimEnd().split('\n');
     expect(lines.at(-1)).toMatch(/Ownpace/);
@@ -70,7 +103,7 @@ describe('the invitation mail', () => {
 
   it.each(LOCALES)('says nothing happens unless they join, and does not say it holds no link, in %s', (locale) => {
     const { body } = renderEvent(INVITED, locale);
-    expect(body).toMatch(locale === 'en' ? /nothing happens unless you sign in and join/ : /er gebeurt niets tenzij/);
+    expect(body).toMatch(locale === 'en' ? /nothing happens unless you sign in/ : /er gebeurt niets tenzij/);
     // It holds one now, with their address in it, and a mail that calls itself
     // safe is what a false one says too (0177 §8).
     expect(body).not.toMatch(/no link or code|safe to forward|grants nobody|geen link of code|gerust doorsturen|geeft niemand toegang/i);

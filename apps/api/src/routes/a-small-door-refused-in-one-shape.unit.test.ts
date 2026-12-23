@@ -216,6 +216,7 @@ describe('an invitation, and the access queue', () => {
       expect(res.body, answer).toEqual({
         error: 'invitation_not_found',
         message: 'No open invitation for you at that organisation.',
+        messageNl: 'Er staat voor u geen uitnodiging open bij die organisatie.',
       });
     }
   });

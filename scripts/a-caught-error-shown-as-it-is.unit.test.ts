@@ -16,13 +16,14 @@
  * THE RULE. Every tracked `.ts` and `.tsx` file under `apps/web/src/pages` and
  * `apps/web/src/components` that is no test is parsed. A caught error is a
  * `catch`'s variable; the parameter of a `.catch(…)`, of a `.then(…)`'s second
- * function or of an `onError`; a parameter typed `unknown` or `Error`; the
- * `.error` of a query or a mutation; and a name given to one of those. A spot
- * is `.message` read from it, however deep (`err.response?.data?.message` is
- * the English of a refusal whose Dutch stands beside it), or taken out of it by
- * name, and the error itself turned into text (`String(err)`, `${err}`). Each
- * file with spots is in PLACES with their number and why it may. One more, one
- * fewer, or a file not listed fails.
+ * function or of an `onError`; a parameter or a component's prop typed
+ * `unknown` or `Error`; the `.error` of a query or a mutation; and a name given
+ * to one of those, also by taking it out: `const { error } = useQuery(…)`. A
+ * spot is `.message` read from it, however deep (`err.response?.data?.message`
+ * is the English of a refusal whose Dutch stands beside it), or taken out of it
+ * by name, and the error itself turned into text (`String(err)`, `${err}`).
+ * Each file with spots is in PLACES with their number and why it may. One more,
+ * one fewer, or a file not listed fails.
  *
  * WHAT IT DOES NOT SEE. An error handed to a function of another module, which
  * may do the same there: `services/` is where reading an error belongs.
@@ -82,8 +83,77 @@ function takesAFailure(fn: ts.Node): boolean {
   return (method === 'catch' && parent.arguments[0] === fn) || (method === 'then' && parent.arguments[1] === fn);
 }
 
+/** `type`, or a part of it where it is a union, is that of a caught error. */
+const isAFailureType = (type: ts.TypeNode | undefined): boolean =>
+  type !== undefined &&
+  (ts.isUnionTypeNode(type)
+    ? type.types.some(isAFailureType)
+    : type.kind === ts.SyntaxKind.UnknownKeyword || (ts.isTypeReferenceNode(type) && type.typeName.getText() === 'Error'));
+
+/** What a type has, where it is written out, or is an interface or an alias of the same file. */
+function membersOf(type: ts.TypeNode | undefined): readonly ts.TypeElement[] {
+  if (!type) return [];
+  if (ts.isTypeLiteralNode(type)) return type.members;
+  if (ts.isIntersectionTypeNode(type)) return type.types.flatMap(membersOf);
+  if (!ts.isTypeReferenceNode(type)) return [];
+  const name = type.typeName.getText();
+  for (const s of type.getSourceFile().statements) {
+    if (ts.isInterfaceDeclaration(s) && s.name.text === name) return s.members;
+    if (ts.isTypeAliasDeclaration(s) && s.name.text === name) return membersOf(s.type);
+  }
+  return [];
+}
+
+/** The type of a prop taken out of `parameter` by name: from its own annotation, or from `React.FC<…>` on the component. */
+function propType(parameter: ts.ParameterDeclaration, prop: string): ts.TypeNode | undefined {
+  let type = parameter.type;
+  const { parent: fn } = parameter;
+  if (!type && isFunction(fn) && ts.isVariableDeclaration(fn.parent)) {
+    const { type: component } = fn.parent;
+    if (component && ts.isTypeReferenceNode(component)) type = component.typeArguments?.[0];
+  }
+  const member = membersOf(type).find((m) => m.name?.getText() === prop);
+  return member && ts.isPropertySignature(member) ? member.type : undefined;
+}
+
+/** The names a value is taken out by, outermost first, and what it is taken out of. A place in a list has no name. */
+function takenOutBy(el: ts.BindingElement): { path: string[]; of: ts.Node } {
+  const path: string[] = [];
+  let at: ts.Node = el;
+  while (ts.isBindingElement(at)) {
+    const named = ts.isObjectBindingPattern(at.parent) && !at.dotDotDotToken;
+    path.unshift(named ? (at.propertyName ?? at.name).getText() : '[]');
+    at = at.parent.parent;
+  }
+  return { path, of: at };
+}
+
+/**
+ * How deep in a caught error a value taken out by name was: 0 is the error
+ * itself (`const { error } = useQuery(…)`), 1 and more is something read out of
+ * one (`const { response } = err`). Undefined when it is out of none.
+ */
+function depthInAFailure(el: ts.BindingElement, seen: ReadonlySet<ts.Node>): number | undefined {
+  const { path, of } = takenOutBy(el);
+  if (ts.isParameter(of)) {
+    if (takesAFailure(of.parent) || isAFailureType(of.type)) return path.length;
+    return isAFailureType(propType(of, path[0]!)) ? path.length - 1 : undefined;
+  }
+  if (!ts.isVariableDeclaration(of) || !of.initializer) return undefined;
+  if (isAFailure(of.initializer, true, seen)) return path.length;
+  return path[0] === 'error' ? path.length - 1 : undefined;
+}
+
+/** The names a declaration gives, each with the node that gives it: one, or those of a pattern. */
+function namesOf(name: ts.BindingName, declaration: ts.Node): (readonly [string, ts.Node])[] {
+  if (ts.isIdentifier(name)) return [[name.text, declaration]];
+  return name.elements.flatMap((el) => (ts.isBindingElement(el) ? namesOf(el.name, el) : []));
+}
+
 /** The node that gives `name` its meaning at `from`, the nearest one outwards; undefined for an import or a global. */
 function declarationOf(name: string, from: ts.Node): ts.Node | undefined {
+  const given = (declarations: readonly (ts.VariableDeclaration | ts.ParameterDeclaration)[]): ts.Node | undefined =>
+    declarations.flatMap((d) => namesOf(d.name, d)).find(([n]) => n === name)?.[1];
   for (let at: ts.Node = from; at.parent; at = at.parent) {
     const scope = at.parent;
     if (ts.isCatchClause(scope) && scope.variableDeclaration && at === scope.block) {
@@ -91,13 +161,13 @@ function declarationOf(name: string, from: ts.Node): ts.Node | undefined {
       if (ts.isIdentifier(caught) && caught.text === name) return scope.variableDeclaration;
     }
     if (ts.isFunctionLike(scope)) {
-      const parameter = scope.parameters.find((p) => ts.isIdentifier(p.name) && p.name.text === name);
+      const parameter = given([...scope.parameters]);
       if (parameter) return parameter;
     }
     if (ts.isBlock(scope) || ts.isSourceFile(scope) || ts.isCaseOrDefaultClause(scope)) {
       for (const statement of scope.statements) {
         if (!ts.isVariableStatement(statement)) continue;
-        const found = statement.declarationList.declarations.find((d) => ts.isIdentifier(d.name) && d.name.text === name);
+        const found = given([...statement.declarationList.declarations]);
         if (found) return found;
       }
     }
@@ -119,11 +189,10 @@ function isAFailure(e: ts.Expression, within: boolean, seen: ReadonlySet<ts.Node
   if (!ts.isIdentifier(at)) return false;
   const declared = declarationOf(at.text, at);
   if (!declared || seen.has(declared)) return false;
-  if (ts.isParameter(declared)) {
-    if (takesAFailure(declared.parent)) return true;
-    const { type } = declared;
-    if (!type) return false;
-    return type.kind === ts.SyntaxKind.UnknownKeyword || (ts.isTypeReferenceNode(type) && type.typeName.getText() === 'Error');
+  if (ts.isParameter(declared)) return takesAFailure(declared.parent) || isAFailureType(declared.type);
+  if (ts.isBindingElement(declared)) {
+    const depth = depthInAFailure(declared, new Set([...seen, declared]));
+    return depth !== undefined && (depth === 0 || within);
   }
   if (!ts.isVariableDeclaration(declared)) return false;
   if (ts.isCatchClause(declared.parent)) return true;
@@ -145,9 +214,7 @@ export function ownWordsOf(file: string, text: string): Spot[] {
     else if (ts.isCallExpression(n) && n.expression.getText(sf) === 'String' && n.arguments[0]) {
       if (isAFailure(n.arguments[0], false)) add(n);
     } else if (ts.isTemplateSpan(n) && isAFailure(n.expression, false)) add(n.expression);
-    else if (ts.isVariableDeclaration(n) && ts.isObjectBindingPattern(n.name) && n.initializer && isAFailure(n.initializer, true)) {
-      if (n.name.elements.some((el) => (el.propertyName ?? el.name).getText(sf) === 'message')) add(n);
-    }
+    else if (ts.isBindingElement(n) && takenOutBy(n).path.at(-1) === 'message' && (depthInAFailure(n, new Set()) ?? 0) > 0) add(n);
     ts.forEachChild(n, visit);
   };
   visit(sf);
@@ -176,6 +243,18 @@ describe('a caught error shown as it is (2026-12-23)', () => {
       // The English of a refusal, with its Dutch left behind.
       'async () => { try { await go(); } catch (err) { const data = (err as Failed).response?.data; setError(data?.message); } };',
       'const A = ({ err }: { err: string }) => { const f = (err: unknown) => (err as Refused).response!.data!.message; };',
+      // Taken out by name where the query, the mutation or the prop is read.
+      'const A = () => { const { data, error } = useQuery(q); return <p>{error.message}</p>; };',
+      'const A = () => { const { error: usageError } = useQuery(q); return <p>{(usageError as Error).message}</p>; };',
+      'const A = () => { const { error } = useQuery(q); return <p>{String(error)}</p>; };',
+      'const A = () => { const { error: { message } } = useQuery(q); return <p>{message}</p>; };',
+      'async () => { try { await go(); } catch (err) { const { response } = err as Refused; setError(response.data.message); } };',
+      'async () => { try { await go(); } catch (err) { const { response: { data: { message } } } = err as Refused; setError(message); } };',
+      'void go().catch(({ message }) => setError(message));',
+      'const A = ({ error }: { error: unknown }) => <p>{`It failed: ${error}`}</p>;',
+      'const A: React.FC<{ title: string; error: Error | null }> = ({ title, error }) => <p>{error?.message}</p>;',
+      'interface Props { readonly cause?: Error }\nconst A: React.FC<Props> = ({ cause }) => <p>{cause?.message}</p>;',
+      'type Props = { cause: unknown };\nfunction A({ cause: why }: Props) { return <p>{(why as Error).message}</p>; }',
     ];
     for (const source of bad) expect(ownWordsOf('fixture.tsx', source), source).toHaveLength(1);
     const fine = [
@@ -188,6 +267,12 @@ describe('a caught error shown as it is (2026-12-23)', () => {
       // The nearest declaration is the one that counts.
       'async () => { try { await go(); } catch (err) { log(err); } return items.map((err: Row) => err.message); };',
       "const s = 'err.message'; // err.message",
+      // Taken out by name, and no failure, or read as it should be.
+      'const A = () => { const { data, error } = useQuery(q); return <p>{serverMessage(error)}{data.message}</p>; };',
+      'const A = ({ error }: { error: string }) => <p>{`${error}`}</p>;',
+      'const A: React.FC<{ error?: string | null }> = ({ error }) => <p>{String(error)}</p>;',
+      "const A = () => { const [error, setError] = useState<string | null>(null); return <p>{`${error}`}</p>; };",
+      'const A = () => { const { message } = useQuery(q).data; return <p>{message}</p>; };',
     ];
     for (const source of fine) expect(ownWordsOf('fixture.tsx', source), source).toHaveLength(0);
   });

@@ -25,7 +25,16 @@ import {
 } from '@openmig/ledger';
 import { platformOperator, tenantMember } from '@openmig/managed/schema-managed';
 import { isPersonLinkToken, verifyPersonLink } from '@openmig/managed';
-import { LINK_CHECK_UNAVAILABLE, LINK_REFUSAL, NOT_A_MEMBER, log, messagePair, withoutTrailing } from '@openmig/shared';
+import {
+  INVITATION_UNANSWERED,
+  LINK_CHECK_UNAVAILABLE,
+  LINK_REFUSAL,
+  NOT_A_MEMBER,
+  log,
+  messagePair,
+  withoutTrailing,
+  type Bilingual,
+} from '@openmig/shared';
 import { IN_MORE_THAN_ONE } from '../one-organisation.ts';
 import { configurationFault, serverFault } from '../server-fault.ts';
 import { writeRefusal, type DoorFields, type Refusal } from '../write-refusal.ts';
@@ -122,6 +131,23 @@ const INVALID_TOKEN = {
  * holds the two sides to the one constant, said at both of its sites.
  */
 const NO_MEMBERSHIP = { error: NOT_A_MEMBER, message: 'No active membership for this tenant' } as const;
+
+/** To somebody in no organisation yet whose answer to one or more is waited for. */
+function waitsForAnAnswer(waiting: ReadonlyArray<{ readonly name: string }>): Bilingual {
+  if (waiting.length === 1) {
+    const { name } = waiting[0]!;
+    return {
+      en: `You have an invitation to ${name} that has not been answered yet. Accept it and this will work.`,
+      nl: `U bent uitgenodigd voor ${name} en hebt daar nog niet op geantwoord. Doet u mee, dan werkt dit.`,
+    };
+  }
+  return {
+    en: `You have ${waiting.length} unanswered invitations. Accept one and this will work.`,
+    nl:
+      `U hebt ${waiting.length} uitnodigingen waarop u nog niet hebt geantwoord. ` +
+      'Doet u met één daarvan mee, dan werkt dit.',
+  };
+}
 
 export interface JwtPayload {
   sub: string;
@@ -1328,16 +1354,9 @@ export async function authenticate(
       const waiting = await pendingInvitations(payload.sub, payload.email, payload.email_verified);
       if (waiting.length > 0) {
         // Its own code: no dead session, which the web signs out on
-        // `not_a_member`, but somebody with a button to press.
-        writeRefusal(res, 403, {
-          error: 'invitation_unanswered',
-          message:
-            waiting.length === 1
-              ? `You have an invitation to ${waiting[0]!.name} that has not been answered yet. ` +
-                'Accept it and this will work.'
-              : `You have ${waiting.length} unanswered invitations. ` +
-                'Accept one and this will work.',
-        });
+        // `not_a_member`, but somebody with a button to press. The web opens
+        // the page that has it (`apps/web/src/services/api.ts`).
+        writeRefusal(res, 403, { error: INVITATION_UNANSWERED, ...messagePair(waitsForAnAnswer(waiting)) });
         return;
       }
     }

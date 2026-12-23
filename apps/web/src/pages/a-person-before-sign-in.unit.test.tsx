@@ -192,13 +192,13 @@ const BEFORE_SIGN_IN = {
   callbackNoOrganisation: async () => {
     me.answer = () =>
       Promise.resolve({ userId: 'sub-1', email: 'tester@example.test', tenants: [], invitations: [] });
-    mount('/auth/callback', <AuthCallback />);
+    mount('/auth/callback?code=c&state=s', <AuthCallback />);
     await waitFor(() => expect(document.querySelector('a[href^="/request-access"]')).not.toBeNull());
   },
   /** A sign-in that did not complete. */
   callbackFailed: async () => {
     signIn.answer = () => Promise.reject(new Error('The sign-in did not start in this browser tab.'));
-    mount('/auth/callback', <AuthCallback />);
+    mount('/auth/callback?code=c&state=s', <AuthCallback />);
     await screen.findByRole('alert');
   },
   /** Signed in, outside `Layout` (0099), with nothing waiting. */

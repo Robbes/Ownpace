@@ -4,6 +4,24 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: an invitation leads on (T4), for alpha.42.** Three places where somebody who was
+invited stood still, found when the first screens were read a second time:
+
+- *Signed in, not answered, and then the app.* The API refuses every page for somebody whose only
+  tie is an open invitation (403 `invitation_unanswered`), and the app showed that refusal, in
+  English, wherever they went. It opens *Invitations* now, and the refusal is in both languages for
+  whoever reads it elsewhere.
+- *An invitation that is gone.* Answered in another window, or withdrawn, it stayed on the page with
+  buttons that could only fail. After the API's 404 the page reads the list again: somebody who
+  joined elsewhere goes on as after *Join*, a second *Decline* counts as one, and otherwise the
+  page says what is so and offers the way on.
+- *The mail's steps* are the ones a person meets: the sign-in service mails a code, as the mail that
+  grants access says it, where this one spoke of a confirmation email; then *Join* or *Decline*, by
+  the buttons' own names, which the mail's test reads from the page's words.
+
+A membership that is suspended counts as one, so an invitation cannot be joined beside it; that was
+so, and has a case of its own now.
+
 **2026-12-23: *Join* does not add a second organisation.** The web app cannot let a person choose
 between two, so whoever joined a second one could open neither (0093's Status). Accepting is
 refused now when the account is in an organisation already: 409 `already_in_an_organisation`,

@@ -11,6 +11,8 @@
  *
  *  - the sign-in page says it, in the reader's language, and only after a
  *    sign-in that ended: not to somebody who signed out, or who never was in;
+ *    and it says that what was not saved is to be filled in again, because the
+ *    page comes back without it;
  *  - whoever signs in again comes back to the page they were on, its query and
  *    its place on the page too, by either door of the sign-in page; an open
  *    invitation is still asked first;
@@ -103,8 +105,8 @@ function open(path: string, locale: Locale = 'en'): void {
   );
 }
 const ENDED = {
-  en: 'Your sign-in has ended: please sign in again.',
-  nl: 'Uw aanmelding is verlopen: meld u opnieuw aan.',
+  en: 'Your sign-in has ended: please sign in again. Anything you had not saved yet has to be filled in again.',
+  nl: 'Uw aanmelding is verlopen: meld u opnieuw aan. Wat u nog niet had opgeslagen, vult u opnieuw in.',
 } as const;
 
 beforeEach(() => {
@@ -239,6 +241,10 @@ describe('only a page of this app', () => {
       '//evil.example/mappings',
       '/\\evil.example',
       '/\t/evil.example',
+      // Read by the browser as this site's, and then written back as another's.
+      '/.//evil.example',
+      '/mappings/..//evil.example',
+      '/mappings/%2e%2e//evil.example',
       '\\\\evil.example',
       'javascript:alert(1)',
       'mappings',
