@@ -7,15 +7,15 @@
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
 
-  PROPOSED, NOT YET THE OWNER'S WORD (written 2026-12-22, for workplan 0158 T2): still 1.0,
-  edited in place, in both languages. §5's paragraph after the table says that the app keeps the
-  sign-in in one cookie of its own, `__Host-ownpace-session`, sent to the app alone and ending at
-  sign-out or when the sign-in ends, after a day at most, and keeps only the language and a few
-  choices in the browser's storage; the website still sets none. Why: from T2 the API sets that
-  cookie (`apps/api/src/routes/session.ts`) and the app no longer keeps the token in the browser's
-  storage. The words, whether the number stays 1.0, and whether §13's notice applies are the
-  owner's, before the pull request merges; this entry then quotes the owner. The Last updated line
-  moved to 2026-12-23, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
+  Still 1.0, edited in place on 2026-12-23, in both languages, on the owner's word that day
+  (workplan 0158 T2). Asked to read §5's new paragraph and whether the number moves, the owner
+  answered: "1: yes" and "2: no, keep 1.0". So §5's paragraph after the table says that the app
+  keeps the sign-in in one cookie of its own, `__Host-ownpace-session`, sent to the app alone and
+  ending at sign-out or when the sign-in ends, after a day at most, and keeps only the language and
+  a few choices in the browser's storage; the website still sets none. Why: from T2 the API sets
+  that cookie (`apps/api/src/routes/session.ts`) and the app no longer keeps the token in the
+  browser's storage. Under 1.0 the words apply from publication. The Last updated line moved to
+  2026-12-23, in both languages; ACCEPTED_WORDS re-pins both files under 1.0.
 
   Still 1.0, edited in place on 2026-12-21, in both languages, on the owner's word that day. Having
   read the new Dutch of the changes of 2026-12-19, the owner answered: "Row 17 – privacy §5

@@ -50,9 +50,8 @@ API. What holds T2: `apps/api/src/the-sign-in-in-a-cookie.unit.test.ts`,
 WITH A COOKIE NO SCRIPT CAN READ* (in Chromium, over the built bundle: the cookie kept and sent,
 the screen's data back on it, nothing a script reads), and
 `scripts/the-privacy-text-names-the-sign-in-cookie.unit.test.ts`. Privacy §5's new words, in
-both languages, are in the pull request as proposed and are not yet the owner's: the words,
-whether the number stays 1.0, and §13's notice are the owner's before it merges, after E2E
-(managed) on the branch and one sign-in on the OTA stack.
+both languages, are the owner's of 2026-12-23 (*"1: yes"*, and *"2: no, keep 1.0"*): still 1.0,
+edited in place. It merges after E2E (managed) on the branch and one sign-in on the OTA stack.
 
 **2026-12-19: T2 planned now, to be built in alpha.35.** The sign-in token in a cookie no script
 can read was put to the owner on 2026-12-19, as item 11 of a numbered list of what blocked work,

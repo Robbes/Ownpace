@@ -6,10 +6,10 @@
   texts. A change of words after the first tester accepts takes a new number again: 1.1, 1.2,
   and so on. Until then the words are edited in place under 1.0 (the owner, 2026-10-21: "no-one
   accepted the terms so far, so keep them on version 1.0").
-  PROPOSED, NOT YET THE OWNER'S WORD (written 2026-12-22, workplan 0158 T2): still 1.0, edited
-  in place: §5 says that the app keeps the sign-in in één eigen cookie, `__Host-ownpace-session`,
-  and only the language and a few choices in the browser's storage. privacy.md's briefing has why,
-  and what the owner decides before it merges.
+  Still 1.0, edited in place on 2026-12-23 (the owner, that day: "1: yes" and "2: no, keep 1.0";
+  workplan 0158 T2): §5 says that the app keeps the sign-in in één eigen cookie,
+  `__Host-ownpace-session`, and only the language and a few choices in the browser's storage.
+  privacy.md's briefing has why.
   Still 1.0, edited in place on 2026-12-21 (the owner, that day, having read the new Dutch: "Row
   17 – privacy §5 (automated decisions): change 'mens' into 'medewerker'. Other texts: ok, go with
   that."): §5 says that een medewerker decides every request for access made without a code. The

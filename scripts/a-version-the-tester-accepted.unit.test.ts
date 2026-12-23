@@ -237,11 +237,10 @@ const ACCEPTED_WORDS: Readonly<Record<string, string>> = {
   // Re-pinned on 2026-12-21, in both languages, when the owner, having read the new Dutch, had §5's
   // "een mens" become "een medewerker" (verbatim: "change 'mens' into 'medewerker'. Other texts: ok,
   // go with that."). Nobody had accepted any version.
-  // Re-pinned in workplan 0158 T2's pull request, PROPOSED AND NOT YET THE OWNER'S WORD: §5 says
-  // that the app keeps the sign-in in one cookie of its own, `__Host-ownpace-session`, and only the
-  // language and a few choices in the browser's storage; the Last updated line moved to 2026-12-23,
-  // in both languages. Whether the words stay under 1.0 is the owner's, before it merges, and this
-  // comment then quotes the owner.
+  // Re-pinned on 2026-12-23, in both languages, for workplan 0158 T2, on the owner's word that day
+  // ("1: yes" to §5's new paragraph, and "2: no, keep 1.0"): §5 says that the app keeps the sign-in
+  // in one cookie of its own, `__Host-ownpace-session`, and only the language and a few choices in
+  // the browser's storage; the Last updated line moved to 2026-12-23, in both languages.
   'privacy.md@1.0': '3ca2abc565d889ec29b49cd264f3dc8070ff3441a78220fba4d5346b7f384771',
   'privacy.nl.md@1.0': 'd64216dc68dd69ef4dad107f60cc13a36a6c456bc5bd94b0e9a934359edffd3a',
   // TERMS RE-PINNED UNDER 1.0 on 2026-12-06 (the owner, verbatim: "We have no users yet, so text
