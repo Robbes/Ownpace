@@ -4,6 +4,25 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: the settings behind published sentences are held to them, and two promises get their
+steps (T6).** Not merged.
+
+- **The settings.** `OWNPACE_STAGE`, `BACKUP_RETENTION_DAYS`, `LEDGER_RETENTION_DAYS` and
+  `ZAMMAD_URL` make sentences of privacy §4.5 and §9 true or not, and nothing read them after they
+  were typed. The code knows one word for the stage, so a mistyped one ends the Alpha's rules
+  without a sound: nobody is asked to accept the texts, and new first copies wait at a ceiling.
+  `deploy/compose/settings-check.sh` compares what live's api and worker run with against
+  `privacy.md` and `privacy.nl.md` of the checkout: the numbers are the texts' own, in both
+  languages, and a sentence it no longer finds is a failure and never agreement. It is the daily
+  duty `settings` and the line `settings` of `deploy-check.sh after` (0187). It names a setting and
+  never its value. `scripts/a-setting-behind-a-published-sentence.unit.test.ts` runs it on the
+  repository's own texts, so a pull request that rewords one of those sentences fails there first,
+  and holds each *ok* to the code's own reader of that setting.
+- **The support mailbox** (privacy §9, *"and then 6 months more"*) had no step. The operator runbook
+  has one: once a month, what goes when, the trash included, and the testers' list 6 months after
+  the end of the Alpha, which `docs/ending-the-alpha.md` now names too. It stays by hand.
+- **A request for what we hold about a person** (privacy §10) has its queries: 0155's Status.
+
 **2026-12-23: the demo's scripts refuse live's checkout, run by hand too.** The follow-up of
 2026-09-29 (*Not on live, as far as the scripts go*, below) is built, for all four scripts that make
 the demo rather than the one it named: `setup-managed-demo.sh`, `seed-managed.sh`,

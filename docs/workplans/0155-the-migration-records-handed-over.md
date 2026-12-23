@@ -2,7 +2,29 @@
 
 > **In one line:** An export of a customer's migration records — what was copied, what could not be, and why — plus what we hold about a person, made by the operator on request and later in the app, delivered and then deleted, as terms §11, DPA §10 and privacy §10 promise.
 
-## Status — 2026-10-16 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: T4 by hand, written down and held to the schema.** Not merged. Privacy §10 promises
+what we hold about a person to anybody who asks for their own. T0's last paragraph answered it
+with *"answer it by hand from those tables"* and named four, while some forty hold something about
+somebody. `docs/operator-runbook.md`, *What we hold about a person, on request*, now has a query for
+each kind of record, one CSV each in T1's form: their request, memberships and accepted texts,
+recommendations, them as somebody whose accounts are moved (accounts, links, wrong tries, access
+given, addresses that change), accounts and shares and lists that name them, their organisation's
+invoice details, what their id stands under as done, the audit log's lines by or about them with
+only the fields that name them, and privacy §4.5's support log. A last question counts, for every
+table there is, the rows that name them, so a text in somebody else's migration is answered with a
+number and never sent. Beside it: the sign-in service's history (when and what, no content), and
+where to look by hand. It asks by address and by the sign-in id, refuses what is not an address, and
+says *NOT READ*, never *nothing*, when a question fails.
+`scripts/a-person-who-asks-what-we-hold.unit.test.ts` runs every query on both migration chains, for
+three people beside a stranger with look-alike addresses, and fails when a table of either chain is
+in no query and on no list; it runs T0's queries too, which had no guard. **Proved** as T0 was, with
+`psql` and the runbook's own blocks pasted, through packing and deletion. Left for T4 itself: the
+command, `--about`. The sign-in service's query names only columns that a query of 2026-09-28 read on
+a real one (0135 open question 11); no test can run it, since that database is not ours. What a
+session there keeps of the browser and the IP address is still to check (0139, 2026-10-15), so no
+query gives it.
 
 **2026-10-16: T0 done.** `docs/operator-runbook.md`, *Tenant offboarding*, now opens with *An
 export on request*: before the purge (with a window of 0, before `operator.sh close`, and a
@@ -60,7 +82,7 @@ whichever comes first.
 | T1 One builder for the migration records | 📋 **Proposed** | §3. Per migration: every item, its outcome in words, and the reason when it was not copied. One CSV per migration beside the completion report, which already exists. A pure builder in `packages/shared`, a reader beside `confirmed-list-read.ts`. |
 | T2 The operator's command | 📋 **Proposed** | §3. `operator.sh export <tenant-id> --by <subject> --reference <request>`: the whole organisation, into one file in a directory of its own on the machine, recorded in the audit log. Reads as `app_user`, through T1's reader. Works on a closed organisation until its purge. |
 | T3 Delivery, and deletion after delivery | 📋 **Proposed** | §3. Sent to the account holder's address on record, then deleted from the machine. A daily backstop deletes any export older than 7 days, and the purge deletes any that is left. |
-| T4 What we hold about a person | 📋 **Proposed** | §3. Privacy §10 and §4.5: the request for access, the membership, the audit log's lines about them, and what the support log records about their organisation, as a second part of T2's file. |
+| T4 What we hold about a person | 🔨 **by hand, written 2026-12-23**, with its guard (Status); the command 📋 **Proposed** — *was:* 📋 **Proposed** | §3. Privacy §10 and §4.5: the request for access, the membership, the audit log's lines about them, and what the support log records about their organisation, as a second part of T2's file. |
 | T5 The owner downloads it in the app | 📋 **Proposed** | §3. One button for the organisation's owner, on the same builder. After T2, and not before the first invitation. |
 | T6 The texts say where the file goes | 📋 **Proposed**; the pointers ✅ **done 2026-09-28** (the DPA and terms briefings, the comment beside DPA §10, `site/legal/README.md`) | §3. A row in privacy §9 for an export we made and sent, both languages. |
 

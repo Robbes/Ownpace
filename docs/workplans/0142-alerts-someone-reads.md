@@ -4,6 +4,28 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: an erasure that is overdue is told, and the summary says three things more.**
+Not merged; for the release after T4's. Three facts the machine knew reached nobody.
+
+- **An erasure that is overdue**, every ten minutes. Privacy §9 promises a day. The hourly purge
+  (0085) that failed on an organisation, or held back because of a pass it could not ask about, said
+  so in the worker's log only. `box-checks.sh` asks, by the purge's own condition, which closed
+  organisations are still there two hours after their day. Each is told once, by its id, in
+  *Erasure overdue*; another one is told whatever the count; *Erasures up to date* follows when none
+  is left. Two hours, because the purge runs every hour and a deploy's window can take one run. A
+  hold does not stop the purge, so it does not silence this. A rollback makes what it brought back
+  due from that moment, so the purge has its turn first there too.
+- **The daily summary** says how many were erased in the last 24 hours, with the section of the
+  runbook that has the two steps by hand; whether a hold on new passes is on, and since when; and
+  what the new duty `images` (0143 T7) removed. The overdue ones are counted there too, never named.
+- **Live's daily duties are ten:** `settings` (0139) and `images`. The service's `TimeoutStartSec`
+  goes from 170 to 210 minutes, so the unit is copied again after the deploy that brings it (the
+  bring-up guide's *After a deploy that changed the units*).
+- **Guards.** `a-disk-that-says-it-is-filling` gains 19 cases, one of which holds the question to the
+  purge's own SQL; `a-runbook-for-every-alert` holds the two new rows; `a-duty-the-gate-used-to-do`
+  the two duties. The three new statements also ran on a real Postgres with both chains. Nothing ran
+  against live.
+
 **2026-12-23: the clock watch fails without the client secret's date, and says when the outside
 probe has gone stale.** `clock-watch.yml` read the Microsoft Entra client secret's date only once
 the owner had recorded it; without one, each day's run noted *no date* and was green. No date fails

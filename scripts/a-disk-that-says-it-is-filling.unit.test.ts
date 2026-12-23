@@ -26,7 +26,8 @@
  *     on Docker's filesystem and on live's persisted directory, and the age of
  *     the duties' last pass (the dead man's switch), and once a day sends a
  *     summary of numbers. Since 0142 T4 it also watches whether live's jobs are
- *     taken, and whether clients wait in its pooler.
+ *     taken, and whether clients wait in its pooler; since 2026-12-23, whether
+ *     an organisation that was closed is still there after its day.
  *
  * WHAT IS ASSERTED.
  *
@@ -99,6 +100,22 @@
  *   console's own pool is never counted. The summary counts the jobs, the jobs
  *   that failed by queue, and `app_event`'s warnings and errors by level and
  *   event, in the code's own words only.
+ *
+ *   An erasure that is overdue (privacy §9; workplans 0085 and 0142), every
+ *   run. Until 2026-12-23 a purge that failed on an organisation, or that a
+ *   pass it could not ask about held back, was a line in the worker's log and
+ *   nowhere else, while the day that person was promised went by. Now a closed
+ *   organisation still there two hours after its day, by the purge's own
+ *   condition, is one message with its id, a second run sends nothing, another
+ *   one is told again, and none left is one more. An answer it cannot read is a
+ *   NOT DONE, never a message and never "0". Its id is in that message only:
+ *   the summary counts, and so does the journal.
+ *
+ *   And the summary's other lines of that day: the organisations erased in the
+ *   last 24 hours, because two steps by hand follow each; whether a hold on new
+ *   passes is on, and since when, because one left on stops every migration and
+ *   told nobody; and what the daily duty `images` removed, from the record it
+ *   leaves. None is "none", and what cannot be read is "not read".
  *
  * The units themselves, and the record `box-duties.sh` writes, are asserted in
  * `a-duty-the-gate-used-to-do.unit.test.ts`, beside the duties' own; the rows
@@ -282,6 +299,15 @@ case "$1" in
       *-postgres)
         if [[ "$sql" == *pg_database_size* ]]; then
           printf 'openmigrate 1288490188\\npostgres 7655727\\nzitadel 268435456\\n'
+        elif [[ "$sql" == *"interval '2 hours'"* ]]; then
+          [ -z "\${STUB_OVERDUE_FAIL:-}" ] || { echo 'psql: ERROR:  relation "tenant_closure" does not exist' >&2; exit 1; }
+          echo "\${STUB_OVERDUE-yes|0|0|-}"
+        elif [[ "$sql" == *erasure_record* ]]; then
+          [ -z "\${STUB_ERASED_FAIL:-}" ] || { echo 'psql: ERROR:  relation "erasure_record" does not exist' >&2; exit 1; }
+          echo "\${STUB_ERASED-yes|0}"
+        elif [[ "$sql" == *platform_pause* && "$sql" != *pgboss* ]]; then
+          [ -z "\${STUB_HOLD_FAIL:-}" ] || { echo 'psql: ERROR:  relation "platform_pause" does not exist' >&2; exit 1; }
+          echo "\${STUB_HOLD-yes|0|-|0}"
         elif [[ "$sql" == *tenant_closure* ]]; then
           [ -z "\${STUB_PURGE_FAIL:-}" ] || { echo 'psql: ERROR:  relation "tenant_closure" does not exist' >&2; exit 1; }
           echo "\${STUB_PURGE-yes|0}"
@@ -864,14 +890,16 @@ describe('one summary a day, numbers only', () => {
       expect(r.out).toContain(`tried again from ${iso(NOW + HOUR)}`);
       expect(told(s)).toEqual([]);
       expect(calls(s, 'docker').filter((l) => l.startsWith('docker system'))).toEqual([]);
-      // Only the ten-minute checks ask: the jobs, and the pooler.
+      // Only the ten-minute checks ask: the overdue erasures, the jobs, and the pooler.
       expect(calls(s, 'docker').filter((l) => l.startsWith('docker exec')).map((l) => l.split(' ')[3])).toEqual([
+        'id-ownpace-live-postgres',
         'id-ownpace-live-postgres',
         'id-ownpace-live-pgbouncer',
       ]);
       const asked = readFileSync(s.sqlLog, 'utf8');
+      expect(asked).toContain("interval '2 hours'");
       expect(asked).toContain('platform_pause');
-      for (const summarys of ['pg_database_size', 'tenant_closure', "state = 'failed'", "level = 'error'", 'FROM run_event']) {
+      for (const summarys of ['pg_database_size', "t.status = 'deleting'", 'erasure_record', 'min(started_at)', "state = 'failed'", "level = 'error'", 'FROM run_event']) {
         expect(asked, summarys).not.toContain(summarys);
       }
     }
@@ -931,7 +959,7 @@ describe('one summary a day, numbers only', () => {
     expect(line).toContain('operator runbook, "An organisation the purge passes by"');
     // It asked for a count, and nothing that names an organisation.
     const sql = readFileSync(s.sqlLog, 'utf8');
-    const asked = sql.split('\n-- ').find((q) => q.includes('tenant_closure')) ?? '';
+    const asked = sql.split('\n-- ').find((q) => q.includes("t.status = 'deleting'")) ?? '';
     expect(asked).toMatch(/count\(\*\)/);
     expect(asked).not.toMatch(/t\.id::|AS tenant_id|string_agg|array_agg|json_agg/);
   });
@@ -1043,6 +1071,236 @@ describe('one summary a day, numbers only', () => {
     ]);
     expectNothingIdentifying(readFileSync(s.told, 'utf8'), 'what it sent');
     expectNothingIdentifying(first.out + second.out, 'what it printed');
+  });
+});
+
+// ===========================================================================
+// An erasure that is overdue, and the summary's other lines of 2026-12-23
+// ===========================================================================
+
+/** Ids of organisations: what the purge's own lines in the worker's log carry. */
+const [ONE, TWO, THREE] = [1, 2, 3].map((n) => `d0000000-0000-4000-8000-00000000000${n}`) as [string, string, string];
+const lineOf = (body: string, start: string): string => body.split('\n').find((l) => l.trim().startsWith(start))?.trim() ?? '';
+
+describe('an erasure that is overdue: one message for each organisation, one when none is left (privacy §9)', () => {
+  const remembered = (s: Stage): string => {
+    const f = join(s.persist, 'box-checks', 'purge');
+    return existsSync(f) ? readFileSync(f, 'utf8').trim() : '(no file)';
+  };
+  const at = (n: number): Record<string, string> => ({ STUB_NOW: String(NOW + n * 600) });
+
+  it('one closed organisation two hours past its day is one message with its id; again is none; another one is told; one gone is none; none left is one more', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, [], { STUB_OVERDUE: `yes|1|26|${ONE}` });
+    expect(r.status, r.out).toBe(0);
+    expect(told(s).map((m) => `${m.name}: ${m.detail}`)).toEqual(['Erasure overdue: 1 closed and not erased, the oldest 26 hours past its day']);
+    const { body } = told(s)[0]!;
+    expect(body).toContain(`\n  ${ONE}\n`);
+    expect(body).toContain("logs --since 3h worker 2>&1 | grep -F '[purge]'");
+    expect(body).toContain('./deploy/compose/operator.sh jobs failures managed-purge-closed');
+    // The id is in that message only: what it prints counts.
+    expectNothingIdentifying(r.out, 'what it printed');
+
+    clearTold(s);
+    expect(checks(s, [], { ...at(1), STUB_OVERDUE: `yes|1|26|${ONE}` }).status).toBe(0);
+    expect(told(s), 'said once, not every ten minutes').toEqual([]);
+
+    expect(checks(s, [], { ...at(2), STUB_OVERDUE: `yes|2|27|${ONE} ${TWO}` }).status).toBe(0);
+    expect(told(s).map((m) => m.detail)).toEqual(['2 closed and not erased, the oldest 27 hours past its day']);
+    expect(told(s)[0]!.body).toContain(`\n  ${ONE}\n  ${TWO}\n`);
+    clearTold(s);
+
+    // One erased, one left: nothing new to say.
+    expect(checks(s, [], { ...at(3), STUB_OVERDUE: `yes|1|3|${TWO}` }).status).toBe(0);
+    expect(told(s)).toEqual([]);
+    expect(remembered(s)).toBe(TWO);
+    // As many as before, and another one: that is news.
+    expect(checks(s, [], { ...at(4), STUB_OVERDUE: `yes|1|2|${THREE}` }).status).toBe(0);
+    expect(told(s).map((m) => m.name)).toEqual(['Erasure overdue']);
+    clearTold(s);
+
+    expect(checks(s, [], at(5)).status).toBe(0);
+    expect(told(s).map((m) => `${m.name}: ${m.detail}`)).toEqual(['Erasures up to date: none overdue']);
+    expectNothingIdentifying(told(s)[0]!.body, 'the message');
+    clearTold(s);
+    expect(checks(s, [], at(6)).status).toBe(0);
+    expect(told(s)).toEqual([]);
+  });
+
+  it('with none, the first run says nothing and remembers nothing', () => {
+    const s = stage();
+    dutiesPassed(s);
+    expect(checks(s).status).toBe(0);
+    expect(told(s)).toEqual([]);
+    expect(remembered(s)).toBe('(no file)');
+  });
+
+  it('many are counted, and ten of them named', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const ids = Array.from({ length: 12 }, (_, i) => `d0000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`);
+    expect(checks(s, [], { STUB_OVERDUE: `yes|12|5|${ids.join(' ')}` }).status).toBe(0);
+    const { body } = told(s)[0]!;
+    expect(ids.filter((i) => body.includes(i))).toEqual(ids.slice(0, 10));
+    expect(body).toContain('and 2 more');
+  });
+
+  it('a message that could not be sent is sent again by the next run', () => {
+    const s = stage();
+    dutiesPassed(s);
+    const r = checks(s, [], { STUB_OVERDUE: `yes|1|26|${ONE}`, STUB_TELL_FAIL: '1' });
+    expect(r.status, r.out).toBe(1);
+    expect(r.out).toMatch(/"Erasure overdue" could not be sent/);
+    expect(remembered(s)).toBe('(no file)');
+    clearTold(s);
+    expect(checks(s, [], { ...at(1), STUB_OVERDUE: `yes|1|26|${ONE}` }).status).toBe(0);
+    expect(told(s).map((m) => m.name)).toEqual(['Erasure overdue']);
+  });
+
+  it('an answer it cannot read is a NOT DONE, never a message, never "0", and forgets nothing (hard rule 9)', () => {
+    for (const extra of [
+      { STUB_OVERDUE_FAIL: '1' },
+      { STUB_OVERDUE: '' },
+      { STUB_OVERDUE: 'yes|one|0|-' },
+      { STUB_OVERDUE: 'yes|1|26|Jan at jan@example.test' },
+      { STUB_OVERDUE: `yes|2|26|${ONE}` },
+      { STUB_OVERDUE: `yes|0|0|${ONE}` },
+    ]) {
+      const s = stage();
+      dutiesPassed(s);
+      writeState(s, 'purge', ONE);
+      const r = checks(s, ['--summary'], extra);
+      const what = JSON.stringify(extra);
+      expect(r.status, what).toBe(1);
+      expect(r.out, what).toContain('NOT DONE: the overdue erasures');
+      expect(told(s).map((m) => m.name), what).toEqual(['Daily summary']);
+      const { body } = told(s)[0]!;
+      expect(lineOf(body, 'Organisations whose erasure is overdue'), what).toBe('Organisations whose erasure is overdue: not read');
+      expect(body, what).not.toMatch(/does not exist|example\.test/);
+      expect(remembered(s), what).toBe(ONE);
+    }
+  });
+
+  it('a role that row security binds gives no count, and says why, and nothing is told', () => {
+    const s = stage();
+    dutiesPassed(s);
+    writeState(s, 'purge', ONE);
+    checks(s, ['--summary'], { STUB_OVERDUE: 'no|0|0|-' });
+    expect(told(s).map((m) => m.name), 'none counted is not none overdue').toEqual(['Daily summary']);
+    expect(lineOf(told(s)[0]!.body, 'Organisations whose erasure is overdue')).toMatch(/not given: [^\n]*row security/);
+    expect(remembered(s)).toBe(ONE);
+  });
+
+  it('the summary counts them, names none, and says where to look', () => {
+    const s = stage();
+    dutiesPassed(s);
+    checks(s, ['--summary'], { STUB_OVERDUE: `yes|2|27|${ONE} ${TWO}` });
+    const summary = told(s).find((m) => m.name === 'Daily summary')!.body;
+    const line = lineOf(summary, 'Organisations whose erasure is overdue');
+    expect(line).toContain('Organisations whose erasure is overdue: 2, the oldest 27 hours past its day');
+    expect(line).toContain('incident runbook, "Erasure overdue"');
+    expectNothingIdentifying(summary, 'the summary');
+
+    const none = stage();
+    dutiesPassed(none);
+    checks(none, ['--summary']);
+    expect(lineOf(told(none)[0]!.body, 'Organisations whose erasure is overdue')).toBe('Organisations whose erasure is overdue: 0');
+  });
+
+  it("its condition is the purge's own, with two hours for the hourly run to come by", () => {
+    const flat = (text: string): string => text.replace(/\s+/g, ' ').trim();
+    const ts = readFileSync(join(ROOT, 'apps/worker/src/jobs/managed-purge-closed.ts'), 'utf8');
+    const due = /pool\.query<DueRow>\(\s*`SELECT t\.id([\s\S]*?)`/.exec(ts)?.[1];
+    expect(due, 'the purge no longer picks what is due with this query').toBeTruthy();
+    expect(flat(due!)).toContain('c.purge_after <= $1');
+    const sh = readFileSync(join(ROOT, 'deploy/compose/box-checks.sh'), 'utf8');
+    const sql = /^check_purge\(\) \{[\s\S]*?<<'SQL'[^\n]*\n([\s\S]*?)\nSQL$/m.exec(sh)?.[1];
+    expect(sql, 'check_purge and its SQL in deploy/compose/box-checks.sh').toBeTruthy();
+    expect(flat(sql!.slice(sql!.indexOf('FROM tenant t')))).toBe(flat(due!).replace('$1', "now() - interval '2 hours'") + ';');
+    // The purge runs every hour, so two hours past the day is not a purge that has yet to come.
+    const catalog = readFileSync(join(ROOT, 'packages/scheduler/src/pg-boss/catalog.ts'), 'utf8');
+    expect(catalog).toMatch(/name: 'managed-purge-closed', cron: '\d+ \* \* \* \*'/);
+  });
+});
+
+describe("the summary says what was erased, whether a hold is left on, and what the duty `images` removed", () => {
+  const summary = (env: Record<string, string> = {}, before: (s: Stage) => void = () => {}) => {
+    const s = stage();
+    dutiesPassed(s);
+    before(s);
+    const r = checks(s, ['--summary'], env);
+    return { ...r, body: told(s).find((m) => m.name === 'Daily summary')!.body, sql: readFileSync(s.sqlLog, 'utf8') };
+  };
+
+  it('the organisations erased in the last 24 hours: none is none, and more names the two steps by hand and where they are written', () => {
+    const none = summary();
+    expect(none.status, none.out).toBe(0);
+    expect(lineOf(none.body, 'Organisations erased')).toBe('Organisations erased in the last 24 hours: none');
+    const two = summary({ STUB_ERASED: 'yes|2' });
+    const line = lineOf(two.body, 'Organisations erased');
+    expect(line).toContain('Organisations erased in the last 24 hours: 2');
+    expect(line).toMatch(/Google's list of test users/);
+    expect(line).toMatch(/sign-in accounts/);
+    // The section it names is one the runbook has.
+    const section = /operator runbook, "([^"]+)"/.exec(line)?.[1] ?? '';
+    expect(readFileSync(join(ROOT, 'docs/operator-runbook.md'), 'utf8')).toMatch(new RegExp(`^#{2,4} (?:\\d+\\. )?${section}$`, 'm'));
+    // Receipts a purge completed, of the last day; a close alone completes none.
+    expect(two.sql).toContain("FROM erasure_record WHERE purged_at >= now() - interval '24 hours'");
+    expectNothingIdentifying(two.body, 'the summary');
+  });
+
+  it('the hold on new passes: none, or on, since when and for how long, and where it is lifted', () => {
+    expect(lineOf(summary().body, 'The hold on new passes')).toBe('The hold on new passes: none');
+    const on = summary({ STUB_HOLD: 'yes|1|2026-10-19T05:00:00Z|51' });
+    expect(lineOf(on.body, 'The hold on new passes')).toBe(
+      'The hold on new passes: on since 2026-10-19T05:00:00Z, 51 hours: no new pass starts until it is lifted in the app (Support, Hold new passes)',
+    );
+    expect(on.status, on.out).toBe(0);
+  });
+
+  it.each([
+    ['the erasures done', 'ERASED', 'Organisations erased in the last 24 hours', 'the organisations erased', ['yes|many', '', 'maybe|1']],
+    ['the hold', 'HOLD', 'The hold on new passes', 'the hold', ['yes|1|yesterday|5', '', 'yes|1|-|0', 'yes|0|2026-10-19T05:00:00Z|51']],
+  ] as const)('%s: what cannot be read is not read, never none, costs no other line, and the run fails (hard rule 9)', (_what, stub, start, problem, answers) => {
+    for (const env of [{ [`STUB_${stub}_FAIL`]: '1' }, ...answers.map((a) => ({ [`STUB_${stub}`]: a }))]) {
+      const r = summary(env as Record<string, string>);
+      const what = JSON.stringify(env);
+      expect(r.status, `${what}: ${r.out}`).toBe(1);
+      expect(lineOf(r.body, start), what).toBe(`${start}: not read`);
+      expect(r.body, what).toMatch(new RegExp(`What could not be read[\\s\\S]*${problem}`));
+      expect(r.body, what).toContain('run 1234, run_event 567890, item 12345, app_event 678');
+      expect(r.body, what).not.toContain('does not exist');
+    }
+    const bound = summary({ [`STUB_${stub}`]: stub === 'HOLD' ? 'no|0|-|0' : 'no|0' });
+    expect(lineOf(bound.body, start)).toMatch(/: not given: [^\n]*row security/);
+  });
+
+  const images = (line: string | null) => (s: Stage) => {
+    if (line === null) return;
+    mkdirSync(join(s.persist, 'image-prune'), { recursive: true });
+    writeFileSync(join(s.persist, 'image-prune', 'last'), `${line}\n`);
+  };
+  it.each([
+    ['a run that removed something', `${NOW - 100} 2026-10-20T13:18:02Z removed 2 1 3.4GB 41.2 47.0`, 'Images and build cache: at 2026-10-20T13:18:02Z, 2 image(s) without a name, 1 old version(s) and 3.4GB of build cache removed; 41.2 GB free before, 47.0 GB after'],
+    ['one that had nothing to do', `${NOW - 100} 2026-10-20T13:18:02Z removed 0 0 0B 47.0 47.0`, 'Images and build cache: at 2026-10-20T13:18:02Z, 0 image(s) without a name, 0 old version(s) and 0B of build cache removed; 47.0 GB free before, 47.0 GB after'],
+    ['one that could not read the size or the space', `${NOW - 100} 2026-10-20T13:18:02Z removed 2 0 - - -`, 'Images and build cache: at 2026-10-20T13:18:02Z, 2 image(s) without a name, 0 old version(s) and build cache removed (how much of it was not read); the free space was not read'],
+    ['one that failed', `${NOW - 100} 2026-10-20T13:18:02Z failed 0 0 - - -`, "Images and build cache: the run at 2026-10-20T13:18:02Z failed; the duties' journal says why"],
+    ['switched off', `${NOW - 100} 2026-10-20T13:18:02Z off 0 0 - - -`, "Images and build cache: nothing is removed (IMAGE_PRUNE=false in live's .env)"],
+    ['no run yet', null, 'Images and build cache: no run of the duty images is recorded yet'],
+  ] as Array<[string, string | null, string]>)('the images and build cache, from the record the duty leaves: %s', (_what, record, expected) => {
+    const r = summary({}, images(record));
+    expect(r.status, r.out).toBe(0);
+    expect(lineOf(r.body, 'Images and build cache')).toBe(expected);
+  });
+
+  it('a record it did not leave is not read, and the run fails', () => {
+    for (const line of ['', 'yesterday', `${NOW} 2026-10-20T13:18:02Z removed two 1 3.4GB 41.2 47.0`, `${NOW} 2026-10-20T13:18:02Z removed 2 1 $(id) 41.2 47.0`]) {
+      const r = summary({}, images(line));
+      expect(r.status, line).toBe(1);
+      expect(lineOf(r.body, 'Images and build cache'), line).toBe('Images and build cache: not read');
+      expect(r.body, line).not.toContain('$(id)');
+    }
   });
 });
 
@@ -1360,9 +1618,10 @@ describe('the copy before an update: copy-before-update.sh deletes it once prove
     dutiesPassed(s);
     const r = checks(s, ['--summary']);
     expect(r.status, r.out).toBe(0);
-    // Live's rows, the beat, the purge's count, the jobs, those that failed, the
-    // warnings and errors, and the pooler come first (0142 T4 added four).
-    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){7} {2}The copy before an update: none here$/m);
+    // Live's rows, the beat, the hold, the erasures that are overdue, passed by
+    // and done, the jobs, those that failed, the warnings and errors, and the
+    // pooler come first (0142 T4 added four, 2026-12-23 three).
+    expect(summaryOf(s)).toMatch(/^On ownpace-live\n( {2}.*\n){10} {2}The copy before an update: none here$/m);
   });
 
   it('a copy deleted is one "Update proven": the tag, the times, the passes, the number of files, and their names in the journal only', () => {

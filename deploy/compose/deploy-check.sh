@@ -44,9 +44,11 @@
 #                    line, the checkout), the copy and the day it goes at the
 #                    latest, the api and the worker (the tag's commit, the jobs
 #                    on pg-boss, healthy, the worker at its size), the
-#                    database, the pooler and the sign-in service on the
-#                    images the tag names, the site (its image, healthy, made
-#                    in this hold, no process as root) and every file it
+#                    settings the tag's privacy policy rests on
+#                    (settings-check.sh), the database, the pooler and the
+#                    sign-in service on the images the tag names, the site
+#                    (its image, healthy, made in this hold, no process as
+#                    root) and every file it
 #                    serves (byte for byte what site/dist holds, every page
 #                    stamped with the tag's version and commit, the strict
 #                    policy www-nginx.conf states), the app through the front,
@@ -1326,6 +1328,18 @@ check_worker_size() {
   pass "its CPUs and memory as the rule or .env says"
 }
 
+# after: what the api and the worker run with, against the privacy policy in
+# this checkout, which is the tag's (settings-check.sh, a daily duty too).
+check_settings() {
+  local out rc=0 which
+  out="$("${SCRIPT_DIR}/settings-check.sh" 2>&1 </dev/null)" || rc=$?
+  [ "$rc" -ne 0 ] || pass "the containers' agree with the privacy policy"
+  DETAIL="$(grep -v '^\[settings-check\] ok: ' <<<"$out" || true)"
+  which="$(sed -n 's/^\[settings-check\] NOT AS PUBLISHED: \([^:]*\): .*$/\1/p' <<<"$out" | awk '{ printf "%s%s", (NR > 1 ? ", " : ""), $0 }')"
+  [ -z "$which" ] || fail "not as published: ${which}"
+  fail "not read; -v says why"
+}
+
 # The app through the front, at the origin in WEB_URL, never printed.
 check_app() {
   local origin path tmp code rc body commit version want_commit want_version
@@ -1642,6 +1656,7 @@ UNION ALL SELECT 'new:' || f.chain || ':' || f.file, coalesce((
   check copy check_copy
   check 'api and worker' check_containers
   check 'worker size' check_worker_size
+  check settings check_settings
   check images check_running_images
   check site check_site
   check 'site pages' check_site_pages

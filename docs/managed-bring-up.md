@@ -4256,7 +4256,7 @@ it says which and logs nothing; fix it and run it again with `--resume`.
    so `sudo loginctl enable-linger "$USER"`, then
    `systemctl --user enable --now ownpace-box-duties.timer`, one
    `systemctl --user start ownpace-box-duties.service`, and the journal: all
-   eight duties pass. Then the box checks and the test mail (*Who is told*,
+   ten duties pass. Then the box checks and the test mail (*Who is told*,
    below): `systemctl --user enable --now ownpace-box-checks.timer` and
    `systemctl --user start ownpace-tell-owner@test.service`, which mails one
    *Test mail* to `ALERT_TO`.
@@ -4392,7 +4392,7 @@ tables' counts. CI never touches live, so live has
 `~/ownpace-live` by a systemd timer. **The drill is not one of them:** it runs
 on the test stack only, in the gate, and `dump-idp.sh` refuses `--drill` on
 live, which keeps one copy of its databases, made right before an update. It
-does eight duties, each one whatever the one before it did:
+does ten duties, each one whatever the one before it did:
 
 | Duty | What it runs | What it does |
 |---|---|---|
@@ -4404,8 +4404,10 @@ does eight duties, each one whatever the one before it did:
 | `strays` | `idp-strays.sh --remove --at-most 20` | Removes the sign-in accounts nobody let in, older than 30 days, and those of members removed from an organisation 7 or more days ago, as privacy §9 says (the runbook's *Sign-in accounts nobody let in*). A removed member's account stays while the removal is younger than 7 days, or while they are a member again, an operator, or hold an open request or invitation; so does an account of another organisation at the provider or with a role there. More than 20 at once removes none and fails the duty: run `./deploy/compose/idp-strays.sh` from `~/ownpace-live` to see them, then `--remove` by hand if they are right. A database with no operator row (*Become the operator*, above) removes none and fails the duty too. One that has its operator row back and not its members, after a reset or restore that kept the provider's accounts, is not seen: turn the duties off before such a reset and on again once the members are back (the runbook says how). Its lines name an account's id, never its address. |
 | `searches` | `support-read-prune.sh --delete` | Deletes the support screens' reads recorded with no organisation (a search by address, a download of the audit log, the organisation list, the invoices kept after an erasure, a log page not filtered to one organisation) 12 months after they were recorded, as privacy §4.5 and §9 say (the runbook's *Searches and downloads on the support screens*). As the database's owner: `app_user` cannot delete from that log, and the tasks' system role can, for the purge of an erased organisation, but its grant (`SELECT` on `tenant_id`, and `DELETE`) lets it pick rows by organisation, never by age. It stops, deleting nothing, and fails the duty when that connection does not pass row security. It prints a count. |
 | `visits` | `site-visits.sh` | The visits in the log of live's copy of the site, counted by GoAccess as totals that identify nobody (privacy §4.5), into one HTML report per container of the site under `~/.persistent/ownpace-live/site-visits/` (*Counting its visits*). Daily because a deploy replaces the container and its log, and what no run counted before then is never counted. GoAccess is given no address and no text a visitor or a link chose, and keeps no database. The day totals then go into live's database for the support page, and a database it cannot write fails the duty (the box checks write today's every ten minutes). With `WWW_LIVE` not true it reads nothing and passes; while the checkout's privacy text does not say visits are counted (privacy 1.2, §4.5 and §5) it refuses, and the duty fails. It prints counts, never an address. |
+| `settings` | `settings-check.sh` | Read-only. Four settings that sentences of the privacy policy rest on, as live's api and worker were started with them, held to the policy in the checkout, in both languages: `OWNPACE_STAGE` (`alpha` while §9 says *During the Alpha we make no backups*, empty once it no longer does), `BACKUP_RETENTION_DAYS` (§9's days a copy can hold erased data), `LEDGER_RETENTION_DAYS` (§9's days for a pass's log lines) and `ZAMMAD_URL` (with `ZAMMAD_TOKEN` set too, a problem report goes to a helpdesk, and §4.5 says that it goes by email). One that does not agree, a sentence it no longer finds, or a container it cannot read fails the duty; its line names the setting, never its value. `deploy-check.sh after` asks the same after a deploy. |
+| `images` | `image-prune.sh --remove` | Removes from Docker what builds and pulls leave behind: images without a name, at the second daily run that finds them unused; old versions of the images `deploy/` names, once every run for 14 days found them unused; and build cache no build has used for 14 days. Never a container, never a volume, and never an image a container has or the way back needs (*The images a release builds on this machine*). Images that `deploy/` does not name are counted and left alone. The daily summary says what went and how much room that gave. `./deploy/compose/image-prune.sh` from `~/ownpace-live` says what a run would remove, and `IMAGE_PRUNE=false` in live's `.env` switches the duty off. |
 
-It exits 0 when all eight pass, 1 naming every duty that failed, and 2 when it
+It exits 0 when all ten pass, 1 naming every duty that failed, and 2 when it
 refused before any duty: a `.env` without live's marker (the OTA stack's duties
 are the gate's), a project the reader refuses, or an argument. A duty that runs
 past 20 minutes (`BOX_DUTY_TIMEOUT`, in seconds) is a failed duty. Ctrl-C in a
@@ -4432,11 +4434,13 @@ told*, below). All five are in
 # provisioning token's clock, the backstop of the copy before an update
 # (0139), the exposure check, the organisation count, the site's (0139 T10),
 # the accounts nobody let in (0135 T8), the support screens' searches kept
-# a year (0139 T6) and the site's visits, counted as totals (privacy §4.5). A
-# user unit, started by ownpace-box-duties.timer; the install steps are in
-# docs/managed-bring-up.md, "Live's daily duties". A run that fails, by its
-# exit or by TimeoutStartSec, starts ownpace-tell-owner@ for this unit, which
-# mails the owner (workplan 0142 T3). OnFailure= belongs here, in [Unit].
+# a year (0139 T6), the site's visits, counted as totals (privacy §4.5), the
+# settings behind the privacy policy's sentences (0139) and Docker's images
+# and build cache (0143 T7). A user unit, started by ownpace-box-duties.timer;
+# the install steps are in docs/managed-bring-up.md, "Live's daily duties". A
+# run that fails, by its exit or by TimeoutStartSec, starts
+# ownpace-tell-owner@ for this unit, which mails the owner (workplan 0142 T3).
+# OnFailure= belongs here, in [Unit].
 [Unit]
 Description=ownpace-live: the duties the nightly gate does for the OTA stack
 OnFailure=ownpace-tell-owner@%n.service
@@ -4446,9 +4450,9 @@ Type=oneshot
 WorkingDirectory=%h/ownpace-live
 ExecStart=%h/ownpace-live/deploy/compose/box-duties.sh
 SyslogIdentifier=ownpace-box-duties
-# Eight duties of at most 20 minutes each (BOX_DUTY_TIMEOUT), and room to say
+# Ten duties of at most 20 minutes each (BOX_DUTY_TIMEOUT), and room to say
 # which failed.
-TimeoutStartSec=170min
+TimeoutStartSec=210min
 ```
 
 ```ini
@@ -4559,11 +4563,11 @@ journalctl --user -u 'ownpace-tell-owner@*' -n 20 --no-pager
   adds an `Environment=` line if not. The mail needs a `curl` that speaks
   SMTP: `curl --version` lists `smtp` and `smtps` among its protocols.
 - **After a deploy that changed the units,** copy them again and run
-  `systemctl --user daemon-reload`. The first tag with the duty `visits`
-  does: `TimeoutStartSec` goes from 150 to 170 minutes, eight duties of 20.
-  A unit copied before it still runs all eight, and cuts a run short only
-  when nearly every duty runs to its 20 minutes. The first tag with the box
-  checks does too: `ownpace-box-duties.service` gains its
+  `systemctl --user daemon-reload`. The first tag with the duties
+  `settings` and `images` does: `TimeoutStartSec` goes from 170 to 210
+  minutes, ten duties of 20. A unit copied before it still runs all ten, and
+  cuts a run short only when nearly every duty runs to its 20 minutes. The
+  first tag with the box checks does too: `ownpace-box-duties.service` gains its
   `OnFailure=` line, and three units are new, so copy all five, then
   `systemctl --user enable --now ownpace-box-checks.timer` and the test mail.
   `deploy-live.sh` names, after a deploy that took, each unit the tag carries
@@ -4589,7 +4593,7 @@ journalctl --user -u 'ownpace-tell-owner@*' -n 20 --no-pager
 
 ### Who is told: a failed run, a run that never came, and the disk
 
-Seven things reach you by mail, through the relay and the
+Eight things reach you by mail, through the relay and the
 addresses the status page's alerts use (*8d*: `ALERT_SMTP_*`, `ALERT_FROM` and
 `ALERT_TO`, falling back to `SMTP_*`, `NOTIFY_FROM` and `NOTIFY_TO`), sent by
 [`tell-owner.sh`](../deploy/compose/tell-owner.sh). It passes curl the relay
@@ -4597,7 +4601,8 @@ and the login in a config on a file descriptor, never on a command line, uses
 STARTTLS, required, on 587 and implicit TLS on 465 (or with `SMTP_SECURE=true`
 on `SMTP_PORT`), and refuses a `.env` that is not live's. A body holds
 numbers, the names of duties, databases, volumes, job queues and events,
-release tags, mount points and dates: no address, and no value from the `.env` but the floor and
+release tags, mount points and dates, and in *Erasure overdue* the ids of
+organisations: no name, no address, and no value from the `.env` but the floor and
 `ZITADEL_PAT_EXPIRY`'s date.
 Each message has a row under its name in the
 [incident runbook](./incident-runbook.md#one-row-per-alert).
@@ -4612,7 +4617,7 @@ Each message has a row under its name in the
   happen: a timer disabled or never enabled, removed unit copies, a machine
   that was off. [`box-checks.sh`](../deploy/compose/box-checks.sh), every ten
   minutes on `ownpace-box-checks.timer`, reads the last pass
-  (`.../box-duties/last-pass`, written only when all eight passed) and mails
+  (`.../box-duties/last-pass`, written only when all ten passed) and mails
   *Daily duties late* once it is more than 26 hours old, or when none is
   recorded 26 hours after it started watching. A pass leaves the token more
   than three days, so that mail still leaves more than 46 hours to run
@@ -4637,6 +4642,15 @@ Each message has a row under its name in the
   tried, so a mail that could not be sent is sent by the next run, and no
   other copy is deleted until it is. A kept copy is no mail: the summary says
   why. An answer it cannot read is in the journal and a failed run, never a
+  mail.
+- **An erasure that is overdue** (privacy §9; workplan 0142). An organisation
+  that is closed is erased on the day it was given, by a purge that looks every
+  hour; one it fails on, or holds back from, was a line in the worker's log and
+  nowhere else. The same run asks live's database, by the purge's own condition,
+  which closed organisations are still there two hours after that day. Each is
+  told once, by its id, in one mail, *Erasure overdue*, whatever the hold;
+  another one is told again, and *Erasures up to date* follows when none is
+  left. An answer it cannot read is in the journal and a failed run, never a
   mail.
 - **The jobs** (workplan 0142 T4). The same run asks live's database how the
   jobs stand on pg-boss. A queue with a job due for ten minutes or more
@@ -4667,13 +4681,16 @@ Each message has a row under its name in the
   run counts again; the daily duty `visits` fails loudly if the database
   cannot be written.
 - **One summary a day,** at its first run from 07:00 UTC: *Daily summary*,
-  numbers only. Free space; the duties' last run and pass, their timer and
-  the token's date; every database of each stack's `postgres`, live's and the
-  OTA stack's, by size; the five largest volumes
+  numbers only. Free space; the duties' last run and pass, their timer,
+  the token's date and what the duty `images` removed; every database of each
+  stack's `postgres`, live's and the OTA stack's, by size; the five largest volumes
   of the two stacks; live's rows of `run`, `run_event`, `item` and
-  `app_event`, the age of the sync tick's beat, how many organisations the
-  purge passes by because their status and closure disagree (a count, never
-  which: the operator runbook's *An organisation the purge passes by*), the
+  `app_event`, the age of the sync tick's beat, whether a hold on new passes
+  is on and since when, how many organisations' erasure is overdue, how many
+  the purge passes by because their status and closure disagree (a count, never
+  which: the operator runbook's *An organisation the purge passes by*), how
+  many it erased in the last 24 hours, whose two steps by hand are due that day
+  (the operator runbook's *Access, and the part only they can do*), the
   jobs due and running, those that failed in the last 24 hours by queue,
   live's warnings and errors of the last 24 hours by event name (`app_event`:
   counts and the code's own words, never a reference or an organisation), the
@@ -4837,7 +4854,8 @@ the user gosu dropped to, it never does. What that means for you:
   changes the name, **as long as nothing asks for a build.** `up --build`
   builds every service in its scope that has a `build:`, dependencies
   included, and api and web depend on the database; a `build` that names
-  no service builds every one. From a pruned build cache that is a
+  no service builds every one. From a pruned build cache (the daily duty
+  `images` prunes what no build has used for 14 days) that is a
   new image under the same name, and the next `up` that reaches a database
   recreates it; live and the OTA stack share one Docker daemon, and this name
   while their Dockerfiles' instructions agree, so one stack's rebuild makes
@@ -5413,10 +5431,10 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
 7. **`./deploy/compose/deploy-check.sh after <tag>`**, at least ten minutes
    after the deploy, until it says `ALL OK`: its `visits` line waits for the
    box checks' first count since the deploy. It reads the deploy and the
-   copy, the containers and their images, every file the site serves, the
-   migrations, pg-boss, row security, the queues, the tick, the sign-in
-   service, the credentials and the keys, and the visits; then it cites the
-   Release in `deploys.log`.
+   copy, the containers and their images, the settings the privacy policy
+   rests on, every file the site serves, the migrations, pg-boss, row
+   security, the queues, the tick, the sign-in service, the credentials and
+   the keys, and the visits; then it cites the Release in `deploys.log`.
 8. **In a private browser window:** the sign-in page names the support
    address; signed in, *Support* shows the *Numbers* card, *Records* and
    *Organisations*; a *Test* on an account of each provider your organisation
@@ -5497,6 +5515,16 @@ name from the tag's own Dockerfile, read from git's objects and handed to
 mount, which their guards hold, so the Dockerfile is the whole build, and the
 checkout is not touched. The bring-up and the site step then find the name
 and build nothing.
+
+**An old one stays while a way back needs it.** A rollback deploys the release
+before, and its database, pooler and site run on these images, which a build
+may no longer be able to make. So the daily duty `images` (*Live's daily
+duties*) never removes an image named by the release the checkout is at, by one
+of the last three that `deploys.log` names, or by the one the copy before an
+update holds, however long it has been unused. Any other version goes once
+fourteen days of daily runs found no container on it. A rollback to a release
+from before that builds its images again, or pulls them, as a deploy of it on a
+new machine would.
 
 - **A build that fails refuses the deploy** (exit 1), naming the image, with
   Docker's last words; the checkout and the stack are as they were. If the
@@ -6202,6 +6230,10 @@ confirmation, or a deletion or move to follow through, was never queued.
 The hold is platform-wide — there is no per-tenant hold. Every hold is kept,
 with who started it, who lifted it and what it said, so *"when were we down and
 what did we tell people"* has an answer afterwards.
+
+**A hold left on** stops every migration and shows as nothing but that note. On
+live the box checks' *Daily summary* says each morning whether one is on, and
+since when.
 
 ---
 
