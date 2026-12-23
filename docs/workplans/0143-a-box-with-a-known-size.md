@@ -26,6 +26,11 @@ T4).** Three things §1 and §3 describe that nothing answered.
   it: it is a `too_large` decision with a sentence of its own. Neither a deploy nor a file that came
   up later in its pass counts, and *Try again* gives it three more passes. The category's words give
   one reason for both cases: too large to copy in one pass. No copy resumes: that is still 0120's.
+- **A check that was killed no longer holds its button** (`runReportOf`,
+  `apps/api/src/routes/migrations/operating-routes.ts`). The job closes the check's row, and one that
+  was killed at each of its three attempts closed none: the row said `running` for good, a press on
+  *Run the check* joined it, and that migration could not be checked again. A row older than four
+  hours, three attempts of an hour and one for its place in the queue, reads as no check.
 - **A migration the tick held says so** (T1 step 3). The tick returns the ids of the migrations it
   held for a free pass, the runner keeps what a run returned, and `GET /api/migrations/progress`
   marks the organisation's own (`apps/api/src/routes/migrations/waits-its-turn.ts`): *Waiting its
@@ -34,7 +39,8 @@ T4).** Three things §1 and §3 describe that nothing answered.
 
 Guards: `a-killed-pass-held-its-migration`, `a-tick-that-knows-the-box-size` and the system role's
 integration test in `apps/worker/src/jobs`; `packages/core/src/a-file-too-slow-for-one-pass`;
-`apps/api/src/routes/migrations/a-migration-that-waits-its-turn`.
+`apps/api/src/routes/migrations/a-migration-that-waits-its-turn`;
+`apps/api/src/a-check-that-was-killed`.
 
 **2026-12-23: Docker's images and build cache are pruned once a day (T7), and T2d's step stops
 every migration.** Merged in #2495 (`cc0d681f`).

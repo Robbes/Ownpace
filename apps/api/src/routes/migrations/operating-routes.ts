@@ -1500,14 +1500,32 @@ async function latestRunReport(s: Scoped): Promise<VerificationRunReport> {
 }
 
 /**
+ * How long a check that says `running` is believed (2026-12-23): its job's
+ * three attempts of an hour (`JOB_CATALOG`), and an hour more for its place in
+ * a queue that checks one migration at a time.
+ */
+export const A_CHECK_IS_BELIEVED_FOR_MS = 4 * 60 * 60 * 1000;
+
+/**
  * A migration's latest verification run, as the report route serves it: one
  * reading of the row, shared with the progress read (0154 T1 (b)), so a
  * person's line and the Check page cannot say two things about one run.
+ *
+ * The job closes the row, and a job that was killed at each of its attempts
+ * closes none. Such a row reads as no run at all, as the appliance reads after
+ * a restart. It read `running` for good, and since a press joins a check that
+ * is under way, *Run the check* did nothing from then on.
  */
-export function runReportOf(row: typeof schema.verificationRun.$inferSelect | undefined): VerificationRunReport {
+export function runReportOf(
+  row: typeof schema.verificationRun.$inferSelect | undefined,
+  now: number = Date.now(),
+): VerificationRunReport {
   if (!row) return { state: 'never-run' };
   const startedAt = row.startedAt.toISOString();
-  if (row.state === 'running') return { state: 'running', startedAt };
+  if (row.state === 'running') {
+    const lost = now - row.startedAt.getTime() > A_CHECK_IS_BELIEVED_FOR_MS;
+    return lost ? { state: 'never-run' } : { state: 'running', startedAt };
+  }
   if (row.state === 'failed') {
     return { state: 'failed', startedAt, error: row.error ?? 'The scan failed with no recorded reason.' };
   }

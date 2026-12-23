@@ -250,14 +250,15 @@ describe('the Verify screen', () => {
     expect(fetched.mock.calls.length).toBe(callsAtFailure);
   });
 
-  it('a mid-run appliance restart is said out loud, not polled against forever', async () => {
+  it('a run that is gone is said out loud, not polled against forever', async () => {
     vi.useFakeTimers();
     started.mockResolvedValue({
       started: true,
       report: { state: 'running', startedAt: '2026-07-31T12:00:00Z' },
     });
     // The appliance restarted and honestly forgot the run (its report lives in
-    // memory — the contract documents this instead of hiding it).
+    // memory — the contract documents this instead of hiding it), or managed's
+    // was killed: one sentence, true of both.
     fetched.mockResolvedValue({ state: 'never-run' });
 
     render(<MemoryRouter><Verify /></MemoryRouter>);
@@ -266,7 +267,7 @@ describe('the Verify screen', () => {
       await vi.advanceTimersByTimeAsync(100);
     });
 
-    expect(screen.getByText(/restarted while the check ran/i)).toBeInTheDocument();
+    expect(screen.getByText(/the check was cut off before it was done\. run it again\./i)).toBeInTheDocument();
   });
 
   it('a missed poll keeps polling — the run state is authoritative, not the network', async () => {

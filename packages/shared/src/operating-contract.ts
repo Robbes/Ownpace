@@ -937,8 +937,10 @@ export type VerifyResponse = ByMapping<VerificationResult>;
  *
  * `never-run` is a true statement, not a default to paper over: the appliance
  * holds its last report in memory, so a restart honestly forgets it (re-running
- * is cheap next to a migration); managed persists a row and remembers. The
- * asymmetry is deliberate and documented rather than hidden.
+ * is cheap next to a migration); managed persists a row and remembers, but for
+ * a check whose process was killed, which reads so once no job can still be at
+ * it (2026-12-23). The asymmetry is deliberate and documented rather than
+ * hidden.
  *
  * `failed` means the run itself did not complete — the scan crashed, not "the
  * data did not match". A domain that could not be read is a NOT_VERIFIABLE
