@@ -27,6 +27,15 @@ How one of the two ends is in the operator runbook, *Somebody in two organisatio
 `one-organisation-per-account.integration.test.ts` holds each door on a real database, and the
 managed smoke asks the running API for a second grant and counts the organisations.
 
+**The same day: the first screens say why, and have a way out (T3, T5).** *Request access*, the
+sign-in page, the page the sign-in service sends the browser back to, and *Invitations* showed the
+transport's own words for a refusal, *Request failed with status code 429*, and lost the reference
+of a fault. They say the API's sentence in the reader's language now, as the other screens do
+(`serverMessage`), and what goes wrong with the sign-in service has sentences of ours, in both. The
+screen that says *Your account is not part of an organisation yet* has *Sign out*, as every
+signed-in screen has. `scripts/a-caught-error-shown-as-it-is.unit.test.ts` finds the next page or
+component that shows a caught error as it is.
+
 **2026-12-18, index pass (0147 T3):** T2's row says `access-requests.integration.test.ts` has *5
 cases, **not run***. That was true where the row was written, with no container runtime. CI's
 integration job runs every `*.integration.test.ts` (`vitest.config.ts`:60), and T2b's row records

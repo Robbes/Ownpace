@@ -7,7 +7,9 @@
  * screen, no prompt, no way to refuse. That was tolerable while the only
  * invitations were ones an operator had just granted and emailed you about, and
  * it stopped being tolerable the moment anybody could be invited to a second
- * organisation: reading your own account joined you to things.
+ * organisation: reading your own account joined you to things. Joining a second
+ * one is refused since 2026-12-23, because an account can belong to only one for
+ * now; the server says so, and what to do.
  *
  * Three answers, and the third one is the reason the other two are honest:
  *
@@ -43,6 +45,8 @@ import { useNavigate } from 'react-router';
 import { Mail, Check, X } from 'lucide-react';
 import { answerInvitation, fetchMe, type Invitation } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
+import { serverMessage } from '../services/api.ts';
+import { pageToReturnTo } from '../services/sign-in-ended.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { useLocale, useFormatters, type StringKey } from '../i18n/index.tsx';
 import { Hint } from '../components/Hint.tsx';
@@ -72,6 +76,7 @@ const Invitations: React.FC = () => {
   const tenantCount = useAuthStore((s) => s.tenantCount);
   const operator = useAuthStore((s) => s.operator);
   const email = useAuthStore((s) => s.user?.email);
+  const userId = useAuthStore((s) => s.user?.id);
   const loginToStore = useAuthStore((s) => s.login);
   const roleWord = (role: string): string => {
     // Own keys only: the role is the API's string, and `constructor` is not one.
@@ -92,7 +97,7 @@ const Invitations: React.FC = () => {
         const me = await fetchMe();
         setWaiting(me.invitations ?? []);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err));
+        setError(serverMessage(err));
         setWaiting([]);
       }
     })();
@@ -132,18 +137,19 @@ const Invitations: React.FC = () => {
       const left = me.invitations ?? [];
       setWaiting(left);
       if (choice === 'accept' || left.length === 0) {
-        // Where `AuthCallback` lands the same answer; never `/login`, which
-        // would offer a sign-in to somebody who is signed in.
-        if (me.tenants.length > 0) void navigate('/mappings', { replace: true });
-        else if (me.operator === true) void navigate('/access-requests', { replace: true });
+        // Where `AuthCallback` lands the same answer, the page their sign-in
+        // ended on first; never `/login`, which would offer a sign-in to
+        // somebody who is signed in.
+        const back = pageToReturnTo(me.userId);
+        if (me.tenants.length > 0) void navigate(back ?? '/mappings', { replace: true });
+        else if (me.operator === true) void navigate(back ?? '/access-requests', { replace: true });
         else signOut();
       }
     } catch (err) {
-      // The server's own sentence where there is one — a 404 says the
-      // invitation is not there for you, which is worth reading verbatim.
-      const detail = (err as { response?: { data?: { message?: string } } })?.response?.data
-        ?.message;
-      setError(detail ?? (err instanceof Error ? err.message : String(err)));
+      // The server's own sentence, in the reader's language: a 409 says they
+      // are in an organisation already and what to do, and the invitation
+      // stays where it was.
+      setError(serverMessage(err));
     } finally {
       setBusy(null);
     }
@@ -221,9 +227,14 @@ const Invitations: React.FC = () => {
                     disabled={busy !== null}
                     // NO REQUEST. Skipping is the absence of an answer, so the
                     // invitation stays open and is offered again next sign-in.
-                    // To the landing page for somebody it has somewhere to
-                    // send; signed out for somebody who belongs nowhere yet.
-                    onClick={() => (tenantCount > 0 || operator ? void navigate('/', { replace: true }) : signOut())}
+                    // To the page their sign-in ended on, or the landing page,
+                    // for somebody it has somewhere to send; signed out for
+                    // somebody who belongs nowhere yet.
+                    onClick={() =>
+                      tenantCount > 0 || operator
+                        ? void navigate(pageToReturnTo(userId ?? '') ?? '/', { replace: true })
+                        : signOut()
+                    }
                     className="inline-flex items-center gap-1 px-3 py-2 text-sm text-gray-600 hover:text-gray-900 disabled:opacity-50"
                   >
                     {t('invite.skip')}

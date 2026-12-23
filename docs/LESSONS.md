@@ -675,7 +675,6 @@ reading a file drops off its entry by itself.
 - [a-secret-handed-to-the-logger](../scripts/a-secret-handed-to-the-logger.unit.test.ts) — A SECRET HANDED TO THE LOGGER: no code in `apps/` or `packages/` hands the logger a value named as a credential or a mail address, outside a named list (workplan 0178 §5.1, G4; the owner's D2 of 2026-11-26: measured first, then blocking …
 - [a-verb-three-files-have-to-agree-on](../scripts/a-verb-three-files-have-to-agree-on.unit.test.ts) — A SUB-COMMAND IS A HANDSHAKE BETWEEN THREE FILES, and none of them checks the other two.
 - [every-audit-field-is-classified](../scripts/every-audit-field-is-classified.unit.test.ts) — EVERY AUDIT FIELD IS CLASSIFIED (workplan 0129 T4; the owner's D4: "Email addresses and file names replaced by pseudonyms in the export by default").
-- [sql-a-value-is-put-into](../scripts/sql-a-value-is-put-into.unit.test.ts) — SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, each with the check that comes first (workplan 0178 §5.1, G2; the owner's D2 of 2026-11-26).
 
 ### `apps/api/src/scripts/secret-rotation.ts`
 
@@ -863,6 +862,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/web/src/components/finish/EachDataTypeEnds.tsx`
 
+- [a-caught-error-shown-as-it-is](../scripts/a-caught-error-shown-as-it-is.unit.test.ts) — A CAUGHT ERROR SHOWN AS IT IS: no page and no component shows a failed request by the error's own `message` (2026-12-23).
 - [a-sixth-state-added-to-only-one-list](../scripts/a-sixth-state-added-to-only-one-list.unit.test.ts) — A LANE THAT RUNS IN ONE VOCABULARY AND HAS ENDED IN THE OTHER (workplan 0117 T1; owner decisions D6 and D4).
 
 ### `apps/web/src/components/queues/ApplyDeletionsPanel.tsx`
@@ -915,6 +915,10 @@ reading a file drops off its entry by itself.
 ### `apps/web/src/pages/CodeDoor.tsx`
 
 - [a-giver-named-where-the-code-is-typed](../scripts/a-giver-named-where-the-code-is-typed.unit.test.ts) — A GIVER NAMED WHERE THE CODE IS TYPED (workplan 0177 §12, T9; the owner, 2026-12-06: *"4 yes"*).
+
+### `apps/web/src/pages/Confirmed.tsx`
+
+- [a-caught-error-shown-as-it-is](../scripts/a-caught-error-shown-as-it-is.unit.test.ts) — A CAUGHT ERROR SHOWN AS IT IS: no page and no component shows a failed request by the error's own `message` (2026-12-23).
 
 ### `apps/web/src/pages/Connections.tsx`
 
@@ -979,6 +983,7 @@ reading a file drops off its entry by itself.
 
 ### `apps/web/src/services/api.ts`
 
+- [a-caught-error-shown-as-it-is](../scripts/a-caught-error-shown-as-it-is.unit.test.ts) — A CAUGHT ERROR SHOWN AS IT IS: no page and no component shows a failed request by the error's own `message` (2026-12-23).
 - [a-sentence-two-files-must-agree-on](../scripts/a-sentence-two-files-must-agree-on.unit.test.ts) — A SENTENCE TWO FILES MUST AGREE ON, AND NOTHING MADE THEM.
 
 ### `apps/web/src/services/billing-service.ts`
@@ -4336,6 +4341,16 @@ Reads:
 - `scripts/release-line.json`
 - `scripts/the-old-engine-only-carries-over.unit.test.ts`
 - `test/e2e/selfhost-upgrade.e2e.test.ts`
+
+### [a-caught-error-shown-as-it-is](../scripts/a-caught-error-shown-as-it-is.unit.test.ts)
+
+A CAUGHT ERROR SHOWN AS IT IS: no page and no component shows a failed request by the error's own `message` (2026-12-23).
+
+Reads:
+
+- `apps/web/src/components/finish/EachDataTypeEnds.tsx`
+- `apps/web/src/pages/Confirmed.tsx`
+- `apps/web/src/services/api.ts`
 
 ### [a-ceiling-the-screen-could-not-see](../scripts/a-ceiling-the-screen-could-not-see.unit.test.ts)
 
@@ -8283,7 +8298,6 @@ SQL A VALUE IS PUT INTO: SQL text is built from a value only at named places, ea
 Reads:
 
 - `apps/api/src/scripts/operator-housekeeping.ts`
-- `apps/api/src/scripts/operator.ts`
 - `apps/api/src/scripts/secret-rotation.ts`
 - `apps/worker/src/cli/measure-google-sync.ts`
 - `apps/worker/src/jobs/managed-sync-tick.ts`

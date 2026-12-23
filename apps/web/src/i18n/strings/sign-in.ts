@@ -30,6 +30,10 @@ export const en = {
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Sign in',
   'login.redirecting': 'Taking you to sign in…',
+  // Above the button, after a request was refused because the sign-in was over
+  // (`services/sign-in-ended.ts`). It says no more than that: who signs in
+  // next, and whether they come back to their page, is not known here.
+  'login.ended': 'Your sign-in has ended: please sign in again.',
   'login.verifying': 'Checking token…',
   'login.pasteToggle': 'Sign in with a token instead',
   // Not "you should not need this", which was true and too gentle. Once an
@@ -43,7 +47,15 @@ export const en = {
   // one.
   'login.pasteFallback':
     'This deployment’s API uses no identity provider; it accepts a token from the seed script.',
-  'login.oidcFailed': 'We could not reach the sign-in service.',
+  // What goes wrong between this page and the sign-in service (`oidc.ts`),
+  // said here and on the page the service sends the browser back to. Which
+  // address it was, and what was answered there, is in the browser's console.
+  // A refusal the service words itself is shown as it sent it.
+  'login.oidcFailed': 'We could not reach the sign-in service. Try again in a few minutes.',
+  'login.oidc.misconfigured':
+    'The sign-in service is not set up correctly, so we do not send you there. Please contact us.',
+  'login.oidc.otherTab': 'This sign-in did not start in this browser tab. Start again from the sign-in page.',
+  'login.oidc.notCompleted': 'The sign-in service did not complete your sign-in. Try again.',
   // Under the sign-in button (workplan 0144 T7): the way to the request page
   // for somebody who has no account yet. The mirror of `access.backToSignIn`.
   'login.requestAccess': 'No account yet? Request access.',
@@ -186,7 +198,8 @@ export const en = {
   'access.sent': 'Thank you — we have your request.',
   'access.sentDetail': 'You will hear back by email.',
   'access.failed': 'We could not send that:',
-  'access.failedFallback': 'the request did not complete.',
+  // Instead of a check's own words, which are the schema's English.
+  'access.checkFields': 'Check what you filled in, starting with the email address.',
   // Privacy §4.4's two purposes, decided and answered (0139 T4,
   // ops-app-sentences (a); it said "only to answer you" until then), and
   // since 2026-10-03 privacy §9's period for a request, in short sentences:
@@ -216,11 +229,16 @@ export const nl: Record<keyof typeof en, string> = {
   // ---- Signing in with the configured issuer (ADR-0042) ----
   'login.withProvider': 'Aanmelden',
   'login.redirecting': 'U wordt doorgestuurd om aan te melden…',
+  'login.ended': 'Uw aanmelding is verlopen: meld u opnieuw aan.',
   'login.verifying': 'Token wordt gecontroleerd…',
   'login.pasteToggle': 'Aanmelden met een token',
   'login.pasteFallback':
     'Deze API gebruikt geen identiteitsprovider en accepteert dus een token uit het seedscript.',
-  'login.oidcFailed': 'Wij konden de aanmeldservice niet bereiken.',
+  'login.oidcFailed': 'Wij konden de aanmeldservice niet bereiken. Probeer het over een paar minuten opnieuw.',
+  'login.oidc.misconfigured':
+    'De aanmeldservice is niet goed ingesteld. Daarom sturen wij u er niet naartoe. Neem contact met ons op.',
+  'login.oidc.otherTab': 'Deze aanmelding is niet in dit browsertabblad begonnen. Begin opnieuw op de aanmeldpagina.',
+  'login.oidc.notCompleted': 'De aanmeldservice heeft uw aanmelding niet voltooid. Probeer het opnieuw.',
   'login.requestAccess': 'Nog geen account? Vraag toegang aan.',
   // ---- De link in de toegangsmail (0095 T6) — zie het Engelse blok. ----
   'login.createAccount': 'Maak uw account aan',
@@ -324,7 +342,7 @@ export const nl: Record<keyof typeof en, string> = {
   'access.sent': 'Dank u — wij hebben uw aanvraag ontvangen.',
   'access.sentDetail': 'U hoort per e-mail van ons.',
   'access.failed': 'Versturen is niet gelukt:',
-  'access.failedFallback': 'de aanvraag is niet voltooid.',
+  'access.checkFields': 'Controleer wat u invulde, te beginnen met het e-mailadres.',
   'access.privacy':
     'Wij bewaren wat u opstuurt om uw aanvraag te beoordelen en u te antwoorden; een aanvraag maakt geen account aan. Wij bewaren dit zolang uw aanvraag openstaat. Wijzen wij die af, dan verwijderen wij uw gegevens 30 dagen na ons besluit. Kennen wij die toe, dan blijft het bij uw account en wordt het daarmee gewist.',
   'access.backToSignIn': 'Heeft u al een account? Aanmelden',

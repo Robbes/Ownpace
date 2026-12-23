@@ -42,6 +42,19 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **A sign-in that ends says so, and brings the person back** (0158 T2). A sign-in lasts a day at
+  most. The first request after that sent the browser to the sign-in page without a word, and
+  whoever signed in again was on the list of migrations, wherever they had been. The sign-in page
+  now says that the sign-in has ended, and signing in leads back to the page they were on: only for
+  the same person, in the same tab, and only to a page of this app.
+
+- **The first screens say why, in the reader's language** (0093). *Request access*, sign-in, the
+  page after it and *Invitations* showed the transport's own words for a refusal, *Request failed
+  with status code 429*, and lost the reference of a fault on our side. They say the API's sentence
+  now, and what goes wrong with the sign-in service has sentences of ours, in both languages. The
+  screen for an account in no organisation has *Sign out*. A guard finds the next page or component
+  that shows a caught error as it is.
+
 - **Refusals that a Dutch reader met in English are in Dutch** (0182). *Start* after the switch,
   after a withdrawal and while a permission or a password is missing; *Sync now* on a paused
   migration and after a withdrawal; *End* and *Keep copying*, the refusal over open failures among

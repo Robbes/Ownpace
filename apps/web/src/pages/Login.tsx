@@ -11,6 +11,7 @@ import { fetchAuthMode, type AuthMode } from '../services/auth-mode.ts';
 import { endSession, fetchMe, startSession } from '../services/session.ts';
 import { rememberSignIn } from '../services/acceptance.ts';
 import { serverMessage } from '../services/api.ts';
+import { pageToReturnTo, signInHasEnded } from '../services/sign-in-ended.ts';
 import StatusLink from '../components/StatusLink.tsx';
 import AccessibilityLink from '../components/AccessibilityLink.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
@@ -83,7 +84,8 @@ export function decodeTokenClaims(token: string): TokenClaims | null {
  * **Opened from the grant mail, it offers registration first** (0095 T6; the
  * owner, 2026-10-29: they had typed their address on the request form and
  * then again at the sign-in service). The mail's link ends in `#register=`
- * and the address it was granted to; see the block above the buttons.
+ * and the address it was granted to; see the block above the buttons. The
+ * invitation mail has the same link since 2026-12-23.
  */
 const Login: React.FC = () => {
   const { t, locale, setLocale } = useLocale();
@@ -122,6 +124,8 @@ const Login: React.FC = () => {
   // Which button is on its way to the issuer, so only that one says so.
   const [redirecting, setRedirecting] = useState<'signIn' | 'create' | null>(null);
   const [verifying, setVerifying] = useState(false);
+  // Read once, on arrival: whether they are here because their sign-in ended.
+  const [ended] = useState(signInHasEnded);
 
   // Read once at render: this is a build-time value, and a page that could
   // change its mind about whether authentication exists would not be a
@@ -213,10 +217,8 @@ const Login: React.FC = () => {
         : beginSignIn(undefined, { create: true, loginHint: as, uiLocales: locale });
     void leaving.catch((err: unknown) => {
       setRedirecting(null);
-      // The service's own sentence — "could not sign in" is not actionable,
-      // and the usual causes here (a wrong issuer URL, a provider that is still
-      // starting) each say so plainly.
-      setOidcError(err instanceof Error ? err.message : t('login.oidcFailed'));
+      // What went wrong and what to do, from the dictionary (`oidc.ts`).
+      setOidcError(serverMessage(err));
     });
   };
 
@@ -302,7 +304,8 @@ const Login: React.FC = () => {
         // there — the refusal above only covers a NON-operator with no
         // organisation — so the one person who can answer the queue reached it
         // by being thrown out of a screen that was never theirs.
-        void navigate(me.tenants.length === 0 ? '/access-requests' : '/mappings');
+        // Unless their sign-in ended on a page of theirs: then back to it.
+        void navigate(pageToReturnTo(me.userId) ?? (me.tenants.length === 0 ? '/access-requests' : '/mappings'));
       } catch (err: unknown) {
         // A cookie the hand-over may already have set must not outlive a
         // sign-in the screen refused (workplan 0158 T2).
@@ -385,6 +388,14 @@ const Login: React.FC = () => {
           <p className="mt-2 text-center text-sm text-gray-600">{t('login.tagline')}</p>
         </div>
 
+        {/* Why they are here, when they did not ask to be (2026-12-23). A
+            status: they are on this page to read it, and nothing failed. */}
+        {ended && (
+          <p role="status" className="rounded border border-gray-300 bg-white p-3 text-center text-sm text-gray-900">
+            {t('login.ended')}
+          </p>
+        )}
+
         {/* The alpha note (workplan 0131 T1), under the title and outside the
             auth-mode branches below: it is there while the page is still
             asking what the API accepts, and when the API cannot be asked. */}
@@ -458,8 +469,8 @@ const Login: React.FC = () => {
                     by the route table: `/login` and `/request-access` are both
                     `ManagedOnly` in AppRoutes.
                     Guarded by a-door-from-the-sign-in-page.unit.test.tsx.
-                    Not under the grant link's buttons: that person's request
-                    has been answered (0095 T6). */}
+                    Not under the buttons of a link that carries an address:
+                    that person was let in, or invited (0095 T6). */}
                 {!authMode.acceptsSeedToken && registerAs === null && (
                   <p className="text-center text-sm">
                     <Link

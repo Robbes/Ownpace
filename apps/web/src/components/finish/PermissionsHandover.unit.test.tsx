@@ -14,6 +14,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { AxiosError, AxiosHeaders } from 'axios';
+import { faultOnOurSide } from '@openmig/shared';
 
 const { fetchPermissionReport } = vi.hoisted(() => ({ fetchPermissionReport: vi.fn() }));
 vi.mock('../../services/operating-service', () => ({ fetchPermissionReport }));
@@ -169,15 +171,32 @@ describe('fetching the list', () => {
     }
   });
 
+  /** The failure as axios hands it over: the body the route answered, or none. */
+  const failed = (status?: number, data?: unknown) => {
+    if (status === undefined) return new AxiosError('Network Error', AxiosError.ERR_NETWORK);
+    const err = new AxiosError(`Request failed with status code ${status}`);
+    err.response = { status, statusText: '', headers: {}, config: { headers: new AxiosHeaders() }, data };
+    return err;
+  };
+  const pressInDutch = async () => {
+    window.localStorage.setItem('ownpace.locale', 'nl');
+    render(
+      <LocaleProvider>
+        <PermissionsHandover mappingId="m1" />
+      </LocaleProvider>,
+    );
+    await userEvent.click(screen.getByRole('button'));
+  };
+  afterEach(() => window.localStorage.removeItem('ownpace.locale'));
+
   it("renders the server's own refusal, which is the actionable one", async () => {
-    fetchPermissionReport.mockRejectedValue({
-      response: {
-        data: {
-          message:
-            'This migration does not record which mailbox it reads, so its permissions could not be read. Please contact us.',
-        },
-      },
-    });
+    fetchPermissionReport.mockRejectedValue(
+      failed(409, {
+        error: 'no_source_address',
+        message:
+          'This migration does not record which mailbox it reads, so its permissions could not be read. Please contact us.',
+      }),
+    );
     render(<PermissionsHandover mappingId="m1" />);
 
     await userEvent.click(screen.getByRole('button', { name: /list of shares/i }));
@@ -188,25 +207,26 @@ describe('fetching the list', () => {
   });
 
   it("renders the server's Dutch to a Dutch reader, where it sent one (the owner, 2026-10-16)", async () => {
-    fetchPermissionReport.mockRejectedValue({
-      response: { data: { message: 'In English.', messageNl: 'In het Nederlands.' } },
-    });
-    window.localStorage.setItem('ownpace.locale', 'nl');
-    try {
-      render(
-        <LocaleProvider>
-          <PermissionsHandover mappingId="m1" />
-        </LocaleProvider>,
-      );
-      await userEvent.click(screen.getByRole('button'));
-      expect(await screen.findByText('In het Nederlands.')).toBeInTheDocument();
-    } finally {
-      window.localStorage.removeItem('ownpace.locale');
-    }
+    fetchPermissionReport.mockRejectedValue(
+      failed(409, { error: 'no_source_address', message: 'In English.', messageNl: 'In het Nederlands.' }),
+    );
+    await pressInDutch();
+    expect(await screen.findByText(`${STRINGS.nl['permissions.failed']} In het Nederlands.`)).toBeInTheDocument();
+  });
+
+  // It read the sentence itself, so a fault stayed English for a Dutch reader
+  // (2026-12-23).
+  it('says a fault of ours in the reader’s language, with its reference', async () => {
+    fetchPermissionReport.mockRejectedValue(
+      failed(500, { error: 'report_failed', message: faultOnOurSide('writing the list', '0a1b2c3d') }),
+    );
+    await pressInDutch();
+    const fault = STRINGS.nl['answer.fault'].replace('{reference}', '0a1b2c3d');
+    expect(await screen.findByText(`${STRINGS.nl['permissions.failed']} ${fault}`)).toBeInTheDocument();
   });
 
   it('falls back to its own words when the server said nothing useful', async () => {
-    fetchPermissionReport.mockRejectedValue(new Error('Network Error'));
+    fetchPermissionReport.mockRejectedValue(failed());
     render(<PermissionsHandover mappingId="m1" />);
 
     await userEvent.click(screen.getByRole('button', { name: /list of shares/i }));

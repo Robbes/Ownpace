@@ -7,19 +7,33 @@ import { referenceFor, type UnreadableAnswer } from './unreadable-answer.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 import { noticeConditionsNotAccepted } from './conditions-refused.ts';
 import { rememberFault } from './recent-errors.ts';
+import { keepThePage } from './sign-in-ended.ts';
 
 /**
- * Clear all auth state on an unauthorized response, so the app does not look
- * signed in while every request 401s. The sign-in itself is a cookie the API
- * set and the token's end ends it too (workplan 0158 T2); `logout()` resets
+ * Clear all auth state and go to the sign-in page, so the app does not look
+ * signed in while every request is refused. The sign-in itself is a cookie the
+ * API set and the token's end ends it too (workplan 0158 T2); `logout()` resets
  * what the page keeps.
  */
-export function onUnauthorized(): void {
+function toTheSignInPage(): void {
   useAuthStore.getState().logout();
   const win = globalThis as unknown as { location?: { href: string } };
   if (win.location) {
     win.location.href = '/login';
   }
+}
+
+/**
+ * An unauthorized response: the sign-in ended. The page they were on is kept
+ * first, for the person who was on it, so that the sign-in page says what
+ * happened and signing in again brings them back (`sign-in-ended.ts`). Not for
+ * somebody who was not signed in, and so once: every other request of the
+ * page is refused as well, after this one signed it out.
+ */
+export function onUnauthorized(): void {
+  const { isAuthenticated, user } = useAuthStore.getState();
+  if (isAuthenticated && user) keepThePage(user.id);
+  toTheSignInPage();
 }
 
 // Create axios instance with default config
@@ -114,7 +128,8 @@ apiClient.interceptors.response.use(
       error.response?.data?.error === NOT_A_MEMBER &&
       !useAuthStore.getState().operator
     ) {
-      onUnauthorized();
+      // Nothing to come back to: signing in again finds the same membership gone.
+      toTheSignInPage();
     }
     // A door that refused because the texts are not accepted yet (0139 T3):
     // the acceptance screen comes up at once, rather than at the next page
