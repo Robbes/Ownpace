@@ -60,13 +60,17 @@ import LanguageSwitch from '../components/LanguageSwitch.tsx';
 import SupportLine from '../components/SupportLine.tsx';
 import BuildStamp from '../components/BuildStamp.tsx';
 import { AlphaVisitorLine } from '../components/AlphaNote.tsx';
-import { useNewPageAtTheTop } from '../components/NewPageAtTheTop.tsx';
+import { useNewPageAtTheTop, useNewPageTakesFocus } from '../components/NewPageAtTheTop.tsx';
 
 const PublicDocs: React.FC = () => {
   const t = useT();
   const { locale, setLocale } = useLocale();
   const [search] = useSearchParams();
   useNewPageAtTheTop();
+  // A link from one guide to another gives the new guide's heading focus, or
+  // its section's (0145 T3 (b)), as inside the app.
+  const frame = React.useRef<HTMLDivElement>(null);
+  useNewPageTakesFocus(frame);
   React.useEffect(() => {
     // Put the tab's old title back on the way out, so a page that sets none
     // of its own does not go on calling itself the guides.
@@ -91,7 +95,7 @@ const PublicDocs: React.FC = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+    <div ref={frame} className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl mx-auto">
         {/* The guide below is padded `p-6`; the frame lines up with its text. */}
         <header className="px-6">

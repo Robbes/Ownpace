@@ -6,6 +6,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **A new screen's heading takes focus** (0145 T3 (b)). A link to another screen left the
+  keyboard's focus on the menu, or on nothing, so a screen reader did not say that a new screen
+  had opened. Now the new screen's heading takes focus, or the section a guide link names, with no
+  jump; not on Back or Forward, and never over a field the screen focuses itself or a dialog. The
+  accessibility statement moves the line from its known gaps to what has been done.
+
 - **A deploy's afternoon check says whether the runner's own list is the release's, and in use**
   (0006 §AF, question 12). `deploy-check.sh afternoon` runs `install-job-hook.sh --check`, which
   now also says whether the runner's service started after the list was put in place: a runner

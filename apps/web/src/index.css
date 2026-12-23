@@ -334,3 +334,12 @@
   outline: 2px solid var(--color-blue-700);
   outline-offset: 2px;
 }
+
+/*
+ * A new page's heading, given focus so a screen reader says where the reader
+ * is (workplan 0145 T3 (b), `useNewPageTakesFocus`). It is not a control, and
+ * Tab does not stop on it, so no ring, as for `<main>` after the skip link.
+ */
+[data-new-page-heading]:focus {
+  outline: none;
+}

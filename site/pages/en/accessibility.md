@@ -4,7 +4,7 @@ Ownpace should work for everyone who uses it, also with a screen reader, with a 
 at high magnification or on a phone. This page says how far we are, what we know does not work
 well yet, and how to tell us when something stands in your way.
 
-**Last reviewed:** 2026-11-26
+**Last reviewed:** 2026-12-23
 
 ## What this statement covers {#scope}
 
@@ -27,7 +27,7 @@ audit has been done. Everything below is what we checked ourselves.
 
 ## What we have done {#done}
 
-Between September and November 2026 we worked through the app with phones and screen readers in
+Between September and December 2026 we worked through the app with phones and screen readers in
 mind. This is how it works now:
 
 - The phone menu takes the keyboard's focus, and gives it back.
@@ -36,6 +36,8 @@ mind. This is how it works now:
 - Errors and waiting messages are announced.
 - A greyed-out button says in words why it cannot be pressed.
 - A *Skip to content* link comes first on every page.
+- A link to another screen moves the keyboard's focus to that screen's heading. So a screen reader
+  says which screen opened.
 
 The two pages of a link are larger and plainer than the rest of the app:
 
@@ -62,10 +64,6 @@ we checked again it found no serious or critical problems on the pages it read.
 
 These are the problems we know of and have not fixed yet:
 
-- **A new screen is not announced.** When you follow a link to another screen in the app, the
-  screen's title changes. But the keyboard's focus does not move with it. A screen reader does not
-  say that a new screen opened. You then have to find its content yourself. In the steps of *Start
-  a migration* the focus does move. So it does at each step on the pages of a link.
 - **Some help only appears when you hover with a mouse.** On the *Check* screen, the short
   explanation of each result (what *Passed*, *Not checked* or *Could not be checked* means, and
   how much of the content was compared) is a hover text. On a phone, with a keyboard alone or with a
