@@ -1203,28 +1203,34 @@ function checkDays(e, { from, to, was, again }, today, said) {
  * no fix that were read (`unfixed`, `UNFIXED_FIELDS`), and what is wrong with
  * any that do not hold up, each said by name. An entry with a problem accepts
  * nothing. `today` (a UTC day) refuses a decision dated after it.
+ *
+ * What is wrong with the file or its decisions is in `problems`, and each is a
+ * refusal at the preflight. What is wrong with the other list alone is in
+ * `unfixedProblems`, which a release never reads: the scan's report warns of
+ * it, and the guard fails on it before it merges.
  */
 export function readAccepted(text, { today = utcDay() } = {}) {
   let doc;
   try {
     doc = JSON.parse(text ?? '');
   } catch {
-    return { entries: [], unfixed: [], problems: ['the accept list is not JSON'] };
+    return { entries: [], unfixed: [], problems: ['the accept list is not JSON'], unfixedProblems: [] };
   }
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.accepted)) {
-    return { entries: [], unfixed: [], problems: ['the accept list holds no "accepted" list'] };
+    return { entries: [], unfixed: [], problems: ['the accept list holds no "accepted" list'], unfixedProblems: [] };
   }
   const problems = [];
+  const unfixedProblems = [];
   for (const key of Object.keys(doc)) {
     if (!['about', 'accepted', 'unfixed'].includes(key)) problems.push(`the accept list has a key it does not know: ${key}`);
   }
   const seen = new Set();
-  /** The entries of one list that hold up: `name` says one, `why` what its reason gives, `fields` its fields, and `check` what it alone asks. */
-  const readList = (items, { name, why, fields }, check) => {
+  /** The entries of one list that hold up: `name` says one, `why` what its reason gives, `fields` its fields, `wrong` where its problems go, and `check` what it alone asks. */
+  const readList = (items, { name, why, fields, wrong }, check) => {
     const good = [];
     items.forEach((e, i) => {
-      const said = (why) => problems.push(`${name} ${i + 1} (${plain(e?.image ?? '?')} ${plain(e?.id ?? '?')})${why.startsWith(':') ? '' : ' '}${why}`);
-      const before = problems.length;
+      const said = (why) => wrong.push(`${name} ${i + 1} (${plain(e?.image ?? '?')} ${plain(e?.id ?? '?')})${why.startsWith(':') ? '' : ' '}${why}`);
+      const before = wrong.length;
       if (!e || typeof e !== 'object' || Array.isArray(e)) {
         said('is not an object');
         return;
@@ -1233,25 +1239,25 @@ export function readAccepted(text, { today = utcDay() } = {}) {
       for (const field of fields) {
         if (typeof e[field] !== 'string' || e[field].trim() === '') said(`has no ${field}`);
       }
-      if (problems.length > before) return;
+      if (wrong.length > before) return;
       checkFinding(e, why, said);
       check(e, said);
       const key = `${e.image} ${e.id} ${e.package}`;
       if (seen.has(key)) said(`: ${key} is listed twice`);
       seen.add(key);
-      if (problems.length === before) good.push(e);
+      if (wrong.length === before) good.push(e);
     });
     return good;
   };
-  const entries = readList(doc.accepted, { name: 'entry', why: 'the owner accepts it', fields: ACCEPT_FIELDS }, (e, said) => {
+  const entries = readList(doc.accepted, { name: 'entry', why: 'the owner accepts it', fields: ACCEPT_FIELDS, wrong: problems }, (e, said) => {
     if (e.by !== ACCEPT_BY) said(`is decided by "${plain(e.by)}", and only the owner decides`);
     checkDays(e, { from: 'decided', to: 'expires', was: 'decided', again: 'another month is another decision' }, today, said);
   });
-  if (doc.unfixed !== undefined && !Array.isArray(doc.unfixed)) problems.push('the accept list\'s "unfixed" is no list');
-  const unfixed = readList(Array.isArray(doc.unfixed) ? doc.unfixed : [], { name: 'unfixed entry', why: 'it is out of reach', fields: UNFIXED_FIELDS }, (e, said) =>
+  if (doc.unfixed !== undefined && !Array.isArray(doc.unfixed)) unfixedProblems.push('the accept list\'s "unfixed" is no list');
+  const unfixed = readList(Array.isArray(doc.unfixed) ? doc.unfixed : [], { name: 'unfixed entry', why: 'it is out of reach', fields: UNFIXED_FIELDS, wrong: unfixedProblems }, (e, said) =>
     checkDays(e, { from: 'read', to: 'until', was: 'read', again: 'another month is another reading' }, today, said),
   );
-  return { entries, unfixed, problems };
+  return { entries, unfixed, problems, unfixedProblems };
 }
 
 /**
@@ -1696,7 +1702,7 @@ const realGh = (args) => execFileSync('gh', args, { encoding: 'utf8', timeout: G
 function acceptedFor(values, root, today) {
   const path = values['--accepted'] ?? join(root, ACCEPT_FILE);
   const text = readText(path);
-  return text === null ? { entries: [], unfixed: [], problems: [`${ACCEPT_FILE} is not in this checkout`] } : readAccepted(text, { today });
+  return text === null ? { entries: [], unfixed: [], problems: [`${ACCEPT_FILE} is not in this checkout`], unfixedProblems: [] } : readAccepted(text, { today });
 }
 
 /**
@@ -1726,14 +1732,14 @@ export async function main(argv, env, { gh = realGh, net = realNet(), pause, wai
     // The release gate (above): what a release from this commit would refuse, said first, and
     // written for the preflight. Report only: it adds a warning, never a failure.
     const today = utcDay();
-    const { entries, unfixed, problems } = acceptedFor(values, root, today);
+    const { entries, unfixed, problems, unfixedProblems } = acceptedFor(values, root, today);
     const doc = gateDocument(images, summary, { commit: env.GITHUB_SHA ?? '', ref: env.GITHUB_REF ?? '', run: env.GITHUB_RUN_ID ?? '', at: new Date().toISOString() });
     const judged = judgeGate(doc, entries, today);
     const lines = withGate(summary.lines, [...gateLines(judged, problems), ...unfixedLines(unfixed, summary, today)]);
     const clear = judged.clear && problems.length === 0;
     const warnings = [
       ...(clear ? [] : [`::warning::${gateVerdict({ ...judged, clear }).said} See the summary's first section.`]),
-      ...problems.map((p) => `::warning::The accept list (${ACCEPT_FILE}): ${plain(p)}`),
+      ...[...problems, ...unfixedProblems].map((p) => `::warning::The accept list (${ACCEPT_FILE}): ${plain(p)}`),
       // An entry that matches nothing is done with, or it names its package wrongly: said on the run's page too.
       ...staleUnfixed(unfixed, summary, today).map(({ entry, why }) => `::notice::${ACCEPT_FILE}, unfixed, ${plain(entry.image)} ${plain(entry.id)} ${plain(entry.package)}: ${why}`),
     ];

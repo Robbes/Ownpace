@@ -219,8 +219,11 @@ export interface GateJudgement {
 /** Whether an image's findings can refuse a release: a gated tier, and not the newest release's own image. */
 export declare function gatesRelease(image: { name: string; tier: Tier | string }): boolean;
 export declare function utcDay(now?: Date): string;
-/** The accept list's text: the entries that hold up, the findings with no fix that were read, and what is wrong with any that do not hold up. */
-export declare function readAccepted(text: string | null | undefined, options?: { today?: string }): { entries: AcceptEntry[]; unfixed: UnfixedEntry[]; problems: string[] };
+/** The accept list's text: the entries that hold up, the findings with no fix that were read, what is wrong with the file or its decisions (`problems`, each a refusal at the preflight), and with the other list alone (`unfixedProblems`, which a release never reads). */
+export declare function readAccepted(
+  text: string | null | undefined,
+  options?: { today?: string },
+): { entries: AcceptEntry[]; unfixed: UnfixedEntry[]; problems: string[]; unfixedProblems: string[] };
 /** The listed images, each with its findings already judged that hold on `today`: what its leg does not send to code scanning. */
 export declare function withJudged(images: ScanImage[], lists: { entries: AcceptEntry[]; unfixed: UnfixedEntry[] }, today: string): ScanImage[];
 /** The `unfixed` entries that say nothing any more, each with why: no such finding without a fix in this scan, or past their last day. */
