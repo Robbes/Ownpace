@@ -6,6 +6,11 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
+- **Connecting Cirrux Drive is finished by the person who started it** (0160, ADR-0052). The page
+  Cirrux sends the browser back to now asks who is signed in to Ownpace there, before anything is
+  exchanged, and stores the sign-in only for the member who pressed *Connect Cirrux Drive*. Anyone
+  else reads that nothing was stored, and what to do. A person's own link works as before.
+
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
   1556706, is registered. `NOTICE`, `TRADEMARK.md` and the README say so, with ®, and every page's
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
@@ -25,6 +30,42 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
   went to the release, while the version's own index had no signature. The digest is now the sum of
   the index's own bytes, and the run fails when a tag still names another one after three minutes.
+
+- **A contact deleted in Microsoft 365 is a deletion, not a card named *Unknown*** (0114). Microsoft
+  names a deleted contact by its id and `@removed`, which was not read: a contact made and deleted
+  between two passes arrived at the destination as *Unknown*, one whose addresses are rewritten had
+  its copy overwritten with that empty card, and no deletion was reported. It now goes to
+  *Deletions* for a person to decide, as a deleted message or file does, and nothing at the
+  destination changes by itself. A card named *Unknown* that is there already stays until somebody
+  removes it.
+
+- **A folder is read again when Microsoft no longer takes its change link** (0114). Contacts, mail
+  and files at Microsoft 365 are read from the link the last pass ended on. Once Microsoft refused
+  that link, as it does for one that has expired, every later pass asked with it again and the
+  folder or drive was never read again. It is now read from its beginning in the same pass: nothing
+  is copied twice, and nothing missing from that reading is taken as deleted. What was deleted in
+  the meantime is not reported.
+
+- **A full destination says that it is full** (0110). A mailbox or drive with no room left read as a
+  daily limit that *"resumes tomorrow on its own"*, or as a refusal with a list of causes, and was
+  retried at the normal pace. It has a category of its own, `target_full`: *"The destination is
+  full: this no longer fits there. Make room there, or ask that provider for more. Then try
+  again."*, in English and Dutch, and it slows down like anything else that needs a person. A
+  provider's limit for a day still resumes by itself. A `507` is no longer sent five times over.
+
+- **A mail server's refusal is read by its own code** (0110). Writing to a mailbox passed on only
+  *Command failed*, and reading one left out the code beside the words, so a full mailbox and a
+  changed password were both filed as not known. The password now asks to connect again.
+
+- **A Cirrux Drive sign-in is renewed without a long sleep** (0160, ADR-0052). Asked to wait before
+  renewing, a pass slept for as long as Cirrux named. It waits a minute at most; a longer wait is
+  left to the next pass, and the sign-in is kept.
+
+- **A refused password on your own Test says so** (0174). *Test* on *Accounts* and *Check the
+  sign-in* on *Start a migration* answered with a status code or a mail server's line, where a
+  person's link already said it plainly. They now start with *"The server did not accept these
+  sign-in details. Check them and test again."*, in English and Dutch, and what the server answered
+  follows as it came.
 
 ## [0.2.0-alpha.41] - 2026-12-23
 
