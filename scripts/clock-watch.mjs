@@ -20,11 +20,19 @@
  *   connection on both stacks fails its next token refresh at once.
  *   Nothing can read that date from outside, so the owner records it in the
  *   repository variable `CLOCK_WATCH_ENTRA_EXPIRES` (a date, `YYYY-MM-DD`).
+ *   Without it the run fails, and the issue says so (since 2026-12-23; until
+ *   then a missing date was a note in a green run).
+ *
+ * And one check goes stale with nothing to say so: THE OUTSIDE PROBE
+ * (`exposure-probe.yml`), which asks from the internet whether anything answers
+ * that should not. It runs by hand only, since a failing run's public log names
+ * an open port, so its last green run on `main` is a clock here.
  *
  * Once a day, from a GitHub-hosted runner (`.github/workflows/clock-watch.yml`),
  * this reads each clock and keeps ONE issue open while any is inside its
  * window: fewer than 14 whole days left on a production certificate, fewer
- * than 30 on `security.txt`'s `Expires` or on the secret's date. It updates the
+ * than 30 on `security.txt`'s `Expires` or on the secret's date, or an outside
+ * probe with no green run in the last 14 days. It updates the
  * issue, with a comment, when what is inside the window changes, and closes it
  * when nothing is. The issue's body carries dates, never a count of days, so a
  * day passing writes nothing.
@@ -47,7 +55,8 @@
  *
  * ITS LOG IS PUBLIC, so it prints names and dates only: no address, and a
  * failure by its error code, never Node's message, which names the address it
- * failed on (as `exposure-probe.mjs` does). A certificate's subject and issuer
+ * failed on (as `exposure-probe.mjs` does). Of the outside probe it says only
+ * whether a green run is recent. A certificate's subject and issuer
  * are not printed either. Certificate dates are public anyway, in the CT logs,
  * which is why this may run on a schedule where the exposure probe may not.
  *
@@ -57,8 +66,9 @@
  * stubbed network and a fake `gh`.
  *
  * Usage:  node scripts/clock-watch.mjs [--issue]
- * Exit: 0 every clock that counts was read; 1 one could not be read; 2 the
- * configuration is wrong, or the watch stopped.
+ * Exit: 0 every clock that counts was read; 1 one could not be read, or the
+ * secret's date is not recorded; 2 the configuration is wrong, or the watch
+ * stopped.
  */
 
 import { appendFileSync } from 'node:fs';
@@ -67,8 +77,9 @@ import { resolve as resolvePath } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
 import { fileURLToPath } from 'node:url';
 import { OTA_NAMES, PRODUCTION_NAMES, SITE_NAME } from './exposure-probe.mjs';
+import { github } from './release-github.mjs';
 
-export const ISSUE_TITLE = 'A clock is running out: a certificate, security.txt or the Entra client secret';
+export const ISSUE_TITLE = 'A clock is running out: a certificate, security.txt, the Entra client secret or the outside probe';
 /** A production certificate with fewer whole days left than this is inside its window. */
 export const CERTIFICATE_DAYS = 14;
 /** security.txt's `Expires`, the same way. */
@@ -77,11 +88,18 @@ export const SECURITY_TXT_DAYS = 30;
 export const ENTRA_DAYS = 30;
 export const SECURITY_TXT_URL = `https://${SITE_NAME}/.well-known/security.txt`;
 export const ENTRA_NAME = 'the Microsoft Entra client secret';
+/** How long the outside probe's last green run counts for. */
+export const PROBE_DAYS = 14;
+export const PROBE_WORKFLOW = 'exposure-probe.yml';
+export const PROBE_NAME = 'the outside probe';
 export const TLS_PORT = 443;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const WORKFLOW = '.github/workflows/clock-watch.yml';
 const ENTRA_DOC = "docs/managed-bring-up.md, *The deployment's own Entra registration*";
+const NO_ENTRA_DATE =
+  'no date is recorded. Set the repository variable CLOCK_WATCH_ENTRA_EXPIRES to the Expires the Entra portal shows beside it, ' +
+  `as YYYY-MM-DD, never the secret itself (${ENTRA_DOC})`;
 
 /**
  * The watch's configuration from the environment the workflow hands it, or
@@ -151,9 +169,19 @@ async function certificateClock(io, name, counted, now) {
   return { ...clock, verified: true };
 }
 
+/** The outside probe's: recent or not, and never when it ran or how. */
+async function probeClock(io, now) {
+  const base = { kind: 'probe', name: PROBE_NAME, counted: true, window: PROBE_DAYS };
+  const { at, why } = await io.lastGreenRun(PROBE_WORKFLOW);
+  if (why !== undefined) return { ...base, state: 'unread', why };
+  const recent = at !== undefined && now.getTime() - new Date(at).getTime() <= PROBE_DAYS * DAY_MS;
+  return { ...base, state: recent ? 'ok' : 'due', why: `${recent ? 'a' : 'no'} green run in the last ${PROBE_DAYS} days` };
+}
+
 /**
  * Every clock, in a fixed order: the production names, the site and its
- * security.txt when required, the Entra secret when recorded, the OTA names.
+ * security.txt when required, the Entra secret, recorded or not, the outside
+ * probe, the OTA names.
  */
 async function readClocks(config, io, now) {
   const clocks = [];
@@ -169,10 +197,9 @@ async function readClocks(config, io, now) {
       clocks.push(read.expires ? dated(base, read.expires, now) : { ...base, state: 'due', why: read.why });
     }
   }
-  if (config.entra) {
-    const base = { kind: 'entra', name: ENTRA_NAME, counted: true, window: ENTRA_DAYS };
-    clocks.push(dated(base, new Date(`${config.entra}T00:00:00Z`), now));
-  }
+  const entra = { kind: 'entra', name: ENTRA_NAME, counted: true, window: ENTRA_DAYS };
+  clocks.push(config.entra ? dated(entra, new Date(`${config.entra}T00:00:00Z`), now) : { ...entra, state: 'unset', why: NO_ENTRA_DATE });
+  clocks.push(await probeClock(io, now));
   for (const name of OTA_NAMES) clocks.push(await certificateClock(io, name, false, now));
   return clocks;
 }
@@ -200,10 +227,15 @@ function words(clock) {
   return `${clock.name}: ${what}, ${left(clock.daysLeft)}${inside}${unverified}`;
 }
 
+/** A clock that counts and whose date nobody has: it could not be read, or was never recorded. */
+const notRead = (clock) => clock.counted && (clock.state === 'unread' || clock.state === 'unset');
+/** What the issue lists. A date never recorded is there too: somebody has to act on it. */
+const toAct = (clock) => clock.counted && (clock.state === 'due' || clock.state === 'unset');
+
 /** The log: a line per clock, what was not asked and why, and the count. */
 function report(config, clocks) {
   const lines = [
-    `clock-watch: a production certificate warns with fewer than ${CERTIFICATE_DAYS} days left; security.txt and ${ENTRA_NAME} with fewer than ${SECURITY_TXT_DAYS}`,
+    `clock-watch: a production certificate warns with fewer than ${CERTIFICATE_DAYS} days left; security.txt and ${ENTRA_NAME} with fewer than ${SECURITY_TXT_DAYS}; ${PROBE_NAME} without a green run in ${PROBE_DAYS}`,
   ];
   for (const clock of clocks) {
     if (!clock.counted) lines.push(`note  ${words(clock)}; the OTA stack's, reported and not counted`);
@@ -216,20 +248,19 @@ function report(config, clocks) {
       `note  ${SITE_NAME}: not asked; CLOCK_WATCH_SITE is not required (set it once the name is routed to live, docs/managed-bring-up.md)`,
     );
   }
-  if (!config.entra) lines.push(`note  ${ENTRA_NAME}: no date; CLOCK_WATCH_ENTRA_EXPIRES is not set (${ENTRA_DOC})`);
   const due = clocks.filter((c) => c.counted && c.state === 'due').length;
-  const unread = clocks.filter((c) => c.counted && c.state === 'unread').length;
+  const unread = clocks.filter(notRead).length;
   lines.push(`clock-watch: ${due} inside the window, ${unread} not read`);
   return lines;
 }
 
 /**
- * The watch. `io` is the network: `certificate(name)` and `securityTxt(url)`.
- * Returns every clock, the log's lines and the exit code.
+ * The watch. `io` is the network: `certificate(name)`, `securityTxt(url)` and
+ * `lastGreenRun(workflow)`. Returns every clock, the log's lines and the exit code.
  */
 export async function runWatch(config, io, now) {
   const clocks = await readClocks(config, io, now);
-  const code = clocks.some((c) => c.counted && c.state === 'unread') ? 1 : 0;
+  const code = clocks.some(notRead) ? 1 : 0;
   return { clocks, lines: report(config, clocks), code };
 }
 
@@ -244,6 +275,8 @@ function issueLine(clock) {
       ? `- **${clock.name}**: ${clock.why}.`
       : `- **${clock.name}**: its \`Expires\` is **${clock.expires}**.`;
   }
+  if (clock.kind === 'probe') return `- **${clock.name}** has ${clock.why}.`;
+  if (clock.expires === undefined) return `- **${clock.name}**: ${clock.why}.`;
   return `- **${ENTRA_NAME}** expires on **${clock.expires}**, as \`CLOCK_WATCH_ENTRA_EXPIRES\` records it.`;
 }
 
@@ -255,14 +288,17 @@ const ROUTES = {
     "**security.txt.** The site build writes `Expires` 180 days after the day it runs (`site/security-txt.mjs`), and every live deploy rebuilds the site. Deploy live again, the next release tag or the one it runs: `./deploy/compose/deploy-live.sh <tag>`, as docs/managed-bring-up.md's *`ownpace-live`: a release tag, with `deploy-live.sh`* says, hold and drain included.",
   entra:
     "**The Entra client secret.** Both stacks share it, and it stops on both at once. Renew it as docs/managed-bring-up.md says (*The deployment's own Entra registration*): a new secret beside the old one, the OTA stack, then live, the old one deleted last. Then set the repository variable `CLOCK_WATCH_ENTRA_EXPIRES` to the new date.",
+  probe:
+    "**The outside probe.** It asks from the internet whether anything answers that should not, and only a person starts it, when they are there to act on what it finds. " +
+    'Run it on `main`: Actions, *Exposure probe*, Run workflow. The inputs, and what each finding means, are in docs/managed-bring-up.md (*A deploy, step by step*).',
 };
 
 /** What the issue says: each clock inside its window, and the route for each kind. */
 export function issueBody(clocks) {
-  const due = clocks.filter((c) => c.counted && c.state === 'due');
-  const kinds = ['certificate', 'security.txt', 'entra'].filter((k) => due.some((c) => c.kind === k));
+  const due = clocks.filter(toAct);
+  const kinds = ['certificate', 'security.txt', 'entra', 'probe'].filter((k) => due.some((c) => c.kind === k));
   return [
-    `These clocks are inside their window: a production certificate with fewer than ${CERTIFICATE_DAYS} days left, or security.txt's \`Expires\` or ${ENTRA_NAME} with fewer than ${SECURITY_TXT_DAYS}.`,
+    `These clocks are inside their window: a production certificate with fewer than ${CERTIFICATE_DAYS} days left, security.txt's \`Expires\` or ${ENTRA_NAME} with fewer than ${SECURITY_TXT_DAYS} or with no date, or ${PROBE_NAME} without a green run in ${PROBE_DAYS}.`,
     '',
     ...due.map(issueLine),
     '',
@@ -291,7 +327,7 @@ function sameText(a, b) {
  */
 export function keepIssue(clocks, gh) {
   const counted = clocks.filter((c) => c.counted);
-  const due = counted.filter((c) => c.state === 'due');
+  const due = counted.filter(toAct);
   // Numbers and titles only: a list with every body grows with every issue
   // anyone opens; the one body compared is read on its own.
   const listed = JSON.parse(gh(['issue', 'list', '--state', 'open', '--limit', '1000', '--json', 'number,title']) || '[]');
@@ -327,10 +363,11 @@ function codeOf(value) {
 }
 
 /**
- * The real network, with its timeouts. `connect` is `tls.connect`, replaceable
- * for the guard. Nothing here reads an error's message.
+ * The real network, with its timeouts. `connect` is `tls.connect` and `client`
+ * GitHub's API, both replaceable for the guard. Nothing here reads an error's
+ * message.
  */
-export function realNetwork({ tlsMs = 10000, fetchMs = 15000, connect = tlsConnect } = {}) {
+export function realNetwork({ tlsMs = 10000, fetchMs = 15000, connect = tlsConnect, client = github({ tries: 2 }) } = {}) {
   return {
     /**
      * The certificate the name serves on 443, asked by the name itself. It is
@@ -366,6 +403,16 @@ export function realNetwork({ tlsMs = 10000, fetchMs = 15000, connect = tlsConne
         return res.status === 200 ? { text } : { why: `HTTP ${res.status}` };
       } catch (e) {
         return { why: e?.cause?.code ?? e?.name ?? 'error' };
+      }
+    },
+
+    /** When a workflow's newest green run on main began, or no `at` when it has none. */
+    async lastGreenRun(workflow) {
+      try {
+        const answer = await client.get(`actions/workflows/${workflow}/runs?branch=main&status=success&per_page=1`);
+        return { at: answer.workflow_runs[0]?.run_started_at };
+      } catch (e) {
+        return { why: e?.status ? `HTTP ${e.status}` : (e?.cause?.code ?? e?.name ?? 'error') };
       }
     },
   };

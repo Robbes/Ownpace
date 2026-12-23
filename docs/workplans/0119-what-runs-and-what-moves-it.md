@@ -4,6 +4,22 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, last: what the image scan does not read, said where it is described.** Comments and
+docs only. The scan takes the pins from the checkout, and Ownpace's own images at `:edge` and at the
+newest release, which the comments called *what live runs*. That holds only once live has deployed
+it. While live is on an older release, a pin of it that `main` has moved since is read by no scan.
+- **Scanning the newest release's pins as well was weighed, and not built.** Of the eight images that
+  are not test-only, alpha.40's and alpha.41's pins are `main`'s, so it would read nothing more
+  today; alpha.35's to alpha.39's differ in one, the identity provider's. What would help is the
+  pins of the release live runs, and nothing in the repository says which that is.
+- **What it would cost.** A leg takes 20 to 50 seconds (the scheduled runs of 2026-12-21 to
+  2026-12-23): the three pulled images of a production tier about 75 seconds a day, all seven about
+  four minutes, beside the others, so no longer to wait.
+- **What stands in the way besides.** The four built here build from Dockerfiles that name exact
+  Alpine versions, which the mirror drops once it has newer ones, and a leg without a report fails
+  the report job, which Release's preflight reads. And a code scanning category that comes and goes
+  with a difference leaves its alerts open.
+
 **2026-12-23, later: v4.23.2 is on the OTA instance and on `main` (#2375), before the day's
 scheduled run.** The order changed from the entry below. The owner asked that morning:
 *"Can we do it now?"*. On the four days before, the scheduled E2E (managed) had started between

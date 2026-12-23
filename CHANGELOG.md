@@ -6,6 +6,16 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
+  (0142 T4). Every ten minutes, a queue with a job due for ten minutes or more, none of whose jobs
+  started in that time, while no job runs, is one mail, *Jobs waiting, none running*, and *Jobs
+  running again* follows; a hold, a deploy's window, tells nothing. Clients that waited a second
+  or more for a database connection at two checks in a row are one mail, *Connections waiting*,
+  then *Connections free again*. The daily summary adds the jobs due and running, those that
+  failed in the last day by queue, live's warnings and errors of the last day by event, and the
+  pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
+  document's §19 now lists what is watched and what is not (0142 T8).
+
 - **The limits are said before *Start*** (workplan 0144 T2). The largest file this service copies,
   how many migrations an organisation can have at once, that mail in Trash and Spam stays behind,
   and that migrations take turns: each was said only when somebody met it, the last one not at all.
@@ -23,13 +33,41 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
 
+- **A pull request has its checks in about a third of the time** (0163 T12). CI ran its longest
+  suites one after the other: the integration tests waited for the unit tests, and the browser
+  tests for the linter, though neither read anything of what it waited for. They now start
+  together, the unit tests over eight runners where they had four, and the integration tests over
+  three for each architecture where they had one. CI only: nothing deployed changes.
+
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
   still ran on the commit, which takes some 37 minutes after a merge, it refused, and the release
   had to be dispatched again. While a run that has not ended is all that refuses, it now reads that
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
+- **A release whose nights are waived still needs its end-to-end runs** (0146 T2). 0.2.0-alpha.41
+  was tagged on a commit that neither E2E (managed) nor E2E (self-hosted) had run, and nothing had
+  asked for a run. The owner's waiver now waives the wait for scheduled nights and not the proof: the
+  preflight refuses a commit without one green run of each, dispatched or scheduled, names the gate
+  and says how to start it, and waits for one that still runs. A red run refuses until that run is
+  run again and passes; a cancelled one is named and counts for nothing. The form says what to start
+  first.
+
+- **Words changed under a legal text's number need the owner's recorded decision** (0139 T3). Before
+  the launch a text could be edited in place under 1.0. Now a check refuses it, unless the pin of the
+  new words says that the owner decided to keep the number, on which day and where that is written,
+  and that record names these very words.
+
+- **The outside probe is a step of every deploy of live** (0132 T3 (c)), run once and green before the
+  hold is lifted. No step named it, and nothing said when it had not run for long. The daily clock
+  watch now keeps its issue open while the last green run on `main` is older than 14 days.
+
 ### Fixed
+
+- **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
+  noted *no date* and was green, and on that date every Microsoft connection would have failed its
+  next token refresh. Now the run fails, and its issue says which repository variable to set
+  (`CLOCK_WATCH_ENTRA_EXPIRES`) and in what form.
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,

@@ -886,9 +886,9 @@ jobs:
       # The compose files' image lines, read with the pin watch's reader (a
       # `${VAR:-default}` as its default, a digest kept), the images the
       # scripts name, and Ownpace's own at `:edge` and
-      # at the newest release tag, which is what live runs: it builds the tag
-      # it deploys; an image a script or a compose file builds here carries
-      # its `context`. Each carries its `tier`, and a name without one fails
+      # at the newest release tag, which live runs once it has deployed it (an
+      # older one is not read); an image a script or a compose file builds here
+      # carries its `context`. Each carries its `tier`, and a name without one fails
       # the list. See image-scan.mjs.
       #
       # The newest release tag is the one request the list makes, the

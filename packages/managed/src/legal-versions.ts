@@ -38,8 +38,8 @@
  *
  * Once a text is final and asked for, its words are pinned to its number
  * (`ACCEPTED_WORDS` in the guard): a change after that gets a new number,
- * unless the owner says no tester has accepted any version yet (the guard's
- * header says how that is recorded).
+ * unless the owner decides to keep it (the guard's header says how that is
+ * recorded).
  *
  * ## Managed only, and alpha only
  *
@@ -70,16 +70,18 @@ export type LegalVersions = Readonly<Record<LegalDocument, string>>;
  * any draft words.
  */
 export const LEGAL_VERSIONS: LegalVersions = {
-  // 1.0 for all three: no tester has accepted any version yet. The owner, 2026-10-21: "no-one
-  // accepted the terms so far, so keep them on version 1.0". So the words the owner approved on
-  // 2026-10-19 (#1639, which numbered them 1.1) are 1.0, edited in place, as the Alpha conditions'
-  // own rule says until the first tester accepts (alpha-version-number (a)). A stored acceptance of
-  // 1.1 asks again (`acceptanceOf` compares equality); one of 1.0 recorded before these words
-  // reached a stack counts for them, and only the owner's own and test accounts can hold one.
+  // 1.0 for all three, the number they had at the launch on 2026-12-22. The owner had put them back
+  // on it on 2026-10-21, with these words: "no-one accepted the terms so far, so keep them on
+  // version 1.0". So the words the owner approved on 2026-10-19 (#1639, which numbered them 1.1)
+  // became 1.0, edited in place, as the Alpha conditions' own rule said before the launch
+  // (alpha-version-number (a)). Since the launch a change of words takes a new number, or the
+  // owner's recorded decision to keep this one (`kept` in the guard's `ACCEPTED_WORDS`): a stored
+  // acceptance of another number asks again (`acceptanceOf` compares equality), and one of 1.0
+  // counts for whatever words 1.0 has.
   //
   // Privacy and terms had restarted at 1.0 once before, on 2026-10-14 (the owner), for the same
-  // reason: no tester had accepted any number. (Then no stored acceptance named privacy or terms
-  // 1.0, because the screen began at 1.2 and 1.3; this time one of 1.0 may exist, see above.)
+  // reason. (Then no stored acceptance named privacy or terms 1.0, because the screen began at 1.2
+  // and 1.3.)
   alpha: '1.0',
   privacy: '1.0',
   terms: '1.0',
