@@ -1178,12 +1178,12 @@ jobs:
   ui-tests:
     name: ui-tests
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # 3.9 minutes usually, 4.3 at worst, as measured before 2026-12-23. The
-    # screens read by axe and the phones add about half a minute, and WebKit
-    # with its system packages about one more on GitHub's runner: an estimate,
-    # to be measured once this has run. 20 is over three times that 5.4. The
-    # browsers usually come from the cache; a run that downloads them, into an
-    # empty pnpm store, takes longer.
+    # 5.6 minutes usually and 6.8 at worst, measured on 2026-12-23 over the
+    # runs since the screens read by axe, the phones and WebKit joined it. 20 is
+    # over three times that 5.6, and leaves room for three tries of four
+    # minutes at WebKit's packages (its step says why). The browsers usually
+    # come from the cache; a run that downloads them, into an empty pnpm store,
+    # takes longer.
     timeout-minutes: 20
     # Beside lint and the unit tests since 2026-12-23: it read nothing of
     # lint's, which it waited a minute for.
@@ -1276,9 +1276,30 @@ jobs:
         # machine (workplan 0145 D3).
         #
         # On a cache hit too: the cache holds the browser, not the packages.
-        # The command downloads a browser only when it is not there.
+        # The second command downloads a browser only when it is not there.
+        #
+        # THREE TRIES OF FOUR MINUTES (2026-12-23). The packages come from
+        # Ubuntu's archive, in about a minute. That evening they took eleven on
+        # one run, and on another they were not there after fifteen, with no test
+        # begun. So apt gives up on a server that is silent for 20 seconds and
+        # asks the next, and a try is cut off after four minutes; the next one
+        # goes on with what is there. `timeout` runs as root because apt does:
+        # it could not end it otherwise, and apt's lock would stay.
         if: runner.environment == 'github-hosted'
-        run: node node_modules/playwright-core/cli.js install --with-deps webkit
+        run: |
+          printf '%s\n' 'Acquire::Retries "1";' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' |
+            sudo tee /etc/apt/apt.conf.d/99-ask-the-next-server > /dev/null
+          for try in 1 2 3; do
+            if sudo timeout -k 10 240 "$(command -v node)" node_modules/playwright-core/cli.js install-deps webkit; then
+              node node_modules/playwright-core/cli.js install webkit
+              exit 0
+            fi
+            echo "::warning title=WebKit's packages::try $try failed or was not done within four minutes"
+            # What a try that was cut off left half done.
+            sudo dpkg --configure -a || true
+          done
+          echo "::error title=WebKit's packages::Ubuntu's archive did not give them in three tries. No test ran: run this job again."
+          exit 1
       - name: Managed UI smoke (real browser)
         # VITE_API_URL is deliberately NOT set: the suite builds the bundle
         # with the shipped same-origin default and asserts it stays that way.

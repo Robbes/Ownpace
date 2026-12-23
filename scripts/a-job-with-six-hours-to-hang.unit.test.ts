@@ -157,6 +157,11 @@ const OVER_THE_CEILING: Readonly<Record<string, number>> = {
  * workspace and to run the unit tests that read a workplan, over the runs of
  * the pull request that made it. It took 0.3 before, and 0.4 at worst.
  *
+ * `ui-tests`' figures are of the same day, since it opens the pages as an
+ * iPhone. One run that passed is left out, of 15.7 minutes: WebKit's packages
+ * took eleven of them, and since that evening the step cuts a try off after
+ * four and makes three at most. With all three the job takes about 17.
+ *
  * When a job grows, measure it again and move its line and its limit
  * together; the limit's comment in the workflow says how.
  */
@@ -169,7 +174,7 @@ const MEASURED: Readonly<Record<string, { readonly usual: number; readonly worst
   '.github/workflows/ci.yml job migration-lint': { usual: 1.5, worst: 2.0 },
   '.github/workflows/ci.yml job lint': { usual: 0.8, worst: 3.0 },
   '.github/workflows/ci.yml job unit-tests': { usual: 22.4, worst: 34.5 },
-  '.github/workflows/ci.yml job ui-tests': { usual: 3.9, worst: 4.3 },
+  '.github/workflows/ci.yml job ui-tests': { usual: 5.6, worst: 6.8 },
   '.github/workflows/ci.yml job integration-tests': { usual: 12.8, worst: 14.2 },
   '.github/workflows/ci.yml job ci-complete': { usual: 0.1, worst: 0.1 },
   '.github/workflows/e2e.yml job e2e-selfhost': { usual: 11.6, worst: 12.6 },
