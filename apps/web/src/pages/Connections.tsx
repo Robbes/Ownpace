@@ -45,6 +45,7 @@ import {
   probeText,
   qualificationEvidence,
   qualificationText,
+  signInText,
   tlsText,
 } from '../i18n/probe-text.ts';
 import { GuideLink } from '../components/GuideLink.tsx';
@@ -232,7 +233,9 @@ const Row: React.FC<{
     type: wizardTypeForConnectionKind(connection.kind),
     fields: rotatableFields,
     values: newValues,
-    onToken: (refreshToken) => setNewValues((v) => ({ ...v, refreshToken })),
+    // Compared with this account's own address, not with what the box says.
+    connectionId: connection.id,
+    onToken: (filled) => setNewValues((v) => ({ ...v, ...filled })),
     refusalText,
     // An account's face ticks start from what it already carries
     // (`carriedFaces`), and opening or closing the panel puts them back there.
@@ -306,6 +309,7 @@ const Row: React.FC<{
   const rotate = async () => {
     setTesting(true);
     setResult(null);
+    rotateConsent.checked();
     try {
       const answer = await connectionsApi.rotate(connection.id, newValues);
       setResult(answer);
@@ -328,13 +332,14 @@ const Row: React.FC<{
   // before anything was: the token went into its box, behind a fold, and the
   // connection stayed dead until a second button was found. When the test
   // refuses it, or it could not be stored, the panel stays open as it did, with
-  // the token in its box and that button.
+  // the token in its box and that button. Which is also where a sign-in waits
+  // that nobody can say is this account's (`toCheck`).
   const rotateRef = React.useRef(rotate);
   rotateRef.current = rotate;
   React.useEffect(() => {
     // Only the landing counts, not what is typed after it. The values of this
     // render carry the token the hook has just handed over (`onToken`).
-    if (rotateConsent.landed > 0) void rotateRef.current();
+    if (rotateConsent.landed > 0 && rotateConsent.toCheck === null) void rotateRef.current();
   }, [rotateConsent.landed]);
 
   const test = async () => {
@@ -646,6 +651,7 @@ const Row: React.FC<{
             consent={rotateConsent}
             className="mt-3"
             tokenInView={fieldsInView.some((f) => f.key === 'refreshToken')}
+            saveButton={t('connections.rotate.save')}
           />
           <button
             type="button"
@@ -663,7 +669,8 @@ const Row: React.FC<{
         // press of its own, so nothing else says how that went.
         <p
           role={result.ok ? 'status' : 'alert'}
-          className={`mt-3 text-sm ${result.ok ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'} border rounded p-2`}
+          // Not drawn as good news where the sign-in turned out to be another account's.
+          className={`mt-3 text-sm ${result.ok && result.signIn?.named === undefined ? 'text-green-800 bg-green-50 border-green-200' : 'text-amber-900 bg-amber-50 border-amber-200'} border rounded p-2`}
         >
           {/* Verbatim, both ways: the provider's sentence is the whole value. */}
           {probeText(
@@ -676,6 +683,10 @@ const Row: React.FC<{
             result.refusedLogin,
           )}
           {!result.ok && <GuideLink handle={result.guide} />}
+          {signInText(t, result.signIn) && (
+            /* Whose sign-in it holds, where that is news (2026-12-23). */
+            <span className="block mt-1">{signInText(t, result.signIn)}</span>
+          )}
           {result.qualification && (
             /* What this account CAN CARRY (0106 T0) — per domain, measured. */
             <span className="block mt-1">{qualificationText(t, result.qualification)}</span>

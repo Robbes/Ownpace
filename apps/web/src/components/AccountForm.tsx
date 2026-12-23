@@ -80,7 +80,7 @@ import { conditionsRefusal } from '../services/acceptance.ts';
 import { useT, useLocale, type StringKey } from '../i18n/index.tsx';
 import { STRINGS } from '../i18n/strings.ts';
 import { optionName } from '../i18n/option-name.ts';
-import { measuredText, probeText, qualificationEvidence, qualificationText, tlsText } from '../i18n/probe-text.ts';
+import { measuredText, probeText, qualificationEvidence, qualificationText, signInText, tlsText } from '../i18n/probe-text.ts';
 import { GuideLink } from './GuideLink.tsx';
 import { nextcloudAddress, nextcloudDavUrl } from '../services/start-plan.ts';
 import { cardGuideHref } from './front-door-cards.ts';
@@ -262,7 +262,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     type,
     fields,
     values,
-    onToken: (refreshToken) => setValues((v) => ({ ...v, refreshToken })),
+    onToken: (filled) => setValues((v) => ({ ...v, ...filled })),
     refusalText,
     ...(domains === undefined ? {} : { fixedDomains: domains }),
   });
@@ -331,6 +331,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
   const submit = async (name: string = displayName) => {
     setBusy(true);
     setResult(null);
+    consent.checked();
     try {
       const answer = await connectionsApi.add({ role, type, displayName: name, values: posted });
       setResult(answer);
@@ -355,6 +356,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
    * Add after it was a second word for the same thing. The name defaults to
    * the address when none was typed, the way the wizard names what it saves.
    * A counter, not the 'received' flag, so a second consent submits again.
+   * A sign-in nobody can vouch for is not saved by landing (2026-12-23): the
+   * person reads whose it is and presses the button, which has its name.
    */
   const submitRef = React.useRef<(name?: string) => Promise<void>>(async () => {});
   submitRef.current = submit;
@@ -362,7 +365,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     if (consent.landed === 0) return;
     const name = displayName.trim() || (values.username ?? '').trim() || type;
     if (!displayName.trim()) setDisplayName(name);
-    void submitRef.current(name);
+    if (consent.toCheck === null) void submitRef.current(name);
     // The values of THIS render carry the token the handler just set; the
     // name is read the same way. Re-running on their later changes would
     // submit again for a keystroke, which is why only the landing counts.
@@ -587,7 +590,11 @@ export const AccountForm: React.FC<AccountFormProps> = ({
         })}
       </div>
 
-      <ProviderConsentPanel consent={consent} primary={flow} />
+      <ProviderConsentPanel
+        consent={consent}
+        primary={flow}
+        saveButton={t(flow ? 'start.connect.check' : 'connections.addAndTest')}
+      />
 
       {/* GMAIL'S APP PASSWORD, INSTEAD (the owner, 2026-09-29): a password,
           which the flow's default never needs, so it waits in a fold under
@@ -612,7 +619,8 @@ export const AccountForm: React.FC<AccountFormProps> = ({
       {flow && folded && (
         <details
           className="mt-4 rounded-md border border-gray-200 p-3"
-          open={typedAny(['clientId', 'clientSecret', 'refreshToken']) || undefined}
+          // A token the window brought was not typed here.
+          open={(consent.toCheck === null && typedAny(['clientId', 'clientSecret', 'refreshToken'])) || undefined}
         >
           <summary className="cursor-pointer text-sm text-gray-700">{ps('ownClient')}</summary>
           <p className="mt-2 text-sm text-gray-500">{ps('deploymentClient')}</p>
@@ -733,6 +741,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
             result.refusedLogin,
           )}
           {!result.ok && <GuideLink handle={result.guide} />}
+          {signInText(t, result.signIn) && <span className="block mt-1">{signInText(t, result.signIn)}</span>}
           {result.qualification && (
             <span className="block mt-1">{qualificationText(t, result.qualification)}</span>
           )}

@@ -13,6 +13,10 @@
  * (`callbackPageHeaders`: helmet's defaults would deny the page its script and
  * its opener, as they did Google's — the #721 lesson).
  *
+ * The authorize call also names the ACCOUNT the sign-in is for (2026-12-23),
+ * and the callback hands nothing back when Microsoft says another one signed
+ * in (`own-sign-in.ts`), as a grant link's has refused since alpha.20.
+ *
  * ## Two things here are Microsoft's alone
  *
  * **The TENANT rides the pending state.** Microsoft's authorize and token
@@ -36,6 +40,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import { closedOrganisation } from '../../closed-organisation.ts';
+import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { GRANT_PROVIDERS } from '../grant-providers.ts';
 import { storeGrantedToken } from './grant-ending.ts';
@@ -62,6 +67,8 @@ import {
   microsoftConsentRefusal,
   exchangeMicrosoftCode,
 } from './microsoft-consent.ts';
+import { microsoftSignedInAccount } from './microsoft-signed-in-account.ts';
+import { OWN_ACCOUNT_FIELDS, askedWho, offeredFirst, ownAccountFor, ownEnding } from './own-sign-in.ts';
 
 const router = idsThatAreNoUuid(Router());
 
@@ -79,6 +86,7 @@ const AuthorizeSchema = z.object({
   // so a domain nobody can consent to is a 400 here rather than a scope string
   // with an `undefined` in it.
   domains: z.array(z.enum(MICROSOFT_CONSENT_DOMAINS as [string, ...string[]])).min(1),
+  ...OWN_ACCOUNT_FIELDS,
 });
 
 function callbackUri(req: Request): string {
@@ -96,15 +104,16 @@ function webOrigin(): string | undefined {
   }
 }
 
-router.post('/microsoft/authorize', authenticate, (req: AuthenticatedRequest, res: Response) => {
+router.post('/microsoft/authorize', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   const parsed = AuthorizeSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     return void writeRefusal(res, 400, {
       error: 'invalid_body',
       message:
-        'Send { domains } naming at least one of ' +
-        `${MICROSOFT_CONSENT_DOMAINS.join(', ')}, and either { clientId, clientSecret } as a ` +
-        "pair or nothing at all to use this deployment's own app registration.",
+        'Send { domains, account }: at least one of ' +
+        `${MICROSOFT_CONSENT_DOMAINS.join(', ')}, and the account that will sign in. And either ` +
+        "{ clientId, clientSecret } as a pair or nothing at all to use this deployment's own app " +
+        'registration.',
     });
   }
   const client = resolveMicrosoftClient(parsed.data);
@@ -126,6 +135,13 @@ router.post('/microsoft/authorize', authenticate, (req: AuthenticatedRequest, re
   // the environment again here is exactly what would send a single-tenant
   // registration to `common` (0114 T1's second refusal).
   const tenant = client.tenant;
+  let own;
+  try {
+    own = await ownAccountFor(res, req.tenantId, 'microsoft', parsed.data);
+  } catch (error) {
+    return void serverFault(res, 'authorize_failed', 'starting the Microsoft sign-in', error);
+  }
+  if (!own) return;
   const state = flows.begin({
     clientId: client.clientId,
     clientSecret: client.clientSecret,
@@ -133,6 +149,7 @@ router.post('/microsoft/authorize', authenticate, (req: AuthenticatedRequest, re
     redirectUri,
     provider: 'microsoft',
     tenant,
+    own,
     // The page's language, for the ending (workplan 0145 T6); never in the redirect.
     locale: localeOf((req.body as { locale?: unknown } | undefined)?.locale),
   });
@@ -143,6 +160,11 @@ router.post('/microsoft/authorize', authenticate, (req: AuthenticatedRequest, re
       redirectUri,
       state,
       domains: parsed.data.domains,
+      // The named account first, and no `domainHint` beside it, which a link
+      // sends: Microsoft then skips finding out where the address signs in,
+      // so a personal account on an address of its own domain could be taken
+      // for an organisation's and be unable to sign in.
+      ...offeredFirst(own),
     }),
     redirectUri,
   });
@@ -170,11 +192,12 @@ router.get('/microsoft/callback', async (req: Request, res: Response) => {
   // state says which; a state nobody is waiting for says nothing, so the
   // browser's own language until then (the owner, 2026-10-16).
   let locale = browserLocale(req);
-  const refuse = (status: number, reason: Bilingual | string) =>
+  const refuse = (status: number, reason: Bilingual | string, toThePage?: Bilingual) =>
     page(
       status,
       consentResultPage({
-        outcome: { ok: false, reason: typeof reason === 'string' ? reason : inLocale(reason, locale) },
+        webOrigin: webOrigin(),
+        outcome: { ok: false, reason: typeof reason === 'string' ? reason : inLocale(reason, locale), toThePage },
         provider: 'microsoft',
         locale,
       }),
@@ -266,7 +289,23 @@ router.get('/microsoft/callback', async (req: Request, res: Response) => {
     log.warn(`[api] an owner's Connect with Microsoft code exchange failed: ${outcome.reason}`);
     return refuse(400, outcome.said);
   }
-  page(200, consentResultPage({ webOrigin: webOrigin(), outcome, provider: 'microsoft', locale }));
+  // And whose account it was (2026-12-23): another one's is never handed back.
+  const ending = ownEnding({
+    provider: 'microsoft',
+    own: pending.own,
+    who: await askedWho('microsoft', () =>
+      microsoftSignedInAccount({
+        idToken: outcome.idToken,
+        accessToken: outcome.accessToken,
+        clientId: pending.clientId,
+      }),
+    ),
+    granted: outcome,
+    webOrigin: webOrigin(),
+    locale,
+  });
+  if (!ending.ok) return refuse(403, ending.said, ending.said);
+  page(200, ending.html);
 });
 
 export default router;

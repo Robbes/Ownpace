@@ -80,7 +80,8 @@ personally. The Alpha lasts a few weeks.
    [terms of service](./terms.html), with *Accept all three to proceed*.
 5. Under *Migrations*, choose *Start a migration*. The app asks step by step what goes and where,
    and connects your accounts. Connecting a Google account? Only do that once we have told you
-   your address is on the list.
+   your address is on the list. Sign in as the account you filled in. If another account signs in,
+   nothing is saved, and the app says which one it was.
 6. Read the last screen, *Check, then start*. It says what stays behind, how large a file may be,
    and how many migrations you can have at once. Nothing is copied before you press *Start*.
 7. Has everything been copied once? Then choose *Check* on the migration, then *Run the check*.
@@ -128,8 +129,8 @@ This is how it works for family and acquaintances you help.
 
 While Ownpace's app at Google is in Google's test phase, a Google connection stops after about
 seven days. Does a migration stop because of it? Then you receive an email. Go to *Accounts*. On
-that account, choose *Reconnect*, and then *Connect with Google*. The migration carries on where
-it stopped. Nothing is lost.
+that account, choose *Reconnect*, and then *Connect with Google*. Sign in as that same account. The
+migration carries on where it stopped. Nothing is lost.
 
 Is it a family member's account? Then make a new grant link for that person, and tell them first
 again.

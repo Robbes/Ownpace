@@ -139,7 +139,8 @@ uitgenodigd. De Alpha duurt enkele weken.
    [servicevoorwaarden](./voorwaarden.html), met *Allemaal aanvaarden*.
 5. Kies bij *Migraties* voor *Migratie starten*. De app vraagt stap voor stap wat er mee moet en
    waarheen, en verbindt uw accounts. Koppelt u een Google-account? Doe dat pas als wij hebben
-   gemeld dat uw adres op de lijst staat.
+   gemeld dat uw adres op de lijst staat. Meld u aan met het account dat u hebt ingevuld. Meldt een
+   ander account zich aan? Dan wordt er niets opgeslagen, en zegt de app welk account het was.
 6. Lees het laatste scherm, *Controleren, dan starten*. Daar staat wat er achterblijft, hoe groot
    een bestand mag zijn, en hoeveel migraties u tegelijk kunt hebben. Er wordt niets gemigreerd
    voordat u op *Starten* drukt.
@@ -190,8 +191,8 @@ Zo werkt het voor familie en kennissen die u helpt.
 
 Zolang de app van Ownpace bij Google in de testfase staat, stopt een koppeling met Google na
 ongeveer zeven dagen. Stopt daardoor een migratie? Dan krijgt u een e-mail. Ga naar *Accounts*.
-Kies bij dat account *Opnieuw verbinden*, en dan *Verbinden met Google*. De migratie gaat verder
-waar ze stopte. Er gaat niets verloren.
+Kies bij dat account *Opnieuw verbinden*, en dan *Verbinden met Google*. Meld u aan met datzelfde
+account. De migratie gaat verder waar ze stopte. Er gaat niets verloren.
 
 Is het het account van een familielid? Maak dan een nieuwe toegangslink voor die persoon, en
 vertel het weer eerst.

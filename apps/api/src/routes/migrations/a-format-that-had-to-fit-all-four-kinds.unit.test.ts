@@ -118,6 +118,7 @@ describe('create', () => {
     } as never);
     expect(config).toEqual({
       type: 'google-drive',
+      user: ACCOUNT,
       nativeFilePolicy: 'export-pdf',
       nativeFilePolicies: PER_KIND,
     });

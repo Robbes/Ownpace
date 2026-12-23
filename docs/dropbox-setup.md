@@ -37,6 +37,11 @@ refresh token lands in the field by itself and the connection is saved and teste
 Nothing is typed, and the App secret never leaves the server. You can still use your own app
 instead: open *Use your own Dropbox app* and enter the App key and App secret as a pair.
 
+Dropbox offers the account this browser is signed in to there, and cannot be told another. So the
+account that signs in is compared with the one under **Username**, or with the saved account at a
+*Reconnect*. Another one saves nothing, and the page says which one signed in: sign out of Dropbox
+in this browser first, and press the button again.
+
 The button asks Dropbox for `files.metadata.read`, `files.content.read` and
 `account_info.read`, and nothing else, whichever app it runs on (workplan 0140 T7 (b),
 2026-09-26). The third is the one Dropbox keeps on every app, and *Test* needs it for the

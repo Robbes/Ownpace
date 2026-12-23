@@ -2,7 +2,14 @@
 
 > **In one line:** Google OAuth without the OAuth Playground: the authorization-code callback and Connect with Google button in CreateMapping, the seven-day Testing token hint, raw-IP callbacks, the managed client, Gmail app passwords and `docs/google-workspace-setup.md`.
 
-## Status — 2026-09-05 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: the button asks who signed in (0108 T8 (e)).** T1's flow handed back whatever sign-in
+came through the popup. The authorize call now names the account it is for, the consent asks for
+`openid` and `userinfo.email` beside the one data scope, and the callback compares the two. The page
+saves at once only the named account's sign-in; another account's is not handed back at all. T1's
+other constraints stand: the state is signed, single-use and good for ten minutes, the granted
+scope is read off the answer, and the page posts to the configured web origin alone.
 
 **2026-09-05: T5 and T8 caught up with what #703–#712 built.** T5's mechanics landed 2026-09-02:
 the deployment's own client pair (`GOOGLE_OAUTH_CLIENT_ID`/`_SECRET`, both-or-neither),

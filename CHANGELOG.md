@@ -292,6 +292,25 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   days; the sentence on when an erasure is complete now says the same, at every door. The dates
   are unchanged.
 
+- **A member's own sign-in is compared with the account it is for** (0108 T8 (e)). *Connect with
+  Google*, *Microsoft* and *Dropbox* saved whatever sign-in came back under the address in the
+  form, and *Reconnect* saved it over the account. Google Drive and Tasks, and everything at
+  Microsoft and Dropbox, read the account that signed in, whatever address stands beside it. So
+  somebody who prepared a relative's move in a browser of their own could copy their own files into
+  the relative's new account, while every screen named the relative. Now the account that signs in
+  is compared with the one the form names, and at a *Reconnect* with the saved account's own
+  address, by the rules a grant link has had since 2026-09-23. Google and Microsoft are asked to
+  offer it first. Another account's sign-in is not saved, and the window and the page say who signed
+  in, who was named and what to do. Where the provider does not say, the page asks before it saves.
+  A sign-in that is pasted is compared too, and *Test* says when a saved account holds another
+  one's. A caller of the API names the account at the three *authorize* routes: `account`, or
+  `connectionId` for a *Reconnect*.
+
+- **A Google Drive or Dropbox account keeps the address its form asks for** (0108 T8 (e)). Google
+  Drive on its own card and Dropbox dropped it, so no grant link could be made for one: the link
+  had no account to name. An account saved before now keeps the address typed at its next
+  *Reconnect*.
+
 - **A rollback to the copy made before an update goes through again** (0134). Its last SQL file does
   again what was erased, closed, reopened or deleted after the copy. It updated every erasure
   record, and since 0.2.0-alpha.39 the database refuses any change of a completed one (managed

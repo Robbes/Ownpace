@@ -19,6 +19,8 @@ import { SecretStore } from '@openmig/core/secret-store';
  *    customers now come through) has no password and stores no username at
  *    all: `sourceCredentialRecord` writes the client pair and the refresh
  *    token, and the ADDRESS goes in the connection's own config as `user`.
+ *    The single Google Drive card and Dropbox kept none until 2026-12-23, so
+ *    a row of either from before then may have no answer here.
  *
  * The secret first and the config second, so a row that has both answers with
  * the credential it actually signs in with. `password` is never returned by

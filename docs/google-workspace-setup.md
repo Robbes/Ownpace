@@ -158,7 +158,9 @@ migrated, and often you cannot.
 **Connect with Google does this step for you** — enter the client ID and secret from step 3
 (under **Use your own Google client**, where the deployment carries a client of its own), press
 it, consent in the popup, and the token lands in the field. That one is for an account you can
-sign in to yourself. Manually, using Google's own
+sign in to yourself. Sign in as the account under **Username**: Google offers it first, and its
+screen also asks to share the account's email address, so the two can be compared. When another
+account signs in, nothing is saved and the page says which one it was. Manually, using Google's own
 [OAuth Playground](https://developers.google.com/oauthplayground/):
 
 1. Gear icon → **Use your own OAuth credentials** → paste the client ID and secret.

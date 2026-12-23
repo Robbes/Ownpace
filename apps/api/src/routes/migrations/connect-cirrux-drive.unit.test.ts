@@ -420,7 +420,7 @@ describe('the callback', () => {
     process.env.DROPBOX_OAUTH_CLIENT_ID = 'dbx-key';
     process.env.DROPBOX_OAUTH_CLIENT_SECRET = 'dbx-secret';
     try {
-      const dropbox = await request(app).post('/api/migrations/dropbox/authorize').send({});
+      const dropbox = await request(app).post('/api/migrations/dropbox/authorize').send({ account: 'someone@example.org' });
       const state = new URL(dropbox.body.url).searchParams.get('state')!;
       const res = await callback({ state, code: 'whatever' });
       expect(res.status).toBe(400);

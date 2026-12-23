@@ -100,6 +100,8 @@ import {
   targetConnectionConfig,
 } from './migrations/index.ts';
 import { pressSyncNow } from './migrations/sync-now.ts';
+import { savedAccount } from './migrations/own-sign-in.ts';
+import { addressToKeep, anothersSignIn, askWhoseSignIn, signInField } from './whose-sign-in.ts';
 import { serverFault } from '../server-fault.ts';
 import { writeRefusal } from '../write-refusal.ts';
 import { loggableError } from '@openmig/shared';
@@ -742,19 +744,27 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     if (refusedOverTestLimit(req, res)) return;
     // What a host the tester typed said is answered from its parts (0136 T3).
     const answers = probeAnswers('adding a connection', tenantId);
-    const probe = answers.result(
+    const [probed, whose] = await Promise.all([
       role === 'target'
-        ? await probeTargetConnection(
+        ? probeTargetConnection(
             (TARGET_KINDS as ReadonlyArray<string>).includes(type) ? (type as TargetKind) : 'webdav',
             config,
             creds as Record<string, string>,
           )
-        : await probeSourceConnection(
+        : probeSourceConnection(
             sourceKindFor(type as never),
             config,
             creds as Record<string, string>,
           ),
-    );
+      // AND WHOSE SIGN-IN IT IS (2026-12-23, `whose-sign-in.ts`): one pasted
+      // here never met the window that compares it.
+      role === 'source'
+        ? askWhoseSignIn(kind, creds, { named: values.username?.trim() || null, from: 'form' })
+        : undefined,
+    ]);
+    const anothers = anothersSignIn(whose);
+    if (anothers) return void writeRefusal(res, 409, anothers);
+    const probe = answers.result(probed);
 
     const inserted = await withTenantDb(tenantId, pool(), (db) =>
       db
@@ -792,6 +802,7 @@ router.post('/', authenticate, async (req: AuthenticatedRequest, res: Response) 
     res.status(201).json({
       id: inserted[0]!.id,
       ...probe,
+      ...signInField(whose),
       ...qualificationField(qualification),
       tls: mergeTlsSeen(probe.tls, measured),
     });
@@ -892,17 +903,23 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
             qualification: (q) => ({ ...asked.qualification(q), throughPersonsSignIn: true }),
           }
         : asked;
-    const result = answers.result(
+    const [probed, whose] = await Promise.all([
       row.role === 'target'
-        ? await probeTargetConnection(
+        ? probeTargetConnection(
             (TARGET_KINDS as ReadonlyArray<string>).includes(row.kind)
               ? (row.kind as TargetKind)
               : 'webdav',
             config,
             creds,
           )
-        : await probeSourceConnection(row.kind, config, creds),
-    );
+        : probeSourceConnection(row.kind, config, creds),
+      // And whose sign-in it is (2026-12-23, `whose-sign-in.ts`): said, and
+      // nothing taken away. A person's own was compared by their grant link.
+      row.role === 'source' && throughPerson === null
+        ? askWhoseSignIn(row.kind, creds, savedAccount(row, ''))
+        : undefined,
+    ]);
+    const result = answers.result(probed);
 
     // Record what the probe found, so the list says what was last true rather
     // than what was true when the connection was created.
@@ -930,7 +947,12 @@ router.post('/:id/test', authenticate, async (req: AuthenticatedRequest, res: Re
       ),
     );
 
-    res.json({ ...result, ...qualificationField(qualification), tls: mergeTlsSeen(result.tls, measured) });
+    res.json({
+      ...result,
+      ...signInField(whose),
+      ...qualificationField(qualification),
+      tls: mergeTlsSeen(result.tls, measured),
+    });
   } catch (error) {
     serverFault(res, 'test_failed', 'testing this connection', error);
   }
@@ -1439,7 +1461,9 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
 
     // The CONFIG is deliberately left alone: rotation replaces a secret, not
     // where the migration is rooted. Changing both here would let a rotation
-    // silently re-point a mapping at a different folder.
+    // silently re-point a mapping at a different folder. One thing is added,
+    // never changed: an account saved without its address takes the one typed
+    // (`addressToKeep`, 2026-12-23), so its next sign-in can be compared.
     //
     // A closed organisation takes no new access, and nothing is probed with
     // it (0085 T2). Nor does anybody who has not accepted the current texts,
@@ -1481,23 +1505,34 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
         ? sourceCredentialRecord({ sourceType: type as never, sourceConfig: half })
         : keepingTheMailLogin(row.kind, storedMailLogin(row), targetCredentialRecord(row.kind, values));
     const answers = probeAnswers('replacing credentials', tenantId);
-    const probe = answers.result(
+    // WHOSE SIGN-IN IT IS (2026-12-23, `whose-sign-in.ts`), against the saved
+    // account's own address: the box in the panel is no way around it.
+    const own = savedAccount(row, values.username ?? '');
+    const [probed, whose] = await Promise.all([
       row.role === 'target'
-        ? await probeTargetConnection(
+        ? probeTargetConnection(
             (TARGET_KINDS as ReadonlyArray<string>).includes(row.kind)
               ? (row.kind as TargetKind)
               : 'webdav',
             (row.config ?? {}) as Record<string, unknown>,
             creds as Record<string, string>,
           )
-        : await probeSourceConnection(
+        : probeSourceConnection(
             row.kind,
             (row.config ?? {}) as Record<string, unknown>,
             creds as Record<string, string>,
           ),
-    );
+      row.role === 'source' ? askWhoseSignIn(row.kind, creds as Record<string, string>, own) : undefined,
+    ]);
+    const probe = answers.result(probed);
 
     const actor = req.userId ?? 'unknown';
+    const anothers = anothersSignIn(whose);
+    if (anothers) {
+      // The old sign-in stays, and somebody tried: recorded, as below.
+      await withTenantDb(tenantId, pool(), (db) => recordCredentialsReplaced(db, tenantId, actor, row, false));
+      return void writeRefusal(res, 409, anothers);
+    }
     if (!probe.ok) {
       // The old credentials stay. Every mapping on this connection keeps
       // whatever it had, which may well still be working. Somebody tried to
@@ -1515,6 +1550,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     // carried across for the same mailbox. It is read under the row's lock, in
     // this transaction, so a refresh in flight cannot store a successor that
     // this would then overwrite with the token it retired (ADR-0052).
+    const address = row.role === 'source' ? addressToKeep(row.kind, own) : undefined;
     const stored = await withTenantDb(tenantId, pool(), async (db) => {
       const record =
         row.role === 'target' && row.kind === 'cirrux'
@@ -1524,6 +1560,9 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
         .update(schema.connection)
         .set({
           secretRef: JSON.stringify(SecretStore.encryptCredentials(record).encrypted),
+          ...(address === undefined
+            ? {}
+            : { config: sql`${schema.connection.config} || ${JSON.stringify({ user: address })}::jsonb` }),
           status: 'connected',
           updatedAt: new Date(),
         })
@@ -1563,6 +1602,7 @@ router.put('/:id/credentials', authenticate, async (req: AuthenticatedRequest, r
     res.json({
       ...probe,
       rotated: true,
+      ...signInField(whose),
       ...carriedOn,
       ...qualificationField(qualification),
       tls: mergeTlsSeen(probe.tls, measured),

@@ -377,7 +377,9 @@ describe('the spec says the things a reader would otherwise get wrong', () => {
 /**
  * The consent doors a wizard starts from, and where each one's refusals come
  * from: `error: <name>.error` in a handler passes on another module's refusal,
- * and `passedOn` says which module that is, so its codes are read too.
+ * and `passedOn` says which module that is, so its codes are read too. A
+ * member's own doors also ask whose sign-in it is for, and the function they
+ * call answers a refusal itself (`WHOSE_SIGN_IN`, 2026-12-23).
  */
 interface ConsentDoor {
   readonly path: string;
@@ -387,6 +389,9 @@ interface ConsentDoor {
   readonly domains?: ReadonlyArray<string>;
   readonly passedOn: Readonly<Record<string, string>>;
 }
+
+/** What asks whose sign-in a member's own consent is for, and where it answers a refusal. */
+const WHOSE_SIGN_IN = { call: 'ownAccountFor(res, ', file: 'src/routes/migrations/own-sign-in.ts' } as const;
 
 const CONSENT_DOORS: ReadonlyArray<ConsentDoor> = [
   {
@@ -447,9 +452,13 @@ function refusalsOf(door: ConsentDoor): { codes: string[]; passedOn: string[] } 
   expect(end, `${door.handler} should serve the callback after it`).toBeGreaterThan(start);
   const handler = src.slice(start, end);
   const literal = (text: string) => [...text.matchAll(/error: '([a-z_]+)'/g)].map((m) => m[1]!);
+  // Its 400s only: the saved account it cannot find is a 404, and said there.
+  const answered400 = (text: string) =>
+    [...text.matchAll(/writeRefusal\(res, 400, \{ error: '([a-z_]+)'/g)].map((m) => m[1]!);
   const codes = [
     ...literal(handler),
     ...Object.values(door.passedOn).flatMap((file) => literal(read(file))),
+    ...(handler.includes(WHOSE_SIGN_IN.call) ? answered400(read(WHOSE_SIGN_IN.file)) : []),
   ];
   return {
     codes: [...new Set(codes)].sort(),

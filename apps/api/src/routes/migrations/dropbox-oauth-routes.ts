@@ -14,6 +14,10 @@
  * §6): the branch Microsoft's callback has, through the same ending
  * (`dropbox-link-ending.ts`). The token goes into the database and stops
  * there; the page is drawn from the decision alone.
+ *
+ * And since 2026-12-23 the authorize call names the ACCOUNT the sign-in is
+ * for, and the owner's own ending hands nothing back when Dropbox says another
+ * one signed in (`own-sign-in.ts`). Dropbox cannot be told the account.
  */
 
 import { Router } from 'express';
@@ -22,6 +26,7 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { authenticate, getDbPool } from '../../middleware/auth.ts';
 import { closedOrganisation } from '../../closed-organisation.ts';
+import { serverFault } from '../../server-fault.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { GRANT_PROVIDERS } from '../grant-providers.ts';
 import { storeGrantedToken } from './grant-ending.ts';
@@ -42,7 +47,8 @@ import {
   unreachableCallbackRefusal,
 } from './google-consent.ts';
 import { consentFlows as flows } from './consent-flows.ts';
-import { dropboxConsentUrl, exchangeDropboxCode } from './dropbox-consent.ts';
+import { dropboxConsentUrl, dropboxSignedInAccount, exchangeDropboxCode } from './dropbox-consent.ts';
+import { OWN_ACCOUNT_FIELDS, askedWho, ownAccountFor, ownEnding } from './own-sign-in.ts';
 
 const router = idsThatAreNoUuid(Router());
 
@@ -51,6 +57,7 @@ const AuthorizeSchema = z.object({
   // own Dropbox app needs neither; a caller that sends the pair still wins.
   clientId: z.string().min(1).optional(),
   clientSecret: z.string().min(1).optional(),
+  ...OWN_ACCOUNT_FIELDS,
 });
 
 function callbackUri(req: Request): string {
@@ -68,14 +75,15 @@ function webOrigin(): string | undefined {
   }
 }
 
-router.post('/dropbox/authorize', authenticate, (req: AuthenticatedRequest, res: Response) => {
+router.post('/dropbox/authorize', authenticate, async (req: AuthenticatedRequest, res: Response) => {
   const parsed = AuthorizeSchema.safeParse(req.body ?? {});
   if (!parsed.success) {
     return void writeRefusal(res, 400, {
       error: 'invalid_body',
       message:
-        'Send { clientId, clientSecret } (the App key and App secret) as a pair, or nothing at ' +
-        "all to use this deployment's own Dropbox app.",
+        'Send { account }, the account that will sign in, and either { clientId, clientSecret } ' +
+        '(the App key and App secret) as a pair, or neither to use this deployment\'s own ' +
+        'Dropbox app.',
     });
   }
   const client = resolveDropboxClient(parsed.data);
@@ -91,12 +99,20 @@ router.post('/dropbox/authorize', authenticate, (req: AuthenticatedRequest, res:
   if (unreachable) {
     return void writeRefusal(res, 400, { error: 'unreachable_callback', message: unreachable });
   }
+  let own;
+  try {
+    own = await ownAccountFor(res, req.tenantId, 'dropbox', parsed.data);
+  } catch (error) {
+    return void serverFault(res, 'authorize_failed', 'starting the Dropbox sign-in', error);
+  }
+  if (!own) return;
   const state = flows.begin({
     clientId: client.clientId,
     clientSecret: client.clientSecret,
     scope: '',
     redirectUri,
     provider: 'dropbox',
+    own,
     // The page's language, for the ending (workplan 0145 T6); never in the redirect.
     locale: localeOf((req.body as { locale?: unknown } | undefined)?.locale),
   });
@@ -113,11 +129,12 @@ router.get('/dropbox/callback', async (req: Request, res: Response) => {
   // state says which; a state nobody is waiting for says nothing, so the
   // browser's own language until then (the owner, 2026-10-16).
   let locale = browserLocale(req);
-  const refuse = (status: number, reason: Bilingual | string) =>
+  const refuse = (status: number, reason: Bilingual | string, toThePage?: Bilingual) =>
     page(
       status,
       consentResultPage({
-        outcome: { ok: false, reason: typeof reason === 'string' ? reason : inLocale(reason, locale) },
+        webOrigin: webOrigin(),
+        outcome: { ok: false, reason: typeof reason === 'string' ? reason : inLocale(reason, locale), toThePage },
         provider: 'dropbox',
         locale,
       }),
@@ -197,7 +214,17 @@ router.get('/dropbox/callback', async (req: Request, res: Response) => {
     log.warn(`[api] an owner's Connect with Dropbox code exchange failed: ${outcome.reason}`);
     return refuse(400, outcome.said);
   }
-  page(200, consentResultPage({ webOrigin: webOrigin(), outcome, provider: 'dropbox', locale }));
+  // And whose account it was (2026-12-23): another one's is never handed back.
+  const ending = ownEnding({
+    provider: 'dropbox',
+    own: pending.own,
+    who: await askedWho('dropbox', () => dropboxSignedInAccount({ accessToken: outcome.accessToken })),
+    granted: outcome,
+    webOrigin: webOrigin(),
+    locale,
+  });
+  if (!ending.ok) return refuse(403, ending.said, ending.said);
+  page(200, ending.html);
 });
 
 export default router;

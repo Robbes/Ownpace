@@ -211,7 +211,7 @@ const consentLands = async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: 'ownpace-google-consent', refreshToken: '1//landed' },
+        data: { type: 'ownpace-google-consent', refreshToken: '1//landed', same: true },
       }),
     );
   });

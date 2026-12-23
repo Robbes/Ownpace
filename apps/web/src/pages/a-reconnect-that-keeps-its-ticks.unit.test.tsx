@@ -99,6 +99,9 @@ const RESTRICTED: ReadonlyArray<DiscoveryDomain> = GOOGLE_RESTRICTED_ACCOUNT_DOM
 const GOOGLE_ROW = 'The family’s Google account';
 const MICROSOFT_ROW = 'The family’s Microsoft 365 account';
 
+/** The account every row here is saved as, which a press names beside the row's id (2026-12-23). */
+const ACCOUNT = 'someone@example.invalid';
+
 const conn = (over: Partial<ConnectionSummary>): ConnectionSummary => ({
   id: 'c-google',
   role: 'source',
@@ -107,7 +110,7 @@ const conn = (over: Partial<ConnectionSummary>): ConnectionSummary => ({
   status: 'error',
   createdAt: '2026-08-01T10:00:00Z',
   usedByMigrations: 1,
-  knownValues: { username: 'someone@example.invalid' },
+  knownValues: { username: ACCOUNT },
   ...over,
 });
 
@@ -207,7 +210,12 @@ describe('Reconnect starts from the faces the account carries (the owner, 2026-1
       // What is asked is what is ticked: the ticks are the ask, not a picture of it.
       await pressConnect(row, locale, 'google');
       await waitFor(() => expect(googleAuthorize).toHaveBeenCalledTimes(1));
-      expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar', 'contact'], locale });
+      expect(googleAuthorize.mock.calls[0]![0]).toEqual({
+        domains: ['calendar', 'contact'],
+        account: ACCOUNT,
+        connectionId: 'c-google',
+        locale,
+      });
     });
 
     it(`${locale}: with no record, every face the deployment serves starts ticked`, async () => {
@@ -264,7 +272,12 @@ describe('Reconnect starts from the faces the account carries (the owner, 2026-1
     await waitFor(() => expect(tickedIn(row, 'en')).toEqual([...ticked]));
     await pressConnect(row, 'en', 'google');
     await waitFor(() => expect(googleAuthorize).toHaveBeenCalledTimes(1));
-    expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: [...ticked], locale: 'en' });
+    expect(googleAuthorize.mock.calls[0]![0]).toEqual({
+      domains: [...ticked],
+      account: ACCOUNT,
+      connectionId: 'c-google',
+      locale: 'en',
+    });
   });
 
   it('a grant that carries none of the faces served starts from none: a measured no is a no', async () => {
@@ -298,7 +311,12 @@ describe('Reconnect starts from the faces the account carries (the owner, 2026-1
     expect(tickedIn(row, 'en')).toEqual(['email', 'calendar']);
     await pressConnect(row, 'en', 'microsoft');
     await waitFor(() => expect(microsoftAuthorize).toHaveBeenCalledTimes(1));
-    expect(microsoftAuthorize.mock.calls[0]![0]).toEqual({ domains: ['email', 'calendar'], locale: 'en' });
+    expect(microsoftAuthorize.mock.calls[0]![0]).toEqual({
+      domains: ['email', 'calendar'],
+      account: ACCOUNT,
+      connectionId: 'c-microsoft',
+      locale: 'en',
+    });
   });
 });
 
@@ -336,7 +354,7 @@ describe('the ticks start from facts that may arrive after the panel opened', ()
         role: 'source',
         type: 'google',
         fields: credentialFieldsFor('source', 'google'),
-        values: { username: 'someone@example.invalid' },
+        values: { username: ACCOUNT },
         onToken: () => {},
         refusalText: (e) => String(e),
         initialDomains: () => ['email', 'calendar'],
@@ -356,7 +374,7 @@ describe('the ticks start from facts that may arrive after the panel opened', ()
     expect(tickedIn(container, 'en')).toEqual(['calendar']);
     await pressConnect(container, 'en', 'google');
     await waitFor(() => expect(googleAuthorize).toHaveBeenCalledTimes(1));
-    expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar'], locale: 'en' });
+    expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar'], account: ACCOUNT, locale: 'en' });
   });
 });
 
@@ -394,7 +412,12 @@ describe('the ticks stay the person’s, and the panel starts from the same plac
     fireEvent.click(box(row, 'en', 'task'));
     await pressConnect(row, 'en', 'google');
     await waitFor(() => expect(googleAuthorize).toHaveBeenCalledTimes(1));
-    expect(googleAuthorize.mock.calls[0]![0]).toEqual({ domains: ['calendar'], locale: 'en' });
+    expect(googleAuthorize.mock.calls[0]![0]).toEqual({
+      domains: ['calendar'],
+      account: ACCOUNT,
+      connectionId: 'c-google',
+      locale: 'en',
+    });
 
     // And with every face unticked there is nothing to ask for, so nothing is asked.
     fireEvent.click(box(row, 'en', 'calendar'));
