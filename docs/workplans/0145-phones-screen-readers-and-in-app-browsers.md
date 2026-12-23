@@ -87,7 +87,10 @@ on the bundle that ships, under the policy nginx serves it with:
   `UI_WEBKIT=required`, so a WebKit that is missing fails the suite. The self-hosted runner gets
   none (D3); there the suite skips the two iPhone cases and says so in its output. The key of the
   browsers' cache names them, and the job may take 20 minutes (*was* 15). Guard:
-  `scripts/an-iphone-check-that-skipped-itself.unit.test.ts`.
+  `scripts/an-iphone-check-that-skipped-itself.unit.test.ts`. The packages come from Ubuntu's
+  archive, usually within a minute. On the evening of 2026-12-23 they took eleven minutes on one
+  run, and on another they were not there after fifteen, with no test begun. So apt asks the next
+  server after 20 silent seconds, and each of three tries has four minutes.
 
 Where the build differs from §3:
 

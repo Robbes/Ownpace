@@ -21,7 +21,9 @@
  *  1. The step that runs `pnpm test:ui` has `UI_WEBKIT=required` on GitHub's runner and nothing on
  *     another, and the suite asks for that word.
  *  2. WebKit is installed before it, with its system packages, on GitHub's runner and on no other. A
- *     cache that held the browser does not skip the step: the packages are not in it.
+ *     cache that held the browser does not skip the step: the packages are not in it. They come from
+ *     Ubuntu's archive, and twice on 2026-12-23 that took over ten minutes, so a try has a limit of
+ *     its own and is made again: three of four minutes fit in the job's twenty.
  *  3. The key of the browsers' cache names them, Chromium and WebKit on GitHub's runner and Chromium
  *     elsewhere. Under one key, a copy without WebKit would be a hit where it is needed, and WebKit
  *     would be downloaded on every run and never saved.
@@ -67,9 +69,9 @@ function either(value: unknown): { readonly githubs: string; readonly other: str
   return m ? { githubs: m[1]!, other: m[2]! } : undefined;
 }
 
-/** The browsers a step installs with Playwright's own command: every one when it names none. */
+/** The browsers a step installs with Playwright's own command: every one when it names none. `install-deps` installs none. */
 function installs(step: Step): ReadonlyArray<string> {
-  return [...(step.run ?? '').matchAll(/\bplaywright\S*[ \t]+install\b([^\n;&|]*)/g)].flatMap((m) => {
+  return [...(step.run ?? '').matchAll(/\bplaywright\S*[ \t]+install(?![\w-])([^\n;&|]*)/g)].flatMap((m) => {
     const named = m[1]!.split(/\s+/).filter((word) => word !== '' && !word.startsWith('-'));
     return named.length > 0 ? named : ['chromium', 'firefox', 'webkit'];
   });
@@ -104,7 +106,12 @@ function problems(workflows: Readonly<Record<string, string>>, suite: string): s
     if (mine.step.if !== ON_GITHUBS_RUNNER) {
       out.push(`${mine.where} installs WebKit if ${JSON.stringify(mine.step.if ?? 'always')}, not on GitHub's runner whatever the event, and on no other`);
     }
-    if (!/\s--with-deps\b/.test(mine.step.run ?? '')) out.push(`${mine.where} installs WebKit without its system packages`);
+    const packages = /^.*\binstall-deps webkit\b.*$/m.exec(mine.step.run ?? '')?.[0];
+    if (packages === undefined) {
+      out.push(`${mine.where} installs WebKit without its system packages`);
+    } else if (!/\bfor try in 1 2 3; do\n/.test(mine.step.run ?? '') || !/\bsudo timeout -k 10 240 /.test(packages)) {
+      out.push(`${mine.where} waits for WebKit's packages without a limit and a next try, so a slow archive ends the job before a test has run`);
+    }
   }
   for (const { where } of installing.filter((s) => s !== mine)) out.push(`${where} installs WebKit too`);
 
@@ -140,21 +147,23 @@ describe("the iPhone check cannot skip itself on GitHub's runner (0145 T8 (c))",
       /UI_WEBKIT is .* where the suite runs/,
     ],
     ['the word on the self-hosted runner too', "&& 'required' || ''", "&& 'required' || 'required'", /UI_WEBKIT is required on the self-hosted runner too/],
-    ['no install', /run: .*install --with-deps webkit/, 'run: "true"', /installs no WebKit/],
-    ['an install on every runner', / {8}if: runner\.environment == 'github-hosted'\n( {8}run: .*webkit)/, '$1', /installs WebKit if "always"/],
+    ['no install', /node node_modules\/playwright-core\/cli\.js install webkit\n/, 'true\n', /installs no WebKit/],
+    ['an install on every runner', / {8}if: runner\.environment == 'github-hosted'\n( {8}run: \|\n.*Acquire)/, '$1', /installs WebKit if "always"/],
     [
       'an install on a pull request only, as at first',
-      /if: runner\.environment == 'github-hosted'(\n {8}run: .*webkit)/,
+      /if: runner\.environment == 'github-hosted'(\n {8}run: \|\n.*Acquire)/,
       "if: github.event_name == 'pull_request'$1",
       /installs WebKit if .*pull_request/,
     ],
     [
       'an install that a cache hit skips',
-      /(if: runner\.environment == 'github-hosted')(\n {8}run: .*webkit)/,
+      /(if: runner\.environment == 'github-hosted')(\n {8}run: \|\n.*Acquire)/,
       "$1 && steps.pw-cache.outputs.cache-hit != 'true'$2",
       /installs WebKit if .*cache-hit/,
     ],
-    ['an install without the packages', 'install --with-deps webkit', 'install webkit', /without its system packages/],
+    ['an install without the packages', 'cli.js install-deps webkit; then', 'cli.js --version; then', /without its system packages/],
+    ['packages waited for without a limit', 'sudo timeout -k 10 240 "$(command -v node)"', 'sudo "$(command -v node)"', /without a limit and a next try/],
+    ['packages asked for once', 'for try in 1 2 3; do', 'for try in 1; do', /without a limit and a next try/],
     ['a second one, that names no browser', 'cli.js install chromium', 'cli.js install', /installs WebKit too|installs WebKit if/],
     ['a cache keyed on the version alone', /key: ms-playwright-\$\{\{[^}]*\}\}-/, 'key: ms-playwright-', /does not name the browsers in it/],
   ] as const)('refuses %s', (_, from, to, says) => {
