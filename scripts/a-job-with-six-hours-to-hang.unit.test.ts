@@ -49,8 +49,10 @@
  *
  * `unit-tests` has one limit for both of its shapes. A push runs the suite in
  * one leg, which sets it (22 minutes usually, 35 at worst); a pull request's
- * four shards take 7 each and get the same 70, which still ends a hung shard
- * in a fifth of the time it had.
+ * shards (four then, eight since 2026-12-23) take 7 or less each and get the
+ * same 70, which still ends a hung shard in a fifth of the time it had.
+ * `integration-tests` has the same two shapes since that day, and its limit is
+ * its whole leg's too.
  *
  * ## Why ten minutes and not five
  *
