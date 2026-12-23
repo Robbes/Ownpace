@@ -296,10 +296,12 @@ comments still name them, to say what filled them.
   checked against public KvK-registry mirrors). Whether "Ownpace" is registered as its
   handelsnaam is a question in the terms briefing (question 22). The owner, 2026-09-28:
   *"Ownpace is registered, check Ownpace-repo for the info: TRADEMARK.md"*. `TRADEMARK.md`
-  records a Benelux trademark *application* (1556706, filed 2026-08-30, registration pending),
-  which is neither a registration yet nor a handelsnaam. The texts may say *"Ownpace is a
-  trademark of Archico B.V."*, with ™, and never *registered trademark* or ® until the Benelux
-  office registers it. The handelsnaam is an entry of its own in the KvK register. **The owner,
+  then recorded a Benelux trademark *application* (1556706, filed 2026-08-30), and the texts
+  could say *"Ownpace is a trademark of Archico B.V."*, with ™, and never *registered
+  trademark* or ®. **2026-12-23:** it is registered, so the texts may say *registered
+  trademark* and use ®, and every page's footer says *"Ownpace® is a registered trademark of
+  Archico B.V."*. A registration is still not a handelsnaam: that is an entry of its own in the
+  KvK register. **The owner,
   2026-09-28** (fact-trademark (b), *"Add it now; the KvK already shows it"*): privacy §1, terms
   §1 and `dpa.md`'s parties say *"Archico B.V., trading as Ownpace"* / *"Archico B.V., handelend
   onder de naam Ownpace"*. The option was for when the KvK extract lists the name; the owner's

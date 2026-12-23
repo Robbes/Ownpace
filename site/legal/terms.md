@@ -420,9 +420,9 @@
       - The name. ANSWERED: fact-trademark (b), "Add it now; the KvK already
         shows it". §1 says "Archico B.V., trading as Ownpace" / "Archico
         B.V., handelend onder de naam Ownpace". No KvK extract was seen here.
-        TRADEMARK.md records a Benelux trademark application (1556706, filed
-        2026-08-30, registration pending), so the texts may use ™ but not ®
-        or "registered trademark" until the Benelux office registers it.
+        TRADEMARK.md records the registration (filed 2026-08-30 as application
+        1556706), so since 2026-12-23 the texts may use ® and "registered
+        trademark"; the site's footer says it.
       - The VAT number. ANSWERED: fact-vat (a). §1 prints it as the owner
         wrote it. The owner: "VIES might validate it only without dots/spaces,
         but in legal document that doesnt mater."

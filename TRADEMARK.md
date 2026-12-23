@@ -1,8 +1,8 @@
 # Trademark policy
 
-**"Ownpace"** is a trademark of **Archico B.V.** (Benelux trademark
-application 1556706, filed 2026-08-30, registration pending; an EU
-application follows). This policy exists so the one sentence that matters
+**"Ownpace"®** is a registered trademark of **Archico B.V.** (filed on
+2026-08-30 with the Benelux office as application 1556706, and registered; an
+EU application follows). This policy exists so the one sentence that matters
 is written down before anyone has to ask:
 
 > **The code is free. The name is not.**
@@ -83,6 +83,4 @@ always whether a user could mistake your thing for the service operated at
 ownpace.eu.
 
 This policy is a draft pending the same legal review as
-[`site/legal/`](./site/legal/README.md); until the registration completes,
-"Ownpace"™ is used as an unregistered mark on the strength of the filing and
-of use.
+[`site/legal/`](./site/legal/README.md).

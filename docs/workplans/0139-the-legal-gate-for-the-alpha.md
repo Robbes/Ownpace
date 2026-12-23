@@ -2607,7 +2607,8 @@ beside privacy §12's 16) and whether updates during the Alpha are announced in 
     trademark of Archico B.V."*, with ™, never ® or *registered* until the Benelux office
     registers it; *"trading as Ownpace"* only once a current KvK uittreksel shows the
     handelsnaam. Terms question 22 and the README's `«LEGAL_ENTITY»` entry say so; nothing is
-    added to the texts.
+    added to the texts. **2026-12-23:** registered, so ® and *registered* may now stand in the
+    texts; the site's footer says it, and the texts add nothing.
 - **Not filled.** `«VAT_NUMBER»`: `site/legal/README.md` has held the placeholder in every
   version, and no file in the repository records Archico B.V.'s btw-id; the KvK number printed
   beside it may be what the owner meant. It stays a token until the owner or the accountant

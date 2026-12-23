@@ -979,7 +979,7 @@ ${banner}
 ${body}
 </div></main>
 <footer class="site"><div class="wrap">
-  <div><strong>Ownpace</strong> — ${c.footerTag}<br />${c.footerOss(PROOF_LINKS)}<br />${esc(companyOf(locale))}${
+  <div><strong>Ownpace</strong> — ${c.footerTag}<br />${c.footerOss(PROOF_LINKS)}<br />${esc(companyOf(locale))}<br />${esc(c.footerMark)}${
     buildStamp() ? `<br /><span class="build">${buildStamp()}</span>` : ''
   }</div>
   <div>
