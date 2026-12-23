@@ -301,15 +301,22 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   is compared with the one the form names, and at a *Reconnect* with the saved account's own
   address, by the rules a grant link has had since 2026-09-23. Google and Microsoft are asked to
   offer it first. Another account's sign-in is not saved, and the window and the page say who signed
-  in, who was named and what to do. Where the provider does not say, the page asks before it saves.
-  A sign-in that is pasted is compared too, and *Test* says when a saved account holds another
-  one's. A caller of the API names the account at the three *authorize* routes: `account`, or
-  `connectionId` for a *Reconnect*.
+  in, who was named and what to do. Where the provider does not say, the page asks before it saves,
+  and forgets a sign-in that nobody said yes to. With two accounts open on one page, each takes only
+  its own answer. A sign-in that is pasted is compared too, and *Test* says when a saved account
+  holds another one's. A caller of the API names the account at the three *authorize* routes:
+  `account`, or `connectionId` for a *Reconnect*.
 
 - **A Google Drive or Dropbox account keeps the address its form asks for** (0108 T8 (e)). Google
   Drive on its own card and Dropbox dropped it, so no grant link could be made for one: the link
   had no account to name. An account saved before now keeps the address typed at its next
-  *Reconnect*.
+  *Reconnect*, where the provider says that this is the account that signed in.
+
+- **Microsoft is told whose sign-in it is, or asks, and never both** (0171 T3, 0108 T8 (e)). Its
+  documentation says that `login_hint` and `prompt=select_account` cannot be used together, and
+  grant links had sent both since 0.2.0-alpha.20. The account named goes as the hint now; where none
+  is, its page asks which one. What that page does with both was never seen: no test here meets a
+  provider's real page.
 
 - **A rollback to the copy made before an update goes through again** (0134). Its last SQL file does
   again what was erased, closed, reopened or deleted after the copy. It updated every erasure

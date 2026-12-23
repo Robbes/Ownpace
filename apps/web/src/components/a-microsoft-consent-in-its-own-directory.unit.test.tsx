@@ -39,6 +39,7 @@ const Panel: React.FC<{ values: Record<string, string> }> = ({ values }) => {
     fields: credentialFieldsFor('source', 'microsoft'),
     values,
     onToken: () => {},
+    onForget: () => {},
     refusalText: (e) => String(e),
     fixedDomains: ['email', 'calendar'],
   });

@@ -8,8 +8,9 @@
  *
  *  1. a tenant missing from the path builds a different URL, not an error;
  *  2. `offline_access` missing yields a consent that works for an hour;
- *  3. `prompt=select_account` missing migrates the wrong mailbox, silently,
- *     for a user signed into both a personal and a work account;
+ *  3. neither an account named nor `prompt=select_account` migrates the wrong
+ *     mailbox, silently, for a user signed into both a personal and a work
+ *     account; and the two together are a pair Microsoft does not take;
  *  4. asking every scope regardless of what was ticked reads someone's mail
  *     because they wanted their calendar.
  *
@@ -115,6 +116,24 @@ describe('what the consent asks for', () => {
     // authorization carrying offline_access, so it would cost a click and buy
     // nothing.
     expect(url.searchParams.get('prompt')).not.toBe('consent');
+  });
+
+  it('names the account or asks which, never both: Microsoft takes one of the two', () => {
+    // "You can't use both login_hint and select_account." (Microsoft identity
+    // platform, OpenID Connect, the `login_hint` parameter; read 2026-12-23).
+    const asked = (p: { loginHint?: string; domainHint?: 'consumers' | 'organizations' }) =>
+      new URL(microsoftConsentUrl({ ...BASE, domains: ['email'], ...p })).searchParams;
+    for (const domainHint of [undefined, 'consumers', 'organizations'] as const) {
+      const named = asked({ loginHint: 'anna@example.org', ...(domainHint ? { domainHint } : {}) });
+      expect(named.get('login_hint')).toBe('anna@example.org');
+      expect(named.get('domain_hint')).toBe(domainHint ?? null);
+      expect(named.has('prompt')).toBe(false);
+
+      const unnamed = asked(domainHint ? { domainHint } : {});
+      expect(unnamed.get('prompt')).toBe('select_account');
+      expect(unnamed.has('login_hint')).toBe(false);
+      expect(unnamed.has('domain_hint')).toBe(false);
+    }
   });
 
   it('carries the state and the redirect, and no secret', () => {

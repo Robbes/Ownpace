@@ -19,7 +19,10 @@
  *   into the box while the window was open;
  * - **nobody can tell**: nothing is stored until the person presses the form's
  *   own button, and the page says whose sign-in it is, or that the provider
- *   did not say;
+ *   did not say. Where they do not press it, the sign-in goes with the
+ *   question, and that button cannot store it later;
+ * - an answer for one saved account is not taken by another one open on the
+ *   same page;
  * - a *Test* that finds another account's sign-in says so, and one on an
  *   account without an address of its own says whose it is.
  */
@@ -115,6 +118,8 @@ function shown(what: React.ReactNode, locale: Locale): void {
 /** One of the two doors on the Accounts page, open and named for Anna, and what each stores with. */
 interface Door {
   readonly at: HTMLElement;
+  /** The saved account the door is for, which the window's answer names. */
+  readonly connectionId?: string;
   readonly stores: typeof rotate;
   /** What was sent to be stored, at one press. */
   readonly sent: (press?: number) => Record<string, string>;
@@ -147,6 +152,7 @@ const DOORS = {
     fireEvent.click(within(at).getByRole('button', { name: said(locale, 'connections.reconnect') }));
     return {
       at,
+      connectionId: 'the-saved-account',
       stores: rotate,
       sent: (press = 0) => rotate.mock.calls[press]![1] as Record<string, string>,
       button: said(locale, 'connections.rotate.save'),
@@ -167,13 +173,17 @@ const connect = async (door: { readonly at: HTMLElement }, provider: Provider, l
   return ask[provider].mock.calls[before]![0];
 };
 
-/** What the provider's window posts to the page that opened it. */
-const hears = (provider: Provider, answer: Record<string, unknown>) =>
+/** What the provider's window posts to the page that opened it, for the account it was begun for. */
+const hears = (provider: Provider, answer: Record<string, unknown>, door: { readonly connectionId?: string } = {}) =>
   act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: `ownpace-${provider}-consent`, ...answer },
+        data: {
+          type: `ownpace-${provider}-consent`,
+          ...(door.connectionId === undefined ? {} : { connectionId: door.connectionId }),
+          ...answer,
+        },
       }),
     );
   });
@@ -208,7 +218,7 @@ describe.each(['en', 'nl'] as const)('another account signed in, read in %s', (l
   it.each(EVERY_DOOR)('%s, with %s: the page says so and stores nothing', async (name, provider) => {
     const door = await DOORS[name](provider, locale, NAMED);
     await connect(door, provider, locale);
-    await hears(provider, { refused: REFUSED });
+    await hears(provider, { refused: REFUSED }, door);
 
     const alert = await within(door.at).findByRole('alert');
     expect(alert).toHaveTextContent(locale === 'nl' ? REFUSED.messageNl : REFUSED.message);
@@ -226,7 +236,7 @@ describe('the named account signed in', () => {
     await connect(door, provider);
     // Typed while the window was open: what signed in is still Anna's.
     fireEvent.change(door.account(), { target: { value: SELF } });
-    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED });
+    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, door);
     await waitFor(() => expect(door.stores).toHaveBeenCalledTimes(1));
     expect(door.sent()).toMatchObject({ username: NAMED, refreshToken: TOKEN });
   });
@@ -236,7 +246,7 @@ describe('nobody can tell whose sign-in it is', () => {
   it.each(EVERY_DOOR)('%s, with %s: says who signed in, and stores it on the person’s own press', async (name, provider) => {
     const door = await DOORS[name](provider, 'en', NAMED);
     await connect(door, provider);
-    await hears(provider, { refreshToken: TOKEN, same: false, signedInAs: '+31 6 12345678', named: NAMED });
+    await hears(provider, { refreshToken: TOKEN, same: false, signedInAs: '+31 6 12345678', named: NAMED }, door);
 
     const line = await within(door.at).findByText(
       said('en', 'account.consent.whose', {
@@ -263,7 +273,7 @@ describe('nobody can tell whose sign-in it is', () => {
     for (const name of Object.keys(DOORS) as DoorName[]) {
       const door = await DOORS[name]('microsoft', 'nl', NAMED);
       await connect(door, 'microsoft', 'nl');
-      await hears('microsoft', { refreshToken: TOKEN, ...answer });
+      await hears('microsoft', { refreshToken: TOKEN, ...answer }, door);
       expect(
         await within(door.at).findByText(
           said('nl', 'account.consent.whoseUnknown', {
@@ -282,7 +292,7 @@ describe('nobody can tell whose sign-in it is', () => {
   it.each(EVERY_DOOR)('%s, with %s: a name that is no address gives way to the address that signed in', async (name, provider) => {
     const door = await DOORS[name](provider, 'en', 'Anna');
     await connect(door, provider);
-    await hears(provider, { refreshToken: TOKEN, same: false, signedInAs: NAMED, named: 'Anna' });
+    await hears(provider, { refreshToken: TOKEN, same: false, signedInAs: NAMED, named: 'Anna' }, door);
     await waitFor(() => expect(door.account().value).toBe(NAMED));
     expect(door.stores).not.toHaveBeenCalled();
     fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
@@ -293,12 +303,75 @@ describe('nobody can tell whose sign-in it is', () => {
   it('asks again from the start when the person presses Connect again', async () => {
     const door = await DOORS.Reconnect('dropbox', 'en', NAMED);
     await connect(door, 'dropbox');
-    await hears('dropbox', { refreshToken: 'the-first', same: false, signedInAs: null, named: NAMED });
+    await hears('dropbox', { refreshToken: 'the-first', same: false, signedInAs: null, named: NAMED }, door);
     await connect(door, 'dropbox');
     expect(within(door.at).queryByText(/Nothing is saved yet/)).toBeNull();
-    await hears('dropbox', { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED });
+    await hears('dropbox', { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, door);
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     expect(door.sent()).toMatchObject({ refreshToken: TOKEN });
+  });
+
+  /** A sign-in lands that nobody can vouch for, and the page asks. */
+  const asks = async (door: Door, provider: Provider) => {
+    await connect(door, provider);
+    await hears(provider, { refreshToken: 'the-first', same: false, signedInAs: '+31 6 12345678', named: NAMED }, door);
+    expect(await within(door.at).findByText(/Nothing is saved yet/)).toBeVisible();
+  };
+  /** The form’s own button, pressed: what it sends carries no sign-in nobody said yes to. */
+  const storesWithoutIt = async (door: Door) => {
+    fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
+    await waitFor(() => expect(door.stores).toHaveBeenCalledTimes(1));
+    expect(door.sent().refreshToken ?? '').toBe('');
+  };
+
+  it.each(EVERY_DOOR)('%s, with %s: once another account signed in after it, it is not there to be stored', async (name, provider) => {
+    const door = await DOORS[name](provider, 'en', NAMED);
+    await asks(door, provider);
+    await connect(door, provider);
+    await hears(provider, { refused: REFUSED }, door);
+    expect(await within(door.at).findByRole('alert')).toHaveTextContent(REFUSED.message);
+    await storesWithoutIt(door);
+  });
+
+  it('Reconnect: closing the panel takes the question away, and the sign-in with it', async () => {
+    const door = await DOORS.Reconnect('microsoft', 'en', NAMED);
+    await asks(door, 'microsoft');
+    const reconnect = within(door.at).getByRole('button', { name: said('en', 'connections.reconnect') });
+    fireEvent.click(reconnect);
+    fireEvent.click(reconnect);
+    expect(within(door.at).queryByText(/Nothing is saved yet/), 'an old question, asked again').toBeNull();
+    await storesWithoutIt(door);
+  });
+
+  it('a new account: Cancel keeps what was typed for the next opening, and not the sign-in', async () => {
+    const door = await DOORS['a new account']('dropbox', 'en', NAMED);
+    await asks(door, 'dropbox');
+    fireEvent.click(within(door.at).getByRole('button', { name: said('en', 'common.cancel') }));
+    expect(screen.queryByRole('region', { name: said('en', 'connections.add') })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: said('en', 'connections.add') }));
+    const at = (await screen.findByRole('region', { name: said('en', 'connections.add') })) as HTMLElement;
+    expect(within(at).getByPlaceholderText('someone@example.com')).toHaveValue(NAMED);
+    expect(within(at).queryByText(/Nothing is saved yet/)).toBeNull();
+    await storesWithoutIt({ ...door, at });
+  });
+
+  it('a new account: another card’s form is sent nothing of it', async () => {
+    const door = await DOORS['a new account']('dropbox', 'en', NAMED);
+    await asks(door, 'dropbox');
+    fireEvent.click(within(door.at).getByRole('button', { name: /^IMAP/ }));
+    fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
+    await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+    expect(door.sent()).not.toHaveProperty('refreshToken');
+  });
+
+  it('a sign-in pasted over it is the person’s own, and stays', async () => {
+    const door = await DOORS.Reconnect('google', 'en', NAMED);
+    await asks(door, 'google');
+    fireEvent.change(within(door.at).getByPlaceholderText('1//…'), { target: { value: 'pasted' } });
+    await connect(door, 'google');
+    fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
+    await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
+    expect(door.sent()).toMatchObject({ refreshToken: 'pasted' });
   });
 
   it('on Start a migration, names that form’s own button, and opens no fold of one’s own client', async () => {
@@ -328,6 +401,56 @@ describe('nobody can tell whose sign-in it is', () => {
     expect(add).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: said('en', 'start.connect.check') }));
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe.each(PROVIDERS)('two saved accounts at %s, both open', (provider) => {
+  const two = async () => {
+    const kind = CARD[provider].type;
+    // Anna’s was saved without its address, so nothing on the server could tell the two apart.
+    list.mockResolvedValue([
+      conn(kind, { id: 'annas', displayName: 'Anna’s account', knownValues: {} }),
+      conn(kind, { id: 'kims', displayName: 'Kim’s account', knownValues: { username: SELF } }),
+    ]);
+    shown(<Connections />, 'en');
+    const open = async (name: string, connectionId: string, username: string) => {
+      const at = (await screen.findByText(name)).closest('li') as HTMLElement;
+      fireEvent.click(within(at).getByRole('button', { name: said('en', 'connections.reconnect') }));
+      fireEvent.change(within(at).getByPlaceholderText('someone@example.com'), { target: { value: username } });
+      return { at, connectionId };
+    };
+    return { kims: await open('Kim’s account', 'kims', SELF), annas: await open('Anna’s account', 'annas', NAMED) };
+  };
+
+  it('the answer for the first is not stored on the second, which asked last', async () => {
+    const { kims, annas } = await two();
+    await connect(kims, provider);
+    await connect(annas, provider);
+    await hears(provider, { refreshToken: 'kims-sign-in', same: true, signedInAs: SELF, named: SELF }, kims);
+    expect(rotate).not.toHaveBeenCalled();
+    expect(within(annas.at).queryByText(said('en', 'account.consent.received'))).toBeNull();
+
+    // And its own still is.
+    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, annas);
+    await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
+    expect(rotate.mock.calls[0]).toEqual(['annas', expect.objectContaining({ refreshToken: TOKEN, username: NAMED })]);
+  });
+
+  it('nor is a refusal for the first said on the second', async () => {
+    const { kims, annas } = await two();
+    await connect(kims, provider);
+    await connect(annas, provider);
+    await hears(provider, { refused: REFUSED }, kims);
+    expect(screen.queryByText(REFUSED.message)).toBeNull();
+    await hears(provider, { refused: REFUSED }, annas);
+    expect(await within(annas.at).findByRole('alert')).toHaveTextContent(REFUSED.message);
+  });
+
+  it('nor does the form for a new account take a saved one’s', async () => {
+    const door = await DOORS['a new account'](provider, 'en', NAMED);
+    await connect(door, provider);
+    await hears(provider, { refreshToken: TOKEN, same: true, signedInAs: NAMED, named: NAMED }, { connectionId: 'kims' });
+    expect(add).not.toHaveBeenCalled();
   });
 });
 
@@ -377,7 +500,7 @@ describe('a Reconnect the server refuses, though its window did not', () => {
     rotate.mockRejectedValue(refusal);
     const door = await DOORS.Reconnect('dropbox', 'nl', NAMED);
     await connect(door, 'dropbox', 'nl');
-    await hears('dropbox', { refreshToken: TOKEN, same: false, signedInAs: null, named: NAMED });
+    await hears('dropbox', { refreshToken: TOKEN, same: false, signedInAs: null, named: NAMED }, door);
     fireEvent.click(within(door.at).getByRole('button', { name: door.button }));
     expect(await within(door.at).findByRole('alert')).toHaveTextContent(REFUSED.messageNl);
     expect(within(door.at).getByRole('button', { name: door.button })).toBeVisible();

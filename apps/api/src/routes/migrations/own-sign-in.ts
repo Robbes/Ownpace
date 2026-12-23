@@ -49,7 +49,7 @@ import { getDbPool, withTenantDb } from '../../middleware/auth.ts';
 import { writeRefusal } from '../../write-refusal.ts';
 import { grantProviderOfKind } from '../grant-providers.ts';
 import { accountOnConnection } from './account-on-connection.ts';
-import { PROVIDER_NAME, consentResultPage, type ConsentLocale } from './google-consent.ts';
+import { PROVIDER_NAME, consentResultPage, type ConsentLocale, type ForThePage } from './google-consent.ts';
 import { signedInAccountRefusal, type SignedInAccount } from './signed-in-account.ts';
 
 /** The providers a member's own consent signs in at. */
@@ -69,6 +69,11 @@ export interface OwnAccount {
    *   box is the person's word, not the account's.
    */
   readonly from: 'form' | 'saved' | 'unnamed';
+  /**
+   * *Reconnect*: the saved account itself, which the window's answer names. A
+   * page can have two of them open, and a window is one per provider.
+   */
+  readonly connectionId?: string;
 }
 
 /** What the three authorize calls send of the account, beside the client and the language. */
@@ -96,6 +101,16 @@ function pool(): ReturnType<typeof getDbPool> {
 }
 
 /**
+ * An account as it is named, or null for no name: without the spaces around it
+ * and the characters nobody can see (a zero-width space, a direction mark),
+ * which a pasted address can carry. Compared with one of those in it, the
+ * account that signed in was turned away beside its own address.
+ */
+export function accountNamed(name: string | null | undefined): string | null {
+  return (name ?? '').replace(/\p{Cf}/gu, '').trim() || null;
+}
+
+/**
  * Whose account the consent about to begin is for, or null once the refusal
  * is answered. *Reconnect* names the saved account by its id, and its address
  * is read here, inside the organisation, so the page cannot name another.
@@ -106,10 +121,10 @@ export async function ownAccountFor(
   provider: OwnProviderId,
   asked: { readonly account?: string | undefined; readonly connectionId?: string | undefined },
 ): Promise<OwnAccount | null> {
-  const typed = (asked.account ?? '').trim();
+  const typed = accountNamed(asked.account);
   const { connectionId } = asked;
   if (connectionId === undefined) {
-    if (typed !== '') return { named: typed, from: 'form' };
+    if (typed !== null) return { named: typed, from: 'form' };
     writeRefusal(res, 400, { error: 'account_required', ...messagePair(ACCOUNT_REQUIRED) });
     return null;
   }
@@ -132,17 +147,17 @@ export async function ownAccountFor(
     writeRefusal(res, 404, { error: 'connection_not_found', message: 'No such connection.' });
     return null;
   }
-  return savedAccount(row, typed);
+  return { ...savedAccount(row, typed), connectionId };
 }
 
 /** A saved account's own address, or, where it has none, what was typed beside it. */
 export function savedAccount(
   row: { readonly secretRef?: string | null; readonly config?: unknown },
-  typed: string,
+  typed: string | null | undefined,
 ): OwnAccount {
-  const saved = accountOnConnection(row)?.trim();
-  if (saved) return { named: saved, from: 'saved' };
-  return { named: typed.trim() || null, from: 'unnamed' };
+  const saved = accountNamed(accountOnConnection(row));
+  if (saved !== null) return { named: saved, from: 'saved' };
+  return { named: accountNamed(typed), from: 'unnamed' };
 }
 
 /** The named account as an address to offer the provider first, where it is one. */
@@ -174,6 +189,11 @@ export type OwnSignIn =
       /** Who signed in, as the provider names them, or null when it did not say. */
       readonly signedInAs: string | null;
       readonly named: string | null;
+      /**
+       * The provider named the account that was named. Always so for `same`; for
+       * `to_check` where that name was only the box's word (`unnamed`).
+       */
+      readonly isNamed: boolean;
     }
   | { readonly verdict: 'another'; readonly signedInAs: string; readonly named: string };
 
@@ -186,13 +206,14 @@ export function compareOwnSignIn(
   const { named } = own;
   const signedInAs = who?.address ?? null;
   if (who === null || ![who.address, ...(who.alsoKnownAs ?? [])].some(isAddress)) {
-    return { verdict: 'to_check', signedInAs, named };
+    return { verdict: 'to_check', signedInAs, named, isNamed: false };
   }
   const refusal = signedInAccountRefusal(named, { ...who, confirmed: true }, provider);
   if (named !== null && refusal?.code === 'another_account') {
     return { verdict: 'another', signedInAs: who.address, named };
   }
-  return { verdict: refusal === null && own.from !== 'unnamed' ? 'same' : 'to_check', signedInAs, named };
+  const isNamed = refusal === null;
+  return { verdict: isNamed && own.from !== 'unnamed' ? 'same' : 'to_check', signedInAs, named, isNamed };
 }
 
 /**
@@ -256,13 +277,17 @@ export function ownEnding(p: {
   readonly granted: { readonly refreshToken: string; readonly grantedScopes: ReadonlyArray<string> };
   readonly webOrigin: string | undefined;
   readonly locale: ConsentLocale | undefined;
-}): { readonly ok: true; readonly html: string } | { readonly ok: false; readonly said: Bilingual } {
+}):
+  | { readonly ok: true; readonly html: string }
+  | { readonly ok: false; readonly said: Bilingual; readonly toThePage: ForThePage } {
   const own: OwnAccount = p.own ?? { named: null, from: 'unnamed' };
+  const { connectionId } = own;
   const signIn = compareOwnSignIn(p.provider, own, p.who);
   if (signIn.verdict === 'another') {
     // No address: they are two people's, and the log keeps them longer than the page does.
     log.warn(`[api] a Connect with ${PROVIDER_NAME[p.provider]} was signed in with another account than the one named; nothing was kept`);
-    return { ok: false, said: anotherAccountSignedIn(p.provider, own, signIn) };
+    const said = anotherAccountSignedIn(p.provider, own, signIn);
+    return { ok: false, said, toThePage: { said, connectionId } };
   }
   return {
     ok: true,
@@ -270,7 +295,13 @@ export function ownEnding(p: {
       provider: p.provider,
       ...(p.webOrigin === undefined ? {} : { webOrigin: p.webOrigin }),
       ...(p.locale === undefined ? {} : { locale: p.locale }),
-      outcome: { ok: true, refreshToken: p.granted.refreshToken, grantedScopes: p.granted.grantedScopes, signIn },
+      outcome: {
+        ok: true,
+        refreshToken: p.granted.refreshToken,
+        grantedScopes: p.granted.grantedScopes,
+        signIn,
+        connectionId,
+      },
     }),
   };
 }

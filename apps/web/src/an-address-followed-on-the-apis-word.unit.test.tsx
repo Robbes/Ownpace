@@ -339,6 +339,7 @@ const GmailConsent: React.FC = () => {
     // Any username will do: the consent asks only that one is typed.
     values: { username: 'the-owner' },
     onToken: () => {},
+    onForget: () => {},
     refusalText: () => 'refused',
   });
   return <ProviderConsentPanel consent={consent} />;

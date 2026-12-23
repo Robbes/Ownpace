@@ -127,6 +127,7 @@ describe('the redirect line under the button (0148 T2 (a))', () => {
       fields: credentialFieldsFor('source', 'dropbox'),
       values,
       onToken: () => {},
+      onForget: () => {},
       refusalText: (e) => String(e),
     });
     return <ProviderConsentPanel consent={consent} />;
@@ -179,6 +180,7 @@ describe('the line under Connect, in a tester’s words (the owner, 2026-10-14)'
       fields: credentialFieldsFor('source', 'google-drive'),
       values: { username: 'owner@example.invalid' },
       onToken: () => {},
+      onForget: () => {},
       refusalText: (e) => String(e),
     });
     return <ProviderConsentPanel consent={consent} />;

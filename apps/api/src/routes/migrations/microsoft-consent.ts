@@ -17,12 +17,18 @@
  *    granted scopes and not otherwise. Forgetting it yields a working consent,
  *    an access token good for an hour, and a migration that dies overnight.
  *
- *  - **`prompt=select_account`, deliberately.** Microsoft users very commonly
- *    hold a personal and a work account in one browser session, and without
- *    this the consent is granted silently by whichever is signed in. The
- *    failure is not an error: it is a successful migration OF THE WRONG
+ *  - **The account is named, or asked for: never both.** Microsoft users very
+ *    commonly hold a personal and a work account in one browser session, and
+ *    without either the consent is granted silently by whichever is signed in.
+ *    The failure is not an error: it is a successful migration OF THE WRONG
  *    MAILBOX, discovered later by someone who cannot tell why their mail is
- *    not there. `prompt=consent` is NOT used — unlike Google, Microsoft
+ *    not there. So an address that is known goes along as `login_hint`, and
+ *    where none is, `prompt=select_account` lets the person choose. Both in one
+ *    address is a pair Microsoft's own page rules out: *"You can't use both
+ *    login_hint and select_account"* (Microsoft identity platform, OpenID
+ *    Connect; read 2026-12-23), and its own sign-in library leaves the hint
+ *    out beside that prompt. The hint decides nothing: both endings compare who
+ *    signed in. `prompt=consent` is NOT used — unlike Google, Microsoft
  *    re-issues a refresh token on every authorization carrying
  *    `offline_access`, so forcing the consent screen again would buy nothing
  *    and cost a click.
@@ -67,9 +73,10 @@ export function microsoftConsentUrl(p: {
   state: string;
   domains: ReadonlyArray<string>;
   /**
-   * A grant link's named account (workplan 0171 §3.3): offered first, and a
-   * convenience only, since the ending refuses any other account that signs
-   * in. Absent on the owner's own Connect with Microsoft.
+   * The account the sign-in is for, where it is named by an address: a grant
+   * link's (workplan 0171 §3.3), and since 2026-12-23 a member's own form's
+   * (0108 T8 (e)). Offered first, and a convenience only, since the ending
+   * refuses another account's sign-in. Absent, the person is asked which.
    */
   loginHint?: string;
   /** `consumers` for a personal address, `organizations` otherwise; with `loginHint` only. */
@@ -82,10 +89,14 @@ export function microsoftConsentUrl(p: {
   url.searchParams.set('response_mode', 'query');
   url.searchParams.set('scope', microsoftScopesFor(p.domains).join(' '));
   url.searchParams.set('state', p.state);
-  // See the header: the wrong-mailbox failure is a successful migration.
-  url.searchParams.set('prompt', 'select_account');
-  if (p.loginHint) url.searchParams.set('login_hint', p.loginHint);
-  if (p.loginHint && p.domainHint) url.searchParams.set('domain_hint', p.domainHint);
+  // See the header: the wrong-mailbox failure is a successful migration, and
+  // Microsoft takes the hint or the prompt, never both.
+  if (p.loginHint) {
+    url.searchParams.set('login_hint', p.loginHint);
+    if (p.domainHint) url.searchParams.set('domain_hint', p.domainHint);
+  } else {
+    url.searchParams.set('prompt', 'select_account');
+  }
   return url.toString();
 }
 
@@ -97,8 +108,8 @@ export type MicrosoftExchangeResult =
       /**
        * Who signed in, as the token response carries it (workplan 0171 §3.3):
        * the ID token the identity scopes bring, and the access token that
-       * reads `/me`. Read by a grant link's ending and dropped by the
-       * owner's, which hands the refresh token to the owner's own window.
+       * reads `/me`. Read by both endings, a grant link's and a member's own,
+       * and handed to nobody.
        */
       readonly idToken?: string;
       readonly accessToken?: string;

@@ -301,7 +301,8 @@ describe('the page and the button of a Microsoft account’s link', () => {
     expect(url.pathname).toBe('/common/oauth2/v2.0/authorize');
     expect(url.searchParams.get('login_hint')).toBe(NAMED);
     expect(url.searchParams.get('domain_hint')).toBe('organizations');
-    expect(url.searchParams.get('prompt')).toBe('select_account');
+    // Named, so not asked which: Microsoft takes one of the two (`microsoft-consent.ts`).
+    expect(url.searchParams.has('prompt')).toBe(false);
     expect(url.searchParams.get('redirect_uri')).toBe('https://api.example/api/migrations/microsoft/callback');
     expect(url.searchParams.get('scope')).toContain('User.Read');
     expect(url.toString()).not.toContain(CLIENT_SECRET);

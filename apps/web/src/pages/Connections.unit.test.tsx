@@ -722,7 +722,7 @@ describe('replacing credentials', () => {
       window.dispatchEvent(
         new MessageEvent('message', {
           origin: window.location.origin,
-          data: { type: 'ownpace-google-consent', refreshToken: 'granted-here', same: true },
+          data: { type: 'ownpace-google-consent', connectionId: 'c1', refreshToken: 'granted-here', same: true },
         }),
       );
     });

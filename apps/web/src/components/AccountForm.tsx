@@ -65,7 +65,7 @@ import {
 import { ChoiceField } from './ChoiceField.tsx';
 import { ExperimentalTag, wholeDomainOptionIsExperimental } from './ExperimentalTag.tsx';
 import { Hint, whyKeyOf } from './Hint.tsx';
-import { ProviderConsentPanel, useProviderConsent } from './ProviderConsent.tsx';
+import { ProviderConsentPanel, useProviderConsent, withoutToken } from './ProviderConsent.tsx';
 import { isSelfHost } from '../services/edition.ts';
 import { connectionsApi, type TestConnectionResult } from '../services/mapping-service.ts';
 import {
@@ -263,6 +263,7 @@ export const AccountForm: React.FC<AccountFormProps> = ({
     fields,
     values,
     onToken: (filled) => setValues((v) => ({ ...v, ...filled })),
+    onForget: (token) => setValues(withoutToken(token)),
     refusalText,
     ...(domains === undefined ? {} : { fixedDomains: domains }),
   });

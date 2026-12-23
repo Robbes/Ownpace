@@ -185,6 +185,7 @@ const Panel: React.FC<{ type: string; values: Record<string, string> }> = ({ typ
     fields: credentialFieldsFor('source', type),
     values,
     onToken: () => {},
+    onForget: () => {},
     refusalText: (e) => String(e),
   });
   return <ProviderConsentPanel consent={consent} />;

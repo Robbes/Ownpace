@@ -44,8 +44,23 @@ the relative.
   that door tests what it is sent.
 - **Not seen yet:** a real provider's answer. Every test stands in for it; the walk with two
   accounts is `docs/owner-test-runbook.md`, Stage 8, step 2.
-- **Proved by** `a-sign-in-that-was-somebody-elses` (API, 43; page, 47) and
-  `a-saved-sign-in-asked-whose-it-is` (API, 66).
+- **Read a second time the same day,** by somebody who had not built it. Changed for it:
+  - Microsoft was sent the account's address and `prompt=select_account` together, which its
+    [documentation](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc)
+    rules out. It gets the address, or the question where no address is named. Grant links had sent
+    both since alpha.20 (0171 §3.3). What its page does with both was never seen here.
+  - With two saved accounts open on one page, an answer names the one it was for, and the other does
+    not take it. Two windows can be open where the browser refused the first and the link was used.
+  - A sign-in the person was asked about and did not say yes to goes out of the form with the
+    question: at the next press, and when the panel or the form is closed. The form's own button is
+    still there after that, and would have saved it without a word.
+  - An account saved without an address keeps a typed one only where the provider confirmed it.
+  - Characters nobody can see, as an address copied from a page can carry, make no other account.
+- **For the owner.** *Reconnect* reads the saved account's own address, and no screen changes that
+  one. So an account saved under another address of the same person's is refused at every try,
+  naming both; the way out is a new account. A *Test* says who this is for, and takes nothing away.
+- **Proved by** `a-sign-in-that-was-somebody-elses` (API, 50; page, 66) and
+  `a-saved-sign-in-asked-whose-it-is` (API, 77).
 
 **2026-12-23: a grant taken back stops a count, a check and a read-back that are running (T8 (c)).**
 T8 (c) stopped the passes: a running one before its next data type, and since 2026-09-29 between two

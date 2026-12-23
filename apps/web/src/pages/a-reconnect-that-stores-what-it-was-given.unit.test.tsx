@@ -102,13 +102,22 @@ const connect = async (row: HTMLElement, provider: Provider): Promise<void> => {
   await waitFor(() => expect(ask).toHaveBeenCalledTimes(before + 1));
 };
 
-/** The provider's window hands its answer back to the page that opened it: the named account's. */
-const lands = (provider: Provider, refreshToken = 'given-now') =>
+/**
+ * The provider's window hands its answer back to the page that opened it: the
+ * named account's, for the saved account the window was begun for, or for a
+ * new one (null), which names none.
+ */
+const lands = (provider: Provider, connectionId: string | null, refreshToken = 'given-now') =>
   act(async () => {
     window.dispatchEvent(
       new MessageEvent('message', {
         origin: window.location.origin,
-        data: { type: `ownpace-${provider}-consent`, refreshToken, same: true },
+        data: {
+          type: `ownpace-${provider}-consent`,
+          ...(connectionId === null ? {} : { connectionId }),
+          refreshToken,
+          same: true,
+        },
       }),
     );
   });
@@ -147,7 +156,7 @@ describe('a consent that lands on Reconnect is stored and tested at once', () =>
     expect(rotate, 'stored before anything was given').not.toHaveBeenCalled();
     list.mockClear();
 
-    await lands(provider);
+    await lands(provider, 'one');
 
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     expect(rotate.mock.calls[0]![0]).toBe('one');
@@ -165,7 +174,7 @@ describe('a consent that lands on Reconnect is stored and tested at once', () =>
     renderPage();
     await connect(await toggle('one'), 'google');
     expect(screen.queryByText(SAVING)).toBeNull();
-    await lands('google');
+    await lands('google', 'one');
     expect(await screen.findByText(SAVING)).toBeVisible();
     await act(async () => answer({ ok: true, rotated: true, detail: 'Listed 3 folders.' }));
     expect(screen.queryByText(SAVING)).toBeNull();
@@ -182,7 +191,7 @@ describe('when it could not be stored', () => {
     renderPage();
     const row = await toggle('one');
     await connect(row, 'google');
-    await lands('google');
+    await lands('google', 'one');
 
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     if (sentence !== undefined) expect(await within(row).findByText(sentence)).toBeVisible();
@@ -205,7 +214,7 @@ describe('only the row that asked hears the answer', () => {
     const his = await toggle('his');
     const hers = await toggle('hers');
     await connect(hers, 'google');
-    await lands('google', 'her-sign-in');
+    await lands('google', 'hers', 'her-sign-in');
 
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     expect(rotate.mock.calls[0]![0]).toBe('hers');
@@ -218,7 +227,7 @@ describe('only the row that asked hears the answer', () => {
     renderPage();
     await connect(await toggle('hers'), 'google');
     await connect(await toggle('his'), 'google');
-    await lands('google', 'his-sign-in');
+    await lands('google', 'his', 'his-sign-in');
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     expect(rotate.mock.calls[0]![0]).toBe('his');
   });
@@ -232,7 +241,7 @@ describe('only the row that asked hears the answer', () => {
     const link = await within(hers).findByRole('link', { name: /accounts\.google\.com/ });
     await connect(await toggle('his'), 'google');
     fireEvent.click(link);
-    await lands('google', 'her-sign-in');
+    await lands('google', 'hers', 'her-sign-in');
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     expect(rotate.mock.calls[0]![0]).toBe('hers');
   });
@@ -252,7 +261,7 @@ describe('only the row that asked hears the answer', () => {
     const hers = await toggle('hers');
     await aNewAccount();
     await connect(hers, 'google');
-    await lands('google');
+    await lands('google', 'hers');
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
     expect(add, 'a second account was made of the same sign-in').not.toHaveBeenCalled();
   });
@@ -263,7 +272,7 @@ describe('only the row that asked hears the answer', () => {
     renderPage();
     await toggle('hers');
     await connect(await aNewAccount(), 'google');
-    await lands('google', 'new-sign-in');
+    await lands('google', null, 'new-sign-in');
     await waitFor(() => expect(add).toHaveBeenCalledTimes(1));
     expect(add.mock.calls[0]![0]).toMatchObject({ type: 'gmail', values: { username: 'new@example.org', refreshToken: 'new-sign-in' } });
     expect(rotate, 'the new account’s sign-in was stored on an account that exists').not.toHaveBeenCalled();
@@ -274,9 +283,9 @@ describe('only the row that asked hears the answer', () => {
     rotate.mockResolvedValue({ ok: false, rotated: false, reason: 'refused' });
     renderPage();
     await connect(await toggle('one'), 'google');
-    await lands('google');
+    await lands('google', 'one');
     await waitFor(() => expect(rotate).toHaveBeenCalledTimes(1));
-    await lands('google');
+    await lands('google', 'one');
     expect(rotate).toHaveBeenCalledTimes(1);
   });
 
@@ -285,7 +294,7 @@ describe('only the row that asked hears the answer', () => {
     renderPage();
     await connect(await toggle('one'), 'google');
     await toggle('one');
-    await lands('google');
+    await lands('google', 'one');
     expect(rotate).not.toHaveBeenCalled();
   });
 });

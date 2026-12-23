@@ -445,7 +445,9 @@ export interface SignedInAccount {
 
 ### 3.3 Microsoft, personal and work (T3)
 
-- **The consent.** `microsoft-consent.ts`'s URL with the link's account as `login_hint`, and the
+- **The consent.** `microsoft-consent.ts`'s URL with the link's account as `login_hint` *(and
+  without `prompt=select_account` since 2026-12-23: Microsoft's documentation says the two cannot
+  be used together, and links had sent both; 0108 T8 (e))*, and the
   scopes `openid email profile User.Read` added to the read scopes of
   `packages/shared/src/microsoft-scopes.ts:52-58`. The tenant is `common` unless the link's
   connection names one (`microsoft-deployment-client.ts:48,170-212`); `domain_hint=consumers`

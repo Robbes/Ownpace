@@ -356,6 +356,7 @@ describe('the ticks start from facts that may arrive after the panel opened', ()
         fields: credentialFieldsFor('source', 'google'),
         values: { username: ACCOUNT },
         onToken: () => {},
+        onForget: () => {},
         refusalText: (e) => String(e),
         initialDomains: () => ['email', 'calendar'],
       });
