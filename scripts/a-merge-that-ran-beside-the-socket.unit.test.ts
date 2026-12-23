@@ -766,8 +766,10 @@ describe('a merge does not run beside the socket while the alpha lasts', () => {
     const back = placement(file('ci.yml'), { event: 'push', ref: 'refs/heads/main', inputs: {}, switchValue: 'true' });
     expect(canonical(back.get('integration-tests'))).toBe('integration-tests (self-hosted) on [self-hosted]');
     const pr = placement(file('ci.yml'), { event: 'pull_request', ref: 'refs/pull/1/merge', inputs: {}, switchValue: 'true' });
-    expect(canonical(pr.get('integration-tests'))).toBe('integration-tests (ubuntu-24.04) on [ubuntu-24.04]; integration-tests (ubuntu-24.04-arm) on [ubuntu-24.04-arm]');
-    expect(pr.get('unit-tests')?.map((l) => l.name).sort()).toEqual(['unit-tests (1)', 'unit-tests (2)', 'unit-tests (3)', 'unit-tests (4)']);
+    expect(canonical(pr.get('integration-tests')), 'both architectures, each split over three runners (2026-12-23)').toBe(
+      ['ubuntu-24.04', 'ubuntu-24.04-arm'].flatMap((runner) => ['1', '2', '3'].map((shard) => `integration-tests (${runner}, ${shard}) on [${runner}]`)).join('; '),
+    );
+    expect(pr.get('unit-tests')?.map((l) => l.name).sort()).toEqual(['1', '2', '3', '4', '5', '6', '7', '8'].map((shard) => `unit-tests (${shard})`));
     const scan = placement(file('security-scan.yml'), { event: 'push', ref: 'refs/tags/v0.0.0', inputs: {}, switchValue: null });
     expect(canonical(scan.get('security-scan')), 'a tag’s scan makes the release page, on the runner it always had').toBe('security-scan on [ubuntu-24.04]');
     const release = placement(file('security-scan.yml'), {
@@ -842,10 +844,10 @@ describe('each failure is one this guard reports (mutations of the real files)',
     );
   });
 
-  it('a dispatch that runs the suite in four shards where a push runs it once', () => {
+  it('a dispatch that runs the suite in shards where a push runs it once', () => {
     const ws = mutated('ci.yml', inJob('unit-tests', "shard: ${{ github.event_name != 'pull_request' &&", "shard: ${{ github.event_name == 'push' &&"));
     expect(aDispatchRunsWhatAPushRuns(ws)).toContain(
-      `ci.yml: unit-tests for a dispatch on a branch (unit-tests (1) on [${PUSH_RUNNER}]; unit-tests (2) on [${PUSH_RUNNER}]; unit-tests (3) on [${PUSH_RUNNER}]; unit-tests (4) on [${PUSH_RUNNER}]) is not what a push to main runs (unit-tests (all) on [${PUSH_RUNNER}]), while ${SWITCH} unset`,
+      `ci.yml: unit-tests for a dispatch on a branch (${['1', '2', '3', '4', '5', '6', '7', '8'].map((shard) => `unit-tests (${shard}) on [${PUSH_RUNNER}]`).join('; ')}) is not what a push to main runs (unit-tests (all) on [${PUSH_RUNNER}]), while ${SWITCH} unset`,
     );
   });
 
