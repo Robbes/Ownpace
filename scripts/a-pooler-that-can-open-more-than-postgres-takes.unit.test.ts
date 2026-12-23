@@ -7,8 +7,8 @@
  * pool of server connections for each role: `default_pool_size`, and
  * `reserve_pool_size` more for a client that waited
  * (`deploy/compose/pgbouncer/pgbouncer.ini`). Nothing there caps the roles
- * together, and nothing in `deploy/compose/managed.yml` sets Postgres's
- * `max_connections`, so it is PostgreSQL's own default of 100, 3 of them kept
+ * together, and nothing in `deploy/compose/managed.yml` set Postgres's
+ * `max_connections`, so it was PostgreSQL's own default of 100, 3 of them kept
  * for a superuser. The file's comment said the two were checked against each
  * other, for three roles. Nothing checked, and since ADR-0054 a fourth role,
  * the jobs', has a pool of its own.
@@ -18,7 +18,8 @@
  * the identity provider connects by itself, so a burst of copying could stop a
  * sign-in. No run is known to have come near it: a pool holds a connection for
  * one transaction, and the busiest tick measured had 24 open at once
- * (`pgbouncer.ini`'s comment).
+ * (`pgbouncer.ini`'s comment). Since the same day `managed.yml` tells Postgres
+ * 200, and it fits.
  *
  * WHAT THIS HOLDS.
  *
@@ -27,10 +28,9 @@
  *     cap that file sets on them together; and each service that names
  *     Postgres itself (`DIRECT`). A service that starts to connect by itself
  *     fails until it is listed with what it can open.
- *  2. IT FITS, OR THE SHORTFALL IS THE ONE WRITTEN DOWN (`KNOWN_SHORT`). It
- *     does not fit today, and which number moves is the owner's to say. So a
- *     fifth role, a larger pool or a lower limit fails here, and so does a
- *     change that closes the gap and leaves the note standing.
+ *  2. IT FITS. A fifth role, a larger pool or a lower limit fails here when
+ *     it no longer does. A gap somebody means to leave is written down
+ *     (`KNOWN_SHORT`), and a note that is no longer the gap fails too.
  *
  * WHAT IT DOES NOT COUNT: the pooler's own lookup role (`auth_user`), which is
  * connected while a client signs in; the scripts an operator runs, which
@@ -73,8 +73,8 @@ const DIRECT: Readonly<Record<string, { readonly most: number | null; readonly w
   },
 };
 
-/** The gap as it was on 2026-12-23, or `null` once what can be opened fits. */
-const KNOWN_SHORT: { readonly canOpen: number; readonly room: number } | null = { canOpen: 123, room: 97 };
+/** A gap left standing on purpose, or `null` where what can be opened fits: 123 in 97 until 2026-12-23. */
+const KNOWN_SHORT = null as { readonly canOpen: number; readonly room: number } | null;
 
 interface Service {
   readonly environment?: Record<string, unknown>;
