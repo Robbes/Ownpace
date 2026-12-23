@@ -1794,7 +1794,8 @@ them, and the guard below fails when one is used.
 The renderer in `Docs.tsx` is extended (D6). The guides are ours and short, and no dependency is
 added. Accessibility of the page itself, its
 title and where focus lands, is 0145 T3 (b). Adding `/docs/<slug>` to 0145 T8's automated scan is
-proposed here for 0145 to take up.
+proposed here for 0145 to take up. *(2026-12-23: taken up with one guide, Microsoft's; 0145's
+Status.)*
 
 **Guard.** `Docs.unit.test.tsx` renders every served guide in both languages, and fails today:
 

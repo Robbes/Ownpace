@@ -34,6 +34,10 @@ Two exceptions, both because the subject is not a single file:
   invisible to every tier above and ship silently — an uncompiled stylesheet, a bundle calling the
   wrong origin, a dead row — each of which has actually reached production here. It runs on
   **every pull request**, not nightly, because it is cheap and those defects are expensive.
+  In it axe-core reads the screens people meet first, in Dutch, at a desktop's width and a
+  phone's, and the sign-in page and a person's grant link open as an Android phone (Chromium with
+  a Pixel's screen, touch and user agent) and as an iPhone (WebKit for Linux with an iPhone's);
+  neither is the phone itself (workplan 0145 T8).
   Kept out of `pnpm test` because it needs two things the unit gate must not require: a Chromium
   binary and a production `pnpm build` of the web app.
 - **E2E** (on the self-hosted arm64 runner): nightly black-box gates against a
@@ -82,6 +86,9 @@ pnpm test:ui
 Builds the web app and drives the real bundle in Chromium. `PLAYWRIGHT_BROWSERS_PATH` must point
 at a Chromium install; CI caches one by version. Because it builds first, a cold run is slower
 than the whole unit suite — but it is the only tier that sees what a user sees.
+
+Its two iPhone cases need WebKit as well. Where it is not installed they are skipped, and the
+output says so; with `UI_WEBKIT=required`, which CI sets on GitHub's runner, they fail instead.
 
 ### E2E tests (manual, requires Docker and real O365 credentials)
 ```bash
@@ -511,7 +518,10 @@ What they teach, for any test against a database or a clock:
   history. Held by `scripts/a-secret-a-pull-request-could-add.unit.test.ts`, which runs the report
   against a stubbed gitleaks and git.
 - `ui-tests` (ci.yml job; real Chromium over the built bundle; every code-changing pull request
-  and on main) — `pnpm test:ui`, beside the other suites.
+  and on main) — `pnpm test:ui`, beside the other suites. On GitHub's runner, a pull request's
+  always and a push's while the switch is off, it also installs WebKit, with its system packages,
+  and requires it; the self-hosted runner never gets it (0145 D3). Held by
+  `scripts/an-iphone-check-that-skipped-itself.unit.test.ts`.
 - `security-scan.yml` — pnpm audit + osv-scanner (fails on a package OSV records as malicious, lists
   the rest) + Trivy (SARIF) + CycloneDX SBOM; daily + PR + push + manual;
   SBOM attached to release tags. On the daily run (06:00 UTC; Mondays alone until 2026-12-02) and

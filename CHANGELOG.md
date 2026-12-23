@@ -27,6 +27,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   of test users, with a statement that finds an address nobody noted. The tester guide says both
   ways to stop: do it yourself, or ask us.
 
+- **An accessibility checker and two phones in the UI tests** (0145 T8 (b), (c)). axe-core reads
+  the screens people meet first, in Dutch, at a desktop's width and a phone's: signing in, asking
+  for access, a guide, *Migrations*, every screen of *Start a migration*, and the grant and
+  progress links. A serious or critical violation fails the run. The sign-in page and a person's
+  grant link also open as an Android phone, in Chromium, and as an iPhone, in WebKit; neither is
+  the phone itself, and the walk on two phones stays. On GitHub's runner, which every pull request
+  and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
+  read this way, and what is not.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -125,6 +134,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   passwords are in this repository, and nothing stopped one in live's checkout. Each now refuses
   live's `.env`, or what could be a slip of its marker, before it calls anything, in the words
   `bootstrap-managed.sh --with-demo` refuses it with.
+
+- **A guide's command lines can be scrolled with a keyboard in Safari too** (0145 T8 (b)). The
+  Microsoft guide's commands are wider than the page and scroll inside their own block, and Safari
+  does not let a keyboard into such a block by itself. The block now takes the focus, as a guide's
+  tables do. axe found it.
+
+- **The Alpha's line above the guides underlines its link** (0145 T8 (b)). A visitor who is not
+  signed in could tell *Request access* from the words beside it by its colour alone. axe found it.
 
 ## [0.2.0-alpha.41] - 2026-12-23
 

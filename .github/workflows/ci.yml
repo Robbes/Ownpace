@@ -918,7 +918,7 @@ jobs:
       # restore-keys lets a run start from the previous commit's cache and
       # re-lint only what changed, instead of an all-or-nothing hit.
       - name: Restore ESLint cache
-        # v6.1.0, same pin and same reason as the Chromium cache below:
+        # v6.1.0, same pin and same reason as the browsers' cache below:
         # actions/cache v4 still declares `using: node20`.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -1077,8 +1077,8 @@ jobs:
 
   # The managed UI, in a real browser, on EVERY PR.
   #
-  # Its own job rather than a step in unit-tests, because it needs a Chromium
-  # binary and a production build of the web app — neither of which the unit
+  # Its own job rather than a step in unit-tests, because it needs a browser
+  # and a production build of the web app — neither of which the unit
   # gate should have to wait for. It stays on the PR path (not the nightly e2e
   # where the selfhost UI smoke lives) because the three defects it exists for
   # — an uncompiled stylesheet, a bundle calling the wrong origin, a dead list
@@ -1086,13 +1086,23 @@ jobs:
   #
   # No services: the suite builds the bundle and serves it from an in-process
   # http server that answers /api from fixtures, which is also what makes its
-  # same-origin assertion honest. Runtime is ~20s including the build.
+  # same-origin assertion honest.
+  #
+  # IT READS THE SCREENS WITH axe-core AND OPENS TWO PAGES AS TWO PHONES
+  # (workplan 0145 T8 (b) and (c); the owner, 2026-12-23): an Android phone in
+  # Chromium, on every run, and an iPhone in WebKit, on GitHub's runners. That
+  # is every pull request, and a push while the switch in the header is off:
+  # the run on main a release reads.
   ui-tests:
     name: ui-tests
     runs-on: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && 'self-hosted' || github.event_name != 'pull_request' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
-    # 3.9 minutes usually, 4.3 at worst. Chromium usually comes from the cache;
-    # a run that downloads it, into an empty pnpm store, takes longer.
-    timeout-minutes: 15
+    # 3.9 minutes usually, 4.3 at worst, as measured before 2026-12-23. The
+    # screens read by axe and the phones add about half a minute, and WebKit
+    # with its system packages about one more on GitHub's runner: an estimate,
+    # to be measured once this has run. 20 is over three times that 5.4. The
+    # browsers usually come from the cache; a run that downloads them, into an
+    # empty pnpm store, takes longer.
+    timeout-minutes: 20
     # Beside lint and the unit tests since 2026-12-23: it read nothing of
     # lint's, which it waited a minute for.
     needs: detect-changes
@@ -1121,8 +1131,9 @@ jobs:
           lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
       - run: pnpm install --frozen-lockfile
       # playwright-core ships no browsers (that is why it is the dependency —
-      # see test/e2e/selfhost-ui.e2e.test.ts), so Chromium is installed
-      # explicitly, here, where it is needed.
+      # see test/e2e/selfhost-ui.e2e.test.ts), so the browsers are installed
+      # explicitly, here, where they are needed: Chromium on every run, and
+      # WebKit on GitHub's runner only (its own step, below).
       #
       # CACHED because a hosted runner starts empty every time: the first run
       # of this job pulled 184 MiB of Chrome, 115 MiB of headless shell and
@@ -1152,10 +1163,13 @@ jobs:
       # write (read from actions/cache's code, not seen in a run): about 297
       # MB fetched for a warning. `runner.environment` keeps each kind of
       # runner to its own copies.
+      #
+      # AND ON THE BROWSERS IN IT (2026-12-23), so a copy with Chromium alone
+      # is never a hit where WebKit is needed too.
       - name: Which browser build do we need?
         id: pw
         run: echo "version=$(node -p "require('playwright-core/package.json').version")" >> "$GITHUB_OUTPUT"
-      - name: Cache Chromium
+      - name: Cache the browsers
         id: pw-cache
         # v6.1.0, not v4: every actions/cache v4 release (through v4.3.0) still
         # declares `using: node20`, so the runner forces it onto Node 24 and
@@ -1165,16 +1179,34 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-${{ steps.pw.outputs.version }}
+          key: ms-playwright-${{ runner.environment == 'github-hosted' && 'chromium-webkit' || 'chromium' }}-${{ runner.os }}-${{ runner.arch }}-${{ runner.environment }}-${{ steps.pw.outputs.version }}
           # A tag's run installs Chromium itself (zizmor's cache-poisoning).
           lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
       - name: Install Chromium
         # On a tag the cache above only looks: a hit there downloads nothing.
         if: steps.pw-cache.outputs.cache-hit != 'true' || startsWith(github.ref, 'refs/tags/')
         run: node node_modules/playwright-core/cli.js install chromium
+      - name: Install WebKit and its system packages, on GitHub's runner only
+        # ASKED OF THE RUNNER, NOT OF THE EVENT. A push runs on GitHub's runner
+        # too while the switch in the header is off, and its run is the one a
+        # release reads, so it opens the iPhone like a pull request does. Only
+        # the self-hosted runner goes without: nothing new is installed on that
+        # machine (workplan 0145 D3).
+        #
+        # On a cache hit too: the cache holds the browser, not the packages.
+        # The command downloads a browser only when it is not there.
+        if: runner.environment == 'github-hosted'
+        run: node node_modules/playwright-core/cli.js install --with-deps webkit
       - name: Managed UI smoke (real browser)
         # VITE_API_URL is deliberately NOT set: the suite builds the bundle
         # with the shipped same-origin default and asserts it stays that way.
+        #
+        # UI_WEBKIT=required makes a WebKit that is missing fail the suite.
+        # Without it the suite skips its iPhone cases and says so in the log,
+        # which is right on the self-hosted runner and would be a hole here
+        # (scripts/an-iphone-check-that-skipped-itself.unit.test.ts).
+        env:
+          UI_WEBKIT: ${{ runner.environment == 'github-hosted' && 'required' || '' }}
         run: pnpm test:ui
 
   # THE arch-sensitive job, and now the one that closes the gap the header

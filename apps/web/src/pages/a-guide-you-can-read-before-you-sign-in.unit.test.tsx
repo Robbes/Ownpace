@@ -374,6 +374,7 @@ describe('during the Alpha, a visitor reads a fact, and a member the welcome (01
       const link = within(line!).getByRole('link');
       expect(link).toHaveAccessibleName(STRINGS[locale]['access.title']);
       expect(link).toHaveAttribute('href', '/request-access');
+      expect(link.className.split(/\s+/), 'told apart from the words beside it by its colour alone (0159 D5)').toContain('underline');
       // Under the title, and above the guide.
       const title = screen.getByRole('heading', { level: 1, name: STRINGS[locale]['nav.docs'] });
       expect(title.compareDocumentPosition(line!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
