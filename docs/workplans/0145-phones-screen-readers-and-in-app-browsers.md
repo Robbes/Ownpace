@@ -4,6 +4,50 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, build: T7 (b), for alpha.41: help a finger can reach.** T3 (b)'s focus half is
+merged (#2476, `bdc96af5`); this was the statement's other, and last, known gap, *"some help only
+appears when you hover with a mouse"*. All three parts of §3 (b):
+
+- **Verify.** What each result means is in a fold under the report's table, *What the results
+  mean* (`verify.meanings`): the verdicts the report has, in `STATUS_STYLE`'s order, the evidence
+  word, and *not measured* where a size was not compared. Each is the word in its colour, then its
+  help. The row's and the overall verdict's `title` is now the server's token, as elsewhere in the
+  app; the help is in no `title` any more. `docs/i18n-prose-boundary.md` says so.
+- **The Mappings row actions** needed nothing: each already says its word beside its icon, at every
+  width, and `ACTION`'s `min-h-6` is WCAG 2.5.8's 24 px. Their `title` repeats the word.
+- **The other `title` uses**, read through once: 90 in the app, of which 66 repeat what is on the
+  screen (44 of them a component's `title` prop, drawn as its heading), 11 show a token (an id, a
+  hash, a server code) and 13 held information shown nowhere else. Eight were on a customer's
+  screens: *left as they are* on the progress strip (`LiveProgress`, now a *Why?* fold), *name
+  not recorded* (*Confirmed*'s legend), the qualification evidence on *Accounts* (in the server's
+  English: dropped, the refused one is said on the card and *Test* says them fresh), the earlier
+  export badge (*Deletions*, a *Why?* fold under its intro, also where the only ones are kept),
+  *Pause* (a line and a fold under the bar while it is offered, `mappings.action.pause.hint`),
+  and the day and time beside an age on *Moves*, *Set up* and *Sharing* (a `<time>`, with who
+  decided). Five were on the operator's console: the last pass's time, why an address is not a
+  link, where a link opens (now the link's description, with an icon), and two times on *Money to
+  give back*; two more of its times and the test badge's marker went the same way, so the
+  console has none either. The evidence chips on *Deletions* keep their `title`: the list's lead
+  says what each means.
+
+Where the build differs from §3: Verify's help is in the screen's own fold, as *Technical
+details* is, not `Hint`: it is a list, one line per result word, as *Confirmed*'s legend. The
+guard is not `a-reason-a-finger-can-read.unit.test.tsx`: each screen's own test file holds its
+case (`Verify.unit.test.tsx`, *says what each result means in a fold a finger opens, no help left
+in a title*, in EN and NL; and `LiveProgress`, `Confirmed`, `Connections`, `Deletions`,
+`MappingDetail`, `Moves`, `Setup`, `Sharing`, `Support`, `money-to-give-back`,
+`an-organisation-the-operator-can-close` and `a-test-organisation-marked-from-support`). Each of
+seven mutations of Verify's fold made its guard fail (the help back in the row's `title`, no fold,
+every verdict listed, the evidence's help in a `title`, no *not measured*, a term not
+capitalised, the fold open), and each of eleven of the other screens' (no *Why?* fold on the
+progress strip, no legend line on *Confirmed*, the evidence back in a `title` on *Accounts*, the
+earlier-export intro only while one waits, no *Why?* fold under it, no line under *Pause*, the
+line in every state, no day on *Moves*, on *Set up* and on *Sharing*, no one named on *Sharing*).
+The statement moves the line from *Known gaps* to *What we have done*, and *Known gaps* now says
+we know of none; the new Dutch lines (the statement's, `verify.meanings`, `verify.notMeasured.help`,
+`verify.help.SKIPPED`, `confirmed.noKey.help`, `deletions.earlierExports.why`,
+`mappings.action.pause.hint` and the shortened `mappings.action.pause.why`) are the owner's to read.
+
 **2026-12-23, build: T3 (b)'s focus half, for alpha.41; T1's skip link and T3 (b)'s titles read
 as done.** The alpha is launched (0131's Status, 2026-12-22), so §4's *after the first invitation*
 is now, and the accessibility statement's first known gap, *"a new screen is not announced"*, was
@@ -962,11 +1006,11 @@ only a keyboard, and T9 (a) says so before anyone starts.
 | T0 One press of *Connect with Google* on an iPhone, today | ⏳ **Owner**: the press again with *Block Pop-ups* on once T5 is on the OTA stack, and the repeat from the mail app's browser; the first press ✅ **done** 2026-09-28, in Safari on iOS 26.5.2: with *Block Pop-ups* on the button did nothing, with pop-ups allowed the round trip completed — *was:* ⏳ **Owner** | §3. Settled the review's popup claim on the code as it was: the claim holds, and T5 is the fix. **Before the first invitation.** |
 | T1 The phone menu takes focus and gives it back | ✅ **done** in #1169, merged 2026-09-25 (`41c77a01`, `144c6f69`), all but the skip link; the skip link ✅ **done** in #1613 (0159 T1), read 2026-12-23 (Status) — *was:* the skip link 📋 **Proposed**, after; *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-menu-that-gives-focus-back`, not merged** (2026-09-24), all but the skip link | §3. Closed below 1024 px, the menu is `inert`. When it opens, focus goes into it and the page behind is `inert`. Escape closes it, and focus returns to the menu button. A skip link comes **after**. **Before the first invitation.** |
 | T2 State said in words, not only in colour | ✅ **Corrected 2026-12-18 (0147 T3): built, in #1347, #1617 and #1624; the wizard's progress strip went with the wizard (#1463)** — *was:* 📋 **Proposed** (D5) | §3. `aria-pressed` on the chooser cards, `aria-current` on the wizard step, step labels that can be read, the Finish states in text, and two labels translated. **After.** |
-| T3 A new step or page starts at the top and says where you are | (a) ✅ **done** in #1206, merged 2026-09-27; (b) the titles ✅ **done** in #1613 (0159 T1), the focus 🔨 **built 2026-12-23, for alpha.41** (Status) — *was:* (b) 📋 **Proposed**, after; *was:* 📋 **Proposed** | §3. (a) Each wizard step and each route change starts at the top, and the new step's heading takes focus. **Before.** (b) A title for each screen, and focus on the page heading. **After.** |
+| T3 A new step or page starts at the top and says where you are | (a) ✅ **done** in #1206, merged 2026-09-27; (b) the titles ✅ **done** in #1613 (0159 T1), the focus ✅ **done** in #2476, merged 2026-12-23 (`bdc96af5`), for alpha.41 (Status) — *was:* (b) 📋 **Proposed**, after; *was:* 📋 **Proposed** | §3. (a) Each wizard step and each route change starts at the top, and the new step's heading takes focus. **Before.** (b) A title for each screen, and focus on the page heading. **After.** |
 | T4 Errors are announced | ✅ **done** in #1207, merged 2026-09-27, all but the Grant and View lines; those ✅ **done** in #1208, merged 2026-09-27, with T6 — *was:* 📋 **Proposed** | §3. `role="alert"` on the refusals and failures that have none, and `role="status"` on the waiting lines. **After**; the Grant and View lines go in with T6, which rewrites them. |
 | T5 The consent window opens on the press itself | ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T7 (a); T0 found Safari blocking the window it replaces (2026-09-28), and T0's retest after it is the owner's — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged** (2026-09-28); 📋 **Proposed** | §3. The window opens in the click and is pointed at the provider afterwards. A blocked window says so and offers a link. One shared helper serves both call sites. A same-tab fallback is 🅿️ **Parked (trigger: a phone or browser in T0 or T10 where neither the window nor the link comes back)**. **Before.** |
 | T6 The grant flow and the consent endings in one language | ✅ **done** in #1208, merged 2026-09-27, both halves; the Dutch wording ⏳ **Owner**, before merge — *was:* 📋 **Proposed**; the Dutch wording ⏳ **Owner** | §3. The "reads" phrase comes from the dictionary. The link-holder refusals come in pairs, as `credential-refusals.ts` does it. The endings are rendered in the language the page was in, and the public pages get a language switch. **Before**, the grant half only if grant links are used in the alpha. The grant half is built ahead of 0140's open question 2, and the switch follows open question 2 below as recommended; both answers are still the owner's. |
-| T7 Help a finger can reach | (a) ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T5; (b) 📋 **Proposed**, after — *was:* (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged (2026-09-28); 📋 **Proposed** | §3. (a) The reason a Connect button is greyed out, as text under it, in T5's change: **before**. (b) Verify's help moves into the Hint fold, and the Mappings row actions get names and targets a thumb can hit: **after**. |
+| T7 Help a finger can reach | (a) ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T5; (b) 🔨 **built 2026-12-23, for alpha.41** (Status) — *was:* (b) 📋 **Proposed**, after; (a) 🔨 built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged (2026-09-28); 📋 **Proposed** | §3. (a) The reason a Connect button is greyed out, as text under it, in T5's change: **before**. (b) Verify's help moves into the Hint fold, and the Mappings row actions get names and targets a thumb can hit: **after**. |
 | T8 Checks that run: phone width, axe, WebKit | (a) ✅ **Done**: the grant and progress links at 390 px in #1646, merged 2026-10-21, with 0141 T12 (b); the app's own pages (the sign-in and request-access pages, Migrations with T1's menu focus, every screen of *Start a migration* with T3 (a)'s top and focus) in #1813, merged 2026-11-05; the Alpha's build (its note above Migrations, `AlphaGoogleLine` on *Start a migration* and on a grant link) in #1814, merged 2026-11-05 (`1b203759`; *was:* on branch `claude/ownpace-public-readiness-y7orc6-alpha-phone`, 2026-11-05). (b) and (c) 📋 **Proposed** — *was:* 📋 **Proposed**, all but the grant and progress links | §3. A 390 px case, an axe scan of the key pages and a WebKit run, all in `test/ui`. Adding the dev dependency and the CI minutes is the maintainer's decision. **After.** |
 | T9 An accessibility statement in Dutch and English | (a) 📋 **Proposed**, **before**; (b) ✅ **Merged** as #2076 on 2026-11-23 at about 14:27 UTC (`62d015fa`), built 2026-11-23 on `claude/ownpace-public-readiness-y7orc6-accessibility-statement`, its texts ⏳ **Owner** before publication — *was:* 📋 **Proposed**, **after**; whether the European Accessibility Act applies ⏳ **Owner**, with 0139's legal pass (D4) | §3. (a) One paragraph in 0144 T1's guide. (b) A page on the site: the target, what has been checked, what has not, known limitations, a contact and a date. |
 | T10 The walk on two phones | ✅ **done** in #1215, merged 2026-09-27 (the runbook's Stage 9); ⏳ **Owner** (the walk) — *was:* ⏳ **Owner** (the walk); 📋 **Proposed** (the runbook stage) | §3. An iPhone with Safari and an Android phone with Chrome, both in Dutch, with one pass under VoiceOver and one under TalkBack. It also produces the list of in-app browsers. **Before the first invitation**, on `ownpace-live`, once a release that carries the minimum runs there. |

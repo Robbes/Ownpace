@@ -65,6 +65,7 @@ import {
 import { refusalWords } from '../services/refusal-words.ts';
 import { useT, type StringKey } from '../i18n/index.tsx';
 import { serverMessage } from '../services/api.ts';
+import { Hint } from '../components/Hint.tsx';
 
 /**
  * What a decided row's decision did on the new system (workplan 0159 §6 item
@@ -209,10 +210,10 @@ const EarlierRow: React.FC<{
   return (
     <ItemRow>
       <DomainTag domain={e.domain} />
-      <span
-        className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border bg-sky-50 text-sky-800 border-sky-200"
-        title={t('deletions.earlierExport.badgeTitle')}
-      >
+      {/* What the word means folds under the section's intro
+          (`deletions.earlierExports.why`), said wherever such a row shows:
+          it was this badge's hover text (0145 T7 (b)). */}
+      <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium border bg-sky-50 text-sky-800 border-sky-200">
         {t('deletions.earlierExport.badge')}
       </span>
       <WhichItem domain={e.domain} displayName={e.displayName} collection={e.collection} />
@@ -464,10 +465,16 @@ const Deletions: React.FC<{
 
         {/* Only when there are some: most migrations have no Google
             documents, and an empty section about export formats would be a
-            question nobody asked. */}
+            question nobody asked. The intro also where the only ones are
+            kept, under *Already decided*: it says what their badge means. */}
+        {(queue.earlierExports.waiting.length > 0 || queue.earlierExports.kept.length > 0) && (
+          <div className="mb-2">
+            <p className="text-sm text-gray-600">{t('deletions.earlierExports.intro')}</p>
+            <Hint why={t('deletions.earlierExports.why')} />
+          </div>
+        )}
         {queue.earlierExports.waiting.length > 0 && (
           <>
-            <p className="text-sm text-gray-600 mb-2">{t('deletions.earlierExports.intro')}</p>
             <QueueSection
               title={t('deletions.earlierExports')}
               count={queue.earlierExports.waiting.length}

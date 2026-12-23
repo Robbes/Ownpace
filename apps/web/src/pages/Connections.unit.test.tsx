@@ -357,6 +357,10 @@ describe('the connections screen', () => {
       expect(
         within(card).getByText('Bestanden: Google was zojuist niet bereikbaar (de verbinding werd verbroken). Test over een minuut opnieuw.'),
       ).toBeTruthy();
+      // The record's evidence lines, in the server's English, are no hover
+      // a finger cannot open (0145 T7 (b)): the refused one is said above,
+      // and Test says them fresh.
+      expect(card.querySelector('[title*="Read."]')).toBeNull();
       fireEvent.click(within(card).getByRole('button', { name: STRINGS.nl['connections.test'] }));
       expect(await within(card).findByText(/^Google was zojuist niet bereikbaar\. Test over een minuut opnieuw\.$/)).toBeTruthy();
       expect(card.textContent).not.toMatch(/fetch failed|could not be reached/);

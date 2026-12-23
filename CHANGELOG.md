@@ -6,6 +6,15 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
+- **Help a finger can reach** (0145 T7 (b)). Help that was only a hover text, which a phone does
+  not show, a keyboard alone cannot open and not every screen reader reads, is now on the screen or
+  in a fold. *Check* says what each result means in a fold under its table, *What the results
+  mean*, for the results the report has. Folds or lines also say what *left as they are* means on
+  the progress strip, *name not recorded* on *Confirmed*, what *Pause* does, and what an earlier
+  export is on *Deletions*. *Set up* and *Sharing* say who settled a step or a share, and when,
+  beside it, and *Moves* says the day beside how long ago. The support console shows its times under their days, why an address is not a link, and
+  where a link opens. The accessibility statement drops its last known gap.
+
 - **A new screen's heading takes focus** (0145 T3 (b)). A link to another screen left the
   keyboard's focus on the menu, or on nothing, so a screen reader did not say that a new screen
   had opened. Now the new screen's heading takes focus, or the section a guide link names, with no

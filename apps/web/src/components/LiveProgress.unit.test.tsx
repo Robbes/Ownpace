@@ -94,8 +94,12 @@ describe('what the strip says about items nothing happened to', () => {
     const why = STRINGS.en['confirm.progress.leftAsIs.why'];
     expect(why).toMatch(/already on the new system/i);
     expect(why).toMatch(/changed there since/i);
-    // And it never promises which of the two any particular item was.
-    expect(screen.getByTitle(why)).toBeTruthy();
+    // And it never promises which of the two any particular item was. Said
+    // in a fold a finger opens, under the line (0145 T7 (b)), not in a title.
+    const said = screen.getByText(why);
+    expect(said.closest('details')).not.toBeNull();
+    expect(said).not.toBeVisible();
+    expect(screen.queryByTitle(why)).toBeNull();
   });
 });
 

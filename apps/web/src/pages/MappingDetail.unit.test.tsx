@@ -756,6 +756,17 @@ describe('Pause, where a pause is possible (0128)', () => {
     expect(await screen.findByRole('button', { name: /^Pause/ })).toBeInTheDocument();
   });
 
+  it('says what it does under the bar, a sentence and a fold, not in a hover a finger cannot open (0145 T7 (b))', async () => {
+    mappingApiGet.mockResolvedValue(aMapping({ status: 'active' }));
+    renderHub();
+    const pause = await screen.findByRole('button', { name: /^Pause/ });
+    expect(pause).not.toHaveAttribute('title');
+    expect(screen.getByText(STRINGS.en['mappings.action.pause.hint'])).toBeVisible();
+    const why = screen.getByText(STRINGS.en['mappings.action.pause.why']);
+    expect(why.closest('details')).not.toBeNull();
+    expect(why).not.toBeVisible();
+  });
+
   it('is not offered in the continuous lane, where no update brings a migration back before its cutover', async () => {
     mappingApiGet.mockResolvedValue(aMapping({ status: 'continuous' }));
     renderHub();
@@ -763,6 +774,8 @@ describe('Pause, where a pause is possible (0128)', () => {
     expect(await screen.findByRole('heading', { name: 'Before you switch' })).toBeInTheDocument();
     await screen.findByText('Acme mail');
     expect(screen.queryByRole('button', { name: /^Pause/ })).not.toBeInTheDocument();
+    // Nor what it would do.
+    expect(screen.queryByText(STRINGS.en['mappings.action.pause.hint'])).not.toBeInTheDocument();
   });
 });
 

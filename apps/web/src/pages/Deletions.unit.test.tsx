@@ -860,6 +860,10 @@ describe('earlier exports', () => {
     expect(await screen.findByText('Earlier exports')).toBeInTheDocument();
     expect(screen.getByText(/The documents were not deleted in Google/)).toBeInTheDocument();
     expect(screen.getByText('earlier export')).toBeInTheDocument();
+    // What the badge means folds under the intro, where a finger opens it
+    // (0145 T7 (b)): it was the badge's hover text.
+    expect(screen.getByText('earlier export')).not.toHaveAttribute('title');
+    expect(screen.getByText(STRINGS.en['deletions.earlierExports.why']).closest('details')).not.toBeNull();
     // No evidence word: nothing was deleted at the source.
     for (const word of [
       'reported',
@@ -908,6 +912,9 @@ describe('earlier exports', () => {
 
     expect(await screen.findByText('earlier export')).toBeInTheDocument();
     expect(screen.queryByText('Earlier exports')).not.toBeInTheDocument();
+    // The intro, and what the badge means, also where the only ones are kept.
+    expect(screen.getByText(/The documents were not deleted in Google/)).toBeInTheDocument();
+    expect(screen.getByText(STRINGS.en['deletions.earlierExports.why'])).toBeInTheDocument();
     expect(screen.queryByText('Nothing has been decided yet.')).not.toBeInTheDocument();
     expect(screen.queryByText('Keep our copy')).not.toBeInTheDocument();
   });

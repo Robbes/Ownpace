@@ -38,6 +38,8 @@ mind. This is how it works now:
 - A *Skip to content* link comes first on every page.
 - A link to another screen moves the keyboard's focus to that screen's heading. So a screen reader
   says which screen opened.
+- Help that was only a hover text is now on the screen, or in a fold you open with a finger. On
+  the *Check* screen, *What the results mean* sits under the table.
 
 The two pages of a link are larger and plainer than the rest of the app:
 
@@ -62,13 +64,8 @@ we checked again it found no serious or critical problems on the pages it read.
 
 ## Known gaps {#gaps}
 
-These are the problems we know of and have not fixed yet:
-
-- **Some help only appears when you hover with a mouse.** On the *Check* screen, the short
-  explanation of each result (what *Passed*, *Not checked* or *Could not be checked* means, and
-  how much of the content was compared) is a hover text. On a phone, with a keyboard alone or with a
-  screen reader you may not be able to read it. Elsewhere in the app a few more explanations sit
-  in hover texts; we have not yet gone through all of them.
+We know of no problem that we have not fixed yet. If you run into one, please
+[tell us](#contact).
 
 ## What we have not checked yet {#not-checked}
 

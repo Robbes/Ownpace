@@ -367,9 +367,10 @@ describe('the check on a phone, and in the reader’s numbers', () => {
       expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
     }
     // A size the new system does not give was not compared; it is not a mismatch.
-    expect(screen.getAllByTitle('Not compared: the new system gives no size.')).toHaveLength(
-      VERIFICATION_DOMAINS.length,
-    );
+    // Each row says so, and the fold under the table says why (0145 T7 (b)).
+    expect(screen.getAllByText('not measured')).toHaveLength(VERIFICATION_DOMAINS.length);
+    const fold = screen.getByText('What the results mean').closest('details')!;
+    expect(within(fold).getByText('The new system gives no size, so the size was not compared.', { exact: false })).toBeInTheDocument();
   });
 
   it('says each count’s column beside it, for a phone, where the header row is not drawn', async () => {
@@ -576,6 +577,50 @@ describe('what the check found, in the reader’s words (owner, 2026-10-18)', ()
     }
     // The ids, for whoever quotes them.
     expect(within(fold).getByText(/TARGET_UNREAD_contacts/)).toBeInTheDocument();
+  });
+
+  /**
+   * WHAT EACH RESULT MEANS, WITHOUT A MOUSE (workplan 0145 T7 (b)). It was each
+   * chip's hover text, which a phone does not show, a keyboard cannot open and
+   * a screen reader may not read: the accessibility statement's known gap. Now
+   * a fold under the table says it, for the results this report shows and no
+   * other, and no chip's title holds a sentence any more: only a token.
+   */
+  it.each(['en', 'nl'] as const)('says what each result means in a fold a finger opens, no help left in a title, in %s', async (locale) => {
+    await renderIn(locale);
+    const s = STRINGS[locale];
+    const fold = screen.getByText(s['verify.meanings']).closest('details')!;
+    expect(fold, 'the meanings are a fold').not.toBeNull();
+    expect(fold).not.toHaveAttribute('open');
+
+    // Its verdicts in the screen's order, how much was compared, then the
+    // size not measured: each word with its meaning.
+    const capital = (word: string) => word.charAt(0).toLocaleUpperCase(locale) + word.slice(1);
+    const expected = [
+      [s['verify.verdict.WARN'], s['verify.help.WARN']],
+      [s['verify.verdict.FAIL'], s['verify.help.FAIL']],
+      [s['verify.verdict.SKIPPED'], s['verify.help.SKIPPED']],
+      [s['verify.verdict.NOT_VERIFIABLE'], s['verify.help.NOT_VERIFIABLE']],
+      [capital(s['verify.evidence.partial']), s['verify.evidence.help.partial']],
+      [capital(s['verify.notMeasured']), s['verify.notMeasured.help']],
+    ];
+    const pairs = [...fold.querySelectorAll('ul > li')].map((item) => item.textContent);
+    expect(pairs).toEqual(expected.map(([word, help]) => `${word}: ${help}`));
+    // Not a result this report does not show.
+    expect(within(fold).queryByText(s['verify.help.PASS'], { exact: false })).toBeNull();
+
+    // Closed, it is a fold; a press on its summary opens it, as a finger's.
+    const meaning = within(fold).getByText(s['verify.help.FAIL'], { exact: false });
+    expect(meaning).not.toBeVisible();
+    fireEvent.click(fold.querySelector(':scope > summary')!);
+    expect(fold.open).toBe(true);
+    expect(meaning).toBeVisible();
+
+    // And no title on the screen says a sentence: a chip's title is the
+    // server's token, to quote, and the help is the fold's.
+    for (const el of document.querySelectorAll('[title]')) {
+      expect(el.getAttribute('title'), `the title on ${el.textContent}`).not.toMatch(/\s/);
+    }
   });
 
   it('keeps the server’s text for a finding it has no sentence for, and says it once with the fold open', async () => {

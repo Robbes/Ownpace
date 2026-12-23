@@ -18,6 +18,7 @@ import { providerDisplayName, setupStepsFor, summariseSetup, type SetupSide } fr
 import type { SetupChecklist } from '../services/mapping-service.ts';
 import { LocaleProvider } from '../i18n/index.tsx';
 import { STRINGS, type Locale } from '../i18n/strings.ts';
+import { formatDateTime } from '../i18n/datetime.ts';
 import { useAuthStore } from '../stores/auth-store.ts';
 
 const { get, setStep } = vi.hoisted(() => ({ get: vi.fn(), setStep: vi.fn() }));
@@ -126,6 +127,32 @@ describe('the setup checklist screen', () => {
     );
     // ...and the refreshed answer is what gets rendered.
     expect(await screen.findByText(/you can connect the account now/)).toBeTruthy();
+  });
+
+  it('says who settled a step, and on which day and at what time, beside it rather than in a hover (0145 T7 (b))', async () => {
+    const when = '2026-08-17T10:00:00Z';
+    get.mockResolvedValue(
+      checklist({
+        steps: [
+          {
+            step: { key: 'create_app', titleKey: 'setup.box.create_app.title', detailKey: 'setup.box.create_app.detail' },
+            state: 'done',
+            decidedBy: 'someone@example.nl',
+            decidedAt: when,
+          },
+        ],
+        progress: { total: 1, done: 1, skipped: 0, open: 0, blockedOnOthers: 0, complete: true },
+      }),
+    );
+    renderPage();
+    const day = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(`time[datetime="${when}"]`);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(day.textContent).toBe(`(${formatDateTime(when, 'en')})`);
+    expect(day.parentElement!.textContent).toContain('someone@example.nl');
+    expect(screen.queryByTitle(formatDateTime(when, 'en'))).toBeNull();
   });
 
   it('skipping is a first-class answer, recorded rather than hidden', async () => {

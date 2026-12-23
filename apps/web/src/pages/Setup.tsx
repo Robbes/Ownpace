@@ -131,9 +131,12 @@ const StepRow: React.FC<{
           <p className="mt-2 text-xs text-gray-500">
             {state === 'done' ? t('setup.state.done') : t('setup.state.skipped')}
             {status.decidedAt ? (
-              <span title={dateTime(status.decidedAt)}>
+              // The day and time beside the age, where they were its hover
+              // text (0145 T7 (b)).
+              <span>
                 {' · '}
-                {status.decidedBy ?? ''} {relativeToNow(status.decidedAt)}
+                {status.decidedBy ?? ''} {relativeToNow(status.decidedAt)}{' '}
+                <time dateTime={status.decidedAt}>({dateTime(status.decidedAt)})</time>
               </span>
             ) : null}
           </p>

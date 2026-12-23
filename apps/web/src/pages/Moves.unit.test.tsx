@@ -225,13 +225,14 @@ describe('a path on a narrow screen', () => {
     renderScreen();
 
     const row = (await screen.findByText('INBOX/Projects')).closest('li')!;
-    // The one titled span that is not a path: the age, with its date as title.
-    const [age, ...more] = [...row.querySelectorAll<HTMLElement>('span[title]')].filter(
-      (s) => s.title !== MOVE.from && s.title !== MOVE.to,
-    );
-    expect(more).toEqual([]);
-    expect(age!.className).toMatch(/\btext-gray-500\b/);
-    expect(age!.className).not.toMatch(/\btext-gray-400\b/);
+    // The age, with its day and time beside it (0145 T7 (b): they were its
+    // title, which a finger cannot open).
+    const day = row.querySelector<HTMLElement>('time[datetime="2026-08-01T00:00:00Z"]')!;
+    expect(day).not.toBeNull();
+    const age = day.parentElement!;
+    expect(age.className).toMatch(/\btext-gray-500\b/);
+    expect(age.className).not.toMatch(/\btext-gray-400\b/);
+    expect([...row.querySelectorAll<HTMLElement>('span[title]')].filter((s) => s.title !== MOVE.from && s.title !== MOVE.to)).toEqual([]);
   });
 });
 

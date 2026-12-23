@@ -47,6 +47,7 @@ vi.mock('../services/address-change-service', () => ({ fetchAddressChanges }));
 
 import Sharing from './Sharing.tsx';
 import { LocaleProvider } from '../i18n/index.tsx';
+import { formatDateTime } from '../i18n/datetime.ts';
 
 /**
  * The API's rate limit, in its own words (`api-rate-limit.ts`, held there by
@@ -110,6 +111,25 @@ describe('the checklist', () => {
     expect(
       screen.getByText('1 row needs a step from you on the new system; mark it done here afterwards.'),
     ).toBeInTheDocument();
+  });
+
+  it('says who settled a row, and when, beside it rather than in a hover (0145 T7 (b))', async () => {
+    // The intro promises it: every settled row keeps who decided, and when.
+    const when = '2026-08-16T13:00:00Z';
+    fetchSharing.mockResolvedValue({
+      migrationStatus: 'done',
+      summary: { total: 1, open: 0, applied: 1, doneManual: 0, skipped: 0, openManual: 0 },
+      grants: [row({ id: 'g3', state: 'applied', decidedBy: 'owner', decidedAt: when })],
+    });
+    renderScreen();
+    const day = await waitFor(() => {
+      const found = document.querySelector<HTMLElement>(`time[datetime="${when}"]`);
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    expect(day.textContent).toBe(`(${formatDateTime(when, 'en')})`);
+    expect(day.parentElement!.textContent).toMatch(/\bowner\b/);
+    expect(screen.queryByTitle(/owner —/)).toBeNull();
   });
 
   it('apply sends the address the owner corrected, not the source address', async () => {
