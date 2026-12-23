@@ -5,6 +5,9 @@ owner can waive each of them. This page puts the five switches and the fast path
 The typical case is a security fix in an npm package, or in a container image (Nextcloud's,
 which carries PHP, for example).
 
+One more wait has no waiver, but it has a way through: the last day of the copy kept from the
+update before, when live takes no update at all ([The copy's last day](#the-copys-last-day)).
+
 Rules for the whole page:
 
 - **A waiver is never silent.** Each switch below says where the owner's words are written down.
@@ -167,10 +170,53 @@ Rules for the whole page:
 5. **After the tag.** Dispatch Security Scan's image scan on `main` at C (release.md §4).
 6. **The live deploy.** Run `deploy/compose/deploy-live.sh <tag>` from live's checkout:
    - put the hold on, finish the drain, and run `--dry-run` first;
+   - when it refuses because a kept copy is on its last day, take the way through in
+     [The copy's last day](#the-copys-last-day);
    - cite the tag's `Nights waived by …` line in the deploy log.
 
    The steps are in [release.md](./release.md) §5 and
    [managed-bring-up.md](./managed-bring-up.md#ownpace-live-a-release-tag-with-deploy-livesh).
+
+## The copy's last day
+
+Live keeps one copy of its databases, made right before each update, until that update is proven,
+and never past day 7 ([operator-runbook.md](./operator-runbook.md#the-copy-before-an-update-ownpace-live)).
+On that copy's last day `deploy-live.sh` refuses every update, a security fix included, for up to
+24 hours: from 5 days less an hour after the copy was taken until 6 days less an hour, when it is
+past its limit and the daily duties delete it. The reason: an update deployed that day would keep
+the old copy, lose it before the update itself could be proven, and have no way back from then on.
+Once an update is proven its copy goes, so only an update nothing has proven yet gets that far.
+
+`./deploy/compose/deploy-check.sh before <tag>` says that it is that day, and from when an update
+can go again. Take the first of these that fits:
+
+1. **Prove the last update.** With the hold lifted, let one pass succeed
+   (`./deploy/compose/live-pass-check.sh` starts one), then run
+   `./deploy/compose/copy-before-update.sh delete`. Nothing is given up.
+2. **Wait** until the time `before` names, then run the daily duties once:
+   `systemctl --user start ownpace-box-duties.service`. They delete the copy, which is past its limit
+   by then. Nothing is given up.
+3. **End the copy by hand**, only when the fix cannot wait until then and no pass can prove the
+   last update.
+   - **What that gives up:** the way back to the release before the one that runs now, and to the
+     databases as they were then. From that moment the only way back is the copy this deploy takes,
+     of the release that runs now. So do it only while live works as it should. If it does not,
+     roll back from the old copy today, and bring the fix after that.
+   - **The owner says:** *"End the copy before `<tag>` today: `<fix>` cannot wait for its last day."*
+   - **Recorded in:** a dated Status entry in
+     [workplan 0134](./workplans/0134-no-backups-during-the-alpha-said-truthfully.md).
+   - **Then, from `~/ownpace-live`:**
+
+     ```bash
+     rm -r ~/.persistent/ownpace-live/copy-before-update
+     systemctl --user start ownpace-box-duties.service
+     ```
+
+     The second command gives the duties a run that passes: their last one failed to say that it was
+     the copy's last day, and `before` stops on a failed run.
+
+After each of them, run `./deploy/compose/deploy-check.sh before <tag>` again. Each ends the copy
+sooner than its limit, or at it: a copy is never kept longer.
 
 ## See also
 

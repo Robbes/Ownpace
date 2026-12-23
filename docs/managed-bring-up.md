@@ -3362,8 +3362,10 @@ WebUI, spam-filter rules or ASN database (accounts are provisioned with
 above, which hold fixtures only, and not on live. The scripted bring-up
 starts it only in its demo phase and only with `--with-demo`, which
 `deploy-live.sh` and `stand-up-live.sh` refuse, and `bootstrap-managed.sh`
-refuses on live's `.env` (`scripts/a-demo-on-a-real-address.unit.test.ts`).
-Run by hand, `setup-managed-demo.sh` is not refused on live's `.env` yet.
+refuses on live's `.env`. Run by hand, `setup-managed-demo.sh`,
+`seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh` refuse
+live's `.env` too, in the same words and before they call anything
+(`scripts/a-demo-on-a-real-address.unit.test.ts`).
 
 The site's visit count (*Counting its visits*, above) runs GoAccess with
 `docker run`, outside every compose file, from live's checkout once a day.
@@ -4379,7 +4381,7 @@ does eight duties, each one whatever the one before it did:
 | Duty | What it runs | What it does |
 |---|---|---|
 | `token` | `setup-zitadel.sh --token-only` | The token's clock and nothing else: no secrets generated, the provider not started or reconfigured. It writes `ZITADEL_PAT_EXPIRY`, as every run does. |
-| `copies` | `copy-before-update.sh expire` | The backstop of the copy made before an update, in `~/.persistent/ownpace-live/copy-before-update`: deleted once it is older than six days less an hour, whether or not its update was proven, so it is never kept past day 7, even when this run starts late; a dump made there by hand goes by its own age. The run before the one that deletes it keeps it and fails the duty, saying to roll back from it today or to delete it (the operator runbook's *The copy before an update*). It reads no database. The copy is **secret-bearing** (testers' data, the provider's password hashes); the scripts make it readable by this account only. |
+| `copies` | `copy-before-update.sh expire` | The backstop of the copy made before an update, in `~/.persistent/ownpace-live/copy-before-update`: deleted once it is older than six days less an hour, whether or not its update was proven, so it is never kept past day 7, even when this run starts late; a dump made there by hand goes by its own age. The run before the one that deletes it keeps it and fails the duty, saying to roll back from it today or to delete it, and from when a run deletes it (the operator runbook's *The copy before an update*). It reads no database. The copy is **secret-bearing** (testers' data, the provider's password hashes); the scripts make it readable by this account only. |
 | `exposure` | `exposure-check.sh` | Every port any container on the machine publishes, both stacks. Needs `EXPOSURE_ALLOW` in live's `.env`, and `EXPOSURE_NOT_OURS` where the machine runs containers that are not Ownpace's. |
 | `organisations` | `setup-zitadel.sh --count-organisations` | The count of organisations on live's identity provider, read-only. A count that is not one fails the duty. |
 | `site` | `www-live.sh check` | Read-only. Fails when a container of live's project has the compose service `www`, where a `www.yml` command without `-p` puts the site; and, when live's `.env` says `WWW_LIVE=true`, when `ownpace-live-www` is not running and healthy (*`www.ownpace.eu`: live's copy*). |
@@ -5255,10 +5257,12 @@ thing. One script moves it:
    build passes (*The images a release builds on this machine*, below). It also asks `copy-before-update.sh take
    --dry-run`, and refuses when the copy of an earlier update that is proven
    is still there (delete that first, step 6), when a kept copy is on its last
-   day (the next daily run deletes it: prove its update and delete it, or roll
-   back from it), and when the daily duties' timer is not active (nothing
-   would delete the copy). **If it says one-way,** the way back that is not a
-   fix and a new tag is the copy the deploy takes.
+   day (prove its update and delete it, or roll back from it, or wait until the
+   time it names, at most 24 hours; for a security fix that cannot wait,
+   [the fast path](./security-fix-fast-path.md#the-copys-last-day)), and when
+   the daily duties' timer is not active (nothing would delete the copy).
+   **If it says one-way,** the way back that is not a fix and a new tag is the
+   copy the deploy takes.
 4. From `~/ownpace-live`, **inside `tmux` (or `screen`)**:
 
    ```bash
@@ -5283,8 +5287,8 @@ thing. One script moves it:
    `copy-before-update.sh take --trigger` is refused since.) A
    copy whose update is not proven yet (a deploy that did not take, run
    again) is kept instead, since it is of what ran before. No copy, no deploy:
-   without the daily duties' timer active, or with a kept copy the next daily
-   run deletes, it refuses before anything moves. A tag without
+   without the daily duties' timer active, or on a kept copy's last day, it
+   refuses before anything moves. A tag without
    `deploy-live.sh`, `exposure-check.sh`, `box-duties.sh`, `stack-kind.sh` and
    `copy-before-update.sh` is refused too, as `stand-up-live.sh` refuses it: live
    would lose its daily duties and the copy's backstop.
@@ -5342,7 +5346,8 @@ thing. One script moves it:
    **Not proven by day 6: roll back from the copy that day** (the operator
    runbook's *The copy before an update*, which starts with
    `copy-before-update.sh since`, so that what testers erased or deleted after
-   the copy is erased and deleted again). The daily duties delete it once it
+   the copy is erased and deleted again, and ends with a mail that tells the
+   testers what was undone). The daily duties delete it once it
    is older than six days less an hour whatever happens, and fail the day
    before to remind you.
 
@@ -5381,7 +5386,9 @@ tag and a waiver in `deploys.log`, once (docs/release.md §5). From
    timers, the copy and what the take would do with it, the hold, the
    database, the images live and the copy's release run, the site, the
    worker's size, the app through the front, the stored credentials and the
-   keys, and last the deploy's own dry run. Run it early too: every line but
+   keys, and last the deploy's own dry run. On a kept copy's last day its
+   `daily duties` and `copy take` lines say that it is that day, and from when
+   one run of the duties ends it. Run it early too: every line but
    the runner's, the hold's and the dry run's says where live stands. When the
    dry run's line says it would build images, `./deploy/compose/deploy-live.sh
    <tag>` run before the hold builds them outside it and stops at *no hold is
@@ -5943,7 +5950,7 @@ sheet:
 3. The deploy (`./deploy/compose/deploy-live.sh <tag>`).
 4. `./deploy/compose/operator.sh secrets` after the bring-up: still every row readable; the old
    rows format 1, and anything written since *format 2 under the current key*.
-5. The api's and the worker's start lines name the same key id:
+5. The api and the worker hold the same key:
    `./deploy/compose/rotate-secret-key.sh check` says both hold `current <id>, previous none`.
 
 ### The OTA stack: the nightly gate, or a pull

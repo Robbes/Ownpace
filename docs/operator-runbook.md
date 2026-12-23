@@ -758,10 +758,12 @@ would not follow one (mount a larger disk at that path if you need the room).
   note `copy-before-update.txt` names when it was taken, the tag it was taken before, the
   release that ran (`from=`) and every file. A copy whose update is not proven yet is kept
   instead of a second one: it is of what ran before. It refuses while the daily duties' timer
-  (`ownpace-box-duties.timer`) is not active, since nothing would delete what it took; and it
-  refuses a kept copy the next daily run deletes, so that no update is left without a copy:
-  prove the previous update and delete its copy, or roll back from it, first. The rollback's own
-  deploy, of the note's `from=`, goes ahead.
+  (`ownpace-box-duties.timer`) is not active, since nothing would delete what it took. On a kept
+  copy's last day, the 24 hours before the daily duties may delete it, it refuses every update, so
+  that no update is left without a copy: prove the previous update and delete its copy, or roll
+  back from it, or wait until the time it names. The rollback's own deploy, of the note's `from=`,
+  goes ahead. For a security fix that cannot wait, the ways through are in
+  [the fast path](./security-fix-fast-path.md#the-copys-last-day).
 - **Deleted once the update is proven**, by live's box checks every ten minutes
   (`copy-before-update.sh delete-if-proven`), or by you, from
   `~/ownpace-live`: `./deploy/compose/copy-before-update.sh delete`. It refuses unless the last
@@ -776,7 +778,9 @@ would not follow one (mount a larger disk at that path if you need the room).
   (`copy-before-update.sh expire`), once it is older than 6 days less an hour, so it is never
   kept past day 7 even when a run starts late. A dump made there by hand goes by its own age,
   alone. The run before the one that deletes the copy fails in the journal, to say today is the
-  last day to roll back.
+  last day to roll back. Nothing is broken then, and `deploy-check.sh before` says so, with the
+  time from which one run of the duties deletes the copy and passes
+  (`systemctl --user start ownpace-box-duties.service`).
 - **The drill is not live's.** It runs on the test stack only, in the gate
   (`dump-idp.sh --drill`, the identity provider's database restored beside itself); on live
   `dump-idp.sh` refuses `--drill`.
@@ -791,7 +795,11 @@ deleted after it: an organisation closed after the copy comes back open, one era
 whole, the erasure records written since are lost, and a deleted connection with the credential
 it held, a deleted migration, person or membership, a withdrawn grant's token and a removed
 sign-in account all come back. Privacy §9 and the Alpha conditions §6 and §10 promise those are
-gone. Steps 4, 6 and 10 do each of them again; do not skip them.
+gone. Steps 4, 6 and 10 do each of them again; do not skip them. Two withdrawals are not done
+again: a link withdrawn after the copy works again until it expires, and the password a person
+removed from a destination account they had connected on their link is back. Those, and everything
+else testers did after the copy, only the testers can put right, and nothing on their screens says
+so: step 12 tells them.
 
 1. **The hold on, the drain done.** Start the hold again if you lifted it, and wait for
    `0 pass(es) still in flight` in the tick's log. Anything else testers did since the update is
@@ -803,6 +811,7 @@ gone. Steps 4, 6 and 10 do each of them again; do not skip them.
    `docker compose -f deploy/compose/managed.yml stop api worker zitadel pgbouncer`. A database with a
    session still open cannot be replaced: `pg_restore` stops at its `DROP DATABASE` with
    *"is being accessed by other users"*. Stop whatever that names, and run the step again.
+   Note the time: what testers did from the copy until now is what the rollback undoes (step 12).
 4. **Write down what changed since the copy**, while the app's database is still the one after
    it: `./deploy/compose/copy-before-update.sh since`. It reads (every statement a SELECT) every
    organisation with its status and closure, every erasure record, the ids of every connection,
@@ -810,6 +819,8 @@ gone. Steps 4, 6 and 10 do each of them again; do not skip them.
    directory as `since-the-copy-<stamp>.sql`: SQL that does again, in the restored database,
    what was erased, closed, reopened or deleted after the copy. It holds ids and dates, no name,
    address or credential, and goes with the copy.
+   **And whom to tell**, for step 12: `./deploy/compose/operator.sh testers`. Keep the line of
+   addresses it ends with: after the restore it no longer names who came in since the copy.
 5. **The app's database**, replaced by the copy's, as it was dumped, with its owner and grants:
 
    ```bash
@@ -828,11 +839,22 @@ gone. Steps 4, 6 and 10 do each of them again; do not skip them.
    of whose organisations it lists. An organisation erased after the copy comes back closed and
    due at once, for the hourly purge; every other organisation's status and closure are as they
    were before the rollback; the erasure records are all of them, a request withdrawn after the
-   copy withdrawn again; connections, migrations, people and memberships deleted after the copy
-   are deleted again; a grant withdrawn after it loses its token again. It prints how many
-   organisations the purge will erase again, and then one
-   `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in account to
-   remove again: keep them for step 10.
+   copy withdrawn again, and a receipt the copy holds completed left as it is; connections,
+   migrations, people and memberships deleted after the copy are deleted again; a grant withdrawn
+   after it loses its token again. It prints how many organisations the purge will erase again,
+   and then one `./deploy/compose/idp-strays.sh --subject <sub> --remove` line for each sign-in
+   account to remove again: keep them for step 10.
+
+   **On alpha.39, alpha.40 and alpha.41** it stops with *"is kept as it was written (managed
+   0074)"* when the copy holds a completed receipt, and nothing it did stays: the file those
+   releases write updates every receipt, and the database refuses that for a completed one.
+   Correct the file, which leaves the completed ones alone as later releases do, and run the
+   step again:
+
+   ```bash
+   sed -i 's/created_at = EXCLUDED\.created_at;/created_at = EXCLUDED.created_at WHERE erasure_record.purged_at IS NULL;/' \
+     "$C"/since-the-copy-<stamp>.sql
+   ```
 7. **The sign-in service's database**, the same way as step 5, with the
    `zitadel-ownpace-live-<stamp>.dump` beside it: step 3 of the note `dump-idp.sh` wrote there
    (`zitadel-ownpace-live-<stamp>.txt`). The roles only on a new server: on the same one they
@@ -868,6 +890,12 @@ gone. Steps 4, 6 and 10 do each of them again; do not skip them.
     then `./deploy/compose/copy-before-update.sh delete`: the rollback is the update the copy now
     proves. The box checks leave this copy to you: the since-the-copy file beside it is not in
     its note.
+12. **Tell the testers what was undone**, the day you lift the hold, with
+    [the mail below](#the-mail-after-a-rollback), to the addresses you kept in step 4 (*Writing to
+    the testers*, below: Bcc, never To or Cc). Its two times are the copy's, `taken=` in its note,
+    and the one you noted in step 3, both in Dutch time (the note's is UTC). Who was let in
+    between the two is unknown to live now: grant their request again, or ask them to send it
+    again when it came in after the copy.
 
 Step 5's command was rehearsed against Postgres 16 with both migration chains applied, after a
 simulated update (a column, a table and a row added): with a session still open it stopped at
@@ -877,10 +905,98 @@ owner and `app_user`'s grants. The sign-in service's way back was rehearsed the 
 `scripts/one-copy-before-each-update.unit.test.ts` on two PGlite databases with both chains
 applied, the copy's and the one after it: an organisation closed, one reopened, one erased, a
 connection, a migration with its sharing list, a person and a membership deleted, and a grant
-withdrawn after the copy, each done again in a fresh copy of the first. The whole sequence was
+withdrawn after the copy, each done again in a fresh copy of the first; and the erasure receipts,
+one completed before the copy, one opened before it and completed after, one completed after it and
+one still open, each as it was, however often the file is applied. The whole sequence was
 run once on live, before any tester, from the copy `deploy-live.sh` took before an update:
 steps 1 to 10, and step 11 as far as lifting the hold. It worked. Step 11's proof could not
-follow, since live had no migration and so no pass ran.
+follow, since live had no migration and so no pass ran. That was before managed 0074.
+
+#### The mail after a rollback
+
+From `support@ownpace.eu`, Dutch first. Fill in the two times and leave the rest: each line says
+what the restore does.
+
+**In Dutch:**
+
+> **Onderwerp:** Ownpace is teruggezet: kijk na wat u na [eerste tijd] hebt gedaan
+>
+> Beste deelnemer,
+>
+> Een update van Ownpace werkte niet goed. Daarom hebben wij de dienst teruggezet naar hoe die was
+> op [eerste tijd]. Wat u daarna in Ownpace hebt gedaan, tot [tweede tijd], is ongedaan gemaakt.
+>
+> **Bij uw oude en uw nieuwe aanbieder is daarbij niets verwijderd.** Wat al was gemigreerd, staat
+> er nog.
+>
+> Hebt u tussen die twee tijden iets gedaan in Ownpace? Kijk dan dit na:
+>
+> - **Accounts** die u hebt toegevoegd of opnieuw verbonden: doe dat opnieuw.
+> - **Migraties** die u hebt gemaakt, gestart, gepauzeerd of afgerond, en instellingen die u hebt
+>   gewijzigd: doe dat opnieuw.
+> - **Beslissingen** die u hebt genomen, bij *Wacht op u* en over verwijderde of verplaatste
+>   items: kijk of ze er weer staan, en neem ze opnieuw.
+> - **Uitnodigingen en links** die u hebt verstuurd, werken niet meer: maak nieuwe.
+> - **Links die u hebt ingetrokken**, werken weer: trek ze opnieuw in. Heeft iemand via een link van
+>   u de toegang ingetrokken? Vraag die persoon dat na te kijken.
+> - **Uw wachtwoord of uw tweede stap** voor Ownpace, als u die hebt gewijzigd: wat daarvoor gold,
+>   geldt weer. Wijzig het opnieuw.
+>
+> Eén uitzondering: accounts, migraties, personen en leden die u hebt verwijderd, blijven
+> verwijderd.
+>
+> Uw migraties gaan vanzelf verder. De eerste ronde herkent wat al bij uw nieuwe aanbieder staat, en
+> kopieert dat niet nog een keer. Let op bij alles wat wij tussen die twee tijden hebben gekopieerd
+> of bijgewerkt:
+>
+> - Wijzigt u het later in uw oude account? Dan nemen wij die wijziging misschien niet meer over.
+> - Hebt u het bij uw nieuwe aanbieder verwijderd of verplaatst? Dan kopiëren wij het misschien
+>   opnieuw.
+>
+> Hebt u vragen, of klopt er iets niet? Beantwoord deze e-mail.
+>
+> Met vriendelijke groet,
+> [naam]
+> Ownpace
+
+**In English:**
+
+> **Subject:** Ownpace was set back: look at what you did after [first time]
+>
+> Dear participant,
+>
+> An update of Ownpace did not work well. So we set the service back to how it was at [first
+> time]. What you did in Ownpace after that, until [second time], has been undone.
+>
+> **Nothing was removed by this at your old provider or at your new one.** What had already been
+> copied is still there.
+>
+> Did you do anything in Ownpace between those two times? Then look at this:
+>
+> - **Accounts** you added or reconnected: do that again.
+> - **Migrations** you made, started, paused or finished, and settings you changed: do that again.
+> - **Decisions** you made, under *Needs you* and about deleted or moved items: see whether they
+>   are back, and make them again.
+> - **Invitations and links** you sent no longer work: make new ones.
+> - **Links you withdrew** work again: withdraw them again. Did somebody withdraw their access on a
+>   link of yours? Ask them to check it.
+> - **Your password or your second step** for Ownpace, if you changed it: what applied before
+>   applies again. Change it again.
+>
+> One exception: accounts, migrations, people and members you deleted stay deleted.
+>
+> Your migrations carry on by themselves. The first pass recognises what is already at your new
+> provider and does not copy it a second time. Take care with everything we copied or updated
+> between those two times:
+>
+> - Do you change it in your old account later? Then we may no longer carry that change over.
+> - Did you delete or move it at your new provider? Then we may copy it again.
+>
+> If you have questions, or something is not right, reply to this email.
+>
+> Kind regards,
+> [name]
+> Ownpace
 
 ## Writing to the testers
 
@@ -1020,12 +1136,17 @@ That stack's pass, in steps 8 and 9, is an E2E (managed) run on `main` with the 
    read the list, `--accept-unreadable=N` with exactly that number), and while the api or the
    worker holds other keys than `.env` names. On live it takes the copy first
    (`copy-before-update.sh take <the running tag>`), the way back if the new key is lost; the OTA
-   stack keeps no copy. Then it makes a new key on the machine, moves the current one to
-   `SECRET_ENCRYPTION_KEY_PREVIOUS`, writes both in one write, and prints the two ids.
+   stack keeps no copy. A copy older than this `begin` is refused: `take` keeps a deploy's copy
+   until its update is proven and takes no second one, and that copy holds the databases from
+   before the deploy, so restoring it for a lost key would undo the update and everything done
+   since. Let it go first (*The copy before an update*, above), then `begin`. Then it makes a new
+   key on the machine, moves the current one to `SECRET_ENCRYPTION_KEY_PREVIOUS`, writes both in
+   one write, and prints the two ids.
 4. Copy `.env` off the machine again: it now holds the only copy of the new key.
 5. The bring-up, from the same checkout (`./deploy/compose/bootstrap-managed.sh --only app`): the api and the
    worker are recreated with both keys. Then `./deploy/compose/rotate-secret-key.sh check`: both
-   say `credentials keys: current <new id>, previous <old id>`. If one does not,
+   hold `current <new id>, previous <old id>`. It asks Docker which keys the two containers were
+   started with, so it answers the same days later, when `retire` asks it. If one does not,
    `./deploy/compose/check-env-agreement.sh --fix deploy/compose/.env`, the bring-up, `check` again.
 6. `./deploy/compose/operator.sh secrets rotate`: every row onto the new key, one row at a time,
    under the row's lock, written only if it still holds what was read, so a pass writing a
@@ -1043,7 +1164,7 @@ That stack's pass, in steps 8 and 9, is an E2E (managed) run on `main` with the 
    after day 6 (*The copy before an update*, above); `copy-before-update.sh delete` does not count
    a rotation as an update, so a copy taken by `begin` goes after day 6, or sooner when you remove
    its directory yourself once the rotation is shown to work. Then the bring-up,
-   `rotate-secret-key.sh check` (both say `previous none`), a pass, and **remove the old key from
+   `rotate-secret-key.sh check` (both hold `previous none`), a pass, and **remove the old key from
    the copy of `.env` kept off the machine**. Until then it is kept as carefully as the current
    one.
 

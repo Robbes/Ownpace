@@ -2,7 +2,58 @@
 
 > **In one line:** Making the alpha's no-backups decision true on `ownpace-live`: `BACKUP_RETENTION_DAYS` equal to the days a pre-deploy copy is kept, so the erasure sentence says so, alpha-conditions wording, a runbook note on a lost machine, an off-machine `.env` copy, and a design for drilled database backups.
 
-## Status — 2026-11-29 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a rollback that goes through again, a copy's last day said for what it is, and the
+testers told what a rollback undoes.** Four things about the copy made before an update were wrong
+or missing. Each was seen failing first, and is held by a case now.
+
+- **The rollback's replay stopped on a completed erasure receipt.** `copy-before-update.sh since`
+  writes an SQL file that does again, in the restored database, what was erased, closed, reopened or
+  deleted after the copy. It updated every erasure record, and managed 0074 (alpha.39) refuses any
+  change of a completed one. So on a copy that holds one, the file stopped with *"is kept as it was
+  written (managed 0074)"*, and none of it was done: an organisation erased after the copy stayed
+  open, and one reopened after it stayed closed with its erasure still scheduled. Both arms of the
+  file now leave a receipt the restored database holds completed as it is, and still complete one
+  that was completed after the copy.
+  - **Every receipt it can meet:** completed before the copy; opened before it and completed after;
+    opened and completed after; opened after and standing. The file applied twice leaves the same
+    rows.
+  - **No second table refuses.** The file writes eight tables, and its deletes reach 28 more by
+    cascade. Of all of these, one other has a trigger, `mailbox_mapping` (ledger 0070), and
+    it refuses only a change of the test marker, which the file never writes. A case names both
+    triggers and fails on a new one, so that the next refusal in either chain meets the rollback
+    here first.
+  - **alpha.39, alpha.40 and alpha.41** write the old file. The operator runbook's step 6 has the
+    one-line correction for it.
+  - **Proved** besides the cases in `scripts/one-copy-before-each-update.unit.test.ts`: the whole of
+    steps 4 to 6 on a Postgres 16 with both chains, with `pg_dump`, `pg_restore` and `psql` as the
+    runbook runs them, organisations closed, reopened and purged by the product's own functions, and
+    the purge after it. The file of alpha.41 stopped there with exit 3; corrected as step 6 says, and
+    as written now, it went through twice, and the purge erased both organisations again and left
+    their receipts as they were.
+- **A kept copy's last day.** From 5 days less an hour after a copy was taken until 6 days less an
+  hour, `take` refuses every update, and the daily run in that day fails to say so. Neither said
+  until when. `take`, the backstop and `deploy-check.sh before` name the minute now (0187's Status),
+  and `docs/security-fix-fast-path.md`, *The copy's last day*, has the ways through for a fix that
+  cannot wait: prove the last update and delete its copy, wait and run the duties once, or, when the
+  owner decides it, end the copy by hand, with what that gives up said first. None keeps a copy
+  longer than its limit.
+- **The testers are told.** The rollback in the operator runbook ends with step 12 and a mail in
+  Dutch and English: what was undone, from when to when, what to look at again, and that nothing was
+  removed at either provider. Whom to tell is written down in step 4, because the restore takes who
+  came in since out of the database. The mail also says what the restored ledger, older than the
+  new accounts, makes of an item copied or updated after the copy: the next pass takes it for the
+  owner's (`adopted`, `packages/core/src/domain-sync.ts`), so a later change in the old account may
+  not follow, and one deleted or moved at the new provider may be copied again.
+- **The tester guide** says that a copy is made before the key of the stored access is replaced too
+  (`rotate-secret-key.sh begin`, 0186), in both languages. The Alpha conditions' §6, privacy §9's
+  row and the two Alpha mails name an update only; whether they follow is the owner's.
+- **Left open.** Two withdrawals made after the copy are not done again by the file: a link the
+  sender withdrew (`mapping_link` and `person_link`, `revoked_at`) works again until it expires,
+  and the password a person removed from a destination account they connected on their link (0174)
+  is back, with the connection it was on. The runbook says so before its first step, and the mail
+  asks the testers to look at both.
 
 **2026-11-29, later: privacy §9 says how long the support mailbox keeps the list of testers (T4,
 open question 2).** On the branch `claude/ownpace-public-readiness-y7orc6-a24-privacy-tester-list`;

@@ -4,6 +4,27 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23, later: `begin` takes a copy of its own or none, and `check` asks something that
+lasts.** Both are in `rotate-secret-key.sh`, and both matter to T8.
+
+- **`begin` went on with a deploy's kept copy.** It refused only when `copy-before-update.sh take`
+  failed, and `take` keeps a copy whose update is not proven, takes no second one, and exits 0. So
+  the way back for a lost key could be the databases from before the last deploy: restoring them
+  would undo that update, and everything done since, as well. The entry below says that `begin`
+  takes its own copy once the deploy's is gone; now it holds to that. It reads the copy's note after
+  the take, and refuses a copy older than its own start, in a dry run too. It says how that copy
+  goes: a deploy's once its update is proven or after day 6, and one an earlier `begin` left, which
+  no update proves, when it is removed by hand.
+- **`check` read a line that wears out.** It looked for `credentials keys: …`, which the api and the
+  worker each log once, at start, in a log that is capped (`managed.yml`, `x-logging`). `retire`
+  comes days after `begin`, and `begin` and `retire` both ask `check`'s question first, so on a
+  stack that had run for some days each of the three could refuse with nothing wrong. It now asks
+  Docker which two values the running containers were started with, and compares their ids with
+  `.env`'s. It prints ids, never a value, and names a value that is no key without printing it.
+- **Proved.** `scripts/rotate-secret-key.unit.test.ts`, 34 cases: with the start line gone from the
+  log, 26 of them failed before the change. The copy's cases run the real `copy-before-update.sh`.
+- The tester guide names the copy a rotation takes (0134's Status).
+
 **2026-12-23: T8 moves to after live's next deploy (the owner).** Asked whether live's rotation
 runs after alpha.40's deploy, the owner answered *"4: yes, after"* (item 4 of a numbered list,
 2026-12-23). Live's deploy from alpha.37 is planned for 2026-12-25, of alpha.40 or of alpha.41 in
@@ -332,7 +353,8 @@ Two variables, read by the env provider, which always wins (ADR-0037 decision 2)
 
 The same key twice is refused at start, by id. A previous key without a current one is refused.
 Each process logs at start the ids of the keys it holds, never the keys: the api and the worker
-must log the same two ids, and T5's check compares them.
+must log the same two ids, and T5's check compares them. *(2026-12-23: the check compares the keys
+both containers were started with, which outlast the log line: the Status entry of that day.)*
 
 | Where | Current | Previous, during a rotation | Notes |
 |---|---|---|---|

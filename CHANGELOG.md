@@ -35,7 +35,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
+- **A kept copy's last day is said for what it is** (0134, 0187). On the last day of the copy made
+  before an update, no new update can be deployed, and the daily duties fail to say so.
+  `deploy-check.sh before` read that as something broken. It now says that it is that day, and
+  names the one thing to do and from when: run the duties once when the copy is past its limit,
+  which deletes it. `copy-before-update.sh take` names the time too, and
+  `docs/security-fix-fast-path.md` has the ways through for a fix that cannot wait. A copy is
+  still never kept longer than its limit.
+
+- **After a rollback, the testers are told** (0134). Going back to the copy made before an update
+  undoes what people did in Ownpace after it, and nothing told them. The operator runbook's
+  rollback ends with that step now, and with a mail in Dutch and English: what was undone, from
+  when to when, what to look at again, and that nothing was removed at either provider.
+
+- **The tester guide names both moments a copy is made** (0186). It said that the only one is
+  right before an update. Replacing the key that encrypts the stored access makes one too, and the
+  guide says so in both languages. It is kept no longer than 7 days either.
+
 ### Fixed
+
+- **A rollback to the copy made before an update goes through again** (0134). Its last SQL file does
+  again what was erased, closed, reopened or deleted after the copy. It updated every erasure
+  record, and since 0.2.0-alpha.39 the database refuses any change of a completed one (managed
+  0074). So on a copy that holds one, the file stopped and none of it was done. It now leaves the
+  completed ones as they are, and completes those completed after the copy. For a file written by
+  alpha.39, alpha.40 or alpha.41, the operator runbook's step 6 has the correction.
+
+- **A key rotation takes a copy of its own, and its check does not wear out** (0186).
+  `rotate-secret-key.sh begin` went on with a deploy's kept copy as its way back, which holds the
+  databases from before that deploy. It refuses a copy older than its own start now, and says why.
+  `check`, which `begin` and `retire` ask too, read a line the api and the worker log once, at
+  start, from a log that is capped. It asks Docker which keys their containers were started with,
+  so it answers the same days later. It prints ids, never a key.
+
+- **The demo's scripts refuse live, run by hand too** (0139). `setup-managed-demo.sh`,
+  `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh` make accounts whose
+  passwords are in this repository, and nothing stopped one in live's checkout. Each now refuses
+  live's `.env`, or what could be a slip of its marker, before it calls anything, in the words
+  `bootstrap-managed.sh --with-demo` refuses it with.
 
 - **A published image is signed under the index its tags name** (0146 T2). The images' workflow
   read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,

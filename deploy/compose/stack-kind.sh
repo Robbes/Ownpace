@@ -17,6 +17,11 @@
 #                               values below as data, it cannot source this)
 #   bootstrap-managed.sh        refuses --with-demo on live (0132 T5,
 #                               built: stack_may_be_live)
+#   setup-managed-demo.sh, seed-managed.sh, seed-demo-dav-content.sh and
+#   deploy/selfhost/setup-stalwart.sh
+#                               the demo's own scripts, run by hand: each
+#                               refuses live in those same words, before it
+#                               calls or changes anything (0139: demo_may_run)
 #   deploy-live.sh              refuses a .env WITHOUT the marker (0132 T6,
 #                               built: stack_is_live)
 #   stand-up-live.sh            refuses a .env WITHOUT the marker, before
@@ -203,4 +208,22 @@ stack_may_be_live() {
   awk -v k="$STACK_KIND_KEY" '
     $0 ~ ("^[[:space:]]*(export[[:space:]]+)?" k "[[:space:]]*=") && $0 !~ ("^(export[[:space:]]+)?" k "=") { found = 1 }
     END { exit found ? 0 : 1 }' "$file"
+}
+
+# demo_may_run <script> <env-file> — what each script of the demo asks before
+# anything else: false, with why on stderr, when that .env is, or could be,
+# live's. The demo has accounts whose passwords are in this repository, and
+# live holds testers' data (workplan 0132 T5). True without a .env: a
+# developer's checkout, and the self-host end-to-end run's, have none. The
+# words are bootstrap-managed.sh's, which refuses --with-demo for the same
+# reason.
+demo_may_run() {
+  stack_may_be_live "$2" || return 0
+  {
+    echo "[$1] refused: $2 has a ${STACK_KIND_KEY} line: live's marker (${STACK_KIND_KEY}=${STACK_KIND_LIVE}), or something that could be a slip of it. Its value is not printed."
+    echo "[$1] ownpace-live never has the demo: it creates accounts and organisations with fixed, published credentials (workplan 0132 T5)."
+    echo "[$1] Nothing has run. Run this from the OTA stack's checkout, or a developer's. If this is not live's .env, look at that line:"
+    echo "[$1] only a .env without the key, or with a kind stack-kind.sh lists as not live, takes the demo."
+  } >&2
+  return 1
 }

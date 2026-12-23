@@ -1195,16 +1195,97 @@ describe('before: what stops a deploy before anything moves', () => {
     CASE_MS,
   );
 
+  // A kept copy's last day (2026-12-23). From 5 days less an hour after it was
+  // taken until 6 days less an hour, the take refuses every new update, and the
+  // daily run in that day fails on `copies` to say so. Nothing is broken, and
+  // one thing ends it: a run of the duties once the copy is past its limit.
+  // `before` said only that the duties had failed, and to roll back.
+  const LIMIT = 6 * DAY - HOUR;
+  /** A stage whose copy was taken `ago`, and whose last daily run, `ran` ago, ended as it says. */
+  const onItsLastDay = (ago: number, ran: number, result: string): Stage => {
+    const s = stage('before');
+    rmSync(join(s.persist, 'copy-before-update'), { recursive: true });
+    if (ago > 0) plantCopy(s, { ago });
+    dutiesRan(s, ran, result);
+    return s;
+  };
+  const dutiesRan = (s: Stage, ran: number, result: string): void =>
+    writeFileSync(join(s.persist, 'box-duties', 'last-run'), `${Math.floor((Date.now() - ran) / 1000)} ${iso(ran)} ${result}\n`);
+  /** The time a line names after `from`, as epoch milliseconds. */
+  const namedTime = (line: string): number => {
+    const m = /from (\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC/.exec(line);
+    expect(m, `no time in: ${line}`).not.toBeNull();
+    return Date.parse(`${m![1]}T${m![2]}:00Z`);
+  };
+  const RUN_THEM = 'systemctl --user start ownpace-box-duties.service';
+
   it(
-    "the take refuses: the copy is on its last day, and this deploy would be left with none",
+    "a kept copy's last day: named for what it is, with the one thing to do and from when, never early and under two minutes late",
     () => {
-      const s = stage('before');
-      rmSync(join(s.persist, 'copy-before-update'), { recursive: true });
-      plantCopy(s, { ago: 5 * DAY + 12 * HOUR });
+      const s = onItsLastDay(5 * DAY + 12 * HOUR, 2 * HOUR, 'failed copies');
+      const past = Math.floor((Date.now() - (5 * DAY + 12 * HOUR)) / 1000) * 1000 + LIMIT;
       const r = run(s, ['-v', 'before', NEXT.tag]);
-      expect(lineOf(r, 'copy take')).toBe("STOP copy take: refused: the copy's last day; prove its update or roll back");
+      expectStops(r, 'daily duties', 'copy take');
+      expect(lineOf(r, 'daily duties')).toMatch(/^STOP daily duties: only the copy's last day; run them once from .* UTC; -v$/);
+      expect(lineOf(r, 'copy take')).toMatch(/^STOP copy take: refused: the copy's last day; a new one from .* UTC; -v$/);
+      for (const check of ['daily duties', 'copy take']) {
+        const named = namedTime(lineOf(r, check));
+        expect(named, `${check}: it names a time the copy is not past its limit yet`).toBeGreaterThan(past);
+        expect(named - past, `${check}: it names a time long after the limit`).toBeLessThan(2 * MIN);
+      }
+      // The command, on a line of its own to copy; and the way for a fix that cannot wait.
+      expect(r.lines).toContain(`     ${RUN_THEM}`);
+      expect(r.out).toContain('docs/security-fix-fast-path.md');
       // -v shows the take's own words, its directory under ~ and never the home directory itself.
       expect(r.out).toMatch(/~\/\.persistent\/ownpace-live\/copy-before-update/);
+    },
+    CASE_MS,
+  );
+
+  it(
+    'past its limit: run them once now; and once they ran, the copy is gone and everything passes',
+    () => {
+      const s = onItsLastDay(LIMIT + 2 * MIN, 20 * HOUR, 'failed copies');
+      const r = run(s, ['-v', 'before', NEXT.tag]);
+      expectStops(r, 'daily duties');
+      expect(lineOf(r, 'daily duties')).toBe('STOP daily duties: the copy is past its limit: run them once now, they delete it; -v');
+      expect(r.lines).toContain(`     ${RUN_THEM}`);
+      expect(lineOf(r, 'copy take')).toBe('ok   copy take: deletes one past day 6, then takes one');
+      // What the duties run for the copy, the real one, and the record of a run that passed.
+      const expire = spawnSync(join(s.compose, 'copy-before-update.sh'), ['expire'], { encoding: 'utf8', env: s.env, cwd: s.work });
+      expect(expire.status, `${expire.stdout}${expire.stderr}`).toBe(0);
+      dutiesRan(s, 0, 'passed -');
+      const again = run(s, ['before', NEXT.tag]);
+      expect(stopsOf(again), again.out).toEqual([]);
+      expect(lineOf(again, 'copy')).toBe('ok   copy: none here; the deploy takes one');
+      expect(again.last).toBe(`ALL OK (${again.verdicts.size} checks)`);
+    },
+    CASE_MS,
+  );
+
+  it(
+    'the copy ended by hand on its last day, or a new one taken since: run them once more',
+    () => {
+      const gone = run(onItsLastDay(0, 2 * HOUR, 'failed copies'), ['-v', 'before', NEXT.tag]);
+      expectStops(gone, 'daily duties');
+      expect(lineOf(gone, 'daily duties')).toBe('STOP daily duties: failed: copies, and no copy is here now: run them once more; -v');
+      expect(gone.lines).toContain(`     ${RUN_THEM}`);
+      const s = onItsLastDay(0, 2 * HOUR, 'failed copies');
+      plantCopy(s, { before: NEXT.tag, from: `${RUNNING.tag} (${commitOf(RUNNING)})`, ago: 10 * MIN });
+      const newer = run(s, ['before', NEXT.tag]);
+      expectStops(newer, 'daily duties');
+      expect(lineOf(newer, 'daily duties')).toBe('STOP daily duties: failed: copies, for the copy before this one: run them once more; -v');
+    },
+    CASE_MS,
+  );
+
+  it(
+    "anything else that failed is still said as a failure: another duty beside the copy's last day, or `copies` on a copy that is not on it",
+    () => {
+      const both = run(onItsLastDay(5 * DAY + 12 * HOUR, 2 * HOUR, 'failed copies,visits'), ['before', NEXT.tag]);
+      expect(lineOf(both, 'daily duties')).toMatch(/^STOP daily duties: the last run, .* UTC, failed: copies, visits$/);
+      const early = run(onItsLastDay(2 * DAY, 2 * HOUR, 'failed copies'), ['before', NEXT.tag]);
+      expect(lineOf(early, 'daily duties')).toMatch(/^STOP daily duties: the last run, .* UTC, failed: copies$/);
     },
     CASE_MS,
   );
