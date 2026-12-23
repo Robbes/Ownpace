@@ -167,6 +167,7 @@ export default function ProviderTile({
   role,
   size = 28,
   name,
+  children,
 }: {
   /** A wizard type (`google-drive`) or a connection kind (`google_drive`). */
   type: string;
@@ -174,6 +175,13 @@ export default function ProviderTile({
   size?: TileSize;
   /** What to call it, where `providerDisplayName` is not the word wanted. */
   name?: string;
+  /**
+   * Said right after the name, on its line: the *Experimental* word. In the
+   * name's own text, so that it goes to the next line with it where there is
+   * no room. Beside the name it pushed a tick box out of its card on a phone
+   * (2026-12-23).
+   */
+  children?: React.ReactNode;
 }): React.ReactElement {
   const { locale } = useLocale();
   const letter = tileLetter(type, role);
@@ -188,7 +196,10 @@ export default function ProviderTile({
           {letter}
         </span>
       )}
-      <span>{name ?? tileName(type, role, locale)}</span>
+      <span className="min-w-0">
+        {name ?? tileName(type, role, locale)}
+        {children}
+      </span>
     </span>
   );
 }

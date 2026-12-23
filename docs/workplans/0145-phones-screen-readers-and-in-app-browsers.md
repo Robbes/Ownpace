@@ -1708,7 +1708,11 @@ lands first adds them.
   accounts screen with a Google source and `AlphaGoogleLine` above its card, and a grant link
   with the line above its button, each held to 390 px. A `minWidth: 500` on the note and on the
   line failed all three, and the eight phone cases of the other build passed, which never met
-  either.)*
+  either.)* *(2026-12-23: a page can fit while a card on it does not. On the second screen of
+  *Start a migration* three cards had their tick box over their own edge, 10 pixels at most, inside
+  the page's margin. `expectItFitsAPhone` now also names every control and line of text that
+  reaches over the edge of the card it is in, on every page it is asked about. It found those
+  cards and nothing else.)*
 - **(b) axe.** `axe-core` becomes a root dev dependency. It is injected with `page.addScriptTag`
   from the installed package and run on the same pages at both widths, with the WCAG 2.0, 2.1 and
   2.2 A and AA tags. A `serious` or `critical` violation fails the case. A violation this plan
