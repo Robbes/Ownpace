@@ -245,6 +245,22 @@ describe('offboarding is exercised where it can be undone', () => {
     expect(closing).toContain('purge_after > closed_at');
   });
 
+  it('reads back what every member is shown, against what the close promised, and again after the reopen', () => {
+    // Both the line at the top of every page and the owner's own screen live on
+    // this one read (0144 T8): on a real stack it runs as `app_user`, under row
+    // security, which no unit test of the page can show.
+    expect(closing.match(/http GET "\$API\/api\/tenants\/\$\{T1\}\/closure"/g)).toHaveLength(2);
+    expect(closing).toContain('"$read_back" = "$promised"');
+  });
+
+  it('looks for the mail that tells the operator, by an id that is this run’s own', () => {
+    // Two steps of the erasure are the operator's by hand, so a close nobody
+    // told them of leaves an account and an address behind (0144 T8).
+    const mail = smoke.slice(smoke.indexOf('# AND OF THE CLOSE ABOVE'));
+    expect(mail).toMatch(/query=\$\{T1\}/);
+    expect(mail).toContain('closed by its owner');
+  });
+
   it('checks that reopening STOPS the clock', () => {
     // A reopen that leaves the row behind is a tenant that gets erased on
     // schedule having been reopened — the failure nobody sees until the date.

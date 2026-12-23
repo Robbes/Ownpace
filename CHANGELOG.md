@@ -4,6 +4,26 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ## [Unreleased]
 
+### Added
+
+- **An owner closes their organisation from the app** (0144 T8). The last section of the *Team*
+  page, for the owner only: choose when the data is erased, at once or after 7, 30 or 90 days, with
+  nothing filled in beforehand, press, and confirm; for *at once* the organisation's name is typed
+  too. It then says on which day the data goes, which access only they can end and where, and what
+  an erasure never touches, and it offers *Reopen* while there is a way back. Every member reads at
+  the top of each page that the organisation was closed, and until when it can be reopened
+  (`GET /api/tenants/{tenantId}/closure`). The operator is mailed, because two steps after the
+  erasure are theirs by hand; the runbook's *Tenant offboarding* now has the one for Google's list
+  of test users, with a statement that finds an address nobody noted. The tester guide says both
+  ways to stop: do it yourself, or ask us.
+
+### Fixed
+
+- **During the Alpha a close no longer speaks of backups that expire** (0134 T1, 0144 T8). The
+  Alpha conditions say that none are made, apart from one copy before each update, kept up to 7
+  days; the sentence on when an erasure is complete now says the same, at every door. The dates
+  are unchanged.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application

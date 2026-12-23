@@ -300,6 +300,43 @@ export const en = {
   'tenants.notify.saved': 'Saved.',
   'tenants.notify.readError': 'Could not read the setting; try again later.',
   'tenants.invite.submit': 'Invite',
+  // CLOSING THE ORGANISATION (workplan 0144 T8): the questions its owner
+  // answers, and the frame around what the API says of the erasure, whose
+  // sentences are its own in both languages (`close-account.ts`). *Close* /
+  // *sluiten* is the glossary's, and so is *erased* / *gewist* for the data.
+  'tenants.close.heading': 'Close this organisation',
+  'tenants.close.intro': 'Closing ends the service for everyone in this organisation.',
+  'tenants.close.effect':
+    'No new pass starts, and what we keep is erased when you choose below. Your data at your old and your new provider stays where it is.',
+  'tenants.close.keep':
+    'Until then you can still sign in, read, and download the reports of your migrations. Download what you want to keep first.',
+  'tenants.close.credit': 'If credit is left of a year you paid ahead, it ends with the close.',
+  'tenants.close.window': 'When should your data be erased?',
+  // The purge runs every hour, so 0 days is the next one.
+  'tenants.close.window.0': 'At once, within about an hour. You cannot undo this.',
+  'tenants.close.window.n': 'After {days} days. Until then you can reopen the organisation.',
+  'tenants.close.arm': 'Close the organisation…',
+  'tenants.close.confirm':
+    'Close {name}? Its data is erased after {days} days, unless you reopen it before then.',
+  'tenants.close.confirm.0':
+    'Close {name}, and erase its data within about an hour? You cannot undo this.',
+  'tenants.close.typeName': 'Type the name of the organisation to confirm',
+  'tenants.close.yes': 'Yes, close it',
+  'tenants.close.closing': 'Closing…',
+  'tenants.close.failed': 'It was not closed:',
+  'tenants.close.readError':
+    'Could not read whether this organisation is closed; try again later.',
+  'tenants.closed.heading': 'This organisation is closed',
+  'tenants.closed.reopen.until':
+    'You can reopen it until {when}. Your migrations then carry on.',
+  'tenants.closed.reopen': 'Reopen',
+  'tenants.closed.reopening': 'Reopening…',
+  'tenants.closed.reopen.failed': 'It was not reopened:',
+  'tenants.closed.reopened': 'This organisation is open again. Your migrations carry on.',
+  'tenants.closed.final': 'It can no longer be reopened: the next purge erases its data.',
+  'tenants.closed.theirs': 'Access that only you can end',
+  // The owner's way from the line at the top of every page to the button.
+  'tenants.closed.toReopen': 'Reopen this organisation',
 } as const;
 
 export const nl: Record<keyof typeof en, string> = {
@@ -512,4 +549,35 @@ export const nl: Record<keyof typeof en, string> = {
   'tenants.notify.readError':
     'De instelling kon niet worden gelezen, probeer het later opnieuw.',
   'tenants.invite.submit': 'Uitnodigen',
+  'tenants.close.heading': 'Organisatie sluiten',
+  'tenants.close.intro': 'Sluiten beëindigt de dienst voor iedereen in deze organisatie.',
+  'tenants.close.effect':
+    'Er begint geen nieuwe ronde meer, en wat wij bewaren wordt gewist op het moment dat u hieronder kiest. Uw gegevens bij uw oude en nieuwe aanbieder blijven staan.',
+  'tenants.close.keep':
+    'Tot dan kunt u nog inloggen, lezen en de rapporten van uw migraties downloaden. Download eerst wat u wilt bewaren.',
+  'tenants.close.credit': 'Is er nog tegoed van een vooruitbetaald jaar, dan vervalt dat bij het sluiten.',
+  'tenants.close.window': 'Wanneer moeten uw gegevens worden gewist?',
+  'tenants.close.window.0': 'Meteen, binnen ongeveer een uur. Dit kunt u niet ongedaan maken.',
+  'tenants.close.window.n': 'Na {days} dagen. Tot die tijd kunt u de organisatie heropenen.',
+  'tenants.close.arm': 'Organisatie sluiten…',
+  'tenants.close.confirm':
+    '{name} sluiten? De gegevens worden na {days} dagen gewist, tenzij u de organisatie voor die tijd heropent.',
+  'tenants.close.confirm.0':
+    '{name} sluiten, en de gegevens binnen ongeveer een uur wissen? Dit kunt u niet ongedaan maken.',
+  'tenants.close.typeName': 'Typ de naam van de organisatie om te bevestigen',
+  'tenants.close.yes': 'Ja, sluiten',
+  'tenants.close.closing': 'Bezig met sluiten…',
+  'tenants.close.failed': 'Het sluiten is niet gelukt:',
+  'tenants.close.readError':
+    'Of deze organisatie gesloten is, kon niet worden gelezen, probeer het later opnieuw.',
+  'tenants.closed.heading': 'Deze organisatie is gesloten',
+  'tenants.closed.reopen.until':
+    'Heropenen kan tot {when}. Uw migraties gaan dan weer verder.',
+  'tenants.closed.reopen': 'Heropenen',
+  'tenants.closed.reopening': 'Bezig met heropenen…',
+  'tenants.closed.reopen.failed': 'Het heropenen is niet gelukt:',
+  'tenants.closed.reopened': 'Deze organisatie is weer open. Uw migraties gaan verder.',
+  'tenants.closed.final': 'Heropenen kan niet meer: de eerstvolgende opschoning wist de gegevens.',
+  'tenants.closed.theirs': 'Toegang die alleen u kunt beëindigen',
+  'tenants.closed.toReopen': 'Organisatie heropenen',
 };

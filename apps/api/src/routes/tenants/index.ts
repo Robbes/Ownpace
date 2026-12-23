@@ -16,14 +16,15 @@ import membersRoutes from './members.ts';
 import { serverFault } from '../../server-fault.ts';
 import { refuseInvalid } from '../../refuse-invalid.ts';
 import { writeRefusal } from '../../write-refusal.ts';
-import { closeAccount, reopenAccount } from '../../close-account.ts';
+import { closeAccount, copiesKeptFromEnv, organisationClosure, reopenAccount } from '../../close-account.ts';
+import { mailTheOperatorOfAClose } from './closure-mail.ts';
 import {
   isCloseWindow,
   CLOSE_WINDOWS_DAYS,
   OrganisationClosedAlready,
   OrganisationNotReopenable,
 } from '@openmig/managed';
-import { backupRetentionDaysFromEnv, erasureScopeText } from '@openmig/shared';
+import { erasureScopeText } from '@openmig/shared';
 import { eq } from 'drizzle-orm';
 import { cancelRun } from '../../job-runner.ts';
 import * as schema from '@openmig/ledger/schema-pg';
@@ -472,6 +473,35 @@ router.delete(
 );
 
 /**
+ * GET /api/tenants/:tenantId/closure — whether the organisation is closed, and
+ * what its close promised (workplan 0144 T8).
+ *
+ * Every member may read it, not only the owner: the line at the top of their
+ * screens says that the organisation is closed and until when it can be
+ * reopened, and the owner's screen shows the close's answer again after a
+ * reload. The same days and the same sentences as the close's own answer,
+ * read from what the close wrote (`organisationClosure`).
+ */
+router.get(
+  '/:tenantId/closure',
+  authenticate,
+  requireTenantMatch(),
+  async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      if (!req.tenantId) {
+        writeRefusal(res, 401, NOT_SIGNED_IN);
+        return;
+      }
+      res.json(
+        await organisationClosure(getSharedPool(), req.tenantId, copiesKeptFromEnv(process.env)),
+      );
+    } catch (error) {
+      serverFault(res, 'closure_read_failed', 'reading whether this organisation is closed', error);
+    }
+  },
+);
+
+/**
  * POST /api/tenants/:tenantId/close — end the service (workplan 0085 T2).
  *
  * Stops syncs and billing now; schedules the erasure for the window the
@@ -518,11 +548,14 @@ router.post(
           closedBy: req.userId ?? 'unknown',
           via: 'screen',
           closedAt: new Date(),
-          backupRetentionDays: backupRetentionDaysFromEnv(process.env.BACKUP_RETENTION_DAYS),
+          copies: copiesKeptFromEnv(process.env),
         },
         { cancelRun },
       );
       res.json(answer);
+      // After the answer, which waits for no mail server: the organisation is
+      // closed whatever becomes of this, and it never throws.
+      await mailTheOperatorOfAClose(getSharedPool(), req.tenantId, answer);
     } catch (error) {
       // Its window stands until a reopen undoes it, as the support page's
       // Close answers (0006 §X, RSK-01 F11): a second close wrote a second
@@ -533,6 +566,9 @@ router.post(
           message:
             'It is closed already: its window stands until a reopen undoes it. ' +
             'For another window, reopen it while its window is open, then close it again.',
+          messageNl:
+            'De organisatie is al gesloten, en de gekozen termijn blijft gelden. ' +
+            'Wilt u een andere termijn? Heropen de organisatie dan zolang dat kan, en sluit haar opnieuw.',
         });
         return;
       }
@@ -586,6 +622,8 @@ router.post(
         writeRefusal(res, 409, {
           error: 'cannot_reopen',
           message: 'This organisation cannot be reopened: it is not closed, or the time to reopen it has passed.',
+          messageNl:
+            'Deze organisatie kan niet worden heropend: zij is niet gesloten, of de termijn om haar te heropenen is voorbij.',
         });
         return;
       }

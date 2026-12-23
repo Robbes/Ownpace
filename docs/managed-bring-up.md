@@ -3672,6 +3672,13 @@ or without a relay:
 - *Ownpace — the migration was rolled back* (`rollback_finished`), from the
   `run-rollback` task when you start it with `notifyUsers`. Despite the name, it
   goes to `NOTIFY_TO`. If the migration is a tester's, tell them yourself.
+- *Ownpace — an organisation was closed by its owner* (`organisation_closed`),
+  from the API when an owner closes their organisation on the Team page
+  (workplan 0144 T8). Nothing to pass on: the app told them. Two steps are
+  yours once its data is erased, and the mail says on which day and for which
+  sign-in accounts, by subject and never by name: the runbook's *Tenant
+  offboarding*, section 4. Keep it until both are done. At most three a day per
+  organisation.
 
 **Never mailed, relay or not.** A grant link: *"You send the link. We never
 do."* ([grant-links.md](grant-links.md)). An invitation to an organisation is

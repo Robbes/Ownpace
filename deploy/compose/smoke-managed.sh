@@ -3855,6 +3855,17 @@ echo "closure rows: ${closed:-0}   purge_after is after closed_at: ${due:-<none>
 # way this path can quietly become destructive.
 [ "${due:-f}" = "t" ] || { echo "purge_after is not after closed_at — that window is not a window"; fail_at; }
 
+# WHAT EVERY MEMBER READS (workplan 0144 T8). The app says at the top of each
+# page that the organisation was closed, and its owner reads the close's answer
+# again after a reload, both from this one read. The days are the close's own,
+# so the two have to be the same day.
+closure="$(http GET "$API/api/tenants/${T1}/closure" "$INV_TOKEN")"
+promised="$(jq -r '.purgeAfter // empty' <<<"${cls#* }" 2>/dev/null || true)"
+read_back="$(jq -r 'select(.closed == true) | .purgeAfter // empty' <<<"${closure#* }" 2>/dev/null || true)"
+echo "closure read back: ${closure%% *}   erased from: ${read_back:-<none>}"
+[ "${closure%% *}" = "200" ] && [ -n "$read_back" ] && [ "$read_back" = "$promised" ] ||
+  { echo "the closure read back is not the close's own (promised: ${promised:-<none>})"; fail_at; }
+
 # A SECOND CLOSE IS REFUSED (0006 §X, RSK-01 F11). Its window stands until a
 # reopen undoes it; before alpha.27 a second close wrote a second erasure
 # request beside the first, and the purge completed both. Counted before and
@@ -3877,6 +3888,10 @@ echo "closure rows after reopen: ${still:-?}"
 # The point of reopen is that the clock STOPS. A reopen that leaves the row
 # behind is a tenant that gets erased on schedule despite having been reopened.
 [ "${still:-1}" = "0" ] || { echo "reopen left the closure row — the erasure clock is still running"; fail_at; }
+
+closure="$(http GET "$API/api/tenants/${T1}/closure" "$INV_TOKEN")"
+[ "$(jq -r '.closed' <<<"${closure#* }" 2>/dev/null || true)" = "false" ] ||
+  { echo "after the reopen the app still reads it as closed: ${closure}"; fail_at; }
 
 # Clean up after itself. This gate runs nightly against a long-lived stack, and
 # a smoke that leaves rows behind grows the thing it is measuring.
@@ -3998,6 +4013,24 @@ else
     [ -z "$to_applicant" ] ||
       { echo "the knock mail was addressed to the applicant (${knock}), not to NOTIFY_TO"; fail_at; }
     echo "    the operator was told: '${subject}'"
+  fi
+
+  # AND OF THE CLOSE ABOVE (workplan 0144 T8). Two steps of an erasure are the
+  # operator's by hand, and an owner who closes their own organisation tells
+  # nobody else. T1 is this run's own, so its id finds this run's mail.
+  told=0
+  for _ in $(seq 1 20); do
+    told="$(curl -fsS --get "${MAILPIT}/api/v1/search" --data-urlencode "query=${T1}" \
+      | jq -r '[.messages[]?.Subject | select(test("closed by its owner"))] | length')"
+    [ "${told:-0}" != "0" ] && break
+    sleep 1
+  done
+  if [ "${told:-0}" = "0" ]; then
+    echo "the operator was not told that organisation ${T1} was closed: no such mail within 20s."
+    echo "  The api container's log says why, at '[close] organisation ${T1}'."
+    fail_at
+  else
+    echo "    the operator was told of the close"
   fi
 fi
 

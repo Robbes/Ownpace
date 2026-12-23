@@ -54,7 +54,7 @@ import {
   type OrganisationClosure,
   type RevocationOutcome,
 } from '@openmig/shared';
-import { organisationIsOpen, type PgDatabase } from '@openmig/ledger';
+import { OPEN_ORGANISATION_STATUS, organisationIsOpen, type PgDatabase } from '@openmig/ledger';
 
 // The windows a customer may choose, defined in `@openmig/shared` beside the
 // timeline they feed, so the operator's screen offers the list the routes
@@ -565,9 +565,119 @@ export async function readOrganisationClosure(
     SELECT closed_at, purge_after FROM tenant_closure WHERE tenant_id = ${tenantId}::uuid
   `);
   const row = resultRows<{ closed_at: unknown; purge_after: unknown }>(rows)[0];
-  const asDate = (value: unknown): Date | null =>
-    value === null || value === undefined ? null : value instanceof Date ? value : new Date(String(value));
   return { closedAt: asDate(row?.closed_at), purgeAfter: asDate(row?.purge_after) };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A timestamp as a driver hands it back, node-postgres's `Date` or a string. */
+function asDate(value: unknown): Date | null {
+  return value === null || value === undefined ? null : value instanceof Date ? value : new Date(String(value));
+}
+
+/**
+ * A close that stands, with the promise it was made under (workplan 0144 T8):
+ * what the organisation's own screens show after a close, to whoever opens
+ * them, and not only to the person who pressed it.
+ */
+export interface StandingClosure extends OrganisationClosure {
+  /**
+   * The window and the last backup's day, or null for an organisation that is
+   * not open and has no closure row: it was given no days, so there are none
+   * to show (`findClosuresThatDisagree`).
+   */
+  readonly promise: {
+    readonly windowDays: number;
+    /** The retention as it stood at the close, which the day below was reckoned with. */
+    readonly backupRetentionDays: number;
+    readonly backupsExpireAt: Date;
+  } | null;
+}
+
+/**
+ * The close that stands for this organisation, or null while it is open.
+ *
+ * The same days `readOrganisationClosure` reads, and beside them the promise
+ * as it was MADE, from the erasure record the close wrote: the window chosen,
+ * and the retention that then held. A later change of `BACKUP_RETENTION_DAYS`
+ * must not change a day a customer has already been told, so the setting, which
+ * the caller passes, is used only where the record holds no number: a record
+ * from before the retention was recorded, or none at all.
+ *
+ * One statement, so one moment: a reopen between two reads would answer closed
+ * with no days. Open is `organisationIsOpen`'s rule, `active` and nothing
+ * else, and an organisation that is not there is not open. Runs in the
+ * organisation's own transaction, under row security, which lets its members
+ * read `tenant` and `tenant_closure`; `erasure_record` has no organisation to
+ * be read by, and is found by the hash of this one's id.
+ */
+export async function readStandingClosure(
+  db: PgDatabase,
+  tenantId: string,
+  backupRetentionDays: number,
+): Promise<StandingClosure | null> {
+  const rows = resultRows<{
+    status: string;
+    closed_at: unknown;
+    purge_after: unknown;
+    window_days: number | null;
+    backup_retention_days: number | null;
+    backups_expire_at: unknown;
+  }>(
+    await db.execute(sql`
+      SELECT t.status, c.closed_at, c.purge_after,
+             e.window_days, e.backup_retention_days, e.backups_expire_at
+        FROM tenant t
+        LEFT JOIN tenant_closure c ON c.tenant_id = t.id
+        LEFT JOIN LATERAL (
+          SELECT window_days, backup_retention_days, backups_expire_at
+            FROM erasure_record
+           WHERE tenant_ref = ${tenantRef(tenantId)} AND purged_at IS NULL AND ${REQUEST_STANDS}
+           ORDER BY requested_at DESC
+           LIMIT 1
+        ) e ON true
+       WHERE t.id = ${tenantId}::uuid
+    `),
+  );
+  const row = rows[0];
+  if (row?.status === OPEN_ORGANISATION_STATUS) return null;
+  const closedAt = asDate(row?.closed_at);
+  const purgeAfter = asDate(row?.purge_after);
+  if (!row || !closedAt || !purgeAfter) return { closedAt, purgeAfter, promise: null };
+  const windowDays = row.window_days ?? Math.round((purgeAfter.getTime() - closedAt.getTime()) / DAY_MS);
+  const retention = row.backup_retention_days ?? backupRetentionDays;
+  return {
+    closedAt,
+    purgeAfter,
+    promise: {
+      windowDays,
+      backupRetentionDays: retention,
+      backupsExpireAt: asDate(row.backups_expire_at) ?? new Date(purgeAfter.getTime() + retention * DAY_MS),
+    },
+  };
+}
+
+/**
+ * The sign-in accounts an erasure leaves at the identity provider, by subject:
+ * its members', and those of the members removed from it, whose record
+ * (`member.removed`) the purge deletes with the rest. The operator removes
+ * each by hand after the purge (`idp-strays.sh --subject`; the runbook's
+ * Tenant offboarding, section 4, whose statement asks the same as the
+ * database's owner). An invitation nobody accepted holds a `pending:`
+ * placeholder and names no account.
+ *
+ * Runs in the organisation's own transaction, under row security.
+ */
+export async function signInAccountsOf(db: PgDatabase, tenantId: string): Promise<string[]> {
+  const rows = await db.execute(sql`
+    SELECT user_id AS subject FROM tenant_member
+     WHERE tenant_id = ${tenantId}::uuid AND user_id NOT LIKE 'pending:%'
+    UNION
+    SELECT detail->>'userId' FROM audit_log
+     WHERE tenant_id = ${tenantId}::uuid AND action = 'member.removed' AND detail->>'userId' <> ''
+     ORDER BY subject
+  `);
+  return resultRows<{ subject: string }>(rows).map((r) => r.subject);
 }
 
 /** An organisation the purge passes by because its two halves disagree. */

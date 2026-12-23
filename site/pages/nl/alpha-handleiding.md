@@ -206,9 +206,12 @@ Wij helpen u persoonlijk.
 
 U mag op elk moment stoppen.
 
-- **Vraag ons uw account te sluiten,** per e-mail of met *Een probleem melden*. Een knop daarvoor
-  is er nog niet. Kies wanneer uw gegevens worden gewist: meteen, of na 7, 30 of 90 dagen. Wij
-  sluiten uw account binnen 7 dagen, en noemen u de datum waarop uw gegevens worden gewist.
+- **Sluit uw account zelf.** Dat kan in de app, onderaan de pagina *Team*, onder *Organisatie
+  sluiten*. De eigenaar van de organisatie kan dat doen. Kies wanneer uw gegevens worden gewist:
+  meteen, of na 7, 30 of 90 dagen. De pagina noemt daarna de datum. Tot die datum kunt u de
+  organisatie op dezelfde pagina heropenen, tenzij u meteen koos.
+- **Of vraag het ons,** per e-mail of met *Een probleem melden*, en noem wanneer uw gegevens
+  moeten worden gewist. Wij sluiten uw account binnen 7 dagen, en noemen u de datum.
 - **Wat blijft.** De kopieën bij uw nieuwe aanbieder, en uw oude account.
 - **Wat u zelf intrekt.** Toegang die u zelf bij een aanbieder maakte, zoals een app-wachtwoord
   of de toestemming bij Microsoft of Dropbox. Wij zeggen u welke.

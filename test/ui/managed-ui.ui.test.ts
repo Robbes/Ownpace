@@ -70,6 +70,9 @@ import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser, type BrowserContextOptions, type Locator, type Page, type Request } from 'playwright-core';
 import { envsubst, headersFor, parseNginx } from '../../scripts/nginx-config.mjs';
+import { accessThatOutlivesErasure } from '../../packages/shared/src/standing-grants.ts';
+import { erasureScopeText } from '../../packages/shared/src/erasure-scope.ts';
+import { erasureTimeline, erasureTimelineText } from '../../packages/shared/src/erasure-timeline.ts';
 import {
   APP_SCREEN_NOW,
   APP_SCREEN_PERSON,
@@ -370,6 +373,11 @@ const FIXTURES: Record<string, unknown> = {
       },
     ],
   },
+  /**
+   * WHETHER THE ORGANISATION IS CLOSED (workplan 0144 T8): every page asks, for
+   * the line at its top, and this one is open.
+   */
+  [`GET /api/tenants/${TENANT}/closure`]: { closed: false },
   /**
    * WHAT NEEDS EACH PERSON, counted on their card (0153 T3 (a)). `?all=true`
    * keeps the quiet migrations, so this one is here with nothing waiting.
@@ -3319,6 +3327,104 @@ describe('Start a migration, from an own domain to a login on another domain, on
       await page.close();
     } finally {
       for (const key of Object.keys(added)) delete FIXTURES[key];
+    }
+  });
+});
+
+/**
+ * AN OWNER CLOSES THEIR ORGANISATION, ON A PHONE, IN DUTCH (workplan 0144 T8).
+ * The unit tests hold the section's rules. What only a browser shows is each of
+ * its states drawn: the question, the two presses, the answer with everything
+ * it says, and the line it puts at the top of the page, all of it on a phone,
+ * and gone again after the reopen.
+ */
+describe('an owner closes their organisation and reopens it, on a phone (0144 T8)', () => {
+  it('asks twice, says what was promised, and takes it back', async () => {
+    const closure = `GET /api/tenants/${TENANT}/closure`;
+    const wasOpen = FIXTURES[closure];
+    const added: Record<string, unknown> = {
+      [`GET /api/tenants/${TENANT}`]: {
+        id: TENANT,
+        name: 'Acme Families',
+        slug: 'acme-families',
+        createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString(),
+      },
+      [`POST /api/tenants/${TENANT}/close`]: new FromBody((body) => {
+        const { windowDays } = body as { windowDays: number };
+        const closedAt = new Date();
+        const close = erasureTimeline({ closedAt, windowDays, backupRetentionDays: 7 });
+        const kinds = ['imap', 'google-drive'];
+        const promise = {
+          purgeAfter: close.purgeAfter.toISOString(),
+          windowDays,
+          backupsExpireAt: close.backupsExpireAt.toISOString(),
+          backupRetentionDays: 7,
+          erasureCompletesText: { en: erasureTimelineText(close, 'en'), nl: erasureTimelineText(close, 'nl') },
+          canReopenUntil: close.purgeAfter.toISOString(),
+          outlivingAccess: { en: accessThatOutlivesErasure(kinds, 'en'), nl: accessThatOutlivesErasure(kinds, 'nl') },
+          neverTouched: { en: erasureScopeText('en'), nl: erasureScopeText('nl') },
+        };
+        FIXTURES[closure] = { closed: true, closedAt: closedAt.toISOString(), ...promise };
+        return { status: 'closed', passesStopped: 0, standingGrants: [], ...promise };
+      }),
+      [`POST /api/tenants/${TENANT}/reopen`]: new FromBody(() => {
+        FIXTURES[closure] = { closed: false };
+        return { status: 'active' };
+      }),
+    };
+    Object.assign(FIXTURES, added);
+    const missesBefore = apiMisses.length;
+    const bodiesBefore = apiBodies.length;
+    try {
+      const l = await open('/tenants', { locale: 'nl', phone: true });
+      const page = l.page;
+      const section = page.getByRole('region', { name: 'Organisatie sluiten', exact: true });
+      await section.waitFor({ timeout: 15_000 });
+      await expectItFitsAPhone(page, 'the Team page');
+      expect(await section.getByRole('radio', { checked: true }).count(), 'no day is chosen for the owner').toBe(0);
+
+      await section.getByRole('radio', { name: /^Na 30 dagen/ }).check();
+      await section.getByRole('button', { name: 'Organisatie sluiten…', exact: true }).click();
+      expect(apiBodies.slice(bodiesBefore), 'the first press only asks').toEqual([]);
+      await expectItFitsAPhone(page, 'the Team page, asked whether to close');
+      await section.getByRole('button', { name: 'Ja, sluiten', exact: true }).click();
+
+      const closed = page.getByRole('region', { name: 'Deze organisatie is gesloten', exact: true });
+      await closed.waitFor({ timeout: 15_000 });
+      expect(apiBodies.slice(bodiesBefore)).toEqual([
+        { key: `POST /api/tenants/${TENANT}/close`, body: { windowDays: 30 } },
+      ]);
+      const line = page.getByRole('note').filter({ hasText: 'gesloten' });
+      await line.waitFor({ timeout: 10_000 });
+      await closed.getByRole('heading', { name: 'Toegang die alleen u kunt beëindigen' }).waitFor();
+      await expectItFitsAPhone(page, 'the Team page of a closed organisation');
+
+      // The line's link brings the owner to the reopen, and the header that
+      // stays at the top of the window lies over nothing of it.
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await line.getByRole('link', { name: 'Organisatie heropenen', exact: true }).click();
+      const heading = closed.getByRole('heading', { name: 'Deze organisatie is gesloten' });
+      await expect
+        .poll(
+          async () => {
+            const [at, header] = [await heading.boundingBox(), await page.locator('header').boundingBox()];
+            return at !== null && header !== null && at.y >= header.y + header.height && at.y < 844;
+          },
+          { timeout: 10_000, message: 'the heading the link names is on the screen, below the header' },
+        )
+        .toBe(true);
+
+      await closed.getByRole('button', { name: 'Heropenen', exact: true }).click();
+      await section.waitFor({ timeout: 15_000 });
+      await section.getByText('Deze organisatie is weer open.').waitFor({ timeout: 10_000 });
+      await expect.poll(() => line.count(), { timeout: 10_000 }).toBe(0);
+
+      expect(apiMisses.slice(missesBefore), 'the page called endpoints with no fixture').toEqual([]);
+      expectClean(l, 'closing and reopening an organisation on a phone');
+      await page.close();
+    } finally {
+      for (const key of Object.keys(added)) delete FIXTURES[key];
+      FIXTURES[closure] = wasOpen;
     }
   });
 });
