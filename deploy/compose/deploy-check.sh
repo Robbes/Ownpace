@@ -53,7 +53,7 @@
 #                    stamped with the tag's version and commit, the strict
 #                    policy www-nginx.conf states), the app through the front,
 #                    the migrations (each chain ending at the tag's last file,
-#                    every file the tag adds applied in this hold), pg-boss's
+#                    every file the tag adds applied under a hold), pg-boss's
 #                    schema, the tables the tag's migrations force row
 #                    security on, the queues, the tick's beat, no schema
 #                    refusal in the logs, one organisation at the sign-in
@@ -1114,14 +1114,16 @@ check_migrations() {
   db_ok || db_fail
   if [ "$PHASE" = before ]; then commit="$HEAD_COMMIT" name="$HEAD_NAME"; else commit="$TAG_COMMIT" name="$TAG"; fi
   [ -n "$commit" ] || fail "the release was not read"
-  # Each file the tag adds, applied in this deploy's hold (after only).
+  # Each file the tag adds, applied while a hold was on (after only). Any hold
+  # since the release before it, not this one alone: a deploy that did not take
+  # may have applied them, and the run that took started under a later hold.
   for k in "${!DB[@]}"; do
     [[ "$k" == new:* ]] || continue
     state="${DB[$k]}"
     case "$state" in
       in-hold) ;;
       not-applied) fail "${k##*:} not applied" ;;
-      before-hold) fail "${k##*:} applied before the hold began" ;;
+      no-hold) fail "${k##*:} applied while no hold was on" ;;
       *) fail "${k##*:}: the database answered '${state:0:20}'" ;;
     esac
   done
@@ -1132,7 +1134,7 @@ check_migrations() {
     [ "$have" = "$want" ] || fail "${chain} ends at ${have}, ${name} at ${want}"
   done
   if [ "$PHASE" = before ]; then pass "both chains end at ${name}'s last file"; fi
-  pass "both chains at the tag's last file; $(new_count) new, applied in this hold"
+  pass "both chains at the tag's last file; $(new_count) new, applied under a hold"
 }
 new_count() {
   local k n=0
@@ -1428,8 +1430,15 @@ check_keys() {
 # would read as this deploy's for a week. So the database names the runs that
 # failed since the hold that covered the deploy began (failed_new), and the
 # table says only whether every queue is made, and what is kept from before.
+#
+# A MIGRATION'S OWN RUN IS NOT THE DEPLOY'S (2026-12-23). The queues somebody
+# asks for are named `run-…`, and one expired password fails a pass: its page
+# says so to its owner, and a fault of ours is in Support's records besides.
+# Counted with the service's own (`managed-…`), one tester's password would
+# stop this on any afternoon. So they are said, and stop only the afternoon
+# after which none of them succeeded: that is no tester's password.
 check_jobs() {
-  local out rc=0 table queues=0 missing=0 kept=0 new
+  local out rc=0 table queues=0 missing=0 kept=0 new q ours='' theirs=0
   out="$("${SCRIPT_DIR}/operator.sh" jobs 2>&1 </dev/null)" || rc=$?
   table="$(awk '/^queue +queued +active +failed +active keys$/ { t = 1 } t && /^$/ { exit } t { print }' <<<"$out")"
   DETAIL="$table"
@@ -1444,7 +1453,17 @@ check_jobs() {
     none) ;;
     '?') fail "the hold that covered the deploy was not read" ;;
     '' | -) fail "pg-boss's failed runs could not be read" ;;
-    *) fail "failed since the hold: ${new}" ;;
+    *)
+      for q in $new; do
+        [[ "$q" =~ ^([a-z][a-z0-9-]*):([0-9]+)$ ]] || fail "the database answered something that is not a queue's count"
+        if [[ "$q" == run-* ]]; then theirs=$((theirs + BASH_REMATCH[2])); else ours+="${ours:+ }${q}"; fi
+      done
+      [ -z "$ours" ] || fail "failed since the hold: ${ours}"
+      if [ "$PHASE" = afternoon ] && [ "${DB[passes_since]:-0}" = 0 ]; then
+        fail "${theirs} run(s) of migrations failed since the hold, no pass succeeded"
+      fi
+      pass "${queues} queues, none of the service's own failed; ${theirs} run(s) of migrations did"
+      ;;
   esac
   if [ "$kept" -gt 0 ]; then pass "${queues} queues, none failed since the hold (older kept: ${kept})"; fi
   pass "${queues} queues, none with a failed run"
@@ -1646,7 +1665,8 @@ UNION ALL SELECT 'unforced', (SELECT coalesce(string_agg(t, ' ' ORDER BY t), '-'
     values="$(IFS=,; printf '%s' "${new_rows[*]}")"
     sql+="
 UNION ALL SELECT 'new:' || f.chain || ':' || f.file, coalesce((
-    SELECT CASE WHEN m.applied_at >= ${hold} THEN 'in-hold' ELSE 'before-hold' END
+    SELECT CASE WHEN EXISTS (SELECT 1 FROM platform_pause p WHERE p.started_at <= m.applied_at AND (p.ended_at IS NULL OR p.ended_at >= m.applied_at))
+                THEN 'in-hold' ELSE 'no-hold' END
       FROM (SELECT 'ledger' AS chain, version, applied_at FROM schema_migrations
             UNION ALL SELECT 'managed', version, applied_at FROM managed_schema_migrations) AS m
      WHERE m.chain = f.chain AND m.version = f.file), 'not-applied')

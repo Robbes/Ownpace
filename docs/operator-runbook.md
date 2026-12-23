@@ -1266,7 +1266,8 @@ remedy.
   `git pull` there. Around it, `./deploy/compose/deploy-check.sh before <tag>` (right before),
   `after <tag>` (right after) and `afternoon <tag>` (after the first daily duties) say, one short
   line per check, whether live is as it should be, and end `ALL OK` or with what stopped them; the
-  bring-up's *A deploy, step by step* has the twelve steps (workplan 0187). **The deploy from
+  bring-up's *A deploy, step by step* has the twelve steps, and the command for `before` while
+  live runs a release that has no such script (alpha.37 or earlier; workplan 0187). **The deploy from
   `v0.2.0-alpha.2` or earlier to `v0.2.0-alpha.3` or later runs twice**: the first run is the
   older checkout's script, which says `NODE_ENV: the api container could not be asked` and exits 3,
   though live has moved to the tag; then `git checkout -- apps/worker/package.json` and the same
@@ -1280,9 +1281,11 @@ remedy.
 
 On either, this is what an upgrade does and does not do:
 
-1. Nothing backs the database up for you. Dump it first (above) if you want a way back. On live,
-   `./deploy/compose/deploy-live.sh --dry-run <tag>`, with the hold on, says first whether the
-   deploy is one-way, moving nothing; the dump matters when it is.
+1. On live, `deploy-live.sh` takes the copy before the update itself
+   ([above](#the-copy-before-an-update-ownpace-live)); make no dump by hand there, since nothing
+   would delete it. `./deploy/compose/deploy-live.sh --dry-run <tag>`, with the hold on, says
+   first whether the deploy is one-way, moving nothing; the copy matters when it is. On the OTA
+   stack nothing backs the database up for you: dump it first (above) if you want a way back.
 2. Migrations are not a separate, gated step. The API applies them when it starts
    (`runMigrations`, behind an advisory lock). They are linear and idempotent, and a runner applies
    only unapplied versions. An older build refuses to start on a schema newer than it knows, so a

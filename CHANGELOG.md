@@ -197,6 +197,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `docs/security-fix-fast-path.md` has the ways through for a fix that cannot wait. A copy is
   still never kept longer than its limit.
 
+- **The deploy check no longer stops on what is not the deploy's** (0187). `deploy-check.sh afternoon`
+  counted a tester's own failed run, which one expired password makes, as this deploy's. It says how
+  many there were, and stops on one of the service's own, or when no pass has succeeded since. And
+  `after` no longer refuses a migration that an earlier deploy applied under its own hold before it
+  stopped. `docs/release.md` and the operator runbook no longer ask for a dump by hand on live:
+  `deploy-live.sh` takes the copy, and nothing would delete that dump within the policy's 7 days.
+
 - **After a rollback, the testers are told** (0134). Going back to the copy made before an update
   undoes what people did in Ownpace after it, and nothing told them. The operator runbook's
   rollback ends with that step now, and with a mail in Dutch and English: what was undone, from
