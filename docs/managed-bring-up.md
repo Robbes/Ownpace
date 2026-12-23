@@ -2673,9 +2673,10 @@ and that no container of Trigger.dev's plane is on the stack, at its start and
 at its end. The worker's log from the smoke's start is kept beside the
 evidence file for the same redaction.
 
-Only runs with `--with-demo`: it drives the demo tenants. A green CI says
-nothing about whether an enqueue becomes a run **on this machine** — this is
-the step that answers it.
+Only runs with `--with-demo`: it drives the demo tenants. Run by hand in live's
+checkout, which never has them, it refuses before it calls anything. A green CI
+says nothing about whether an enqueue becomes a run **on this machine** — this
+is the step that answers it.
 
 > The smoke's evidence file can carry what a job's run logged.
 > `deploy/compose/redact-evidence.sh` cleans it before anything is uploaded

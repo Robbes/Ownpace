@@ -330,7 +330,8 @@ no deploy of the jobs of their own: they are in the worker's image, which the br
 with the api's (until alpha.18 they were Trigger.dev tasks with a deploy of their own, workplan
 0018).
 
-**Acceptance — after ANY stack change:**
+**Acceptance — after ANY change of a stack that has the demo** (the OTA stack, or a developer's;
+it refuses live's checkout, whose own check is `deploy-check.sh`):
 
 ```bash
 ./deploy/compose/smoke-managed.sh
@@ -3494,7 +3495,8 @@ steps for a tester's report. The items below are causes it points to.
   subs get 403).
 - **Verify/apply enqueues land `failed` with "Could not enqueue":** the job queue could not be
   reached (the door says so), or the worker never made its queues on this database — check
-  `docker compose ps worker` and `./deploy/compose/operator.sh jobs`, then `smoke-managed.sh`.
+  `docker compose ps worker` and `./deploy/compose/operator.sh jobs`, then `smoke-managed.sh` (on
+  live `live-pass-check.sh`).
 - **A failed job's run says only a category and a reference:** by design. pg-boss keeps a
   run's error and output in its schema for days, so no tester's words go there. The error reads, for example, `email sync failed
   (source_refused). Reference 1a2b3c4d.`, and discovery's output keeps a category and a

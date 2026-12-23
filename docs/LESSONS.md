@@ -2012,6 +2012,7 @@ reading a file drops off its entry by itself.
 - [a-blip-the-smoke-would-have-failed-on](../scripts/a-blip-the-smoke-would-have-failed-on.unit.test.ts) — The smoke gate's reads of the identity provider ride out a gateway error from the front; its writes are still sent once.
 - [a-copy-no-gate-had-restored](../scripts/a-copy-no-gate-had-restored.unit.test.ts) — A COPY NO GATE HAD RESTORED (workplan 0134 T5, *A drill in the managed gate*; 2026-12-23).
 - [a-count-the-gate-took-for-a-fourth-level](../scripts/a-count-the-gate-took-for-a-fourth-level.unit.test.ts) — A COUNT CALLED `items`, AND A GATE THAT TOOK IT FOR A FOURTH LEVEL.
+- [a-demo-on-a-real-address](../scripts/a-demo-on-a-real-address.unit.test.ts) — A DEMO ON A REAL ADDRESS (workplan 0132 T5, the code that keeps the demo off live).
 - [a-door-and-a-grant-the-gate-walks](../scripts/a-door-and-a-grant-the-gate-walks.unit.test.ts) — A DOOR AND A GRANT THE GATE WALKS (workplan 0179 T2, T3 and T4; the maintainer's D1 (a) of 2026-11-27: new sections of the managed smoke).
 - [a-duty-the-gate-used-to-do](../scripts/a-duty-the-gate-used-to-do.unit.test.ts) — A DUTY THE GATE USED TO DO (workplan 0132 T7).
 - [a-fixture-smaller-than-a-chunk](../scripts/a-fixture-smaller-than-a-chunk.unit.test.ts) — Every fixture was smaller than a chunk, so the buffering was never tested.
@@ -2066,6 +2067,7 @@ reading a file drops off its entry by itself.
 - [a-ledger-that-outlived-its-mail-server](../scripts/a-ledger-that-outlived-its-mail-server.unit.test.ts) — A LEDGER THAT OUTLIVED ITS MAIL SERVER (workplan 0119; the owner's choice of 2026-11-20, quoted in ADR-0022's update of that date).
 - [a-plane-removed](../scripts/a-plane-removed.unit.test.ts) — A PLANE REMOVED, AND WHAT IT LEFT REMOVED BY NAME (workplan 0167 T9; ADR-0054).
 - [a-pooler-file-another-workflow-deleted](../scripts/a-pooler-file-another-workflow-deleted.unit.test.ts) — A POOLER FILE ANOTHER WORKFLOW DELETED (2026-11-03, workplan 0132).
+- [a-public-log-that-named-the-machine-it-ran-on](../scripts/a-public-log-that-named-the-machine-it-ran-on.unit.test.ts) — A PUBLIC LOG THAT NAMED THE MACHINE IT RAN ON.
 - [a-recipe-the-env-file-could-not-answer](../scripts/a-recipe-the-env-file-could-not-answer.unit.test.ts) — A documented command must be runnable, and a wrapper must compose what a host-run script cannot inherit.
 - [a-rehearsal-that-cleans-up](../scripts/a-rehearsal-that-cleans-up.unit.test.ts) — A REHEARSAL THAT CLEANS UP, AND NEVER REACHES THE STACK TESTERS USE (workplan 0143 T9, the script half).
 - [a-setting-behind-a-published-sentence](../scripts/a-setting-behind-a-published-sentence.unit.test.ts) — A SETTING BEHIND A PUBLISHED SENTENCE (privacy §4.5 and §9, the Alpha conditions §2, §3 and §6; workplan 0139).
@@ -4939,6 +4941,7 @@ Reads:
 - `deploy/compose/seed-managed.sh`
 - `deploy/compose/setup-managed-demo.sh`
 - `deploy/compose/shipped-passwords.sh`
+- `deploy/compose/smoke-managed.sh`
 - `deploy/compose/stack-kind.sh`
 - `deploy/selfhost/setup-stalwart.sh`
 
@@ -6461,6 +6464,7 @@ Reads:
 - `deploy/compose/redact-evidence.sh`
 - `deploy/compose/setup-zitadel.sh`
 - `deploy/compose/smoke-managed.sh`
+- `deploy/compose/stack-kind.sh`
 - `deploy/selfhost/setup-nextcloud-users.sh`
 
 ### [a-publish-that-moved-and-a-caller-that-did-not](../scripts/a-publish-that-moved-and-a-caller-that-did-not.unit.test.ts)

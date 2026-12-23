@@ -309,7 +309,8 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `seed-managed.sh`, `seed-demo-dav-content.sh` and `setup-stalwart.sh` make accounts whose
   passwords are in this repository, and nothing stopped one in live's checkout. Each now refuses
   live's `.env`, or what could be a slip of its marker, before it calls anything, in the words
-  `bootstrap-managed.sh --with-demo` refuses it with.
+  `bootstrap-managed.sh --with-demo` refuses it with. So does `smoke-managed.sh`, the nightly gate's
+  own check, which makes organisations, deletes an item and ends every hold that is on.
 
 - **A guide's command lines can be scrolled with a keyboard in Safari too** (0145 T8 (b)). The
   Microsoft guide's commands are wider than the page and scroll inside their own block, and Safari
