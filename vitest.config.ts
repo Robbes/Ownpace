@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { aliases } from './vitest.aliases.ts';
+import { ByTheSecondsTheyTake } from './vitest.shards.ts';
 
 export default defineConfig({
   // Declared once in vitest.aliases.ts and shared with every per-app config —
@@ -10,6 +11,9 @@ export default defineConfig({
     exclude: ['**/node_modules/**', '**/dist/**'],
     globalSetup: './vitest.global-setup.ts',
     testTimeout: 360000, // 6 minutes for integration tests with Nextcloud
+    // The integration tests are split over a pull request's runners by the
+    // seconds they take; the unit tests as vitest splits them.
+    sequence: { sequencer: ByTheSecondsTheyTake },
     // Individual projects can't have their own resolve config, so the aliases
     // above are declared once at the root.
     //
