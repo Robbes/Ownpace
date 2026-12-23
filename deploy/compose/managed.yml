@@ -185,6 +185,15 @@ services:
     # at start-up; bootstrap-managed.sh's data phase creates the extension
     # that reads it. Utility statements are not tracked, so an `ALTER ROLE …
     # PASSWORD` (rotate-db-passwords.sh) never lands in the statistics view.
+    #
+    # ROOM FOR WHAT CAN BE OPENED (workplan 0138, 2026-12-23): 200, where
+    # Postgres takes 100 by itself. The pooler's four pools can open 120
+    # between them (pgbouncer/pgbouncer.ini), and the identity provider, the
+    # API's migrations and the demo Nextcloud connect beside it. Past the limit
+    # Postgres refuses whoever comes next, a sign-in included. The hundred
+    # places more cost 5 MB of memory, and the busiest tick measured used 24.
+    # scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts.
+    #
     # Changing this line recreates the container: live takes it inside
     # deploy-live.sh's hold and drain, the OTA stack at the gate's next
     # redeploy from main.
@@ -194,6 +203,8 @@ services:
       - shared_preload_libraries=pg_stat_statements
       - -c
       - pg_stat_statements.track_utility=off
+      - -c
+      - max_connections=200
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-openmigrate}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-openmigrate_password}

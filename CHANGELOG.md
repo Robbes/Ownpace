@@ -331,11 +331,12 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The Dutch 404 page's way home is the Dutch home page** (`/nl/`). It led to `/nl`, which costs a
   redirect.
 
-- **The pooler's file no longer says that its pools fit PostgreSQL** (0138). It said they were
-  checked against each other, and nothing checked. Added up, the four pools and the services that
-  connect by themselves can open at least 123 connections where PostgreSQL has room for 97. No
-  number changes here: a test adds them up, and fails when the gap grows or when it closes and its
-  note stays.
+- **The database has room for every connection the managed stack can open** (0138). The pooler's
+  file said that its pools were checked against PostgreSQL's limit, and nothing checked. Added up,
+  the four pools and the services that connect by themselves can open at least 123, and PostgreSQL
+  had room for 97; past that it refuses whoever comes next, a sign-in included. It takes 200 now,
+  and a test adds the two up. No run is known to have come near the old limit: the busiest measured
+  used 24. The next deploy replaces the database's container once, inside the hold.
 
 - **The bring-up's refusal of a loopback issuer prints all of its advice** (0163 T13). With
   `ZITADEL_EXTERNALDOMAIN` set to `localhost`, `setup-zitadel.sh` stops and says what to do. Two

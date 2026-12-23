@@ -10,10 +10,16 @@ checked, and the jobs' role (ADR-0054) had joined as a fourth. At their ceilings
 open 120, and every service together at least 123, where Postgres has room for 97: its default of
 100, less 3 for a superuser. Past that, Postgres refuses every new connection, the identity
 provider's among them. The busiest tick measured had 24 open at once, so no run is known to have
-come near it. No number is changed. `scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts`
-adds it up from `managed.yml` and `pgbouncer.ini`, fails when the gap grows, and fails when it
-closes and its note stays. **The owner's to say:** a cap over the roles together
-(`max_db_connections` in `pgbouncer.ini`) or a higher `max_connections` in `managed.yml`.
+come near it. `scripts/a-pooler-that-can-open-more-than-postgres-takes.unit.test.ts` adds it up from
+`managed.yml` and `pgbouncer.ini`.
+
+**2026-12-23, later: Postgres has the room.** `managed.yml` tells it 200 (`max_connections`), and the
+guard fails from now on when the sum no longer fits. The hundred places more cost 5 MB of shared
+memory (145 to 150 MB, asked of PostgreSQL 16 with `pg_stat_statements` loaded). A cap over the
+roles together (`max_db_connections` in `pgbouncer.ini`) was the other way: it gives the four roles
+one number to share, so a burst of one could hold up another. The setting is on Postgres's command
+line, so the next deploy replaces its container, inside the hold, and the bring-up then replaces the
+pooler too, as it does since 2026-10-28.
 
 **2026-12-18, index pass (0147 T3): T0's answer is carried out.** Docs only. T0 still read
 *Decided*: (a), T1 to T4 built before the first invitation. All four are merged: T1 in #1302 and
