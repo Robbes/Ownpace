@@ -6,13 +6,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Added
 
-- **A migration that waits its turn says so** (0143 T1). As many passes run at once as the machine
-  was sized for, and a migration that was due past that waited with nothing on any screen: somebody
-  who had pressed *Start* saw a migration that did not move. The list, the person's page and the
-  migration's own now say *"Waiting its turn: the next pass starts by itself as soon as there is
-  room."* The sync tick names the ones it held in what it returns, the API reads the newest tick's
-  from the job queue, and marks the organisation's own; never how many others wait.
-
 - **The box checks say when live's jobs wait and none runs, and when clients wait in its pooler**
   (0142 T4). Every ten minutes, a queue with a job due for ten minutes or more, none of whose jobs
   started in that time, while no job runs, is one mail, *Jobs waiting, none running*, and *Jobs
@@ -22,6 +15,23 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   failed in the last day by queue, live's warnings and errors of the last day by event, and the
   pooler's longest wait. The incident runbook has a row for each new mail, and the architecture
   document's §19 now lists what is watched and what is not (0142 T8).
+
+- **The limits are said before *Start*** (workplan 0144 T2). The largest file this service copies,
+  how many migrations an organisation can have at once, that mail in Trash and Spam stays behind,
+  and that migrations take turns: each was said only when somebody met it, the last one not at all.
+  *Review and start* and the check step of *Start a migration* now say them in one short list. The
+  numbers come from `GET /api/limits` (signed in), which reads each through the function that
+  enforces it; `deploy/compose/managed.yml` hands the api the worker's `LARGEST_FILE_MB` and
+  `MAX_PASSES_PER_ORGANISATION` for it, so the next bring-up recreates the api. The Billing page no
+  longer says that every tier is free *whatever its concurrency*. The appliance has none of these
+  limits and says none.
+
+- **A migration that waits its turn says so** (0143 T1). As many passes run at once as the machine
+  was sized for, and a migration that was due past that waited with nothing on any screen: somebody
+  who had pressed *Start* saw a migration that did not move. The list, the person's page and the
+  migration's own now say *"Waiting its turn: the next pass starts by itself as soon as there is
+  room."* The sync tick names the ones it held in what it returns, the API reads the newest tick's
+  from the job queue, and marks the organisation's own; never how many others wait.
 
 - **An owner closes their organisation from the app** (0144 T8). The last section of the *Team*
   page, for the owner only: choose when the data is erased, at once or after 7, 30 or 90 days, with
@@ -127,14 +137,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
   Dutch pages. The guard that forbade the ® now holds that they do (ADR-0040, amended 2026-12-23).
 
-- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
-  after the other: the integration tests waited for the unit tests, and the browser tests for the
-  linter, though neither read anything of what it waited for. They now start together, the unit
-  tests over eight runners where they had four, and the integration tests over three for each
-  architecture where they had one, dealt over them by the seconds they take: the two longest had
-  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
-  nothing deployed changes.
-
 - **The release's preflight waits for the commit's own checks** (0146 T2). Dispatched while CI
   still ran on the commit, which then took some 37 minutes after a merge, it refused, and the
   release had to be dispatched again. While a run that has not ended is all that refuses, it now reads that
@@ -157,6 +159,14 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 - **The outside probe is a step of every deploy of live** (0132 T3 (c)), run once and green before the
   hold is lifted. No step named it, and nothing said when it had not run for long. The daily clock
   watch now keeps its issue open while the last green run on `main` is older than 14 days.
+
+- **A pull request has its checks in about half the time** (0163 T12). CI ran its longest suites one
+  after the other: the integration tests waited for the unit tests, and the browser tests for the
+  linter, though neither read anything of what it waited for. They now start together, the unit
+  tests over eight runners where they had four, and the integration tests over three for each
+  architecture where they had one, dealt over them by the seconds they take: the two longest had
+  fallen to one runner. The first three took 10 to 12 minutes, where the median was 24. CI only:
+  nothing deployed changes.
 
 - **Code scanning lists what still needs somebody** (0119). The daily image scan sent it the findings
   the owner had accepted every morning, beside the ones nobody had read. It now leaves out what
@@ -217,6 +227,74 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Fixed
 
+- **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
+  noted *no date* and was green, and on that date every Microsoft connection would have failed its
+  next token refresh. Now the run fails, and its issue says which repository variable to set
+  (`CLOCK_WATCH_ENTRA_EXPIRES`) and in what form.
+
+- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
+  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
+  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
+  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
+  went to the release, while the version's own index had no signature. The digest is now the sum of
+  the index's own bytes, and the run fails when a tag still names another one after three minutes.
+
+- **The first-copy email says what arrived, and is not sent while there is more to come**
+  (workplans 0154 T7, 0170). It said *"Everything has arrived"* for a migration of only the last 90
+  days, and with items that could not be copied. It now counts per data type what arrived, what was
+  left as it is and what could not be copied, and says where to read why. It waits while one of a
+  person's migrations copies only the last 90 days; *Copy everything* reopens the first copy of
+  mail, files and calendars, and the pass that finishes it sends the email. It is still sent once
+  per person.
+
+- **The report says *Complete* only when nothing was left** (workplan 0154). A migration of only the
+  last 90 days read *Complete*, and so did one whose items failed or were left behind. Those are now
+  `last_90_days_only` and `complete_with_items_not_copied`, two new values of `report.verdict`. Once
+  the copy is done, the sentence says how many items arrived, and how many could not migrate.
+
+- **Mail in Trash and Spam is no longer counted as if it would come along** (workplan 0162).
+  Discovery counted both, no pass ever copied them, and nothing said so: a finished mailbox stayed
+  at *100 of about 150*. Both editions now leave them out of the count. *Review and start* says how
+  many messages stay behind, in which folders, and to move a message to another folder to take it
+  along; the list of what does not migrate and the site's pages name them. A migration's stored
+  count changes at its next count.
+
+- ***End* asks once more, and says what ends** (workplan 0128 T3). It was one press, which a member
+  cannot take back, on a page whose *Deletions* line said that undoing the cutover would bring a
+  copy back. The first press now says what stops and that it cannot be undone, and the second ends
+  it. The line says what to do instead.
+
+- **A finished migration's open shares are on *Needs you*, and an unread count is not a zero**
+  (ADR-0032, workplan 0154 T5). Shares are settled after finishing, and a finished migration was
+  left out of `/attention`, so they were nowhere; its steps showed every queue *Done* with a zero
+  nobody had counted. Its open shares are now reported, marked `finished`, and its deletions, moves
+  and failures say that they are no longer reported. The digest emails are unchanged.
+
+- **A migration of only the last 90 days cannot be ended, kept or finished** (workplan 0170 D8). The
+  switch-over was refused for one, and *End*, *Keep* and *Finish* were not, so it could be closed as
+  if it were whole. All three are now refused, `recent_only`, in both languages and on both editions,
+  with *Copy everything* named as what comes first.
+
+- **A shared calendar is a step for a person** (workplan 0171 T7, ADR-0032). The sharing checklist
+  offered to apply one, through the new system's share call for files with the calendar's name for a
+  path: refused every time, and one of the shares an account may create in ten minutes spent on it.
+  Its row, one stored before this included, now says to share the calendar by hand, and with whom.
+
+- ***Apply the new addresses here too* is not offered for a data type that has ended** (workplan
+  0168 D5). No pass runs for one, so the press changed nothing. The migration's page, the report and
+  *Check* now say that those copies keep the old address, and that *Keep migrating* comes first.
+
+- **Sentences that said more than the code does** (workplan 0144). The password card said that
+  nobody can see a password again: no screen shows it, it is stored encrypted, and whoever runs the
+  server has the key and could technically read it. The list of what migrates promised mail *tags*
+  and *every field* of a contact: it now names the marks that travel and what a Microsoft contact
+  brings, and says that a calendar somebody shares with you arrives as your own copy. The
+  site's page for a mail provider said that calendars and contacts do not move; they do, over CalDAV
+  and CardDAV. The Apple card promised reminders that no app but Apple's can read. The page about a
+  recommendation said that each person in the Alpha may recommend somebody; only the people Ownpace
+  let in itself may. And *Finish* told a migration paused half way that it was never started, and to
+  remove it.
+
 - **"Read everything back" finishes on a large account, and a killed one no longer locks its
   button** (0117 T2). It was one job of an hour, some 36,000 items at ten reads a second. On a
   larger account it was killed every time, began at the first item again at the next press, and
@@ -253,18 +331,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 - ***Last active* says when something was last copied** (0154 T1). It was when the pass took up the
   data type, so a first copy that was copying read *last active 40 minutes ago*.
-
-- **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
-  noted *no date* and was green, and on that date every Microsoft connection would have failed its
-  next token refresh. Now the run fails, and its issue says which repository variable to set
-  (`CLOCK_WATCH_ENTRA_EXPIRES`) and in what form.
-
-- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
-  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
-  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
-  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
-  went to the release, while the version's own index had no signature. The digest is now the sum of
-  the index's own bytes, and the run fails when a tag still names another one after three minutes.
 
 - **During the Alpha a close no longer speaks of backups that expire** (0134 T1, 0144 T8). The
   Alpha conditions say that none are made, apart from one copy before each update, kept up to 7

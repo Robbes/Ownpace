@@ -26,12 +26,19 @@
  * delivery to move, so none waits. Why they wait is text under the row, which
  * both buttons point at, never a tooltip a phone cannot open (0145 T7 (a)).
  *
- * ## Keep copying is two presses
+ * ## Each is two presses
  *
- * The first opens the sentence and the second acts, as the lane's door always
- * has: a data type kept copying holds its slot, so the tier does not fall
- * the way ending makes it fall, and somebody has to meet that sentence before
- * they enter (ADR-0014's amendment). The appliance bills nothing, and says so.
+ * The first opens the sentence and the second acts, one of the two at a time.
+ *
+ * Keep copying, as the lane's door always has: a data type kept copying holds
+ * its slot, so the tier does not fall the way ending makes it fall, and
+ * somebody has to meet that sentence before they enter (ADR-0014's
+ * amendment). The appliance bills nothing, and says so.
+ *
+ * End since 2026-12-23. It was one press, and it is the one nobody takes back:
+ * it is the data type's cutover, and a rollback refuses what is `done`
+ * (`rollbackTransition`). Keep migrating after it copies new items again, under
+ * the after-cutover rules, which is what the sentence offers and no more.
  *
  * ## A grace period that ended says so (D7)
  *
@@ -80,7 +87,8 @@ const EachDataTypeEnds: React.FC<{
   const { dateTime } = useFormatters();
   const queryClient = useQueryClient();
   const [said, setSaid] = React.useState<Readonly<Record<string, Said>>>({});
-  const [keepAsked, setKeepAsked] = React.useState<string | null>(null);
+  /** The press that waits for its second: which data type, and which ending. */
+  const [asked, setAsked] = React.useState<{ readonly domain: string; readonly ending: 'end' | 'keep' } | null>(null);
   // The appliance's all-migrations Finish draws one of these per migration:
   // the reason's id must not repeat across them.
   const uid = React.useId();
@@ -93,7 +101,7 @@ const EachDataTypeEnds: React.FC<{
     setSaid((s) => ({ ...s, [domain]: { state: 'pending' } }));
     try {
       await endOrKeepDataType(mappingId, domain, ending, force);
-      setKeepAsked(null);
+      setAsked(null);
       setSaid((s) => {
         const { [domain]: _gone, ...rest } = s;
         return rest;
@@ -102,6 +110,9 @@ const EachDataTypeEnds: React.FC<{
       // lifecycle once it rolls up, and the queues its steps count.
       await queryClient.invalidateQueries();
     } catch (err) {
+      // The refusal takes the question's place: it says what holds End back,
+      // and offers the force where one goes over it.
+      if (ending === 'end') setAsked(null);
       setSaid((s) => ({
         ...s,
         [domain]:
@@ -130,6 +141,7 @@ const EachDataTypeEnds: React.FC<{
         const whyId = `${uid}-waits-${e.domain}`;
         const s = said[e.domain];
         const pending = s?.state === 'pending';
+        const asks = asked?.domain === e.domain && e.offers.includes(asked.ending) ? asked.ending : null;
         return (
           <li key={e.domain} className="py-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -138,10 +150,10 @@ const EachDataTypeEnds: React.FC<{
               {/* On a phone every row's buttons start at the left, on their
                   own line under the data type; beside it from sm up. */}
               <span className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
-                {e.offers.includes('end') && (
+                {e.offers.includes('end') && asks !== 'end' && (
                   <button
                     type="button"
-                    onClick={() => void press(e.domain, 'end')}
+                    onClick={() => setAsked({ domain: e.domain, ending: 'end' })}
                     disabled={busy || waitsForDelivery}
                     aria-describedby={showsWhy ? whyId : undefined}
                     className="inline-flex items-center gap-1 px-3 py-1 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -150,10 +162,10 @@ const EachDataTypeEnds: React.FC<{
                     {t('finish.ending.end', { kind, kindWord })}
                   </button>
                 )}
-                {e.offers.includes('keep') && keepAsked !== e.domain && (
+                {e.offers.includes('keep') && asks !== 'keep' && (
                   <button
                     type="button"
-                    onClick={() => setKeepAsked(e.domain)}
+                    onClick={() => setAsked({ domain: e.domain, ending: 'keep' })}
                     disabled={busy || waitsForDelivery}
                     aria-describedby={showsWhy ? whyId : undefined}
                     className="inline-flex items-center gap-1 px-3 py-1 text-sm rounded border border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
@@ -184,7 +196,31 @@ const EachDataTypeEnds: React.FC<{
               <p className="mt-1 text-sm text-gray-600">{t('finish.ending.stopped', { kind })}</p>
             )}
 
-            {keepAsked === e.domain && e.offers.includes('keep') && (
+            {asks === 'end' && (
+              <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded">
+                <p className="text-sm text-gray-700">{t('finish.ending.end.ask', { kind, kindWord })}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void press(e.domain, 'end')}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 text-sm rounded bg-blue-700 text-white disabled:opacity-50"
+                  >
+                    {pending && <Loader2 className="w-3 h-3 animate-spin" />}
+                    {t('finish.ending.end.confirm', { kindWord })}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAsked(null)}
+                    className="px-3 py-1.5 text-sm rounded border border-gray-300 text-gray-700"
+                  >
+                    {t('lane.cancel')}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {asks === 'keep' && (
               <div className="mt-2 p-3 bg-gray-50 border border-gray-200 rounded">
                 <Hint
                   text={t('lane.intro')}
@@ -203,7 +239,7 @@ const EachDataTypeEnds: React.FC<{
                   </button>
                   <button
                     type="button"
-                    onClick={() => setKeepAsked(null)}
+                    onClick={() => setAsked(null)}
                     className="px-3 py-1.5 text-sm rounded border border-gray-300 text-gray-700"
                   >
                     {t('lane.cancel')}

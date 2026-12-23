@@ -14,7 +14,7 @@ What one Apple connection carries:
 | **Mail** | ✅ | IMAP at `imap.mail.me.com:993` |
 | **Calendars** | ✅ | CalDAV at `caldav.icloud.com` |
 | **Contacts** | ✅ | CardDAV at `contacts.icloud.com` — a **different host** |
-| **Reminders** | ✅ | CalDAV, as `VTODO`s — see *What Reminders bring* |
+| **Reminders** | ✅ only a list that was never upgraded | CalDAV, as `VTODO`s — see *What Reminders bring* |
 | **iCloud Drive** | 🚫 **No** | Nothing. There is no API. See *Files* |
 
 You do not type any of those hosts. They are Apple's published values, carried
@@ -73,6 +73,12 @@ be true at once and often confuse people: the button on the sign-in screen is
 about **who you are**; the password on this page is about **what may be read**.
 
 ## What Reminders bring
+
+**Most reminders cannot be read, by this product or by any app but Apple's.** Since
+iOS 13 and macOS Catalina, the Reminders app offers to upgrade its lists, and an
+upgraded list leaves iCloud's calendar server for a store that only Apple's own
+apps read. What the calendar account still holds, a list that was never upgraded
+or a task list from another calendar app, is read as this section says.
 
 Apple's Reminders are `VTODO` objects living on the same CalDAV host as your
 calendars, so one credential reaches both — but they are **not** events, and

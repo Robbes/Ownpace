@@ -136,6 +136,10 @@ export const en = {
   // (workplan 0168 S1): left as they are, and said.
   'addresses.mapping.unguarded':
     'Keep the old address: {count}. The new system offers no safe way to update them, so they are left as they are.',
+  // A data type that has ended runs no pass, so no press reaches its copies
+  // (2026-12-23): said, with what comes first, and never in the press's count.
+  'addresses.mapping.ended':
+    'Keep the old address: {count}. Their data type has ended here, so no pass changes them. To change them, choose Keep migrating on the Finish page first.',
   // Changed at the old account after the switch: never rewritten, never
   // waiting (the owner, 2026-11-23; ADR-0055 decision 6).
   'addresses.mapping.left':
@@ -269,6 +273,8 @@ export const nl: Record<keyof typeof en, string> = {
     'Na de overstap bereikt een wijziging in de adreswijzigingen deze migratie pas als iemand hierop drukt. Wachten hierop: {count}. Kopieën die iemand in het nieuwe systeem heeft bewerkt, blijven zoals ze zijn.',
   'addresses.mapping.unguarded':
     'Houden het oude adres: {count}. Het nieuwe systeem biedt geen veilige manier om ze bij te werken, dus blijven ze zoals ze zijn.',
+  'addresses.mapping.ended':
+    'Houden het oude adres: {count}. Hun gegevenstype is hier beëindigd, dus geen ronde wijzigt ze nog. Wilt u ze wijzigen, kies dan eerst op de pagina Afronden om het te blijven migreren.',
   'addresses.mapping.left':
     'Na de overstap gewijzigd in uw oude account, niet bijgewerkt: {count}. De nieuwe adressen hier ook toepassen laat ze zoals ze zijn.',
   'addresses.mapping.applying': 'Bezig met toepassen…',

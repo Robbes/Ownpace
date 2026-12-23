@@ -47,7 +47,8 @@ export interface DomainDiscovery {
    * promises: `items` is what will be on the target, this is what deliberately
    * will not. Nobody wants their new mailbox pre-loaded with mail they threw
    * away — but that is a choice the owner makes at the confirm screen, and it
-   * can only be a choice if the number is in front of them.
+   * can only be a choice if the number is in front of them. Totalled when read,
+   * as `unlistedItems` is (`excludedFromCollections`).
    */
   readonly excludedItems?: number;
   /**
@@ -127,12 +128,13 @@ export interface DiscoveryCollection {
    */
   readonly sourceTotal?: number;
   /**
-   * Why this collection will NOT be migrated, when it will not be.
+   * Why this collection will NOT be migrated, when it will not be: for a mail
+   * folder, the role it is left out for (`mailFolderLeftOut`).
    *
-   * Present with a human-readable reason — "Deleted Items", "Junk" — rather than
-   * a boolean, because the confirm screen has to say WHY. "We are leaving 1,240
-   * items behind" is alarming; "we are leaving 1,240 items in Deleted Items and
-   * Junk behind, tell us if you want them" is a decision.
+   * A reason rather than a boolean, because the confirm screen has to say WHY.
+   * "We are leaving 1,240 items behind" is alarming; "we are leaving 1,240 items
+   * in Deleted Items and Junk behind, and this is how to bring them" is a
+   * decision.
    */
   readonly excluded?: string;
 }
@@ -333,4 +335,15 @@ export function unlistedFromCollections(
   perCollection: ReadonlyArray<DiscoveryCollection> | undefined,
 ): number {
   return (perCollection ?? []).reduce((sum, c) => sum + (c.unlistedItems ?? 0), 0);
+}
+
+/**
+ * The domain's `excludedItems`, totalled the same way from the collections
+ * that will be left behind. Zero for a count from before they were counted
+ * apart (2026-12-23), whose `items` holds them until the next count.
+ */
+export function excludedFromCollections(
+  perCollection: ReadonlyArray<DiscoveryCollection> | undefined,
+): number {
+  return (perCollection ?? []).reduce((sum, c) => sum + (c.excluded === undefined ? 0 : c.items), 0);
 }

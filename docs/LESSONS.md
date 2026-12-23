@@ -498,6 +498,10 @@ reading a file drops off its entry by itself.
 
 - [a-fixture-with-ten-seconds](../scripts/a-fixture-with-ten-seconds.unit.test.ts) — A hook that builds a database gets two minutes to do it, not vitest's ten seconds.
 
+### `apps/api/src/routes/limits.ts`
+
+- [a-limit-the-api-was-never-handed](../scripts/a-limit-the-api-was-never-handed.unit.test.ts) — A LIMIT THE API WAS NEVER HANDED.
+
 ### `apps/api/src/routes/migrations/a-progress-link-you-can-copy.unit.test.ts`
 
 - [a-page-given-html-as-html](../scripts/a-page-given-html-as-html.unit.test.ts) — A PAGE GIVEN HTML AS HTML: nothing in `apps/`, `packages/` or `site/` puts text into a page as markup, outside a named list (workplan 0178 §5.1, G1; the owner's D2 of 2026-11-26).
@@ -5728,6 +5732,7 @@ Reads:
 - `apps/api/src/api-rate-limit.ts`
 - `apps/api/src/index.ts`
 - `apps/api/src/knock-limit.ts`
+- `apps/api/src/routes/limits.ts`
 - `deploy/compose/managed.env.example`
 - `deploy/compose/managed.yml`
 

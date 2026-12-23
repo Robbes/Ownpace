@@ -10,8 +10,11 @@
  *
  * 1. **Whose.** The migration's person (`person_migration`). A migration with
  *    no person is nobody's news: its own page says it.
- * 2. **Everything of theirs in.** `firstCopyOf` over each of their migrations,
- *    as `readFirstCopyFacts` reads them.
+ * 2. **All of theirs in.** `firstCopyOf` over each of their migrations, as
+ *    `readFirstCopyFacts` reads them. Never while one of them copies only the
+ *    last 90 days (2026-12-23): the one mail would be spent on three months.
+ *    *Copy everything* opens its first copy again (`reopenFirstCopy`), so the
+ *    pass that finishes the older items asks here, and the person hears then.
  * 3. **Once.** The claim on `person.first_copy_announced_at` (managed migration
  *    0038). Only the pass whose update changed the row sends, so two passes of
  *    one person's migrations finishing together on two runners send one mail.
@@ -19,7 +22,11 @@
  *    as the digest reads them (`managed-digest.ts`): the people who run the
  *    migrations, and the mail names the person.
  *
- * 5. **At Free's pace** (workplan 0157 T5): on Free, outside the alpha, the mail
+ * 5. **What it says** is counts, taken once, after the claim is won
+ *    (`readFirstCopyCounts`): what arrived, what was left as it was, and what
+ *    could not be copied, with where that is read. Not *everything*.
+ *
+ * 6. **At Free's pace** (workplan 0157 T5): on Free, outside the alpha, the mail
  *    says that keeping in step is one pass a day, and where a higher tier is.
  *    The tier is the one the month bills, read in the claim's transaction as
  *    the Billing page reads it (`billedTierNow`).
@@ -32,10 +39,11 @@
  */
 import type { Pool } from 'pg';
 import { and, eq, isNull, sql } from 'drizzle-orm';
-import { readFirstCopyFacts, withTenant, type LedgerDriver } from '@openmig/ledger';
+import { readFirstCopyCounts, readFirstCopyFacts, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { person, personMigration } from '@openmig/managed/schema-managed';
 import { billedTierNow, holdsAtCeiling, leastMinutesBetweenPasses, FREE_PASS_EVERY_MINUTES } from '@openmig/managed';
 import {
+  countFirstCopy,
   createNotifier,
   firstCopyOf,
   log,
@@ -52,7 +60,7 @@ import { notifierFromEnv, smtpTransport } from '@openmig/connectors';
 export type FirstCopyAnswer =
   /** The migration is no person's. */
   | 'nobody'
-  /** Some migration of theirs has not arrived. */
+  /** Some migration of theirs has not arrived, or copies only the last 90 days. */
   | 'not_yet'
   /** Already claimed: by an earlier pass, or by one finishing beside this one. */
   | 'already'
@@ -109,6 +117,8 @@ export async function announceFirstCopy(
       .returning({ name: person.displayName });
     if (!claimed) return 'already' as const;
 
+    const counted: Awaited<ReturnType<typeof readFirstCopyCounts>>[] = [];
+    for (const m of theirs) counted.push(await readFirstCopyCounts(db, tenantId, m.mappingId));
     const recipients = rowsOf<{ email: string }>(
       await db.execute(
         sql`SELECT email FROM tenant_member
@@ -128,7 +138,7 @@ export async function announceFirstCopy(
       to: recipients,
       locale: readTenantNotificationPrefs(organisation?.settings).locale,
       person: claimed.name,
-      domains: first.domains,
+      counts: countFirstCopy(first.domains, counted),
       onePassADay,
     };
   });
@@ -142,7 +152,7 @@ export async function announceFirstCopy(
       {
         kind: 'first_copy_complete',
         person: claim.person,
-        domains: claim.domains,
+        counts: claim.counts,
         ...(claim.onePassADay ? { onePassADay: true } : {}),
       },
       claim.locale,

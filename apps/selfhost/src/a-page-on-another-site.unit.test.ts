@@ -88,7 +88,7 @@ describe('a write sent by a page on another site', () => {
     expect(await finish.json()).toEqual({
       error: 'finish_refused',
       message:
-        "Cannot finish a migration that was never started (it is 'paused'). Start it first — or remove the " +
+        "Cannot finish a migration that is 'paused': it was paused, or never started. Start it first — or remove the " +
         'migration if it should not run at all.',
       code: 'paused',
     });

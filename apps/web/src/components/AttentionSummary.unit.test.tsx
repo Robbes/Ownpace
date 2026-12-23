@@ -66,6 +66,27 @@ const show = (mappings: MappingAttention[], failed = false, tenant?: TenantAtten
     </MemoryRouter>,
   );
 
+describe('a finished migration (2026-12-23)', () => {
+  it('is listed for its open sharing rows, linked to the checklist that holds them', () => {
+    show([mapping({ finished: true, sharingOpen: 2 })]);
+    expect(screen.getByText('Gmail to Nextcloud')).toBeVisible();
+    expect(screen.getByRole('link', { name: '2 rows open on the sharing checklist' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('sharing'),
+    );
+  });
+
+  it('is never counted as one that is running by itself', () => {
+    show([mapping({ failuresWaiting: 1 }), mapping({ mappingId: 'ended', name: 'Ended', finished: true })]);
+    expect(screen.queryByText(/running by itself/)).not.toBeInTheDocument();
+  });
+
+  it('says no migration is running where only finished ones are left', () => {
+    show([mapping({ finished: true })]);
+    expect(screen.getByText('Nothing is waiting, and no migration is running.')).toBeVisible();
+  });
+});
+
 describe('the line the owner came looking for', () => {
   it('shows the 34 the digest counted, under the name the digest used', () => {
     show([mapping({ failuresWaiting: 34 })]);

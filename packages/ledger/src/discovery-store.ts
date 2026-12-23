@@ -6,6 +6,7 @@ import {
   type DomainDiscovery,
   type TenantId,
   type MappingId,
+  excludedFromCollections,
   sourceTotalFromCollections,
   unlistedFromCollections,
 } from '@openmig/shared';
@@ -149,6 +150,8 @@ export class PgDiscoveryStore implements DiscoveryStore {
       // Totalled from the stored breakdown: the count has no column (see
       // `unlistedFromCollections`).
       const unlistedItems = unlistedFromCollections(perCollection);
+      // And what is left out of the migration, Trash and Spam (2026-12-23).
+      const excludedItems = excludedFromCollections(perCollection);
       // And the source's own count, where it has one (Gmail's All Mail).
       const sourceTotal = sourceTotalFromCollections(perCollection);
       const record: DiscoveryRecord = {
@@ -170,6 +173,7 @@ export class PgDiscoveryStore implements DiscoveryStore {
           : {}),
         ...(row.targetColliding != null ? { targetColliding: Number(row.targetColliding) } : {}),
         ...(unlistedItems > 0 ? { unlistedItems } : {}),
+        ...(excludedItems > 0 ? { excludedItems } : {}),
         ...(sourceTotal !== undefined ? { sourceTotal } : {}),
         ...(perCollection ? { perCollection } : {}),
         ...(row.lastError ? { lastError: row.lastError } : {}),

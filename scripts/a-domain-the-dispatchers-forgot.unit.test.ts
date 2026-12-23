@@ -84,8 +84,9 @@ const DISPATCHERS = [
     path: 'apps/worker/src/jobs/run-delta-sync.ts',
     from: 'for (const domain of domains) {',
     // The status row keeps the pass's measurements since 2026-09-28
-    // (`a-pass-that-kept-no-clock`): the same call, one argument longer.
-    to: 'new PgMigrationStatusStore(db).markCompleted(tenantId, mappingId, domain, result.metrics);',
+    // (`a-pass-that-kept-no-clock`): the same call, one argument longer. Since
+    // 2026-12-23 a 90-day migration's window has a mark of its own beside it.
+    to: 'statuses.markCompleted(tenantId, mappingId, domain, result.metrics);',
   },
 ] as const;
 

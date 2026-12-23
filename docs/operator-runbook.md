@@ -397,13 +397,17 @@ which `managed.yml` hands the API and the worker:
   the list of active tenants is read across them.
 - **the rollback notice** — only when `run-rollback` is submitted with `notifyUsers: true`.
 - **the first-copy email** — once per person, from the pass that finishes the
-  last first copy of their migrations: *everything has arrived*, naming the person and each data
-  type, to the tenant's **active owners and admins** in its language. A pass asks only when it has
+  last first copy of their migrations: *the first copy is done*, naming the person, and per data
+  type how much arrived, how much was left as it was and how much could not be copied, with where
+  that is read (counts since 2026-12-23; before, *everything has arrived*). To the tenant's
+  **active owners and admins** in its language. A pass asks only when it has
   just finished a data type's first copy; `person.first_copy_announced_at` (managed migration
   0038) makes it once, even when two of a person's passes finish together. It is claimed with or
   without SMTP, so switching SMTP on later sends nothing about earlier copies. The pass logs
   `[first-copy] <mapping>: sent`, or `not_yet`, `already`, `nobody`, `no_channel`,
-  `no_recipients`. A migration with no person sends none.
+  `no_recipients`. A migration with no person sends none, and none goes while one of the person's
+  migrations copies only the last 90 days: that is `not_yet`, until *Copy everything* and the
+  pass that has copied the older items.
 - **the mail about a migration that stopped** (2026-12-23) — from the pass that failed, when a
   data type stopped for a cause that only a person can end. At once when a sign-in has ended, as
   Google's does after about seven days while its app is in Google's test phase; at the third
@@ -3236,7 +3240,9 @@ The response then reports `leftUnmigrated`, so the choice is on the record.
 Finishing is idempotent — a second call says `alreadyDone` rather than pretending
 to do work. Afterwards the decision queues still return what was outstanding when
 the migration ended, marked `reportingClosed`: kept as a record, no longer a list
-of things to do. To copy again, keep a data type copying on the Finish screen
+of things to do. The sharing checklist is the exception: it is worked after
+finishing, so *Needs you* goes on naming a finished migration while it has open
+rows (2026-12-23; `/attention`, `finished: true`). The digest does not. To copy again, keep a data type copying on the Finish screen
 (`POST /mappings/{id}/domains/{kind}/keep`): it runs in the continuous lane, where
 deletions at the old provider are no longer mirrored. To take the migration back
 before its cutover, set `mailbox_mapping.status` back to `active` and restart the
@@ -3320,15 +3326,22 @@ above). The migration follows its data types:
   `finish` does, unless you add `?force=true`; the record then says it was
   forced;
 - a stopped data type cannot be kept (resume it first), but it can be ended,
-  which clears the stop.
+  which clears the stop;
+- neither is accepted while the migration copies only the last 90 days
+  (`recent_only`, 2026-12-23), and nor is `finish`, forced or not: it is not
+  switched over before it copies everything (workplan 0170 D8).
 
 Each move is in the audit log as `path.phase`, with who pressed it, and the
 migration's as `mapping.status` when it moved.
 
-The Finish screen offers the same pair beside each data type: in its last step
-while the migration is before or in its cutover,
+The Finish screen offers the same pair beside each data type, each in two
+presses (End since 2026-12-23): the first says what it does, the second does it.
+They stand in its last step while the migration is before or in its cutover,
 where step 4, moving mail delivery, is asked for mail only and only mail's
 buttons wait for it; and in *Each data type* once it is `done` or `continuous`.
+An End is not taken back: a rollback refuses a finished migration
+([rollback-mechanisms.md](./rollback-mechanisms.md)), and *Keep* after it copies
+new items only.
 `/status` carries what it offers, as each mapping's `endings`: every data type
 with its phase and the presses the door accepts now.
 

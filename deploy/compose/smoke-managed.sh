@@ -4393,6 +4393,13 @@ report_json "people (the migrations with nobody)" "/api/people" '.unassigned | t
 # make the gate an opinion about somebody's .env. What is pinned is that Google
 # is answered for at all.
 report_json "provider accounts (google)" "/api/provider-accounts" '.google.domains | length'
+# THE LIMITS A PERSON READS BEFORE *START* (2026-12-23; workplan 0144 T2).
+#
+# Two of the three hold in the worker, and the api can say them only because
+# compose hands it the same settings, so a unit test cannot know that a running
+# stack answers. The VALUES are not pinned, for the reason above: only that all
+# three are numbers. A setting that is no number answers 500 here.
+report_json "limits before Start" "/api/limits" '[.largestFileBytes, .unfinishedMigrations, .copiedAtOnce] | map(numbers) | length' 3
 # EVERY ADDRESS THIS DEPLOYMENT NEEDS REGISTERED ELSEWHERE (2026-09-01).
 #
 # The owner met `redirect_uri_mismatch` with the correct string nowhere on

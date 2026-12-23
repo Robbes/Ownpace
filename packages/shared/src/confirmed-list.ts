@@ -215,7 +215,8 @@ export interface ConfirmedRow {
   /**
    * What an `older` row waits for: the next pass, or, past its data type's
    * cutover with no press for the table as it is, *Apply the new addresses
-   * here too* (workplan 0168 D5; the screens' review S4); or nothing, for a
+   * here too* (workplan 0168 D5; the screens' review S4), or, once the data
+   * type has ended, its owner keeping it migrating (`ended`); or nothing, for a
    * copy with no version to guard the write (`unguarded`, S1), which neither
    * reaches, or for one whose source changed after the switch (`left`,
    * ADR-0055 decision 6), which no press rewrites. Only with `older`.

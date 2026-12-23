@@ -153,6 +153,10 @@ describe('a data type ended or kept on the appliance', () => {
       expect(ended.lines.some((l) => l.includes(`unscheduled ${MAPPING}`))).toBe(true);
       expect(notify).toHaveBeenCalledTimes(1);
       expect(await migrationStatus(booted.base)).toBe('done');
+      // Finished, it is still answered for: its sharing checklist is worked
+      // now (ADR-0032; 2026-12-23), and nothing else of it is counted.
+      const all = (await (await fetch(`${booted.base}/attention?all=true`)).json()) as { mappings: unknown[] };
+      expect(all.mappings).toEqual([expect.objectContaining({ mappingId: MAPPING, finished: true, sharingOpen: 0 })]);
 
       // Asked again, nothing changes and nothing is said.
       expect((await press(booted.base, 'end', 'file')).body).toMatchObject({ changed: false, phase: 'done' });

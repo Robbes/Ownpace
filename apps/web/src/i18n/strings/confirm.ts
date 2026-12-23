@@ -45,6 +45,12 @@ export const en = {
   'discovery.unlisted.strong.one': 'will not be migrated',
   'discovery.unlisted.strong.many': 'will not be migrated',
   'discovery.unlisted.post': '— nothing on your old server changes.',
+  // Mail in Trash and Spam (2026-12-23): counted, never copied, and said
+  // here. {folders} is each folder's own name with its count.
+  'discovery.leftOut.one': '{count} message stays behind: {folders}.',
+  'discovery.leftOut.many': '{count} messages stay behind: {folders}.',
+  'discovery.leftOut.how':
+    'These folders are not migrated. To bring a message along, move it to another folder in your old account.',
   // Gmail's own count beside ours (the owner, 2026-11-24): All Mail holds
   // every message once, so the Check has a figure no copy can make up.
   'discovery.gmailTotal':
@@ -135,6 +141,17 @@ export const en = {
   'scope.noneListed': 'Nothing listed for this source.',
   'confirm.openConsole': 'Open the migration console',
   'confirm.whatMigrates': 'What migrates',
+  // What this service holds a migration to, before Start (2026-12-23). The
+  // numbers are the server's, never typed here (`LimitsBeforeStart.tsx`).
+  // *Usually*, because a pass somebody starts by hand is not held back.
+  'limits.title': 'Limits',
+  'limits.file': 'A file larger than {size} is not copied. You find it under Failures, and copy it by hand.',
+  'limits.trashAndSpam': 'Mail in Trash and Spam is not copied. Move a message you want to keep to another folder first.',
+  'limits.migrations':
+    'Your organisation can have {n} migrations at once that are not finished. One migration goes from one old account to one new one, so one person can need more than one.',
+  'limits.turns':
+    'Migrations take turns: usually at most {n} at a time for your organisation, fewer when it is busy. The others wait.',
+  'limits.notRead': 'The limits of this service could not be read just now.',
   'confirm.note.active': 'Active. It syncs on its schedule and reports anything that needs you.',
   'confirm.note.cutover': 'In cutover.',
   'confirm.note.done': 'Finished. This migration no longer syncs.',
@@ -331,6 +348,10 @@ export const nl: Record<keyof typeof en, string> = {
   'discovery.unlisted.strong.one': 'wordt niet gemigreerd',
   'discovery.unlisted.strong.many': 'worden niet gemigreerd',
   'discovery.unlisted.post': '— er verandert niets op uw oude server.',
+  'discovery.leftOut.one': '{count} bericht blijft achter: {folders}.',
+  'discovery.leftOut.many': '{count} berichten blijven achter: {folders}.',
+  'discovery.leftOut.how':
+    'Deze mappen worden niet gemigreerd. Wilt u een bericht toch meenemen, verplaats het dan in uw oude account naar een andere map.',
   'discovery.gmailTotal':
     'Gmail telt zelf {count} berichten, zonder Spam en Prullenbak. De verificatie vergelijkt met dit aantal.',
   'discovery.errorWithheld.cell': 'Gestopt op een fout',
@@ -388,6 +409,16 @@ export const nl: Record<keyof typeof en, string> = {
   'scope.noneListed': 'Voor deze bron is hier niets vermeld.',
   'confirm.openConsole': 'Open de migratieconsole',
   'confirm.whatMigrates': 'Wat migreert er',
+  'limits.title': 'Limieten',
+  'limits.file':
+    'Een bestand groter dan {size} wordt niet gekopieerd. U vindt het bij Mislukkingen en kopieert het met de hand.',
+  'limits.trashAndSpam':
+    'E-mail in de prullenbak en in spam wordt niet gekopieerd. Verplaats een bericht dat u wilt houden eerst naar een andere map.',
+  'limits.migrations':
+    'Uw organisatie kan {n} migraties tegelijk hebben die nog niet zijn afgerond. Eén migratie gaat van één oud account naar één nieuw account, dus één persoon kan er meer nodig hebben.',
+  'limits.turns':
+    'Migraties gaan om de beurt: meestal hooguit {n} tegelijk voor uw organisatie, minder als het druk is. De andere wachten.',
+  'limits.notRead': 'De limieten van deze dienst konden nu niet worden gelezen.',
   'confirm.note.active': 'Actief. Er wordt gesynchroniseerd volgens schema en wat uw aandacht nodig heeft wordt gemeld.',
   'confirm.note.cutover': 'In overstap.',
   'confirm.note.done': 'Afgerond. Deze migratie synchroniseert niet meer.',

@@ -107,6 +107,9 @@ uitgenodigd. De Alpha duurt enkele weken.
   doet u in stap 5 hieronder, bij *Waar gaat het naartoe?*: open onder *Waar de kopieën komen*
   de keuze *In een eigen map zetten*, en vul daar *Map* in. Voor bestanden werkt een doelmap
   alleen bij de bestemming *WebDAV* of *Nextcloud*. Twijfelt u? Vraag het ons eerst.
+- **Prullenbak en spam blijven achter.** Ownpace migreert de e-mail in die twee mappen niet. Zit er
+  een bericht tussen dat u wilt houden? Verplaats het dan eerst in uw oude account naar een andere
+  map.
 - **Open links in een browser** zoals Firefox, Safari of Chrome, niet in een chat- of mailapp. Opent een
   link toch in zo'n app? Kies daar dan *Openen in browser*.
 - **U kiest zelf wat er wordt verwijderd.** Verwijdert u iets in uw oude account? Dan blijft de
@@ -132,8 +135,9 @@ uitgenodigd. De Alpha duurt enkele weken.
 5. Kies bij *Migraties* voor *Migratie starten*. De app vraagt stap voor stap wat er mee moet en
    waarheen, en verbindt uw accounts. Koppelt u een Google-account? Doe dat pas als wij hebben
    gemeld dat uw adres op de lijst staat.
-6. Lees het laatste scherm, *Controleren, dan starten*. Er wordt niets gemigreerd voordat u op
-   *Starten* drukt.
+6. Lees het laatste scherm, *Controleren, dan starten*. Daar staat wat er achterblijft, hoe groot
+   een bestand mag zijn, en hoeveel migraties u tegelijk kunt hebben. Er wordt niets gemigreerd
+   voordat u op *Starten* drukt.
 7. Is alles een eerste keer gemigreerd? Kies dan bij de migratie *Verificatie*, en dan *Voer de
    verificatie uit*. Die vergelijkt oud met nieuw, en verandert aan geen van beide iets.
 

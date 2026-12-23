@@ -160,12 +160,12 @@ export const en = {
   // account has two-factor authentication and every Apple Account does. So the
   // hint names the page rather than describing the rule.
   'account.proto.apple.hint':
-    'One Apple Account: mail, calendars, contacts and reminders, whichever you tick.',
+    'One Apple Account: mail, calendars and contacts; most reminders cannot be read.',
   'account.appleAppPassword': 'App-specific password',
   'account.appleAppPassword.hint':
     'Not your Apple Account password: an app-specific password you generate at account.apple.com.',
   'account.appleAppPassword.why':
-    'Apple refuses the account password here by design. Make one at account.apple.com → Sign-In and Security → App-Specific Passwords and paste it. It reaches your mail, calendars, contacts and reminders, and you can revoke it there whenever you like.',
+    'Apple refuses the account password here by design. Make one at account.apple.com → Sign-In and Security → App-Specific Passwords and paste it. It reaches your mail, calendars and contacts, and you can revoke it there whenever you like. Of your reminders it reaches only lists that were never upgraded to the new Reminders (iOS 13 and macOS Catalina and later).',
   // THE EXPORT ARCHIVE (workplan 0116 T1; a migration source since T5/T6).
   // One card for two exports, and the hint has to carry the two things the
   // card name cannot: this is a SNAPSHOT with a date on it, not a live
@@ -908,12 +908,12 @@ export const nl: Record<keyof typeof en, string> = {
   'account.microsoft.tenantId.why':
     'Leeg betekent de eigen instelling van Ownpace, die elk werk-, school- of persoonlijk Microsoft-account accepteert. Een registratie voor één specifieke tenant die naar de verkeerde wordt gestuurd, mislukt met een melding dat de toepassing niet is gevonden, wat op een typefout lijkt, maar het niet is.',
   'account.proto.apple.hint':
-    'Eén Apple-account: e-mail, agenda’s, contacten en herinneringen, wat u aanvinkt.',
+    'Eén Apple-account: e-mail, agenda’s en contacten; de meeste herinneringen zijn onleesbaar.',
   'account.appleAppPassword': 'App-specifiek wachtwoord',
   'account.appleAppPassword.hint':
     'Niet uw Apple-accountwachtwoord: een app-specifiek wachtwoord van account.apple.com.',
   'account.appleAppPassword.why':
-    'Apple weigert het accountwachtwoord hier met opzet. Maak een App-specifieke aan op account.apple.com → Inloggen en beveiliging → App-specifieke wachtwoorden en plak het hier. Het bereikt uw e-mail, agenda’s, contacten en herinneringen, en u kunt het daar altijd weer intrekken.',
+    'Apple weigert het accountwachtwoord hier met opzet. Maak een App-specifieke aan op account.apple.com → Inloggen en beveiliging → App-specifieke wachtwoorden en plak het hier. Het bereikt uw e-mail, agenda’s en contacten, en u kunt het daar altijd weer intrekken. Van uw herinneringen bereikt het alleen lijsten die nooit zijn bijgewerkt naar de nieuwe Herinneringen (iOS 13 en macOS Catalina en later).',
   'account.proto.archive.hint':
     'Een gedownloade Google Takeout- of Apple-export: foto’s en bestanden.',
   'account.archiveProvider': 'Welke export',

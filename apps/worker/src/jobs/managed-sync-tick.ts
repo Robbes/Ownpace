@@ -96,6 +96,7 @@ import {
   defaultScheduleFor,
 } from '@openmig/orchestration/sync-due';
 import { enabledDomainsForMappings } from '@openmig/orchestration/enabled-domains';
+import { DEFAULT_MAX_PASSES_PER_ORGANISATION, passCapFromEnv } from '@openmig/orchestration/pass-caps';
 import {
   FAILURE_WINDOW_MINUTES,
   heldBackByFailures,
@@ -227,13 +228,16 @@ const STALE_RUN_AFTER_MS = 2 * PASS_HARD_LIMIT_MS;
  * "Completed a pass" is `migration_status.completed_at`, and the reason it is
  * the signal and not the row's `state`:
  *
- *  - `markCompleted` is its only writer, and it is called only by a pass that
+ *  - `markCompleted` is what sets it, and it is called only by a pass that
  *    reached the end: not one stopped at its deadline, at a ceiling, by a Pause,
  *    or with a collection it could not list (`run-delta-sync.ts`, "A PAUSED
- *    DOMAIN IS NOT A COMPLETED ONE"). Nothing ever clears it. So a first copy
+ *    DOMAIN IS NOT A COMPLETED ONE"). No pass ever clears it. So a first copy
  *    cut short by the deadline reads empty (its `state` back at `in_progress`),
  *    and a finished one stays set through every later pass: a later pass that
- *    stops at its deadline, or fails, puts the state back, never this.
+ *    stops at its deadline, or fails, puts the state back, never this. One
+ *    press clears it: *Copy everything* on a migration of only the last 90
+ *    days (`reopenFirstCopy`; 2026-12-23), whose older items are a first copy
+ *    like any other and run at the floor until they are in.
  *  - Items that could not be copied do not keep it empty. A pass that parks an
  *    item on the failure queue still reaches the end and is marked completed,
  *    with the item counted in `itemsFailed`. So a migration whose only open
@@ -500,26 +504,9 @@ export { STALE_RUN_AFTER_MS };
  * on migrations per organisation bounds them (0143 T2a).
  */
 export const DEFAULT_MAX_PASSES_IN_FLIGHT = 3;
-export const DEFAULT_MAX_PASSES_PER_ORGANISATION = 2;
-
-/**
- * One cap from its variable: unset or empty is the default. Anything but a
- * whole number of at least 1 stops the tick, naming it, as
- * `MAX_MIGRATIONS_PER_ORGANISATION` stops the api: an operator who wrote `six`
- * believes the machine is held to six, and a cap quietly read as another
- * number is found out by the machine.
- */
-export function passCapFromEnv(name: string, raw: string | undefined, fallback: number): number {
-  if (raw === undefined || raw.trim() === '') return fallback;
-  const n = Number(raw);
-  if (!Number.isInteger(n) || n < 1) {
-    throw new Error(
-      `${name} must be a whole number, at least 1 — got ${JSON.stringify(raw)}. ` +
-        `Leave it unset for the default of ${fallback}.`,
-    );
-  }
-  return n;
-}
+// The organisation's cap is said on *Review and start* too, so the API reads
+// it from the same place (`pass-caps.ts`).
+export { DEFAULT_MAX_PASSES_PER_ORGANISATION, passCapFromEnv };
 
 export interface PassCaps {
   /** Passes at once on this stack. */

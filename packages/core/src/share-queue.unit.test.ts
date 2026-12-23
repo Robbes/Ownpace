@@ -23,6 +23,7 @@ import {
   applyAllOpenShareGrants,
   applyShareGrant,
   applyShareGrantsInFolder,
+  asJudgedNow,
   markShareGrant,
   refreshShareGrants,
   shareGrantHash,
@@ -755,8 +756,9 @@ describe('applyShareGrantsInFolder — one press over one folder (2026-09-19)', 
 });
 
 describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 6, D8)', () => {
-  // Calendars cut over on their own while the files keep running: the
-  // calendar's share is announced now, the files' at their own cutover.
+  // Calendars cut over on their own while the files keep running: the files'
+  // shares wait for the files' own cutover. The calendar's is a person's to
+  // make by hand since 2026-12-23 (below), whatever is cut over.
   const CALENDAR_GRANT: PermissionGrant = {
     subject: 'calendar',
     on: 'Team planning',
@@ -772,73 +774,117 @@ describe('each share waits for its own data type\u2019s cutover (0128 T5, slice 
     raw: '{"type":"user","role":"reader","emailAddress":"bram@example.nl"}',
   };
   const calendarsCutOver = (subject: string) => subject === 'calendar';
+  const filesCutOver = (subject: string) => subject === 'drive_item';
 
   async function rowsOf(ledger: MemoryLedger) {
     await refreshed(ledger, [PERSON_GRANT, SECOND_FILE, CALENDAR_GRANT, LINK_GRANT]);
     return ledger.listShareGrants(TENANT, MAPPING);
   }
 
-  it('one row: a calendar share is applied once the calendars are cut over, a file share is not', async () => {
+  it('one row: a file share waits while only the calendars are cut over, and is applied at the files\u2019 own', async () => {
     const ledger = new MemoryLedger();
-    const rows = await rowsOf(ledger);
+    const file = (await rowsOf(ledger)).find((r) => r.onLabel === 'Plans/q4.docx')!;
     const created: string[] = [];
-    const gated = {
+    const pressed = (isCutOver: (subject: string) => boolean) =>
+      applyShareGrant(
+        {
+          ...deps(ledger),
+          isCutOver,
+          createShare: async (row) => {
+            created.push(row.onLabel);
+            return { ok: true };
+          },
+        },
+        file.id,
+      );
+
+    expect(await pressed(calendarsCutOver)).toEqual({
+      ok: false,
+      code: 'not_cut_over',
+      reason: notCutOverReason(['drive_item']),
+    });
+    expect(created).toEqual([]);
+    expect((await pressed(filesCutOver)).ok).toBe(true);
+    expect(created).toEqual(['Plans/q4.docx']);
+  });
+
+  it('the one-go press is refused whole while the files wait, and applies them at their own cutover', async () => {
+    const ledger = new MemoryLedger();
+    await rowsOf(ledger);
+    const press = (isCutOver: (subject: string) => boolean) =>
+      applyAllOpenShareGrants({ ...deps(ledger), isCutOver, createShare: async () => ({ ok: true }) });
+
+    // The calendar's row is a step for a person, so only the files are named.
+    expect(await press(calendarsCutOver)).toEqual({
+      ok: false,
+      code: 'not_cut_over',
+      reason: notCutOverReason(['drive_item']),
+    });
+    expect(ledger.auditEvents.filter((e) => e.action === 'share.apply_all')).toEqual([]);
+
+    const next = await press(filesCutOver);
+    expect(next).toMatchObject({ ok: true, refused: [], waitingForCutover: 0, leftForChecklist: { links: 1, manual: 1 } });
+    if (next.ok) expect(next.applied.map((r) => r.onLabel).sort()).toEqual(['Plans/q4.docx', 'Projects/budget.xlsx']);
+    const receipt = ledger.auditEvents.find((e) => e.action === 'share.apply_all')!;
+    expect(receipt.detail).toMatchObject({ attempted: 2, applied: 2, waitingForCutover: 0 });
+  });
+
+  /**
+   * A CALENDAR NEVER GOES TO THE FILES' SHARE API (2026-12-23). The one share
+   * API the product speaks takes a path, and a calendar's row was sent to it
+   * with the calendar's name for one: refused by the target every time, one of
+   * the shares an account may create in ten minutes spent on it, and a folder
+   * of that same name shared where there is one. Until workplan 0171 T7 builds
+   * a calendar's own share, a person makes it. A row found before this says
+   * `clean` in the ledger and is judged again when it is read.
+   */
+  it('a calendar\u2019s share never reaches the target, a row stored as clean included', async () => {
+    const ledger = new MemoryLedger();
+    await rowsOf(ledger);
+    await ledger.upsertShareGrants(TENANT, MAPPING, [
+      { grantHash: 'before', subject: 'calendar', onLabel: 'Family', grantee: 'dan@example.org', role: 'write', viaLink: false, raw: '{}', verdict: 'clean', verdictTarget: 'a Nextcloud calendar share with write access' },
+    ]);
+    const asked: string[] = [];
+    const all = {
       ...deps(ledger),
-      isCutOver: calendarsCutOver,
-      createShare: async (row: { onLabel: string }) => {
-        created.push(row.onLabel);
+      isCutOver: () => true,
+      createShare: async (row: ShareGrantRow) => {
+        asked.push(row.onLabel);
         return { ok: true as const };
       },
     };
-
-    const calendar = await applyShareGrant(gated, rows.find((r) => r.subject === 'calendar')!.id);
-    const file = await applyShareGrant(gated, rows.find((r) => r.onLabel === 'Plans/q4.docx')!.id);
-
-    expect(calendar.ok).toBe(true);
-    expect(file).toEqual({ ok: false, code: 'not_cut_over', reason: notCutOverReason(['drive_item']) });
-    expect(created).toEqual(['Team planning']);
-  });
-
-  it('the one-go press applies the data types that are cut over and leaves the rest open for their own', async () => {
-    const ledger = new MemoryLedger();
-    await rowsOf(ledger);
-
-    const press = await applyAllOpenShareGrants({
-      ...deps(ledger),
-      isCutOver: calendarsCutOver,
-      createShare: async () => ({ ok: true }),
+    const calendars = (await ledger.listShareGrants(TENANT, MAPPING)).filter((r) => r.subject === 'calendar');
+    expect(Object.fromEntries(calendars.map((r) => [r.onLabel, r.verdict]))).toEqual({
+      'Team planning': 'manual',
+      Family: 'clean',
     });
 
-    expect(press).toMatchObject({ ok: true, refused: [], waitingForCutover: 2 });
-    if (press.ok) expect(press.applied.map((r) => r.onLabel)).toEqual(['Team planning']);
+    for (const row of calendars) {
+      const outcome = await applyShareGrant(all, row.id);
+      expect(outcome, row.onLabel).toMatchObject({ ok: false, code: 'manual_only' });
+      if (!outcome.ok) expect(outcome.reason).toContain('share this calendar yourself on the new system');
+    }
+    const press = await applyAllOpenShareGrants(all);
+    expect(press).toMatchObject({ ok: true, refused: [], leftForChecklist: { links: 1, manual: 2 } });
+    expect(asked.sort()).toEqual(['Plans/q4.docx', 'Projects/budget.xlsx']);
+    // Both still wait for a person, and are counted as theirs.
     const after = await ledger.listShareGrants(TENANT, MAPPING);
-    expect(after.filter((r) => r.subject === 'drive_item' && !r.viaLink).map((r) => r.state)).toEqual(['open', 'open']);
-    const receipt = ledger.auditEvents.find((e) => e.action === 'share.apply_all')!;
-    expect(receipt.detail).toMatchObject({ attempted: 1, applied: 1, waitingForCutover: 2 });
-
-    // And at the files' own cutover, the next press announces them: once each.
-    const next = await applyAllOpenShareGrants({
-      ...deps(ledger),
-      isCutOver: () => true,
-      createShare: async () => ({ ok: true }),
-    });
-    expect(next).toMatchObject({ ok: true, waitingForCutover: 0 });
-    if (next.ok) expect(next.applied.map((r) => r.onLabel).sort()).toEqual(['Plans/q4.docx', 'Projects/budget.xlsx']);
+    expect(summariseShareGrants(after)).toMatchObject({ open: 3, applied: 2, openManual: 3 });
   });
 
-  it('with none of them cut over, the press is refused whole, naming each data type that waits', async () => {
+  it('a stored row is judged again only towards a person\u2019s step, and said in both languages', async () => {
     const ledger = new MemoryLedger();
-    await rowsOf(ledger);
+    const row = (over: object) => ({ grantHash: JSON.stringify(over), subject: 'calendar', onLabel: 'Family', role: 'read', viaLink: false, raw: '{}', verdict: 'clean' as const, verdictTarget: 'as stored', ...over });
+    await ledger.upsertShareGrants(TENANT, MAPPING, [row({}), row({ subject: 'drive_item' }), row({ subject: 'drive_item', verdict: 'manual' })]);
+    const [calendar, file, theirs] = (await ledger.listShareGrants(TENANT, MAPPING)).map(asJudgedNow);
 
-    const press = await applyAllOpenShareGrants({
-      ...deps(ledger),
-      isCutOver: () => false,
-      createShare: async () => ({ ok: true }),
-    });
-
-    expect(press).toEqual({ ok: false, code: 'not_cut_over', reason: notCutOverReason(['drive_item', 'calendar']) });
-    if (!press.ok) expect(press.reason).toContain("this migration's calendars and files are applied once each is cut over");
-    expect(ledger.auditEvents.filter((e) => e.action === 'share.apply_all')).toEqual([]);
+    expect(calendar).toMatchObject({ verdict: 'manual' });
+    expect(calendar!.verdictTarget).toMatch(/^share this calendar yourself on the new system, read-only/);
+    expect(verdictTargetFor(calendar!, 'nl')).toBe('deel deze agenda zelf op het nieuwe systeem, alleen lezen');
+    // What the table still judges the same is as it was stored, and so is a
+    // row a person was told is theirs.
+    expect([file!.verdict, file!.verdictTarget]).toEqual(['clean', 'as stored']);
+    expect([theirs!.verdict, theirs!.verdictTarget]).toEqual(['manual', 'as stored']);
   });
 
   it('says which data type waits, in its own words; one it cannot place waits for the whole migration', () => {

@@ -19,8 +19,11 @@ that code you are let in to the Alpha at once.
 Ownpace copies your mail, calendars, contacts and files to a European provider. You switch from
 Google or Microsoft at your own pace. Until then Ownpace keeps the copy up to date.
 
-Ownpace is still a trial. It is called the Alpha. Each person in it may recommend one person. They
-tell us that they know you. That is enough: with the code you are let in at once.
+Ownpace is still a trial. It is called the Alpha. The person who recommended you tells us that they
+know you. That is enough: with the code you are let in at once.
+
+During the Alpha, only the people Ownpace let in itself can recommend someone. After the Alpha, you
+can too.
 
 You get an account of your own. The person who recommended you does not see what is in it. They
 will see that the code was used.

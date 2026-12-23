@@ -27,7 +27,7 @@ import {
   passCounts,
   textToKeep,
 } from '@openmig/core';
-import { budgetPauseToReason, HALT_IN_WORDS } from '@openmig/shared';
+import { budgetPauseToReason, HALT_IN_WORDS, isWindowedDomain } from '@openmig/shared';
 import {
   aRunRowForAMigrationGone,
   migrationIsGone,
@@ -985,10 +985,29 @@ export const runDeltaSyncRun = leavesAReference(
           // And one whose last 90 days are not all in yet has not either: its
           // older items wait for the pass that finishes them (workplan 0170).
           if (!pause && unread.length === 0 && held === 0 && !firstCopyOwed) {
-            await withTenant(pool, tenantId, async (db) => {
-              await new PgMigrationStatusStore(db).markCompleted(tenantId, mappingId, domain, result.metrics);
+            const marked = await withTenant(pool, tenantId, async (db) => {
+              const statuses = new PgMigrationStatusStore(db);
+              // A window's end is the end only while the migration is 90 days
+              // only: *Copy everything* may have been pressed while it ran.
+              if (recentOnly && isWindowedDomain(domain)) {
+                return statuses.markWindowCompleted(tenantId, mappingId, domain, result.metrics);
+              }
+              await statuses.markCompleted(tenantId, mappingId, domain, result.metrics);
+              return true;
             });
-            if (unfinishedAtStart.has(domain)) finishedAFirstCopy = true;
+            if (marked && unfinishedAtStart.has(domain)) finishedAFirstCopy = true;
+            if (!marked) {
+              await withTenant(pool, tenantId, async (db) => {
+                await new RunStore(db).logEvent(
+                  tenantId,
+                  runId,
+                  'info',
+                  `${domain}: the last 90 days are in, and Copy everything was pressed while they were ` +
+                    'copied, so the first copy goes on: the next pass copies what is older. Nothing failed.',
+                  { domain },
+                );
+              });
+            }
           } else if (pause) {
             /**
              * The customer's half of the same fact — but only for the ceiling.

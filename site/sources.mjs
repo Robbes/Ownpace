@@ -86,7 +86,11 @@ export const LEAVING = [
       { type: 'task', verdict: 'moves', by: 'google', experimental: true },
       { type: 'photos', verdict: 'limit', by: 'archive', limit: 'takeout', experimental: true },
     ],
-    staysBehind: { family: 'google', items: ['Google Keep', 'Google Sites, Forms', 'Revision history'], except: ['Google Photos'] },
+    staysBehind: {
+      family: 'google',
+      items: ['Trash and Spam', 'Google Keep', 'Google Sites, Forms', 'Revision history'],
+      except: ['Google Photos'],
+    },
     limits: [
       { id: 'gmailDaily', guide: 'google#gmail' },
       { id: 'googleNative', guide: 'google#google-docs' },
@@ -115,6 +119,7 @@ export const LEAVING = [
     staysBehind: {
       family: 'microsoft',
       items: [
+        'Trash and Spam',
         'SharePoint and Teams files',
         'SharePoint extras',
         'Online archive',
@@ -151,7 +156,7 @@ export const LEAVING = [
       { type: 'file', verdict: 'limit', by: 'archive', limit: 'icloudDrive', experimental: true },
       { type: 'photos', verdict: 'limit', by: 'archive', limit: 'appleExport', experimental: true },
     ],
-    staysBehind: null,
+    staysBehind: { family: 'standards', items: ['Trash and Spam'], except: [] },
     limits: [
       { id: 'reminders', guide: 'apple#reminders' },
       { id: 'icloudDrive', guide: 'apple#files' },
@@ -189,15 +194,23 @@ export const LEAVING = [
   {
     id: 'mail',
     tile: '@',
-    cards: ['imap'],
+    // Mail by the IMAP card, calendars and contacts by the CalDAV and CardDAV
+    // cards, which read from a server you leave since alpha.19 (workplan
+    // 0169). The page named the IMAP card alone, and said the other two do
+    // not move (2026-12-23).
+    cards: ['imap', 'caldav', 'carddav'],
     rows: [
       { type: 'email', verdict: 'moves', by: 'imap', experimental: false },
-      { type: 'calendar', verdict: 'no', limit: 'imapOnlyMail' },
-      { type: 'contact', verdict: 'no', limit: 'imapOnlyMail' },
+      { type: 'calendar', verdict: 'limit', by: 'caldav', limit: 'ownAddresses', experimental: true },
+      { type: 'contact', verdict: 'limit', by: 'carddav', limit: 'ownAddresses', experimental: true },
     ],
-    staysBehind: null,
-    limits: [{ id: 'imapOnlyMail', guide: 'imap#what-moves' }],
-    steps: [{ card: 'imap', kind: 'password' }],
+    staysBehind: { family: 'imap', items: ['Trash and Spam'], except: [] },
+    limits: [{ id: 'ownAddresses', guide: 'dav#caldav-source' }],
+    steps: [
+      { card: 'imap', kind: 'password' },
+      { card: 'caldav', kind: 'password' },
+      { card: 'carddav', kind: 'password' },
+    ],
     typical: ['email'],
     from: 'other',
   },

@@ -34,12 +34,13 @@ It is meant for trying destinations with your current data before you decide. Ma
 - **The migration page shows a chip, Last 90 days**, beside its stage. Once the 90 days are in, its stage reads **Kept in step**, and the line under it **Kept in step for the last 90 days.**
 - **A deletion in a calendar.** While a migration copies only the last 90 days, an event deleted at a calendar server reaches **Deletions** only when it is in the source's bin. After **Copy everything**, deletions are reported as for any migration.
 - **No switch-over.** A migration of only the last 90 days is not switched over: on its page, **Finish** reads **After Copy everything**. Switching over is for a migration that has copied everything.
+- **No mail that the first copy is done.** We send that mail when a migration that copies everything has finished its first copy: here, after **Copy everything**, once the older items are in. Its report says that it holds only the last 90 days.
 
 ## Copy everything {#copy-everything}
 
 When you have chosen a destination, open that migration's page and press **Copy everything**. It asks once: **Copy everything older too? What is there stays.** Press **Copy everything** again to go ahead.
 
-- The migration does not start over. Its next pass copies the older items; what is already at the destination stays as it is, and nothing is copied twice.
+- The migration does not start over. Its next pass copies the older items; what is already at the destination stays as it is, and nothing is copied twice. Until they are in, its stage reads **Copying** again.
 - Then it goes on as any migration of everything: kept in step, checked, and switched over under **Finish** when you are ready.
 - There is no way back. A migration of everything does not become one of only the last 90 days; for that, start a new migration.
 

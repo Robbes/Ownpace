@@ -55,12 +55,13 @@ person types an address and a password and nothing else. The credential is an
 two-factor account's own password is refused by IMAP, CalDAV and CardDAV by design — see
 [`apple-setup.md`](apple-setup.md).
 
-What migrates: messages as **verbatim RFC822 bytes**, the folder tree, and the four flags the
-engines map (`$seen`, `$flagged`, `$draft`, `$answered` — the last one absent from the Graph
-source, omitted rather than guessed). Idempotent on Message-ID: a re-run copies nothing
-twice, even after a wiped ledger. Trash and Junk are **left behind by default**
-(`excludeSpecialUse`; set `[]` to take them), while the trash is still read as deletion
-evidence. Gmail: labels arrive as folders; Starred and Important are dropped by attribute, and All
+What migrates: messages as **verbatim RFC822 bytes**, the folder tree, and the seven marks the
+engines map (`$seen`, `$flagged`, `$draft`, `$answered`, `$forwarded`, `$junk`, `$notjunk`; the
+Graph source gives the first three, and the others are omitted rather than guessed). Idempotent
+on Message-ID: a re-run copies nothing twice, even after a wiped ledger. Trash and Junk are
+**left behind by default** (`excludeSpecialUse`; set `[]` to take them), while the trash is still
+read as deletion evidence. *Review and start* says how much stays behind, and in which folders
+(2026-12-23). Gmail: labels arrive as folders; Starred and Important are dropped by attribute, and All
 Mail is read last into **Archive** (the destination's own archive folder: by role on JMAP, by
 `\Archive` on IMAP), so it adds only label-less archived mail; a multi-label
 message is copied once (first folder seen) and is not reported as a move. A name the
@@ -83,7 +84,8 @@ Not (yet) migrated:
   list** is refused as a mapping outright: it has no message store, and a "successful,
   empty migration" is the lie that refusal prevents (workplan 0027; manual runbook for the
   definition + members).
-- ⛔ **Category/label colours and non-flag keywords** — only the four mapped flags travel.
+- ⛔ **Category/label colours and other keywords**, a mail program's own tags among them — only
+  the seven mapped marks travel.
 
 ## Calendars
 
@@ -161,7 +163,9 @@ with **no button at all**. Google and Microsoft carry a consent screen; Apple pu
 OAuth scope for Mail, Calendar, Contacts, Reminders or iCloud Drive to anybody outside
 Apple, so there is nothing for a button to do and the connection is an address and an
 app-specific password. It carries **four faces — mail, calendars, contacts and reminders**
-— and refuses the fifth with a reason rather than a `?` (see Files). Calendars and contacts
+— and refuses the fifth with a reason rather than a `?` (see Files). Of the reminders only a
+list that was never upgraded can be read: since iOS 13 and macOS Catalina, an upgraded list is
+read by Apple's own apps only. Calendars and contacts
 sit on **two different hosts** (`caldav.icloud.com`, `contacts.icloud.com`), and iCloud
 partitions accounts across hundreds of hosts, answering the home set with an absolute URL
 naming yours — which is why every DAV href is normalised host-preservingly (0115 T1).
@@ -241,7 +245,9 @@ update/conflict/adoption behaviour as calendars, incremental sync, and `reported
 evidence with the owner-decided `apply`. From Microsoft 365 too since 2026-12-23: a contact
 deleted there is named by the change feed and goes to the Deletions queue, where before it arrived
 as a card named *Unknown*. From Microsoft 365, a copy made before 2026-09-23 picks up the update
-path as under Calendars.
+path as under Calendars. Microsoft gives fields rather than a card, and the card is made of the
+name, phone numbers, email and postal addresses, company, department, job title, birthday, notes,
+categories and photo; no other field comes across.
 
 Not (yet) migrated:
 - 🚫 **Distribution lists / contact groups as mappings** — same refusal and reason as
@@ -297,10 +303,12 @@ size and the server's limit, and waits for a person.
 **The largest file, on managed: 10 GB** (`LARGEST_FILE_MB`). A pass may run an
 hour and a file is copied in one go, so a listed file larger than that is refused before a byte is
 read, and parked for a person with a sentence that names the file and its size and says to copy it
-by hand. The Failures page files it as *too large*. A file under that limit can still be too slow
-for a pass, over a slow connection: once three passes ended while it was being copied, each after
-half an hour of it or more, it is not started again and is parked the same way. *Try again* gives
-it three more. The appliance has no such limit, and no runner that ends a pass.
+by hand. The Failures page files it as *too large*. *Review and start* says the limit before a
+migration starts, with how many migrations an organisation may have (`GET /api/limits`). A file
+under that limit can still be too slow for a pass, over a slow connection: once three passes ended
+while it was being copied, each after half an hour of it or more, it is not started again and is
+parked the same way. *Try again* gives it three more. The appliance has no such limits, and no
+runner that ends a pass.
 
 **Not a source, and it is a measured no rather than a `?`: iCloud Drive** (`apple`,
 workplan 0115). Apple publishes **no API for iCloud Drive — to anyone**, not just to us:
@@ -446,7 +454,9 @@ rather than as one row:
   mails third parties), tick it off as done by hand, or skip it deliberately. Applies are
   gated behind cutover, link shares are never auto-recreated, the grantee address is
   confirmed by a person, and every settled row keeps who decided and when. Targets
-  without a share API keep their rows as manual steps, said per row.
+  without a share API keep their rows as manual steps, said per row, and so does a shared
+  calendar on every target: the one share API this product speaks takes files and folders
+  (workplan 0171 T7 plans a calendar's own).
 - 🔁 **The sharing state is inventoried first** (§14.2, workplan 0029): every
   grant in the source's own words (`raw`, verbatim), link-grants flagged apart from
   person-grants (`viaLink` — "anyone with the link can edit" is the one to catch before

@@ -48,7 +48,7 @@ import {
   newAddressFor,
   spentTheLimit,
 } from '@openmig/shared';
-import { mapGrant, type ReportLanguage } from './permission-map.ts';
+import { mapGrant, type PermissionMapping, type ReportLanguage } from './permission-map.ts';
 
 /**
  * A grant's identity across rescans: what it is on, who holds it, at what
@@ -92,7 +92,7 @@ export function shareGrantRowFrom(grant: PermissionGrant): {
     viaLink: grant.viaLink === true,
     raw: grant.raw,
     verdict: mapping.verdict,
-    verdictTarget: mapping.note ? `${mapping.target} — ${mapping.note}` : mapping.target,
+    verdictTarget: storedLine(mapping),
     // Where the source says it sits (workplan 0123 T4), carried through
     // UNCHANGED and never defaulted. A source that did not say leaves these
     // absent all the way to the column, so the queue lists that row on its own
@@ -107,6 +107,37 @@ export function shareGrantRowFrom(grant: PermissionGrant): {
   };
 }
 
+/** What the table says of a grant, as the row stores it: the target with its note. */
+const storedLine = (m: PermissionMapping): string => (m.note ? `${m.target} — ${m.note}` : m.target);
+
+type RowFacts = Pick<ShareGrantRow, 'subject' | 'onLabel' | 'grantee' | 'role' | 'viaLink' | 'raw'>;
+
+/** The grant a stored row was made from, as far as the table reads one. */
+const grantOf = (row: RowFacts): PermissionGrant => ({
+  // The row stores the subject as plain text; mapGrant only compares it.
+  subject: row.subject as PermissionSubject,
+  on: row.onLabel,
+  ...(row.grantee ? { grantee: row.grantee } : {}),
+  role: row.role,
+  viaLink: row.viaLink,
+  raw: row.raw,
+});
+
+/**
+ * A stored row with the verdict the table gives it NOW.
+ *
+ * A row's verdict is written when it is first found and a rescan leaves it, so
+ * a calendar's row found before 2026-12-23 still says `clean`, and a press
+ * would send it to a share API that only takes files. Whatever applies, counts
+ * or shows rows reads them through here. Only ever towards `manual`: a row a
+ * person was told is theirs is not taken over because the table changed.
+ */
+export function asJudgedNow(row: ShareGrantRow): ShareGrantRow {
+  if (row.verdict === 'manual') return row;
+  const now = mapGrant(grantOf(row));
+  return now.verdict === 'clean' ? row : { ...row, verdict: now.verdict, verdictTarget: storedLine(now) };
+}
+
 /**
  * The line under a checklist row, in the reader's language (UX sweep,
  * 2026-10-17).
@@ -118,25 +149,11 @@ export function shareGrantRowFrom(grant: PermissionGrant): {
  * stored line is left as it is, because `applyShareGrant`'s manual-only
  * refusal quotes it.
  *
- * The verdict cannot differ from the stored one: mapGrant decides it from the
- * same facts, and the language never touches it.
+ * The language never touches the verdict, and a row whose stored verdict the
+ * table no longer gives is served as the table has it (`asJudgedNow`).
  */
-export function verdictTargetFor(
-  row: Pick<ShareGrantRow, 'subject' | 'onLabel' | 'grantee' | 'role' | 'viaLink' | 'raw'>,
-  lang: ReportLanguage,
-): string {
-  return mapGrant(
-    {
-      // The row stores the subject as plain text; mapGrant only compares it.
-      subject: row.subject as PermissionSubject,
-      on: row.onLabel,
-      ...(row.grantee ? { grantee: row.grantee } : {}),
-      role: row.role,
-      viaLink: row.viaLink,
-      raw: row.raw,
-    },
-    lang,
-  ).target;
+export function verdictTargetFor(row: RowFacts, lang: ReportLanguage): string {
+  return mapGrant(grantOf(row), lang).target;
 }
 
 export interface RefreshShareGrantsDeps {
@@ -231,7 +248,7 @@ export function summariseShareGrants(
     applied: rows.filter((r) => r.state === 'applied').length,
     doneManual: rows.filter((r) => r.state === 'done_manual').length,
     skipped: rows.filter((r) => r.state === 'skipped').length,
-    openManual: rows.filter((r) => r.state === 'open' && r.verdict === 'manual').length,
+    openManual: rows.filter((r) => r.state === 'open' && asJudgedNow(r).verdict === 'manual').length,
   };
 }
 
@@ -338,7 +355,7 @@ async function findOpenRow(
         ' — a settled checklist item stays settled.',
     };
   }
-  return { ok: true, row };
+  return { ok: true, row: asJudgedNow(row) };
 }
 
 async function audit(
@@ -711,7 +728,7 @@ export async function applyAllOpenShareGrants(deps: ApplyShareDeps): Promise<
   ApplyAllOutcome | { ok: false; code: 'not_cut_over'; reason: string }
 > {
   const rows = await deps.ledger.listShareGrants(deps.tenantId, deps.mappingId);
-  const open = rows.filter((r) => r.state === 'open');
+  const open = rows.filter((r) => r.state === 'open').map(asJudgedNow);
   const links = open.filter((r) => r.viaLink).length;
   const manual = open.filter((r) => !r.viaLink && r.verdict !== 'clean').length;
   const addressable = open.filter((r) => !r.viaLink && r.verdict === 'clean');
@@ -860,7 +877,7 @@ export async function applyShareGrantsInFolder(
   }
 
   const inFolder = new Set(group.rowIds);
-  const open = rows.filter((r) => inFolder.has(r.id) && r.state === 'open');
+  const open = rows.filter((r) => inFolder.has(r.id) && r.state === 'open').map(asJudgedNow);
   const links = open.filter((r) => r.viaLink).length;
   const manual = open.filter((r) => !r.viaLink && r.verdict !== 'clean').length;
   const candidates = open.filter((r) => !r.viaLink && r.verdict === 'clean');

@@ -54,6 +54,15 @@ vi.mock('../services/platform-service', () => ({
   fetchPlatformPause: vi.fn().mockResolvedValue({ held: true, since: '2026-09-27T09:00:00Z' }),
 }));
 
+// What this deployment holds a migration to, as the server answers it.
+vi.mock('../services/limits-service', () => ({
+  fetchServiceLimits: vi.fn().mockResolvedValue({
+    largestFileBytes: 10 * 1024 ** 3,
+    unfinishedMigrations: 12,
+    copiedAtOnce: 2,
+  }),
+}));
+
 import { AxiosError, AxiosHeaders } from 'axios';
 import { ConfirmMigration } from './ConfirmMigration.tsx';
 import { SCOPE_MANIFEST } from '@openmig/shared';
@@ -124,6 +133,20 @@ describe('ConfirmMigration (0013 T6)', () => {
     await waitFor(() => expect(mappingApi.start).toHaveBeenCalledWith('m1'));
     await waitFor(() => expect(onStarted).toHaveBeenCalled());
   });
+  // Said only when they were met until 2026-12-23: a file over the limit in
+  // *Failures*, one migration too many as a refusal, a turn waited for not at all.
+  it('says the limits before Start, the numbers the server’s and only for what it carries', async () => {
+    renderWithClient(<ConfirmMigration mappingId="m1" onStarted={vi.fn()} />);
+
+    const list = within((await screen.findByRole('heading', { name: 'Limits' })).closest('section')!);
+    expect(list.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      STRINGS.en['limits.trashAndSpam'],
+      STRINGS.en['limits.migrations'].replace('{n}', '12'),
+      STRINGS.en['limits.turns'].replace('{n}', '2'),
+    ]);
+    expect(mappingApi.start).not.toHaveBeenCalled();
+  });
+
   it('starts with no extra click when nothing will be refused', async () => {
     // The quiet case, pinned FIRST so the gate below cannot be mistaken for a
     // new hoop in front of every migration. The default discovery mock carries
@@ -192,7 +215,7 @@ describe('ConfirmMigration (0013 T6)', () => {
 
     const rows = within(await screen.findByRole('region', { name: STRINGS.en['scope.title'] }));
     expect(await rows.findByText(/Events, repeating ones included/)).toBeInTheDocument();
-    expect(rows.queryByText(/Every folder, Sent, Drafts and Archive included/)).not.toBeInTheDocument();
+    expect(rows.queryByText(/Every folder but Trash and Spam/)).not.toBeInTheDocument();
     expect(rows.queryByText('Mail without a message identifier')).not.toBeInTheDocument();
     expect(rows.queryByText('Google-native files')).not.toBeInTheDocument();
     // What is true whatever was ticked stays: what does not migrate from Google.

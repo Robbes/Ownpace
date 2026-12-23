@@ -55,6 +55,8 @@ personally. The Alpha lasts a few weeks.
   folder. You do this in step 5 below, on *Where does it go?*: under *Where the copies land*, open
   *Put it in a folder of its own*, and fill in *Folder* there. For files, a target folder only
   works with the destination *WebDAV* or *Nextcloud*. Unsure? Ask us first.
+- **Trash and spam stay behind.** Ownpace does not copy the mail in those two folders. Is there a
+  message among it that you want to keep? Then first move it to another folder in your old account.
 - **Open links in a browser** such as Firefox, Safari or Chrome, not in a chat or mail app. If a link opens
   in such an app anyway, choose *Open in browser* there.
 - **You choose what is deleted.** Do you delete something in your old account? Then the copy at
@@ -79,7 +81,8 @@ personally. The Alpha lasts a few weeks.
 5. Under *Migrations*, choose *Start a migration*. The app asks step by step what goes and where,
    and connects your accounts. Connecting a Google account? Only do that once we have told you
    your address is on the list.
-6. Read the last screen, *Check, then start*. Nothing is copied before you press *Start*.
+6. Read the last screen, *Check, then start*. It says what stays behind, how large a file may be,
+   and how many migrations you can have at once. Nothing is copied before you press *Start*.
 7. Has everything been copied once? Then choose *Check* on the migration, then *Run the check*.
    It compares old with new, and changes nothing on either side.
 

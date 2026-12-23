@@ -19,13 +19,29 @@
  *  - claimed with no channel too, so a channel switched on later does not
  *    tell anyone then about today.
  *
+ * And since 2026-12-23, when the mail went out as *everything has arrived*
+ * for a migration of only the last 90 days, and over items that could not be
+ * copied:
+ *
+ *  - Dora's migration copies only the last 90 days, and they are in: nothing,
+ *    and the claim stays open, so the one mail is not spent on three months;
+ *  - broadened (*Copy everything*), its older items are still coming: nothing;
+ *  - the pass that finishes them: the one mail, with everything of theirs
+ *    counted.
+ *
  * PGlite as `app_user`, under row security, with the managed tables.
  */
 
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';
-import { pgliteDriver, runMigrations, type LedgerDriver } from '@openmig/ledger';
+import { PgMigrationStatusStore, pgliteDriver, runMigrations, withTenant, type LedgerDriver } from '@openmig/ledger';
 import { runManagedMigrations } from '@openmig/managed';
-import type { NotificationLocale, NotificationMessage } from '@openmig/shared';
+import {
+  asMappingId,
+  asTenantId,
+  WINDOWED_DOMAINS,
+  type NotificationLocale,
+  type NotificationMessage,
+} from '@openmig/shared';
 import { announceFirstCopy } from './the-first-copy-email.ts';
 
 // UUID family 0154e700-…, unused elsewhere in the repo.
@@ -38,9 +54,11 @@ const ANNA_CAL = U('32');
 const BRAM_MAIL = U('33');
 const LOOSE = U('34');
 const CARL_MAIL = U('35');
+const DORA_MAIL = U('36');
 const ANNA = U('41');
 const BRAM = U('42');
 const CARL = U('43');
+const DORA = U('44');
 
 let driver: LedgerDriver;
 
@@ -67,6 +85,14 @@ const arrived = (mappingId: string, domain: string) =>
      VALUES ($1,$2,$3,'completed', now())
      ON CONFLICT (tenant_id, mapping_id, domain) DO UPDATE SET completed_at = now(), state = 'completed'`,
     [TENANT, mappingId, domain],
+  );
+
+/** `count` items of one data type in one state, as a pass leaves them. */
+const items = (mappingId: string, domain: string, status: string, count: number) =>
+  q(
+    `INSERT INTO item (tenant_id, mapping_id, domain, collection, natural_key, natural_key_hash, status)
+     SELECT $1, $2, $3, 'c', $4 || n, $6 || $3 || $4 || n, $4 FROM generate_series(1, $5::int) n`,
+    [TENANT, mappingId, domain, status, count, `${mappingId}:`],
   );
 
 const claimedAt = async (personId: string) =>
@@ -106,6 +132,7 @@ beforeAll(async () => {
     [BRAM_MAIL, 'email'],
     [LOOSE, 'email'],
     [CARL_MAIL, 'email'],
+    [DORA_MAIL, 'email'],
   ] as const) {
     await q(
       `INSERT INTO mailbox_mapping (id, tenant_id, source_mailbox_id, status, name) VALUES ($1,$2,$3,'active',$4)`,
@@ -134,14 +161,26 @@ beforeAll(async () => {
   }
   await q(
     `INSERT INTO person (id, tenant_id, display_name)
-     VALUES ($1,$2,'Anna Jansen'), ($3,$2,'Bram de Vries'), ($4,$2,'Carl Smit')`,
-    [ANNA, TENANT, BRAM, CARL],
+     VALUES ($1,$2,'Anna Jansen'), ($3,$2,'Bram de Vries'), ($4,$2,'Carl Smit'), ($5,$2,'Dora Visser')`,
+    [ANNA, TENANT, BRAM, CARL, DORA],
   );
+  // Dora tries a destination with their fresh data (workplan 0170), contacts too.
+  await q(
+    `UPDATE mailbox_mapping
+        SET source_config_override = '{"userId":"42","recentOnly":{"days":90,"anchor":"2026-11-24T10:00:00.000Z"}}'::jsonb
+      WHERE id = $1`,
+    [DORA_MAIL],
+  );
+  await q(`INSERT INTO scope_selection (tenant_id, mapping_id, domain, included) VALUES ($1,$2,'contact',true)`, [
+    TENANT,
+    DORA_MAIL,
+  ]);
   for (const [mapping, who] of [
     [ANNA_MAIL, ANNA],
     [ANNA_CAL, ANNA],
     [BRAM_MAIL, BRAM],
     [CARL_MAIL, CARL],
+    [DORA_MAIL, DORA],
   ] as const) {
     await q('INSERT INTO person_migration (mapping_id, person_id, tenant_id) VALUES ($1,$2,$3)', [mapping, who, TENANT]);
   }
@@ -167,16 +206,28 @@ describe('the first-copy email, once per person (0154 T7)', () => {
     expect(await claimedAt(ANNA)).toBeNull();
   });
 
-  it('sends one mail once everything has arrived: to the owners and admins, in the organisation’s language', async () => {
+  it('sends one mail once all of theirs is in: to the owners and admins, in the organisation’s language, counted', async () => {
+    await items(ANNA_MAIL, 'email', 'copied', 1200);
+    await items(ANNA_MAIL, 'email', 'updated', 30);
+    await items(ANNA_MAIL, 'email', 'failed', 2);
+    await items(ANNA_MAIL, 'email', 'left_behind', 1);
+    await items(ANNA_CAL, 'calendar', 'copied', 7);
+    await items(ANNA_CAL, 'calendar', 'adopted', 4);
+    // Another person's, which this mail must not count.
+    await items(BRAM_MAIL, 'email', 'copied', 9);
     await arrived(ANNA_CAL, 'calendar');
     expect(await announceFirstCopy(driver, TENANT, ANNA_CAL, channel)).toBe('sent');
     expect(sent).toHaveLength(1);
     const [mail] = sent;
     expect([...mail!.to].sort()).toEqual(['admin@example.invalid', 'owner@example.invalid']);
     expect(mail!.locale).toBe('nl');
-    expect(mail!.message.subject).toBe('Ownpace — alles is aangekomen');
+    expect(mail!.message.subject).toBe('Ownpace — de eerste kopie is klaar');
     expect(mail!.message.body).toContain('Persoon: Anna Jansen');
-    expect(mail!.message.body).toContain('Alles is aangekomen: e-mail en agenda.');
+    // Failed and left behind by a decision are both *not copied*.
+    expect(mail!.message.body).toContain(
+      'Dit is aangekomen:\n  - e-mail: 1.230 (3 konden niet mee)\n  - agenda: 7 (4 ongemoeid gelaten)\n',
+    );
+    expect(mail!.message.body).toContain('Wat niet mee kon, en waarom, staat in het rapport');
     // On Free, outside the alpha, what keeping in step means (0157 T5).
     expect(mail!.message.body).toContain('Op Gratis is dat één ronde per dag.');
     expect(await claimedAt(ANNA)).not.toBeNull();
@@ -213,7 +264,60 @@ describe("the first-copy email at Free's pace (0157 T5)", () => {
     vi.stubEnv('OWNPACE_STAGE', 'alpha');
     await arrived(CARL_MAIL, 'email');
     expect(await announceFirstCopy(driver, TENANT, CARL_MAIL, channel)).toBe('sent');
-    expect(sent[0]!.message.body).toContain('Alles is aangekomen: e-mail.');
+    expect(sent[0]!.message.body).toContain('Dit is aangekomen:\n  - e-mail: 0\n');
     expect(sent[0]!.message.body).not.toContain('één ronde per dag');
+  });
+});
+
+describe('a migration of only the last 90 days, and what a person hears when the rest is copied (2026-12-23)', () => {
+  const statuses = <T>(work: (store: PgMigrationStatusStore) => Promise<T>) =>
+    withTenant(driver, TENANT, (db) => work(new PgMigrationStatusStore(db)));
+  /** What the managed pass marks a window with (`run-delta-sync.ts`). */
+  const windowIsIn = () => statuses((s) => s.markWindowCompleted(asTenantId(TENANT), asMappingId(DORA_MAIL), 'email'));
+  const rows = () =>
+    q(`SELECT domain, state, completed_at IS NULL AS open FROM migration_status WHERE mapping_id = $1 ORDER BY domain`, [
+      DORA_MAIL,
+    ]);
+
+  it('says nothing while it holds only the last 90 days, and keeps the one mail for later', async () => {
+    await statuses((s) => s.initDomainStatus(asTenantId(TENANT), asMappingId(DORA_MAIL), 'email'));
+    expect(await windowIsIn()).toBe(true);
+    await arrived(DORA_MAIL, 'contact');
+    expect(await rows()).toEqual([
+      { domain: 'contact', state: 'completed', open: false },
+      { domain: 'email', state: 'completed', open: false },
+    ]);
+    expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('not_yet');
+    expect(sent).toEqual([]);
+    expect(await claimedAt(DORA)).toBeNull();
+  });
+
+  it('says nothing once it is broadened either: the older items are still coming', async () => {
+    // What *Copy everything* writes: the setting off the row, and the first
+    // copy of what a window applied to open again. Contacts were copied whole.
+    await q(`UPDATE mailbox_mapping SET source_config_override = '{"userId":"42"}'::jsonb WHERE id = $1`, [DORA_MAIL]);
+    await statuses((s) => s.reopenFirstCopy(asTenantId(TENANT), asMappingId(DORA_MAIL), WINDOWED_DOMAINS));
+    const broadened = [
+      { domain: 'contact', state: 'completed', open: false },
+      { domain: 'email', state: 'in_progress', open: true },
+    ];
+    expect(await rows()).toEqual(broadened);
+    // A pass still copying the window as it was pressed ends after it, and
+    // does not call the first copy done.
+    expect(await windowIsIn()).toBe(false);
+    expect(await rows()).toEqual(broadened);
+    expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('not_yet');
+    expect(sent).toEqual([]);
+    expect(await claimedAt(DORA)).toBeNull();
+  });
+
+  it('says it once, when the pass that copies the rest is done', async () => {
+    await items(DORA_MAIL, 'email', 'copied', 5000);
+    await arrived(DORA_MAIL, 'email');
+    expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('sent');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.message.body).toContain('Persoon: Dora Visser');
+    expect(sent[0]!.message.body).toContain('  - e-mail: 5.000\n  - contacten: 0\n');
+    expect(await announceFirstCopy(driver, TENANT, DORA_MAIL, channel)).toBe('already');
   });
 });

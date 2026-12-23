@@ -68,7 +68,7 @@ import { mailSourceSideCount, withTheSourceSideCount, type OpenedWithCount, type
 import { discoverDomains, type DomainDiscoveryTask, type DomainDiscoveryOutcome } from './discovery.ts';
 import { log, metrics as registry, MAX_ITEM_ATTEMPTS, type PassMetrics } from '@openmig/shared';
 import { domainFailedEvent, recordAppEvent } from '@openmig/shared';
-import { DISCOVERY_DOMAINS, DOMAIN_CONFIG_KEY } from '@openmig/shared';
+import { DISCOVERY_DOMAINS, DOMAIN_CONFIG_KEY, mailFolderLeftOut, type MailFolder } from '@openmig/shared';
 import { sourceStillDecides, type PassPhases, type PathPhaseOf, type SourceAuthority } from '@openmig/shared';
 import type { CursorStore, PassWindow } from '@openmig/shared';
 import { discoveryWindowFor, planWindow, runWithWindow, type WindowedResult } from './recent-window-pass.ts';
@@ -1236,6 +1236,11 @@ export async function discoverAllDomains(
             itemBytes,
             // A 90-day migration counts its window (workplan 0170 §3.2).
             ...((window) => (window ? { window } : {}))(discoveryWindowFor(domain, config.recentOnly)),
+            // Mail in Trash and Spam is counted apart, as the pass leaves it
+            // behind: by the mapping file's own answer where it has one.
+            ...(domain === 'email'
+              ? { isExcluded: (folder: unknown) => mailFolderLeftOut(folder as MailFolder, config.excludeSpecialUse) }
+              : {}),
             ...(sourceKeys
               ? {
                   onNaturalKey: (item: unknown) => {

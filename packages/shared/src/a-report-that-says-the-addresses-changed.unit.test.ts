@@ -80,6 +80,25 @@ describe('Addresses changed', () => {
     expect(said.lines[1]!.nl).not.toContain('volgende ronde');
   });
 
+  it('sends nobody to a press that does nothing: a data type that ended says so, and what to choose first', () => {
+    const lineOf = (older: number) =>
+      addressChangesSaid({
+        rows: 1,
+        digest: 'd'.repeat(64),
+        byDomain: [{ domain: 'contact', changed: 4, older, unguarded: 0, waitsFor: 'ended' }],
+      }).lines[1]!;
+    expect(lineOf(2)).toEqual({
+      en:
+        'Contacts: 4 copies carry a new address. 2 keep the old address: this data type has ended here, so no pass ' +
+        'changes them. To change them, choose Keep migrating contacts on the Finish page first.',
+      nl:
+        'Contacten: 4 kopieën hebben een nieuw adres. 2 houden het oude adres: dit gegevenstype is hier beëindigd, dus ' +
+        'geen ronde wijzigt ze nog. Kies eerst Contacten blijven migreren op de pagina Afronden om ze te wijzigen.',
+    });
+    expect(lineOf(1).en).toContain('1 keeps the old address: this data type has ended here, so no pass changes it.');
+    expect(lineOf(1).nl).toContain('1 houdt het oude adres: dit gegevenstype is hier beëindigd, dus geen ronde wijzigt die nog.');
+  });
+
   it('says the copies that keep the old address, with no safe way to update them, apart from those that wait', () => {
     const said = addressChangesSaid({
       rows: 1,

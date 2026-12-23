@@ -206,6 +206,7 @@ export const COPY = {
       experimentalWhy: 'Built, but needs more testing against a real account of this kind. Keep your old account and check what arrives.',
       staysBehind: 'Stays behind:',
       staysBehindItems: {
+        'Trash and Spam': 'mail in Trash and Spam (move a message to another folder and it comes along)',
         'Google Keep': 'Google Keep',
         'Google Sites, Forms': 'Google Sites and Forms',
         'Revision history': 'a document’s earlier versions',
@@ -236,7 +237,7 @@ export const COPY = {
         otherMailboxes:
           '<em>Connect with Microsoft</em> reads the mailbox of the person who signs in. To move other people’s mailboxes as an administrator, your organisation registers an app of its own. A shared mailbox needs one too, and no real shared mailbox has been copied that way yet.',
         reminders:
-          'Reminders arrive as tasks, so your new home must keep task lists, as Soverin and Nextcloud do. A CalDAV server that keeps only calendars refuses them, task by task.',
+          'Most reminders cannot be read: since iOS 13 and macOS Catalina, Apple keeps an upgraded list where only its own apps can read it. A list that was never upgraded arrives as tasks, so your new home must keep task lists, as Soverin and Nextcloud do. A CalDAV server that keeps only calendars refuses them, task by task.',
         icloudDrive:
           'Apple offers no way into iCloud Drive for anyone outside Apple, so its files cannot be read from the account. They come through Apple’s own export, which you ask Apple for and put in your new home’s files. Turn Advanced Data Protection off first, or Apple leaves them out.',
         appleExport:
@@ -245,7 +246,8 @@ export const COPY = {
           'Dropbox Paper docs have no file to copy. They arrive exported, as Markdown or HTML, whichever you choose. Sharing, file requests and version history stay behind.',
         boxTrash:
           'Ownpace reads your Box trash to tell a file you deleted from one that only went missing. If your organisation turned the trash off, deletions are only listed for you to do by hand. Sharing, collaborations, comments, tasks, version history and web links stay behind.',
-        imapOnlyMail: 'Over IMAP only mail is read. Calendars and contacts on a mail account are not.',
+        ownAddresses:
+          'A mail provider keeps your calendars and contacts apart from your mail, at addresses of their own (CalDAV and CardDAV). Ownpace reads them there, where your provider offers that: ask it for those addresses. You add each as an account beside your mail.',
       },
       stepsTitle: 'What you will do',
       stepKind: {
@@ -276,6 +278,8 @@ export const COPY = {
         dropbox: 'Sign in with Dropbox and allow Ownpace to read your files.',
         box: 'Someone creates an app in Box’s developer console, a Box administrator authorises it once, and you enter its client id and secret with the numeric id of the account you leave.',
         imap: 'Enter your mail server’s address and your password, or an app password if your provider uses those.',
+        caldav: 'For your calendars, enter the CalDAV address your provider gives you, with your user name and that password.',
+        carddav: 'For your contacts, do the same with its CardDAV address.',
       },
       // Below the steps, on every page a grant link can serve (workplan 0174, alpha.21).
       byLink:
@@ -533,6 +537,7 @@ export const COPY = {
         'Gebouwd, maar moet nog meer vlieguren maken qua tests. Houd uw oude account aan en controleer wat er aankomt.',
       staysBehind: 'Blijft achter:',
       staysBehindItems: {
+        'Trash and Spam': 'mail in de prullenbak en in spam (een bericht in een andere map komt wel mee)',
         'Google Keep': 'Google Keep',
         'Google Sites, Forms': 'Google Sites en Formulieren',
         'Revision history': 'eerdere versies van een document',
@@ -559,7 +564,7 @@ export const COPY = {
         otherMailboxes:
           '<em>Verbinden met Microsoft</em> leest het postvak van wie zich aanmeldt. Om als beheerder de postvakken van anderen te migreren, registreert uw organisatie een eigen oauth-app. Een gedeelde mailbox heeft die ook nodig, en op die manier is nog geen echte gedeelde mailbox gekopieerd.',
         reminders:
-          'Herinneringen komen aan als taken, dus uw nieuwe thuis moet takenlijsten bewaren, zoals Soverin en Nextcloud doen. Een CalDAV-server die alleen agenda’s bewaart, weigert ze, taak voor taak.',
+          'De meeste herinneringen zijn niet te lezen: sinds iOS 13 en macOS Catalina bewaart Apple een bijgewerkte lijst waar alleen de eigen apps van Apple bij kunnen. Een lijst die nooit is bijgewerkt, komt aan als taken, dus uw nieuwe thuis moet takenlijsten bewaren, zoals Soverin en Nextcloud doen. Een CalDAV-server die alleen agenda’s bewaart, weigert ze, taak voor taak.',
         icloudDrive:
           'Apple biedt niemand buiten Apple toegang tot iCloud Drive, dus de bestanden zijn niet vanuit het account te lezen. Ze komen via Apples eigen export, die u bij Apple aanvraagt en in de bestanden van uw nieuwe thuis zet. Zet eerst geavanceerde gegevensbescherming uit, anders laat Apple ze weg.',
         appleExport:
@@ -568,7 +573,8 @@ export const COPY = {
           'Dropbox Paper-documenten hebben geen bestand om te kopiëren. Ze komen geëxporteerd aan, als Markdown of HTML, wat u kiest. Delen, bestandsverzoeken en eerdere versies blijven achter.',
         boxTrash:
           'Ownpace leest uw Box-prullenbak om een bestand dat u verwijderde te onderscheiden van een dat alleen ontbreekt. Heeft uw organisatie de prullenbak uitgezet, dan worden verwijderingen alleen opgesomd, om zelf te doen. Delen, samenwerkingen, opmerkingen, taken, eerdere versies en weblinks blijven achter.',
-        imapOnlyMail: 'Via IMAP wordt alleen e-mail gelezen. Agenda’s en contacten bij een mailaccount niet.',
+        ownAddresses:
+          'Een mailaanbieder bewaart uw agenda’s en contacten los van uw mail, op eigen adressen (CalDAV en CardDAV). Ownpace leest ze daar, als uw aanbieder dat biedt: vraag die adressen bij uw aanbieder op. U voegt elk toe als een account naast uw mail.',
       },
       stepsTitle: 'Wat u zelf doet',
       stepKind: {
@@ -597,6 +603,8 @@ export const COPY = {
         dropbox: 'Meld u aan bij Dropbox en geef Ownpace toegang om uw bestanden te lezen.',
         box: 'Iemand maakt een eigen oauth-app aan in de ontwikkelaarsconsole van Box, een Box-beheerder geeft die één keer toestemming, en u vult de client-id en het geheim ervan in, met het numerieke id van het account dat u verlaat.',
         imap: 'Vul het adres van uw mailserver en uw wachtwoord in, of een app-wachtwoord als uw aanbieder die gebruikt.',
+        caldav: 'Vul voor uw agenda’s het CalDAV-adres in dat uw aanbieder u geeft, met uw gebruikersnaam en dat wachtwoord.',
+        carddav: 'Doe voor uw contacten hetzelfde met het CardDAV-adres.',
       },
       // Onder de stappen, op elke pagina die een toegangslink kan dienen (workplan 0174, alpha.21).
       byLink:

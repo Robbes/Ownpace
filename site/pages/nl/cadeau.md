@@ -18,8 +18,11 @@ Met die code wordt u meteen toegelaten tot de Alpha.
 Ownpace kopieert uw e-mail, agenda’s, contacten en bestanden naar een Europese aanbieder. U stapt
 over van Google of Microsoft in uw eigen tempo. Tot dan houdt Ownpace de kopie bij.
 
-Ownpace is nog een proef. Die heet de Alpha. Wie erin zit, mag één persoon aanbevelen. Die zegt ons
-dat u elkaar kent. Dat is genoeg: met de code wordt u meteen toegelaten.
+Ownpace is nog een proef. Die heet de Alpha. Degene die u aanbeval, zegt ons dat u elkaar kent. Dat
+is genoeg: met de code wordt u meteen toegelaten.
+
+Tijdens de Alpha kunnen alleen de mensen die Ownpace zelf toeliet iemand aanbevelen. Na de Alpha
+kunt u dat ook.
 
 U krijgt een eigen account. Degene die u aanbeval, ziet niet wat erin staat. Die ziet wel dat de
 code is gebruikt.

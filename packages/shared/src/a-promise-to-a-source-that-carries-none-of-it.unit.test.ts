@@ -67,6 +67,10 @@ const ROW_DOMAIN: Readonly<Record<string, DiscoveryDomain>> = {
   Calendar: 'calendar',
   Contacts: 'contact',
   Tasks: 'task',
+  // What a mailbox or a calendar list leaves behind or changes (2026-12-23),
+  // for exactly the families that carry one.
+  'Trash and Spam': 'email',
+  'Shared calendars': 'calendar',
 };
 
 /** The families a row is shown to: its `appliesTo`, or every family where it has none. */

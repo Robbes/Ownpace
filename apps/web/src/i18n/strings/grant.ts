@@ -252,8 +252,10 @@ export const en = {
   // D3's addition (the owner, 2026-11-25): a warning, never a refusal.
   'grant.password.notAddressMail':
     'This server is not one your address’s mail uses, as far as we can tell. Type your password only if you know it is your provider’s.',
+  // No screen shows it; whoever runs the server holds the key, and the privacy
+  // statement says so (§4.5). *Nobody can see it again* said more (2026-12-23).
   'grant.password.nobody':
-    'It is stored encrypted. Nobody can see it again: not {askedBy}, not {organisation}, not Ownpace’s staff.',
+    'It is stored encrypted, and no screen shows it again: not to {askedBy}, not to {organisation}, not to Ownpace’s staff. Whoever runs Ownpace’s server has the key, and could technically read it.',
   'grant.password.never': 'Ownpace never emails you a link and never asks for your password by email or phone.',
   'grant.password.noPhone':
     '{organisation} has not given a phone number. If you are not sure this link came from {askedBy}, ask them some other way before you type anything.',
@@ -486,7 +488,7 @@ export const nl: Record<keyof typeof en, string> = {
   'grant.password.notAddressMail':
     'Deze server hoort niet bij de mail van uw adres, voor zover wij kunnen zien. Typ uw wachtwoord alleen als u zeker weet dat het de server van uw aanbieder is.',
   'grant.password.nobody':
-    'Het wordt versleuteld bewaard. Niemand kan het nog zien: niet {askedBy}, niet {organisation}, niet de medewerkers van Ownpace.',
+    'Het wordt versleuteld bewaard, en geen scherm toont het nog: niet aan {askedBy}, niet aan {organisation}, niet aan de medewerkers van Ownpace. Wie de server van Ownpace beheert, heeft de sleutel en kan het technisch gezien lezen.',
   'grant.password.never': 'Ownpace mailt u nooit een link en vraagt nooit per e-mail of telefoon om uw wachtwoord.',
   'grant.password.noPhone':
     '{organisation} heeft geen telefoonnummer opgegeven. Weet u niet zeker of deze link van {askedBy} komt? Vraag het dan op een andere manier voordat u iets typt.',

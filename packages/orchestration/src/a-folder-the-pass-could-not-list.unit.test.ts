@@ -204,10 +204,15 @@ describe("the managed worker's task", () => {
     expect(worker).toMatch(/const unread = result\.unreadCollections \?\? \[\];/);
     // Nor held new items at the data ceiling (0109 T6), the third thing it
     // asks; nor left its last 90 days short of the end (workplan 0170), the fourth.
-    expect(worker).toMatch(
-      /if \(!pause && unread\.length === 0 && held === 0 && !firstCopyOwed\) \{\s*await withTenant[\s\S]{0,160}?markCompleted\(/,
-    );
-    expect(worker.match(/markCompleted\(/g)).toHaveLength(1);
+    // A migration of only the last 90 days has a mark of its own (2026-12-23),
+    // which asks whether *Copy everything* was pressed meanwhile: under the
+    // same four, and each mark is made in this one place.
+    const marks = /if \(!pause && unread\.length === 0 && held === 0 && !firstCopyOwed\) \{([\s\S]*?)\n {10}\} else if \(pause\) \{/.exec(worker)?.[1];
+    expect(marks, 'the branch that marks a data type completed').toBeDefined();
+    for (const mark of [/\.markCompleted\(/g, /\.markWindowCompleted\(/g]) {
+      expect(marks!.match(mark), String(mark)).toHaveLength(1);
+      expect(worker.match(mark), String(mark)).toHaveLength(1);
+    }
   });
 
   it('names the folders after the pause is written, on every pass that returned', () => {

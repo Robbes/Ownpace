@@ -34,12 +34,13 @@ Dit is bedoeld om bestemmingen met uw actuele gegevens uit te proberen voordat u
 - **De pagina van de migratie toont een label, Afgelopen 90 dagen**, naast de fase. Zodra de 90 dagen erin staan, is de fase **Wordt bijgehouden**, en de regel eronder **Wordt bijgehouden voor de afgelopen 90 dagen.**
 - **Een verwijdering in een agenda.** Zolang een migratie alleen de afgelopen 90 dagen kopieert, komt een afspraak die op een agendaserver is verwijderd alleen bij **Verwijderingen** als ze in de prullenbak van de bron staat. Na **Alles kopiëren** worden verwijderingen gemeld zoals bij elke migratie.
 - **Geen overstap.** Een migratie van alleen de afgelopen 90 dagen stapt niet over: op haar pagina staat bij **Afronden** **Na Alles kopiëren**. Overstappen is voor een migratie die alles heeft gekopieerd.
+- **Geen mail dat de eerste kopie klaar is.** Die mail sturen we als een migratie van alles haar eerste kopie af heeft: hier dus na **Alles kopiëren**, als de oudere items erin staan. Haar rapport zegt dat ze alleen de afgelopen 90 dagen bevat.
 
 ## Alles kopiëren {#copy-everything}
 
 Hebt u een bestemming gekozen, open dan de pagina van die migratie en druk op **Alles kopiëren**. Er wordt één keer gevraagd: **Ook alles wat ouder is kopiëren? Wat er staat, blijft.** Druk nog eens op **Alles kopiëren** om door te gaan.
 
-- De migratie begint niet opnieuw. Haar volgende ronde kopieert de oudere items; wat al bij de bestemming staat, blijft zoals het is, en niets wordt twee keer gekopieerd.
+- De migratie begint niet opnieuw. Haar volgende ronde kopieert de oudere items; wat al bij de bestemming staat, blijft zoals het is, en niets wordt twee keer gekopieerd. Tot ze erin staan, is de fase weer **Wordt gemigreerd**.
 - Daarna gaat ze verder zoals elke migratie van alles: ze wordt bijgehouden, geverifieerd, en stapt over bij **Afronden** zodra u zover bent.
 - Terug kan niet. Een migratie van alles wordt geen migratie van alleen de afgelopen 90 dagen; begin daarvoor een nieuwe migratie.
 

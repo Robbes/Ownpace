@@ -10,8 +10,9 @@
  *
  *  - the managed pass notes the data types with no completed pass as it
  *    begins, marks one as finished only after `markCompleted` on a data type
- *    from that list, and asks after a closed run and on the way out of a
- *    failed one, once a pass, never letting the asking fail the pass;
+ *    from that list, or `markWindowCompleted` where it copied only the last
+ *    90 days, and asks after a closed run and on the way out of a failed one,
+ *    once a pass, never letting the asking fail the pass;
  *  - the appliance reads whether everything had arrived before it runs its
  *    data types, and says so only when it was not so then and is now, once.
  */
@@ -30,7 +31,16 @@ describe('the managed pass asks only when it finished a first copy', () => {
 
   it('counts a first copy finished only after marking one of those completed', () => {
     expect(pass).toMatch(
-      /markCompleted\(tenantId, mappingId, domain, result\.metrics\);\s*\}\);\s*if \(unfinishedAtStart\.has\(domain\)\) finishedAFirstCopy = true;/,
+      /markCompleted\(tenantId, mappingId, domain, result\.metrics\);\s*return true;\s*\}\);\s*if \(marked && unfinishedAtStart\.has\(domain\)\) finishedAFirstCopy = true;/,
+    );
+  });
+
+  // 2026-12-23: a pass that copied a window while *Copy everything* was
+  // pressed has not finished the first copy. `markWindowCompleted` decides,
+  // and its own test holds it to a real database.
+  it('marks a 90-day migration’s window by the setting as it is then, never as the pass began', () => {
+    expect(pass).toMatch(
+      /if \(recentOnly && isWindowedDomain\(domain\)\) \{\s*return statuses\.markWindowCompleted\(tenantId, mappingId, domain, result\.metrics\);\s*\}/,
     );
   });
 
@@ -59,7 +69,10 @@ describe('the appliance says it on the pass that finds it newly so', () => {
   it('says it only when it was not so then and is now, once', () => {
     expect(appliance).toMatch(/if \(arrivedBefore === false && !firstCopySaid\) \{/);
     expect(appliance).toMatch(
-      /if \(after\?\.complete && !firstCopySaid\) \{\s*firstCopySaid = true;\s*await tell\(\{ kind: 'first_copy_complete', domains: after\.domains \}\);/,
+      /everythingArrived\(\)\s*\.then\(\(after\) => \(after\.complete \? whatArrived\(after\.domains\) : undefined\)\)/,
+    );
+    expect(appliance).toMatch(
+      /if \(counts && !firstCopySaid\) \{\s*firstCopySaid = true;\s*await tell\(\{ kind: 'first_copy_complete', counts \}\);/,
     );
   });
 });

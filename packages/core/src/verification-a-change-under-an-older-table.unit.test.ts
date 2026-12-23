@@ -56,7 +56,7 @@ function deps(overrides: Partial<VerificationDeps> = {}): VerificationDeps {
   } as VerificationDeps;
 }
 
-const withTable = (olderKeys: string[], waitsFor?: 'pass' | 'press', over: Partial<VerificationDeps> = {}) =>
+const withTable = (olderKeys: string[], waitsFor?: 'pass' | 'press' | 'ended', over: Partial<VerificationDeps> = {}) =>
   deps({
     getAddressChanges: async () => ({ digest: DIGEST, changed: 2, olderKeys, ...(waitsFor ? { waitsFor } : {}) }),
     ...over,
@@ -110,6 +110,18 @@ describe('verification under the address table', () => {
     expect(result.contacts.status).toBe('FAIL');
     expect(result.contacts.issues.find((i) => i.id === 'ADDRESS_NOT_COMPARED_contacts')?.message).toMatch(
       /Apply the new addresses here too/,
+    );
+  });
+
+  it('names no press alone for a data type that has ended: Keep migrating comes first (2026-12-23)', async () => {
+    const some = (await runVerification(withTable(['bbb'], 'ended'))).contacts;
+    expect(some.addressChanges?.waitsFor).toBe('ended');
+    const issue = some.issues.find((i) => i.id === 'ADDRESS_OLDER_TABLE_contacts');
+    expect(issue?.message).toMatch(/keep the old address: this data type has ended, so no pass makes the change/);
+    expect(issue?.message).toMatch(/choose Keep migrating on the Finish page first, then press Apply the new addresses here too/);
+    const all = (await runVerification(withTable(['aaa', 'bbb', 'ccc'], 'ended'))).contacts;
+    expect(all.issues.find((i) => i.id === 'ADDRESS_NOT_COMPARED_contacts')?.message).toMatch(
+      /Check again after choosing Keep migrating on the Finish page, pressing Apply the new addresses here too/,
     );
   });
 

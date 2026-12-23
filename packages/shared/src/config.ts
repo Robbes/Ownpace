@@ -12,7 +12,7 @@ import type { ThrottleConfig } from './throttling.ts';
 import type { SpecialUse } from './mail.ts';
 import { DISCOVERY_DOMAINS, type DiscoveryDomain } from './discovery.ts';
 import { ARCHIVE_PROVIDERS, isArchiveProvider, type ArchiveProvider } from './archive-providers.ts';
-import { RECENT_WINDOW_DAYS, type RecentOnlySetting } from './recent-window.ts';
+import { RECENT_ONLY_FIELD, RECENT_WINDOW_DAYS, type RecentOnlySetting } from './recent-window.ts';
 import {
   GOOGLE_EDITOR_KINDS,
   type GoogleEditorKind,
@@ -871,6 +871,15 @@ export function parseRecentOnly(value: unknown): RecentOnlySetting | undefined {
 }
 
 /**
+ * Whether a migration's row says it copies only the last 90 days: its
+ * `source_config_override`, where both editions keep the setting. A value the
+ * parser refuses throws, as a pass over it does (hard rule 9).
+ */
+export function copiesOnlyRecent(override: unknown): boolean {
+  return parseRecentOnly((override as Record<string, unknown> | null | undefined)?.[RECENT_ONLY_FIELD]) !== undefined;
+}
+
+/**
  * Validate a mapping's `targetFolderPrefix`, or refuse with the reason.
  *
  * ONE definition for both editions (hard rule 5): the appliance's mapping file
@@ -926,6 +935,20 @@ export function applyTargetFolderPrefix(prefix: string | undefined, path: string
  * into a fresh mailbox is a surprise rather than a service.
  */
 export const DEFAULT_EXCLUDE_SPECIAL_USE: ReadonlyArray<SpecialUse> = ['trash', 'junk'];
+
+/**
+ * The role a mail folder is left out for, or undefined when it is copied: what
+ * the count before *Start* asks of each folder (`DiscoverOptions.isExcluded`),
+ * by the rule the pass keeps folders by (`runShadowPass`). Without it the
+ * count promised the mail in Trash and Spam, which no pass copies
+ * (2026-12-23).
+ */
+export function mailFolderLeftOut(
+  folder: { readonly specialUse?: SpecialUse },
+  excluded: ReadonlyArray<SpecialUse> = DEFAULT_EXCLUDE_SPECIAL_USE,
+): SpecialUse | undefined {
+  return folder.specialUse !== undefined && excluded.includes(folder.specialUse) ? folder.specialUse : undefined;
+}
 
 /** Every value `excludeSpecialUse` accepts. */
 const SPECIAL_USE_VALUES: ReadonlyArray<SpecialUse> = [

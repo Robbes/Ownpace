@@ -151,9 +151,9 @@ describe('the Dutch report', () => {
   });
 
   it('says the mapping on the target in Dutch, and marks a manual one by hand', () => {
-    expect(nl).toContain('een gedeelde Nextcloud-agenda, alleen lezen');
-    expect(nl).toContain('een gedeelde Nextcloud-agenda met schrijfrechten');
-    expect(nl).toContain('**handmatig**');
+    expect(nl).toContain('een Nextcloud-deling met bewerkrechten');
+    expect(nl).toContain('**handmatig** — deel deze agenda zelf op het nieuwe systeem, alleen lezen');
+    expect(nl).toContain('**handmatig** — deel deze agenda zelf op het nieuwe systeem, met schrijfrechten');
     expect(nl).toContain('_iedereen met de link_');
     expect(nl).toContain('_niet vermeld_');
   });

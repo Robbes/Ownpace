@@ -27,6 +27,7 @@
 
 import type { DiscoveryDomain, TenantAttention } from '@openmig/shared';
 import {
+  finishedAttention,
   summariseQueues,
   reportsToDigest,
   type MappingAttention,
@@ -144,6 +145,30 @@ export async function collectAttention(deps: CollectDeps): Promise<MappingAttent
     );
   }
 
+  return out;
+}
+
+/**
+ * The finished migrations, for the SCREEN and never the digest: each with its
+ * open sharing rows, which ADR-0032 has worked after finishing, and nothing
+ * else read (2026-12-23). The managed twin is `finished` in
+ * `routes/attention.ts`. One whose status could not be read is
+ * `collectAttention`'s to report.
+ */
+export async function collectFinished(deps: CollectDeps): Promise<MappingAttention[]> {
+  const out: MappingAttention[] = [];
+  for (const mapping of deps.mappings) {
+    const status = await deps.status(mapping).catch(() => undefined);
+    if (reportsToDigest(status)) continue;
+    const ref = { id: mapping.mappingId };
+    out.push(
+      await deps.countSharingOpen(mapping).then(
+        (open) => finishedAttention(ref, open),
+        (err) =>
+          finishedAttention(ref, 0, [`the sharing checklist: ${err instanceof Error ? err.message : String(err)}`]),
+      ),
+    );
+  }
   return out;
 }
 

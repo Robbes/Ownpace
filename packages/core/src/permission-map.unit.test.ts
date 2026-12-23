@@ -23,17 +23,23 @@ const grant = (overrides: Partial<PermissionGrant> = {}): PermissionGrant => ({
 });
 
 describe('calendar shares', () => {
-  it('map cleanly, read-only', () => {
+  // `clean` until 2026-12-23, and the presses then sent a calendar's row to the
+  // target's share API for files, with the calendar's name for a path.
+  it('are MANUAL, read-only: nothing here can share a calendar', () => {
     const m = mapGrant(grant());
-    expect(m.verdict).toBe('clean');
-    expect(m.target).toContain('read-only');
+    expect(m.verdict).toBe('manual');
+    expect(m.target).toBe('share this calendar yourself on the new system, read-only');
+    expect(mapGrant(grant(), 'nl').target).toBe('deel deze agenda zelf op het nieuwe systeem, alleen lezen');
   });
 
-  it('map cleanly, writable', () => {
+  it('are MANUAL, writable, and say so', () => {
     for (const role of ['write', 'owner', 'editor']) {
       const m = mapGrant(grant({ role }));
-      expect(m.verdict, role).toBe('clean');
-      expect(m.target, role).toContain('write');
+      expect(m.verdict, role).toBe('manual');
+      expect(m.target, role).toBe('share this calendar yourself on the new system, with write access');
+      expect(mapGrant(grant({ role }), 'nl').target, role).toBe(
+        'deel deze agenda zelf op het nieuwe systeem, met schrijfrechten',
+      );
     }
   });
 });
@@ -113,8 +119,10 @@ describe('the fallback', () => {
     // Anything fuzzier than clean-or-manual invites the translator §14.2
     // says not to build.
     const verdicts = new Set(
-      ['read', 'write', 'FullAccess', 'SendAs', 'nonsense'].map((role) => mapGrant(grant({ role })).verdict),
+      (['calendar', 'drive_item', 'mailbox'] as const).flatMap((subject) =>
+        ['read', 'write', 'FullAccess', 'SendAs', 'nonsense'].map((role) => mapGrant(grant({ subject, role })).verdict),
+      ),
     );
-    for (const v of verdicts) expect(['clean', 'manual']).toContain(v);
+    expect([...verdicts].sort()).toEqual(['clean', 'manual']);
   });
 });
