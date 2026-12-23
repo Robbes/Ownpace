@@ -1,5 +1,6 @@
 # Unified CI — TypeScript/Node (pnpm). Mirrors the team convention:
-#   detect-changes -> docs-hygiene, lint, unit-tests (parallel) -> integration-tests
+#   detect-changes -> lint, unit-tests, ui-tests, integration-tests, each beside
+#   the others (since 2026-12-23; docs-hygiene waits for nothing)
 # E2E is a SEPARATE, manual workflow (e2e.yml). A push runs on GitHub's hosted
 # arm64 runner during the alpha, and on the self-hosted runner otherwise (the
 # switch below).
@@ -952,19 +953,20 @@ jobs:
           pnpm lint
           pnpm typecheck   # tsc (TypeScript 7) --noEmit across the workspace
 
-  # ALONGSIDE lint, not after it (the owner, 2026-10-05). The unit suite is
-  # the longest job on the path to integration-tests, and waiting for lint
+  # ALONGSIDE lint, not after it (the owner, 2026-10-05). Waiting for lint
   # first added lint's minute to every run for nothing: a lint failure fails
   # ci-complete either way. Gated on detect-changes itself, which is what lint
-  # was passing on, so a docs-only change still skips it.
+  # was passing on, so a docs-only change still skips it. Since 2026-12-23
+  # `ui-tests` and `integration-tests` start here too, for the same reason.
   #
-  # SPLIT OVER FOUR HOSTED RUNNERS ON A PULL REQUEST (the owner, 2026-10-05),
-  # with `vitest --shard=N/4`. Measured on #1508, the same commit both ways:
-  # one runner took 11m21s, the slowest of four shards 6m08s. Most of the
-  # suite's time is per-file start-up (import, transform, PGlite), spread
-  # evenly across the files, so it divides by the shard count; the slowest
-  # single file (scripts/a-first-bring-up-of-live.unit.test.ts, about 160s)
-  # is the floor.
+  # SPLIT OVER HOSTED RUNNERS ON A PULL REQUEST (the owner, 2026-10-05), with
+  # `vitest --shard=N/8`: four at first, eight since 2026-12-23. Measured on
+  # #1508, the same commit both ways: one runner took 11m21s, the slowest of
+  # four shards 6m08s. By December the suite had grown until the slowest of
+  # four took over nine minutes. Most of its time is per-file start-up
+  # (import, transform, PGlite), spread evenly across the files, so it divides
+  # by the shard count; the slowest single file
+  # (scripts/a-first-bring-up-of-live.unit.test.ts, about 160s) is the floor.
   #
   # ONE RUN ON A PUSH, and on a dispatch, which runs what a push runs. The
   # self-hosted runner is one box that also serves production, and four copies
@@ -990,7 +992,7 @@ jobs:
       # Every shard reports, so a failure names all the files that broke.
       fail-fast: false
       matrix:
-        shard: ${{ github.event_name != 'pull_request' && fromJSON('["all"]') || fromJSON('["1","2","3","4"]') }}
+        shard: ${{ github.event_name != 'pull_request' && fromJSON('["all"]') || fromJSON('["1","2","3","4","5","6","7","8"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1055,7 +1057,7 @@ jobs:
         # publishing an empty artifact. Same defect as the e2e filters in
         # e2e.yml.
         #
-        # `--shard=N/4` only on a pull request's legs; the `all` leg runs
+        # `--shard=N/8` only on a pull request's legs; the `all` leg runs
         # every file. The leg's name reaches the shell through `env:`, never
         # pasted into the script (zizmor's template-injection, 2026-11-20):
         # SHARD, in the step's env above.
@@ -1063,7 +1065,7 @@ jobs:
           if [ "$SHARD" = all ]; then
             pnpm test --coverage
           else
-            pnpm test --coverage "--shard=${SHARD}/4"
+            pnpm test --coverage "--shard=${SHARD}/8"
           fi
       - name: Upload coverage
         if: always()
@@ -1091,7 +1093,10 @@ jobs:
     # 3.9 minutes usually, 4.3 at worst. Chromium usually comes from the cache;
     # a run that downloads it, into an empty pnpm store, takes longer.
     timeout-minutes: 15
-    needs: lint
+    # Beside lint and the unit tests since 2026-12-23: it read nothing of
+    # lint's, which it waited a minute for.
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.any_changed == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1190,20 +1195,35 @@ jobs:
   # `better-sqlite3` is the native module left.
   #
   # On a PULL REQUEST it runs twice, amd64 and arm64, both free 4-vCPU hosted
-  # runners. On a PUSH it stays a single arm64 run, the architecture live
+  # runners, and each of the two is split over THREE of them since 2026-12-23,
+  # with `vitest --shard=N/3`. The suite runs one file at a time against the
+  # containers its own runner started (`--no-file-parallelism`), so a shard
+  # shares no database and no server with another, and eleven minutes of tests
+  # divide by three. On a PUSH it stays a single arm64 run, the architecture live
   # runs on: GitHub's hosted arm64 runner while the switch in the header is
   # on, the self-hosted runner otherwise, where the matrix must not multiply
   # work on a box that also serves production. That one leg is named after
   # its runner, `integration-tests (ubuntu-24.04-arm)` or
   # `integration-tests (self-hosted)`, and Release's preflight takes either.
+  # A pull request's are named after their runner and their shard,
+  # `integration-tests (ubuntu-24.04, 1)`.
   #
   # `fail-fast: false` so an arm64-only failure still reports the amd64 result.
   # Knowing WHICH architecture broke is the entire point of running both.
+  #
+  # BESIDE THE UNIT TESTS, not after them (2026-12-23). It read nothing of
+  # theirs, and the ten minutes it waited were most of what a merge waited
+  # for: a pull request took 24 minutes from push to `ci-complete`, and the
+  # branches here merge one after the other, each on the commit before it. A
+  # unit test that fails no longer spares these runners their work, which
+  # costs nothing in a public repository.
   integration-tests:
-    name: integration-tests (${{ matrix.runner }})
+    name: integration-tests (${{ matrix.shard == 'all' && matrix.runner || format('{0}, {1}', matrix.runner, matrix.shard) }})
     runs-on: ${{ matrix.runner }}
     # THE JOB THAT SAT 51 MINUTES ON 2026-12-13 (above `jobs:`). 12.8 minutes
-    # usually, 14.2 at worst, on either architecture. 40 leaves room for the
+    # usually, 14.2 at worst, on either architecture, for the whole suite,
+    # which is a push's one leg; a pull request's shard takes less than half
+    # and gets the same limit. 40 leaves room for the
     # stalwart-cli step's five attempts at each of its two archives (200
     # seconds of waiting for one, below) and for a slow pull of the images
     # the suite starts. The two uploads at the end say `if: always()` and
@@ -1213,7 +1233,9 @@ jobs:
       fail-fast: false
       matrix:
         runner: ${{ github.event_name == 'push' && vars.CI_PUSH_ON_SELF_HOSTED == 'true' && fromJSON('["self-hosted"]') || github.event_name != 'pull_request' && fromJSON('["ubuntu-24.04-arm"]') || fromJSON('["ubuntu-24.04","ubuntu-24.04-arm"]') }}
-    needs: unit-tests
+        shard: ${{ github.event_name != 'pull_request' && fromJSON('["all"]') || fromJSON('["1","2","3"]') }}
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.any_changed == 'true' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1376,19 +1398,27 @@ jobs:
           fi
       - name: Run integration tests (Testcontainers spins up Postgres/Stalwart/Nextcloud)
         id: integration-tests
-        run: pnpm test:integration
+        # The leg's name reaches the shell through `env:`, as in unit-tests.
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          if [ "$SHARD" = all ]; then
+            pnpm test:integration
+          else
+            pnpm test:integration "--shard=${SHARD}/3"
+          fi
       - name: Upload integration logs
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: integration-logs-${{ github.run_id }}
+          name: integration-logs-${{ matrix.runner }}-${{ matrix.shard }}
           path: test-logs/
           retention-days: 3
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: integration-reports
+          name: integration-reports-${{ matrix.runner }}-${{ matrix.shard }}
           path: '**/reports/'
           retention-days: 7
 
@@ -1397,7 +1427,8 @@ jobs:
   # Required status checks are matched BY NAME, and this workflow's names are
   # not stable: `integration-tests` became `integration-tests (ubuntu-24.04)`
   # and `integration-tests (ubuntu-24.04-arm)` the day it gained a matrix, and
-  # every future leg added, renamed or removed does the same. A required check
+  # `integration-tests (ubuntu-24.04, 1)` and so on the day it gained shards.
+  # Every future leg added, renamed or removed does the same. A required check
   # whose name no longer exists is not a failure — GitHub waits for a report
   # that never arrives, so the pull request blocks forever on a gate that is
   # actually green. Requiring THIS job instead makes the matrix free to change.
@@ -1451,8 +1482,8 @@ jobs:
   #
   # REQUIRE THIS JOB, NOT THE INDIVIDUAL ci.yml JOBS — and specifically not
   # `integration-tests (ubuntu-24.04)` / `(ubuntu-24.04-arm)`. Those are MATRIX
-  # jobs, and a skipped matrix job never expands: it reports once under the
-  # literal name `integration-tests (${{ matrix.runner }})`, so the per-runner
+  # jobs, and a skipped matrix job never expands: it reports once under its
+  # `name:` as this file writes it, `${{ … }}` and all, so the per-runner
   # contexts branch protection is waiting for are never reported at all. A
   # docs-only pull request then sits at "Expected — Waiting for status to be
   # reported" forever, with nothing queued in Actions to explain it. That
@@ -1524,10 +1555,9 @@ jobs:
       - integration-tests
     env:
       RESULTS: ${{ toJSON(needs) }}
-      # One line per job in `needs`: that job's own `if:`, and for a job with
-      # none, the line of what it needs (`ui-tests` runs when `lint` does,
-      # `integration-tests` when `unit-tests` does). Comments cannot go inside
-      # the block below; it is JSON once GitHub has filled it in.
+      # One line per job in `needs`: that job's own `if:`, and `true` for a job
+      # with none. Comments cannot go inside the block below; it is JSON once
+      # GitHub has filled it in.
       SHOULD_RUN: |
         {
           "detect-changes": true,

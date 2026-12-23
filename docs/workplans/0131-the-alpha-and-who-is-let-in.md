@@ -1725,7 +1725,9 @@ bundle and the site.
 
 - A way for the owner to close an organisation. The close API is for an organisation's own owner,
   and neither the web app nor `operator.sh` offers a path. A close screen is 0144 T8; an audited
-  operator command is the smaller build, and 0139 T7 proposes it.
+  operator command is the smaller build, and 0139 T7 proposes it. *(Both exist now: the
+  operator's command and button since 0139 T7, and since alpha.42 an owner closes their own
+  organisation from its Team page, 0144 T8, built 2026-12-23.)*
 - A runbook step for the identity provider, because erasure does not reach it.
 - An answer for credentials whose migration a tester deleted before the end. That row is gone, so
   erasure can no longer revoke its credential, and the delete did not revoke it either (§1). 0139
