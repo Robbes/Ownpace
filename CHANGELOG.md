@@ -56,6 +56,44 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   it says that Google ends a connection after about seven days, and that this is normal. The worker
   now needs `WEB_URL`, which `managed.yml` hands it, for the link.
 
+- **An erasure that is overdue mails the operator** (0142, 0085). An organisation that is closed is
+  erased on the day it was given, and a purge that failed on it, or held back from it, was a line
+  in the worker's log and nowhere else. The box checks now ask every ten minutes, by the purge's
+  own condition, which closed organisations are still there two hours after their day: each is told
+  once, in a mail, *Erasure overdue*, with its id and where to look, and *Erasures up to date*
+  follows when none is left. The incident runbook has a row for both.
+
+- **The daily summary says what was erased, whether a hold is on, and what erasure is overdue**
+  (0142). The organisations erased in the last 24 hours, because two steps by hand are due that
+  day, with the runbook's section; a hold on new passes that is on, and since when, because one
+  left on stops every migration and told nobody; and how many erasures are overdue. What it cannot
+  read is *not read*, never none.
+
+- **Docker's unused images and build cache are pruned once a day** (0143 T7). Every deploy, the
+  nightly gate and CI built and pulled new ones on the machine, and nothing removed what they
+  replaced. The new daily duty `images` removes images without a name, old versions of the images
+  `deploy/` names, and build cache, each once nothing has used it for 14 days. Never a
+  container, a volume, or an image that a container has or a rollback needs: those of the release
+  that runs, of the last three deployed and of the one the copy before an update holds stay. The
+  daily summary says what went and how much room there is. `IMAGE_PRUNE=false` in live's `.env`
+  switches it off.
+
+- **The settings behind the privacy policy are held to it** (0139). A mistyped `OWNPACE_STAGE`
+  would have ended the Alpha's rules without a word, and three more settings make a published
+  sentence true or not: `BACKUP_RETENTION_DAYS`, `LEDGER_RETENTION_DAYS` and `ZAMMAD_URL`. The new
+  daily duty `settings` compares what live's api and worker run with against the policy, in both
+  languages, and names the setting that does not agree, never its value. `deploy-check.sh after`
+  asks the same right after a deploy (0187).
+
+- **The queries that answer *what do you hold about me*** (privacy §10, 0155 T4). The operator
+  runbook said to answer by hand from four tables. It now has a query for each kind of record,
+  with the person's own fields only, a count over every table for what no query has, and what to
+  look at outside the database. A test runs them on the schema of today and fails when a table is
+  on no list.
+
+- **The support mailbox has its monthly step** (privacy §9). The policy says support mail goes 6
+  months after its question is resolved, and nothing said who deletes it or how.
+
 ### Changed
 
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
@@ -324,6 +362,13 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on a refused sign-in, a rate limit or a spent daily allowance was run again after 5 and 10
   seconds, three tries in a row at a provider that may lock an account for it. It now fails once,
   and waits for its next turn.
+
+- **The step that stops one organisation stops all of it** (0143 T2d). The incident runbook's SQL
+  named the migrations that are `active` or `continuous`. The sync tick also starts passes for one
+  in its grace period after the switch-over, for one past it that keeps a data type copying, and
+  for a draft once the person it is for gives access, so those went on in the incident the step
+  was meant to end. It now lists, stops and brings back every one, and takes the grant links with
+  it. A test runs the runbook's own statements against the tick's own query.
 
 ### Security
 

@@ -30,7 +30,8 @@
  *   began; pg-boss's schema not at the tag's version; a page the site does
  *   not serve as it was built; the key the api and the worker hold not the
  *   one .env names; a queue with a failed run; a count of the visits that
- *   failed; a container that runs another commit.
+ *   failed; a container that runs another commit; a setting behind the privacy
+ *   policy that does not agree with it (`settings-check.sh`).
  *
  *   What it prints is a phone's: every line at most 90 characters, and the
  *   last one the verdict. Nothing it prints, with -v or without, holds a value
@@ -55,9 +56,10 @@
  * them: the copy's release, the running release and the next one, which adds
  * a managed migration, moves pg-boss's schema version and renames the
  * database's image. Each commit carries the script under test, the helpers it
- * sources, the real `managed.yml`, `www.yml`, `www-nginx.conf` and daily
- * timer, and the real `copy-before-update.sh` and `check-env-agreement.sh`,
- * which it runs. Four stand-ins print a fixture and exit as told:
+ * sources, the real `managed.yml`, `www.yml`, `www-nginx.conf`, privacy
+ * policy and daily timer, and the real `copy-before-update.sh`,
+ * `check-env-agreement.sh` and `settings-check.sh`, which it runs. Four
+ * stand-ins print a fixture and exit as told:
  * `deploy-live.sh` (its dry run), `operator.sh` (`secrets` and `jobs`),
  * `rotate-secret-key.sh` (`check`) and `setup-zitadel.sh`
  * (`--count-organisations`). `docker`, `psql`, `curl`, `systemctl`,
@@ -107,11 +109,14 @@ const REAL = [
   'job-runner.sh',
   'copy-before-update.sh',
   'check-env-agreement.sh',
+  'settings-check.sh',
   'managed.yml',
   'www.yml',
   'www-nginx.conf',
 ];
 const DUTIES_TIMER = 'systemd/ownpace-box-duties.timer';
+/** The published texts settings-check.sh reads, from this checkout. */
+const POLICY = ['privacy.md', 'privacy.nl.md'];
 /** deploy/runner's files every release commit carries, from this checkout. */
 const RUNNER_FILES = ['job-started.sh', 'install-job-hook.sh'];
 /** The runner's unit, as `systemctl list-units` names it, and its directory under the home. */
@@ -220,7 +225,8 @@ const POSTGRESQL_18 = { PGlite, pgcrypto } as unknown as PgliteEngine;
  * docker: `compose … exec -T postgres sh -c <cmd>` (run here, with the
  * container's two variables), `compose … ps -q <service>`, `compose … logs`,
  * `container inspect --format <template> <id>`, `ps -a --filter …` for the
- * site's container, `top <id> -eo pid,uid` (refused without pid, as Docker
+ * site's container, `ps -q --filter …` for a service's (settings-check.sh),
+ * `top <id> -eo pid,uid` (refused without pid, as Docker
  * refuses it), `image inspect`, `info`, and
  * `exec -i <project>-db sh -c …` for copy-before-update.sh's own read. Every
  * call is logged; anything else fails.
@@ -268,6 +274,7 @@ case "$1" in
   ps)
     case "$*" in
       *"label=com.docker.compose.project=${LIVE}-www"*"label=com.docker.compose.service=www"*) [ ! -f "$S/site-id" ] || cat "$S/site-id" ;;
+      "ps -q --filter label=com.docker.compose.project=${LIVE} --filter label=com.docker.compose.service="*) svc="\${*: -1}"; [ ! -f "$S/ps/\${svc##*=}" ] || cat "$S/ps/\${svc##*=}" ;;
       *) echo "docker stub: ps $*" >&2; exit 98 ;;
     esac
     ;;
@@ -483,6 +490,8 @@ function writeRelease(work: string, r: Release): void {
   mkdirSync(join(compose, 'systemd'), { recursive: true });
   for (const f of REAL) copyFileSync(join(COMPOSE_DIR, f), join(compose, f));
   copyFileSync(join(COMPOSE_DIR, DUTIES_TIMER), join(compose, DUTIES_TIMER));
+  mkdirSync(join(work, 'site', 'legal'), { recursive: true });
+  for (const f of POLICY) copyFileSync(join(REPO_ROOT, 'site', 'legal', f), join(work, 'site', 'legal', f));
   // The database's image is the one thing the next release renames.
   const managed = readFileSync(join(COMPOSE_DIR, 'managed.yml'), 'utf8').replace(
     /^(\s*image:\s*)localhost\/postgres:\S+$/m,
@@ -801,7 +810,7 @@ function stage(phase: Phase): Stage {
   }
   writeFileSync(join(stub, 'site-id'), `${IDS.site}\n`);
   const env = (r: Release) =>
-    `PATH=/nodejs/bin\nOPENMIG_COMMIT=${commitOf(r)}\nOWNPACE_JOB_RUNNER=pg-boss\nSECRET_ENCRYPTION_KEY=${SECRETS.SECRET_ENCRYPTION_KEY}\nJWT_SECRET=${SECRETS.JWT_SECRET}\n`;
+    `PATH=/nodejs/bin\nOPENMIG_COMMIT=${commitOf(r)}\nOWNPACE_JOB_RUNNER=pg-boss\nOWNPACE_STAGE=alpha\nSECRET_ENCRYPTION_KEY=${SECRETS.SECRET_ENCRYPTION_KEY}\nJWT_SECRET=${SECRETS.JWT_SECRET}\n`;
   writeFileSync(join(stub, 'env', IDS.api), env(deployed));
   writeFileSync(join(stub, 'env', IDS.worker), env(deployed));
   const fresh = deployed === NEXT ? AT.siteStarted : 2 * DAY;
@@ -1006,6 +1015,7 @@ describe('a live that is as it should be passes every phase, and says so last', 
         'copy',
         'api and worker',
         'worker size',
+        'settings',
         'images',
         'site',
         'site pages',
@@ -1506,6 +1516,28 @@ describe('after: what the deploy left that is not what the tag says', () => {
       const r = run(s, ['after', NEXT.tag]);
       expect(lineOf(r, 'api and worker')).toMatch(/^STOP api and worker: /);
       expect(r.status).toBe(1);
+    },
+    CASE_MS,
+  );
+
+  it(
+    'a setting behind the privacy policy that the api or the worker does not run with, and one that could not be read',
+    () => {
+      const s = stage('after');
+      const edit = (id: string, change: (env: string) => string) =>
+        writeFileSync(join(s.stub, 'env', id), change(readFileSync(join(s.stub, 'env', id), 'utf8')));
+      edit(IDS.api, (e) => `${e}BACKUP_RETENTION_DAYS=30\n`);
+      edit(IDS.worker, (e) => e.replace('OWNPACE_STAGE=alpha', 'OWNPACE_STAGE=alhpa'));
+      const r = run(s, ['-v', 'after', NEXT.tag]);
+      expect(lineOf(r, 'settings')).toBe('STOP settings: not as published: OWNPACE_STAGE (worker), BACKUP_RETENTION_DAYS (api)');
+      expectStops(r, 'settings');
+      // -v says why, in settings-check.sh's own words and without the values.
+      expect(r.out.replace(/\n {5}/g, '')).toContain('not a word the code knows');
+      expect(r.out).not.toMatch(/alhpa|\b30\b/);
+
+      const t = stage('after');
+      rmSync(join(t.stub, 'ps', 'worker'));
+      expect(lineOf(run(t, ['after', NEXT.tag]), 'settings')).toMatch(/^STOP settings: not read/);
     },
     CASE_MS,
   );

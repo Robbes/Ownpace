@@ -37,7 +37,12 @@
  * `visits` (privacy §4.5; the owner, 2026-10-05: *"go with GoAccess on the logs
  * and the sentence"*): `site-visits.sh`, which counts the visits in the log of
  * live's copy of the site as totals, before a deploy replaces that log (its
- * own guard is `a-visit-count-that-kept-the-visitor`).
+ * own guard is `a-visit-count-that-kept-the-visitor`). And two of 2026-12-23:
+ * `settings`, `settings-check.sh`, which asks whether the settings behind the
+ * privacy policy's sentences still agree with them (its own guard is
+ * `a-setting-behind-a-published-sentence`); and `images`, `image-prune.sh
+ * --remove`, which removes what each deploy leaves of Docker's images and
+ * build cache (its own guard is `an-image-nothing-ever-removed`).
  *
  * THE DRILL IS NOT LIVE'S (workplan 0139; the owner's answer rec-drill (a),
  * 2026-09-28): it stays on the test stack, in the gate. On live it kept a daily
@@ -69,7 +74,7 @@
  *   comment says so.
  *
  *   `box-duties.sh`, run in a staged checkout with the scripts it calls
- *   replaced by stubs beside it: all eight duties run, in order, whatever the
+ *   replaced by stubs beside it: all ten duties run, in order, whatever the
  *   one before did; the exit is non-zero and names every duty that failed and
  *   no other; a missing script or a duty that hangs past its time is a failed
  *   duty, and the next one still runs; a Ctrl-C (SIGINT to the script's
@@ -119,7 +124,7 @@
  *   `ownpace-tell-owner@.service`, which runs `tell-owner.sh --unit` and mails
  *   the owner; and `box-duties.sh` leaves a record of each run in
  *   `~/.persistent/<project>/box-duties/` (`last-run`, and `last-pass` when all
- *   eight passed), which the mail names the failed duties from and which
+ *   ten passed), which the mail names the failed duties from and which
  *   `box-checks.sh`'s dead man's switch reads, because `OnFailure=` never fires
  *   for a run that never happens. A record that cannot be written fails the
  *   run. `box-checks.sh` runs every ten minutes from its own pair of units,
@@ -245,9 +250,10 @@ const NOT_MAINTENANCE: Record<string, string> = {
  * The duties that are not a gate step: the copy's backstop (0139,
  * rec-copies (a)), T3's check and 0135 T3's count (T7), the site's (0139
  * T10), the accounts nobody let in (0135 T8), the support screens' reads
- * with no organisation, deleted at 12 months (0139 T6), and the site's
- * visits, counted as totals (privacy §4.5, the owner's GoAccess decision of
- * 2026-10-05).
+ * with no organisation, deleted at 12 months (0139 T6), the site's visits,
+ * counted as totals (privacy §4.5, the owner's GoAccess decision of
+ * 2026-10-05), the settings behind published sentences, and Docker's images
+ * and build cache (both 2026-12-23).
  */
 const MORE_DUTIES = [
   'copy-before-update.sh expire',
@@ -257,6 +263,8 @@ const MORE_DUTIES = [
   'idp-strays.sh --remove --at-most 20',
   'support-read-prune.sh --delete',
   'site-visits.sh',
+  'settings-check.sh',
+  'image-prune.sh --remove',
 ];
 
 interface Invocation {
@@ -368,7 +376,7 @@ describe("the rule: which of the gate's commands maintain the stack", () => {
   });
 });
 
-describe('box-duties.sh runs every maintenance command that has a form for live, and the duties T7, 0139, 0135 T8, 0139 T6 and the visit count add', () => {
+describe('box-duties.sh runs every maintenance command that has a form for live, and the duties the gate never had', () => {
   const text = readIfThere(DUTIES_REL);
   const lines = code(text).split('\n');
 
@@ -412,7 +420,18 @@ describe('box-duties.sh runs every maintenance command that has a form for live,
 // box-duties.sh, with the scripts it runs replaced by stubs
 // ===========================================================================
 
-const DUTY_NAMES = ['token', 'copies', 'exposure', 'organisations', 'site', 'strays', 'searches', 'visits'] as const;
+const DUTY_NAMES = [
+  'token',
+  'copies',
+  'exposure',
+  'organisations',
+  'site',
+  'strays',
+  'searches',
+  'visits',
+  'settings',
+  'images',
+] as const;
 type Duty = (typeof DUTY_NAMES)[number];
 
 /** This machine, in a live `.env`: a mesh address, a front address, and a secret. */
@@ -458,6 +477,8 @@ const DUTY_STUB = [
   '  "idp-strays.sh --remove --at-most 20") duty=strays ;;',
   '  "support-read-prune.sh --delete") duty=searches ;;',
   '  "site-visits.sh") duty=visits ;;',
+  '  "settings-check.sh") duty=settings ;;',
+  '  "image-prune.sh --remove") duty=images ;;',
   '  *) duty="unknown" ;;',
   'esac',
   'printf "%s|%s|%s|%s|%s\\n" "$asked" "${MANAGED_BACKUP_DIR-unset}" "${MANAGED_ENV_PERSIST_DIR-unset}" "${TRIGGER_DB_CONTAINER-unset}" "$(umask)" >>"$STUB_LOG"',
@@ -497,6 +518,8 @@ function stage(dotEnv: string = LIVE_ENV): Stage {
     'idp-strays.sh',
     'support-read-prune.sh',
     'site-visits.sh',
+    'settings-check.sh',
+    'image-prune.sh',
   ]) {
     writeExec(join(compose, f), DUTY_STUB);
   }
@@ -542,14 +565,16 @@ const IN_ORDER = [
   'idp-strays.sh --remove --at-most 20',
   'support-read-prune.sh --delete',
   'site-visits.sh',
+  'settings-check.sh',
+  'image-prune.sh --remove',
 ];
 
 describe('box-duties.sh runs every duty, and names every one that failed', () => {
-  it('runs the eight duties in order, token first so the count and the strays use a live token, and passes when all pass', () => {
+  it('runs the ten duties in order, token first so the count and the strays use a live token, and passes when all pass', () => {
     const r = runDuties(stage());
     expect(r.status, r.out).toBe(0);
     expect(r.asked.map((a) => a[0])).toEqual(IN_ORDER);
-    expect(r.out).toMatch(/all 8 duties passed/);
+    expect(r.out).toMatch(/all 10 duties passed/);
     expect(failed(r.out)).toEqual([]);
   });
 
@@ -800,7 +825,7 @@ function record(s: Stage, file: 'last-run' | 'last-pass'): string[] | null {
 }
 
 describe('box-duties.sh leaves a record of each run, which the mail and box-checks.sh read (0142 T3)', () => {
-  it("all eight passing writes last-run and last-pass, the time as a number and in UTC, this account's alone", () => {
+  it("all ten passing writes last-run and last-pass, the time as a number and in UTC, this account's alone", () => {
     const s = stage();
     const before = Math.floor(Date.now() / 1000);
     const r = runDuties(s);
@@ -843,7 +868,7 @@ describe('box-duties.sh leaves a record of each run, which the mail and box-chec
     expect(r.status, r.out).toBe(1);
     expect(r.out).toMatch(/could not be recorded/);
     expect(r.out).toMatch(/late/);
-    expect(r.out).not.toMatch(/^\[box-duties\] all 8 duties passed$/m);
+    expect(r.out).not.toMatch(/^\[box-duties\] all 10 duties passed$/m);
   });
 });
 
@@ -878,7 +903,7 @@ describe("the copy's backstop, run for real: nothing older than 6 days survives 
     const r = runDuties(s);
     expect(r.status, r.out).toBe(0);
     expect(left(dir)).toEqual([]);
-    expect(r.out).toMatch(/all 8 duties passed/);
+    expect(r.out).toMatch(/all 10 duties passed/);
   });
 
   it('a copy on day 6 stays, and fails copies, and only it, saying to roll back or delete', () => {
@@ -1024,7 +1049,7 @@ describe("the site's duty, run for real: www-live.sh check (0139 T10)", () => {
     const r = runDuties(s, { PATH: `${s.bin}:${DOCKER_SOCKET_STAT_DIR}:${process.env.PATH ?? ''}`, STUB_LIVE_WWW: 'ownpace-live' });
     expect(r.status, r.out).toBe(1);
     expect(failed(r.out)).toEqual(['site']);
-    expect(r.out).toMatch(/\(1 of 8 duties\)/);
+    expect(r.out).toMatch(/\(1 of 10 duties\)/);
     // The stubbed duties, in order; the site's duty asked docker itself.
     expect(r.asked.map((a) => a[0] ?? '').filter((a) => !a.startsWith('docker '))).toEqual(
       IN_ORDER.filter((a) => a !== 'www-live.sh check'),
@@ -1267,8 +1292,8 @@ describe('the default run is the one it was', () => {
 describe('end to end: the organisation count fails its duty, and only it', () => {
   function liveWithRealSetup(orgs: unknown) {
     const p = provider({ expiresInDays: 5, orgs });
-    // The real setup-zitadel.sh; the backstop, the exposure check, the site's duty, the two clean-ups and the visit count stubbed.
-    for (const f of ['trigger-version.sh', 'copy-before-update.sh', 'exposure-check.sh', 'www-live.sh', 'idp-strays.sh', 'support-read-prune.sh', 'site-visits.sh']) {
+    // The real setup-zitadel.sh, and every other duty's script stubbed.
+    for (const f of ['trigger-version.sh', 'copy-before-update.sh', 'exposure-check.sh', 'www-live.sh', 'idp-strays.sh', 'support-read-prune.sh', 'site-visits.sh', 'settings-check.sh', 'image-prune.sh']) {
       writeExec(join(p.compose, f), DUTY_STUB);
     }
     if (!existsSync(join(p.compose, 'box-duties.sh'))) throw new Error(`${DUTIES_REL} does not exist`);
@@ -1296,7 +1321,7 @@ describe('end to end: the organisation count fails its duty, and only it', () =>
   it('one organisation: every duty passes', () => {
     const r = liveWithRealSetup(ONE_ORG);
     expect(r.status, r.out).toBe(0);
-    expect(r.out).toMatch(/all 8 duties passed/);
+    expect(r.out).toMatch(/all 10 duties passed/);
     expect(r.calls.filter((c) => c.includes('/projects')), 'a duty reconciled the project').toEqual([]);
   });
 });
