@@ -79,6 +79,7 @@ reading a file drops off its entry by itself.
 - [a-scan-that-tried-the-running-api](../scripts/a-scan-that-tried-the-running-api.unit.test.ts) — A SCAN THAT TRIED THE RUNNING API (workplan 0178 T7 and T8; the owner's decisions D3 (a) and D4 (a) of 2026-11-26).
 - [a-secret-a-pull-request-could-add](../scripts/a-secret-a-pull-request-could-add.unit.test.ts) — A SECRET A PULL REQUEST COULD ADD (workplan 0163 T6; the owner's decision D4 of 2026-11-20: gitleaks may ignore test-file paths and the one placeholder doc, with no inline ignore comments, and fails the build).
 - [a-secret-no-environment-holds](../scripts/a-secret-no-environment-holds.unit.test.ts) — A SECRET NO ENVIRONMENT HOLDS (workplan 0163 T1, the second half of its step 2; the owner's D2 of 2026-11-20).
+- [a-shard-nobody-ran](../scripts/a-shard-nobody-ran.unit.test.ts) — A SHARD NOBODY RAN: a suite split over several runners, whose list of runners and whose `--shard=N/M` disagree, leaves test files that no runner runs, and every check stays green.
 - [a-tag-cut-only-on-green](../scripts/a-tag-cut-only-on-green.unit.test.ts) — A TAG CUT ONLY ON GREEN: `v0.2.0-alpha.1` published signed images and a Windows zip while its own Security Scan was red, because nothing a tag fires waits for anything else (workplan 0146, Status of 2026-10-23).
 - [a-tag-that-already-pointed-elsewhere](../scripts/a-tag-that-already-pointed-elsewhere.unit.test.ts) — A TAG THAT ALREADY POINTED ELSEWHERE: a release tag is what `deploy-live.sh` trusts, and the workflow that cuts it has to know, at the moment it cuts it, that the name is free or already its own at the same commit, and that what it prove…
 - [a-token-the-job-never-asked-for](../scripts/a-token-the-job-never-asked-for.unit.test.ts) — A TOKEN THE JOB NEVER ASKED FOR: six workflows ran on whatever token the repository's settings hand out, images.yml's `build` held `packages: write` and `id-token: write` only because the workflow gave them to every job, and eighteen che…
@@ -6842,6 +6843,14 @@ Reads:
 - `docs/managed-bring-up.md`
 - `docs/stalwart-integration-fix.md`
 - `scripts/a-demo-on-a-real-address.unit.test.ts`
+
+### [a-shard-nobody-ran](../scripts/a-shard-nobody-ran.unit.test.ts)
+
+A SHARD NOBODY RAN: a suite split over several runners, whose list of runners and whose `--shard=N/M` disagree, leaves test files that no runner runs, and every check stays green.
+
+Reads:
+
+- `.github/workflows/ci.yml`
 
 ### [a-sign-in-button-added-by-hand](../scripts/a-sign-in-button-added-by-hand.unit.test.ts)
 
