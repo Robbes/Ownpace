@@ -289,9 +289,11 @@ describe('without a session, on managed, the guides are a page of their own (015
     expect(document.title).toBe('Ownpace');
   });
 
-  it('follows a link to another guide in the same frame, from the top', () => {
+  it('follows a link to another guide in the same frame, from the top, its heading in focus', () => {
     const scrollTo = vi.spyOn(globalThis, 'scrollTo');
     renderAt('/docs/google');
+    // The first load moves no focus: that is the browser's (0145 T3 (b)).
+    expect(document.activeElement).toBe(document.body);
 
     fireEvent.click(screen.getByRole('link', { name: 'the Microsoft guide' }));
 
@@ -299,6 +301,8 @@ describe('without a session, on managed, the guides are a page of their own (015
     expect(screen.getByRole('heading', { level: 2, name: /^Microsoft 365 — / })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'ownpace.eu' })).toBeInTheDocument();
     expect(scrollTo).toHaveBeenCalledWith({ top: 0, left: 0, behavior: 'instant' });
+    // A screen reader hears where the reader is: the frame's heading.
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: STRINGS.en['nav.docs'] }));
   });
 });
 

@@ -2,7 +2,41 @@
 
 > **In one line:** The web app on phones, screen readers and in-app browsers: phone menu focus, `CreateMapping` wizard focus, the consent popup opened on the press, grant page language, ARIA state, axe and WebKit tests, an accessibility statement.
 
-## Status — 2026-12-18 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23, build: T3 (b)'s focus half, for alpha.41; T1's skip link and T3 (b)'s titles read
+as done.** The alpha is launched (0131's Status, 2026-12-22), so §4's *after the first invitation*
+is now, and the accessibility statement's first known gap, *"a new screen is not announced"*, was
+this half. `useNewPageTakesFocus` (`apps/web/src/components/NewPageAtTheTop.tsx`), called by
+`Layout` and by `PublicDocs`, gives a new page's heading focus:
+
+- **the heading** is the frame's `<h1>`, the bar's or the page's own (`OWN_H1_PREFIXES`); a page
+  that draws it once its data is read is waited for, until it comes or focus moves. An address
+  that names a section of the new page (`/docs/<guide>#<section>`) gives focus to that section,
+  where the guide has scrolled;
+- **when**, as T3 (a)'s scroll: a new path by a link or by the app; not the first load and not
+  Back or Forward (`POP`), and not a new query or `#section` on the same path;
+- **not over the page's own choice**: only focus left on the frame (the sidebar, the bar, the skip
+  link) or on nothing moves. A field the page focuses itself, and a dialog outside the frame,
+  keep it;
+- **no jump**: `preventScroll`, `tabindex="-1"` set on the heading, and `data-new-page-heading`,
+  for which `apps/web/src/index.css` draws no ring, as for `<main>` after the skip link.
+
+Where the build differs from §3: §3 says *"focus goes to the page's `h1`"*; a guide's section
+link gives it to the section instead, and a page's own focus wins. A link in the phone menu
+gives it to the new page, as T1's notes foresaw; to the page already shown, still to the menu
+button. **Guard**: `apps/web/src/pages/a-step-that-starts-at-the-top.unit.test.tsx`, as §3 says,
+with thirteen cases in *a new page's heading takes focus*, and
+`a-guide-you-can-read-before-you-sign-in.unit.test.tsx`'s link between guides. Each of seven
+mutations made the guard fail: the hook not called (8 cases), focus on `POP` too (3), no
+`preventScroll` (2), focus over the page's own (2), no wait for a late heading (1), a late
+heading taken after focus moved (1), and no section (1). The statement (`site/pages/en/
+accessibility.md`, `site/pages/nl/toegankelijkheid.md`) moves the line from *Known gaps* to
+*What we have done*, reviewed 2026-12-23; the new Dutch line is the owner's to read.
+
+T1's skip link and T3 (b)'s titles were done before, and their rows said otherwise: the skip
+link is `nav.skipToContent` (0159 T1, #1613), and each screen's title is `Layout`'s
+(`document.title`, 0159 T1, #1613), as the entry of 2026-11-23 below found. Both rows say so now.
 
 **2026-12-18, index pass (0147 T3): T2 is built.** Docs only. T2 still read *Proposed*. Read on the
 screens on 2026-12-18, each part of §3's T2 is built, or went with the screen it named:
@@ -926,9 +960,9 @@ only a keyboard, and T9 (a) says so before anyone starts.
 | Task | Status | Notes |
 |---|---|---|
 | T0 One press of *Connect with Google* on an iPhone, today | ⏳ **Owner**: the press again with *Block Pop-ups* on once T5 is on the OTA stack, and the repeat from the mail app's browser; the first press ✅ **done** 2026-09-28, in Safari on iOS 26.5.2: with *Block Pop-ups* on the button did nothing, with pop-ups allowed the round trip completed — *was:* ⏳ **Owner** | §3. Settled the review's popup claim on the code as it was: the claim holds, and T5 is the fix. **Before the first invitation.** |
-| T1 The phone menu takes focus and gives it back | ✅ **done** in #1169, merged 2026-09-25 (`41c77a01`, `144c6f69`), all but the skip link; the skip link 📋 **Proposed**, after — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-menu-that-gives-focus-back`, not merged** (2026-09-24), all but the skip link | §3. Closed below 1024 px, the menu is `inert`. When it opens, focus goes into it and the page behind is `inert`. Escape closes it, and focus returns to the menu button. A skip link comes **after**. **Before the first invitation.** |
+| T1 The phone menu takes focus and gives it back | ✅ **done** in #1169, merged 2026-09-25 (`41c77a01`, `144c6f69`), all but the skip link; the skip link ✅ **done** in #1613 (0159 T1), read 2026-12-23 (Status) — *was:* the skip link 📋 **Proposed**, after; *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-menu-that-gives-focus-back`, not merged** (2026-09-24), all but the skip link | §3. Closed below 1024 px, the menu is `inert`. When it opens, focus goes into it and the page behind is `inert`. Escape closes it, and focus returns to the menu button. A skip link comes **after**. **Before the first invitation.** |
 | T2 State said in words, not only in colour | ✅ **Corrected 2026-12-18 (0147 T3): built, in #1347, #1617 and #1624; the wizard's progress strip went with the wizard (#1463)** — *was:* 📋 **Proposed** (D5) | §3. `aria-pressed` on the chooser cards, `aria-current` on the wizard step, step labels that can be read, the Finish states in text, and two labels translated. **After.** |
-| T3 A new step or page starts at the top and says where you are | (a) ✅ **done** in #1206, merged 2026-09-27; (b) 📋 **Proposed**, after — *was:* 📋 **Proposed** | §3. (a) Each wizard step and each route change starts at the top, and the new step's heading takes focus. **Before.** (b) A title for each screen, and focus on the page heading. **After.** |
+| T3 A new step or page starts at the top and says where you are | (a) ✅ **done** in #1206, merged 2026-09-27; (b) the titles ✅ **done** in #1613 (0159 T1), the focus 🔨 **built 2026-12-23, for alpha.41** (Status) — *was:* (b) 📋 **Proposed**, after; *was:* 📋 **Proposed** | §3. (a) Each wizard step and each route change starts at the top, and the new step's heading takes focus. **Before.** (b) A title for each screen, and focus on the page heading. **After.** |
 | T4 Errors are announced | ✅ **done** in #1207, merged 2026-09-27, all but the Grant and View lines; those ✅ **done** in #1208, merged 2026-09-27, with T6 — *was:* 📋 **Proposed** | §3. `role="alert"` on the refusals and failures that have none, and `role="status"` on the waiting lines. **After**; the Grant and View lines go in with T6, which rewrites them. |
 | T5 The consent window opens on the press itself | ✅ **done** in #1308, merged 2026-09-28 (`7e7d89ca`), with T7 (a); T0 found Safari blocking the window it replaces (2026-09-28), and T0's retest after it is the owner's — *was:* 🔨 **Built on branch `claude/ownpace-public-readiness-y7orc6-a-consent-window-opened-by-the-press`, not merged** (2026-09-28); 📋 **Proposed** | §3. The window opens in the click and is pointed at the provider afterwards. A blocked window says so and offers a link. One shared helper serves both call sites. A same-tab fallback is 🅿️ **Parked (trigger: a phone or browser in T0 or T10 where neither the window nor the link comes back)**. **Before.** |
 | T6 The grant flow and the consent endings in one language | ✅ **done** in #1208, merged 2026-09-27, both halves; the Dutch wording ⏳ **Owner**, before merge — *was:* 📋 **Proposed**; the Dutch wording ⏳ **Owner** | §3. The "reads" phrase comes from the dictionary. The link-holder refusals come in pairs, as `credential-refusals.ts` does it. The endings are rendered in the language the page was in, and the public pages get a language switch. **Before**, the grant half only if grant links are used in the alpha. The grant half is built ahead of 0140's open question 2, and the switch follows open question 2 below as recommended; both answers are still the owner's. |

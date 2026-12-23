@@ -30,7 +30,15 @@
  *   such section, the reader lands at the top and not at the old page's
  *   offset;
  * - none of this takes focus from the phone menu or gives it back, which is
- *   the menu's own business (T1, `a-menu-that-gives-focus-back`).
+ *   the menu's own business (T1, `a-menu-that-gives-focus-back`);
+ * - a new page's heading takes focus (T3 (b)): the page's own `<h1>`, or the
+ *   bar's where the page draws none, or the section a guide link names, with
+ *   no scroll of its own. Not on the first load, not on Back and Forward, not
+ *   for a new query or section on the same page, and not over a field the
+ *   page focuses itself or a dialog that holds focus. A heading drawn once
+ *   the page's data is read takes it when it comes, unless focus has moved.
+ *   A link in the phone menu gives it to the new page, not to the menu
+ *   button.
  *
  * jsdom has no layout, so `window.scrollTo` is spied and asked what it was
  * told, and `scrollIntoView`, which jsdom lacks, is stubbed to say which
@@ -38,6 +46,8 @@
  * phone is 0145 T8 (a) and the walk in T10.
  */
 import { render, screen, fireEvent, act } from '@testing-library/react';
+import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import { MemoryRouter, Routes, Route, Link, useNavigate } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
@@ -288,6 +298,7 @@ const Page: FC = () => {
       <Link to="/start">to-start</Link>
       <Link to="/connections?filter=failed">to-same-page-query</Link>
       <Link to="/connections#later">to-same-page-section</Link>
+      <Link to="/docs/google">to-a-guide</Link>
       <Link to="/docs/google#connect">to-a-section</Link>
       <Link to="/docs/google#no-such-section">to-a-missing-section</Link>
       <button onClick={() => void navigate(-1)}>history-back</button>
@@ -436,5 +447,225 @@ describe('with the phone menu (0145 T1)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(focusedHeading().text).toBe('Who is it for?');
     expect(scrollsToTheTop()).toBe(3);
+  });
+});
+
+/**
+ * A NEW PAGE SAYS WHERE YOU ARE (0145 T3 (b), its focus half). A link to
+ * another page changed what was drawn and left focus on the sidebar's link,
+ * or on nothing when the link went with the old page, so a screen reader said
+ * nothing about the new page. The accessibility statement listed it as a
+ * known gap. The new page's heading takes focus now.
+ */
+describe("a new page's heading takes focus", () => {
+  /** A page that draws its own heading at once, with the ways out of `Page`. */
+  const Titled: FC<{ title: string }> = ({ title }) => (
+    <div>
+      <h1>{title}</h1>
+      <Page />
+    </div>
+  );
+
+  /** When the page that draws its heading late may draw it. */
+  let drawHeading: () => void = () => {};
+
+  /** A page that draws its heading once its data is read, as a person's page does. */
+  const LateTitle: FC = () => {
+    const [read, setRead] = useState(false);
+    useEffect(() => {
+      drawHeading = () => setRead(true);
+    }, []);
+    return <div>{read ? <h1>Read at last</h1> : <p>Loading</p>}</div>;
+  };
+
+  /** A page that puts focus on a field of its own on arrival. */
+  const OwnField: FC = () => (
+    <div>
+      <h1>A form</h1>
+      <input aria-label="own-field" autoFocus />
+    </div>
+  );
+
+  /** A page that opens a dialog on arrival, outside the frame, holding focus. */
+  const WithDialog: FC = () => (
+    <div>
+      <h1>Behind a dialog</h1>
+      {createPortal(
+        <div role="dialog" aria-label="a-dialog">
+          <button autoFocus>in-the-dialog</button>
+        </div>,
+        document.body,
+      )}
+    </div>
+  );
+
+  /** A page whose ways out lead to each kind of page above. */
+  const Ways: FC = () => (
+    <div>
+      <Page />
+      <Link to="/billing">to-late</Link>
+      <Link to="/tenants">to-own-field</Link>
+      <Link to="/support">to-a-dialog</Link>
+    </div>
+  );
+
+  const renderFramed = (path = '/gifts') =>
+    renderAt(
+      path,
+      <Route path="/" element={<Layout />}>
+        <Route path="connections" element={<Titled title="Your accounts" />} />
+        <Route path="mappings" element={<Titled title="Your migrations" />} />
+        <Route path="billing" element={<LateTitle />} />
+        <Route path="tenants" element={<OwnField />} />
+        <Route path="support" element={<WithDialog />} />
+        <Route path="docs/:slug" element={<Docs />} />
+        <Route path="*" element={<Ways />} />
+      </Route>,
+    );
+
+  const focusCalls = (): Array<{ on: string; preventScroll: boolean | undefined }> =>
+    focus.mock.contexts.map((on, i) => ({
+      on: (on as HTMLElement).tagName.toLowerCase(),
+      preventScroll: (focus.mock.calls[i]?.[0] as FocusOptions | undefined)?.preventScroll,
+    }));
+
+  let focus: MockInstance<HTMLElement['focus']>;
+  beforeEach(() => {
+    drawHeading = () => {};
+    focus = vi.spyOn(HTMLElement.prototype, 'focus');
+  });
+  afterEach(() => {
+    focus.mockRestore();
+  });
+
+  it('moves nothing on the first load', () => {
+    renderFramed('/mappings');
+    expect(document.activeElement).toBe(document.body);
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it("a link to another page gives focus to that page's heading, focusable but out of the tab order, with no scroll", () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-mappings' }));
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Your migrations' });
+    expect(document.activeElement).toBe(heading);
+    expect(heading.getAttribute('tabindex')).toBe('-1');
+    expect(heading).toHaveAttribute('data-new-page-heading');
+    expect(focusCalls()).toEqual([{ on: 'h1', preventScroll: true }]);
+    expect(scrollsToTheTop()).toBe(1);
+  });
+
+  it("gives it to the bar's heading where the page draws none", () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-a-guide' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('banner').querySelector('h1'));
+    // The menu's name for the guides: the guide's own title is an <h2>.
+    expect(document.activeElement?.textContent).toBe(STRINGS.en['nav.help']);
+  });
+
+  it('a link to a section of a guide gives focus to that section, where the guide scrolled, and scrolls no more', () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-a-section' }));
+
+    expect(document.activeElement).toBe(document.getElementById('connect'));
+    expect(scrolls).toEqual(['top', 'section:connect']);
+    expect(focusCalls()).toEqual([{ on: document.getElementById('connect')!.tagName.toLowerCase(), preventScroll: true }]);
+  });
+
+  it('a section the guide does not have: the heading, at the top', () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-a-missing-section' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('banner').querySelector('h1'));
+    expect(scrolls).toEqual(['top']);
+  });
+
+  it('Back and Forward leave focus to the browser', () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-mappings' }));
+    expect(focus).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'history-back' }));
+    expect(screen.getByRole('link', { name: 'to-late' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'history-forward' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Your migrations' })).toBeInTheDocument();
+
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).not.toBe(screen.getByRole('heading', { level: 1, name: 'Your migrations' }));
+  });
+
+  it('a new query or a new section on the same page moves no focus', () => {
+    renderFramed('/connections');
+    fireEvent.click(screen.getByRole('link', { name: 'to-same-page-query' }));
+    fireEvent.click(screen.getByRole('link', { name: 'to-same-page-section' }));
+
+    expect(focus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a page that focuses a field of its own keeps it', () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-own-field' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'own-field' }));
+  });
+
+  it('a dialog the new page opens keeps focus', () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-a-dialog' }));
+
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'in-the-dialog' }));
+  });
+
+  it('a heading drawn once the page has read its data takes focus when it comes', async () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-late' }));
+    expect(screen.getByText('Loading')).toBeInTheDocument();
+    expect(focus).not.toHaveBeenCalled();
+
+    act(() => drawHeading());
+
+    await vi.waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Read at last' })),
+    );
+  });
+
+  it('…unless focus has moved meanwhile', async () => {
+    renderFramed();
+    fireEvent.click(screen.getByRole('link', { name: 'to-late' }));
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    act(() => menu.focus());
+
+    act(() => drawHeading());
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Read at last' })).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).toBe(menu);
+  });
+
+  it('a link in the phone menu gives focus to the new page, not back to the menu button', () => {
+    renderFramed();
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(menu);
+    const link = screen.getByRole('link', { name: 'Migrations' });
+    act(() => link.focus());
+
+    fireEvent.click(link);
+
+    expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Your migrations' }));
+  });
+
+  it('a link in the sidebar of a wide screen gives focus to the new page too', () => {
+    media.wide = true;
+    renderFramed();
+    const link = screen.getByRole('link', { name: 'Migrations' });
+    act(() => link.focus());
+
+    fireEvent.click(link);
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Your migrations' }));
   });
 });

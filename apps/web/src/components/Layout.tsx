@@ -37,7 +37,7 @@ import NewVersionPrompt from './NewVersionPrompt.tsx';
 import AlphaNote from './AlphaNote.tsx';
 import { TestMigrationBanner } from './TestMigration.tsx';
 import { supportAddress } from './SupportLine.tsx';
-import { useNewPageAtTheTop } from './NewPageAtTheTop.tsx';
+import { useNewPageAtTheTop, useNewPageTakesFocus } from './NewPageAtTheTop.tsx';
 import {
   activeNavHref,
   mappingDisplayName,
@@ -135,9 +135,10 @@ const Layout: React.FC = () => {
    * - closed, the drawer is `inert`: out of the tab order and the swipe order;
    * - open, focus moves to its close button and the page behind is `inert`;
    * - Escape, the close button and the backdrop close it, and focus goes back
-   *   to the menu button. Following a link closes it as before; where focus
-   *   goes on a new page is 0145 T3 (b), and a link to the page already shown
-   *   gives focus back to the menu button (`followLink`).
+   *   to the menu button. Following a link closes it as before, and focus goes
+   *   to the new page's heading (0145 T3 (b), `useNewPageTakesFocus`); a link
+   *   to the page already shown gives focus back to the menu button
+   *   (`followLink`).
    *
    * From `lg` up the drawer is the sidebar and none of this applies, even if
    * the window was widened with the drawer open.
@@ -179,8 +180,12 @@ const Layout: React.FC = () => {
   // A new page starts at the top (workplan 0145 T3 (a)): the hook says when,
   // and why it is a layout effect. `PublicDocs` calls it too (0152).
   useNewPageAtTheTop();
+  // And its heading takes focus (T3 (b)), unless the page has put it
+  // somewhere itself: the second hook says how.
+  const frame = React.useRef<HTMLDivElement>(null);
+  useNewPageTakesFocus(frame);
   // Following a link closes the drawer. To another page, focus goes to that
-  // page (0145 T3 (b)). To the page already shown there is no route change and
+  // page's heading (0145 T3 (b)). To the page already shown there is no route change and
   // nothing takes focus: the followed link goes `inert` with its drawer, and a
   // browser drops focus to the body. So it goes back to the menu button, as it
   // does on Escape. The query is ignored: it is not a route change either.
@@ -435,7 +440,7 @@ const Layout: React.FC = () => {
     (!selfHostEdition && OWN_H1_PREFIXES.some((p) => under(location.pathname, p)));
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div ref={frame} className="min-h-screen bg-gray-50">
       {/* A way past the menu (0145 T1): the sidebar comes before the page, so
           a keyboard went through every entry of it, the language switch and
           Sign out on every page. The first thing Tab reaches, seen only with

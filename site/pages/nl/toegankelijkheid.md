@@ -4,7 +4,7 @@ Ownpace moet werken voor iedereen die het gebruikt, ook met een schermlezer, all
 toetsenbord, met sterke vergroting of op een telefoon. Op deze pagina leest u hoe ver we zijn,
 wat nog niet goed werkt, en hoe u ons laat weten dat iets u in de weg zit.
 
-**Laatst nagekeken:** 2026-11-26
+**Laatst nagekeken:** 2026-12-23
 
 ## Waar deze verklaring over gaat {#reikwijdte}
 
@@ -28,7 +28,7 @@ nagekeken.
 
 ## Wat we hebben gedaan {#gedaan}
 
-Tussen september en november 2026 hebben we de app nagelopen met telefoons en schermlezers in
+Tussen september en december 2026 hebben we de app nagelopen met telefoons en schermlezers in
 gedachten. Zo werkt het nu:
 
 - Het menu op een telefoon neemt de focus van het toetsenbord over, en geeft hem terug.
@@ -37,6 +37,8 @@ gedachten. Zo werkt het nu:
 - Foutmeldingen en wachtmeldingen worden voorgelezen.
 - Een grijze knop zegt in woorden waarom u er niet op kunt drukken.
 - Een link *Naar de inhoud* staat op elke pagina vooraan.
+- Een link naar een ander scherm zet de focus van het toetsenbord op de kop van dat scherm. Zo
+  zegt een schermlezer welk scherm er is geopend.
 
 De twee pagina's van een link zijn groter en duidelijker dan de rest van de app:
 
@@ -64,11 +66,6 @@ controle daarna vond hij geen ernstige of kritieke problemen meer op de pagina's
 
 Dit zijn de problemen die we kennen en nog niet hebben verholpen:
 
-- **Een nieuw scherm wordt niet aangekondigd.** Volgt u in de app een link naar een ander
-  scherm? Dan verandert de titel van het scherm, maar de focus van het toetsenbord gaat niet mee.
-  Een schermlezer zegt niet dat er een nieuw scherm is geopend. U moet de inhoud dan zelf zoeken.
-  Bij de stappen van *Migratie starten* gaat de focus wel mee. Dat geldt ook voor elke stap op de
-  pagina's van een link.
 - **Sommige uitleg verschijnt alleen als u er met een muis boven hangt.** Op het scherm
   *Verificatie* is de korte uitleg bij elke uitkomst (wat *Geslaagd*, *Niet geverifieerd* of *Kon
   niet worden geverifieerd* betekent, en hoeveel van de inhoud is vergeleken) een tekst die alleen bij aanwijzen
