@@ -42,7 +42,8 @@ process.env.SYSTEM_DATABASE_URL ??= 'postgres://discovery.test.invalid/none';
 
 vi.mock('@openmig/ledger', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@openmig/ledger')>()),
-  organisationStillOpen: () => async () => true,
+  // Asked before each folder: here the organisation is open and the grant holds.
+  accessEndedNow: () => () => Promise.resolve(null),
 }));
 
 const { buildTask } = await import('./run-discovery.ts');
