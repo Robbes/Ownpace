@@ -894,18 +894,21 @@ services:
       # where the file names come from, is said beside that step.
       ZITADEL_DEFAULTINSTANCE_PRIVACYPOLICY_TOSLINK: ${VITE_LEGAL_SITE_URL:-https://www.ownpace.eu}/nl/voorwaarden.html
       ZITADEL_DEFAULTINSTANCE_PRIVACYPOLICY_PRIVACYLINK: ${VITE_LEGAL_SITE_URL:-https://www.ownpace.eu}/nl/privacy.html
-      # A LOCK AFTER TEN WRONG PASSWORDS, AND A SECOND FACTOR OFFERED, NOT FORCED
-      # (workplan 0135 T4; the owner, 2026-10-17). Upstream's lockout policy
-      # locks nobody (MaxPasswordAttempts 0 in `cmd/defaults.yaml` at v4.19.4).
+      # A LOCK AFTER TEN WRONG PASSWORDS OR CODES, AND A SECOND FACTOR OFFERED,
+      # NOT FORCED (workplan 0135 T4; the owner, 2026-10-17 and 2026-12-24).
+      # Upstream's lockout policy locks nobody (MaxPasswordAttempts 0 and
+      # MaxOTPAttempts 0 in `cmd/defaults.yaml` at v4.19.4).
       # Read once, at first init, like the lines above: a fresh instance locks
       # an account after the owner's ten from its first start. ForceMFA is
       # upstream's false already and is written out so a new default cannot
       # change it unseen; ForceMFALocalOnly is not a key `cmd/defaults.yaml`
       # names, so a fresh instance has its zero, false. `instance.go` gives it
       # TOTP and U2F as second factors. setup-zitadel.sh writes all of it on an
-      # existing instance, from its one SIGN_IN_LOCKOUT_PASSWORDS, and reads it
-      # back on both; a-second-factor-for-the-keys holds the two numbers equal.
+      # existing instance, from its SIGN_IN_LOCKOUT_PASSWORDS and
+      # SIGN_IN_LOCKOUT_CODES, and reads it back on both;
+      # a-second-factor-for-the-keys holds the numbers equal.
       ZITADEL_DEFAULTINSTANCE_LOCKOUTPOLICY_MAXPASSWORDATTEMPTS: "10"
+      ZITADEL_DEFAULTINSTANCE_LOCKOUTPOLICY_MAXOTPATTEMPTS: "10"
       ZITADEL_DEFAULTINSTANCE_LOGINPOLICY_FORCEMFA: "false"
       # NO DAILY REPORT TO ZITADEL (workplan 0139, 2026-09-28). `cmd/defaults.yaml`
       # at v4.19.2 ships `ServicePing.Enabled: true`: once a day, to

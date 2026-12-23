@@ -1566,8 +1566,11 @@ remove them by hand with `--remove`.
 
 ## A sign-in account locked by wrong passwords
 
-Ten wrong passwords in a row lock an account at the identity provider. The
-count starts again after a correct password or a reset.
+Ten wrong passwords in a row lock an account at the identity provider, and so do
+ten wrong codes from an authenticator app. Each count starts again after a
+correct one, the passwords' also after a reset. Codes are asked only after the
+password was right, so codes that lock an account say that somebody has its
+password: ask the person to change it.
 Nothing unlocks it by itself: the provider's lockout policy says the person
 *"has to be unlocked by an administrator afterward"*, which during the alpha is
 you. Anybody who knows a tester's login name can lock that tester out by
@@ -1599,9 +1602,10 @@ unset PAT
 (`proto/zitadel/user/v2/user_service.proto` at v4.19.4); it refuses an account
 that is not locked. An empty listing means nobody is locked. Unlock only an
 account whose owner asked you to, by the address they wrote from: an unlock
-gives the next guesser ten more tries. The number is
-`SIGN_IN_LOCKOUT_PASSWORDS` in `deploy/compose/setup-zitadel.sh`, the same in
-`managed.yml` for a fresh instance.
+gives the next guesser ten more tries. The numbers are
+`SIGN_IN_LOCKOUT_PASSWORDS` and `SIGN_IN_LOCKOUT_CODES` in
+`deploy/compose/setup-zitadel.sh`, the same in `managed.yml` for a fresh
+instance.
 
 ## Somebody in two organisations
 
