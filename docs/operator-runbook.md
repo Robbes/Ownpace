@@ -904,7 +904,33 @@ and people a tester invited who have not joined. Closed organisations, and remov
 suspended members, are not read. It reads only, over the owner connection, and writes nothing.
 
 Write Dutch first, then English. If live is lost, the command cannot run, and the support mailbox
-is the list (the next section).
+is the list (*If the machine is lost during the alpha*, below).
+
+## The support mailbox: what goes after 6 months
+
+Privacy §9 says when mail in `support@ownpace.eu` is deleted. Nothing does that
+by itself, and nothing here can read that mailbox to remind you, so do it **once
+a month**, from your own calendar.
+
+| Mail | Deleted |
+|---|---|
+| Support mail, problem reports and link reports, with your answers; the notice of a request for access you declined | 6 months after the question or the problem was resolved |
+| The copies of mail the service sent: sign-in codes, summaries, notices, the mail to people something was shared with | 6 months after what it was about was resolved; a mail that asks nothing of anybody, 6 months after it was sent |
+| The notice of a request for access you granted, your answer to it, and the copy of an invitation | 6 months after the end of the Alpha, and not before: together they are the list of testers (*Writing to the testers*) |
+
+1. **When a question is resolved, show it.** Resolved is when nobody has to do
+   anything any more. Move the thread to a folder of its own, *Resolved*: the
+   date of its last mail is the date you count from.
+2. **Each month, look for mail older than 6 months**, in every folder, *Sent*,
+   *Archive* and spam included. Delete a thread whole, once its last mail is
+   older than that. Leave a question that is still open, whatever its age, and
+   the third row's mail.
+3. **Empty the trash.** A mail in the trash is still in the mailbox. A mail
+   program on a computer or a phone of yours that keeps a copy has to lose it
+   too.
+4. **Six months after the end of the Alpha**, delete the third row's mail, once
+   the mails the Alpha conditions promise have gone out. The day the Alpha ends
+   is the day of the switch ([ending-the-alpha.md](./ending-the-alpha.md)).
 
 ## The service's own numbers
 

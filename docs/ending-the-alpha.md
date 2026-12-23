@@ -351,6 +351,13 @@ After lifting the hold, once passes have copied new items:
    An organisation on a paid tier has a draft for the month under
    `ownpace-{organisation}-m-{YYYY-MM}-{tier}`; one on Free has none.
 
+Six months later:
+
+9. **The testers' list in the support mailbox goes.** Privacy §9 keeps the notices of the requests
+   you granted, your answers and the copies of invitations until 6 months after the end of the
+   Alpha. Put that day in your calendar on the day of the switch; how is in the
+   [operator runbook](./operator-runbook.md), *The support mailbox: what goes after 6 months*.
+
 ## If a check fails
 
 - **The tasks still hold the alpha** (the worker's `OWNPACE_STAGE` still `alpha` in check 1, or
