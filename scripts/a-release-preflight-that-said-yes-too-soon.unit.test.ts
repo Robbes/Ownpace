@@ -91,6 +91,15 @@
  * report job is listed only once the jobs it needs have ended, so a scan still running read as no
  * scan at all until then; now it is one that runs.
  *
+ * ## A waiver waives the wait, not the proof (2026-12-23)
+ *
+ * v0.2.0-alpha.41 was tagged on a commit that neither E2E (managed) nor E2E (self-hosted) had run.
+ * Its nights were waived. For alpha.37 to alpha.40 somebody had started both gates on the commit in
+ * their place; for alpha.41 nobody had, and the preflight noted the nights as waived and passed. Now
+ * it asks for one green run of each gate on the commit, whatever is waived, and waits for one that
+ * still goes. Held here: how a re-run, a cancelled run, a red one, and a run started for something
+ * else count.
+ *
  * ## The owner's waiver of the nights (2026-10-30)
  *
  * The owner, for alpha.3: *"I approve alpha.3 tag now, we skip the waiting
@@ -140,6 +149,7 @@ import {
   scanGreenOnMain,
   windowsSmokeGreen,
   WINDOWS_SMOKE_JOB,
+  gateGreen,
   tagFree,
   refUnambiguous,
   calleesDispatchable,
@@ -163,7 +173,8 @@ import {
   readImageScan,
 } from './release-preflight.mjs';
 import { ACCEPT_FILE, GATE_ARTIFACT, GATE_FILE, gateDocument, main as imageScan, readAccepted, readGateDocument, summarize, type AcceptEntry, type GateDocument, type ScanImage } from './image-scan.mjs';
-import { countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_VERSIONS } from './release-nights.mjs';
+import { COUNTED, countNights, readWaiver, waiveNights, WAIVER_MAX, WAIVER_MODES, WAIVER_VERSIONS } from './release-nights.mjs';
+import type { Run } from './release-nights.mjs';
 import { parseSemVer } from './release-names-agree.mjs';
 import type { Line, Alert } from './release-preflight.mjs';
 import { tagDecision } from './release-cut-tag.mjs';
@@ -414,6 +425,167 @@ describe('a windows-payload run on C started its payload on Windows (2026-11-02)
     const doc = parse(read('.github/workflows/windows-payload.yml')) as { jobs: Record<string, { name?: string }> };
     expect(String(doc.jobs.smoke?.name)).toMatch(WINDOWS_SMOKE_JOB);
     expect(Object.entries(doc.jobs).filter(([id, job]) => id !== 'smoke' && WINDOWS_SMOKE_JOB.test(String(job.name)))).toEqual([]);
+  });
+});
+
+describe('a waiver waives the wait for the nights, not the proof: one green run of each E2E gate on C (2026-12-23)', () => {
+  const { managed: MANAGED, appliance: APPLIANCE } = COUNTED;
+  /** A run of a gate as the API lists it: dispatched on main at C, and green, unless said otherwise. */
+  const run = (run_number: number, over: Partial<Run> = {}): Run => ({
+    id: run_number,
+    run_number,
+    event: 'workflow_dispatch',
+    status: 'completed',
+    conclusion: 'success',
+    run_attempt: 1,
+    head_sha: C,
+    head_branch: 'main',
+    created_at: '2026-12-23T10:23:16Z',
+    ...over,
+  });
+  const GOING = { status: 'in_progress', conclusion: null };
+  const only = (gate: typeof MANAGED, ...runs: Run[]) => {
+    const { lines, proof } = gateGreen(gate, runs, C);
+    expect(lines).toHaveLength(1);
+    return { ...lines[0]!, proof };
+  };
+
+  it('is a check a release needs, one for each gate whose nights count: refused when it never ran, in release mode and not in verify', () => {
+    expect(Object.values(COUNTED).map((g) => g.check)).toEqual(['e2e-managed-green', 'e2e-selfhost-green']);
+    for (const { check } of Object.values(COUNTED)) {
+      expect(EXPECTED_CHECKS.full).toContain(check);
+      expect(verdict({ lines: [], mode: 'release' }).summary).toContain(`${check}: this check did not run`);
+      expect(verdict({ lines: [], mode: 'verify' }).summary).not.toContain(check);
+    }
+  });
+
+  it('refuses a commit the gate has not run, names the gate, and says how to start one: v0.2.0-alpha.41’s', () => {
+    expect(only(MANAGED)).toEqual({
+      kind: 'refuse',
+      check: 'e2e-managed-green',
+      sentence: `no green E2E (managed) run on C ${C.slice(0, 12)}: dispatch e2e-managed.yml on main while main is at C (Actions, E2E (managed), Run workflow). A waiver of the nights does not waive it`,
+      proof: '',
+    });
+    expect(only(APPLIANCE).sentence).toMatch(/^no green E2E \(self-hosted\) run on C \S+: dispatch e2e\.yml on main/);
+  });
+
+  it('counts a dispatched run as a scheduled one, and names it for the tag’s message', () => {
+    expect(only(MANAGED, run(723))).toMatchObject({ kind: 'pass', sentence: 'E2E (managed) run #723 is green on C (workflow_dispatch)', proof: 'E2E (managed) run #723' });
+    expect(only(MANAGED, run(724, { event: 'schedule' }))).toMatchObject({ kind: 'pass', sentence: 'E2E (managed) run #724 is green on C (schedule)' });
+    expect(only(APPLIANCE, run(800), run(799)).proof).toBe('E2E (self-hosted) run #800');
+  });
+
+  // What the decisions below rest on: a re-run of one job is the whole gate again, a dispatch is a
+  // run of the gate, and no other trigger of theirs is a run this has not judged.
+  it.each(Object.values(COUNTED))('knows $name as $workflow has it: that name, one job, started by its schedule or a dispatch alone', ({ workflow, name }) => {
+    const doc = parse(read(`.github/workflows/${workflow}`)) as { name: string; on: Record<string, unknown>; jobs: Record<string, unknown> };
+    expect(doc.name).toBe(name);
+    expect(Object.keys(doc.on).sort()).toEqual(['schedule', 'workflow_dispatch']);
+    expect(Object.keys(doc.jobs)).toHaveLength(1);
+  });
+
+  it('counts a re-run by its last attempt, and says which attempt that was', () => {
+    expect(only(MANAGED, run(713, { run_attempt: 2 }))).toMatchObject({ kind: 'pass', sentence: 'E2E (managed) run #713 is green on C (workflow_dispatch, attempt 2)' });
+    expect(only(MANAGED, run(713, { run_attempt: 2, conclusion: 'failure' })).kind).toBe('refuse');
+    // Re-run while it was green: until it ends, no green run stands.
+    expect(only(MANAGED, run(713, { run_attempt: 2, ...GOING }))).toMatchObject({ kind: 'refuse', running: { name: 'E2E (managed) run #713', status: 'in_progress' }, proof: '' });
+  });
+
+  // GitHub cancels the run that waits in a group for a newer one, and also one past its time limit,
+  // which may have hung on C. The record does not tell them apart, so the line names it.
+  it('passes over a cancelled run, whatever it was started after, and names it', () => {
+    expect(only(MANAGED, run(714, { conclusion: 'cancelled' }), run(713))).toMatchObject({
+      kind: 'pass',
+      sentence: 'E2E (managed) run #713 is green on C (workflow_dispatch); #714 was cancelled',
+      proof: 'E2E (managed) run #713',
+    });
+    const none = only(MANAGED, run(714, { conclusion: 'cancelled' }));
+    expect(none.kind).toBe('refuse');
+    expect(none.sentence).toMatch(/^no green E2E \(managed\) run on C \S+ \(#714 was cancelled\): dispatch e2e-managed\.yml on main/);
+  });
+
+  // One run of E2E (self-hosted) drives one database, and the record does not say which: a green run
+  // on PGlite would hide a red one on PostgreSQL. A re-run keeps its inputs, so it answers for its own.
+  it('refuses a red run though a newer one is green, until that run itself is run again and passes', () => {
+    const red = only(APPLIANCE, run(800), run(799, { conclusion: 'failure' }));
+    expect(red).toMatchObject({ kind: 'refuse', proof: '' });
+    expect(red.sentence).toBe('E2E (self-hosted) run #799 ended failure on C: read it, and re-run that run if C was not the cause. A newer green one does not clear it');
+    expect(only(APPLIANCE, run(800), run(799, { run_attempt: 2 })).kind).toBe('pass');
+    // Nor is it waited past: the other run, however it ends, does not clear it.
+    expect(only(APPLIANCE, run(800, GOING), run(799, { conclusion: 'timed_out' }))).not.toHaveProperty('running');
+  });
+
+  it('counts no run of another commit, and none a pull request started: its head is C, and what it runs is a merge', () => {
+    expect(only(MANAGED, run(724, { head_sha: OTHER })).kind).toBe('refuse');
+    for (const event of ['pull_request', 'pull_request_target', 'push', 'workflow_run']) {
+      expect(only(MANAGED, run(725, { event })).kind, event).toBe('refuse');
+      // Nor does its failure refuse: it is no run of the gate on C.
+      expect(only(MANAGED, run(725, { event, conclusion: 'failure' }), run(723)).kind, event).toBe('pass');
+    }
+  });
+
+  it('counts a run whose branch is another and whose head is C: C’s own files are what ran', () => {
+    expect(only(MANAGED, run(723, { head_branch: 'a-branch-made-at-c' })).kind).toBe('pass');
+  });
+
+  it('waits for a run that has not ended, also beside a green one, which then refuses nothing', () => {
+    for (const status of ['queued', 'in_progress', 'waiting']) {
+      const line = only(APPLIANCE, run(799, { status, conclusion: null }));
+      expect(line).toMatchObject({ kind: 'refuse', sentence: `E2E (self-hosted) run #799 is ${status}`, running: { name: 'E2E (self-hosted) run #799', status } });
+    }
+    expect(only(APPLIANCE, run(800, { status: 'queued', conclusion: null }), run(799))).toMatchObject({
+      kind: 'pass',
+      sentence: 'E2E (self-hosted) run #799 is green on C (workflow_dispatch); #800 is queued',
+      running: { name: 'E2E (self-hosted) run #800', status: 'queued' },
+      proof: 'E2E (self-hosted) run #799',
+    });
+  });
+
+  /** The check step over a record of the two gates: what it says of them, and what it asked. */
+  async function step(answers: (path: string) => unknown[], waive: string) {
+    const asked: string[] = [];
+    const client: Client = {
+      async get(path: string) {
+        asked.push(path);
+        if (path.startsWith('actions/workflows/')) return { workflow_runs: answers(path) };
+        if (path.startsWith('code-scanning/')) return [];
+        if (path === `commits/${C}`) return { commit: { committer: { date: new Date(Date.now() - 40 * 3_600_000).toISOString() } } };
+        return null;
+      },
+      async send() {
+        throw new Error('the preflight writes nothing');
+      },
+    };
+    const env = { VERSION: 'v0.2.0-alpha.3', COMMIT: C, PREVIOUS: '', MODE: 'release', GITHUB_ACTOR: 'example-owner', WAIVE_NIGHTS: waive };
+    const got = await checkStep(client, env, ROOT);
+    return { ...got, asked, gates: got.lines.filter((l) => l.check.startsWith('e2e-')) };
+  }
+
+  it('the check step asks it of a commit whose nights are waived, and of one whose nights do not hold', async () => {
+    for (const waive of ['nobody is in the alpha yet', '']) {
+      const { gates, asked } = await step(() => [], waive);
+      expect(gates.map((l) => [l.kind, l.check]), waive).toEqual([['refuse', 'e2e-managed-green'], ['refuse', 'e2e-selfhost-green']]);
+      for (const { workflow } of Object.values(COUNTED)) expect(asked).toContain(`actions/workflows/${workflow}/runs?head_sha=${C}&per_page=50`);
+    }
+    const both = await step((path) => (path.includes('e2e') && path.includes('head_sha=') ? [run(723)] : []), 'nobody is in the alpha yet');
+    expect(both.gates.map((l) => l.kind)).toEqual(['pass', 'pass']);
+    expect(both.waived).toBe(true);
+    expect(both.proof).toBe('E2E (managed) run #723, E2E (self-hosted) run #723');
+  });
+
+  it('nights that hold are that proof, and more: they are not asked again', async () => {
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+    const night = (n: number, h: number) => run(n, { event: 'schedule', created_at: hoursAgo(h) });
+    const nights = (path: string) => (path.includes('e2e-managed.yml/runs?event=schedule') ? [night(227, 2), night(226, 26)] : path.includes('e2e.yml/runs?event=schedule') ? [night(245, 4), night(244, 6), night(243, 28), night(242, 30)] : []);
+    const { lines, gates, asked, proof } = await step(nights, '');
+    expect(refused(lines.filter((l) => l.check === 'nights'))).toEqual([]);
+    expect(gates).toEqual([
+      { kind: 'pass', check: 'e2e-managed-green', sentence: 'the counted nights ran E2E (managed) green on C' },
+      { kind: 'pass', check: 'e2e-selfhost-green', sentence: 'the counted nights ran E2E (self-hosted) green on C' },
+    ]);
+    expect(asked.filter((p) => p.includes('e2e') && p.includes('head_sha='))).toEqual([]);
+    // The tag's message names the nights itself.
+    expect(proof).toBe('');
   });
 });
 
@@ -1150,6 +1322,8 @@ describe('the verdict', () => {
       'scan-green-on-main',
       'image-scan-clear',
       'windows-smoke-green',
+      'e2e-managed-green',
+      'e2e-selfhost-green',
       'nights',
       'callees-dispatchable',
       'upgrade-ledger',
@@ -1261,6 +1435,8 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
       'scan-green-on-main',
       'image-scan-clear',
       'windows-smoke-green',
+      'e2e-managed-green',
+      'e2e-selfhost-green',
       'callees-dispatchable',
       'upgrade-ledger',
       'upgrade-managed',
@@ -1330,7 +1506,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
     for (const v of WAIVER_VERSIONS) {
       const semver = parseSemVer(v.slice(1));
       expect(semver, v).not.toBeNull();
-      expect(semver!.prerelease.length, `${v} is a pre-release, one no tester runs yet`).toBeGreaterThan(0);
+      expect(semver!.prerelease.length, `${v} is a pre-release`).toBeGreaterThan(0);
     }
     for (const version of ['v1.0.0', 'v0.3.0', 'v0.2.0-alpha.42', 'v0.2.0-alpha.2', 'v0.2.0-alpha.3+x', 'v0.2.0-alpha.4+x', 'v0.2.0-alpha.5+x', 'v0.2.0-alpha.6+x', 'v0.2.0-alpha.7+x', 'v0.2.0-alpha.8+x', 'v0.2.0-alpha.9+x', 'v0.2.0-alpha.10+x', 'v0.2.0-alpha.11+x', 'v0.2.0-alpha.12+x', 'v0.2.0-alpha.13+x', 'v0.2.0-alpha.14+x', 'v0.2.0-alpha.15+x', 'v0.2.0-alpha.16+x', 'v0.2.0-alpha.17+x', 'v0.2.0-alpha.18+x', 'v0.2.0-alpha.19+x', 'v0.2.0-alpha.20+x', 'v0.2.0-alpha.21+x', 'v0.2.0-alpha.22+x', 'v0.2.0-alpha.23+x', 'v0.2.0-alpha.24+x', 'v0.2.0-alpha.25+x', 'v0.2.0-alpha.26+x', 'v0.2.0-alpha.27+x', 'v0.2.0-alpha.28+x', 'v0.2.0-alpha.29+x', 'v0.2.0-alpha.30+x', '', undefined]) {
       for (const mode of WAIVER_MODES) {
@@ -1577,6 +1753,7 @@ describe('the owner’s waiver of the nights (the owner, 2026-10-30, for alpha.3
       expect(title).toBe(`### Release preflight (release) on ${C.slice(0, 12)}: nothing refused`);
       expect(said).toBe(`**The counted nights are waived** by ${OWNER}, in their words: \`${WORDS}\``);
       expect(v.summary).toContain('Nothing else is waived: the names, the version, the changelog fold');
+      expect(v.summary).toContain('one green run of E2E (managed) and of E2E (self-hosted) on C');
     });
 
     it('a waiver does not stop any other refusal', () => {
@@ -1734,8 +1911,9 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
   const CI = REQUIRED_CI_JOBS.map((r) => [r].flat()[0]!);
   /** When a run ends, in minutes of the wait's own clock, and how: one that ended before the wait began ends at 0. */
   type Plan = { ends: number; conclusion?: string; jobs?: Array<{ name: string; ends: number; conclusion: string }> } | null;
-  type Plans = { ci: Plan; scan: Plan; imageScan: Plan; windows: Plan };
-  const ENDED: Plans = { ci: { ends: 0 }, scan: { ends: 0 }, imageScan: { ends: 0 }, windows: { ends: 0 } };
+  type Plans = { ci: Plan; scan: Plan; imageScan: Plan; windows: Plan; managed: Plan; selfhost: Plan; pglite: Plan };
+  /** A release's record with every run of C ended green; `pglite` is a second run of E2E (self-hosted), for a test that needs one. */
+  const ENDED: Plans = { ci: { ends: 0 }, scan: { ends: 0 }, imageScan: { ends: 0 }, windows: { ends: 0 }, managed: { ends: 0 }, selfhost: { ends: 0 }, pglite: null };
   const NGINX: ScanImage = { name: 'nginx', tier: 'production-public', ref: 'nginx:1.31.10-alpine-slim', where: 'deploy/compose/www.yml', floating: false };
   const clean = JSON.stringify({ SchemaVersion: 2, ArtifactType: 'container_image', Metadata: { OS: { Family: 'alpine', Name: '3.24.4' } }, Results: [{ Target: 'x (alpine 3.24.4)', Class: 'os-pkgs', Vulnerabilities: [] }] });
   const gate = zipOf(GATE_FILE, JSON.stringify(gateDocument([NGINX], summarize([NGINX], () => clean), { commit: C, ref: 'refs/heads/main', run: '3', at: `${TODAY}T11:34:00Z` })));
@@ -1764,6 +1942,8 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
       [`security-scan.yml/runs?head_sha=${C}&branch=main&per_page=20`]: [...run(3, 7808, 'workflow_dispatch', plans.imageScan), ...run(2, 7807, 'push', plans.scan)],
       [`images.yml/runs?head_sha=${C}&event=push&branch=main&per_page=5`]: [{ ...run(5, 3713, 'push', { ends: 0 })[0]!, updated_at: `${TODAY}T${imagesDone}Z` }],
       [`windows-payload.yml/runs?head_sha=${C}&event=workflow_dispatch&per_page=5`]: run(4, 137, 'workflow_dispatch', plans.windows),
+      [`e2e-managed.yml/runs?head_sha=${C}&per_page=50`]: run(6, 723, 'workflow_dispatch', plans.managed),
+      [`e2e.yml/runs?head_sha=${C}&per_page=50`]: [...run(8, 800, 'workflow_dispatch', plans.pglite), ...run(7, 799, 'workflow_dispatch', plans.selfhost)],
     };
     if (path.startsWith('actions/workflows/')) return { workflow_runs: runs[path.slice('actions/workflows/'.length)] ?? [] };
     const jobsOf = /^actions\/runs\/(\d)\/jobs\?filter=latest&per_page=100$/.exec(path)?.[1];
@@ -1834,7 +2014,9 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
     expect(got.refused).toEqual([]);
     expect([got.minutes, got.waitedNote, got.said]).toEqual([0, [], []]);
     expect([got.reads('ci.yml'), got.reads('security-scan.yml'), got.reads('images.yml'), got.reads('windows-payload.yml')]).toEqual([1, 2, 1, 1]);
-    expect(got.proof).toBe('CI run #7539, Security Scan run #7807 on main, its image scan, Security Scan run #7808, windows-payload run #137');
+    expect(got.proof).toBe(
+      'CI run #7539, Security Scan run #7807 on main, its image scan, Security Scan run #7808, windows-payload run #137, E2E (managed) run #723, E2E (self-hosted) run #799',
+    );
   });
 
   it('waits for CI on C, read again every minute, and passes once it ends green: Release #88, dispatched 9 minutes into a run of 37', async () => {
@@ -1854,6 +2036,8 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
     ['Security Scan’s push run', 'scan', 'Security Scan run #7807 on main'],
     ['the image scan, whose report job GitHub does not list until its needs end', 'imageScan', 'Security Scan run #7808'],
     ['the Windows run', 'windows', 'windows-payload run #137'],
+    ['the managed E2E gate', 'managed', 'E2E (managed) run #723'],
+    ['the self-hosted E2E gate', 'selfhost', 'E2E (self-hosted) run #799'],
   ] as const)('waits for %s as well', async (_, which, name) => {
     const got = await preflight({ [which]: { ends: 3 } });
     expect(got.refused).toEqual([]);
@@ -1878,6 +2062,8 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
     ['the nights do not hold, and nothing waives them', {}, { env: { WAIVE_NIGHTS: '' } }, /^nights: /],
     ['no Windows run was started', { windows: null }, {}, /^windows-smoke-green: no windows-payload run on C/],
     ['no image scan was started', { imageScan: null }, {}, /^image-scan-clear: no image scan on main at C/],
+    ['no managed E2E run was started', { managed: null }, {}, /^e2e-managed-green: no green E2E \(managed\) run on C/],
+    ['no self-hosted E2E run was started', { selfhost: null }, {}, /^e2e-selfhost-green: no green E2E \(self-hosted\) run on C/],
     ['Security Scan on C is red', { scan: { ends: 0, conclusion: 'failure' } }, {}, /^scan-green-on-main: Security Scan run #7807 on main is red \(failure\)$/],
   ])('says it at once and does not wait when %s: no wait changes that', async (_, plans, options, why) => {
     const got = await preflight({ ci: { ends: 28 }, ...plans }, options);
@@ -1897,6 +2083,26 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
     ]);
   });
 
+  it('a red run of a gate ends the wait, though another run of it still goes and its other gate passed', async () => {
+    const got = await preflight({ selfhost: { ends: 5, conclusion: 'failure' }, pglite: { ends: 20 } });
+    expect(got.minutes).toBe(5);
+    expect(got.refused).toHaveLength(1);
+    expect(got.refused[0]).toMatch(/^e2e-selfhost-green: E2E \(self-hosted\) run #799 ended failure on C/);
+  });
+
+  it('beside a green run of a gate, another is waited for as long as the wait lasts, and then refuses nothing', async () => {
+    const ended = await preflight({ pglite: { ends: 12 } });
+    expect([ended.minutes, ended.refused]).toEqual([12, []]);
+    const never = await preflight({ pglite: { ends: 999 } });
+    expect([never.minutes, never.refused]).toEqual([75, []]);
+    expect(never.lines.find((l) => l.check === 'e2e-selfhost-green')).toEqual({
+      kind: 'pass',
+      check: 'e2e-selfhost-green',
+      sentence: 'E2E (self-hosted) run #799 is green on C (workflow_dispatch); #800 is in_progress',
+    });
+    expect(never.waitedNote).toEqual(['waited 75 minutes for E2E (self-hosted) run #800 (in_progress), the longest it waits, and E2E (self-hosted) run #800 (in_progress) has not ended']);
+  });
+
   it('a CI job that must pass and has already ended otherwise is not waited out, from the start or in the wait', async () => {
     const lint = (ends: number, conclusion = 'failure') => ({ ci: { ends: 28, jobs: [{ name: 'lint', ends, conclusion }] } });
     const before = await preflight(lint(0));
@@ -1910,11 +2116,11 @@ describe('the wait for C’s own runs (the owner, 2026-12-23: "Release preflight
   });
 
   it('stops after 75 minutes, refusing the run as still running, and stays far under the 1,000 requests an hour a workflow’s token has', async () => {
-    const got = await preflight({ ci: { ends: 999 }, scan: { ends: 999 }, imageScan: { ends: 999 }, windows: { ends: 999 } });
+    const got = await preflight({ ci: { ends: 999 }, scan: { ends: 999 }, imageScan: { ends: 999 }, windows: { ends: 999 }, managed: { ends: 999 }, selfhost: { ends: 999 } });
     expect(WAIT).toEqual({ every: 60_000, most: 75 * 60_000 });
     expect(got.slept).toEqual(Array(75).fill(60_000));
     expect(got.reads('ci.yml')).toBe(76);
-    expect(got.refused.map((r) => r.split(':')[0])).toEqual(['ci-green', 'scan-green-on-main', 'image-scan-clear', 'windows-smoke-green']);
+    expect(got.refused.map((r) => r.split(':')[0])).toEqual(['ci-green', 'scan-green-on-main', 'image-scan-clear', 'windows-smoke-green', 'e2e-managed-green', 'e2e-selfhost-green']);
     expect(got.refused[2]).toBe('image-scan-clear: Security Scan run #7808 on main is in_progress: run the preflight again once it has finished');
     expect(got.waitedNote[0]).toMatch(/^waited 75 minutes for .*, the longest it waits, and CI run #7539 on main \(in_progress\) and .* have not ended$/);
     // No line keeps the marker the wait reads: the lines file holds what it always held.

@@ -30,13 +30,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
 
 ### Changed
 
-- **A data type that waits for somebody says so on every screen** (0153 T3, 0154 T1, 0030 T3). The
-  Migrations list went on saying *Kept in step*, in green, for a migration whose sign-in had ended,
-  and neither *Needs you* nor the digest counted it. Its stage is now *Failed* (*Mislukt*), and *On
-  hold* (*Ligt stil*) on the person's own page. The menu, *Needs you*, the person's card and the
-  digest count it as one thing that waits, name its data types, and link its page, which says what
-  to do. The appliance's digest does too.
-
 - **Ownpace is a registered trademark.** The word mark, filed on 2026-08-30 as application
   1556706, is registered. `NOTICE`, `TRADEMARK.md` and the README say so, with ®, and every page's
   footer on the site says *"Ownpace® is a registered trademark of Archico B.V."*, in Dutch on the
@@ -54,7 +47,43 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   run again every minute, for 75 minutes at most. What a wait cannot change is still refused at
   once, and a run that ends red ends the wait.
 
+- **A release whose nights are waived still needs its end-to-end runs** (0146 T2). 0.2.0-alpha.41
+  was tagged on a commit that neither E2E (managed) nor E2E (self-hosted) had run, and nothing had
+  asked for a run. The owner's waiver now waives the wait for scheduled nights and not the proof: the
+  preflight refuses a commit without one green run of each, dispatched or scheduled, names the gate
+  and says how to start it, and waits for one that still runs. A red run refuses until that run is
+  run again and passes; a cancelled one is named and counts for nothing. The form says what to start
+  first.
+
+- **Words changed under a legal text's number need the owner's recorded decision** (0139 T3). Before
+  the launch a text could be edited in place under 1.0. Now a check refuses it, unless the pin of the
+  new words says that the owner decided to keep the number, on which day and where that is written,
+  and that record names these very words.
+
+- **The outside probe is a step of every deploy of live** (0132 T3 (c)), run once and green before the
+  hold is lifted. No step named it, and nothing said when it had not run for long. The daily clock
+  watch now keeps its issue open while the last green run on `main` is older than 14 days.
+
+- **A data type that waits for somebody says so on every screen** (0153 T3, 0154 T1, 0030 T3). The
+  Migrations list went on saying *Kept in step*, in green, for a migration whose sign-in had ended,
+  and neither *Needs you* nor the digest counted it. Its stage is now *Failed* (*Mislukt*), and *On
+  hold* (*Ligt stil*) on the person's own page. The menu, *Needs you*, the person's card and the
+  digest count it as one thing that waits, name its data types, and link its page, which says what
+  to do. The appliance's digest does too.
+
 ### Fixed
+
+- **The clock watch fails while the Microsoft client secret has no expiry date recorded** (0142). It
+  noted *no date* and was green, and on that date every Microsoft connection would have failed its
+  next token refresh. Now the run fails, and its issue says which repository variable to set
+  (`CLOCK_WATCH_ENTRA_EXPIRES`) and in what form.
+
+- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
+  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
+  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
+  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
+  went to the release, while the version's own index had no signature. The digest is now the sum of
+  the index's own bytes, and the run fails when a tag still names another one after three minutes.
 
 - **Reconnect stores the connection it was given** (0140 T2 (b)). The Accounts page said *Consent
   received — saving and testing this connection.* and saved nothing: the token was in the form, and
@@ -80,13 +109,6 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   on a refused sign-in, a rate limit or a spent daily allowance was run again after 5 and 10
   seconds, three tries in a row at a provider that may lock an account for it. It now fails once,
   and waits for its next turn.
-
-- **A published image is signed under the index its tags name** (0146 T2). The images' workflow
-  read a new index back by its `sha-<commit>` tag. A release's tag of that name exists already,
-  from `main`'s run for the same commit, and for 0.2.0-alpha.41 the registry answered that older
-  index for a moment: for `api`, `web` and `selfhost` it was signed a second time and its SBOM files
-  went to the release, while the version's own index had no signature. The digest is now the sum of
-  the index's own bytes, and the run fails when a tag still names another one after three minutes.
 
 ## [0.2.0-alpha.41] - 2026-12-23
 

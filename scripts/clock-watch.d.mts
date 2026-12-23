@@ -14,24 +14,29 @@ export declare const SECURITY_TXT_DAYS: number;
 export declare const ENTRA_DAYS: number;
 export declare const SECURITY_TXT_URL: string;
 export declare const ENTRA_NAME: string;
+/** How many days the outside probe's last green run counts for. */
+export declare const PROBE_DAYS: number;
+export declare const PROBE_WORKFLOW: string;
+export declare const PROBE_NAME: string;
 export declare const TLS_PORT: number;
 
 export interface WatchConfig {
   /** `CLOCK_WATCH_SITE=required`: www.ownpace.eu and its security.txt count. */
   site: boolean;
-  /** `CLOCK_WATCH_ENTRA_EXPIRES`, `YYYY-MM-DD`, when set. */
+  /** `CLOCK_WATCH_ENTRA_EXPIRES`, `YYYY-MM-DD`; without it the run fails. */
   entra?: string;
 }
 
 /** One clock as the watch read it. `expires` is `YYYY-MM-DD`; `why` a code, or our words. */
 export interface Clock {
-  kind: 'certificate' | 'security.txt' | 'entra';
+  kind: 'certificate' | 'security.txt' | 'entra' | 'probe';
   name: string;
   /** False for the OTA names: reported, never counted. */
   counted: boolean;
-  /** Days: fewer whole days left than this is inside the window. */
+  /** Days: fewer whole days left than this is inside the window; for the probe, how long a green run counts. */
   window: number;
-  state: 'ok' | 'due' | 'unread';
+  /** `unset`: the secret's date was never recorded. It fails the run, as `unread` does, and is in the issue, as `due` is. */
+  state: 'ok' | 'due' | 'unread' | 'unset';
   expires?: string;
   daysLeft?: number;
   verified?: boolean;
@@ -48,6 +53,8 @@ export interface CertificateAnswer {
 export interface WatchIo {
   certificate(name: string): Promise<CertificateAnswer>;
   securityTxt(url: string): Promise<{ text?: string; why?: string }>;
+  /** When a workflow's newest green run on main began; no `at` when it has none, `why` when it could not be read. */
+  lastGreenRun(workflow: string): Promise<{ at?: string; why?: string }>;
 }
 
 export declare function watchConfig(env: Record<string, string | undefined>): {
@@ -69,4 +76,5 @@ export declare function realNetwork(options?: {
   tlsMs?: number;
   fetchMs?: number;
   connect?: (options: Record<string, unknown>) => unknown;
+  client?: { get(path: string): Promise<unknown> };
 }): WatchIo;

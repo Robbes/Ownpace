@@ -6,7 +6,7 @@
  */
 
 import type { Alert, Client, Line } from './release-github.mjs';
-import type { Run, Waiver } from './release-nights.mjs';
+import type { Gate, Run, Waiver } from './release-nights.mjs';
 import type { Decision } from './release-cut-tag.mjs';
 import type { AcceptEntry, GateDocument } from './image-scan.mjs';
 
@@ -65,6 +65,12 @@ export declare function windowsSmokeGreen(
   jobs: Array<{ name: string; status?: string; conclusion: string | null }> | null,
   commit: string,
 ): CheckLine;
+/**
+ * One green run of an E2E gate on C, whatever is waived: a cancelled run is passed over, a red one
+ * refuses until it is re-run and passes, and one that has not ended is waited for. `proof` names the
+ * green run, for the tag's message.
+ */
+export declare function gateGreen(gate: Gate, runs: Partial<Run>[], commit: string): { lines: CheckLine[]; proof: string };
 export declare function tagFree(decision: Decision): Line;
 export declare function refUnambiguous(options: {
   version: string;

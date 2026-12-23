@@ -1103,7 +1103,7 @@ remedy.
   `git pull` there. Around it, `./deploy/compose/deploy-check.sh before <tag>` (right before),
   `after <tag>` (right after) and `afternoon <tag>` (after the first daily duties) say, one short
   line per check, whether live is as it should be, and end `ALL OK` or with what stopped them; the
-  bring-up's *A deploy, step by step* has the eleven steps (workplan 0187). **The deploy from
+  bring-up's *A deploy, step by step* has the twelve steps (workplan 0187). **The deploy from
   `v0.2.0-alpha.2` or earlier to `v0.2.0-alpha.3` or later runs twice**: the first run is the
   older checkout's script, which says `NODE_ENV: the api container could not be asked` and exits 3,
   though live has moved to the tag; then `git checkout -- apps/worker/package.json` and the same

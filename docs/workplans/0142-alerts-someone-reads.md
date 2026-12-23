@@ -4,6 +4,16 @@
 
 ## Status — 2026-12-23 (update this block at the end of every session)
 
+**2026-12-23: the clock watch fails without the client secret's date, and says when the outside
+probe has gone stale.** `clock-watch.yml` read the Microsoft Entra client secret's date only once
+the owner had recorded it; without one, each day's run noted *no date* and was green. No date fails
+the run now, with the variable to set and its form, and is listed in the watch's one issue, which
+goes on following the other clocks meanwhile. And the watch reads GitHub's list of the outside
+probe's runs (0132 T3 (c)): past 14 days since the last green one on `main` it is in the issue too,
+with how to run it. It says that and nothing of what a run found. **The owner's step:** set
+`CLOCK_WATCH_ENTRA_EXPIRES`. Not proven: the watch on a schedule with either; its first run on
+`main` shows it.
+
 **2026-12-23: T4 built, for alpha.42**, next in §4's order after T3; not merged. The jobs run on
 pg-boss since alpha.18, so `box-checks.sh` reads the queue itself, from live's database, and the
 tick and its beat stay as they are: the text under T4 was written for Trigger.dev's
