@@ -40,8 +40,9 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   progress links. A serious or critical violation fails the run. The sign-in page and a person's
   grant link also open as an Android phone, in Chromium, and as an iPhone, in WebKit; neither is
   the phone itself, and the walk on two phones stays. On GitHub's runner, which every pull request
-  and `main` use, a WebKit that is missing fails the run. The accessibility statement says what is
-  read this way, and what is not.
+  and `main` use, a WebKit that is missing fails the run. Its packages come from Ubuntu's archive,
+  which was slow for a whole evening, so each of three tries has a limit of its own. The
+  accessibility statement says what is read this way, and what is not.
 
 - **What runs on the machine is read before a merge** (0163 T13). A new check, `deploy-files`, has
   Docker Compose read every compose file in `deploy/`, in each set it is used in, with settings
