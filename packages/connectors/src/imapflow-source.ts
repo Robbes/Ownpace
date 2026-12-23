@@ -874,13 +874,21 @@ export function imapRefusalDetail(error: unknown): string | undefined {
   return `The IMAP server refused: ${line}` + (command ? ` (in answer to: ${command})` : '');
 }
 
-/** The server's own NO or BAD line out of an imapflow refusal, without the command we sent. */
+/**
+ * The server's own NO or BAD line out of an imapflow refusal, without the command we sent.
+ *
+ * With its response code (RFC 5530), which imapflow keeps apart from the text
+ * and which is the word that says what the refusal is: `AUTHENTICATIONFAILED`,
+ * `OVERQUOTA`. It was left out until 2026-12-23, so an account whose password
+ * was changed was filed `unknown`.
+ */
 function refusalLine(error: Error): string | undefined {
-  const carrier = error as { responseStatus?: unknown; responseText?: unknown };
+  const carrier = error as { responseStatus?: unknown; responseText?: unknown; serverResponseCode?: unknown };
   const status = typeof carrier.responseStatus === 'string' ? carrier.responseStatus : undefined;
   const text = typeof carrier.responseText === 'string' ? carrier.responseText : undefined;
   if (!status && !text) return undefined;
-  return [status, text].filter(Boolean).join(' ');
+  const code = typeof carrier.serverResponseCode === 'string' ? `[${carrier.serverResponseCode}]` : undefined;
+  return [status, code, text].filter(Boolean).join(' ');
 }
 
 /**

@@ -77,6 +77,7 @@ describe('the category and the side can never contradict each other', () => {
     '403 Forbidden',
     '507 insufficient storage',
     'mailbox full',
+    'NO [OVERQUOTA] Quota exceeded (mailbox for user is full)',
     '415 unsupported media type',
     'invalid file name',
     'invalid_grant',
@@ -93,29 +94,34 @@ describe('the category and the side can never contradict each other', () => {
   });
 
   it('never blames the destination for a failure the SOURCE threw', () => {
-    // Both target-shaped answers, together: `format_refused` is as wrong as
-    // `target_refused` when nothing was ever sent anywhere.
-    const blamesTheTarget: ReadonlyArray<FailureCategory> = ['target_refused', 'format_refused'];
+    // Every target-shaped answer, together: `format_refused` and
+    // `target_full` are as wrong as `target_refused` when nothing was ever
+    // sent anywhere.
+    const blamesTheTarget: ReadonlyArray<FailureCategory> = ['target_full', 'target_refused', 'format_refused'];
     for (const message of MESSAGES) {
       expect(blamesTheTarget, message).not.toContain(classifyFailure(message, 'source'));
     }
   });
 
-  it('only refusals move with the side — everything else answers the same', () => {
+  it('only refusals and a quota move with the side — everything else answers the same', () => {
     // Derived rather than listed: a rate limit is a rate limit whoever sent
     // it, and a future rule that started varying by side without meaning to
-    // would be caught here rather than on a customer's screen.
-    const REFUSALS: ReadonlyArray<FailureCategory> = [
+    // would be caught here rather than on a customer's screen. A quota joined
+    // on 2026-12-23: at the source it is an allowance that comes back, at the
+    // destination it is the room that is left.
+    const MOVES: ReadonlyArray<FailureCategory> = [
       'source_refused',
+      'target_full',
       'target_refused',
       'format_refused',
+      'quota_exceeded',
     ];
     for (const message of MESSAGES) {
       const answers = SIDES.map((side) => classifyFailure(message, side));
       const varies = new Set(answers).size > 1;
       if (!varies) continue;
       for (const answer of answers) {
-        expect(REFUSALS, `${message} varies by side into ${answer}`).toContain(answer);
+        expect(MOVES, `${message} varies by side into ${answer}`).toContain(answer);
       }
     }
   });

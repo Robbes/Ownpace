@@ -82,7 +82,8 @@ export const SELF_HEALING_CATEGORIES: ReadonlySet<FailureCategory> = new Set([
   // The provider asked us to slow down. It clears in minutes.
   'rate_limited',
   // A daily ceiling is spent. It clears tomorrow, and 0090 T4 already refuses
-  // before the lockout rather than after.
+  // before the lockout rather than after. A destination with no room left is
+  // `target_full`, and is not here: only a person clears that.
   'quota_exceeded',
   // The network did not reach. Transient by definition.
   'network',

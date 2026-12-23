@@ -2,7 +2,37 @@
 
 > **In one line:** Metadata-only, read-only operator support on managed: `support_*` views in the managed chain, the `support_read` log, `/support` tenant and migration screens, failure categories per domain and item, and platform status from Gatus.
 
-## Status — 2026-09-24 (update this block at the end of every session)
+## Status — 2026-12-23 (update this block at the end of every session)
+
+**2026-12-23: a full destination is a category of its own, the thirteenth: `target_full`.** Built,
+in review as a draft pull request. The rule for `quota_exceeded` had no side, so a mailbox with no
+room left (`Quota exceeded`) read as a daily limit: *"It resumes tomorrow on its own — no action
+needed"*, retried at the normal pace. A 507 read `target_refused`, whose sentence offers no room as
+one cause of four. Neither says what the person does next: make room there, or ask that provider
+for more.
+
+What our connectors get, and what each reads now:
+
+| Said by | Words | At the destination | At the source, or neither |
+|---|---|---|---|
+| IMAP (RFC 5530; Dovecot) | `NO [OVERQUOTA] Quota exceeded (mailbox for user is full)` | `target_full` | `quota_exceeded`, as before |
+| JMAP (RFC 8620 §5.3) | `overQuota` | `target_full` | `quota_exceeded` |
+| WebDAV, CalDAV, CardDAV | `507 Insufficient Storage`; Nextcloud's *Insufficient space in …* | `target_full` | source: `source_refused`; neither: `target_full` |
+| Cirrux Drive | `storage_limit_exceeded`, or the pool's own numbers | `target_full`, stated | not a source |
+| A limit for a day or a rate | a daily limit, a bandwidth limit, a `429` with *Quota exceeded* (Stalwart) | `quota_exceeded` | `quota_exceeded` |
+
+- **It is not self-healing** (`failing-backoff.ts`): a migration whose destination is full slows
+  down like any other that needs a person.
+- **Two things had to change for the words to arrive at all**, both found by asking a mail server on
+  loopback. The IMAP writer passed on imapflow's `Command failed`, so a full mailbox was `unknown`;
+  it says the server's line now. And the reading side left the response code out of that line, so a
+  changed password (`AUTHENTICATIONFAILED`) was `unknown` too; it is `auth_expired` now.
+- **507 is answered once** (`dav-retry.ts`): RFC 4918 §11.5 says it must not be repeated without a
+  person's say, and it was sent five times.
+- **The words**, in review with the pull request: `failure.targetFull` and `view.failure.targetFull`,
+  with their Dutch, and *je* for a person's own pages.
+- **No migration**, as before: the column is `text` and the application owns the vocabulary. Rows
+  already written keep the category they were given.
 
 **2026-09-24: the views were not read-only, and now are.** The owner's decided ground is
 *read-only*, and §3 said *"`GRANT SELECT` and nothing else. The views are not updatable."*
