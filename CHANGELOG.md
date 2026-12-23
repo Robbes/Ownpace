@@ -11,6 +11,29 @@ All notable changes are documented here (Keep a Changelog format; SemVer once re
   `member.role_changed`, in the act's own transaction, with the caller as actor and no address,
   so "who let this person in, and as what" has an answer in the operator's log.
 
+### Fixed
+
+- **A Microsoft grant no longer ends 90 days after the person's consent** (0006 §AG, RSK-02;
+  ADR-0052 amended on the owner's *"A, B: yes."*). Microsoft answers every refresh with a new
+  refresh token and lets the old one run out on its own 90 days; the token provider kept
+  redeeming the one it was given, and every pass started again from the token stored at consent.
+  The provider now redeems the newest token it holds, and a pass stores each new one where the
+  grant it read is kept: the migration's own grant, or the account's. Only over the very token it
+  succeeded, so a grant withdrawn or replaced by a new consent is never written to. A Test and the
+  appliance keep it in memory.
+
+### Security
+
+- **The self-hosted runner takes only the jobs on its own list** (0006 §AF, question 12; the
+  owner's *"A, B: yes."*). The runner holds the Docker socket of the machine live runs on, and a
+  branch that added a workflow naming it would have run there at its push, before any guard in
+  the repository read it. `deploy/runner/job-started.sh` runs on the runner before every job and
+  refuses any job it does not list: five workflows, each with its events, jobs and refs, the
+  E2E lanes from any branch and the rest from `main` only. `deploy/runner/install-job-hook.sh`
+  installs, checks and removes it, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts`
+  holds the list to the workflows. The owner installs it on the runner (operator runbook, *The
+  runner's own list*).
+
 ## [0.2.0-alpha.39] - 2026-12-22
 
 Answers to two outside, read-only checks of 2026-12-22. The identity provider reads its masterkey

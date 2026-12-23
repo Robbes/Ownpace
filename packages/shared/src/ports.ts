@@ -3044,6 +3044,15 @@ export interface TokenProviderConfig {
   readonly scope: string;
   /** Refresh token (for refresh-token flow). */
   readonly refreshToken?: string;
+  /**
+   * Where Microsoft's new refresh token goes (ADR-0052, amended 2026-12-22).
+   * Called after a delegated refresh whose answer carried a refresh token
+   * other than the one redeemed, with both, and awaited before the access
+   * token is handed out. It reports its own failure: one that throws is
+   * caught, and the refresh still succeeds, its successor kept in memory.
+   * Unset (the appliance, a Test), the successor lives as long as the provider.
+   */
+  readonly keepSuccessor?: (successor: string, redeemed: string) => Promise<void>;
   /** Username (for refresh-token flow). */
   readonly username?: string;
   /** Password (for refresh-token flow). */

@@ -36,8 +36,8 @@
 | AC — Twenty-two vulnerabilities with a fix in six base images, listed under IMG-1 by an outside, read-only check on 2026-12-20 at 01:01, on `3166e9a9` | ✅ Read 2026-12-20 (§AC): nothing new. Twenty are the BusyBox and krb5-libs findings the owner accepted to 2027-01-02 (#2418), whose fix waits on Alpine's aarch64 index (#2400, #2429); the web image's two OpenSSL findings, and GoAccess's ssl_client among the twenty, are not in the images the builds make | the owner, 2026-12-20, asked what to mark: *"list for each what (temporarily) resolution I need to do"* |
 | AD — Fourteen findings in twenty-five places under RSK-01, the risks found by reading the code, listed by an outside, read-only check on 2026-12-20 at 11:04 | ✅ Read and fixed 2026-12-20 (§AD), for alpha.34, on `main` at `70e9dcd7`: thirteen true, in full or in part, each fixed with a test that failed first. The appliance's start-up line names no recipient; the route that stored a payment method nobody checked is retired; the retired delete says a window of 0 cannot be undone; a new person is made once when the link fails; the IMAP writer reads a folder once, not once per message; the IMAP source refreshes its token for a refused login only; a link share is stored without what opens it; refusals are read by number only as a status; a provider whose addresses are published keeps no typed address or port, and a DAV address only https on 443; a failed measure's body stays out of the Test; a JSON body nested deeper than 64 levels is refused; and two development scripts. Twelve read and left: not risks as quoted, by design, or the owner's to decide (P7). No migration: an old row loses a link's key at its next sharing scan | asked for, 2026-12-20 |
 | AE — A base image read again under IMG-1, and thirty places in the history under DATA-4 (dumps, exports and personal data), listed by an outside, read-only check on 2026-12-21 | ✅ Read 2026-12-22 (§AE): nothing to change. IMG-1 is fixed in the build (#2447); DATA-4's places are the ledger's first schema migrations, in the history only, schema statements and no data. A real family's name in five tests replaced by an invented one (#2454) | read, owner advised |
-| AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision; sector and size are the owner's to answer | answered, owner advised |
-| AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token); the rest on purpose or not right | read, owner advised |
+| AF — Fourteen questions of an outside, read-only check on 2026-12-22: three documents reviewed on 2026-11-20 with files changed since, the API's instances, the erasure receipts, closures with one date, an exception a pull request adds, skipped items in billing, the purge's role, the audit log, the runner's stored configuration, live's Moneybird administration, and the organisation's sector and size | ✅ Answered 2026-12-22 (§AF): two documents corrected in this pull request; six proposals for alpha.39, two of them database privileges; the runner's is the owner's decision, decided 2026-12-22 and built for alpha.40 as the runner's own list; sector and size are the owner's to answer | answered, owner advised; the runner's list decided (*"A, B: yes."*) |
+| AG — Twenty-nine findings of an outside, read-only check on 2026-12-22 at 17:53, on `d4aee5be`: RSK-11 (7), IMG-1 (1), SBOM-1 (2), RSK-02 (3), MIG-1 (2), CQ-15 (3), RSK-07 (1), QUAL-4 (10, measured) | ✅ Read 2026-12-22 (§AG): seven true and fixed for alpha.39 in one pull request (an env check's whitespace, a refused pair printed, Zitadel's masterkey on its command line, the demo Nextcloud's known admin password, a doubled status code, an unused optional sign-in, a DNS wait that read only SPF); two true and left for alpha.40 (the sign-in token in the browser's storage, 0158 T2; Microsoft's rotated refresh token, built for alpha.40 on 2026-12-22, ADR-0052 amended on the owner's *"A, B: yes."*); the rest on purpose or not right | read, owner advised; ADR-0052's amendment decided |
 
 > This workplan was produced by an assessment session on 2026-07-09 (clean clone of `main`,
 > `f1acd4a`). It collects **verified findings that fall outside the architecture/feature plans**.
@@ -1639,6 +1639,19 @@ refused any change, by any role (managed 0074); and a pull request's `image-gate
 branch's accept list. The first two are migrations: the deploy that takes them is one-way. The
 runner's stored configuration stays the owner's decision.
 
+**The runner's own list, decided and built for alpha.40 (2026-12-22).** Proposed to the owner: a
+list on the runner of the workflows that may run there, with the persisted folder at mode 700. The
+owner answered *"A, B: yes."*. A list in the repository alone would be read too late, since a
+branch that adds a workflow naming the runner runs on the machine at its push. So it is the
+runner's own: `deploy/runner/job-started.sh`, which the runner runs before every job, refusing any
+job it does not list. It lists five workflows: the two E2E lanes from any branch, the lane against
+live from `main`, and `ci.yml`'s and `security-scan.yml`'s push jobs from `main`.
+`deploy/runner/install-job-hook.sh` installs it, `--check` says whether the runner's copy is the
+checkout's, and `scripts/a-runner-that-takes-only-its-jobs.unit.test.ts` holds the list to the
+workflows. The operator runbook's *The runner's own list* has the owner's steps: install, restart
+the runner, `chmod 700 ~/.persistent`. A dispatch of an E2E lane on a branch still runs that
+branch's files; it needs write access to the repository, which the owner alone grants.
+
 ---
 
 ## AG — Twenty-nine findings read one by one (an outside, read-only check, 2026-12-22)
@@ -1688,7 +1701,13 @@ Each was read on `main` at `5afeaf0b`, where every quoted line was as quoted.
 - RSK-02, `packages/connectors/src/token-provider.ts:236`: Microsoft returns a new refresh token
   with each refresh, and the provider goes on redeeming the one stored. Microsoft does not revoke
   the old one on use; a migration that outlives it would stop refreshing. The fix stores the new
-  one, as the Cirrux provider's store does (ADR-0052).
+  one, as the Cirrux provider's store does (ADR-0052). **Built for alpha.40 on 2026-12-22.** A
+  pass storing it is a change to ADR-0052's first rule, which allowed it for Cirrux alone; asked
+  whether a pass should store Microsoft's new refresh token after each refresh, the owner
+  answered *"A, B: yes."* on 2026-12-22. The provider redeems the newest token it holds, and each
+  successor is stored on the row its token was read from, the migration's own grant or the
+  connection's, only over that very token: a grant withdrawn or replaced is never written
+  (`microsoft-grant-keeper.ts`; ADR-0052's amendment of 2026-12-22).
 
 **Not changed:**
 - RSK-11, `copy-before-update.sh:884`: not right. Both lists are sorted with `LC_ALL=C sort`
